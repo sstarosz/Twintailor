@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <exception>
 #include <mutex>
 #include <vector>
+
+#include <immintrin.h>
 
 namespace twintailor::sim {
 namespace {
@@ -28,6 +31,18 @@ struct Job {
         }
     }
 };
+
+// A step of the cloth gives the workers something every few dozen microseconds, and waking a thread takes as long:
+// for this long one that has nothing to do looks again and again before it sleeps.
+constexpr std::chrono::microseconds awake{60};
+
+// Waits without sleeping until `come`, or until `awake` has passed.
+template <class Come>
+void lookFor(const Come& come) {
+    const auto until = std::chrono::steady_clock::now() + awake;
+    while (!come() && std::chrono::steady_clock::now() < until)
+        for (int k = 0; k < 16 && !come(); ++k) _mm_pause();
+}
 
 // The program's workers: threads that wait for a job, work on it beside the caller, and wait again. They
 // are the library's one piece of state that outlives a call; it is kept for speed (see Spread.h).
@@ -69,8 +84,12 @@ public:
         wake_.notify_all();
         job.take();
         // A worker that has not woken yet finds no job; one that is at work is waited for.
+        {
+            const std::scoped_lock hold(lock_);
+            job_ = nullptr;
+        }
+        lookFor([&] { return atWork_ == 0; });
         std::unique_lock hold(lock_);
-        job_ = nullptr;
         done_.wait(hold, [&] { return atWork_ == 0; });
         return true;
     }
@@ -78,13 +97,14 @@ public:
 private:
     void serve() {
         std::size_t seen = 0;
-        std::unique_lock hold(lock_);
         while (true) {
+            lookFor([&] { return round_ != seen; });
+            std::unique_lock hold(lock_);
             wake_.wait(hold, [&] { return quit_ || round_ != seen; });
             if (quit_) return;
             seen = round_;
             Job* const job = job_;
-            if (!job) continue;
+            if (!job || job->next >= job->count) continue;
             ++atWork_;
             hold.unlock();
             job->take();
@@ -97,21 +117,25 @@ private:
     std::mutex lock_;  // guards what follows
     std::condition_variable wake_, done_;
     Job* job_ = nullptr;
-    std::size_t round_ = 0;  // counts the jobs, so that a worker takes each once
-    std::size_t atWork_ = 0;
+    std::atomic<std::size_t> round_{0};  // counts the jobs, so that a worker takes each once
+    std::atomic<std::size_t> atWork_{0};  // both are written under lock_, and looked at without it
     bool quit_ = false;
     std::vector<std::jthread> threads_;
 };
 
 } // namespace
 
-void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work) {
+void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
     Job job{count, call, work};
     if (count <= 1 || threadsToUse() <= 1) {
         job.take();
     } else {
         static Workers workers;
-        if (!workers.work(job)) {
+        if (workers.work(job)) {
+            // done
+        } else if (whenBusy == WhenBusy::WorkAlone) {
+            job.take();
+        } else {
             std::vector<std::jthread> others;
             for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) others.emplace_back([&] { job.take(); });
             job.take();

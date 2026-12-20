@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "../src/Spread.h"
 #include "Expect.h"
 #include "Helpers.h"
 #include "Limb.h"
@@ -746,6 +747,39 @@ TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs ov
     EXPECT((std::abs(weft / even - 80.0 / 120.0) < 0.1), "a third softer along the weft");
     EXPECT((std::abs(bias / even - 1.0) < 0.1), "and halfway on the bias");
     EXPECT((stiffer > 2.5 * softer), "four times as stiff one way as the other, it is much stiffer that way");
+}
+
+TEST_CASE("panels worked on side by side fall exactly as one after another, also with a panel of no cloth between them")
+{
+    Document doc;
+    std::vector<PanelId> panels;
+    for (int k = 0; k < 4; ++k) {
+        const PanelId panel = panels.emplace_back(doc.add(Panel{.name = "panel"}));
+        doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {32.0 * k, 60, 0}, .turn = 10.0 * k, .tilt = 70});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    Placement arrangedNow = arranged(doc, mesh);
+    arrangedNow[1].clear();
+    Body body;
+    const auto fallen = [&] {
+        Cloth cloth(mesh, arrangedNow);
+        cloth.pin(0, 0), cloth.pin(2, 0), cloth.pin(3, 0);
+        run(cloth, body, 1.0);
+        return cloth.positions();
+    };
+    const Placement together = fallen();
+    // Asked for from inside a piece of spread work, the workers are busy, and one thread does it all.
+    Placement alone;
+    spread(2, [&](std::size_t i) {
+        if (i == 0) alone = fallen();
+    });
+    bool same = alone.size() == together.size();
+    for (std::size_t p = 0; same && p < alone.size(); ++p)
+        for (std::size_t i = 0; same && i < alone[p].size(); ++i) same = length(alone[p][i] - together[p][i]) == 0.0;
+    EXPECT(same, "every particle is in the very same place");
+    EXPECT(arrangedNow[1].empty(), "one panel has no cloth");
+    EXPECT((length(together[0].back() - arrangedNow[0].back()) > 5.0), "and the others have moved");
 }
 
 namespace {
