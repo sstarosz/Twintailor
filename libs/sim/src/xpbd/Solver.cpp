@@ -1161,7 +1161,7 @@ void SelfContact::untangle(Particles& cloth, bool sewing) {
     lookAt_.assign(count, 1);
     for (std::size_t i = 0; i < count && !everywhere; ++i) {
         const Vec3 gone = cloth.at[i] - untangledAt_[i];
-        lookAt_[i] = tangled_[i] != 0 || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i];
+        lookAt_[i] = tangled_[i] != 0 || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i] ? 1 : 0;
         lookThrough = lookThrough || lookAt_[i] != 0;
     }
     if (!lookThrough) return;
