@@ -80,8 +80,6 @@ public:
     // at rest, `time` seconds on; `sewing` and `draped` (ClothNews) as they were then.
     void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped = {});
     void setBody(sim::Body body);
-    // How the steps are worked out from now on, for this cloth and every later one. The cloth stays as it is draped.
-    void setSolver(sim::Solver solver);
     // What the steps watch from now on (sim::Watched), for this cloth and every later one; the news tells it.
     void setWatched(sim::Watched watched);
     // The panels that take no part (see sim::Cloth::leaveOut); the others do.
@@ -136,7 +134,6 @@ private:
     std::optional<sim::Cloth> cloth_;
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
-    sim::Solver solver_ = sim::Solver::Triangles;
     sim::Watched watched_ = sim::Watched::Nothing;
     std::vector<PanelId> leftOut_;
     struct Held {

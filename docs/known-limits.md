@@ -194,9 +194,7 @@ label on GitHub.
   box can end up through the next along its whole length.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
   2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
-  with Triangles 8 in its fabric of 1 mm, none of them between its red piece and the rest; with Particles
-  1, and from 4 to 37 in fabrics from 0.3 to 5 mm, where the pleat its split goes through can end on the
-  wrong side of the rest (seen at 0.3, 0.5 and 0.8 mm). The skirt shows a ridge across it at the hip line,
+  8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
   where the stitches end. Box pleats stitched down still pass through themselves (see above).
 - A seam on a pleated edge is sewn through each pleat only at that edge
   ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
@@ -522,7 +520,7 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- The Triangles solver, the one the program starts with, has these limits:
+- What keeps cloth from cloth has these limits:
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
     9 ms on average for the trousers, 18 ms for the T-shirt and trousers and
@@ -537,15 +535,12 @@ label on GitHub.
   - Cloth that goes through cloth is moved back out, but not where a seam
     holds it there, pulled tight: within two triangles of a seam it stays.
     After six seconds at particles 2 cm apart the T-shirt sample keeps 12
-    crossings (the old solver on the old mesh 60), the T-shirt body 1 (33), the
-    fitted shirt 19 (69), the T-shirt and trousers and the trousers none (30
-    and 6).
-  - The pleated skirt sample ends with no crossings (18 by Particles on the old
-    mesh), but a step on it takes about 30 ms against 23 ms, and a few small
+    crossings, the T-shirt body 1, the fitted shirt 19, the T-shirt and trousers
+    and the trousers none.
+  - The pleated skirt sample ends with no crossings, but a few small
     places still show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
-    the pleat's layers. The Waistband and skirt sample, which falls to the floor in a heap, 125 against
-    none. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
+    the pleat's layers. The Waistband and skirt sample, which falls to the floor in a heap, ends with 125. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
   - The number of crossings changes much with small changes: the order in which
@@ -563,28 +558,20 @@ label on GitHub.
     body and other cloth can be pushed through that cloth.
   - Layers rest a millimetre further apart than the fabric is thick, and a seam
     sewn through layers holds them as far apart.
-  - Which solver is used is not saved with the file and is no undo step; the
-    program starts with Triangles.
-- The old Particles solver, still in the list to compare, keeps particles
-  about six tenths of their distance apart. On particles spread evenly that
-  stops cloth only where the triangles happen to be small: two panels sewn to
-  each other go through each other beside the seam, and the T-shirt's back
-  crumples. Layers rest about 1 cm apart whatever the fabric's thickness.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
   its marks on the table.
 - What joins panels (stitches, the folds of seams, layers, cloth off cloth) is worked out on one of the processor's
-  cores; the rest of a step by Triangles is spread over them. By Particles the search for cloth near cloth is not.
+  cores; the rest of a step is spread over them.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
   them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at
   1 cm and 2.3 s at 0.5 cm.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
-  stepped until something is done to it (an edit, a pull, another body or solver, Play pressed again).
+  stepped until something is done to it (an edit, a pull, another body, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it
-  is; a pull or Play sets it going. Some cloth never rests and is stepped all the time (the Waistband
-  sample by Particles).
+  is; a pull or Play sets it going. Some cloth never rests and is stepped all the time.
 - While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so
   that it does not go on turning round the body: the body's friction does not hold it then. A garment
   is the panels its seams join; one with cloth that is draped already is left alone. A garment sewn

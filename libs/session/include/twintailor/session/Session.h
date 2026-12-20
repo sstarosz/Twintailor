@@ -42,7 +42,6 @@ struct BodySurface;
 namespace twintailor::sim {
 struct ClothMesh;
 struct Obj;
-enum class Solver : char;
 enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
 
@@ -173,12 +172,8 @@ public:
     // it the cloth still stops far below (sim::noGround). Saved with the scene.
     void setGroundPresent(bool present);
     bool groundPresent() const;
-    // How the cloth's steps are worked out (sim::Solver). Chosen while a cloth is draped, the cloth carries on
-    // from where it is. It is the program's for as long as it runs: not saved, and not undone.
-    void setClothSolver(sim::Solver solver);
-    sim::Solver clothSolver() const;
     // What the cloth's steps tell of each particle (sim::Watched), for the 3D view to colour the cloth by:
-    // View > Developer. As the solver, the program's for as long as it runs: not saved, and not undone.
+    // View > Developer. The program's for as long as it runs: not saved, and not undone.
     void setClothWatched(sim::Watched watched);
     sim::Watched clothWatched() const;
     // A body shown in place of the avatar's while another is being chosen. It is

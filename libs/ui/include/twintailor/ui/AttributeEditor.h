@@ -64,7 +64,6 @@ public:
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         bool ground = true;
-        sim::Solver solver = sim::Solver::Triangles;
         friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
     // The settings shown when no panel or seam is: the simulation's, or a fabric's.
@@ -74,7 +73,6 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
               const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
-    QComboBox* solverList() const { return solver_; }  // its entries in the order of sim::Solver
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
     QPushButton* frontColour() const { return front_; }  // hidden as a fabric's numbers are
     QPushButton* backColour() const { return back_; }
@@ -123,7 +121,6 @@ signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
     // How the cloth's steps are worked out, picked from the list.
-    void solverChosen(sim::Solver solver);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
     // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
@@ -242,7 +239,6 @@ private:
     QToolButton* backAsFront_;
     Fabric look_;  // the one whose colours are shown
     QCheckBox* ground_;
-    QComboBox* solver_;
     std::array<ValueField*, fabricNumbers.size()> fabricFields_{};  // in the order of fabricNumbers
     ValueField* wearOrder_;
     ValueField* distance_;

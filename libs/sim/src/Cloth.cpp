@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -36,24 +35,6 @@ constexpr int mostSubSteps = 960;
 // gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
-
-// How far from a crease's line, in particle distances, particles on its two sides are left to the crease: it alone
-// keeps them apart, by its angle and the gap its layers need. Kept apart by their distance as well, the two pushed
-// the cloth to and fro for good, and a pleat pressed by creases never came to rest. So are two particles that each
-// lie on a crease turned the same way: the edges of two folds, which meet side by side as a knife pleat's fold
-// meets the next pleat's, and which a particle distance between them would push open. Folds turned the other way
-// (the two of one pleat) lie a layer apart and are kept apart as all other cloth.
-constexpr double besideACrease = 1.25;
-
-// Whether two places of a flat panel lie on the two sides of a crease, each within `reach` of its line.
-bool acrossACrease(const std::vector<CreaseLine>& creases, Vec2 one, Vec2 other, double reach) {
-    return std::ranges::any_of(creases, [&](const CreaseLine& line) {
-        const Vec2 along = line.end - line.start;
-        if (dot(along, along) < 1e-12) return false;
-        return cross(along, one - line.start) * cross(along, other - line.start) < 0.0 && distanceToSegment(one, line.start, line.end) <= reach &&
-               distanceToSegment(other, line.start, line.end) <= reach;
-    });
-}
 
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
@@ -224,7 +205,6 @@ private:
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
-    creasesOf_.resize(mesh.panels.size());
     kept_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
     for (const PanelMesh& panel : mesh.panels) {
@@ -262,13 +242,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         friction_.insert(friction_.end(), panel.points.size(), panel.friction);
         flat_.insert(flat_.end(), panel.points.begin(), panel.points.end());
         positions_[p] = start[p];
-        creasesOf_[p] = {panel.creases, besideACrease * panel.particleDistance};
-        for (const Vec2 point : panel.points) {
-            char on = 0;
-            for (const CreaseLine& line : panel.creases)
-                if (distanceToSegment(point, line.start, line.end) < 1e-6) on = line.angle > 0.0 ? 1 : 2;
-            onACrease_.push_back(on);
-        }
 
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
@@ -363,11 +336,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     out_.assign(mesh.panels.size(), 0);
     draped_.assign(at_.size(), 0);
     put_.assign(mesh.panels.size(), Put::Arranged);
-    // Particles are kept six tenths of a typical triangle side apart: close
-    // enough that neighbours in the mesh are left alone, far enough that one
-    // layer's particles cannot slip between another's. That holds a cloth as
-    // thick as a new document's; a thicker one is kept further apart by as much
-    // as it is thicker, a thinner one nearer.
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
         if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
     for (const Stitch& stitch : mesh.stitches) {
@@ -507,20 +475,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     }
 
     checkTheSeams();
-    findAlone();
     // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance.
     double finest = defaultParticleDistance;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
         if (firstOf_[p] != none) finest = std::min(finest, mesh.panels[p].particleDistance);
     substeps_ = std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / finest - 1e-9)), subSteps, mostSubSteps);
-    if (!edges_.empty()) {
-        std::vector<double> lengths;
-        lengths.reserve(edges_.size());
-        for (const Link& edge : edges_) lengths.push_back(edge.rest);
-        const auto median = lengths.begin() + std::ssize(lengths) / 2;
-        std::ranges::nth_element(lengths, median);
-        apart_ = 0.6 * *median + thickerThanHeld();
-    }
 }
 
 void Cloth::show() {
@@ -555,7 +514,6 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels) {
     if (joined) sewAgain();
     if (!sewing()) markDraped();
     measureOpenSeams();  // a seam of a panel left out holds nothing: it is not open any more
-    findAlone();
 }
 
 namespace {
@@ -1021,7 +979,7 @@ void Cloth::liftPlacedPanels(double floor) {
 }
 
 //----------------------------------------------------------------------------
-// Cloth against cloth by triangles. Two triangles are nearest at a corner of
+// Cloth against cloth. Two triangles are nearest at a corner of
 // one and the face of the other, or at a side of each: those pairs are pushed
 // apart when they are nearer than the cloth is thick. And what the lengths, the
 // stitches and the hand ask for moves no particle further than part of the way
@@ -1543,7 +1501,7 @@ void Cloth::keepFromTurning() {
     }
 }
 
-void Cloth::step(const Body& body, Solver solver, Watched watch) {
+void Cloth::step(const Body& body, Watched watch) {
     lastStep_ = StepTimes{.particles = at_.size(), .substeps = substeps_};
     watching_.assign(watch == Watched::Nothing ? 0 : at_.size(), 0.0F);
     lapFrom_ = std::chrono::steady_clock::now();
@@ -1591,8 +1549,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     // by Cloth::draped_: not draped, and draped.
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
     const std::array<double, 2> holds{sewing() ? 0.0 : 1.0, 1.0};
-    const bool byTriangles = solver == Solver::Triangles;
-    const double touching = layersApart(thickness_);  // how near cloth comes to cloth, by triangles
+    const double touching = layersApart(thickness_);  // how near cloth comes to cloth
     share(edges_, h * h, false);
     share(weaves_, h * h);
     share(folds_, h * h, true);
@@ -1605,7 +1562,6 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     speedRows_.resize(at_.size());
     const std::size_t panelHinges = kept_.empty() ? 0 : kept_.back().hinges;  // those of seams come after
     lap(StepPart::Start);
-    if (!byTriangles) findClosePairs(fastestNow);
     // A watch of its own for each panel's part of the work.
     struct Laps {
         PartTimes& times;
@@ -1617,9 +1573,9 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     };
     for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
-        if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
+        if (sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
         lap(StepPart::Search);
-        if (byTriangles) pushedApart_.resize(at_.size());
+        pushedApart_.resize(at_.size());
         pushedOut_.resize(at_.size());
         pressed_.resize(at_.size());
         // What the body and the floor pushed out is held back sideways by friction, as far as it was pushed in
@@ -1643,7 +1599,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
             const Particles of = particlesOf(panel);
             // Move freely.
             for (std::size_t i = of.first; i < of.last; ++i) {
-                if (byTriangles) pushedApart_[i] = {};
+                pushedApart_[i] = {};
                 pushedOut_[i] = {};
                 pressed_[i] = 0.0;
                 before_[i] = at_[i];
@@ -1722,41 +1678,16 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
             if (pass == 0) keepLayersInOrder(sub == 0);
             lap(StepPart::Stitches);
-            // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
-            // By triangles: what the lengths, folds and stitches asked for is not followed through cloth, and
-            // then cloth is pushed off cloth, which is never the way through.
-            if (byTriangles) {
-                keepInRoom();
-                keepTrianglesApart();
-            } else {
-                Vec3* const at = at_.data();
-                const double* const light = lightness_.data();
-                const double apartSquared = apart_ * apart_;
-                const char* const led = led_.empty() ? nullptr : led_.data();
-                for (const Pair& pair : close_) {
-                    if (led && (led[pair.a] || led[pair.b])) continue;  // the cloth under a hand is led through other cloth
-                    Vec3& a = at[pair.a];
-                    Vec3& b = at[pair.b];
-                    const double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-                    const double squared = dx * dx + dy * dy + dz * dz;
-                    if (squared >= apartSquared || squared < 1e-18) continue;
-                    const double gap = std::sqrt(squared);
-                    const double wa = light[pair.a], wb = light[pair.b];
-                    const double push = (apart_ - gap) / gap / (wa + wb);
-                    a.x -= dx * push * wa, a.y -= dy * push * wa, a.z -= dz * push * wa;
-                    b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
-                }
-            }
+            // What the lengths, folds and stitches asked for is not followed through cloth, and then cloth is
+            // pushed off cloth, which is never the way through.
+            keepInRoom();
+            keepTrianglesApart();
             lap(StepPart::ClothApart);
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
             onEachPanel([&](std::size_t panel, PartTimes& times) {
                 Laps laps{.times = times};
                 const Particles of = particlesOf(panel);
                 restOnBody(of, field, nearing, standing);
-                if (!byTriangles) {  // the old solver, kept to compare, holds back after each pass
-                    holdBack(of, 1.0);
-                    for (std::size_t i = of.first; i < of.last; ++i) pushedOut_[i] = {}, pressed_[i] = 0.0;
-                }
                 laps.lap(StepPart::Body);
                 keepShape(panel);
                 laps.lap(StepPart::Edges);
@@ -1767,11 +1698,11 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
             Laps laps{.times = times};
             const Particles of = particlesOf(panel);
             restOnBody(of, field, nearing, standing);
-            // By triangles what the body and the floor pushed out is held back once, after everything else:
+            // What the body and the floor pushed out is held back once, after everything else:
             // between the corrections it would undo what the stitches and lengths asked for, they would redo it,
             // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
             // back as much as it would after each of the two passes: cloth at rest on a leg stays.
-            holdBack(of, byTriangles ? 2.0 : 1.0);
+            holdBack(of, 2.0);
             laps.lap(StepPart::Body);
             // The speed is whatever movement is left.
             for (std::size_t i = of.first; i < of.last; ++i) {
@@ -1784,8 +1715,8 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
                 // where a stitch or a fold holds it against other cloth, the two would else push each other to and
                 // fro for good, and the cloth would never rest. While seams are drawn shut it keeps its speed, as
                 // tangled cloth does: slowed, it would be left behind by its seam.
-                if (watch == Watched::PushedOffCloth && byTriangles) watching_[i] += static_cast<float>(length(pushedApart_[i]));
-                if (byTriangles && !sewing()) {
+                if (watch == Watched::PushedOffCloth) watching_[i] += static_cast<float>(length(pushedApart_[i]));
+                if (!sewing()) {
                     const Vec3 pushed = pushedApart_[i];
                     const double far = length(pushed);
                     if (far > 1e-12) {
@@ -1796,7 +1727,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
                 }
                 // Cloth that goes through cloth is pushed about by what holds it there: it keeps none of that as
                 // speed. While seams are drawn shut it keeps its speed: slowed, it would be left behind by its seam.
-                if (byTriangles && tangled_[i] && !sewing()) speed_[i] = {};
+                if (tangled_[i] && !sewing()) speed_[i] = {};
                 const double fast = length(speed_[i]);
                 if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
             }
@@ -1814,25 +1745,21 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     checkTheSeams();
     show();
     lap(StepPart::Seams);
-    lastStep_.pairsLookedAt = byTriangles ? near_.size() : close_.size();
+    lastStep_.pairsLookedAt = near_.size();
     lastStep_.tangled = static_cast<std::size_t>(std::ranges::count_if(tangled_, [](char t) { return t != 0; }));
-    finishWatching(watch, byTriangles);
+    finishWatching(watch);
 }
 
 // What is watched that is not added up over the sub-steps is read now; then all of it is handed out panel by panel.
-void Cloth::finishWatching(Watched watch, bool byTriangles) {
+void Cloth::finishWatching(Watched watch) {
     if (watch == Watched::Nothing) {
         watched_.clear();
         return;
     }
     switch (watch) {
     case Watched::PairsLookedAt:
-        if (byTriangles) {
-            for (const std::array<uint32_t, 4>& who : near_)
-                for (const uint32_t particle : who) watching_[particle] += 1.0F;
-        } else {
-            for (const Pair& pair : close_) watching_[pair.a] += 1.0F, watching_[pair.b] += 1.0F;
-        }
+        for (const std::array<uint32_t, 4>& who : near_)
+            for (const uint32_t particle : who) watching_[particle] += 1.0F;
         break;
     case Watched::Stretch:
         for (const Link& edge : edges_) {
@@ -1911,91 +1838,6 @@ std::string_view nameOf(StepPart part) {
     case StepPart::Seams: return "Seams and hand-out";
     }
     return "";
-}
-
-//----------------------------------------------------------------------------
-// Cloth against cloth: which pairs of particles could touch during a step.
-// The step keeps them apart.
-
-namespace {
-
-constexpr double neighbourly = 2.1;  // particles closer than this many collision distances (as for a new document's fabric) in the flat pattern do not collide
-
-} // namespace
-
-void Cloth::findAlone() {
-    alone_.assign(at_.size(), 0);
-    for (const Thread& thread : threads_)
-        if (thread.holds) alone_[thread.a] = alone_[thread.b] = 1;
-    for (std::size_t i = 0; i < at_.size(); ++i)
-        if (out_[panelOf_[i]]) alone_[i] = 1;
-}
-
-// Lists the pairs of particles that could come within `apart_` of each other
-// during a step, using a grid of cells to look only nearby.
-void Cloth::findClosePairs(double fastestNow) {
-    close_.clear();
-    if (!behaviour_.collidesWithItself || apart_ <= 0.0 || at_.empty()) return;
-    // Two particles approach at most twice the fastest speed; beyond a few cm of slack the search would cost too much.
-    const double range = apart_ + std::min(2.0 * fastestNow * stepSeconds, 2.0 * apart_);
-    const double cell = range;
-
-    // Particles sorted by cell: the classic counting sort into a hashed table.
-    // Its size is a power of two, so that a slot is found with a mask rather
-    // than a division (27 of them for every particle), and it is kept from
-    // step to step.
-    const std::size_t table = std::bit_ceil(at_.size() * 2 + 1);
-    const auto slot = [mask = table - 1](std::int64_t x, std::int64_t y, std::int64_t z) {
-        std::uint64_t h = static_cast<std::uint64_t>(x) * 92837111ULL ^ static_cast<std::uint64_t>(y) * 689287499ULL ^ static_cast<std::uint64_t>(z) * 283923481ULL;
-        h ^= h >> 29;  // the high bits too, which a mask alone would not see
-        return static_cast<std::size_t>(h & mask);
-    };
-    cellOf_.resize(at_.size());
-    for (std::size_t i = 0; i < at_.size(); ++i)
-        cellOf_[i] = {static_cast<std::int64_t>(std::floor(at_[i].x / cell)), static_cast<std::int64_t>(std::floor(at_[i].y / cell)),
-                      static_cast<std::int64_t>(std::floor(at_[i].z / cell))};
-    std::vector<uint32_t>& first = slotFirst_;
-    first.assign(table + 1, 0);
-    bySlot_.resize(at_.size());
-    lookedBy_.assign(table, 0);
-    for (const auto& [x, y, z] : cellOf_) ++first[slot(x, y, z)];
-    for (std::size_t i = 1; i <= table; ++i) first[i] += first[i - 1];
-    for (std::size_t i = at_.size(); i-- > 0;) bySlot_[--first[slot(cellOf_[i][0], cellOf_[i][1], cellOf_[i][2])]] = static_cast<uint32_t>(i);
-    const std::vector<uint32_t>& sorted = bySlot_;
-    const double neighbours = neighbourly * (apart_ - thickerThanHeld());
-
-    for (uint32_t i = 0; i < at_.size(); ++i) {
-        if (alone_[i]) continue;
-        const auto [cx, cy, cz] = cellOf_[i];
-        // Two of the 27 cells around can share a slot of the table: it is
-        // looked through once, so that no pair is listed, and pushed apart, twice.
-        const uint32_t mark = i + 1;
-        for (std::int64_t x = cx - 1; x <= cx + 1; ++x)
-            for (std::int64_t y = cy - 1; y <= cy + 1; ++y)
-                for (std::int64_t z = cz - 1; z <= cz + 1; ++z) {
-                    const std::size_t s = slot(x, y, z);
-                    if (lookedBy_[s] == mark) continue;
-                    lookedBy_[s] = mark;
-                    for (uint32_t n = first[s]; n < first[s + 1]; ++n) {
-                        const uint32_t j = sorted[n];
-                        if (j <= i || alone_[j]) continue;
-                        if (lightness_[i] == 0.0 && lightness_[j] == 0.0) continue;
-                        const Vec3 between = at_[j] - at_[i];
-                        if (dot(between, between) > range * range) continue;
-                        // Particles this close in the flat pattern are neighbours, held
-                        // apart by the mesh itself: an edge joins them, or nearly.
-                        if (panelOf_[i] == panelOf_[j]) {
-                            const Vec2 flat = flat_[j] - flat_[i];
-                            if (dot(flat, flat) < neighbours * neighbours) continue;
-                            if (onACrease_[i] && onACrease_[i] == onACrease_[j]) continue;
-                            const Creases& creases = creasesOf_[panelOf_[i]];
-                            if (!creases.lines.empty() && acrossACrease(creases.lines, flat_[i], flat_[j], creases.reach)) continue;
-                        }
-                        close_.push_back({i, j});
-                    }
-                }
-    }
-    // A slot can also hold a cell further away: its particles are out of range and left out.
 }
 
 //----------------------------------------------------------------------------
