@@ -246,7 +246,7 @@ TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth 
     // turned at the fold's own line.
     const auto folded = [](double hold) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = 0.4, .stiffness = 80.0});
+        doc.set(FabricId{}, Fabric{.thickness = 0.4, .stiffnessWarp = 80.0, .stiffnessWeft = 80.0});
         const PanelId panel = doc.add(Panel{.name = "sheet"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
         const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
@@ -650,7 +650,7 @@ TEST_CASE("a stiffer fabric bends less easily: hung over a bar, a stiff wool 5 m
     // A strip 6 cm wide and 60 cm long laid across a bar 2 cm thick, 100 cm up, its middle on the bar.
     const auto hung = [](double thickness) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffness = 500.0 * thickness * thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
         const PanelId panel = doc.add(Panel{.name = "strip"});
         doc.add(panel, Rect{.width = 6_cm, .height = 60_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 102, 0}, .tilt = 90});
@@ -685,7 +685,7 @@ TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffn
     static constexpr double overhang = 4.0;  // cm past the held part
     const auto drop = [](double thickness, double particleDistance) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffness = 500.0 * thickness * thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
         const PanelId panel = doc.add(Panel{.name = "flap"});
         doc.add(panel, Rect{.width = 12_cm, .height = 8_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
@@ -714,13 +714,47 @@ TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffn
     EXPECT(thin > 3.0 * fine, "softer cloth is much easier to bend");
 }
 
+TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs over, and of its weft's where its weft does")
+{
+    static constexpr double overhang = 4.0;  // cm past the held part
+    // How stiff a beam would be that sags as far.
+    const auto measured = [](double warp, double weft, double grain) {
+        Document doc;
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = warp, .stiffnessWeft = weft});
+        const PanelId panel = doc.add(Panel{.name = "flap", .grain = grain});
+        doc.add(panel, Rect{.width = 12_cm, .height = 8_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const PanelMesh& flat = mesh.panels[0];
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y > overhang - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 4.0);
+        double free = 0.0;
+        int count = 0;
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++count;
+        return 0.02 * 981.0 * std::pow(overhang, 4) / (8.0 * (100.0 - free / std::max(count, 1))) / 10.0;  // in µN·m
+    };
+    const double even = measured(120.0, 120.0, 0.0), warp = measured(160.0, 80.0, 0.0), weft = measured(160.0, 80.0, 90.0), bias = measured(160.0, 80.0, 45.0);
+    std::printf("      a flap of 160 along its warp and 80 along its weft is as stiff as %.0f, %.0f and %.0f on the bias; one of 120 both ways as %.0f\n", warp, weft, bias, even);
+    const double stiffer = measured(192.0, 48.0, 0.0), softer = measured(192.0, 48.0, 90.0);
+    std::printf("      and one of 192 and 48 as %.0f and %.0f\n", stiffer, softer);
+    EXPECT((std::abs(warp / even - 160.0 / 120.0) < 0.1), "a third stiffer along the warp than halfway");
+    EXPECT((std::abs(weft / even - 80.0 / 120.0) < 0.1), "a third softer along the weft");
+    EXPECT((std::abs(bias / even - 1.0) < 0.1), "and halfway on the bias");
+    EXPECT((stiffer > 2.5 * softer), "four times as stiff one way as the other, it is much stiffer that way");
+}
+
 namespace {
 
 // How far the free end of a flap cut from `fabric`, held for 4 cm and 4 cm long past that, hangs below the held
 // one, beside a panel of a much heavier and stiffer cloth.
 double droopOf(const Fabric& fabric) {
     Document doc;
-    const PanelId beside = doc.add(Panel{.name = "beside", .fabric = doc.add(Fabric{.name = "other", .weight = 900.0, .stiffness = 300.0})});
+    const PanelId beside = doc.add(Panel{.name = "beside", .fabric = doc.add(Fabric{.name = "other", .weight = 900.0, .stiffnessWarp = 300.0, .stiffnessWeft = 300.0})});
     doc.add(beside, Rect{.width = 12_cm, .height = 8_cm});
     doc.arrange(beside, Arrangement{.placed = true, .at = {50, 100, 0}, .tilt = 90});
     const PanelId panel = doc.add(Panel{.name = "flap", .fabric = doc.add(fabric)});
@@ -745,8 +779,8 @@ double droopOf(const Fabric& fabric) {
 
 TEST_CASE("each panel bends as its own fabric does, whatever the others are cut from: a heavier one sags more, a stiffer one less")
 {
-    const double usual = droopOf({.weight = 200.0, .stiffness = 40.0}), heavy = droopOf({.weight = 400.0, .stiffness = 40.0});
-    const double stiff = droopOf({.weight = 200.0, .stiffness = 160.0}), both = droopOf({.weight = 400.0, .stiffness = 80.0});
+    const double usual = droopOf({.weight = 200.0, .stiffnessWarp = 40.0, .stiffnessWeft = 40.0}), heavy = droopOf({.weight = 400.0, .stiffnessWarp = 40.0, .stiffnessWeft = 40.0});
+    const double stiff = droopOf({.weight = 200.0, .stiffnessWarp = 160.0, .stiffnessWeft = 160.0}), both = droopOf({.weight = 400.0, .stiffnessWarp = 80.0, .stiffnessWeft = 80.0});
     std::printf("      a 4 cm flap drops %.2f cm in a canvas, %.2f cm twice as heavy, %.2f cm four times as stiff, %.2f cm twice both\n", usual, heavy, stiff, both);
     EXPECT((heavy > 1.15 * usual), "twice as heavy it sags more");
     EXPECT((stiff < 0.6 * usual), "four times as stiff it sags less");
@@ -817,7 +851,7 @@ TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fab
     };
     const auto swing = [](double damping) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.weight = 350.0, .stiffness = 80.0, .damping = damping});
+        doc.set(FabricId{}, Fabric{.weight = 350.0, .stiffnessWarp = 80.0, .stiffnessWeft = 80.0, .damping = damping});
         const PanelId panel = doc.add(Panel{.name = "flap"});
         doc.add(panel, Rect{.width = 12_cm, .height = 12_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
@@ -947,7 +981,7 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
     // A sheet dropped onto another lying on the floor, in a fabric 0.2 mm thick and in one 8 mm thick.
     const auto settle = [](double thickness) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffness = 500.0 * thickness * thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
         PanelId lower = doc.add(Panel{.name = "lower"});
         doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
         PanelId upper = doc.add(Panel{.name = "upper"});
@@ -991,7 +1025,7 @@ TEST_CASE("stepped by triangles, a sheet dropped onto another rests on it as far
     };
     const auto settle = [](double thickness, double particles) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffness = 500.0 * thickness * thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
         PanelId lower = doc.add(Panel{.name = "lower"});
         doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
         PanelId upper = doc.add(Panel{.name = "upper"});
@@ -1900,7 +1934,7 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
     Document doc;
-    doc.set(FabricId{}, Fabric{.thickness = 0.3, .stiffness = 45.0});
+    doc.set(FabricId{}, Fabric{.thickness = 0.3, .stiffnessWarp = 45.0, .stiffnessWeft = 45.0});
     const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
     doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});

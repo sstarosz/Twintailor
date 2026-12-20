@@ -228,7 +228,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     kept_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
     for (const PanelMesh& panel : mesh.panels) {
-        stiffness_.push_back(stiffnessOf(panel.stiffness));
+        const double grain = panel.grain * std::numbers::pi / 180.0;
+        stiffness_.push_back({stiffnessOf((panel.stiffnessWarp + panel.stiffnessWeft) / 2.0), stiffnessOf((panel.stiffnessWarp - panel.stiffnessWeft) / 2.0), {-std::sin(grain), std::cos(grain)}});
         slowness_.push_back(panel.damping / 100.0 / (2.0 * std::numbers::pi));  // a loss factor at one swing a second
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
@@ -641,6 +642,9 @@ constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster tha
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
+// How much more a Bend's stiffness leans to the warp's or the weft's than its own way does: cloth curved along its
+// warp is bent at sides that run every way, and those halfway would even the two out.
+constexpr double leansMore = 2.3;
 // How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
 // along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
 constexpr double bendPart = 0.6;
@@ -656,6 +660,16 @@ void putOutside(const DistanceField& field, Vec3& at, double distance) {
 }
 
 } // namespace
+
+double Cloth::stiffnessBetween(uint32_t a, uint32_t b) const {
+    const Stiffness &one = stiffness_[panelOf_[a]], &other = stiffness_[panelOf_[b]];
+    if (panelOf_[a] != panelOf_[b]) return one.middle == other.middle ? one.middle : 2.0 * one.middle * other.middle / (one.middle + other.middle);
+    if (one.lean == 0.0) return one.middle;
+    const Vec2 way = flat_[b] - flat_[a];
+    const double along = dot(way, one.warp), across = cross(way, one.warp);
+    const double turned = (along * along - across * across) / std::max(dot(way, way), 1e-18);  // 1 along the warp, -1 along the weft
+    return std::max(one.middle + leansMore * one.lean * turned, (one.middle - std::abs(one.lean)) / 4.0);
+}
 
 // How a correction to a link is shared between its two ends: by their
 // lightness, less a little for a compliant link, which gives instead. Worked

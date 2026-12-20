@@ -24,7 +24,7 @@
 // little as at 2 cm, at four times the work per particle.
 //
 // Bending is resisted twice over. Cloth is cut flat and is as hard to bend out
-// of that as its fabric is stiff (Fabric::stiffness): a box pleat's
+// of that as its fabric is stiff (Fabric::stiffnessWarp): a box pleat's
 // face stands flat, and a flap held at one end sags as a beam of that
 // stiffness does. That push is weak where the cloth is folded right back, so
 // the far corners of two triangles are kept apart too (Behaviour::bend), which
@@ -358,14 +358,11 @@ private:
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
     double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
-    // How stiff the cloth is between two particles, in g cm2/s2: its panel's, and across a seam what two
-    // fabrics in a row are together.
-    double stiffnessBetween(uint32_t a, uint32_t b) const {
-        const double one = stiffness_[panelOf_[a]], other = stiffness_[panelOf_[b]];
-        return one == other ? one : 2.0 * one * other / (one + other);
-    }
+    // How stiff the cloth is, in g cm2/s2, bent so that the way from one particle to the other curves: its
+    // panel's fabric's along that way, and across a seam what two fabrics in a row are together.
+    double stiffnessBetween(uint32_t a, uint32_t b) const;
     // How easily it folds there: Behaviour::bend, for its stiffness.
-    double bendsBetween(uint32_t a, uint32_t b) const { return behaviour_.bend / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffness)); }
+    double bendsBetween(uint32_t a, uint32_t b) const { return behaviour_.bend / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffnessWarp)); }
     static constexpr double stiffnessOf(double microNewtonMetres) { return microNewtonMetres * 10.0; }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double stepSquared, bool bending) const;
@@ -438,7 +435,13 @@ private:
     std::vector<Vec3> stepFrom_;     // where it was when this step began
     std::vector<uint32_t> panelOf_;  // its panel
     std::vector<double> friction_;   // its fabric's
-    std::vector<double> stiffness_;  // of each panel's fabric, in g cm2/s2
+    // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
+    // is than that, and which way its warp runs in the flat pattern.
+    struct Stiffness {
+        double middle = 0.0, lean = 0.0;
+        Vec2 warp{};
+    };
+    std::vector<Stiffness> stiffness_;
     std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)

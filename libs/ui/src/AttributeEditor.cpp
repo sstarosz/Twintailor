@@ -315,7 +315,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         {"Thickness", "How thick the fabric is: 0.2 mm is a silk, 1 mm a denim, 3 mm a wool coating. The 3D view draws the cloth this thick; "
                       "layers of cloth that touch lie this far apart.", 0.01},
         {"Weight", "What a square metre weighs: 70 g/m² is a silk, 200 a shirt, 350 a denim.", 2.0},
-        {"Stiffness", "How hard the fabric is to bend: 1 µN·m is a silk or a jersey, 5 a shirt, 9 a wool suiting, 27 a denim.", 0.1},
+        {"Stiffness, warp", "How hard it is to bend so that its warp curves, the threads that run with the grain: 1 µN·m is a silk or a jersey, "
+                            "5 a shirt, 10 a wool suiting, 36 a denim.", 0.1},
+        {"Stiffness, weft", "The same for its weft, the threads across the grain: mostly less, 18 µN·m for a denim.", 0.1},
         {"Friction", "How firmly it holds on the body, the floor and other cloth: 0 slides freely, 0.2 is a silk, 0.4 a denim.", 0.005},
         {"Stretch, warp", "How much longer it gets pulled along its warp, the threads that run with the grain, by 100 gf for each cm of its width "
                           "(E100 of the FAST test): 1 % is a shirt, 15 % a jersey, 0 does not stretch.", 0.1},
