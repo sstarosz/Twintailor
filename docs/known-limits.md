@@ -563,9 +563,11 @@ label on GitHub.
 - What joins panels (stitches, the folds of seams, layers, cloth off cloth) is worked out on one of the processor's
   cores; the rest of a step is spread over them.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
-  a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
-  them for the whole cloth. The T-shirt and trousers sample takes about 16 ms a step at 2 cm and 150 ms
-  at 1 cm over its first two seconds.
+  a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm. The T-shirt and trousers
+  sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
+  panel, such as a collar, sets them for the whole cloth only while seams close and while cloth goes
+  through cloth: a garment that stays tangled stays as slow
+  ([0115](decisions/0115-a-fine-panel-takes-more-sub-steps-only-while-it-is-sewn.md)).
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it

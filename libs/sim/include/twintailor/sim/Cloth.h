@@ -124,8 +124,9 @@ public:
     const std::vector<OpenSeam>& openSeams() const;
     // False if any position has stopped being a number.
     bool sound() const;
-    // How many sub-steps a step is cut into: 30 for cloth whose finest panel has particles 2 cm apart
-    // (defaultParticleDistance), and more for finer cloth, in proportion, up to 960.
+    // How many sub-steps the next step is cut into: 30 for cloth at 2 cm (defaultParticleDistance), and more for
+    // finer cloth, in proportion, up to 960. The finest panel sets them while seams close and while cloth goes
+    // through cloth; else the distance of most of the cloth does.
     int substeps() const;
     // How long the latest step took, part by part, on the clock. All zero before the first.
     const StepTimes& lastStep() const;

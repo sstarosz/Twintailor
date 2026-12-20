@@ -211,6 +211,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         // corners are kept apart, and they are kept in one plane.
         const auto link = [&](std::vector<Link>& links, uint32_t a, uint32_t b) { links.push_back({first + a, first + b, length(panel.points[b] - panel.points[a])}); };
         const bool stretches = std::max({panel.stretchWarp, panel.stretchWeft, panel.stretchBias}) > 0.0;
+        // How many sub-steps a step of this panel alone would take: its lengths are put right as often.
+        const int passes = std::clamp(static_cast<int>(std::ceil(defaultParticleDistance / panel.particleDistance - 1e-9)), 1, mostSubSteps / subSteps);
         const std::array<std::size_t, 4> firsts{edges_.size(), folds_.size(), bends_.size(), hinges_.size()};
         std::vector<std::array<uint32_t, 4>> joined;  // the particles of each triangle, and of each two beside each other
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
@@ -323,7 +325,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
             particles[n].erase(std::ranges::unique(particles[n]).begin(), particles[n].end());
             weaves_.insert(weaves_.end(), ofPiece[n].begin(), ofPiece[n].end());
             (n < strips ? strips_ : borders_).push_back(static_cast<uint32_t>(pieces_.size()));
-            pieces_.push_back({.panel = static_cast<uint32_t>(p), .particles = std::move(particles[n]), .stretches = stretches,
+            pieces_.push_back({.panel = static_cast<uint32_t>(p), .particles = std::move(particles[n]), .stretches = stretches, .passes = passes,
                                .ends = {end(edges_, ends[0], n, ofLink), weaves_.size(), end(folds_, ends[1], n, ofLink), end(bends_, ends[2], n, ofBend), end(hinges_, ends[3], n, ofHinge)}});
         }
         for (const double m : mass) cloth_.lightness.push_back(m > 0.0 ? 1.0 / m : 0.0);
@@ -480,11 +482,25 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     contact_.know(cloth_, std::move(faces));
     readyContact();
     checkTheSeams();
-    // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance.
-    double finest = defaultParticleDistance;
+    // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance: the
+    // finest panel's while seams close and while cloth goes through cloth, which fewer do not undo, and else that of
+    // most of the cloth. The few finer panels then put their lengths right more often in each.
+    const auto substepsAt = [](double distance) { return std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / distance - 1e-9)), subSteps, mostSubSteps); };
+    std::vector<std::pair<double, std::size_t>> distances;
+    std::size_t particles = 0;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
-        if (firstOf_[p] != none) finest = std::min(finest, mesh.panels[p].particleDistance);
-    substeps_ = std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / finest - 1e-9)), subSteps, mostSubSteps);
+        if (firstOf_[p] != none) distances.emplace_back(mesh.panels[p].particleDistance, mesh.panels[p].points.size()), particles += mesh.panels[p].points.size();
+    std::ranges::sort(distances);
+    sewingSubsteps_ = distances.empty() ? subSteps : substepsAt(std::min(defaultParticleDistance, distances.front().first));
+    wornSubsteps_ = sewingSubsteps_;
+    for (std::size_t finer = 0; const auto& [distance, count] : distances) {
+        finer += count;
+        if (2 * finer >= particles) {
+            wornSubsteps_ = substepsAt(std::min(defaultParticleDistance, distance));
+            break;
+        }
+    }
+    substeps_ = sewingSubsteps_;
 }
 
 void Solver::readyContact() {
@@ -859,8 +875,13 @@ void Solver::solve(std::span<const Weave> weaves) {
 
 void Solver::keepShape(std::size_t piece) {
     const Ends from = startOf(piece), to = pieces_[piece].ends;
-    if (pieces_[piece].stretches && (!sewing() || cloth_.draped[firstOf_[pieces_[piece].panel]] != 0)) solve(std::span(weaves_).subspan(from.weaves, to.weaves - from.weaves));
-    else solve(std::span(edges_).subspan(from.edges, to.edges - from.edges));
+    if (pieces_[piece].stretches && (!sewing() || cloth_.draped[firstOf_[pieces_[piece].panel]] != 0)) {
+        solve(std::span(weaves_).subspan(from.weaves, to.weaves - from.weaves));
+        return;
+    }
+    // Lengths that do not give are put right as often as finer cloth needs: each time reaches one particle further.
+    const int passes = (pieces_[piece].passes * subSteps + substeps_ - 1) / substeps_;
+    for (int pass = 0; pass < passes; ++pass) solve(std::span(edges_).subspan(from.edges, to.edges - from.edges));
 }
 
 // Moves the two ends of every link so that it is its rest length again.
@@ -1554,6 +1575,7 @@ void Solver::keepFromTurning() {
 }
 
 Solver::Now Solver::startStep(const Body& body) {
+    substeps_ = sewing() || contact_.tangledAnywhere() ? sewingSubsteps_ : wornSubsteps_;
     lastStep_ = StepTimes{.particles = cloth_.at.size(), .substeps = substeps_};
     offCloth_.assign(cloth_.at.size(), 0.0F);
     outOfBody_.assign(cloth_.at.size(), 0.0F);
