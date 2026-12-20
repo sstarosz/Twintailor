@@ -11,6 +11,7 @@
 //   twintailor_cloth_probe skirt.twintail            a saved file, on its own avatar
 //   twintailor_cloth_probe 11 --particles 1,2,3 --thickness 1,3,5 --csv sweep.csv
 //   twintailor_cloth_probe all --seconds 4 --quiet   only the table of how each case ended
+//   twintailor_cloth_probe drape --fabrics 2,4       a round cloth over a round plate, in wool and in denim
 //   twintailor_cloth_probe strips                    pleated strips hanging from a band held still, no body
 //   twintailor_cloth_probe 11 --by-particles         stepped the old way (sim::Solver::Particles), to set beside a run without
 //   twintailor_cloth_probe strips --sheet out/sheets/main --name main
@@ -143,11 +144,16 @@ constexpr std::array strips{
     Strip{.name = "strip-creases-box", .made = Strip::Made::ByCreases, .box = true},
 };
 
+// A round piece of cloth 60 cm across over a round plate 24 cm across that is held still, as laboratories measure how
+// a fabric drapes: its folds are free, so they show how it bends along its warp and its weft.
+constexpr std::string_view roundCloth = "drape";
+
 void printUse() {
     std::printf(
         "Drapes garments on the avatar without a window and prints how the cloth gets on.\n\n"
         "  twintailor_cloth_probe <garment>... [options]\n\n"
         "A garment is a sample's number (1 to %zu), \"all\" for every sample, a saved .twintail file, or\n"
+        "\"drape\" for a round cloth over a round plate, or\n"
         "\"strips\" for the pleated strips that hang from a band with no body (each also by its name, as\n"
         "the table shows it).\n\n"
         "  --seconds S         seconds of cloth for each case (6)\n"
@@ -279,6 +285,20 @@ std::shared_ptr<const sim::Body> theProjectsBody() {
 }
 
 std::expected<Garment, std::string> garmentFrom(const std::string& named) {
+    if (named == roundCloth) {
+        Document document;
+        const auto round = [&](const char* name, const Expr& radius, double height) {
+            const PanelId panel = document.add(Panel{.name = name});
+            document.add(panel, Circle{.radius = radius});
+            document.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}, .tilt = -90});
+            return panel;
+        };
+        const PanelId plate = round("plate", 12_cm, 100.0);
+        round("cloth", 30_cm, 100.5);
+        sim::Body nothing;
+        nothing.floor = sim::noGround;
+        return Garment{.name = named, .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {plate}, .bodyShown = false};
+    }
     if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
         PanelId band;
         Document document = documentOf(*strip, band);
