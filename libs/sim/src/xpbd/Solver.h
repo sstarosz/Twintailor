@@ -91,11 +91,13 @@ public:
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy);
 
-    // Lists what is near what if what it listed last is too old to tell what may touch. Gives how far the cloth has
-    // moved since it was listed.
-    double search(const Particles& cloth, double touching, double reach);
+    // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
+    bool isOld(const Particles& cloth, double touching);
+    void enclose(const Particles& cloth);
+    void find(const Particles& cloth, double reach);
+    void list(const Particles& cloth, double reach);
     void untangle(Particles& cloth, bool sewing);
-    void measureRoom(const Particles& cloth, double touching, double moved, bool sewing);  // how far each particle may go for now, and what could touch
+    void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
     void keepInRoom(Particles& cloth) const;
     void pushApart(Particles& cloth) const;
 
@@ -108,9 +110,7 @@ public:
 
 private:
     friend struct SolverParts;
-    double movedSinceSearch(const Particles& cloth, std::vector<double>& moved) const;  // each particle, and the one that moved most
     double atLeastApart(std::size_t pair) const;     // how near the two can have come since the search
-    bool isOld(double touching, double moved) const;  // what the search listed
     void moveOut(Particles& cloth, bool sewing, bool everywhere);
 
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
@@ -123,7 +123,8 @@ private:
     std::vector<double> apartAt_;                 // of each pair the search found: how far apart it was
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
-    std::vector<double> moved_;                   // how far each particle has moved since
+    std::vector<double> moved_;                   // how far each particle has moved since,
+    double mostMoved_ = 0.0;                      // and how far the one that moved most
     std::vector<Vec3> untangledAt_;               // where each particle was when untangle() last looked at it
     std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now

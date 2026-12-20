@@ -133,7 +133,7 @@ TEST_CASE("the report gives each part of a step its time and share, and what the
     const std::string report = times.report(std::nullopt);
     EXPECT((report.starts_with("3D still  ·  table still\n")), "it begins with the frames' line");
     EXPECT((report.find("20.0 ms a step") != std::string::npos), "then the whole step");
-    EXPECT((report.find("Search cloth near cloth") != std::string::npos && report.find("75 %") != std::string::npos), "the search took three quarters of it");
+    EXPECT((report.find("Cloth near cloth: pairs") != std::string::npos && report.find("75 %") != std::string::npos), "the search took three quarters of it");
     EXPECT((report.find("Edges") != std::string::npos && report.find("25 %") != std::string::npos), "and the edges the rest");
     EXPECT((report.find("2,925 particles, 30 sub-steps, 41,200 pairs") != std::string::npos), "and what the latest step looked at");
 }

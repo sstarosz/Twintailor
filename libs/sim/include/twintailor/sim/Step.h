@@ -30,7 +30,10 @@ struct OpenSeam {
 // The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
 enum class StepPart : std::uint8_t {
     Start,       // the body's distance to each particle, what was put inside it brought out, each length's share
-    Search,      // which cloth could come near which: the pairs looked at in the sub-steps
+    Boxes,       // how far the cloth moved since the search for cloth near cloth, and if that is too far, new boxes round its parts
+    Search,      // which boxes meet, and how far apart the cloth in them is: the pairs of cloth near cloth
+    Order,       // those pairs put in their order
+    Room,        // how far each particle may go before it could meet other cloth
     Untangle,    // cloth that went through cloth is moved back out of it
     Move,        // the particles move freely, and the hand leads the one it holds
     Bends,       // flat cloth resists bending
@@ -42,7 +45,7 @@ enum class StepPart : std::uint8_t {
     Speed,       // the speed each particle is left with
     Seams,       // which seams have closed, and the positions handed out
 };
-inline constexpr std::size_t stepParts = 12;
+inline constexpr std::size_t stepParts = 15;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 // What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).

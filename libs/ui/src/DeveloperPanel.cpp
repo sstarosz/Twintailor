@@ -29,7 +29,10 @@ namespace {
 // nothing beyond this dock.
 const std::array<QColor, sim::stepParts> partColours{
     QColor{130, 134, 142},  // Start
+    QColor{170, 62, 62},    // Boxes
     QColor{255, 107, 97},   // Search
+    QColor{255, 168, 158},  // Order
+    QColor{160, 96, 52},    // Room
     QColor{240, 140, 60},   // Untangle
     QColor{96, 110, 140},   // Move
     QColor{191, 158, 242},  // Bends

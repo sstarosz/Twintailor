@@ -74,17 +74,16 @@ struct SolverParts {
         const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
         const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
-        const auto moved = std::make_shared<double>(0.0);  // since the search, before untangling moved it further
+        const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
         const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
         const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
         return {
-            {"search", [](Solver& s, const Now& now) { s.contact_.search(s.cloth_, now.touching, now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) {
-                 std::vector<double> moved;
-                 return sub % 3 == 0 && s.contact_.isOld(now.touching, s.contact_.movedSinceSearch(s.cloth_, moved));
-             }},
-            {"untangle", [moved](Solver& s, const Now&) { *moved = s.contact_.movedSinceSearch(s.cloth_, s.contact_.moved_); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
-            {"find room", [moved](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, *moved, s.sewing()); }, Changes::Room, third},
+            {"boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
+            {"pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
+            {"order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"find room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},

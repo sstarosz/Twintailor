@@ -1103,48 +1103,50 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy);
 }
 
-// How far the particles have moved since the search, not counting what all of them moved together:
-// that brings none nearer to another.
-double SelfContact::movedSinceSearch(const Particles& cloth, std::vector<double>& moved) const {
+bool SelfContact::isOld(const Particles& cloth, double touching) {
     const std::size_t count = cloth.at.size();
-    moved.assign(count, 0.0);
-    if (searchedAt_.size() != count || count == 0) return std::numeric_limits<double>::infinity();
+    moved_.assign(count, 0.0);
+    mostMoved_ = 0.0;
+    if (searchedAt_.size() != count) return true;
+    // What all of the particles moved together is not counted: that brings none nearer to another.
     Vec3 together{};
     for (std::size_t i = 0; i < count; ++i) together = together + (cloth.at[i] - searchedAt_[i]);
-    together = together * (1.0 / static_cast<double>(count));
-    double most = 0.0;
+    together = together * (1.0 / static_cast<double>(std::max<std::size_t>(count, 1)));
     for (std::size_t i = 0; i < count; ++i) {
-        moved[i] = length(cloth.at[i] - searchedAt_[i] - together);
-        most = std::max(most, moved[i]);
+        moved_[i] = length(cloth.at[i] - searchedAt_[i] - together);
+        mostMoved_ = std::max(mostMoved_, moved_[i]);
     }
-    return most;
+    // Two that the search did not list may come to touch before it is looked at again.
+    return !(searchedWithin_ - 2.0 * mostMoved_ >= touching + nearlyTouching);
+}
+
+void SelfContact::enclose(const Particles& cloth) {
+    if (nearby_) nearby_->enclose(cloth.at);
+}
+
+void SelfContact::find(const Particles& cloth, double reach) {
+    if (nearby_) nearby_->find(cloth.at, reach);
+}
+
+void SelfContact::list(const Particles& cloth, double reach) {
+    nearestAt_.assign(cloth.at.size(), reach);
+    apartAt_.clear();
+    if (nearby_) nearby_->putInOrder();
+    for (const Touch& touch : pairs()) {
+        apartAt_.push_back(touch.apart);
+        for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
+    }
+    searchedAt_ = cloth.at;
+    moved_.assign(cloth.at.size(), 0.0);
+    mostMoved_ = 0.0;
+    searchedWithin_ = reach;
+    untangledAt_.clear();  // the pairs it lists anew are looked through
 }
 
 double SelfContact::atLeastApart(std::size_t pair) const {
     const Touch& touch = pairs()[pair];
     const double one = moved_[touch.who[0]], between = moved_[touch.who[1]], other = std::max(moved_[touch.who[2]], moved_[touch.who[3]]);
     return apartAt_[pair] - (touch.sides ? std::max(one, between) + other : one + std::max(between, other));
-}
-
-// Two that the search did not list may come to touch before it is looked at again.
-bool SelfContact::isOld(double touching, double moved) const { return !(searchedWithin_ - 2.0 * moved >= touching + nearlyTouching); }
-
-double SelfContact::search(const Particles& cloth, double touching, double reach) {
-    const double moved = movedSinceSearch(cloth, moved_);
-    if (!isOld(touching, moved)) return moved;
-    const std::size_t count = cloth.at.size();
-    nearestAt_.assign(count, reach);
-    apartAt_.clear();
-    if (nearby_)
-        for (const Touch& touch : nearby_->within(cloth.at, reach)) {
-            apartAt_.push_back(touch.apart);
-            for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
-        }
-    searchedAt_ = cloth.at;
-    moved_.assign(count, 0.0);
-    searchedWithin_ = reach;
-    untangledAt_.clear();  // the pairs it lists anew are looked through
-    return 0.0;
 }
 
 // Cloth that goes through cloth is moved back out, a little each time: wherever a side of one triangle goes
@@ -1266,14 +1268,14 @@ void SelfContact::moveOut(Particles& cloth, bool sewing, bool everywhere) {
     }
 }
 
-void SelfContact::measureRoom(const Particles& cloth, double touching, double moved, bool sewing) {
+void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewing) {
     const std::size_t count = cloth.at.size();
     touching_.clear();
     const double mayTouch = touching + nearlyTouching;
     const std::span<const Touch> near = pairs();
-    room_.assign(count, searchedWithin_ - 2.0 * moved);
+    room_.assign(count, searchedWithin_ - 2.0 * mostMoved_);
     for (std::size_t i = 0; i < count; ++i)
-        if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, nearestAt_[i] - 2.0 * moved);
+        if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, nearestAt_[i] - 2.0 * mostMoved_);
     // Two came nearer by no more than both have moved since the search: only pairs that may touch before the next
     // measuring by that are measured again, on all the cores, and then gone through in their order.
     emptied(nearIn_, near.size());
@@ -1769,13 +1771,20 @@ void Solver::step(const Body& body, Watched watch) {
     };
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
-            const double moved = contact_.search(cloth_, now.touching, now.reach);
-            lap(StepPart::Search);
+            const bool old = contact_.isOld(cloth_, now.touching);
+            if (old) contact_.enclose(cloth_);
+            lap(StepPart::Boxes);
+            if (old) {
+                contact_.find(cloth_, now.reach);
+                lap(StepPart::Search);
+                contact_.list(cloth_, now.reach);
+                lap(StepPart::Order);
+            }
             contact_.untangle(cloth_, sewing());
             lap(StepPart::Untangle);
-            contact_.measureRoom(cloth_, now.touching, moved, sewing());
+            contact_.measureRoom(cloth_, now.touching, sewing());
+            lap(StepPart::Room);
         }
-        lap(StepPart::Search);
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             moveFreely(piece, now);
