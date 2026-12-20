@@ -295,8 +295,8 @@ Tools that help a pattern fit real body proportions, kept together.
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0103](docs/decisions/0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md)); done when the pleated skirt has no more crossings than it had by Particles, a step is as fast as one by Particles was, and Particles is taken out with the list | L | | Thin layers, no slipping through |
-| A faster search for cloth near cloth: points in its grid, not boxes (tried: a step about 15 % faster, but one seam-fold test then misses by a few degrees), and searching again only round the cloth that moved | M | | Triangles as fast as Particles was |
+| Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0103](docs/decisions/0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md)), the only one since [decision 0112](docs/decisions/0112-each-solver-has-a-place-of-its-own.md) | Done | | Thin layers, no slipping through |
+| A faster search for cloth near cloth: points in its grid, not boxes (tried: a step about 15 % faster, but one seam-fold test then misses by a few degrees), and searching again only round the cloth that moved | M | | It is the slowest part of a step while cloth is sewn |
 | Bending from the angle between triangles | M | | Stiffness that does not depend on the mesh |
 | Friction between layers of cloth | S | | Layers that stay where they are put |
 | Gathers: cloth that hardly resists being pushed shorter, so a longer edge gathers onto a shorter one | M | #16 | Tried in 0.1.1: seams closed tighter (0.06 cm), but every cloth step took about a quarter longer, because buckling cloth moves and touches itself more |

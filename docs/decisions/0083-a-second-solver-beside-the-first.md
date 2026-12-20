@@ -1,6 +1,7 @@
 # 0083. A second solver beside the first, chosen from a list
 
 **Date:** 9 December 2026, with the owner
+**Replaced by [0112](0112-each-solver-has-a-place-of-its-own.md):** `Particles` and the list are gone.
 **Issues/PRs:** the roadmap's "Cloth against cloth with triangles, not only particles"
 
 ## Context

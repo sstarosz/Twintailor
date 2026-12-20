@@ -145,10 +145,6 @@ void Simulation::setBody(sim::Body body) {
     hand([this, body = std::move(body)]() mutable { body_ = std::move(body); });
 }
 
-void Simulation::setSolver(sim::Solver solver) {
-    hand([this, solver] { solver_ = solver; });
-}
-
 void Simulation::setWatched(sim::Watched watched) {
     hand([this, watched] { watched_ = watched; });
 }
@@ -257,7 +253,7 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     if (resting_) return true;
     carryOut([this] {
-        cloth_->step(body_, solver_, watched_);
+        cloth_->step(body_, watched_);
         ++steps_;
         if (!cloth_->sound()) {
             drop("");  // failed, with no error's words

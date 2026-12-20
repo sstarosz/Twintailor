@@ -29,6 +29,8 @@
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
+- **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
+  list with it. The cloth falls as it did by "Triangles".
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
