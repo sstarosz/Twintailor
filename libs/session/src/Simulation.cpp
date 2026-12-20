@@ -162,7 +162,10 @@ void Simulation::setBody(sim::Body body) {
 }
 
 void Simulation::setWatched(sim::Watched watched) {
-    hand([this, watched] { watched_ = watched; });
+    hand([this, watched] {
+        watched_ = watched;
+        publish();  // of the latest step: the cloth may be paused
+    });
 }
 
 void Simulation::leaveOut(std::vector<PanelId> panels) {
@@ -221,7 +224,7 @@ void Simulation::publish() {
         latest_.draped = cloth_->draped();
         latest_.step = cloth_->lastStep();
         latest_.watching = watched_;
-        latest_.watched = cloth_->watched();
+        latest_.watched = cloth_->watched(watched_);
         latest_.open = cloth_->openSeams();
     } else {
         latest_.mesh.reset();
@@ -269,7 +272,7 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     if (resting_) return true;
     carryOut([this] {
-        cloth_->step(body_, watched_);
+        cloth_->step(body_);
         ++steps_;
         if (!cloth_->sound()) {
             drop("");  // failed, with no error's words

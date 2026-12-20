@@ -146,9 +146,9 @@ struct SolverParts {
 
     // How often a whole step asks for memory, once the cloth runs.
     static long asksOf(Solver solver, const Body& body) {
-        for (int step = 0; step < 5; ++step) solver.step(body, Watched::Nothing);
+        for (int step = 0; step < 5; ++step) solver.step(body);
         const long before = asked;
-        solver.step(body, Watched::Nothing);
+        solver.step(body);
         return asked - before;
     }
 
@@ -156,10 +156,10 @@ struct SolverParts {
     // after that (a search), or, if it comes only before, at the start. Empty if the parts are not what a step does.
     static std::optional<std::vector<Measured>> measure(Solver solver, const Body& body, std::string_view only, int runs) {
         Solver whole = solver;
-        whole.step(body, Watched::Nothing);
+        whole.step(body);
         const std::vector<Part> parts = all();
         std::vector<Measured> found(parts.size());
-        const Now now = solver.startStep(body, Watched::Nothing);
+        const Now now = solver.startStep(body);
         const int halfway = solver.substeps_ / 6 * 3;
         for (int sub = 0; sub < solver.substeps_; ++sub)
             for (std::size_t p = 0; p < parts.size(); ++p) {
@@ -297,9 +297,9 @@ int main(int argc, char** argv) {
         const double made = lap();
         Solver first = fresh;
         lap();
-        first.step(project::avatar(), sim::Watched::Nothing);
+        first.step(project::avatar());
         const double step = lap();
-        first.step(project::avatar(), sim::Watched::Nothing);
+        first.step(project::avatar());
         std::printf("%s: made in %.0f ms, its first step %.0f ms, its second %.0f ms\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), made, step, lap());
         std::optional<Solver> draped;  // made only if a moment is not in the folder
         int steps = 0;
@@ -309,14 +309,14 @@ int main(int argc, char** argv) {
             std::ifstream in(folder / (name + ".moment"), std::ios::binary);
             if (!in.is_open()) {
                 if (!draped) draped = fresh;
-                for (; steps < moment.steps; ++steps) draped->step(project::avatar(), sim::Watched::Nothing);
+                for (; steps < moment.steps; ++steps) draped->step(project::avatar());
                 std::ofstream out(folder / (name + ".moment"), std::ios::binary);
                 SolverParts::write(out, *draped);
                 out.close();
                 in.open(folder / (name + ".moment"), std::ios::binary);
             }
             if (!SolverParts::read(in, solver)) return std::fprintf(stderr, "%s.moment is of another cloth. Name another folder.\n", name.c_str()), 1;
-            solver.step(project::avatar(), sim::Watched::Nothing);  // what the search keeps is there from the step before
+            solver.step(project::avatar());  // what the search keeps is there from the step before
             const std::optional<std::vector<Measured>> parts = SolverParts::measure(solver, project::avatar(), only, runs);
             if (!parts) return std::fprintf(stderr, "The parts are not what Solver::step does: bring SolverParts::all up to date.\n"), 1;
             const std::vector<Measured> before = load(folder / (name + ".parts"));

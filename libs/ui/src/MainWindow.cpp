@@ -251,7 +251,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     addDockWidget(Qt::BottomDockWidgetArea, developerDock_);
     resizeDocks({developerDock_}, {320}, Qt::Vertical);
     developerDock_->hide();
-    // The cloth is coloured only while the dock is shown: watching costs the steps a little.
+    // The cloth is coloured only while the dock is shown.
     connect(developerDock_, &QDockWidget::visibilityChanged, this, [this](bool shown) {
         session_.setClothWatched(shown ? developer_->chosenWatch() : sim::Watched::Nothing);
         if (!shown) return;

@@ -7,8 +7,7 @@
 //   cloth.step(body);            // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
-//   cloth.step(body, sim::Watched::PairsLookedAt);
-//   cloth.watched()[panel][point]  // how many pairs of cloth near cloth that particle was in
+//   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
 //
 // How a step is worked out is a solver's (src/xpbd/Solver.h).
 //
@@ -99,8 +98,7 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    // With `watch`, what it tells of each particle is kept for watched(); it costs a little more.
-    void step(const Body& body, Watched watch = Watched::Nothing);
+    void step(const Body& body);
 
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const;
@@ -131,9 +129,8 @@ public:
     int substeps() const;
     // How long the latest step took, part by part, on the clock. All zero before the first.
     const StepTimes& lastStep() const;
-    // What the latest step was told to watch, of each panel's particles as positions() has them; empty when
-    // it watched nothing.
-    const std::vector<std::vector<float>>& watched() const;
+    // What the latest step tells of each panel's particles, as positions() has them; empty for Nothing.
+    std::vector<std::vector<float>> watched(Watched what) const;
 
 private:
     // A panel with no cloth just now, with the mesh and the places it had when
