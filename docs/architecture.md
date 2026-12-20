@@ -134,6 +134,23 @@ there is now is `xpbd::Solver`.
   of `libs/sim/src/` is what knows no solver: `Drape`, `Locator`, `Spread`.
 - Only `Cloth.cpp` names a solver.
 
+`xpbd::Solver` only says in which order a step is worked out. The work is done by
+its parts, each a class with its own memory, source and tests: `Lengths`,
+`Bends`, `Creases`, `Stitches`, `ClothContact` and `OnBody`.
+
+- A part is given the places, speeds and lightness it works on and shows in its
+  arguments which of them it changes. It keeps nothing that another part changes.
+- What each correction takes of a particle is worked out when a particle's
+  lightness changes (`Solver::shareOut`): pinned, held, let go or left out.
+- **Numbers**: a place, a length and a mass are `double`, as a sub-step moves fine
+  cloth by less than a `float` can tell at 100 cm from the middle. What is worked
+  out from differences of places, four at a time, may be `float` (`Lengths`,
+  `Bends::slow`).
+- **Cores**: work on one panel touches that panel's particles only, so panels are
+  worked on side by side and the cloth comes out the same on any number of cores.
+  What joins panels (`Stitches`, seams in `Creases`, `ClothContact`) is worked
+  out on one, but for the search and the measuring.
+
 ## How data flows
 
     Document ──evaluate──▶ Result (2D outlines, problems)

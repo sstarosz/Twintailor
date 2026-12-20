@@ -12,5 +12,14 @@ twintailor_unit_tests(sim SOURCES
     ObjReadTests.cpp
     SpreadTests.cpp
     StepTests.cpp
+    xpbd/BendsTests.cpp
+    xpbd/ClothContactTests.cpp
+    xpbd/CreasesTests.cpp
+    xpbd/LengthsTests.cpp
+    xpbd/OnBodyTests.cpp
+    xpbd/FlatClothTests.cpp
+    xpbd/StepClockTests.cpp
+    xpbd/StitchesTests.cpp
+    xpbd/SubStepsTests.cpp
     xpbd/TouchingTests.cpp
 )

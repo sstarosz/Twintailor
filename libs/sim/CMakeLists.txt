@@ -15,7 +15,15 @@ twintailor_library(sim
         src/ObjRead.cpp
         src/Spread.cpp
         src/Step.cpp
+        src/xpbd/Bends.cpp
+        src/xpbd/ClothContact.cpp
+        src/xpbd/Creases.cpp
+        src/xpbd/Lengths.cpp
+        src/xpbd/OnBody.cpp
+        src/xpbd/FlatCloth.cpp
         src/xpbd/Solver.cpp
+        src/xpbd/StepClock.cpp
+        src/xpbd/Stitches.cpp
         src/xpbd/Touching.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads

@@ -1,38 +1,10 @@
 #pragma once
-// The method is XPBD with small steps: every step is cut into short
-// sub-steps, and in each the particles move freely and are then corrected so
-// that triangles keep their shape as far as their fabric does not stretch, the cloth resists bending, stitches close and
-// nothing is inside the body. It is stable for any setting, and the same
-// input always gives the same motion.
-//
-// Finer cloth takes more sub-steps (substeps()): each sub-step corrects a
-// length only once or twice, and a correction reaches one particle further
-// each time, so a mesh with more particles across the same cloth would hold
-// its lengths less well and be stretchier. With sub-steps in proportion to
-// how many particles there are along a length, cloth at 0.5 cm stretches as
-// little as at 2 cm, at four times the work per particle.
-//
-// Bending is resisted twice over. Cloth is cut flat and is as hard to bend out
-// of that as its fabric is stiff (Fabric::stiffnessWarp): a box pleat's
-// face stands flat, and a flap held at one end sags as a beam of that
-// stiffness does. That push is weak where the cloth is folded right back, so
-// the far corners of two triangles are kept apart too (Behaviour::bend), which
-// is strong on a sharp fold and nothing near flat.
-//
-// A crease held all the way is pressed sharp: the cloth turns along its line.
-// One held less in thick cloth is round (PanelMesh::roundOf): the cloth turns
-// over a band beside the line, and its two layers stand apart at the fold.
-//
-// Cloth is kept from passing through cloth triangle against triangle:
-// two layers rest as far apart as the cloth is thick
-// (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
-// sideways by friction; and what the lengths, the stitches and the hand ask
-// for moves no particle further at a time than part of the way to the nearest
-// cloth, so that cloth which is not through cloth does not go through it.
-// What a stitch holds, and a particle's neighbours in its panel, are passed by.
+// XPBD with small steps: every step is cut into short sub-steps, and in each the particles move freely and are then put
+// right by one part of the solver after another: Lengths, Bends, Creases, Stitches, ClothContact and OnBody. Each part
+// keeps its own memory and is given the places to put right. It is stable for any setting, and the same input always
+// gives the same motion.
+// (Macklin, Storey, Lu and others: "Small Steps in Physics Simulation", 2019.)
 
-#include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -40,6 +12,15 @@
 #include <vector>
 
 #include "../Drape.h"
+#include "Bends.h"
+#include "ClothContact.h"
+#include "Creases.h"
+#include "Hand.h"
+#include "Lengths.h"
+#include "OnBody.h"
+#include "FlatCloth.h"
+#include "StepClock.h"
+#include "Stitches.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -47,7 +28,6 @@
 
 namespace twintailor::sim {
 struct Body;
-class DistanceField;
 }  // namespace twintailor::sim
 
 namespace twintailor::sim::xpbd {
@@ -61,15 +41,15 @@ public:
     void pin(uint32_t panel, uint32_t point);
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
-    bool holding() const { return held_.has_value(); }
+    bool holding() const { return hand_.has_value(); }
     void leaveOut(const std::vector<uint32_t>& panels);
 
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
     double fastest() const { return fastest_; }
-    bool sewing() const { return !seamsClosed_; }
+    bool sewing() const { return stitches_.sewing(); }
     std::vector<uint32_t> draped() const;
-    const std::vector<OpenSeam>& openSeams() const { return open_; }
+    const std::vector<OpenSeam>& openSeams() const { return stitches_.openSeams(); }
     bool sound() const;
     int substeps() const { return substeps_; }
     const StepTimes& lastStep() const { return lastStep_; }
@@ -78,9 +58,9 @@ public:
     // For a cloth that goes on from this one. A panel is its index in the mesh.
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
-    bool isDraped(std::size_t panel) const;
+    bool isDraped(std::size_t panel) const { return draped_[panel] != 0; }
     Put put(std::size_t panel) const { return put_[panel]; }
-    double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
+    double closedAfterAChange() const { return stitches_.closedAfterAChange(at_); }  // how open a stitch carried over from this cloth may be and still count as closed
 
     void carry(std::size_t panel, const Motion& motion);  // its cloth goes along, drape and all; drawSeamsInAgain() follows
     void drawSeamsInAgain(double within);  // from where their sides are now, but for those this near
@@ -88,266 +68,62 @@ public:
     void countAsSewn();
 
 private:
-    struct Link {
-        uint32_t a = 0, b = 0;
-        double rest = 0.0;
-        double shareA = 0.0, shareB = 0.0;  // how much of a correction each end takes; set at the start of every step
-    };
-    // Four triangles with no particle in common, worked out at once, kept as they were cut as far as their
-    // fabric does not stretch: 1 cm along the warp and 1 cm along the weft stay that long and square to each
-    // other. Where 1 cm of warp now leads is the sides from the first corner to the second and to the third,
-    // each times its `warp`, and so for the weft. What gives is one over how hard a triangle is to stretch; the
-    // shares, and the two sums for the bias, are set at the start of every step.
-    struct Weave {
-        static constexpr std::size_t lanes = 4;
-        using Four = std::array<float, lanes>;
-        std::array<std::array<uint32_t, lanes>, 3> particles{};
-        std::size_t used = 0;  // the last may hold fewer than four; the rest repeat its first and are not written
-        std::array<Four, 2> warp{}, weft{};
-        Four warpGives{}, weftGives{}, biasGives{};
-        std::array<Four, 3> warpShare{}, weftShare{}, light{};
-        Four square{}, sheared{};
-    };
-    // The two triangles beside a side of the cloth that is no crease, brought back into one plane as they
-    // were cut, as hard to bend as the fabric is: the side's two particles and the two far corners. The sum
-    // of their places, each by its `curve`, is nothing while they lie flat, however stretched or turned, and
-    // points out of the bend when they do not. `area` is that of the two triangles; `share` is how much of a
-    // correction each particle takes, set at the start of every step.
-    struct Bend {
-        std::array<uint32_t, 4> particles{};
-        std::array<double, 4> curve{};
-        std::array<double, 4> share{};
-        double area = 0.0;
-    };
-    // A Bend whose fabric slows it as it bends (Fabric::damping), kept small: it is gone through in every
-    // sub-step. `share` is how much of the speed it bends with each particle loses.
-    struct Slowed {
-        std::array<uint32_t, 4> particles{};
-        std::array<float, 4> curve{}, share{};
-    };
-    void findSlowed(double h);  // those of bends_, at the start of every step
-    void slowBending(std::size_t panel);  // takes from the cloth's speed what the friction of its threads does as it bends
-    // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
-    // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
-    // flat pattern.
-    static Bend bendOf(const std::array<uint32_t, 4>& particles, const std::array<Vec2, 3>& left, const std::array<Vec2, 3>& right);
-    // A crease's stretch: the two triangles that share the side a-b, whose far corners are `left` and `right`
-    // looking from a to b, are turned `turn` radians (positive towards the front) and held as firmly as
-    // `hold` says. `give` is how much the hinge gives, worked out at the start of every step.
-    // A seam's fold is a hinge too: the triangle on the left is one panel's, the one on the right the other's,
-    // whose particles `sewnA` and `sewnB` are sewn to a and b. It turns the cloth as far as both stitches are shut.
-    struct Hinge {
-        uint32_t a = 0, b = 0, left = 0, right = 0;
-        double turn = 0.0;
-        double hold = 1.0;
-        double give = 0.0;
-        uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
-        bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
-    };
-    struct Thread {
-        uint32_t a = 0, b = 0;
-        double left = 0.0;  // how much thread is still to be drawn in
-        SeamId seam;
-        bool holds = true;  // false while a panel it sews is left out
-        // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
-        // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
-        // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
-        // by `front`, the way the cloth at a faces (shorter the nearer a is to a fold), from the triangles at
-        // a, `faces` of throughFaces_ from `firstFace`. A thread pulls only along itself: one that held b at a
-        // place off the cloth would pull the cloth sideways with nothing pulling back, and turn it. Drawn in,
-        // one sewn in from the edge, or one that holds b behind the cloth, lies straight across the cloth.
-        double under = 0.0;
-        double apart = 0.0;
-        // Where on the cloth b is sewn to: a, or a place in from the edge at a (Stitch::lap), as shares of the
-        // corners of the triangle it is in.
-        std::array<uint32_t, 3> on{};
-        std::array<double, 3> share{1.0, 0.0, 0.0};
-        uint32_t firstFace = 0, faces = 0;
-        Vec3 front{};
-    };
-    // Cloth beside a particle that a stitch through layers holds under other cloth: `particle`, a neighbour of
-    // the stitch's second particle, stays on that side of `face`, a triangle near its first.
-    struct Layered {
-        uint32_t particle = 0;
-        std::array<uint32_t, 3> face{};
-        uint32_t thread = 0;
-    };
-    // And a side of a triangle beside the second particle stays on that side of a side near the first.
-    struct LayeredSides {
-        std::array<uint32_t, 2> under{}, over{};
-        uint32_t thread = 0;
-    };
-    struct Held {
-        uint32_t particle;
-        double lightness;  // what it had before it was taken hold of
-        Vec3 to;
-    };
-    // The particle at a point of a panel; empty if the cloth has none there.
-    std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
-    // The particles of one panel: from the first up to the last.
-    struct Particles {
-        std::size_t first = 0, last = 0;
-    };
+    struct Parts;  // what the constructor works out before the members, in Solver.cpp
+    explicit Solver(Parts&& parts);
 
-    // The step.
-    // How far the cloth keeps from the floor and from the body:
-    // Behaviour::fromBody, or half its thickness if that is more.
-    double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
-    // How stiff the cloth is, in g cm2/s2, bent so that the way from one particle to the other curves: its
-    // panel's fabric's along that way, and across a seam what two fabrics in a row are together.
-    double stiffnessBetween(uint32_t a, uint32_t b) const;
-    // How easily it folds there: Behaviour::bend, for its stiffness.
-    double bendsBetween(uint32_t a, uint32_t b) const { return behaviour_.bend / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffnessWarp)); }
-    static constexpr double stiffnessOf(double microNewtonMetres) { return microNewtonMetres * 10.0; }
+    std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;  // empty if the cloth has none there
+    const Hand* hand() const { return hand_ ? &*hand_ : nullptr; }
+    void shareOut();      // how much of a correction each particle takes: again whenever a lightness changed
+    void drapeAll();      // what takes part is draped
+    void show();          // positions_ from at_
+
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
-    void share(std::vector<Link>& links, double stepSquared, bool bending) const;
-    void share(std::vector<Weave>& weaves, double stepSquared) const;
-    void solve(std::span<const Weave> weaves);
-    void solve(std::span<const Link> links);
-    void share(std::vector<Bend>& bends, double stepSquared) const;
-    void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
-    void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
-    void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
-    // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
-    void restOnBody(Particles of, const DistanceField* field, double nearing, double standing);
-
-    // Cloth against cloth.
-    void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
-    void keepTrianglesApart();
-    void keepInRoom();
-    void untangle();  // moves cloth that goes through cloth back out of it, a little
-    void show();  // positions_ from at_
-
-    // The seams.
-    Vec3 sewnTo(const Thread& thread) const;  // the place on the cloth its second particle is sewn to
-    double gapOf(const Thread& thread) const;  // how much further the second of the two it sews is from there than the layers between
-    void findFront();  // the way the cloth faces at each stitch through layers
-    // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
-    // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
-    void keepLayersInOrder(bool lookAtAll);
+    double start(const Body& body);       // puts outside what was put inside; gives the fastest particle's speed
+    void subStep(int which, double fastest, Watched watch, StepClock& clock);
+    void moveFreely(std::size_t panel);
+    void lookForCloth(double fastest, StepClock& clock);
+    void keepSpeed(std::size_t panel, Watched watch);  // whatever movement is left
     void keepFromTurning();
-    std::vector<Layered> layered_;
-    std::vector<LayeredSides> layeredSides_;
-    std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
-    std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
-    void checkTheSeams();
-    void sewAgain();             // some threads are to be drawn in: sewing begins again
-    void markDraped();           // what takes part is draped
-    void drape(uint32_t panel);  // one panel's cloth is draped
-    void listOpenSeams();     // when sewing ends: those that are open now
-    void measureOpenSeams();  // the listed ones again; those that have closed leave the list
-
-    // Adds the time since the last lap to `part`. One clock reading: a step has a few dozen a sub-step.
-    void lap(StepPart part);
-    // Panels are worked on side by side, each by itself: work(panel, times). Nothing in it touches another panel's
-    // particles, so the cloth moves exactly as if they were worked on one after another.
-    using PartTimes = std::array<double, stepParts>;
+    void finish(Watched watch);
+    void keepWatched(Watched watch);
+    // Panels are worked on side by side: work(panel, laps). Nothing in it touches another panel's particles, so the
+    // cloth moves exactly as if they were worked on one after another.
     template <class Work>
-    void onEachPanel(const Work& work);
-    // The time of work side by side, added to its parts as they shared it.
-    void lapTogether();
-    std::vector<uint32_t> clothPanels_;  // those that have cloth
-    std::vector<PartTimes> partTimes_;   // of each of them
-    StepTimes lastStep_;
-    std::vector<std::vector<float>> watched_;
-    std::vector<float> watching_;  // of each particle, while a step adds up what is watched
-    void finishWatching(Watched watch);
-    std::chrono::steady_clock::time_point lapFrom_;
+    void onEachPanel(StepClock& clock, const Work& work);
 
     Behaviour behaviour_;
-    int substeps_ = 30;  // substeps()
-    double time_ = 0.0;
+    FlatCloth cut_;
+    int substeps_;
+    double h_;  // seconds: a sub-step
+    double time_;
+    double fastest_ = 0.0;  // cm per second: the furthest a particle went over the last step, by that step's time
 
-    // Per panel.
-    std::vector<uint32_t> firstOf_;  // its first particle, or none
-    std::vector<char> out_;          // whether it is left out
-    std::vector<Put> put_;           // how it came to be where it is
-    Placement positions_;            // at_, panel by panel, as it is handed out
+    // By panel.
+    std::vector<char> out_;     // 1: it is left out
+    std::vector<char> draped_;  // 1: it keeps its weight and friction while seams are drawn closed
+    std::vector<Put> put_;
+    Placement positions_;       // at_, as it is handed out
 
-    // Per particle.
-    std::vector<Vec3> at_, before_, speed_;
+    // By particle.
+    std::vector<Vec3> at_, speed_;
+    std::vector<Vec3> before_;       // where it was as the sub-step began
+    std::vector<Vec3> stepFrom_;     // and as the step began
+    std::vector<Vec3> pushedApart_;  // how far cloth pushed it off cloth in this sub-step
     std::vector<double> lightness_;  // one over its mass; zero when it stands still: pinned, held or left out
     std::vector<double> own_;        // its lightness while it takes part and is not held
-    std::vector<double> clearance_;  // how far the body was when this step began, if within reach
-    std::vector<Vec3> stepFrom_;     // where it was when this step began
-    std::vector<uint32_t> panelOf_;  // its panel
     std::vector<double> friction_;   // its fabric's
-    // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
-    // is than that, and which way its warp runs in the flat pattern.
-    struct Stiffness {
-        double middle = 0.0, lean = 0.0;
-        Vec2 warp{};
-    };
-    std::vector<Stiffness> stiffness_;
-    std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
-    std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
-    std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed
 
-    // What holds the particles together.
-    std::vector<Link> edges_, folds_;
-    std::vector<Weave> weaves_;  // every triangle of cloth that stretches, four at a time
-    // Of each panel, where its edges_, weaves_, folds_, bends_ and hinges_ end (those of seams come after all). Its triangles are kept as they were cut by the one or the
-    // other: cloth that is being sewn, or that does not stretch, keeps their sides as long as they were cut. The
-    // threads pull far harder than anything does on cloth that is worn, and would distort it.
-    struct Kept {
-        std::size_t edges = 0, weaves = 0, folds = 0, bends = 0, hinges = 0;
-        bool stretches = false;
-    };
-    std::vector<Kept> kept_;
-    Kept keptBefore(std::size_t panel) const { return panel == 0 ? Kept{} : kept_[panel - 1]; }
-    Particles particlesOf(std::size_t panel) const { return {firstOf_[panel], firstOf_[panel] + positions_[panel].size()}; }
-    void keepShape(std::size_t panel);
-    std::vector<Bend> bends_;    // the same sides as folds_
-    std::vector<std::vector<Slowed>> slowed_;  // of each panel
-    using Row = std::array<float, 4>;        // a place or a speed, and a zero
-    std::vector<Row> placeRows_, speedRows_;  // slowBending's, kept so that it makes no new ones in every sub-step
-    std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
-    // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the
-    // triangle on either side, kept apart as folds_ keeps those inside a panel, and the two triangles, kept
-    // in one plane as bends_ keeps them; with the stitches' four particles (one side's and the particle it is
-    // sewn to, twice) and how far the fold has faded, 0 to 1.
-    struct SeamFoldEnds {
-        std::array<uint32_t, 4> sewn{};
-        double faded = 1.0;
-    };
-    std::vector<Link> seamFolds_;
-    std::vector<Bend> seamBends_;
-    std::vector<SeamFoldEnds> seamFoldEnds_;
-    std::vector<Thread> threads_;
-    std::optional<Held> held_;
-    double fastest_ = 0.0;           // cm per second: the furthest a particle went over the last step, by that step's time
-    std::vector<char> led_;          // of each particle, while a hand holds one: whether it is under the hand
+    Lengths lengths_;
+    Bends bends_;
+    Creases creases_;
+    Stitches stitches_;
+    ClothContact contact_;
+    OnBody onBody_;
+    std::optional<Hand> hand_;
 
-    // Cloth against cloth.
-    double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
-    std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
-    std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
-    std::vector<std::array<uint32_t, 4>> near_;   // the pairs within the search: a particle and a triangle, or two sides
-    std::vector<char> nearSides_;                 // which of the two each is
-    std::vector<std::array<uint32_t, 4>> nearFaces_;  // of two sides, the triangles of the first and of the second; `none` where there is none
-    std::vector<double> nearApart_;               // how far apart each is now, as findRoom() measured it; less than 0: not measured
-    std::vector<std::array<double, 4>> nearShare_;  // and where each is nearest (Touching.h)
-    std::vector<double> nearTouching_;            // how near each may come: no nearer than the fabric is thick, or than the pair is in the flat pattern
-    std::vector<Vec3> searchedAt_;                // where the particles were at the search
-    double searchedWithin_ = 0.0;                 // how far it looked
-    double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
-    std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
-    double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
-    std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
-    std::vector<std::array<uint32_t, 4>> touchWho_;  // the pairs that could touch before room is found again
-    std::vector<std::array<double, 4>> touchShare_;  // where each of them is nearest (Touching.h)
-    std::vector<double> touchTouching_;              // and how near it may come
-    std::vector<double> room_;                    // how far each particle may go from where it was when room was found
-    std::vector<Vec3> roomFrom_;
-    std::vector<Vec3> untangledAt_;               // where the particles were when untangle() last looked
-    std::vector<Vec3> pushedApart_;               // of each particle: how far cloth pushed it away from cloth in this sub-step
-    std::vector<Vec3> pushedOut_;                 // and how far the body and the floor pushed it out
-    std::vector<double> pressed_;                 // and how far in all, whichever way
-
-    // The seams.
-    bool seamsClosed_ = false;
-    double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
-    std::vector<OpenSeam> open_;
+    StepTimes lastStep_;
+    std::vector<float> watching_;  // by particle, while a step adds up what is watched
+    std::vector<std::vector<float>> watched_;
 };
 
 } // namespace twintailor::sim::xpbd
