@@ -68,6 +68,7 @@ struct Session::State {
     // The cloth in motion.
     std::unique_ptr<Simulation> simulation;
     ClothNews cloth;
+    bool prepared = false;  // the simulation was told to make the cloth ready that Play would start
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
@@ -373,6 +374,7 @@ void Session::setThreading(Threading threading) {
     dropCloth();
     state_->mesher.setThreading(threading);
     state_->simulation = std::make_unique<Simulation>(threading);
+    state_->prepared = false;
     state_->simulation->leaveOut(state_->scene.frozen);
     state_->simulation->setWatched(state_->clothWatched);
     state_->cloth = {};
@@ -422,7 +424,8 @@ void Session::followShapes(bool now) {
     const bool remeshed = mesher.remesh(editor_, now || drapeBack.has_value());
     if (std::optional<std::string> failed = mesher.takeProblem()) state_->toTell = std::move(failed);
     // Where its particles are arranged is worked out again only when the mesh or a placement changed.
-    if (mesher.arrange(document(), remeshed)) ++state_->sceneVersion;
+    const bool rearranged = mesher.arrange(document(), remeshed);
+    if (rearranged) ++state_->sceneVersion;
     const std::vector<Placed>& placed = mesher.places();
     Simulation& simulation = *state_->simulation;
 
@@ -465,6 +468,13 @@ void Session::followShapes(bool now) {
         simulation.start(mesher.mesh(), mesher.arranged(), state_->bodyForCloth());
         state_->clothPlaced = placed;
         state_->bodyInUse = bodyNow;
+    }
+    // Made ready for Play once the pattern has stood still for a frame: not for every place a drag passes.
+    if (remeshed || rearranged || simulation.exists()) {
+        state_->prepared = false;
+    } else if (!state_->prepared) {
+        simulation.prepare(mesher.mesh(), mesher.arranged());
+        state_->prepared = true;
     }
 }
 

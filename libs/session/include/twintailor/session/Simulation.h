@@ -58,6 +58,9 @@ public:
     Simulation(const Simulation&) = delete;
     Simulation& operator=(const Simulation&) = delete;
 
+    // Makes ready, in the background, the cloth that start() would make of these, so that start() need not. Nothing
+    // with Threading::OneStepPerAdvance, and nothing while there is a cloth.
+    void prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged);
     // A new cloth, starting where it is arranged.
     void start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
     // A new cloth that is one draped before, as restore() puts it back: where
@@ -107,8 +110,8 @@ public:
 
 private:
     // What is handed to the cloth: its work, and whether it is a follow(), which
-    // one with nothing moved a later follow() can stand in for.
-    enum class Kind : char { Other, Follow, FollowMoving };
+    // one with nothing moved a later follow() can stand in for, or a prepare(), which a later one can.
+    enum class Kind : char { Other, Follow, FollowMoving, Prepare };
     struct Change {
         std::function<void()> work;
         Kind kind = Kind::Other;
@@ -132,6 +135,12 @@ private:
 
     // The cloth's own things: touched only by whoever runs the cloth.
     std::optional<sim::Cloth> cloth_;
+    struct Ready {
+        std::shared_ptr<const sim::ClothMesh> mesh;
+        sim::Placement arranged;
+        sim::Cloth cloth;
+    };
+    std::optional<Ready> ready_;  // prepare()'s
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
     sim::Watched watched_ = sim::Watched::Nothing;

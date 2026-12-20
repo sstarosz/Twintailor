@@ -135,6 +135,30 @@ TEST_CASE("stopped, there is no cloth")
     EXPECT((!simulation.exists() && news.mesh == nullptr && news.positions.empty()), "nothing is left");
 }
 
+TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where it is arranged now")
+{
+    Document doc;
+    const auto mesh = aSheet(doc);
+    const sim::Placement arranged = sim::arranged(doc, *mesh);
+    sim::Placement higher = arranged;
+    for (auto& panel : higher)
+        for (Vec3& point : panel) point.y += 10.0;
+    const auto startedAt = [&](const sim::Placement* ready) {
+        Simulation simulation;
+        if (ready) simulation.prepare(mesh, *ready);
+        ClothNews news;
+        simulation.waitForChanges();
+        EXPECT((!simulation.exists() && !simulation.fetch(news)), "made ready, there is no cloth yet and no news of one");
+        simulation.start(mesh, arranged, sim::Body{});
+        simulation.waitForChanges();
+        EXPECT(simulation.fetch(news), "started, there is");
+        return news.positions;
+    };
+    EXPECT((startedAt(nullptr) == arranged), "not made ready, it starts where it is arranged");
+    EXPECT((startedAt(&arranged) == arranged), "made ready, too");
+    EXPECT((startedAt(&higher) == arranged), "and where it is arranged now, not where it was made ready for");
+}
+
 TEST_CASE("on its own thread, the cloth moves without being asked")
 {
     Document doc;
