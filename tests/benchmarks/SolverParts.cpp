@@ -18,6 +18,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -57,11 +58,14 @@ struct SolverParts {
         const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
         const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
-        const Work stay = [](Solver& s, const Now&) { s.keepInRoom(); };
-        const Work apart = [](Solver& s, const Now&) { s.keepTrianglesApart(); };
+        const auto moved = std::make_shared<double>(0.0);  // since the search, before untangling moved it further
+        const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
+        const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
+        const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
         return {
-            {"search", [](Solver& s, const Now& now) { s.search(now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.searchIsOld(now.touching, s.movedSinceSearch()); }},
-            {"find room", [](Solver& s, const Now& now) { s.findRoom(now.touching, now.reach); }, Changes::Room, [](const Solver&, const Now&, int sub) { return sub % 3 == 0; }},
+            {"search", [](Solver& s, const Now& now) { s.contact_.search(s.cloth_, now.touching, now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.contact_.isOld(now.touching, s.contact_.movedSinceSearch(s.cloth_)); }},
+            {"untangle", [moved](Solver& s, const Now&) { *moved = s.contact_.movedSinceSearch(s.cloth_); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"find room", [moved](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, *moved, s.sewing()); }, Changes::Room, third},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},
@@ -92,9 +96,9 @@ struct SolverParts {
 
     static std::vector<double> resultOf(const Solver& s, Changes changes) {
         if (changes == Changes::Nothing) return {};
-        if (changes == Changes::Room) return s.room_;
+        if (changes == Changes::Room) return s.contact_.room_;
         std::vector<double> numbers;
-        for (const Vec3& v : changes == Changes::Speeds ? s.speed_ : s.at_) numbers.insert(numbers.end(), {v.x, v.y, v.z});
+        for (const Vec3& v : changes == Changes::Speeds ? s.cloth_.speed : s.cloth_.at) numbers.insert(numbers.end(), {v.x, v.y, v.z});
         return numbers;
     }
 
@@ -125,7 +129,6 @@ struct SolverParts {
         whole.step(body, Watched::Nothing);
         const std::vector<Part> parts = all();
         std::vector<Measured> found(parts.size());
-        Measured untangle{.name = "  of it: untangling"};
         const Now now = solver.startStep(body, Watched::Nothing);
         const int halfway = solver.substeps_ / 6 * 3;
         for (int sub = 0; sub < solver.substeps_; ++sub)
@@ -140,16 +143,10 @@ struct SolverParts {
                     here.sub = sub;
                     here.once = best(solver, now, part.work, runs);
                 }
-                const bool room = part.changes == Changes::Room;
-                if (timed && room) untangle.once = best(solver, now, [](Solver& s, const Now&) { s.untangle(); }, runs);
-                const std::vector<Vec3> before = room ? solver.untangledAt_ : std::vector<Vec3>{};
                 part.work(solver, now);
-                const auto same = [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
-                if (room && !std::ranges::equal(before, solver.untangledAt_, same)) ++untangle.times;
                 if (timed) here.result = resultOf(solver, part.changes);
             }
         if (resultOf(whole, Changes::Places) != resultOf(solver, Changes::Places) || resultOf(whole, Changes::Speeds) != resultOf(solver, Changes::Speeds)) return std::nullopt;
-        if (const auto room = std::ranges::find(found, "find room", &Measured::name); room != found.end()) found.insert(room + 1, untangle);
         std::erase_if(found, [](const Measured& m) { return m.once == 0.0; });
         return found;
     }
@@ -157,13 +154,13 @@ struct SolverParts {
     // A moment of a drape: what a solver made anew does not know.
     static void write(std::ofstream& out, const Solver& s) {
         const auto put = [&](const auto& value) { out.write(reinterpret_cast<const char*>(&value), sizeof value); };
-        for (std::size_t i = 0; i < s.at_.size(); ++i) put(s.at_[i]), put(s.speed_[i]), put(s.draped_[i]);
+        for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) put(s.cloth_.at[i]), put(s.cloth_.speed[i]), put(s.cloth_.draped[i]);
         for (const Solver::Thread& thread : s.threads_) put(thread.left);
         put(s.seamsClosed_), put(s.drawnInAt_), put(s.time_);
     }
     static bool read(std::ifstream& in, Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
-        for (std::size_t i = 0; i < s.at_.size(); ++i) get(s.at_[i]), get(s.speed_[i]), get(s.draped_[i]);
+        for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) get(s.cloth_.at[i]), get(s.cloth_.speed[i]), get(s.cloth_.draped[i]);
         for (Solver::Thread& thread : s.threads_) get(thread.left);
         get(s.seamsClosed_), get(s.drawnInAt_), get(s.time_);
         s.show();
@@ -209,19 +206,18 @@ void print(const std::vector<Measured>& parts, const std::vector<Measured>& befo
     std::printf("  %-24s %9s %6s %10s %10s %7s  %s\n", "part", "once, us", "times", "ms a step", "before", "", "what it did");
     double all = 0.0, allBefore = 0.0;
     for (const Measured& part : parts) {
-        const bool within = part.name.starts_with(' ');  // counted in the part above it
         const double now = part.once * part.times;
-        if (!within) all += now;
+        all += now;
         const auto old = std::ranges::find(before, part.name, &Measured::name);
         std::string against;
         if (old != before.end()) {
             const double then = old->once * old->times;
-            if (!within) allBefore += then;
+            allBefore += then;
             double furthest = 0.0;
             if (old->result.size() == part.result.size())
                 for (std::size_t i = 0; i < part.result.size(); ++i) furthest = std::max(furthest, std::abs(part.result[i] - old->result[i]));
             against = std::format("{:10.2f} {:6.0f}%  {}", then, then > 0.0 ? 100.0 * now / then : 100.0,
-                                  within || part.result.empty() ? "" : old->result.size() != part.result.size() ? "another cloth" : furthest == 0.0 ? "the same" : std::format("differs by up to {:.2g}", furthest));
+                                  part.result.empty() ? "" : old->result.size() != part.result.size() ? "another cloth" : furthest == 0.0 ? "the same" : std::format("differs by up to {:.2g}", furthest));
         }
         std::printf("  %-24s %9.1f %6d %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, now, against.c_str());
     }
