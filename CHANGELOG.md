@@ -23,6 +23,8 @@
   a garment comes to rest sooner, a denim one most of all.
   ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
+- **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
+  less than half the time. A step takes about half as long as in 0.2.0, and the cloth falls the same.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and

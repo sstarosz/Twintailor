@@ -28,6 +28,10 @@ of the trousers' step, all on one core. While cloth is sewn, half of a step was 
 Tried and left out: comparing four boxes at once, which was slower as the boxes of one cell are few; and lengths and
 folds worked out two or four numbers at a time, which gained about 1 % for harder code.
 
+Measured on a quiet PC (i7-9700K), best of three in turn with version 0.2.0: a step of the trousers 11.5 to 5.2 ms, of
+cloth on a scanned body 36.4 to 19.4 ms, of cloth with no body 9.3 to 7.5 ms. While sewing, against the program just
+before: trousers 23.0 to 9.3 ms, T-shirt and trousers 46.9 to 18.2 ms, pleated skirt 35.4 to 19.8 ms.
+
 ## What follows
 
 - The search finds the same pairs as before, but the hashed grid's chance collisions changed the order of a few, and

@@ -371,7 +371,8 @@ label on GitHub.
 - A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
   open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open: 1 to 2 cm
   at 4 of 16 widths from 98 to 116 cm, tried with particles 2 cm apart. Which widths they are changes with the
-  order in which the solver goes through the pairs of cloth that is near.
+  order in which the solver goes through the pairs of cloth that is near. The two sides of a stitch may each move as
+  far as the cloth near it lets it, and where one may move further the stitch is pulled open.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
@@ -527,14 +528,14 @@ label on GitHub.
 ## SOL: cloth solver
 
 - The Triangles solver, the one the program starts with, has these limits:
-  - It is slower than the old Particles solver was on the old mesh: 1.2 to 2
-    times a step on the samples at particles 2 cm apart (the T-shirt body 10 ms
-    against 8.5 ms, the T-shirt and trousers 40 ms against 21.5 ms, the fitted
-    shirt 47 ms against 30 ms), more for a fabric 5 mm thick, and 5 times or more
-    at 1.2 cm, where the cloth no longer plays at the screen's pace. Cloth that
-    moves is searched for cloth nearby about once a step, and that search is
-    about a third of the step; while seams are drawn shut a step takes many times
-    longer for a moment.
+  - While a garment is sewn a step can take longer than the screen's 60 a second
+    allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
+    9 ms on average for the trousers, 18 ms for the T-shirt and trousers and
+    20 ms for the pleated skirt, on a processor with 8 cores. About 40 % of that
+    is the search for cloth near other cloth. Finer particles and a fabric
+    5 mm thick take longer.
+  - A garment of one large panel gains little from more cores: its lengths are
+    worked out on one.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
