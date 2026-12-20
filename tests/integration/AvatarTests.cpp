@@ -119,7 +119,7 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
     // The waistband-and-skirt of the owner's picture: the band's own seam and the
     // skirt's seam meet at one corner. Body friction used to hold that corner
     // 3 cm open while the seams pulled in; now nothing rubs until they are closed.
-    for (const double skirtWidth : {104.0, 110.0}) {  // wider than the avatar's hips: one that only just passes them can leave a stitch open (docs/known-limits.md)
+    for (const double skirtWidth : {100.0, 105.0}) {  // no narrower than the avatar's hips, which it must pass
         Document doc;
         const PanelId band = doc.add(Panel{.name = "band"});
         const OpRef<Rect> b = doc.add(band, Rect{.width = 72_cm, .height = 6_cm});

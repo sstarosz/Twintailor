@@ -839,7 +839,9 @@ void Cloth::solve(std::span<const Weave> weaves) {
         }
         const Vec3x4 warp = toB * four(weave.warp[0]) + toC * four(weave.warp[1]), weft = toB * four(weave.weft[0]) + toC * four(weave.weft[1]);
         const __m128 shear = dot(warp, weft);
-        const __m128 by = _mm_div_ps(shear, _mm_add_ps(four(weave.square), _mm_mul_ps(four(weave.sheared), shear)));
+        // Far askew the sum comes near nothing, or under it, and the cloth would fly apart.
+        const __m128 square = four(weave.square);
+        const __m128 by = _mm_div_ps(shear, _mm_max_ps(_mm_add_ps(square, _mm_mul_ps(four(weave.sheared), shear)), _mm_mul_ps(square, _mm_set1_ps(0.5F))));
         const Vec3x4 alongWarp = warp * by, alongWeft = weft * by;
         const Vec3x4 atB = (alongWeft * four(weave.warp[0]) + alongWarp * four(weave.weft[0])), atC = (alongWeft * four(weave.warp[1]) + alongWarp * four(weave.weft[1]));
         off[0] = off[0] - (atB + atC) * four(weave.light[0]);

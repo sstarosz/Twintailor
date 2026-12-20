@@ -790,6 +790,25 @@ TEST_CASE("a strip stretches along its warp, its weft and its bias by as much as
     EXPECT((std::abs(other - bias) < 0.3), "on either bias alike");
 }
 
+TEST_CASE("cloth pulled far askew does not fly apart, however far")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Body nothing;
+    nothing.floor = noGround;
+    for (const double askew : {-8.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 8.0}) {  // cm sideways for each cm up
+        Placement start = arranged(doc, mesh);
+        for (Vec3& p : start[0]) p.x += askew * (p.y - 100.0);
+        Cloth cloth(mesh, start);
+        run(cloth, nothing, 2.0);
+        INFO("askew by " << askew);
+        EXPECT((cloth.sound()), "every position is still a number");
+    }
+}
+
 TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fabric damps, and sags the same in the end")
 {
     // How far its free end goes up and down in its second second, and how far it hangs below the held one after eight.

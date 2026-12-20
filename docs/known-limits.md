@@ -368,8 +368,8 @@ label on GitHub.
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
-- A skirt that only just passes the hips (98 to 102 cm round on the avatar) can have a stitch pulled open by 1 to 12 cm
-  when its seams have closed and it gets its weight back. A few centimetres wider, it closes.
+- A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
+  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
