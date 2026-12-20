@@ -25,6 +25,21 @@ TEST_CASE("the time of a step is that of its parts together")
     times.milliseconds[static_cast<std::size_t>(StepPart::Edges)] = 2.0;
     EXPECT_NEAR(times.whole(), 3.5, "the search and the edges");
     EXPECT_NEAR(times.of(StepPart::Edges), 2.0, "each can be asked for");
+    times.milliseconds[static_cast<std::size_t>(StepPart::Order)] = 0.5;
+    EXPECT_NEAR(times.of(stepGroups[0]), 2.0, "the search's parts together");
+}
+
+TEST_CASE("each group of parts follows the one before, each part is in one at most, and no name is twice")
+{
+    std::set<std::string_view> names;
+    for (std::size_t part = 0; part < stepParts; ++part) names.insert(nameOf(static_cast<StepPart>(part)));
+    for (std::size_t g = 0; g < stepGroups.size(); ++g) {
+        EXPECT((stepGroups[g].first < stepGroups[g].last), "a group has more than one part");
+        if (g > 0) EXPECT((stepGroups[g - 1].last < stepGroups[g].first), "and stands after the group before");
+        names.insert(stepGroups[g].name);
+    }
+    EXPECT((names.size() == stepParts + stepGroups.size()), "a group is not named as a part is");
+    EXPECT((groupOf(StepPart::Order) == &stepGroups[0] && groupOf(StepPart::Move) == nullptr), "a part knows its group");
 }
 
 TEST_CASE("the hottest colour is the most any particle has, and always the same for stretch and tangled")

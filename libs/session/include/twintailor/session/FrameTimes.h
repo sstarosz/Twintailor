@@ -70,7 +70,7 @@ public:
     // news more often than the cloth steps. A count of 0 is news before any step, and is passed by too.
     void stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth);
     Times of(sim::StepPart part) const;
-    Times ofSearch() const;  // sim::searchParts together
+    Times of(const sim::StepGroup& group) const;  // all its parts together
     Times ofSteps() const;   // whole steps
     // The kept steps, oldest first.
     std::vector<sim::StepTimes> steps() const;

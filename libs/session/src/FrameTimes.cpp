@@ -97,10 +97,10 @@ FrameTimes::Times FrameTimes::of(sim::StepPart part) const {
     return timesOf(times);
 }
 
-FrameTimes::Times FrameTimes::ofSearch() const {
+FrameTimes::Times FrameTimes::of(const sim::StepGroup& group) const {
     std::vector<double> times;
     times.reserve(stepCount_);
-    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].search());
+    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].of(group));
     return timesOf(times);
 }
 
@@ -141,8 +141,9 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
     };
     for (std::size_t part = 0; part < sim::stepParts; ++part) {
         const auto which = static_cast<sim::StepPart>(part);
-        if (which == sim::searchParts.front()) add("Search cloth near cloth", ofSearch());
-        add(std::string(std::ranges::contains(sim::searchParts, which) ? "  " : "") + std::string(sim::nameOf(which)), of(which));
+        const sim::StepGroup* group = sim::groupOf(which);
+        if (group && group->first == which) add(std::string(group->name), of(*group));
+        add(std::string(group ? "  " : "") + std::string(sim::nameOf(which)), of(which));
     }
     const sim::StepTimes& latest = steps_[(nextStep_ + keptSteps - 1) % keptSteps];
     lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n", count(latest.particles),

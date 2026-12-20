@@ -33,20 +33,36 @@ const std::array<QColor, sim::stepParts> partColours{
     QColor{255, 118, 108},  // Search
     QColor{255, 178, 170},  // Order
     QColor{112, 58, 66},    // Room
-    QColor{240, 140, 60},   // Untangle
+    QColor{190, 100, 35},   // Crossings
+    QColor{255, 190, 130},  // MoveOut
     QColor{96, 110, 140},   // Move
     QColor{191, 158, 242},  // Bends
     QColor{255, 191, 69},   // Edges
     QColor{198, 226, 92},   // Folds
-    QColor{115, 173, 255},  // Stitches
-    QColor{242, 128, 199},  // Cloth off cloth
-    QColor{57, 197, 187},   // Body and floor
-    QColor{110, 214, 140},  // Speed
+    QColor{70, 120, 215},   // Stitches
+    QColor{150, 195, 255},  // Layers
+    QColor{200, 222, 255},  // Front
+    QColor{185, 85, 145},   // StayInRoom
+    QColor{255, 170, 222},  // PushApart
+    QColor{30, 145, 135},   // Body
+    QColor{125, 228, 218},  // Friction
+    QColor{60, 165, 95},    // Speed
+    QColor{150, 232, 172},  // SlowBending
+    QColor{205, 246, 215},  // Turning
     QColor{200, 190, 150},  // Seams and hand-out
 };
+// Of each of sim::stepGroups, its parts together.
+const std::array<QColor, sim::stepGroups.size()> groupColours{
+    QColor{226, 82, 78},    // the search
+    QColor{240, 140, 60},   // untangling
+    QColor{255, 191, 69},   // the shape
+    QColor{115, 173, 255},  // stitches
+    QColor{242, 128, 199},  // cloth off cloth
+    QColor{57, 197, 187},   // body and floor
+    QColor{110, 214, 140},  // speed
+};
 
-const QColor searchColour{226, 82, 78};  // sim::searchParts together
-constexpr auto searchName = "Search cloth near cloth";
+std::size_t indexOf(const sim::StepGroup& group) { return static_cast<std::size_t>(&group - sim::stepGroups.data()); }
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -110,9 +126,9 @@ public:
         clothStarts_ = std::move(clothStarts);
         update();
     }
-    // Whether the search's parts are told apart, or stand as one.
-    void showSearchParts(bool shown) {
-        searchParts_ = shown;
+    // Whether a group's parts are told apart, or stand as one.
+    void showParts(const sim::StepGroup& group, bool shown) {
+        opened_[indexOf(group)] = shown;
         update();
     }
 
@@ -130,8 +146,7 @@ protected:
             for (std::size_t part = 0; part < sim::stepParts; ++part) {
                 const double height = steps_[i].milliseconds[part] / top * area.height();
                 if (height <= 0.0) continue;
-                painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height),
-                                 isPutAway(part) ? searchColour : partColours[part]);
+                painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height), colourOf(part));
                 bottom -= height;
             }
         }
@@ -161,15 +176,25 @@ protected:
         }
         const sim::StepTimes& step = steps_[steps_.size() - 1 - static_cast<std::size_t>(fromRight)];
         QString text = QString("Step of %1").arg(milliseconds(step.whole()));
-        if (step.search() > 0.0) text += QString("\n%1  %2").arg(searchName, milliseconds(step.search()));
-        for (std::size_t part = 0; part < sim::stepParts; ++part)
+        for (std::size_t part = 0; part < sim::stepParts; ++part) {
+            const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
+            if (group && group->first == static_cast<sim::StepPart>(part) && step.of(*group) > 0.0)
+                text += QString("\n%1  %2").arg(QString::fromUtf8(group->name), milliseconds(step.of(*group)));
             if (step.milliseconds[part] > 0.0 && !isPutAway(part))
-                text += QString("\n%1  %2").arg(QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
+                text += QString("\n%1%2  %3").arg(group ? "    " : "", QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
+        }
         QToolTip::showText(event->globalPosition().toPoint(), text, this);
     }
 
 private:
-    bool isPutAway(std::size_t part) const { return !searchParts_ && std::ranges::contains(sim::searchParts, static_cast<sim::StepPart>(part)); }
+    bool isPutAway(std::size_t part) const {
+        const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
+        return group && !opened_[indexOf(*group)];
+    }
+    QColor colourOf(std::size_t part) const {
+        const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
+        return group && !opened_[indexOf(*group)] ? groupColours[indexOf(*group)] : partColours[part];
+    }
     QRectF plotArea() const {
         const double scale = fontMetrics().horizontalAdvance("100.0 ms") + 8.0;
         return QRectF(scale, 8.0, std::max(1.0, width() - scale - 4.0), std::max(1.0, height() - 16.0));
@@ -182,7 +207,7 @@ private:
     }
     std::vector<sim::StepTimes> steps_;
     std::vector<std::size_t> clothStarts_;  // where in steps_ another cloth starts
-    bool searchParts_ = false;
+    std::array<bool, sim::stepGroups.size()> opened_{};  // of each group, whether its parts are told apart
 };
 
 DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
@@ -229,32 +254,40 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         table->addWidget(made.share, at, 3, Qt::AlignRight);
         return made;
     };
-    auto* fold = new QPushButton(this);
-    fold->setObjectName("searchParts");
-    fold->setToolTip("Shows or puts away the parts of the search, here and in the chart.");
-    fold->setCheckable(true);
-    fold->setStyleSheet("QPushButton, QPushButton:hover, QPushButton:checked { border: none; padding: 0; margin: 0; min-width: 0; background: transparent; text-align: left; }");
-    // The top of the bars first, as they stand.
+    // The top of the bars first, as they stand. A group is one row, a click on it shows its parts under it.
+    std::array<QPushButton*, sim::stepGroups.size()> folds{};
     int at = 1;
     for (std::size_t part = sim::stepParts; part-- > 0;) {
         const auto which = static_cast<sim::StepPart>(part);
-        if (which == sim::searchParts.back()) search_ = row(at++, fold, searchColour);
-        constexpr int insetOfAPart = 18;  // pixels: its colour stands under the search's name
-        rows_[part] = row(at++, new QLabel(QString::fromUtf8(sim::nameOf(which)), this), partColours[part], std::ranges::contains(sim::searchParts, which) ? insetOfAPart : 0);
+        const sim::StepGroup* group = sim::groupOf(which);
+        if (group && group->last == which) {
+            auto* fold = new QPushButton(this);
+            fold->setObjectName(QString("fold: %1").arg(QString::fromUtf8(group->name)));
+            fold->setToolTip("Shows or puts away its parts, here and in the chart.");
+            fold->setCheckable(true);
+            fold->setStyleSheet("QPushButton, QPushButton:hover, QPushButton:checked { border: none; padding: 0; margin: 0; min-width: 0; background: transparent; text-align: left; }");
+            folds[indexOf(*group)] = fold;
+            groups_[indexOf(*group)] = row(at++, fold, groupColours[indexOf(*group)]);
+        }
+        constexpr int insetOfAPart = 18;  // pixels: its colour stands under its group's name
+        rows_[part] = row(at++, new QLabel(QString::fromUtf8(sim::nameOf(which)), this), partColours[part], group ? insetOfAPart : 0);
+        rows_[part].name->setObjectName(QString("part: %1").arg(QString::fromUtf8(sim::nameOf(which))));
     }
-    rows_[static_cast<std::size_t>(sim::StepPart::Search)].name->setObjectName("partSearch");
     whole_ = row(at, new QLabel("Whole step", this), std::nullopt);
     table->setColumnStretch(0, 1);
-    const auto showSearchParts = [this, fold](bool shown) {
-        fold->setText(QString(searchName) + (shown ? "  ▾" : "  ▸"));
-        for (const sim::StepPart part : sim::searchParts) {
-            const Row& of = rows_[static_cast<std::size_t>(part)];
-            for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) widget->setVisible(shown);
-        }
-        chart_->showSearchParts(shown);
-    };
-    connect(fold, &QPushButton::toggled, this, showSearchParts);
-    showSearchParts(false);
+    for (const sim::StepGroup& group : sim::stepGroups) {
+        QPushButton* fold = folds[indexOf(group)];
+        const auto showParts = [this, fold, &group](bool shown) {
+            fold->setText(QString::fromUtf8(group.name) + (shown ? "  ▾" : "  ▸"));
+            for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) {
+                const Row& of = rows_[part];
+                for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) widget->setVisible(shown);
+            }
+            chart_->showParts(group, shown);
+        };
+        connect(fold, &QPushButton::toggled, this, showParts);
+        showParts(false);
+    }
     side->addLayout(table);
 
     latest_ = quiet({}, this);
@@ -318,7 +351,7 @@ void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::opti
         row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
     };
     for (std::size_t part = 0; part < sim::stepParts; ++part) show(rows_[part], times.of(static_cast<sim::StepPart>(part)));
-    show(search_, times.ofSearch());
+    for (const sim::StepGroup& group : sim::stepGroups) show(groups_[indexOf(group)], times.of(group));
     show(whole_, whole);
     const std::vector<sim::StepTimes> steps = times.steps();
     if (steps.empty()) {
