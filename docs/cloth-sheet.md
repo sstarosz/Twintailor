@@ -35,6 +35,9 @@ does not keep, so they stay when the branch changes.
   36 cm wide when pleated and 40 cm long, of six knife pleats 3 cm deep or six
   box pleats 2 cm deep, made by the Pleats layer and by a plain rectangle with a Crease of 180
   degrees on every fold line; one more has six inverted box pleats 1 cm deep.
+- `drape`: a round cloth 60 cm across over a round plate 24 cm across that is
+  held still, as laboratories measure drape. Its folds are free, so it shows
+  what a fabric's numbers do.
 - a sample's number (`11` is the pleated skirt), `all`, or a saved
   `.twintail` file, on the avatar.
 - `--fabrics 1,2` cuts all panels from each of the ready fabrics, by its place

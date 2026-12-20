@@ -803,7 +803,8 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     mesh.panel = panel;
     mesh.thickness = fabric.thickness;
     mesh.weight = fabric.weight;
-    mesh.stiffness = fabric.stiffness;
+    mesh.stiffnessWarp = fabric.stiffnessWarp;
+    mesh.stiffnessWeft = fabric.stiffnessWeft;
     mesh.friction = fabric.friction;
     mesh.stretchWarp = fabric.stretchWarp;
     mesh.stretchWeft = fabric.stretchWeft;

@@ -10589,7 +10589,7 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
     EXPECT((w.doc().get(FabricId{}) == Fabric{} && thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
            "undo gives the default back, and the field shows it");
 
-    for (const auto& [number, text, value] : {std::tuple{&Fabric::weight, "350", 350.0}, std::tuple{&Fabric::stiffness, "27.5", 27.5}, std::tuple{&Fabric::friction, "0.4", 0.4}}) {
+    for (const auto& [number, text, value] : {std::tuple{&Fabric::weight, "350", 350.0}, std::tuple{&Fabric::stiffnessWarp, "27.5", 27.5}, std::tuple{&Fabric::friction, "0.4", 0.4}}) {
         ValueField* field = attributes.fabricField(number);
         type(field, text);
         w.window.tick();

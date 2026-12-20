@@ -104,7 +104,7 @@ struct PanelMesh {
     // Its fabric's, as Fabric has them.
     double thickness = Fabric{}.thickness;
     double weight = Fabric{}.weight;
-    double stiffness = Fabric{}.stiffness;
+    double stiffnessWarp = Fabric{}.stiffnessWarp, stiffnessWeft = Fabric{}.stiffnessWeft;
     double friction = Fabric{}.friction;
     double stretchWarp = Fabric{}.stretchWarp, stretchWeft = Fabric{}.stretchWeft, stretchBias = Fabric{}.stretchBias;
     double damping = Fabric{}.damping;

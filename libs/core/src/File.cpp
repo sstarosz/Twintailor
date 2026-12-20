@@ -272,7 +272,8 @@ std::string toText(const Document& doc, const SceneState& state) {
             const Fabric& fabric = doc.get(id);
             add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
             if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
-            add(out, " physics {} {} {}", fabric.weight, fabric.stiffness, fabric.friction);
+            add(out, " physics {} {} {}", fabric.weight, fabric.stiffnessWarp, fabric.friction);
+            if (fabric.stiffnessWeft != fabric.stiffnessWarp) add(out, " weft {}", fabric.stiffnessWeft);
             add(out, " stretch {} {} {}", fabric.stretchWarp, fabric.stretchWeft, fabric.stretchBias);
             add(out, " damping {}", fabric.damping);
             out += '\n';
@@ -845,7 +846,7 @@ private:
         }
         fabric.thickness = words.real();
         // Before a fabric had a stiffness of its own it followed from the thickness.
-        fabric.stiffness *= std::pow(fabric.thickness / Fabric{}.thickness, 2);
+        fabric.stiffnessWarp = fabric.stiffnessWeft = fabric.stiffnessWarp * std::pow(fabric.thickness / Fabric{}.thickness, 2);
         if (!id) {
             checkFabric(fabric);
             doc_.set(FabricId{}, std::move(fabric));
@@ -855,7 +856,8 @@ private:
         while (!words.done()) {
             const std::string what = words.word();
             if (what == "back") fabric.back = readColour(words);
-            else if (what == "physics") fabric.weight = words.real(), fabric.stiffness = words.real(), fabric.friction = words.real();
+            else if (what == "physics") fabric.weight = words.real(), fabric.stiffnessWarp = fabric.stiffnessWeft = words.real(), fabric.friction = words.real();
+            else if (what == "weft") fabric.stiffnessWeft = words.real();
             else if (what == "stretch") fabric.stretchWarp = words.real(), fabric.stretchWeft = words.real(), fabric.stretchBias = words.real();
             else if (what == "damping") fabric.damping = words.real();
             else throw Problem{"a fabric is followed by a word this program does not know"};

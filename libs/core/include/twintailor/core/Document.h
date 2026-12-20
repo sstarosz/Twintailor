@@ -110,7 +110,8 @@ struct Fabric {
     std::string name = "Cotton Poplin";
     double thickness = 0.1;  // cm
     double weight = 200.0;   // g/m²
-    double stiffness = 5.0;  // µN·m: how hard it is to bend (its bending rigidity)
+    // µN·m: how hard it is to bend (its bending rigidity) so that its warp threads curve, and so that its weft's do.
+    double stiffnessWarp = 5.0, stiffnessWeft = 5.0;
     double friction = 0.35;  // against the body, the floor and other cloth: 0 slides freely
     // How much longer it gets, in %, pulled along its warp, along its weft, and on the bias between them (which
     // shears it): with 100 gf for each cm of width along the threads and 5 gf on the bias, as the FAST
@@ -133,10 +134,11 @@ struct FabricNumber {
     // No for what is no number.
     constexpr bool allows(double value) const { return value >= least && value <= most; }
 };
-inline constexpr std::array<FabricNumber, 8> fabricNumbers{{
+inline constexpr std::array<FabricNumber, 9> fabricNumbers{{
     {&Fabric::thickness, "thickness", "cm", 0.01, 1.0},
     {&Fabric::weight, "weight", "g/m²", 10.0, 2000.0},
-    {&Fabric::stiffness, "stiffness", "µN·m", 0.01, 1000.0},
+    {&Fabric::stiffnessWarp, "stiffness along the warp", "µN·m", 0.01, 1000.0},
+    {&Fabric::stiffnessWeft, "stiffness along the weft", "µN·m", 0.01, 1000.0},
     {&Fabric::friction, "friction", "", 0.0, 1.0},
     {&Fabric::stretchWarp, "stretch along the warp", "%", 0.0, 200.0},
     {&Fabric::stretchWeft, "stretch along the weft", "%", 0.0, 200.0},
