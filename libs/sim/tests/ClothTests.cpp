@@ -1750,6 +1750,50 @@ TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs wi
 }
 
 // #319
+TEST_CASE("a seam stays shut under a hand that pulls the cloth hard beside it, with the body and other cloth in the way")
+{
+    // A front and a back sewn down both sides round an upright limb, pinned at the top.
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 8}});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -8}, .turn = 180});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    // Held up by the middle of each top, clear of the seams.
+    for (const uint32_t panel : {0U, 1U})
+        for (const uint32_t point : mesh.panels[panel].along(panel == 0 ? frontRect.top() : backRect.top())->points)
+            if (std::abs(mesh.panels[panel].points[point].x - 10.0) < 3.0) cloth.pin(panel, point);
+    const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 130, 0}, 5, 5, 48));
+    run(cloth, limb, 4.0);
+    const auto widest = [&] {
+        double most = 0.0;
+        for (const Stitch& s : mesh.stitches) most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        return most;
+    };
+    const double worn = widest();
+    uint32_t beside = 0;
+    const PanelMesh& flat = mesh.panels[0];
+    for (uint32_t i = 0; i < flat.points.size(); ++i)
+        if (length(flat.points[i] - Vec2{18, 10}) < length(flat.points[beside] - Vec2{18, 10})) beside = i;
+    double pulled = 0.0;
+    for (const Vec3 way : {Vec3{25, 0, 0}, Vec3{-25, 0, 0}, Vec3{0, 0, 25}, Vec3{-15, 0, -20}}) {
+        cloth.hold(0, beside, cloth.positions()[0][beside] + way);
+        run(cloth, limb, 1.0);
+        const double now = widest();
+        pulled = std::max(pulled, now);
+        std::printf("      pulled by (%.0f, %.0f, %.0f) cm: %.2f cm open\n", way.x, way.y, way.z, now);
+        cloth.letGo();
+        run(cloth, limb, 2.0);
+    }
+    std::printf("      the widest stitch: %.3f cm worn, %.2f pulled\n", worn, pulled);
+    EXPECT((pulled < 0.1), "no stitch opens by a millimetre");
+}
+
 TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the cloth it lies on, and let go it shuts again within 2 seconds")
 {
     Document doc;

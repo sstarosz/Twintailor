@@ -1807,6 +1807,9 @@ void Solver::step(const Body& body) {
             if (behaviour_.collidesWithItself) {
                 contact_.keepInRoom(cloth_);
                 contact_.pushApart(cloth_);
+                // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
+                // still on its way round other cloth.
+                if (!sewing()) pullStitches(false, now);
             }
             lap(StepPart::ClothApart);
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step

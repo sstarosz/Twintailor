@@ -77,6 +77,8 @@ struct SolverParts {
         const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
         const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
+        const Work hold = [](Solver& s, const Now& now) { s.pullStitches(false, now); };
+        const auto worn = [](const Solver& s, const Now&, int) { return !s.sewing(); };
         const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
         return {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
@@ -98,12 +100,14 @@ struct SolverParts {
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
             {"cloth off cloth", apart},
+            {"stitches after that", hold, Changes::Places, worn},
             {"body", body},
             {"lengths again", onStrips(lengths)},
             {"lengths again, borders", onBorders(lengths)},
-            {"stitches again", [](Solver& s, const Now& now) { s.pullStitches(false, now); }},
+            {"stitches again", hold},
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
+            {"stitches again after that", hold, Changes::Places, worn},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now& now) { s.holdBack(s.pieces_[p].particles, 2.0, now); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
