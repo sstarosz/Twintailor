@@ -26,6 +26,8 @@ its seams had closed. A real fabric loses much of what bends it to the friction 
 - Slowed while it is sewn, the pleated skirt closed its seams seconds later.
 - No measured values that could be trusted were found, so the five fabrics' numbers are estimates: more for a
   knit and a heavy cotton, less for wool and silk.
+- It runs in every sub-step, and takes about 2 ms of a step of 2,900 particles. In every fifth it cost less, but a
+  flap swung twice as wide after a second.
 
 ## What follows
 

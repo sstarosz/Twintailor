@@ -691,13 +691,32 @@ Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::a
 // that the sum is nothing, which gives by one over that (XPBD's compliance).
 void Cloth::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
-        const double gives = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
-        double whole = gives;
+        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
-        const double moved = whole - gives;
-        const double slowness = (slowness_[panelOf_[bend.particles[2]]] + slowness_[panelOf_[bend.particles[3]]]) / 2.0;
-        bend.slows = slowness > 0.0 && moved > 0.0 ? 1.0 / (moved + gives * std::sqrt(stepSquared) / slowness) : 0.0;
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
+    }
+}
+
+// Gone through from eight places of the cloth in turn: bends side by side share particles, and one after the other
+// each would wait for the last to be worked out.
+void Cloth::findSlowed(double h) {
+    constexpr std::size_t places = 8;
+    const std::size_t run = (bends_.size() + places - 1) / places;
+    slowed_.clear();
+    for (std::size_t n = 0; n < run * places; ++n) {
+        const std::size_t which = n / places + n % places * run;
+        if (which >= bends_.size()) continue;
+        const Bend& bend = bends_[which];
+        const double slowness = slowness_[panelOf_[bend.particles[0]]];  // both triangles are of one panel
+        double moved = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) moved += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        if (slowness <= 0.0 || moved <= 0.0) continue;
+        const double part = 1.0 / (moved + bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
+        Slowed& slowed = slowed_.emplace_back(Slowed{.particles = bend.particles});
+        for (std::size_t k = 0; k < 4; ++k) {
+            slowed.curve[k] = static_cast<float>(bend.curve[k]);
+            slowed.share[k] = static_cast<float>(part * lightness_[bend.particles[k]] * bend.curve[k]);
+        }
     }
 }
 
@@ -706,16 +725,34 @@ void Cloth::share(std::vector<Bend>& bends, double stepSquared) const {
 // Only a bend that grows or goes is slowed: one that turns as a whole keeps its speed, so that a fold standing
 // on the floor still falls over.
 void Cloth::slowBending() {
-    const Vec3* const at = at_.data();
-    Vec3* const speed = speed_.data();
-    for (const Bend& bend : bends_) {
-        if (bend.slows <= 0.0) continue;
-        const std::array<uint32_t, 4> who = bend.particles;
-        const Vec3 rate = speed[who[0]] * bend.curve[0] + speed[who[1]] * bend.curve[1] + speed[who[2]] * bend.curve[2] + speed[who[3]] * bend.curve[3];
-        const Vec3 off = at[who[0]] * bend.curve[0] + at[who[1]] * bend.curve[1] + at[who[2]] * bend.curve[2] + at[who[3]] * bend.curve[3];
-        const Vec3 taken = off * (bend.slows * dot(rate, off) / std::max(dot(off, off), 1e-18));
-        for (std::size_t k = 0; k < 4; ++k) speed[who[k]] = speed[who[k]] - taken * (lightness_[who[k]] * bend.curve[k]);
+    if (slowed_.empty()) return;
+    placeRows_.resize(at_.size());
+    speedRows_.resize(at_.size());
+    const auto rowOf = [](const Vec3& of) { return Row{static_cast<float>(of.x), static_cast<float>(of.y), static_cast<float>(of.z), 0.0F}; };
+    for (std::size_t i = 0; i < at_.size(); ++i) placeRows_[i] = rowOf(at_[i]), speedRows_[i] = rowOf(speed_[i]);
+    Row* const speeds = speedRows_.data();
+    const Row* const places = placeRows_.data();
+    const __m128 least = _mm_set1_ps(1e-18F);
+    const auto dotted = [](__m128 a, __m128 b) {  // in all four
+        const __m128 each = _mm_mul_ps(a, b);
+        const __m128 pairs = _mm_add_ps(each, _mm_shuffle_ps(each, each, _MM_SHUFFLE(2, 3, 0, 1)));
+        return _mm_add_ps(pairs, _mm_shuffle_ps(pairs, pairs, _MM_SHUFFLE(1, 0, 3, 2)));
+    };
+    for (const Slowed& bend : slowed_) {
+        const __m128 curve = _mm_loadu_ps(bend.curve.data()), share = _mm_loadu_ps(bend.share.data());
+        const std::array<__m128, 4> curves{_mm_shuffle_ps(curve, curve, 0x00), _mm_shuffle_ps(curve, curve, 0x55), _mm_shuffle_ps(curve, curve, 0xAA), _mm_shuffle_ps(curve, curve, 0xFF)};
+        const std::array<__m128, 4> shares{_mm_shuffle_ps(share, share, 0x00), _mm_shuffle_ps(share, share, 0x55), _mm_shuffle_ps(share, share, 0xAA), _mm_shuffle_ps(share, share, 0xFF)};
+        std::array<__m128, 4> speed{};
+        __m128 rate = _mm_setzero_ps(), off = _mm_setzero_ps();
+        for (std::size_t k = 0; k < 4; ++k) {
+            speed[k] = _mm_loadu_ps(speeds[bend.particles[k]].data());
+            rate = _mm_add_ps(rate, _mm_mul_ps(speed[k], curves[k]));
+            off = _mm_add_ps(off, _mm_mul_ps(_mm_loadu_ps(places[bend.particles[k]].data()), curves[k]));
+        }
+        const __m128 taken = _mm_mul_ps(off, _mm_div_ps(dotted(rate, off), _mm_add_ps(dotted(off, off), least)));
+        for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(speeds[bend.particles[k]].data(), _mm_sub_ps(speed[k], _mm_mul_ps(taken, shares[k])));
     }
+    for (std::size_t i = 0; i < speed_.size(); ++i) speed_[i] = {speedRows_[i][0], speedRows_[i][1], speedRows_[i][2]};
 }
 
 void Cloth::solve(const std::vector<Bend>& bends) {
@@ -1541,6 +1578,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     share(folds_, h * h, true);
     share(seamFolds_, h * h, true);
     share(bends_, h * h);
+    findSlowed(h);
     share(seamBends_, h * h);
     for (Hinge& hinge : hinges_) hinge.give = bendsBetween(hinge.left, hinge.right) / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     lap(StepPart::Start);

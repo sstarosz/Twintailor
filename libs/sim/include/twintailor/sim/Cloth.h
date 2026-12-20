@@ -265,8 +265,14 @@ private:
         std::array<double, 4> curve{};
         std::array<double, 4> share{};
         double area = 0.0;
-        double slows = 0.0;  // how much of the speed it bends with is taken in a sub-step (Fabric::damping), set with the shares
     };
+    // A Bend whose fabric slows it as it bends (Fabric::damping), kept small: it is gone through in every
+    // sub-step. `share` is how much of the speed it bends with each particle loses.
+    struct Slowed {
+        std::array<uint32_t, 4> particles{};
+        std::array<float, 4> curve{}, share{};
+    };
+    void findSlowed(double h);  // those of bends_, at the start of every step
     void slowBending();  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
@@ -451,6 +457,9 @@ private:
     std::vector<Kept> kept_;
     void keepShape();
     std::vector<Bend> bends_;    // the same sides as folds_
+    std::vector<Slowed> slowed_;
+    using Row = std::array<float, 4>;        // a place or a speed, and a zero
+    std::vector<Row> placeRows_, speedRows_;  // slowBending's, kept so that it makes no new ones in every sub-step
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
     // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the
     // triangle on either side, kept apart as folds_ keeps those inside a panel, and the two triangles, kept
