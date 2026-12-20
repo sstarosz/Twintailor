@@ -107,6 +107,7 @@ struct PanelMesh {
     double stiffness = Fabric{}.stiffness;
     double friction = Fabric{}.friction;
     double stretchWarp = Fabric{}.stretchWarp, stretchWeft = Fabric{}.stretchWeft, stretchBias = Fabric{}.stretchBias;
+    double damping = Fabric{}.damping;
     double grain = 0.0;  // degrees, the way its warp runs (Document::grainOf)
 
     // How many thicknesses of its cloth the radius is that a fold held by nothing would turn with.

@@ -368,6 +368,8 @@ label on GitHub.
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
+- A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
+  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
@@ -631,6 +633,9 @@ label on GitHub.
 - Cloth does not stretch while its seams are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
+- The ready fabrics' damping is an estimate. It slows bending alone, not
+  stretching, and not the fold of a seam. A real fabric also keeps a little of a
+  bend for good; here it goes back all the way.
 - Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
   poplin look alike in a pleated skirt. Finer particles show more, and are slower.
 - The ready fabrics' weight, thickness and stiffness are near measured ones; their
@@ -640,8 +645,7 @@ label on GitHub.
   garment is thick, also where two thin panels touch. The 3D view draws each panel as thick as its own fabric.
 - A selected panel is amber in 3D, not its fabric's colour. A fabric has no
   texture. Picking a colour pauses the cloth, as every change of the pattern does.
-- A stiff cloth swings for some seconds before it hangs still. No pins in the
-  window.
+- No pins in the window.
 - The simulation's settings hold the ground only: gravity and the collision with
   itself are fixed. Hiding the body in the Outliner also takes it
   out of the simulation; that will become a setting of its own.

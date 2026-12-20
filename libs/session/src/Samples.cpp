@@ -476,7 +476,7 @@ void addStockings(Document& doc) {
 
 Document stockings() {
     Document doc;
-    doc.set(FabricId{}, Fabric{.name = "Cotton Single Jersey", .thickness = 0.07, .weight = 145.0, .stiffness = 0.65, .friction = 0.4, .stretchWarp = 15.0, .stretchWeft = 30.0, .stretchBias = 6.0, .front = {150, 158, 160}});
+    doc.set(FabricId{}, Fabric{.name = "Cotton Single Jersey", .thickness = 0.07, .weight = 145.0, .stiffness = 0.65, .friction = 0.4, .stretchWarp = 15.0, .stretchWeft = 30.0, .stretchBias = 6.0, .damping = 50.0, .front = {150, 158, 160}});
     addStockings(doc);
     return doc;
 }
@@ -551,7 +551,7 @@ Document pleatedSkirt() {
     const OpRef<AddPoint> seamTop = doc.add(front, AddPoint{.at = {frontRect.top(), (Expr(redPleat) - 0.5) / pleats}});
     const OpRef<Line> seam = doc.add(front, Line{.from = seamTop.corner(), .angle = 270_deg});
     const OpRef<Cut> redCut = doc.add(front, Cut{.along = seam.line(), .keep = Cut::Side::Right});
-    const auto suiting = [](const char* name, FabricColour front) { return Fabric{.name = name, .thickness = 0.06, .weight = 210.0, .stiffness = 9.0, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .front = front}; };
+    const auto suiting = [](const char* name, FabricColour front) { return Fabric{.name = name, .thickness = 0.06, .weight = 210.0, .stiffness = 9.0, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0, .front = front}; };
     doc.set(FabricId{}, suiting("Navy Wool Suiting", {32, 42, 78}));
     const PanelId red = doc.add(Panel{.name = "red pleat", .fabric = doc.add(suiting("Red Wool Suiting", {176, 28, 40}))});
     doc.add(red, Offcut{.of = redCut});
@@ -843,7 +843,7 @@ Document fittedShirtAndTrousers() {
     }
     const std::vector<PanelId> ofShirt = doc.panels();
     addTrousers(doc);
-    const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffness = 27.0, .friction = 0.4, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 0.6, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
+    const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffness = 27.0, .friction = 0.4, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 0.6, .damping = 40.0, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
     for (const PanelId panel : doc.panels())
         if (!std::ranges::contains(ofShirt, panel) && doc.fabricOf(panel) != denim) doc.setFabric(panel, denim);
     return doc;

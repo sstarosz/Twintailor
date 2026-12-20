@@ -322,6 +322,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         {"Stretch, weft", "The same along its weft, the threads across the grain: 2 % is a shirt, 30 % a jersey.", 0.1},
         {"Stretch, bias", "How much longer it gets pulled between the two, lightly: 5 gf for each cm (EB5 of the FAST test). "
                           "0.6 % is a denim, 1 % a shirt, 5 % a silk or a jersey. The more, the softer it falls where it is cut on the bias.", 0.05},
+        {"Damping", "How fast it stops swinging by itself, by the friction of its threads (its loss factor at one swing a second): "
+                    "20 % suits a wool, 40 % a denim, 50 % a jersey; at 0 only the air stops it. Cloth at rest hangs the same.", 1.0},
     }};
     for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {
         const FabricNumber& which = fabricNumbers[i];

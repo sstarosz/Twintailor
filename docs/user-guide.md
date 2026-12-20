@@ -794,13 +794,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   from its drape. They are part of the pattern: saved with it, and undone with
   Ctrl+Z. The numbers of the ready fabrics:
 
-  | Fabric | Thickness | Weight | Stiffness | Friction | Stretch: warp | weft | bias |
-  | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 | 1 % | 2 % | 1.2 % |
-  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 | 2 % | 3 % | 4 % |
-  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 | 1 % | 2 % | 5 % |
-  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 | 1.5 % | 3 % | 0.6 % |
-  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 | 15 % | 30 % | 6 % |
+  | Fabric | Thickness | Weight | Stiffness | Friction | Stretch: warp | weft | bias | Damping |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 | 1 % | 2 % | 1.2 % | 30 % |
+  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 | 2 % | 3 % | 4 % | 20 % |
+  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 | 1 % | 2 % | 5 % | 20 % |
+  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 | 1.5 % | 3 % | 0.6 % | 40 % |
+  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 | 15 % | 30 % | 6 % | 50 % |
 
 - **Weight** is what a square metre weighs, and **Stiffness** how hard the
   fabric is to bend, as textile laboratories measure it (bending rigidity). A
@@ -815,6 +815,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   much on the bias, which is why a skirt cut on the bias clings and falls softly.
   A pattern saved before version 0.3 has fabrics that do not stretch, so it
   falls as it did.
+- **Damping** is how fast the fabric stops swinging by itself, as its threads rub
+  on each other where it bends: at 0 only the air stops it. It does not change
+  how far cloth sags at rest. Cloth whose seams are still closing is not slowed. A pattern
+  saved before version 0.3 has 0.
 - **Friction** is how firmly it holds on the body, the floor and other cloth: at
   0 it slides freely. Where two fabrics touch, it is halfway between theirs.
 - **Thickness** can be from 0.1 mm to 1 cm. The 3D view draws the cloth this thick: its front and back

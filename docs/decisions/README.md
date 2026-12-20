@@ -134,3 +134,4 @@ Write "reason not recorded" rather than guessing one.
 | 0106 | [Each panel is cut from a fabric of the pattern's list](0106-each-panel-is-cut-from-a-fabric.md) | 19 December 2026 |
 | 0107 | [A fabric has weight, stiffness and friction in the units they are measured in](0107-a-fabric-has-measured-physics.md) | 19 December 2026 |
 | 0108 | [Cloth stretches by its warp, weft and bias, and each panel has a grain](0108-cloth-stretches-along-its-grain.md) | 19 December 2026 |
+| 0109 | [Cloth loses its swing as it bends](0109-cloth-loses-its-swing-as-it-bends.md) | 19 December 2026 |

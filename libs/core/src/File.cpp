@@ -274,6 +274,7 @@ std::string toText(const Document& doc, const SceneState& state) {
             if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
             add(out, " physics {} {} {}", fabric.weight, fabric.stiffness, fabric.friction);
             add(out, " stretch {} {} {}", fabric.stretchWarp, fabric.stretchWeft, fabric.stretchBias);
+            add(out, " damping {}", fabric.damping);
             out += '\n';
         }
     for (PanelId id : doc.panels()) {
@@ -579,12 +580,12 @@ private:
         const long long version = words.whole();
         if (version < 1 || version > formatVersion) throw Problem{"this file was written by a newer version"};
         version_ = version;
-        if (version_ < 5) doc_.set(FabricId{}, unstretched(Fabric{}));
+        if (version_ < 5) doc_.set(FabricId{}, asBefore(Fabric{}));
     }
 
-    // Before a fabric had a stretch of its own, none did.
-    static Fabric unstretched(Fabric fabric) {
-        fabric.stretchWarp = fabric.stretchWeft = fabric.stretchBias = 0.0;
+    // Before a fabric had a stretch and a damping of its own, none did.
+    static Fabric asBefore(Fabric fabric) {
+        fabric.stretchWarp = fabric.stretchWeft = fabric.stretchBias = fabric.damping = 0.0;
         return fabric;
     }
 
@@ -837,7 +838,7 @@ private:
     void readFabric(Words& words) {
         // Before a pattern could have several, its one fabric was saved as its thickness alone.
         const std::optional<FabricId> id = version_ < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
-        Fabric fabric = unstretched({});
+        Fabric fabric = asBefore({});
         if (id) {
             if (id->value != 0) fresh(id->value);
             fabric.name = words.word();
@@ -856,6 +857,7 @@ private:
             if (what == "back") fabric.back = readColour(words);
             else if (what == "physics") fabric.weight = words.real(), fabric.stiffness = words.real(), fabric.friction = words.real();
             else if (what == "stretch") fabric.stretchWarp = words.real(), fabric.stretchWeft = words.real(), fabric.stretchBias = words.real();
+            else if (what == "damping") fabric.damping = words.real();
             else throw Problem{"a fabric is followed by a word this program does not know"};
         }
         checkFabric(fabric);

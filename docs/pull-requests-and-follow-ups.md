@@ -74,6 +74,9 @@ go on the `pictures` branch, one folder per pull request (`432/before-....png`,
 them with links like
 `https://github.com/sstarosz/Twintailor/blob/pictures/432/after-dart-inside.png?raw=true`.
 
+A picture that compares things says on itself what is what: a label over each
+column and beside each row, such as the fabric, and "Before" and "After".
+
 A new feature also has its picture in `CHANGELOG.md`, beside the line that tells
 of it, with the same kind of link: the changelog's section becomes the text of
 the GitHub release, where a path inside the repository does not work. A short GIF
