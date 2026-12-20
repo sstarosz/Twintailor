@@ -26,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Avatar.h"
@@ -278,7 +279,21 @@ int main(int argc, char** argv) {
     for (const int sample : samples) {
         const Document doc = session::samples()[static_cast<std::size_t>(sample - 1)].build();
         const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
-        const Solver fresh(mesh, sim::Drape{.at = sim::arranged(doc, mesh)}, {});
+        const sim::Placement arranged = sim::arranged(doc, mesh);
+        auto lap = [from = std::chrono::steady_clock::now()]() mutable {
+            const auto now = std::chrono::steady_clock::now();
+            return std::chrono::duration<double, std::milli>(now - std::exchange(from, now)).count();
+        };
+        (void)project::avatar();  // read once, and not counted
+        lap();
+        const Solver fresh(mesh, sim::Drape{.at = arranged}, {});
+        const double made = lap();
+        Solver first = fresh;
+        lap();
+        first.step(project::avatar(), sim::Watched::Nothing);
+        const double step = lap();
+        first.step(project::avatar(), sim::Watched::Nothing);
+        std::printf("%s: made in %.0f ms, its first step %.0f ms, its second %.0f ms\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), made, step, lap());
         std::optional<Solver> draped;  // made only if a moment is not in the folder
         int steps = 0;
         for (const Moment& moment : {Moment{"being sewn", 30}, Moment{"worn", 240}}) {
