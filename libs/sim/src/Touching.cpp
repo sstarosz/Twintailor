@@ -69,8 +69,9 @@ struct Box {
 constexpr Vec3 lowest(Vec3 a, Vec3 b) { return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)}; }
 constexpr Vec3 highest(Vec3 a, Vec3 b) { return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)}; }
 
-// What lies in each cell of a grid over all the things: those whose boxes reach into it. A thing lies in several
-// cells, so a search meets a thing more than once. The cells of a row lie one after another in memory, and
+// What lies in each cell of a grid over all the things. A thing no larger than a cell lies in the cell of its lowest
+// corner only, and a search looks one cell further that way; a larger one lies in every cell it reaches into, and
+// a search meets it more than once. The cells of a row lie one after another in memory, and
 // each thing in them beside its box in half precision, a little larger: a search reads a few rows from one end to the
 // other, and looks further only at those that can be near.
 class Cells {
@@ -86,35 +87,37 @@ public:
         first_.assign(1, 0);
         across_ = {0, 0, 0};
         if (things == 0) return;
-        // Cloth far from the rest would make the grid very large: its cells are made larger instead.
+        inOrder_ = 1.0 / cell;
+        // The grid is gone through as a whole each time it is filled: it has about a cell for each
+        // thing, however far apart the cloth lies.
         const Vec3 size = all.high - all.low;
-        const double most = static_cast<double>(things) * 32.0 + 64.0;
-        while ((size.x / cell + 2.0) * (size.y / cell + 2.0) * (size.z / cell + 2.0) > most + 1e5) cell *= 1.25;
+        const double most = static_cast<double>(things) + 64.0;
+        while ((size.x / cell + 1.0) * (size.y / cell + 1.0) * (size.z / cell + 1.0) > most) cell *= 1.1;
         perCm_ = 1.0 / cell;
-        for (std::size_t k = 0; k < 3; ++k) start_[k] = std::floor(along(all.low, k) * perCm_);
-        for (std::size_t k = 0; k < 3; ++k) across_[k] = static_cast<std::int64_t>(std::floor(along(all.high, k) * perCm_) - start_[k]) + 1;
-        first_.assign(static_cast<std::size_t>(across_[0] * across_[1] * across_[2]) + 1, 0);
-        const auto eachCell = [&](std::size_t i, const auto& each) {
-            if (skipped[i] || !isSomewhere(boxes[i])) return;
-            eachRow(boxes[i].low, boxes[i].high, [&](std::size_t from, std::size_t to) {
-                for (std::size_t c = from; c < to; ++c) each(c);
-            });
-        };
-        for (std::size_t i = 0; i < boxes.size(); ++i) eachCell(i, [&](std::size_t c) { ++first_[c + 1]; });
-        std::partial_sum(first_.begin(), first_.end(), first_.begin());
-        things_.resize(first_.back());
-        next_.assign(first_.begin(), first_.end() - 1);
+        start_ = all.low;
+        for (std::size_t k = 0; k < 3; ++k) across_[k] = static_cast<std::int64_t>(along(size, k) * perCm_) + 1;
+        lying_.clear();
         for (std::size_t i = 0; i < boxes.size(); ++i) {
-            const Thing thing{under(boxes[i].low), static_cast<uint32_t>(i), over(boxes[i].high), 0};
-            eachCell(i, [&](std::size_t c) { things_[next_[c]++] = thing; });
+            if (skipped[i] || !isSomewhere(boxes[i])) continue;
+            const Vec3 extent = boxes[i].high - boxes[i].low;
+            const bool small = std::max({extent.x, extent.y, extent.z}) * perCm_ <= 1.0;
+            eachRow(boxes[i].low, small ? boxes[i].low : boxes[i].high, 0, [&](std::size_t from, std::size_t to) {
+                for (std::size_t c = from; c < to; ++c) lying_.push_back({static_cast<uint32_t>(c), static_cast<uint32_t>(i)});
+            });
         }
+        first_.assign(static_cast<std::size_t>(across_[0] * across_[1] * across_[2]) + 1, 0);
+        for (const Lying& one : lying_) ++first_[one.cell + 1];
+        std::partial_sum(first_.begin(), first_.end(), first_.begin());
+        things_.resize(lying_.size());
+        next_.assign(first_.begin(), first_.end() - 1);
+        for (const Lying& one : lying_) things_[next_[one.cell]++] = {under(boxes[one.what].low), one.what, over(boxes[one.what].high), 0};
     }
     // Everything in the cells that a box reaches into whose own box reaches into it too, or nearly.
     template <class Each> void around(Vec3 low, Vec3 high, const Each& each) const {
         if (first_.size() < 2 || !isSomewhere({low, high})) return;
         const std::array<float, 3> less = under(low), more = over(high);
         const __m128 lows = _mm_setr_ps(less[0], less[1], less[2], 0.0F), highs = _mm_setr_ps(more[0], more[1], more[2], 0.0F);
-        eachRow(low, high, [&](std::size_t from, std::size_t to) {
+        eachRow(low, high, 1, [&](std::size_t from, std::size_t to) {
             for (const Thing *thing = things_.data() + first_[from], *end = things_.data() + first_[to]; thing != end; ++thing) {
                 const __m128 meets = _mm_and_ps(_mm_cmple_ps(_mm_loadu_ps(thing->low.data()), highs), _mm_cmpge_ps(_mm_loadu_ps(thing->high.data()), lows));
                 if ((_mm_movemask_ps(meets) & 7) == 7) each(thing->what);
@@ -122,7 +125,17 @@ public:
         });
     }
 
+    // Where a thing comes in the order a search lists what it finds: by the first cell that both reach into.
+    std::array<double, 4> turnOf(Vec3 low, const Box& box, uint32_t what) const {
+        std::array<double, 4> turn{0.0, 0.0, 0.0, static_cast<double>(what)};
+        for (std::size_t k = 0; k < 3; ++k) turn[k] = std::floor(std::max(along(low, k), along(box.low, k)) * inOrder_);
+        return turn;
+    }
+
 private:
+    struct Lying {
+        uint32_t cell, what;
+    };
     // Two lots of four numbers, each read at once; the fourth of each is not compared.
     struct Thing {
         std::array<float, 3> low;
@@ -137,15 +150,15 @@ private:
     static float over(double x) { return static_cast<float>(x) + std::abs(static_cast<float>(x)) * 2e-7F + 1e-30F; }
     static std::array<float, 3> under(Vec3 v) { return {under(v.x), under(v.y), under(v.z)}; }
     static std::array<float, 3> over(Vec3 v) { return {over(v.x), over(v.y), over(v.z)}; }
-    // The cells a box reaches into, a row at a time: from one to before another.
-    template <class Each> void eachRow(Vec3 low, Vec3 high, const Each& each) const {
+    // The cells a box reaches into, and so many before them, a row at a time: from one to before another.
+    template <class Each> void eachRow(Vec3 low, Vec3 high, std::int64_t before, const Each& each) const {
         std::array<std::int64_t, 3> from{}, to{};
         for (std::size_t k = 0; k < 3; ++k) {
-            const auto last = static_cast<double>(across_[k] - 1);
-            const double first = std::floor(along(low, k) * perCm_) - start_[k], end = std::floor(along(high, k) * perCm_) - start_[k];
-            if (end < 0.0 || first > last) return;
-            from[k] = static_cast<std::int64_t>(std::max(first, 0.0));
-            to[k] = static_cast<std::int64_t>(std::min(end, last));
+            // Counted from the grid's corner, so that cutting off what is behind the point rounds down.
+            const double end = (along(high, k) - along(start_, k)) * perCm_, last = static_cast<double>(across_[k]);
+            if (end < 0.0) return;
+            from[k] = std::max<std::int64_t>(static_cast<std::int64_t>(std::clamp((along(low, k) - along(start_, k)) * perCm_, 0.0, last)) - before, 0);
+            to[k] = std::min(static_cast<std::int64_t>(std::min(end, last)), across_[k] - 1);
         }
         for (std::int64_t x = from[0]; x <= to[0]; ++x)
             for (std::int64_t y = from[1]; y <= to[1]; ++y) {
@@ -153,10 +166,11 @@ private:
                 each(static_cast<std::size_t>(row + from[2]), static_cast<std::size_t>(row + to[2]) + 1);
             }
     }
-    double perCm_ = 1.0;
-    std::array<double, 3> start_{};
+    double perCm_ = 1.0, inOrder_ = 1.0;  // one over the size of a cell, and of those the order goes by
+    Vec3 start_{};
     std::array<std::int64_t, 3> across_{};
     std::vector<uint32_t> first_, next_;
+    std::vector<Lying> lying_;
     std::vector<Thing> things_;
 };
 
@@ -221,7 +235,11 @@ const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<cons
             for (std::size_t n = from; n < to; ++n) {
                 const uint32_t now = ++stretch.searches;
                 const auto metBefore = [&](uint32_t thing) { return std::exchange(stretch.metBy[thing], now) == now; };
-                search(static_cast<uint32_t>(n), metBefore, stretch.found);
+                const std::size_t before = stretch.found.size();
+                const Vec3 low = search(static_cast<uint32_t>(n), metBefore, stretch.found);
+                if (stretch.found.size() - before > 1)
+                    std::ranges::sort(stretch.found.begin() + static_cast<std::ptrdiff_t>(before), stretch.found.end(), {},
+                                      [&](const Touch& touch) { return mine.cells.turnOf(low, mine.boxes[touch.which[1]], touch.which[1]); });
             }
         });
         for (std::size_t which = 0; which < stretches; ++which) touches.insert(touches.end(), mine.stretches[which].found.begin(), mine.stretches[which].found.end());
@@ -255,14 +273,16 @@ const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<cons
     }
     cells.fill(cell, boxes, skipped);
     inStretches(at.size(), faces.size(), [&](uint32_t p, const auto& metBefore, std::vector<Touch>& found) {
-        if (leftOut[p]) return;
-        cells.around(at[p] - further, at[p] + further, [&](uint32_t f) {
+        const Vec3 low = at[p] - further;
+        if (leftOut[p]) return low;
+        cells.around(low, at[p] + further, [&](uint32_t f) {
             if (metBefore(f)) return;
             const std::array<uint32_t, 3>& t = faces[f];
             if (neighbours(p, t[0]) || neighbours(p, t[1]) || neighbours(p, t[2])) return;
-            const Touch touch{{p, t[0], t[1], t[2]}, false};
+            const Touch touch{{p, t[0], t[1], t[2]}, false, {p, f}};
             if (nearestOf(touch, at).apart < reach) found.push_back(touch);
         });
+        return low;
     });
 
     // A side with the sides near it, each pair once.
@@ -274,9 +294,10 @@ const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<cons
     }
     cells.fill(cell, boxes, skipped);
     inStretches(sides.size(), sides.size(), [&](uint32_t s, const auto& metBefore, std::vector<Touch>& found) {
-        if (skipped[s]) return;
+        const Vec3 low = boxes[s].low - further;
+        if (skipped[s]) return low;
         const std::array<uint32_t, 2>& one = sides[s];
-        cells.around(boxes[s].low - further, boxes[s].high + further, [&](uint32_t o) {
+        cells.around(low, boxes[s].high + further, [&](uint32_t o) {
             if (o <= s || metBefore(o)) return;
             const std::array<uint32_t, 2>& other = sides[o];
             if (neighbours(one[0], other[0]) || neighbours(one[0], other[1]) || neighbours(one[1], other[0]) || neighbours(one[1], other[1]))
@@ -284,6 +305,7 @@ const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<cons
             const Touch touch{{one[0], one[1], other[0], other[1]}, true, {s, o}};
             if (nearestOf(touch, at).apart < reach) found.push_back(touch);
         });
+        return low;
     });
     return touches;
 }

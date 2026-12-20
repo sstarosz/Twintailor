@@ -21,7 +21,7 @@ namespace twintailor::sim {
 struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
-    std::array<uint32_t, 2> which{};  // of two sides found by touchesWithin(), their places in its list
+    std::array<uint32_t, 2> which{};  // found by touchesWithin(): the places of the two in its lists of particles, triangles and sides
     friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
 };
 

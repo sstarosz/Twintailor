@@ -1,0 +1,138 @@
+// Unit tests of Touching.cpp: which parts of a cloth are near each other, against every pair tried in turn.
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <random>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "../src/Touching.h"
+#include "Expect.h"
+
+using namespace twintailor;
+using namespace twintailor::sim;
+
+namespace {
+
+// A square of cloth of so many particles a side, 1 cm apart in its pattern, crumpled at random in space.
+struct Crumpled {
+    std::vector<Vec2> flat;
+    std::vector<uint32_t> sheet;
+    std::vector<Vec3> at;
+    std::vector<std::array<uint32_t, 3>> faces;
+    std::vector<std::array<uint32_t, 2>> sides;
+    std::vector<char> leftOut;
+
+    explicit Crumpled(uint32_t across, double flatness = 1.0)
+    {
+        std::mt19937 random(7);
+        const auto upTo = [&](double most) { return most * static_cast<double>(random() % 10000) / 10000.0; };
+        for (uint32_t y = 0; y < across; ++y)
+            for (uint32_t x = 0; x < across; ++x) {
+                flat.push_back({static_cast<double>(x), static_cast<double>(y)});
+                // Rolled up, so that layers lie on layers.
+                const double round = 0.5 * x, out = 2.0 + 0.05 * x;
+                at.push_back(Vec3{out * std::cos(round) + upTo(0.6), flatness * y + upTo(0.6), out * std::sin(round) + upTo(0.6)});
+                const uint32_t here = y * across + x;
+                if (x + 1 < across) sides.push_back({here, here + 1});
+                if (y + 1 < across) sides.push_back({here, here + across});
+                if (x + 1 == across || y + 1 == across) continue;
+                sides.push_back({here, here + across + 1});
+                faces.push_back({here, here + 1, here + across + 1});
+                faces.push_back({here, here + across + 1, here + across});
+            }
+        sheet.assign(at.size(), 0);
+        leftOut.assign(at.size(), 0);
+    }
+    [[nodiscard]] std::vector<Touch> found(double reach) const { return touchesWithin(at, faces, sides, {flat, sheet, 1.5, {}, {}}, leftOut, reach); }
+    [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const
+    {
+        const auto apart = [&](std::initializer_list<uint32_t> ones, std::initializer_list<uint32_t> others) {
+            for (const uint32_t a : ones)
+                for (const uint32_t b : others) {
+                    const Vec2 way = flat[a] - flat[b];
+                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || dot(way, way) < 1.5 * 1.5) return false;
+                }
+            return true;
+        };
+        std::vector<Touch> all;
+        const auto tryPair = [&](const Touch& touch) {
+            if (nearestOf(touch, at).apart < reach) all.push_back(touch);
+        };
+        for (uint32_t p = 0; p < at.size(); ++p)
+            for (const std::array<uint32_t, 3>& f : faces)
+                if (apart({p}, {f[0], f[1], f[2]})) tryPair({{p, f[0], f[1], f[2]}, false});
+        for (std::size_t s = 0; s < sides.size(); ++s)
+            for (std::size_t o = s + 1; o < sides.size(); ++o)
+                if (apart({sides[s][0], sides[s][1]}, {sides[o][0], sides[o][1]})) tryPair({{sides[s][0], sides[s][1], sides[o][0], sides[o][1]}, true});
+        return all;
+    }
+};
+
+std::vector<Touch> sorted(std::vector<Touch> touches)
+{
+    std::ranges::sort(touches, {}, [](const Touch& touch) { return std::tuple(touch.sides, touch.who); });
+    return touches;
+}
+
+void expectAll(const Crumpled& cloth, double reach, const std::string& which)
+{
+    const std::vector<Touch> inTurn = cloth.foundInTurn(reach);
+    EXPECT((!inTurn.empty()), which + ": some of it is near");
+    EXPECT((sorted(cloth.found(reach)) == sorted(inTurn)), which + ": each pair that is near is found, once");
+}
+
+} // namespace
+
+TEST_CASE("the search finds just the pairs that trying every pair finds")
+{
+    const Crumpled cloth(22);
+    for (const double reach : {0.1, 0.7, 2.5}) expectAll(cloth, reach, "crumpled cloth");
+    expectAll(Crumpled(16), 0.7, "a smaller piece after a larger one");
+
+    Crumpled stretched = cloth;
+    for (std::size_t i = 0; i < stretched.at.size(); i += 37) stretched.at[i].y += 15.0;
+    expectAll(stretched, 0.7, "cloth with sides many times longer than the rest");
+
+    Crumpled apart = cloth;
+    for (std::size_t i = apart.at.size() / 2; i < apart.at.size(); ++i) apart.at[i] = apart.at[i] + Vec3{-4000.0, 2000.0, 9000.0};
+    expectAll(apart, 0.7, "cloth that is half here and half far away");
+
+    Crumpled partly = cloth;
+    for (std::size_t i = 0; i < partly.at.size(); i += 5) partly.leftOut[i] = 1;
+    expectAll(partly, 0.7, "cloth with particles left out");
+
+    expectAll(Crumpled(16, 0.0), 0.7, "cloth pressed into a thin ring");
+}
+
+TEST_CASE("the search lists what it finds in the same order each time")
+{
+    const Crumpled cloth(22);
+    const std::vector<Touch> first = cloth.found(0.7);
+    static_cast<void>(Crumpled(16).found(2.5));
+    EXPECT((cloth.found(0.7) == first), "another search between does not change it");
+    for (const Touch& touch : first) {
+        const bool right = touch.sides ? cloth.sides[touch.which[0]] == std::array{touch.who[0], touch.who[1]} && cloth.sides[touch.which[1]] == std::array{touch.who[2], touch.who[3]}
+                                       : touch.which[0] == touch.who[0] && cloth.faces[touch.which[1]] == std::array{touch.who[1], touch.who[2], touch.who[3]};
+        REQUIRE(right);
+    }
+}
+
+TEST_CASE("a place that is no number stops neither the search nor what is near elsewhere")
+{
+    Crumpled cloth(16);
+    cloth.at[5].x = std::numeric_limits<double>::quiet_NaN();
+    cloth.at[77].z = std::numeric_limits<double>::infinity();
+    Crumpled without(16);
+    without.leftOut[5] = without.leftOut[77] = 1;
+    std::vector<Touch> found = cloth.found(0.7);
+    std::erase_if(found, [](const Touch& touch) { return std::ranges::any_of(touch.who, [](uint32_t i) { return i == 5 || i == 77; }); });
+    EXPECT((!found.empty() && found == without.found(0.7)), "the rest is found as if the two were left out");
+}
