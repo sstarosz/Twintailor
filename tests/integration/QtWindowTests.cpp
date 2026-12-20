@@ -19,6 +19,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFocusEvent>
+#include <QGridLayout>
 #include <QKeyEvent>
 #include <QImage>
 #include <QLabel>
@@ -10543,6 +10544,18 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
     AttributeEditor& attributes = *w.window.attributes();
     ValueField* thickness = attributes.fabricField(&Fabric::thickness);
     EXPECT(!thickness->isVisibleTo(&attributes), "nothing of the fabric is shown until its row is chosen");
+    for (const FabricNumber& number : fabricNumbers) {
+        ValueField* field = attributes.fabricField(number.number);
+        QString tip;
+        for (const QGridLayout* grid : field->parentWidget()->findChildren<QGridLayout*>()) {
+            int row = 0, column = 0, rows = 0, columns = 0;
+            if (const int at = grid->indexOf(field); at >= 0) grid->getItemPosition(at, &row, &column, &rows, &columns);
+            else continue;
+            if (const QLayoutItem* name = grid->itemAtPosition(row, 0); name && name->widget()) tip = name->widget()->toolTip();
+        }
+        const QString unit = QString::fromUtf8(number.unit.data(), static_cast<qsizetype>(number.unit.size()));
+        EXPECT((!tip.isEmpty() && tip.contains(unit)), "each fabric number's tooltip gives its examples in the unit its field is typed in");
+    }
     w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT((!thickness->isVisibleTo(&attributes) && attributes.groundBox()->isVisibleTo(&attributes)), "the simulation's row shows the ground, not the fabric");

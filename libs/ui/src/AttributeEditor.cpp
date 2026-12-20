@@ -304,7 +304,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         double dragStep;
     };
     static constexpr std::array<Said, fabricNumbers.size()> said{{
-        {"Thickness", "How thick the fabric is: 0.2 mm is a silk, 1 mm a denim, 3 mm a wool coating. The 3D view draws the cloth this thick; "
+        {"Thickness", "How thick the fabric is: 0.02 cm is a silk, 0.1 cm a denim, 0.3 cm a wool coating. The 3D view draws the cloth this thick; "
                       "layers of cloth that touch lie this far apart.", 0.01},
         {"Weight", "What a square metre weighs: 70 g/m² is a silk, 200 a shirt, 350 a denim.", 2.0},
         {"Stiffness, warp", "How hard it is to bend so that its warp curves, the threads that run with the grain: 1 µN·m is a silk or a jersey, "
