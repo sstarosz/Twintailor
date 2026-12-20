@@ -97,6 +97,14 @@ probe (`twintailor_cloth_probe`) prints the same parts, averaged over each
 case, without a window. Timing the parts costs a few dozen clock readings a
 sub-step.
 
+To make one part of a step faster, time it by itself with
+`twintailor_solver_parts out/parts 11 --only stitches`. It drapes a garment to
+two moments (being sewn, and worn) once and keeps them in the folder; after that
+it runs each part many times from exactly that moment, which takes seconds. It
+says how long a part took before and takes now, and whether it still does the
+same to the cloth. What it compares with is the first run in that folder, or the
+last one with `--keep`.
+
 To see where on the cloth a part's work is, the dock's "Colour the cloth by"
 colours the cloth in 3D by what each step watched of each particle
 (`sim::Watched`): where the search found many pairs, where cloth was pushed off

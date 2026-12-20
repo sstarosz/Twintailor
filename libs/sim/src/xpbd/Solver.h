@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "Drape.h"
+#include "Spread.h"
 #include "Touching.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/sim/Layout.h"
@@ -89,6 +90,7 @@ public:
     void countAsSewn();
 
 private:
+    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp: runs each part of a step by itself
     struct Link {
         uint32_t a = 0, b = 0;
         double rest = 0.0;
@@ -190,7 +192,26 @@ private:
         std::size_t first = 0, last = 0;
     };
 
-    // The step.
+    // The step, part by part, in the order they are done. What holds for the whole of a step:
+    struct Now {
+        double h = 0.0;                        // how long a sub-step is, in seconds
+        const DistanceField* field = nullptr;  // the body's, if there is one
+        double nearing = 1.0;                  // how much nearer the body can come for each cm a particle moves
+        double standing = 0.0;                 // how high a particle is that rests on the floor
+        double touching = 0.0;                 // how near cloth comes to cloth
+        double reach = 0.0;                    // how far the search for cloth near cloth looks
+        std::array<double, 2> weight{}, holds{};  // gravity, and how much of the body's friction: not draped, and draped
+        Watched watch = Watched::Nothing;
+    };
+    Now startStep(const Body& body, Watched watch);
+    void moveFreely(std::size_t panel, const Now& now);  // and the held particle towards the hand
+    void keepFlat(std::size_t panel);
+    void keepFolds(std::size_t panel);
+    void keepFoldsOfSeams();
+    void pullStitches(bool drawIn, const Now& now);  // `drawIn`: each thread gets shorter first
+    void holdBack(Particles of, double times, const Now& now);
+    void takeSpeed(std::size_t panel, const Now& now);  // from how far its particles have moved
+
     // How far the cloth keeps from the floor and from the body:
     // Behaviour::fromBody, or half its thickness if that is more.
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
@@ -214,6 +235,11 @@ private:
 
     // Cloth against cloth.
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
+    double movedSinceSearch() const;
+    bool searchIsOld(double touching, double moved) const;  // two that it did not list may come to touch
+    void search(double reach);  // lists what is near what
+    void readySearch();         // makes what the search needs to know of the mesh, once for a cloth
+    void measureRoom(double touching, double moved);  // `moved`: movedSinceSearch()
     void keepTrianglesApart();
     void keepInRoom();
     void untangle();  // moves cloth that goes through cloth back out of it, a little
@@ -354,5 +380,16 @@ private:
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
     std::vector<OpenSeam> open_;
 };
+
+template <class Work>
+void Solver::onEachPanel(const Work& work) {
+    constexpr std::size_t few = 512;  // particles: their work is done sooner than other threads join it
+    partTimes_.assign(clothPanels_.size(), PartTimes{});
+    const auto one = [&](std::size_t n) { work(std::size_t{clothPanels_[n]}, partTimes_[n]); };
+    if (at_.size() < few)
+        for (std::size_t n = 0; n < clothPanels_.size(); ++n) one(n);
+    else spread(clothPanels_.size(), one, WhenBusy::WorkAlone);
+    lapTogether();
+}
 
 } // namespace twintailor::sim::xpbd
