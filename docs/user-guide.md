@@ -826,7 +826,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **What is slow**: View > Developer (Ctrl+Shift+D) opens a dock with the
   frames of the two views and the cloth's steps of the last five seconds,
   each split into its parts, such as the search for cloth near cloth and the
-  edges. Copy as text puts the numbers on the clipboard, to add to a report
+  edges. A click on the search shows its own parts, in the table and in the
+  bars; another makes it one again. Copy as text puts the numbers on the clipboard, to add to a report
   that something is slow ([benchmarks](benchmarks.md) says what each number is).
   A white line marked "new cloth" shows where another cloth starts: another
   sample, the cloth dropped and draped again, or carried over an edit. Reset

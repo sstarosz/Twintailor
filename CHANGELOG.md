@@ -27,7 +27,8 @@
   less than half the time. A step takes about half as long as in 0.2.0, and the cloth falls the same. A
   later change takes another fifth to a third off a step while a garment is sewn. Large panels are
   shared out over the cores too: a step of the pleated skirts takes a quarter to a third less. The cloth is
-  made ready while you work on the pattern, so it moves sooner after Play.
+  made ready while you work on the pattern, so it moves sooner after Play. Garments worn over one another take about
+  a fifth less: only cloth that moved is looked through for cloth that went through it.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and

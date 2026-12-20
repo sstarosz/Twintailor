@@ -30,7 +30,10 @@ struct OpenSeam {
 // The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
 enum class StepPart : std::uint8_t {
     Start,       // the body's distance to each particle, what was put inside it brought out, each length's share
-    Search,      // which cloth could come near which: the pairs looked at in the sub-steps
+    Boxes,       // how far the cloth moved since the search for cloth near cloth, and if that is too far, new boxes round its parts
+    Search,      // which boxes meet, and how far apart the cloth in them is: the pairs of cloth near cloth
+    Order,       // those pairs put in their order
+    Room,        // how far each particle may go before it could meet other cloth
     Untangle,    // cloth that went through cloth is moved back out of it
     Move,        // the particles move freely, and the hand leads the one it holds
     Bends,       // flat cloth resists bending
@@ -42,7 +45,9 @@ enum class StepPart : std::uint8_t {
     Speed,       // the speed each particle is left with
     Seams,       // which seams have closed, and the positions handed out
 };
-inline constexpr std::size_t stepParts = 12;
+inline constexpr std::size_t stepParts = 15;
+// Together the search for cloth near cloth, one after the other in StepPart.
+inline constexpr std::array searchParts{StepPart::Boxes, StepPart::Search, StepPart::Order, StepPart::Room};
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 // What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
@@ -68,6 +73,7 @@ struct StepTimes {
     std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search found: a particle and a triangle, or two sides
     std::size_t tangled = 0;        // particles in cloth that goes through cloth
     double of(StepPart part) const { return milliseconds[static_cast<std::size_t>(part)]; }
+    double search() const;  // all of searchParts
     double whole() const;
 };
 

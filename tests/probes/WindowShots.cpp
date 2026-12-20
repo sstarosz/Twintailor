@@ -18,6 +18,7 @@
 #include <QDir>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QScreen>
 #include <QToolButton>
 #include <QWheelEvent>
@@ -373,6 +374,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 60; ++i) window.tick();
         window.findChild<QAction*>("showDeveloper")->trigger();
         shots.save("developer");
+        window.findChild<QPushButton*>("searchParts")->click();  // the search's parts shown
         // The cloth coloured by how many pairs of cloth near cloth each particle is in.
         auto* watch = window.findChild<QComboBox*>("watch");
         watch->setCurrentIndex(static_cast<int>(sim::Watched::PairsLookedAt));

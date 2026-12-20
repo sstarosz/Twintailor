@@ -93,8 +93,11 @@ TEST_CASE("the cloth's steps are kept once each, part by part, the last five sec
     times.stepped(1, aStep(20.0, 4.0), 1);
     times.stepped(1, aStep(20.0, 4.0), 1);  // the same news, looked at again in the next frame
     EXPECT((times.steps().size() == 1), "a step told of twice is kept once");
-    times.stepped(2, aStep(30.0, 4.0), 1);
+    sim::StepTimes second = aStep(30.0, 3.0);
+    second.milliseconds[static_cast<std::size_t>(sim::StepPart::Room)] = 1.0;
+    times.stepped(2, second, 1);
     EXPECT_NEAR(times.of(sim::StepPart::Search).mean, 25.0, "the search's mean over the two steps");
+    EXPECT_NEAR(times.ofSearch().mean, 25.5, "and that of all its parts together");
     EXPECT_NEAR(times.ofSteps().mean, 29.0, "and the whole step's");
     EXPECT((times.of(sim::StepPart::Bends).mean == 0.0), "a part that took nothing has nothing");
 
@@ -133,7 +136,8 @@ TEST_CASE("the report gives each part of a step its time and share, and what the
     const std::string report = times.report(std::nullopt);
     EXPECT((report.starts_with("3D still  ·  table still\n")), "it begins with the frames' line");
     EXPECT((report.find("20.0 ms a step") != std::string::npos), "then the whole step");
-    EXPECT((report.find("Search cloth near cloth") != std::string::npos && report.find("75 %") != std::string::npos), "the search took three quarters of it");
+    EXPECT((report.find("  Search cloth near cloth ") != std::string::npos && report.find("75 %") != std::string::npos), "the search took three quarters of it");
+    EXPECT((report.find("    Find the pairs ") > report.find("  Search cloth near cloth ")), "with its parts under it");
     EXPECT((report.find("Edges") != std::string::npos && report.find("25 %") != std::string::npos), "and the edges the rest");
     EXPECT((report.find("2,925 particles, 30 sub-steps, 41,200 pairs") != std::string::npos), "and what the latest step looked at");
 }

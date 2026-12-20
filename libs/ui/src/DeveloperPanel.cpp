@@ -29,7 +29,10 @@ namespace {
 // nothing beyond this dock.
 const std::array<QColor, sim::stepParts> partColours{
     QColor{130, 134, 142},  // Start
-    QColor{255, 107, 97},   // Search
+    QColor{150, 52, 58},    // Boxes
+    QColor{255, 118, 108},  // Search
+    QColor{255, 178, 170},  // Order
+    QColor{112, 58, 66},    // Room
     QColor{240, 140, 60},   // Untangle
     QColor{96, 110, 140},   // Move
     QColor{191, 158, 242},  // Bends
@@ -41,6 +44,9 @@ const std::array<QColor, sim::stepParts> partColours{
     QColor{110, 214, 140},  // Speed
     QColor{200, 190, 150},  // Seams and hand-out
 };
+
+const QColor searchColour{226, 82, 78};  // sim::searchParts together
+constexpr auto searchName = "Search cloth near cloth";
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -104,6 +110,11 @@ public:
         clothStarts_ = std::move(clothStarts);
         update();
     }
+    // Whether the search's parts are told apart, or stand as one.
+    void showSearchParts(bool shown) {
+        searchParts_ = shown;
+        update();
+    }
 
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -119,7 +130,8 @@ protected:
             for (std::size_t part = 0; part < sim::stepParts; ++part) {
                 const double height = steps_[i].milliseconds[part] / top * area.height();
                 if (height <= 0.0) continue;
-                painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height), partColours[part]);
+                painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height),
+                                 isPutAway(part) ? searchColour : partColours[part]);
                 bottom -= height;
             }
         }
@@ -149,13 +161,15 @@ protected:
         }
         const sim::StepTimes& step = steps_[steps_.size() - 1 - static_cast<std::size_t>(fromRight)];
         QString text = QString("Step of %1").arg(milliseconds(step.whole()));
+        if (step.search() > 0.0) text += QString("\n%1  %2").arg(searchName, milliseconds(step.search()));
         for (std::size_t part = 0; part < sim::stepParts; ++part)
-            if (step.milliseconds[part] > 0.0)
+            if (step.milliseconds[part] > 0.0 && !isPutAway(part))
                 text += QString("\n%1  %2").arg(QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
         QToolTip::showText(event->globalPosition().toPoint(), text, this);
     }
 
 private:
+    bool isPutAway(std::size_t part) const { return !searchParts_ && std::ranges::contains(sim::searchParts, static_cast<sim::StepPart>(part)); }
     QRectF plotArea() const {
         const double scale = fontMetrics().horizontalAdvance("100.0 ms") + 8.0;
         return QRectF(scale, 8.0, std::max(1.0, width() - scale - 4.0), std::max(1.0, height() - 16.0));
@@ -168,6 +182,7 @@ private:
     }
     std::vector<sim::StepTimes> steps_;
     std::vector<std::size_t> clothStarts_;  // where in steps_ another cloth starts
+    bool searchParts_ = false;
 };
 
 DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
@@ -193,29 +208,53 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     auto* table = new QGridLayout;
     table->setHorizontalSpacing(12);
     table->setVerticalSpacing(2);
-    table->addWidget(quiet("Part of a step", this), 0, 1);
-    table->addWidget(quiet("mean", this), 0, 2, Qt::AlignRight);
-    table->addWidget(quiet("1 in 20 over", this), 0, 3, Qt::AlignRight);
-    table->addWidget(quiet("share", this), 0, 4, Qt::AlignRight);
-    const auto row = [&](int at, const QString& name, std::optional<QColor> colour) {
-        if (colour) {
-            auto* swatch = new QLabel(this);
-            swatch->setFixedSize(10, 10);
-            swatch->setStyleSheet(QString("background: %1;").arg(colour->name()));
-            table->addWidget(swatch, at, 0, Qt::AlignVCenter);
-        }
-        table->addWidget(new QLabel(name, this), at, 1);
-        Row made{.mean = new QLabel(this), .slowest = new QLabel(this), .share = new QLabel(this)};
-        table->addWidget(made.mean, at, 2, Qt::AlignRight);
-        table->addWidget(made.slowest, at, 3, Qt::AlignRight);
-        table->addWidget(made.share, at, 4, Qt::AlignRight);
+    table->addWidget(quiet("Part of a step", this), 0, 0);
+    table->addWidget(quiet("mean", this), 0, 1, Qt::AlignRight);
+    table->addWidget(quiet("1 in 20 over", this), 0, 2, Qt::AlignRight);
+    table->addWidget(quiet("share", this), 0, 3, Qt::AlignRight);
+    const auto row = [&](int at, QWidget* name, std::optional<QColor> colour, int inset = 0) {
+        Row made{.name = new QWidget(this), .mean = new QLabel(this), .slowest = new QLabel(this), .share = new QLabel(this)};
+        auto* line = new QHBoxLayout(made.name);
+        line->setContentsMargins(inset, 0, 0, 0);
+        line->setSpacing(8);
+        auto* swatch = new QLabel(made.name);
+        swatch->setFixedSize(10, 10);
+        if (colour) swatch->setStyleSheet(QString("background: %1;").arg(colour->name()));
+        line->addWidget(swatch);
+        line->addWidget(name);
+        line->addStretch(1);
+        table->addWidget(made.name, at, 0);
+        table->addWidget(made.mean, at, 1, Qt::AlignRight);
+        table->addWidget(made.slowest, at, 2, Qt::AlignRight);
+        table->addWidget(made.share, at, 3, Qt::AlignRight);
         return made;
     };
+    auto* fold = new QPushButton(this);
+    fold->setObjectName("searchParts");
+    fold->setToolTip("Shows or puts away the parts of the search, here and in the chart.");
+    fold->setCheckable(true);
+    fold->setStyleSheet("QPushButton, QPushButton:hover, QPushButton:checked { border: none; padding: 0; margin: 0; min-width: 0; background: transparent; text-align: left; }");
     // The top of the bars first, as they stand.
-    for (std::size_t part = sim::stepParts; part-- > 0;)
-        rows_[part] = row(static_cast<int>(sim::stepParts - part), QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), partColours[part]);
-    whole_ = row(static_cast<int>(sim::stepParts) + 1, "Whole step", std::nullopt);
-    table->setColumnStretch(1, 1);
+    int at = 1;
+    for (std::size_t part = sim::stepParts; part-- > 0;) {
+        const auto which = static_cast<sim::StepPart>(part);
+        if (which == sim::searchParts.back()) search_ = row(at++, fold, searchColour);
+        constexpr int insetOfAPart = 18;  // pixels: its colour stands under the search's name
+        rows_[part] = row(at++, new QLabel(QString::fromUtf8(sim::nameOf(which)), this), partColours[part], std::ranges::contains(sim::searchParts, which) ? insetOfAPart : 0);
+    }
+    rows_[static_cast<std::size_t>(sim::StepPart::Search)].name->setObjectName("partSearch");
+    whole_ = row(at, new QLabel("Whole step", this), std::nullopt);
+    table->setColumnStretch(0, 1);
+    const auto showSearchParts = [this, fold](bool shown) {
+        fold->setText(QString(searchName) + (shown ? "  ▾" : "  ▸"));
+        for (const sim::StepPart part : sim::searchParts) {
+            const Row& of = rows_[static_cast<std::size_t>(part)];
+            for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) widget->setVisible(shown);
+        }
+        chart_->showSearchParts(shown);
+    };
+    connect(fold, &QPushButton::toggled, this, showSearchParts);
+    showSearchParts(false);
     side->addLayout(table);
 
     latest_ = quiet({}, this);
@@ -279,6 +318,7 @@ void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::opti
         row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
     };
     for (std::size_t part = 0; part < sim::stepParts; ++part) show(rows_[part], times.of(static_cast<sim::StepPart>(part)));
+    show(search_, times.ofSearch());
     show(whole_, whole);
     const std::vector<sim::StepTimes> steps = times.steps();
     if (steps.empty()) {

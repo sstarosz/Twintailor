@@ -77,7 +77,9 @@ float over(double x) { return static_cast<float>(x) + std::abs(static_cast<float
 constexpr uint32_t none = 0xffffffff;
 
 // Calls work(from, to, stretch) for stretches of the things 0 ... count - 1, spread over the cores.
-std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(4 * threadsToUse(), count / 32 + 1); }
+// Short ones: where cloth is crumpled one thing has many times as much near it as another, and the cores that got the
+// others would wait.
+std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(12 * threadsToUse(), count / 8 + 1); }
 template <class Work> void inStretches(std::size_t count, const Work& work) {
     const std::size_t stretches = stretchesOf(count);
     spread(stretches, [&](std::size_t which) { work(count * which / stretches, count * (which + 1) / stretches, which); });
@@ -310,8 +312,13 @@ template <class Each> void Nearby::eachPair(const Groups& asking, const Groups& 
 }
 
 std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
-    touches_.clear();
-    if (faces_.empty() || sides_.empty() || reach <= 0.0) return touches_;
+    enclose(at);
+    find(at, reach);
+    putInOrder();
+    return touches_;
+}
+
+void Nearby::enclose(std::span<const Vec3> at) {
     constexpr double nowhere = std::numeric_limits<double>::quiet_NaN();
     const auto boxRound = [&](const auto& corners) {
         Box box{at[corners[0]], at[corners[0]]};
@@ -324,7 +331,11 @@ std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
     byParticle_.enclose([&](uint32_t i) { return boxRound(std::array{i}); });
     byFace_.enclose([&](uint32_t f) { return boxRound(faces_[f]); });
     bySide_.enclose([&](uint32_t s) { return boxRound(sides_[s]); });
+}
 
+void Nearby::find(std::span<const Vec3> at, double reach) {
+    for (std::vector<Touch>& found : found_) found.clear();
+    if (faces_.empty() || sides_.empty() || reach <= 0.0) return;
     const float further = over(reach);
     double all = 0.0;
     for (const std::array<uint32_t, 2>& side : sides_) all += length(at[side[1]] - at[side[0]]);
@@ -341,7 +352,6 @@ std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
             touch.cell = touch.cell << 21 | static_cast<std::uint64_t>(std::clamp(std::floor(along) + middle, 0.0, 2.0 * middle - 1.0));
         found.push_back(touch);
     };
-    for (std::vector<Touch>& found : found_) found.clear();
     eachPair(byParticle_, byFace_, facesPassedBy_, further, [&](uint32_t p, uint32_t f, std::vector<Touch>& found) {
         take({{p, faces_[f][0], faces_[f][1], faces_[f][2]}, false, {p, f}}, found);
     });
@@ -349,9 +359,12 @@ std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
         const auto [s, o] = std::minmax(a, b);
         take({{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, {s, o}}, found);
     });
-    // Put in order by the first of each pair, then those of each first among themselves.
-    const auto firstOf = [&](const Touch& touch) { return touch.which[0] + (touch.sides ? at.size() : 0); };
-    const std::size_t firsts = at.size() + sides_.size();
+}
+
+// By the first of each pair, then those of each first among themselves.
+void Nearby::putInOrder() {
+    const std::size_t particles = leftOut_.size(), firsts = particles + sides_.size();
+    const auto firstOf = [&](const Touch& touch) { return touch.which[0] + (touch.sides ? particles : 0); };
     next_.assign(firsts + 1, 0);
     for (const std::vector<Touch>& found : found_)
         for (const Touch& touch : found) ++next_[firstOf(touch) + 1];
@@ -366,7 +379,6 @@ std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
                 std::ranges::sort(std::span(touches_).subspan(begin, next_[first] - begin), {}, [](const Touch& touch) { return std::pair{touch.cell, touch.which[1]}; });
         }
     });
-    return touches_;
 }
 
 } // namespace twintailor::sim::xpbd

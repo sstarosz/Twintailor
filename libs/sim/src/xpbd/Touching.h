@@ -58,6 +58,10 @@ public:
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
     // over one another ended up through each other more often. The list is good until the next search.
     std::span<const Touch> within(std::span<const Vec3> at, double reach);
+    // The same in its three parts, one after the other, each to be timed by itself.
+    void enclose(std::span<const Vec3> at);
+    void find(std::span<const Vec3> at, double reach);
+    void putInOrder();
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
 
 private:

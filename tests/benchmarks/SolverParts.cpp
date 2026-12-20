@@ -74,14 +74,16 @@ struct SolverParts {
         const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
         const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
-        const auto moved = std::make_shared<double>(0.0);  // since the search, before untangling moved it further
+        const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
         const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
         const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
         return {
-            {"search", [](Solver& s, const Now& now) { s.contact_.search(s.cloth_, now.touching, now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.contact_.isOld(now.touching, s.contact_.movedSinceSearch(s.cloth_)); }},
-            {"untangle", [moved](Solver& s, const Now&) { *moved = s.contact_.movedSinceSearch(s.cloth_); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
-            {"find room", [moved](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, *moved, s.sewing()); }, Changes::Room, third},
+            {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
+            {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
+            {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},
@@ -232,17 +234,19 @@ std::vector<Measured> load(const std::filesystem::path& path) {
 
 void print(const std::vector<Measured>& parts, const std::vector<Measured>& before) {
     std::printf("  %-24s %9s %6s %7s %10s %10s %7s  %s\n", "part", "once, us", "times", "memory", "ms a step", "before", "", "what it did");
-    double all = 0.0, allBefore = 0.0;
+    double all = 0.0, allBefore = 0.0, search = 0.0, searchBefore = 0.0;
     long asks = 0;
     for (const Measured& part : parts) {
         const double now = part.once * part.times;
         all += now;
+        if (part.name.starts_with("search: ")) search += now;
         asks += part.asks * part.times;
         const auto old = std::ranges::find(before, part.name, &Measured::name);
         std::string against;
         if (old != before.end()) {
             const double then = old->once * old->times;
             allBefore += then;
+            if (part.name.starts_with("search: ")) searchBefore += then;
             double furthest = 0.0;
             if (old->result.size() == part.result.size())
                 for (std::size_t i = 0; i < part.result.size(); ++i) furthest = std::max(furthest, std::abs(part.result[i] - old->result[i]));
@@ -251,6 +255,7 @@ void print(const std::vector<Measured>& parts, const std::vector<Measured>& befo
         }
         std::printf("  %-24s %9.1f %6d %7ld %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, part.asks * part.times, now, against.c_str());
     }
+    std::printf("  %-24s %9s %6s %7s %10.2f %s\n", "search, all its parts", "", "", "", search, searchBefore > 0.0 ? std::format("{:10.2f} {:6.0f}%", searchBefore, 100.0 * search / searchBefore).c_str() : "");
     std::printf("  %-24s %9s %6s %7ld %10.2f %s\n\n", "together", "", "", asks, all, before.empty() ? "" : std::format("{:10.2f} {:6.0f}%", allBefore, 100.0 * all / allBefore).c_str());
 }
 

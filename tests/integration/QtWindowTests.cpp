@@ -6180,11 +6180,19 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     EXPECT((shown.find("cloth step ") != std::string::npos && shown.find(" particles, ") != std::string::npos), "and the cloth's step and size");
     EXPECT((latest->text().startsWith("Latest step: ") && latest->text().contains(" sub-steps")), "what the latest step looked at");
     const auto labels = dock->findChildren<QLabel*>();
-    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Search cloth near cloth"; })), "each part of a step has its row");
+    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Find the pairs"; })), "each part of a step has its row");
+    auto* fold = dock->findChild<QPushButton*>("searchParts");
+    auto* parts = dock->findChild<QWidget*>("partSearch");
+    REQUIRE((fold != nullptr && parts != nullptr));
+    EXPECT((fold->text().startsWith("Search cloth near cloth") && parts->isHidden()), "the search is one row at first");
+    fold->click();
+    EXPECT((!parts->isHidden()), "a click on it shows its parts");
+    fold->click();
+    EXPECT((parts->isHidden()), "and another puts them away");
 
     dock->findChild<QPushButton*>("copyTimes")->click();
     const QString copied = QApplication::clipboard()->text();
-    EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Search cloth near cloth")), "Copy as text puts every part on the clipboard");
+    EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Search cloth near cloth") && copied.contains("Find the pairs")), "Copy as text puts every part on the clipboard");
     auto* reset = dock->findChild<QPushButton*>("resetTimes");
     REQUIRE(reset != nullptr);
     reset->click();
