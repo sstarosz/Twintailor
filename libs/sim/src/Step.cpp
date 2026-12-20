@@ -26,9 +26,9 @@ double topOf(Watched what, const std::vector<std::vector<float>>& values) {
     return most;
 }
 
-double StepTimes::search() const {
+double StepTimes::of(const StepGroup& group) const {
     double all = 0.0;
-    for (const StepPart part : searchParts) all += of(part);
+    for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) all += milliseconds[part];
     return all;
 }
 
@@ -41,15 +41,22 @@ std::string_view nameOf(StepPart part) {
     case StepPart::Search: return "Find the pairs";
     case StepPart::Order: return "Put in order";
     case StepPart::Room: return "Room to move";
-    case StepPart::Untangle: return "Untangle";
+    case StepPart::Crossings: return "Find what goes through";
+    case StepPart::MoveOut: return "Move it out";
     case StepPart::Move: return "Move";
     case StepPart::Bends: return "Bends";
-    case StepPart::Edges: return "Edges";
+    case StepPart::Edges: return "Lengths";
     case StepPart::Folds: return "Folds";
-    case StepPart::Stitches: return "Stitches";
-    case StepPart::ClothApart: return "Cloth off cloth";
-    case StepPart::Body: return "Body and floor";
-    case StepPart::Speed: return "Speed";
+    case StepPart::Stitches: return "Pull the threads";
+    case StepPart::Layers: return "Layers in order";
+    case StepPart::Front: return "Which way is front";
+    case StepPart::StayInRoom: return "Stay in room";
+    case StepPart::PushApart: return "Push off cloth";
+    case StepPart::Body: return "Out of the body";
+    case StepPart::Friction: return "Friction";
+    case StepPart::Speed: return "New speed";
+    case StepPart::SlowBending: return "Slowed bending";
+    case StepPart::Turning: return "Kept from turning";
     case StepPart::Seams: return "Seams and hand-out";
     }
     return "";

@@ -34,21 +34,48 @@ enum class StepPart : std::uint8_t {
     Search,      // which boxes meet, and how far apart the cloth in them is: the pairs of cloth near cloth
     Order,       // those pairs put in their order
     Room,        // how far each particle may go before it could meet other cloth
-    Untangle,    // cloth that went through cloth is moved back out of it
+    Crossings,   // where cloth goes through cloth
+    MoveOut,     // and that cloth moved back out of it
     Move,        // the particles move freely, and the hand leads the one it holds
     Bends,       // flat cloth resists bending
     Edges,       // the lengths of the triangles' sides
     Folds,       // sharp folds, creases and seams' folds
-    Stitches,    // the seams' threads, and layers sewn through each other kept in their order
-    ClothApart,  // cloth is kept off cloth
-    Body,        // cloth is kept out of the body and off the floor, and held back by friction
+    Stitches,    // the seams' threads
+    Layers,      // layers sewn through each other kept in their order
+    Front,       // which way the cloth faces at each stitch through layers
+    StayInRoom,  // no particle goes further than its room
+    PushApart,   // cloth that touches is pushed off cloth
+    Body,        // cloth is kept out of the body and off the floor
+    Friction,    // and held back by friction there
     Speed,       // the speed each particle is left with
+    SlowBending, // less of it as the cloth bends
+    Turning,     // and none that turns a garment being sewn round the body
     Seams,       // which seams have closed, and the positions handed out
 };
-inline constexpr std::size_t stepParts = 15;
-// Together the search for cloth near cloth, one after the other in StepPart.
-inline constexpr std::array searchParts{StepPart::Boxes, StepPart::Search, StepPart::Order, StepPart::Room};
+inline constexpr std::size_t stepParts = 22;
 std::string_view nameOf(StepPart part);  // in words, for a person
+
+// Parts of a step that do one thing together, one after the other in StepPart, to be seen as one.
+struct StepGroup {
+    std::string_view name;
+    StepPart first, last;
+    constexpr bool has(StepPart part) const { return part >= first && part <= last; }
+};
+inline constexpr std::array stepGroups{
+    StepGroup{"Search cloth near cloth", StepPart::Boxes, StepPart::Room},
+    StepGroup{"Untangle", StepPart::Crossings, StepPart::MoveOut},
+    StepGroup{"Keep the shape", StepPart::Bends, StepPart::Folds},
+    StepGroup{"Stitches", StepPart::Stitches, StepPart::Front},
+    StepGroup{"Cloth off cloth", StepPart::StayInRoom, StepPart::PushApart},
+    StepGroup{"Body and floor", StepPart::Body, StepPart::Friction},
+    StepGroup{"Speed", StepPart::Speed, StepPart::Turning},
+};
+// The group the part is in, if any.
+constexpr const StepGroup* groupOf(StepPart part) {
+    for (const StepGroup& group : stepGroups)
+        if (group.has(part)) return &group;
+    return nullptr;
+}
 
 // What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
 enum class Watched : std::uint8_t {
@@ -73,7 +100,7 @@ struct StepTimes {
     std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search found: a particle and a triangle, or two sides
     std::size_t tangled = 0;        // particles in cloth that goes through cloth
     double of(StepPart part) const { return milliseconds[static_cast<std::size_t>(part)]; }
-    double search() const;  // all of searchParts
+    double of(const StepGroup& group) const;  // all of its parts
     double whole() const;
 };
 

@@ -88,8 +88,8 @@ the numbers to read on the 4K screen while dragging; the benchmarks run without
 a screen and read the 3D picture back, which the real window does not do.
 
 The same dock splits the cloth's steps of the last five seconds into their
-parts (`sim::StepPart`: the search for cloth near cloth in three parts, the room each
-particle has to move, untangling, edges, bends, folds, stitches, cloth kept off cloth, the body, and the rest), as a bar
+parts (`sim::StepPart`, in groups, `sim::stepGroups`: the search for cloth near cloth, untangling, the shape, the
+stitches, cloth kept off cloth, the body and the speed, each of two to four parts), as a bar
 for each step and a table of each part's mean, its slow one in twenty and its
 share of a step, with how many particles, sub-steps and pairs of cloth near
 cloth the latest step had. Copy as text puts it all on the clipboard. The cloth

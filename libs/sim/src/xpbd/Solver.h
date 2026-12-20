@@ -81,7 +81,8 @@ struct Particles {
 // and pushes off each other what touches.
 //
 //   const double moved = contact.search(cloth, touching, reach);   // every few sub-steps
-//   contact.untangle(cloth, sewing);
+//   contact.findCrossings(cloth, sewing);
+//   contact.moveOut(cloth, sewing);
 //   contact.measureRoom(cloth, touching, moved, sewing);
 //   contact.keepInRoom(cloth);                                     // in every one
 //   contact.pushApart(cloth);
@@ -96,7 +97,8 @@ public:
     void enclose(const Particles& cloth);
     void find(const Particles& cloth, double reach);
     void list(const Particles& cloth, double reach);
-    void untangle(Particles& cloth, bool sewing);
+    void findCrossings(const Particles& cloth, bool sewing);  // where cloth that moved goes through cloth,
+    void moveOut(Particles& cloth, bool sewing);              // and that moved back out of it
     void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
     void keepInRoom(Particles& cloth) const;
     void pushApart(Particles& cloth) const;
@@ -110,8 +112,9 @@ public:
 
 private:
     friend struct SolverParts;
-    double atLeastApart(std::size_t pair) const;     // how near the two can have come since the search
-    void moveOut(Particles& cloth, bool sewing, bool everywhere);
+    double atLeastApart(std::size_t pair) const;
+    const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
+    std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;     // how near the two can have come since the search
 
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
@@ -125,14 +128,16 @@ private:
     double searchedWithin_ = 0.0;                 // how far it looked
     std::vector<double> moved_;                   // how far each particle has moved since,
     double mostMoved_ = 0.0;                      // and how far the one that moved most
-    std::vector<Vec3> untangledAt_;               // where each particle was when untangle() last looked at it
+    std::vector<Vec3> untangledAt_;               // where each particle was when findCrossings() last looked at it
     std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
+    bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
-    // moveOut()'s, kept so that it makes no new ones each time:
+    // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     struct Through {
         uint32_t a, b, face;  // the side a-b goes through the triangle
     };
+    std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle

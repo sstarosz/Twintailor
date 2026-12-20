@@ -1153,9 +1153,25 @@ double SelfContact::atLeastApart(std::size_t pair) const {
 // through another triangle, the side is moved one way and the triangle the other, the way that makes the
 // line along which the two pieces of cloth cross shorter. That line ends where it has no length left: the
 // cloth is out. Which pieces cross is looked for among the sides the search found near each other.
-void SelfContact::untangle(Particles& cloth, bool sewing) {
+const std::array<uint32_t, 2>& SelfContact::facesOf(uint32_t a, uint32_t b) const {
+    const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
+    return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
+}
+// Where the side goes through the triangle, if it does.
+std::optional<Vec3> SelfContact::goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const {
+    const std::array<uint32_t, 3>& t = faces_[face];
+    if (a == t[0] || a == t[1] || a == t[2] || b == t[0] || b == t[1] || b == t[2]) return std::nullopt;
+    const Vec3 p0 = cloth.at[t[0]], p1 = cloth.at[t[1]], p2 = cloth.at[t[2]];
+    const Vec3 facing = facing_[face];
+    const double above = dot(cloth.at[a] - p0, facing), under = dot(cloth.at[b] - p0, facing);
+    if (above * under >= 0.0) return std::nullopt;
+    const Vec3 point = cloth.at[a] + (cloth.at[b] - cloth.at[a]) * (above / (above - under));
+    if (dot(cross(p1 - p0, point - p0), facing) < 0.0 || dot(cross(p2 - p1, point - p1), facing) < 0.0 || dot(cross(p0 - p2, point - p2), facing) < 0.0) return std::nullopt;
+    return point;
+}
+void SelfContact::findCrossings(const Particles& cloth, bool sewing) {
     const std::size_t count = cloth.at.size();
-    // Cloth goes through cloth only where it moved: untangle() looks at a particle again once it has gone half its
+    // Cloth goes through cloth only where it moved: it looks at a particle again once it has gone half its
     // room since it last looked at it, or once the search listed pairs anew, and every time while cloth goes through
     // cloth there or seams are drawn shut. Cloth at rest is seldom looked through.
     const bool everywhere = sewing || untangledAt_.size() != count || room_.size() != count || tangled_.size() != count;
@@ -1166,34 +1182,17 @@ void SelfContact::untangle(Particles& cloth, bool sewing) {
         lookAt_[i] = tangled_[i] != 0 || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i] ? 1 : 0;
         lookThrough = lookThrough || lookAt_[i] != 0;
     }
+    lookedThrough_ = lookThrough;
     if (!lookThrough) return;
-    moveOut(cloth, sewing, everywhere);
-    untangledAt_.resize(count);
-    for (std::size_t i = 0; i < count; ++i)
-        if (lookAt_[i] != 0) untangledAt_[i] = cloth.at[i];
-}
-
-void SelfContact::moveOut(Particles& cloth, bool sewing, bool everywhere) {
-    tangled_.assign(cloth.at.size(), 0);
+    tangled_.assign(count, 0);
+    through_.clear();
     const std::span<const Touch> near = pairs();
     if (near.empty()) return;
     emptied(throughIn_, near.size());
-    const auto facesOf = [&](uint32_t a, uint32_t b) -> const std::array<uint32_t, 2>& {
-        const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
-        return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
-    };
-    // Where the side goes through the triangle, if it does.
-    const auto goesThrough = [&](uint32_t a, uint32_t b, uint32_t face) -> std::optional<Vec3> {
-        const std::array<uint32_t, 3>& t = faces_[face];
-        if (a == t[0] || a == t[1] || a == t[2] || b == t[0] || b == t[1] || b == t[2]) return std::nullopt;
-        const Vec3 p0 = cloth.at[t[0]], p1 = cloth.at[t[1]], p2 = cloth.at[t[2]];
-        const Vec3 facing = cross(p1 - p0, p2 - p0);
-        const double above = dot(cloth.at[a] - p0, facing), under = dot(cloth.at[b] - p0, facing);
-        if (above * under >= 0.0) return std::nullopt;
-        const Vec3 point = cloth.at[a] + (cloth.at[b] - cloth.at[a]) * (above / (above - under));
-        if (dot(cross(p1 - p0, point - p0), facing) < 0.0 || dot(cross(p2 - p1, point - p1), facing) < 0.0 || dot(cross(p0 - p2, point - p2), facing) < 0.0) return std::nullopt;
-        return point;
-    };
+    facing_.resize(faces_.size());
+    inStretches(faces_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t f = from; f < to; ++f) facing_[f] = cross(cloth.at[faces_[f][1]] - cloth.at[faces_[f][0]], cloth.at[faces_[f][2]] - cloth.at[faces_[f][0]]);
+    });
     // A side is looked at with the triangles it is a side of, so if any of their particles is.
     lookAtSide_.assign(sides_.size(), everywhere ? 1 : 0);
     for (std::size_t side = 0; side < sides_.size() && !everywhere; ++side) {
@@ -1207,20 +1206,26 @@ void SelfContact::moveOut(Particles& cloth, bool sewing, bool everywhere) {
             // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
             const std::array<uint32_t, 4>& who = near[n].who;
             for (const uint32_t face : sideFaces_[near[n].which[1]])
-                if (face != none && goesThrough(who[0], who[1], face)) found.push_back({who[0], who[1], face});
+                if (face != none && goesThrough(cloth, who[0], who[1], face)) found.push_back({who[0], who[1], face});
             for (const uint32_t face : sideFaces_[near[n].which[0]])
-                if (face != none && goesThrough(who[2], who[3], face)) found.push_back({who[2], who[3], face});
+                if (face != none && goesThrough(cloth, who[2], who[3], face)) found.push_back({who[2], who[3], face});
         }
     });
-    through_.clear();
     for (const std::vector<Through>& found : throughIn_) through_.insert(through_.end(), found.begin(), found.end());
+    const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
+    std::ranges::sort(through_, {}, key);
+    through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
+}
+
+void SelfContact::moveOut(Particles& cloth, bool sewing) {
+    if (!std::exchange(lookedThrough_, false)) return;
+    untangledAt_.resize(cloth.at.size());
+    for (std::size_t i = 0; i < cloth.at.size(); ++i)
+        if (lookAt_[i] != 0) untangledAt_[i] = cloth.at[i];
     if (through_.empty()) {
         eagerness_ = 1.0;
         return;
     }
-    const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
-    std::ranges::sort(through_, {}, key);
-    through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
     // Cloth that does not come out (a seam holds it through other cloth, pulled tight) is moved less and
     // less, and left alone in the end: moved against what holds it, it would never rest. While seams are
     // drawn shut, after a hand lets go and once nothing is tangled, it is moved at full strength again.
@@ -1232,7 +1237,7 @@ void SelfContact::moveOut(Particles& cloth, bool sewing, bool everywhere) {
         // What a hand leads through other cloth is not moved back out while it is held.
         if (!cloth.led.empty() && (cloth.led[one.a] || cloth.led[one.b] || cloth.led[t[0]] || cloth.led[t[1]] || cloth.led[t[2]])) continue;
         for (const uint32_t particle : {one.a, one.b, t[0], t[1], t[2]}) tangled_[particle] = 1;
-        const Vec3 point = *goesThrough(one.a, one.b, one.face);
+        const Vec3 point = *goesThrough(cloth, one.a, one.b, one.face);
         const Vec3 facing = normalized(cross(cloth.at[t[1]] - cloth.at[t[0]], cloth.at[t[2]] - cloth.at[t[0]]));
         const Vec3 along = cloth.at[one.b] - cloth.at[one.a];
         const double across = dot(along, facing);
@@ -1742,7 +1747,6 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
         const double fast = length(cloth_.speed[i]);
         if (fast > topSpeed) cloth_.speed[i] = cloth_.speed[i] * (topSpeed / fast);
     }
-    if (!sewing()) slowBending(piece);  // cloth being sewn keeps its speed: slowed, its seams would close later
 }
 
 void Solver::step(const Body& body) {
@@ -1779,8 +1783,10 @@ void Solver::step(const Body& body) {
                 contact_.list(cloth_, now.reach);
                 lap(StepPart::Order);
             }
-            contact_.untangle(cloth_, sewing());
-            lap(StepPart::Untangle);
+            contact_.findCrossings(cloth_, sewing());
+            lap(StepPart::Crossings);
+            contact_.moveOut(cloth_, sewing());
+            lap(StepPart::MoveOut);
             contact_.measureRoom(cloth_, now.touching, sewing());
             lap(StepPart::Room);
         }
@@ -1797,21 +1803,25 @@ void Solver::step(const Body& body) {
         keepFoldsOfSeams();
         lap(StepPart::Folds);
         findFront();
+        lap(StepPart::Front);
         for (int pass = 0; pass < 2; ++pass) {
             pullStitches(pass == 0, now);
+            lap(StepPart::Stitches);
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
             if (pass == 0) keepLayersInOrder(sub == 0);
-            lap(StepPart::Stitches);
+            lap(StepPart::Layers);
             // What the lengths, folds and stitches asked for is not followed through cloth, and then cloth is
             // pushed off cloth, which is never the way through.
             if (behaviour_.collidesWithItself) {
                 contact_.keepInRoom(cloth_);
+                lap(StepPart::StayInRoom);
                 contact_.pushApart(cloth_);
+                lap(StepPart::PushApart);
                 // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
                 // still on its way round other cloth.
                 if (!sewing()) pullStitches(false, now);
+                lap(StepPart::Stitches);
             }
-            lap(StepPart::ClothApart);
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
             onEach(strips_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
@@ -1835,18 +1845,20 @@ void Solver::step(const Body& body) {
             // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
             // back as much as it would after each of the two passes: cloth at rest on a leg stays.
             holdBack(of, 2.0, now);
-            laps.lap(StepPart::Body);
+            laps.lap(StepPart::Friction);
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
+            if (!sewing()) slowBending(piece);  // cloth being sewn keeps its speed: slowed, its seams would close later
+            laps.lap(StepPart::SlowBending);
         });
         if (!sewing())
             onEach(borders_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
                 slowBending(piece);
-                laps.lap(StepPart::Speed);
+                laps.lap(StepPart::SlowBending);
             });
         if (sewing()) keepFromTurning();
-        lap(StepPart::Speed);
+        lap(StepPart::Turning);
     }
     time_ += stepSeconds;
     double furthest = 0.0;
