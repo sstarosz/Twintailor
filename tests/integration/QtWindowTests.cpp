@@ -6181,7 +6181,7 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     EXPECT((latest->text().startsWith("Latest step: ") && latest->text().contains(" sub-steps")), "what the latest step looked at");
     const auto labels = dock->findChildren<QLabel*>();
     EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Find the pairs"; })), "each part of a step has its row");
-    auto* fold = dock->findChild<QToolButton*>("searchParts");
+    auto* fold = dock->findChild<QPushButton*>("searchParts");
     auto* parts = dock->findChild<QWidget*>("partSearch");
     REQUIRE((fold != nullptr && parts != nullptr));
     EXPECT((fold->text().startsWith("Search cloth near cloth") && parts->isHidden()), "the search is one row at first");

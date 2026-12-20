@@ -10,7 +10,6 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
-#include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 
@@ -230,12 +229,11 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         table->addWidget(made.share, at, 3, Qt::AlignRight);
         return made;
     };
-    auto* fold = new QToolButton(this);
+    auto* fold = new QPushButton(this);
     fold->setObjectName("searchParts");
     fold->setToolTip("Shows or puts away the parts of the search, here and in the chart.");
     fold->setCheckable(true);
-    fold->setAutoRaise(true);
-    fold->setStyleSheet("QToolButton, QToolButton:hover, QToolButton:checked { border: none; padding: 0; background: transparent; }");
+    fold->setStyleSheet("QPushButton, QPushButton:hover, QPushButton:checked { border: none; padding: 0; margin: 0; min-width: 0; background: transparent; text-align: left; }");
     // The top of the bars first, as they stand.
     int at = 1;
     for (std::size_t part = sim::stepParts; part-- > 0;) {
@@ -255,7 +253,7 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         }
         chart_->showSearchParts(shown);
     };
-    connect(fold, &QToolButton::toggled, this, showSearchParts);
+    connect(fold, &QPushButton::toggled, this, showSearchParts);
     showSearchParts(false);
     side->addLayout(table);
 
