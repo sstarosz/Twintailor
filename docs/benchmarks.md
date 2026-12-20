@@ -109,10 +109,10 @@ make, and its first two steps: what Play waits for when the cloth was not made
 ready before.
 
 To see where on the cloth a part's work is, the dock's "Colour the cloth by"
-colours the cloth in 3D by what each step watched of each particle
+colours the cloth in 3D by what the latest step did to each particle
 (`sim::Watched`): where the search found many pairs, where cloth was pushed off
-cloth or out of the body, the stretch, and what is tangled. Only while the
-dock is shown do the steps watch anything.
+cloth or out of the body, the stretch, and what is tangled. Paused, it
+shows the step the cloth stopped at.
 
 How it is kept fast:
 

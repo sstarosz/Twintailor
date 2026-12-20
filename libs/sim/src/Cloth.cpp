@@ -31,7 +31,7 @@ void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { solver_->hold(panel,
 void Cloth::letGo() { solver_->letGo(); }
 bool Cloth::holding() const { return solver_->holding(); }
 void Cloth::leaveOut(const std::vector<uint32_t>& panels) { solver_->leaveOut(panels); }
-void Cloth::step(const Body& body, Watched watch) { solver_->step(body, watch); }
+void Cloth::step(const Body& body) { solver_->step(body); }
 
 const Placement& Cloth::positions() const { return solver_->positions(); }
 double Cloth::time() const { return solver_->time(); }
@@ -42,7 +42,7 @@ const std::vector<OpenSeam>& Cloth::openSeams() const { return solver_->openSeam
 bool Cloth::sound() const { return solver_->sound(); }
 int Cloth::substeps() const { return solver_->substeps(); }
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
-const std::vector<std::vector<float>>& Cloth::watched() const { return solver_->watched(); }
+std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     const Drape start{.at = positions, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};

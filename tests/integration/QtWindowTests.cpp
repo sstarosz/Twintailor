@@ -6206,9 +6206,9 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     EXPECT((w.window.session().clothWatched() == sim::Watched::Nothing), "the cloth has its own colours at first");
     watch->setCurrentIndex(static_cast<int>(sim::Watched::Stretch));
     emit watch->activated(watch->currentIndex());
-    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "chosen, the steps watch the stretch");
-    // The cloth runs on its own thread (the drag above paused it): a step that watched comes when it comes.
-    w.window.shelf()->simulate()->setChecked(true);
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "chosen, the stretch is watched");
+    // The cloth stays paused, and answers from its own thread.
+    const std::uint64_t steps = w.window.session().cloth().steps;
     for (int i = 0; i < 2000 && w.window.session().cloth().watching != sim::Watched::Stretch; ++i) {
         w.window.tick();
         QTest::qWait(2);
@@ -6217,11 +6217,12 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     w.window.tick();
     INFO(scale->text().toStdString() << ", watching " << static_cast<int>(w.window.session().cloth().watching));
     EXPECT((scale->text() == "10 % longer"), "and the scale says what the hottest colour is");
+    EXPECT((w.window.session().cloth().steps == steps), "of the cloth as it is paused, with no step more");
     developer->trigger();
     EXPECT((dock->isHidden()), "switched off, it is gone");
-    EXPECT((w.window.session().clothWatched() == sim::Watched::Nothing), "and the steps watch nothing, which costs them nothing");
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Nothing), "and nothing is watched");
     developer->trigger();
-    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "shown again, they watch what is chosen");
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "shown again, it is what is chosen");
     developer->trigger();
     w.window.shelf()->simulate()->setChecked(false);
 }

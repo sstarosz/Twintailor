@@ -83,7 +83,7 @@ TEST_CASE("the news counts the steps and says how long the latest took, part by 
     EXPECT((news.step.whole() == 0.0 && news.steps == before + 3), "with no cloth there are no times; the count stays");
 }
 
-TEST_CASE("told to watch the particles, the news tells what each step saw of them; told to stop, it tells nothing")
+TEST_CASE("told to watch the particles, the news tells what the latest step saw of them, also while paused; told to stop, it tells nothing")
 {
     Document doc;
     const auto mesh = aSheet(doc);
@@ -96,6 +96,13 @@ TEST_CASE("told to watch the particles, the news tells what each step saw of the
     simulation.fetch(news);
     EXPECT((news.watching == sim::Watched::Stretch), "it says what was watched");
     EXPECT((news.watched.size() == 1 && news.watched[0].size() == mesh->panels[0].points.size()), "of every particle of a cloth started after it was asked");
+
+    simulation.run(false);
+    const std::uint64_t steps = news.steps;
+    simulation.setWatched(sim::Watched::PairsLookedAt);
+    simulation.advance();
+    simulation.fetch(news);
+    EXPECT((news.watching == sim::Watched::PairsLookedAt && news.watched.size() == 1 && news.steps == steps), "paused, another choice is told of the same step");
     simulation.setWatched(sim::Watched::Nothing);
     simulation.advance();
     simulation.fetch(news);

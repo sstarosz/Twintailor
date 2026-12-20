@@ -284,7 +284,7 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     watch_->setToolTip("Colours the cloth in 3D by what each step does to each particle, from blue (nothing) to red (the most of any).\n"
                        "Pairs looked at: how many pairs of cloth near cloth the search put it in. Pushed off cloth, pushed out of the body: how far,\n"
                        "in all, over a step. Stretch: its most stretched side, red from 10 % on. Tangled: cloth that goes through cloth.\n"
-                       "It shows from the next step on.");
+                       "Paused, it shows what the latest step did.");
     connect(watch_, &QComboBox::activated, this, [this](int chosen) { emit watchChosen(static_cast<sim::Watched>(chosen)); });
     colouring->addWidget(watch_, 1);
     side->addLayout(colouring);

@@ -1548,9 +1548,10 @@ void Solver::keepFromTurning() {
     }
 }
 
-Solver::Now Solver::startStep(const Body& body, Watched watch) {
+Solver::Now Solver::startStep(const Body& body) {
     lastStep_ = StepTimes{.particles = cloth_.at.size(), .substeps = substeps_};
-    watching_.assign(watch == Watched::Nothing ? 0 : cloth_.at.size(), 0.0F);
+    offCloth_.assign(cloth_.at.size(), 0.0F);
+    outOfBody_.assign(cloth_.at.size(), 0.0F);
     lapFrom_ = std::chrono::steady_clock::now();
     const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
@@ -1599,7 +1600,7 @@ Solver::Now Solver::startStep(const Body& body, Watched watch) {
                   // The search looks as far as the cloth can come nearer in a step, within reason.
                   .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6),
                   .weight = {gravity * (sewing() ? heldWhileSewing : 1.0), gravity},
-                  .holds = {sewing() ? 0.0 : 1.0, 1.0}, .watch = watch};
+                  .holds = {sewing() ? 0.0 : 1.0, 1.0}};
     share(edges_, h * h, false);
     share(weaves_, h * h);
     share(folds_, h * h, true);
@@ -1625,7 +1626,7 @@ void Solver::holdBack(std::span<const uint32_t> of, double times, const Now& now
     for (const uint32_t i : of) {
         const double depth = cloth_.pressed[i];
         if (depth < 1e-12) continue;
-        if (now.watch == Watched::PushedOutOfBody) watching_[i] += static_cast<float>(depth);
+        outOfBody_[i] += static_cast<float>(depth);
         const Vec3 pushed = cloth_.pushedOut[i], moved = cloth_.at[i] - cloth_.before[i];
         const double way = length(pushed);
         const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
@@ -1727,15 +1728,13 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
         // where a stitch or a fold holds it against other cloth, the two would else push each other to and
         // fro for good, and the cloth would never rest. While seams are drawn shut it keeps its speed, as
         // tangled cloth does: slowed, it would be left behind by its seam.
-        if (now.watch == Watched::PushedOffCloth) watching_[i] += static_cast<float>(length(cloth_.pushedApart[i]));
-        if (!sewing()) {
-            const Vec3 pushed = cloth_.pushedApart[i];
-            const double far = length(pushed);
-            if (far > 1e-12) {
-                const Vec3 way = pushed * (1.0 / far);
-                const double outward = dot(cloth_.speed[i], way);
-                if (outward > 0.0) cloth_.speed[i] = cloth_.speed[i] - way * std::min(outward, far * keep / now.h);
-            }
+        const Vec3 pushed = cloth_.pushedApart[i];
+        const double far = length(pushed);
+        offCloth_[i] += static_cast<float>(far);
+        if (!sewing() && far > 1e-12) {
+            const Vec3 way = pushed * (1.0 / far);
+            const double outward = dot(cloth_.speed[i], way);
+            if (outward > 0.0) cloth_.speed[i] = cloth_.speed[i] - way * std::min(outward, far * keep / now.h);
         }
         // Cloth that goes through cloth is pushed about by what holds it there: it keeps none of that as
         // speed. While seams are drawn shut it keeps its speed: slowed, it would be left behind by its seam.
@@ -1746,9 +1745,9 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     if (!sewing()) slowBending(piece);  // cloth being sewn keeps its speed: slowed, its seams would close later
 }
 
-void Solver::step(const Body& body, Watched watch) {
+void Solver::step(const Body& body) {
     const CoresAwake awake;  // through all the parts of the step
-    const Now now = startStep(body, watch);
+    const Now now = startStep(body);
     // A watch of its own for each panel's part of the work.
     struct Laps {
         PartTimes& times;
@@ -1808,6 +1807,9 @@ void Solver::step(const Body& body, Watched watch) {
             if (behaviour_.collidesWithItself) {
                 contact_.keepInRoom(cloth_);
                 contact_.pushApart(cloth_);
+                // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
+                // still on its way round other cloth.
+                if (!sewing()) pullStitches(false, now);
             }
             lap(StepPart::ClothApart);
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
@@ -1856,38 +1858,39 @@ void Solver::step(const Body& body, Watched watch) {
     lap(StepPart::Seams);
     lastStep_.pairsLookedAt = contact_.pairs().size();
     for (std::size_t i = 0; i < cloth_.at.size(); ++i) lastStep_.tangled += contact_.tangled(i) ? 1 : 0;
-    finishWatching(watch);
 }
 
-// What is watched that is not added up over the sub-steps is read now; then all of it is handed out panel by panel.
-void Solver::finishWatching(Watched watch) {
-    if (watch == Watched::Nothing) {
-        watched_.clear();
-        return;
-    }
-    switch (watch) {
+std::vector<std::vector<float>> Solver::watched(Watched what) const {
+    if (what == Watched::Nothing) return {};
+    std::vector<float> values(cloth_.at.size(), 0.0F);
+    switch (what) {
     case Watched::PairsLookedAt:
         for (const Touch& touch : contact_.pairs())
-            for (const uint32_t particle : touch.who) watching_[particle] += 1.0F;
+            for (const uint32_t particle : touch.who) values[particle] += 1.0F;
         break;
     case Watched::Stretch:
         for (const Link& edge : edges_) {
             if (edge.rest <= 0.0) continue;
             const auto stretch = static_cast<float>(length(cloth_.at[edge.b] - cloth_.at[edge.a]) / edge.rest - 1.0);
-            watching_[edge.a] = std::max(watching_[edge.a], stretch);
-            watching_[edge.b] = std::max(watching_[edge.b], stretch);
+            values[edge.a] = std::max(values[edge.a], stretch);
+            values[edge.b] = std::max(values[edge.b], stretch);
         }
         break;
     case Watched::Tangled:
-        for (std::size_t i = 0; i < watching_.size(); ++i) watching_[i] = contact_.tangled(i) ? 1.0F : 0.0F;
+        for (std::size_t i = 0; i < values.size(); ++i) values[i] = contact_.tangled(i) ? 1.0F : 0.0F;
         break;
-    default: break;  // added up during the step
+    case Watched::PushedOffCloth:
+        std::ranges::copy(offCloth_, values.begin());  // empty before the first step
+        break;
+    case Watched::PushedOutOfBody: std::ranges::copy(outOfBody_, values.begin()); break;
+    case Watched::Nothing: break;
     }
-    watched_.resize(positions_.size());
+    std::vector<std::vector<float>> ofPanels(positions_.size());
     for (std::size_t p = 0; p < positions_.size(); ++p) {
-        watched_[p].assign(positions_[p].size(), 0.0F);
-        if (firstOf_[p] != none) std::copy_n(watching_.begin() + firstOf_[p], positions_[p].size(), watched_[p].begin());
+        ofPanels[p].assign(positions_[p].size(), 0.0F);
+        if (firstOf_[p] != none) std::copy_n(values.begin() + firstOf_[p], positions_[p].size(), ofPanels[p].begin());
     }
+    return ofPanels;
 }
 
 void Solver::lap(StepPart part) {

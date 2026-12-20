@@ -835,7 +835,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   "Colour the cloth by" colours the cloth in 3D from blue to red by what each
   step does to each particle: how many pairs of cloth near cloth the search
   put it in, how far it was pushed off cloth or out of the body, how much it
-  is stretched, or whether it is tangled. It shows from the next step on.
+  is stretched, or whether it is tangled. It works while the simulation is
+  paused too: then it shows the latest step, so that one moment can be looked
+  at in each way.
 
 ### Selecting and editing
 

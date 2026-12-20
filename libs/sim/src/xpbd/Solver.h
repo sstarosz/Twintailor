@@ -159,7 +159,7 @@ class Solver {
 public:
     Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour);
 
-    void step(const Body& body, Watched watch);
+    void step(const Body& body);
     void pin(uint32_t panel, uint32_t point);
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
@@ -175,7 +175,7 @@ public:
     bool sound() const;
     int substeps() const { return substeps_; }
     const StepTimes& lastStep() const { return lastStep_; }
-    const std::vector<std::vector<float>>& watched() const { return watched_; }
+    std::vector<std::vector<float>> watched(Watched what) const;
 
     // For a cloth that goes on from this one. A panel is its index in the mesh.
     const Behaviour& behaviour() const { return behaviour_; }
@@ -292,9 +292,8 @@ private:
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
         std::array<double, 2> weight{}, holds{};  // gravity, and how much of the body's friction: not draped, and draped
-        Watched watch = Watched::Nothing;
     };
-    Now startStep(const Body& body, Watched watch);
+    Now startStep(const Body& body);
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
@@ -373,9 +372,7 @@ private:
     void lapTogether();
     std::vector<PartTimes> partTimes_;  // of each piece, the last time some were worked on
     StepTimes lastStep_;
-    std::vector<std::vector<float>> watched_;
-    std::vector<float> watching_;  // of each particle, while a step adds up what is watched
-    void finishWatching(Watched watch);
+    std::vector<float> offCloth_, outOfBody_;  // cm, of each particle over the latest step, for watched()
     std::chrono::steady_clock::time_point lapFrom_;
 
     Behaviour behaviour_;
