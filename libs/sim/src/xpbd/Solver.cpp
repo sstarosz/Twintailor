@@ -11,10 +11,10 @@
 #include <numeric>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
-#include <ranges>
 #include <emmintrin.h>
 
 #include "Locator.h"
