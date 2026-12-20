@@ -23,6 +23,10 @@
   a garment comes to rest sooner, a denim one most of all.
   ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
+- **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
+  says, so denim falls in other folds one way than the other.
+  ![A round cloth over a plate in wool and denim, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

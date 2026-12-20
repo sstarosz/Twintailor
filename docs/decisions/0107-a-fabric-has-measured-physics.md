@@ -34,4 +34,5 @@ ready fabrics looked different and all fell as a cotton.
 ## What follows
 
 - Stretch, and a direction of the cloth (its grain), came next: [0108](0108-cloth-stretches-along-its-grain.md).
+- The stiffness became two, along the warp and the weft: [0110](0110-cloth-bends-by-its-warp-and-its-weft.md).
 - The cloth solver still keeps all layers as far apart as the thickest fabric.

@@ -633,13 +633,15 @@ label on GitHub.
 - Cloth does not stretch while its seams are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
+- Across a seam cloth has one stiffness, halfway between its warp's and its weft's. A real fabric also gets
+  easier to bend once it has folded; here its stiffness stays the same.
 - The ready fabrics' damping is an estimate. It slows bending alone, not
   stretching, and not the fold of a seam. A real fabric also keeps a little of a
   bend for good; here it goes back all the way.
 - Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
   poplin look alike in a pleated skirt. Finer particles show more, and are slower.
-- The ready fabrics' weight, thickness and stiffness are near measured ones; their
-  friction is an estimate, and Cotton Poplin's thickness and weight are those the
+- The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the
+  jersey's difference between warp and weft, which is an estimate; their friction is an estimate, and Cotton Poplin's thickness and weight are those the
   program has always had, a heavy one.
 - The cloth keeps all its layers as far apart as the thickest fabric of the
   garment is thick, also where two thin panels touch. The 3D view draws each panel as thick as its own fabric.

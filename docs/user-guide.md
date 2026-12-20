@@ -794,19 +794,21 @@ length. With no edge selected, Measure is the tape for the body (above).
   from its drape. They are part of the pattern: saved with it, and undone with
   Ctrl+Z. The numbers of the ready fabrics:
 
-  | Fabric | Thickness | Weight | Stiffness | Friction | Stretch: warp | weft | bias | Damping |
-  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 | 1 % | 2 % | 1.2 % | 30 % |
-  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 | 2 % | 3 % | 4 % | 20 % |
-  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 | 1 % | 2 % | 5 % | 20 % |
-  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 | 1.5 % | 3 % | 0.6 % | 40 % |
-  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 | 15 % | 30 % | 6 % | 50 % |
+  | Fabric | Thickness | Weight | Stiffness: warp | weft | Friction | Stretch: warp | weft | bias | Damping |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 5 µN·m | 0.35 | 1 % | 2 % | 1.2 % | 30 % |
+  | Wool Suiting | 0.06 cm | 210 g/m² | 10.6 µN·m | 7.6 µN·m | 0.35 | 2 % | 3 % | 4 % | 20 % |
+  | Silk Satin | 0.02 cm | 70 g/m² | 1.2 µN·m | 0.8 µN·m | 0.2 | 1 % | 2 % | 5 % | 20 % |
+  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 36 µN·m | 18 µN·m | 0.4 | 1.5 % | 3 % | 0.6 % | 40 % |
+  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.8 µN·m | 0.5 µN·m | 0.4 | 15 % | 30 % | 6 % | 50 % |
 
 - **Weight** is what a square metre weighs, and **Stiffness** how hard the
   fabric is to bend, as textile laboratories measure it (bending rigidity). A
   fabric that is stiff for its weight, as denim, falls in few wide folds; a soft
   one, as jersey, in many small ones. Twice as heavy and twice as stiff it falls
-  the same.
+  the same. It has two numbers, B-1 and B-2 on a data sheet of the FAST test: along the **warp** is how hard it
+  is to bend so that the warp threads curve, and along the **weft** so that the weft's do. A woven fabric is mostly
+  stiffer along its warp, so turning a panel's grain changes how its hem falls.
 - **Stretch** is how much longer the fabric gets when it is pulled, as the FAST
   laboratory test measures it. Along the **warp** and the **weft** it is pulled by
   100 gf for each cm of width (E100 on a data sheet); on the **bias**, halfway
