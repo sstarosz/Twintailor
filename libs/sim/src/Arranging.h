@@ -32,7 +32,8 @@ struct Fan {
     Vec2 apex;
     double middle = 0.0;
 };
-// A panel's fan; none when its creases across do not all run through one point, or are fewer than two.
+// A panel's fan; none when its creases across do not all run through one point, or are just one. A panel
+// with none is a fan when it is a piece of a ring: the ring's centre is its apex.
 std::optional<Fan> fanOf(const PanelMesh& flat);
 
 // A flat point of a panel with creases as the panel is laid with them folded: the cloth on the far side of

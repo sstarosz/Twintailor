@@ -27,34 +27,62 @@ OpRef<Op> named(Document& doc, OpRef<Op> layer, std::string name) {
 
 // A waistband and a rectangle skirt that share the waist: the skirt is a copy
 // of the band whose height is skirt_length, and whose width still refers to
-// the waist, so a wider waist widens both.
+// the waist, so a wider waist widens both. It is cut wider by `gathers`, to go
+// over the hips, and gathered into the band. Both close at the centre back.
 Document waistbandAndSkirt() {
     Document doc;
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const Param skirtLength = doc.add(Parameter{.name = "skirt_length", .value = 60_cm});
+    const Param gathers     = doc.add(Parameter{.name = "gathers", .value = 1.6, .unit = Unit::None});
 
     const PanelId     waistband = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect  = doc.add(waistband, Rect{.width = waist, .height = 4_cm});
 
-    const PanelCopy skirt = doc.copy(waistband, Panel{.name = "skirt"});
-    doc.set(skirt[bandRect], &Rect::height, skirtLength);
+    const PanelCopy   skirt     = doc.copy(waistband, Panel{.name = "skirt"});
+    const OpRef<Rect> skirtRect = skirt[bandRect];
+    doc.set(skirtRect, &Rect::height, skirtLength);
+    doc.set(skirtRect, &Rect::width, waist * gathers);
+
+    doc.add(Seam::between({waistband, bandRect.left()}, {waistband, bandRect.right()}));
+    doc.add(Seam::between({skirt, skirtRect.left()}, {skirt, skirtRect.right()}));
+    doc.add(Seam::between({waistband, bandRect.bottom()}, {skirt, skirtRect.top()}));
+
+    doc.arrange(waistband, Arrangement{.placed = true, .at = {0, 106, 70.0 / (2 * std::numbers::pi)}, .wrap = 350});
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 73, 112.0 / (2 * std::numbers::pi)}, .wrap = 340});
     return doc;
 }
 
 // A circle skirt whose inner edge always fits the waistband: a ring sector is
-// given its inner length, the waist, and works out its radius; fullness is the
-// part of a full circle it sweeps.
+// given its inner length, half the waist, and works out its radius; fullness is
+// the part of a full circle that the front and the back sweep together. The two
+// are sewn at the sides, and the waistband closes at the wearer's right.
 Document circleSkirt() {
     Document doc;
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const Param skirtLength = doc.add(Parameter{.name = "skirt_length", .value = 60_cm});
     const Param fullness    = doc.add(Parameter{.name = "fullness", .value = 0.5, .unit = Unit::None});
 
-    const PanelId waistband = doc.add(Panel{.name = "waistband"});
-    doc.add(waistband, Rect{.width = waist, .height = 4_cm});
+    const PanelId     waistband = doc.add(Panel{.name = "waistband", .grain = 90.0});
+    const OpRef<Rect> bandRect  = doc.add(waistband, Rect{.width = waist, .height = 4_cm});
 
-    const PanelId skirt = doc.add(Panel{.name = "skirt"});
-    doc.add(skirt, RingSector{.innerLength = waist, .sweep = 360_deg * fullness, .depth = skirtLength});
+    const PanelId           front     = doc.add(Panel{.name = "skirt front"});
+    const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = 180_deg * fullness, .depth = skirtLength});
+    const PanelCopy         back      = doc.copy(front, Panel{.name = "skirt back"});
+    const OpRef<RingSector> backRing  = back[frontRing];
+
+    doc.add(Seam::between({waistband, bandRect.left()}, {waistband, bandRect.right()}));
+    doc.add(Seam::between({front, frontRing.endSide()}, {back, backRing.startSide()}));
+    doc.add(Seam::between({back, backRing.endSide()}, {front, frontRing.startSide()}));
+    doc.add(Seam{.a = {SeamStretch::whole({waistband, bandRect.bottom()})},
+                 .b = {SeamStretch::whole({front, frontRing.inner()}, false), SeamStretch::whole({back, backRing.inner()}, false)}});
+
+    // The band's middle at the wearer's left side, so that its ends meet over the right side seam.
+    doc.arrange(waistband, Arrangement{.placed = true, .at = {70.0 / (2 * std::numbers::pi), 106, 0}, .turn = 90, .wrap = 350});
+    // Each half a little less than half way round the body, as a cone: its waist's front under the band, as
+    // far from the body's middle as a ring of the waist is, so that the body is inside.
+    const double waistRadius = 35.0 / radians(179.0);
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 102.5, waistRadius}, .wrap = 179});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 102.5, -waistRadius}, .turn = 180, .wrap = 179});
     return doc;
 }
 

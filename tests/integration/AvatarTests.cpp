@@ -816,6 +816,39 @@ TEST_CASE("the pleated skirt sample with its pleats not stitched sews shut on th
 }
 
 // #322
+TEST_CASE("the waistband and skirt sample and the circle skirt sample sew shut on the avatar and hang from the waist, the circle skirt at a quarter to two thirds of a circle")
+{
+    struct Case {
+        std::size_t sample;
+        double fullness;  // of the circle skirt; 0 for the other
+    };
+    for (const Case each : {Case{0, 0.0}, Case{1, 0.25}, Case{1, 0.5}, Case{1, 0.65}}) {
+        Document doc = session::samples()[each.sample].build();
+        for (const Param parameter : doc.parameters())
+            if (doc.get(parameter).name == "fullness") doc.set(parameter, Expr(each.fullness));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const Body& body = project::avatar();
+        run(cloth, body, 8.0);
+        double widest = 0.0, nearest = 1e9, bandLow = 1e9, bandHigh = -1e9, hem = 1e9;
+        for (const Stitch& stitch : mesh.stitches) widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        for (std::size_t panel = 0; panel < cloth.positions().size(); ++panel)
+            for (const Vec3& p : cloth.positions()[panel]) {
+                nearest = std::min(nearest, distanceTo(body, p));
+                if (panel == 0) bandLow = std::min(bandLow, p.y), bandHigh = std::max(bandHigh, p.y);
+                else hem = std::min(hem, p.y);
+            }
+        std::printf("      %s, fullness %.2f: widest stitch %.2f cm, nearest to the body %.2f cm, the band at y %.1f to %.1f, the hem at y %.1f, fastest %.2f cm/s\n",
+                    session::samples()[each.sample].name, each.fullness, widest, nearest, bandLow, bandHigh, hem, cloth.fastest());
+        INFO(session::samples()[each.sample].name << ", fullness " << each.fullness);
+        EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+        EXPECT(widest < 1.0, "every seam closes");
+        EXPECT(nearest > 0.0, "no cloth is in the body");
+        EXPECT((bandLow > project::avatarHips + 10.0 && bandHigh < project::avatarWaist + 4.0), "the waistband stays up, a little under the waist, which is narrower than it");
+        EXPECT(hem > 30.0, "and the skirt hangs from it, not on the floor");
+    }
+}
+
 TEST_CASE("the flared pleated skirt sample sews shut on the avatar and flares: its pleats fan out, the hem is wider round than the hips, and it comes to rest")
 {
     const Document doc = session::samples()[12].build();

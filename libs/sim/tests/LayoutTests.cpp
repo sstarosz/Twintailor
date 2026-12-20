@@ -532,6 +532,50 @@ TEST_CASE("a pleated piece of a ring that is wrapped is laid as a cone round an 
     EXPECT((hem[2] > (flatRadius + 40.0) / 3.0 - 1.5 && hem[3] < (flatRadius + 40.0) / 3.0 + 4.5), "and a third as far from the axis as from the ring's centre on the flat: the cloth is as long round the cone as it is on the table");
 }
 
+TEST_CASE("a piece of a ring with no pleats that is wrapped is laid as a cone too: its waist level and round the axis, its hem level and further out")
+{
+    // The circle skirt sample's halves, from a quarter to two thirds of a circle in all: each wrapped not quite half way
+    // round, and sewn to the other at the sides and to a waistband, which moves the particles of its edges off the true
+    // outline a little.
+    for (const double sweep : {45.0, 90.0, 110.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 35_cm, .sweep = Expr(sweep), .depth = 60_cm});
+        const PanelCopy other = doc.copy(panel, Panel{.name = "other half"});
+        doc.add(Seam::between({panel, ring.endSide()}, {other, other[ring].startSide()}));
+        doc.add(Seam::between({other, other[ring].endSide()}, {panel, ring.startSide()}));
+        const PanelId band = doc.add(Panel{.name = "waistband"});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 70_cm, .height = 4_cm});
+        doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({panel, ring.inner()}, false), SeamStretch::whole({other, other[ring].inner()}, false)}});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .wrap = 179});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes);
+        const PanelMesh& mesh = cloth.panels[0];
+        const Placement placed = arranged(doc, cloth);
+        const double waistRadius = 35.0 / radians(179.0), flatRadius = 35.0 / radians(sweep), sine = sweep / 179.0;
+        const Vec3 axis{0.0, 0.0, -waistRadius};
+        const auto along = [&](const EdgeRef& edge) {
+            const EdgeParticles& particles = *std::ranges::find(mesh.edges, edge, &EdgeParticles::edge);
+            double lowest = 1e9, highest = -1e9, nearest = 1e9, furthest = -1e9;
+            for (const uint32_t i : particles.points) {
+                const Vec3 p = placed[0][i];
+                lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+                const double out = std::hypot(p.x - axis.x, p.z - axis.z);
+                nearest = std::min(nearest, out), furthest = std::max(furthest, out);
+            }
+            return std::array{lowest, highest, nearest, furthest};
+        };
+        const auto waist = along(ring.inner()), hem = along(ring.outer());
+        INFO(sweep << " degrees: the waist at " << waist[0] << " to " << waist[1] << " cm high and " << waist[2] << " to " << waist[3] << " cm from the axis; the hem at " << hem[0] << " to "
+                   << hem[1] << " cm and " << hem[2] << " to " << hem[3] << " cm");
+        EXPECT((std::abs(waist[0] - 100.0) < 0.1 && std::abs(waist[1] - 100.0) < 0.1), "the waist is level, at the height of the arrangement's place");
+        EXPECT((std::abs(waist[2] - waistRadius) < 0.1 && std::abs(waist[3] - waistRadius) < 0.1), "and a ring about the axis");
+        EXPECT((std::abs(hem[0] - (100.0 - 60.0 * std::sqrt(1.0 - sine * sine))) < 0.1 && std::abs(hem[1] - hem[0]) < 0.1), "the hem is level too, 60 cm down the cone's side");
+        EXPECT((std::abs(hem[2] - (flatRadius + 60.0) * sine) < 0.1 && std::abs(hem[3] - hem[2]) < 0.1), "and as long round the cone as it is on the table");
+    }
+}
+
 TEST_CASE("a panel whose pleats have a hip line is laid folded along their creases as they hang from the hip line: as wide as the hips all the way")
 {
     // 24 cm at the top with two pleats 3 cm deep, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm

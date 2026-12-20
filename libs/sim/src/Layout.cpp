@@ -209,12 +209,68 @@ Opened openedAt(const PanelMesh& flat, std::span<const CreaseLine> shut, const B
     return {(low.x + high.x) / 2.0, length(high - low), length(at(flat.creases, box.max.x) - at(flat.creases, box.min.x))};
 }
 
+// The middle of a panel about an apex: the way from it to the panel's points, on the whole.
+std::optional<Fan> fanAbout(const PanelMesh& flat, Vec2 apex) {
+    Vec2 sum{};
+    for (const Vec2 point : flat.points)
+        if (length(point - apex) > 1e-9) sum = sum + normalized(point - apex);
+    if (length(sum) < 1e-9) return std::nullopt;
+    return Fan{apex, angleOf(sum)};
+}
+
+// A panel with no creases is a fan when it is a piece of a ring: every edge of its outline an arc about one
+// point, or a straight side that points at it from outside. The particles of a sewn edge lie on it only within
+// a few hundredths of a centimetre, so the centre is taken where two sides meet, which is exact, and found from
+// an arc only when there are no two.
+std::optional<Fan> ringOf(const PanelMesh& flat) {
+    constexpr double near = 0.05;  // cm
+    const auto at = [&](uint32_t i) { return flat.points[i]; };
+    std::vector<std::pair<Vec2, Vec2>> sides;
+    std::vector<const EdgeParticles*> arcs;
+    for (const EdgeParticles& edge : flat.edges) {
+        if (edge.points.size() < 2) continue;
+        const Vec2 a = at(edge.points.front()), b = at(edge.points.back());
+        if (length(b - a) < 1e-9) return std::nullopt;
+        const Vec2 way = normalized(b - a);
+        if (std::ranges::all_of(edge.points, [&](uint32_t i) { return std::abs(cross(way, at(i) - a)) < near; })) sides.emplace_back(a, b);
+        else arcs.push_back(&edge);
+    }
+    if (arcs.empty()) return std::nullopt;
+    std::optional<Vec2> centre;
+    for (std::size_t i = 0; i < sides.size() && !centre; ++i)
+        for (std::size_t j = i + 1; j < sides.size() && !centre; ++j) {
+            const auto [a, b] = sides[i];
+            const auto [c, d] = sides[j];
+            const Vec2 way = normalized(b - a), otherWay = normalized(d - c);
+            if (std::abs(cross(way, otherWay)) > 1e-3) centre = a + way * (cross(c - a, otherWay) / cross(way, otherWay));
+        }
+    if (!centre) {
+        // The circle through the ends and the middle of the longest arc.
+        const EdgeParticles& arc = **std::ranges::max_element(arcs, {}, [](const EdgeParticles* edge) { return edge->points.size(); });
+        const Vec2 a = at(arc.points.front()), m = at(arc.points[arc.points.size() / 2]) - a, b = at(arc.points.back()) - a;
+        const double d = 2.0 * cross(m, b);
+        if (std::abs(d) < 1e-9) return std::nullopt;
+        centre = a + Vec2{b.y * dot(m, m) - m.y * dot(b, b), m.x * dot(b, b) - b.x * dot(m, m)} * (1.0 / d);
+    }
+    for (const EdgeParticles* arc : arcs) {
+        const auto [low, high] = std::ranges::minmax(arc->points | std::views::transform([&](uint32_t i) { return length(at(i) - *centre); }));
+        if (high - low > std::max(near, 0.005 * high)) return std::nullopt;
+    }
+    for (const auto& [a, b] : sides) {
+        const Vec2 along = normalized(b - a);
+        const double from = dot(*centre - a, along);
+        if (std::abs(cross(along, *centre - a)) > std::max(near, 0.005 * length(b - a)) || (from > -near && from < length(b - a) + near)) return std::nullopt;
+    }
+    return fanAbout(flat, *centre);
+}
+
 } // namespace
 
 std::optional<Fan> fanOf(const PanelMesh& flat) {
     std::vector<const CreaseLine*> across;
     for (const CreaseLine& crease : flat.creases)
         if (crease.across && length(crease.end - crease.start) > 1e-9) across.push_back(&crease);
+    if (across.empty()) return ringOf(flat);
     if (across.size() < 2) return std::nullopt;
     // Where the first meets the one that runs least like it; the rest must pass through there too.
     const Vec2 from = across[0]->start, way = normalized(across[0]->end - across[0]->start);
@@ -229,11 +285,7 @@ std::optional<Fan> fanOf(const PanelMesh& flat) {
         const double at = dot(apex - crease->start, along);
         if (std::abs(cross(along, apex - crease->start)) > 1e-4 || (at > -1e-6 && at < length(crease->end - crease->start) + 1e-6)) return std::nullopt;
     }
-    Vec2 sum{};
-    for (const Vec2 point : flat.points)
-        if (length(point - apex) > 1e-9) sum = sum + normalized(point - apex);
-    if (length(sum) < 1e-9) return std::nullopt;
-    return Fan{apex, angleOf(sum)};
+    return fanAbout(flat, apex);
 }
 
 Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap, const std::optional<Fan>& fan) {
@@ -444,6 +496,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
     bool opening = false;
     std::function<Row(double)> openRow;  // of an opening panel: how wide a height of it is laid, and about where
     std::optional<Fan> fan;
+    if (!creased) fan = fanOf(flat);
     if (creased) {
         constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom; });

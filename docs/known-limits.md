@@ -254,8 +254,8 @@ label on GitHub.
 - A fanned skirt narrower at the hips than the body is not pushed out before it is sewn: the Flared
   pleated skirt sample with `flare` under about 40 degrees starts inside the hips, one side seam stays
   a little open and layers cross. Give it more flare.
-- A fanned panel is laid as a cone round the body only when it is wrapped further than its folded cloth
-  goes round; wrapped less it is laid flat and folded, and between the two the shapes are mixed, so a
+- A fanned panel, and a piece of a ring with no pleats, is laid as a cone round the body only when it is
+  wrapped further than its (folded) cloth goes round; wrapped less it is laid flat and folded, and between the two the shapes are mixed, so a
   small change of Wrap near that point changes how the panel starts.
 - The Flared pleated skirt sample slides from the waist onto the hips as the Pleated skirt sample does,
   and its waist is stretched there.
@@ -538,7 +538,7 @@ label on GitHub.
   - The pleated skirt sample ends with no crossings, but a few small
     places still show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
-    the pleat's layers. The Waistband and skirt sample, which falls to the floor in a heap, ends with 125. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
+    the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
   - The number of crossings changes much with small changes: the order in which
@@ -758,6 +758,10 @@ label on GitHub.
 
 ## SMP: samples and guide
 
+- The Circle skirt sample hangs from the waist with `fullness` from 0.25 to about 0.65. Fuller, its two
+  halves cannot start as cones round the body without lying over each other: they start through the
+  avatar's hands and the skirt hangs on them. The waistbands of this sample and of the Waistband and
+  skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
