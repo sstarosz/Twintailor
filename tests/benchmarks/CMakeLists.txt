@@ -17,6 +17,15 @@ twintailor_warnings(twintailor_core_and_sim_benchmarks)
 add_test(NAME "benchmark: core and sim" COMMAND twintailor_core_and_sim_benchmarks ${CMAKE_CURRENT_SOURCE_DIR}/baselines/CoreAndSim.txt)
 set_tests_properties("benchmark: core and sim" PROPERTIES LABELS benchmark RUN_SERIAL TRUE TIMEOUT 1800)
 
+# Each part of a step of the cloth by itself (SolverParts.cpp says how to run it). It reads the solver's own header.
+add_executable(twintailor_solver_parts SolverParts.cpp)
+target_link_libraries(twintailor_solver_parts PRIVATE twintailor::sim twintailor::session)
+target_include_directories(twintailor_solver_parts PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/src)
+target_compile_definitions(twintailor_solver_parts PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+twintailor_warnings(twintailor_solver_parts)
+add_test(NAME "benchmark: the parts of the solver, one after another, are a step of it" COMMAND twintailor_solver_parts ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-test 11 --runs 1)
+set_tests_properties("benchmark: the parts of the solver, one after another, are a step of it" PROPERTIES LABELS integration TIMEOUT 300)
+
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Core)

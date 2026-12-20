@@ -527,8 +527,6 @@ label on GitHub.
     20 ms for the pleated skirt, on a processor with 8 cores. These were measured before the
     search for cloth near cloth was made faster (decision 0113): a step now takes a fifth to a third less. Finer particles and a fabric
     5 mm thick take longer.
-  - A garment of one large panel gains little from more cores: its lengths are
-    worked out on one.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).

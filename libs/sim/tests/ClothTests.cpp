@@ -2130,3 +2130,26 @@ TEST_CASE("a step watched for something tells it of each particle, panel by pane
     EXPECT((total() == 0.0), "nothing goes through anything");
 }
 
+
+TEST_CASE("a large panel falls the same every time, however its strips are shared out") {
+    Document doc;
+    const PanelId sheet = doc.add(Panel{.name = "sheet"});
+    doc.add(sheet, Rect{.width = 120_cm, .height = 90_cm});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement start = arranged(doc, mesh);
+    const auto corner = static_cast<uint32_t>(std::ranges::min_element(mesh.panels[0].points, {}, [](Vec2 p) { return p.x + p.y; }) - mesh.panels[0].points.begin());
+    const auto drape = [&] {
+        Cloth cloth(mesh, start);
+        cloth.pin(0, corner);
+        for (int i = 0; i < 40; ++i) cloth.step(Body{});
+        return cloth.positions();
+    };
+    const Placement once = drape();
+    bool same = true;
+    for (int again = 0; again < 4; ++again) {
+        const Placement now = drape();
+        for (std::size_t i = 0; i < once[0].size(); ++i) same = same && length(now[0][i] - once[0][i]) == 0.0;
+    }
+    EXPECT(same, "every drape ends in the same places to the last digit");
+    EXPECT(worstStretch(mesh, once) < 0.2, "and nothing comes apart where two strips meet");
+}
