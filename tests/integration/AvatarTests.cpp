@@ -126,12 +126,19 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
         const PanelId skirt = doc.add(Panel{.name = "skirt"});
         const OpRef<Rect> s = doc.add(skirt, Rect{.width = Expr(skirtWidth), .height = 50_cm});
         doc.add(Seam::between({band, b.left()}, {band, b.right()}));
-        doc.add(Seam{.a = {SeamStretch::whole({band, b.bottom()})}, .b = {SeamStretch::whole({skirt, s.top()})}});
+        // Start to end: the two edges run opposite ways. Sewn start to start, the band's left is sewn to the skirt's
+        // right, and round a body that seam closes only through it.
+        doc.add(Seam::between({band, b.bottom()}, {skirt, s.top()}));
         doc.arrange(band, Arrangement{.placed = true, .at = {0, 108, 72.0 / (2 * pi)}, .wrap = 350});
         doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, skirtWidth / (2 * pi) + 3}, .wrap = 340});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
-        run(cloth, project::avatar(), 6.0);
+        run(cloth, project::avatar(), 1.0);
+        double deepest = 0.0;
+        for (const std::vector<Vec3>& panel : cloth.positions())
+            for (const Vec3& at : panel) deepest = std::min(deepest, distanceTo(project::avatar(), at));
+        EXPECT((deepest > -0.5), "no cloth is drawn into the body while its seams close");
+        run(cloth, project::avatar(), 5.0);
         double widest = 0.0;
         for (const Stitch& stitch : mesh.stitches)
             widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -674,7 +681,7 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem")
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 105_cm, .height = length});
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
-    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({skirt, rect.top()})}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, rect.top()}));
     doc.arrange(band, Arrangement{.placed = true, .at = {0, 108, 72.0 / (2 * pi)}, .wrap = 350});
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 105.0 / (2 * pi) + 3}, .wrap = 340});
     session::Session session(doc, session::Threading::OneStepPerAdvance);

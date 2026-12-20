@@ -4,6 +4,7 @@
 //   spread(pieces.size(), [&](std::size_t i) { read(pieces[i]); });
 
 #include <cstddef>
+#include <cstdint>
 #include <thread>
 
 namespace twintailor::sim {
@@ -14,8 +15,14 @@ inline std::size_t threadsToUse() {
     return cores > 2 ? cores - 1 : 1;
 }
 
+// What a call does while the workers are busy with another.
+enum class WhenBusy : std::uint8_t {
+    StartThreads,  // for work far longer than starting a thread takes, half a millisecond
+    WorkAlone,     // on the caller's thread
+};
+
 // Calls call(work, 0) ... call(work, count - 1): what spread() hands its work to.
-void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work);
+void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy);
 
 // Calls work(0) ... work(count - 1), each once, on threads that take the next
 // as they finish one, and returns when all are done. If one throws (out of
@@ -27,8 +34,8 @@ void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t)
 // work takes. While they are busy with another call (one from another thread,
 // or one from inside a piece of work), a call starts threads of its own.
 template <class Work>
-void spread(std::size_t count, const Work& work) {
-    spreadOverWorkers(count, [](const void* given, std::size_t i) { (*static_cast<const Work*>(given))(i); }, &work);
+void spread(std::size_t count, const Work& work, WhenBusy whenBusy = WhenBusy::StartThreads) {
+    spreadOverWorkers(count, [](const void* given, std::size_t i) { (*static_cast<const Work*>(given))(i); }, &work, whenBusy);
 }
 
 } // namespace twintailor::sim

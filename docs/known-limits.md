@@ -368,8 +368,6 @@ label on GitHub.
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
-- A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
-  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
@@ -525,14 +523,14 @@ label on GitHub.
 ## SOL: cloth solver
 
 - The Triangles solver, the one the program starts with, has these limits:
-  - It is slower than the old Particles solver was on the old mesh: 1.2 to 2
-    times a step on the samples at particles 2 cm apart (the T-shirt body 10 ms
-    against 8.5 ms, the T-shirt and trousers 40 ms against 21.5 ms, the fitted
-    shirt 47 ms against 30 ms), more for a fabric 5 mm thick, and 5 times or more
-    at 1.2 cm, where the cloth no longer plays at the screen's pace. Cloth that
-    moves is searched for cloth nearby about once a step, and that search is
-    about a third of the step; while seams are drawn shut a step takes many times
-    longer for a moment.
+  - While a garment is sewn a step can take longer than the screen's 60 a second
+    allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
+    9 ms on average for the trousers, 18 ms for the T-shirt and trousers and
+    20 ms for the pleated skirt, on a processor with 8 cores. About 40 % of that
+    is the search for cloth near other cloth. Finer particles and a fabric
+    5 mm thick take longer.
+  - A garment of one large panel gains little from more cores: its lengths are
+    worked out on one.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
@@ -572,14 +570,12 @@ label on GitHub.
   stops cloth only where the triangles happen to be small: two panels sewn to
   each other go through each other beside the seam, and the T-shirt's back
   crumples. Layers rest about 1 cm apart whatever the fabric's thickness.
-- A seam drawn shut through the body (a band arranged above a skirt it is sewn
-  to, the skirt wider than the waist) leaves its cloth inside the body while
-  it is sewn. It is pushed out when the sewing is over: it jumps up to 15 cm
-  and the seam stays open for about two seconds.
-- Of a step by Triangles, the search for cloth near cloth, the measuring of
-  how near each pair is and the search for cloth that goes through cloth are
-  spread over the processor's cores; the rest of a step runs on one. By
-  Particles a step runs on one core.
+- A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
+  band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
+  to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
+  its marks on the table.
+- What joins panels (stitches, the folds of seams, layers, cloth off cloth) is worked out on one of the processor's
+  cores; the rest of a step by Triangles is spread over them. By Particles the search for cloth near cloth is not.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
   them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at

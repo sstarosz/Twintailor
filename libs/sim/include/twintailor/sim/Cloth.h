@@ -273,7 +273,7 @@ private:
         std::array<float, 4> curve{}, share{};
     };
     void findSlowed(double h);  // those of bends_, at the start of every step
-    void slowBending();  // takes from the cloth's speed what the friction of its threads does as it bends
+    void slowBending(std::size_t panel);  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
     // flat pattern.
@@ -352,6 +352,11 @@ private:
         Carried,   // moved through space, or brought back: it comes with its drape
     };
 
+    // The particles of one panel: from the first up to the last.
+    struct Particles {
+        std::size_t first = 0, last = 0;
+    };
+
     // The step.
     // How far the cloth keeps from the floor and from the body:
     // Behaviour::fromBody, or half its thickness if that is more.
@@ -370,11 +375,11 @@ private:
     void solve(std::span<const Weave> weaves);
     void solve(std::span<const Link> links);
     void share(std::vector<Bend>& bends, double stepSquared) const;
-    void solve(const std::vector<Bend>& bends);  // brings each pair of triangles nearer to one plane
-    void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
+    void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
+    void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
-    void restOnBody(const DistanceField* field, double nearing, double standing);
+    void restOnBody(Particles of, const DistanceField* field, double nearing, double standing);
 
     // Cloth against cloth by triangles (Solver::Triangles).
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
@@ -410,6 +415,15 @@ private:
 
     // Adds the time since the last lap to `part`. One clock reading: a step has a few dozen a sub-step.
     void lap(StepPart part);
+    // Panels are worked on side by side, each by itself: work(panel, times). Nothing in it touches another panel's
+    // particles, so the cloth moves exactly as if they were worked on one after another.
+    using PartTimes = std::array<double, stepParts>;
+    template <class Work>
+    void onEachPanel(const Work& work);
+    // The time of work side by side, added to its parts as they shared it.
+    void lapTogether();
+    std::vector<uint32_t> clothPanels_;  // those that have cloth
+    std::vector<PartTimes> partTimes_;   // of each of them
     StepTimes lastStep_;
     std::vector<std::vector<float>> watched_;
     std::vector<float> watching_;  // of each particle, while a step adds up what is watched
@@ -450,17 +464,19 @@ private:
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
     std::vector<Weave> weaves_;  // every triangle of cloth that stretches, four at a time
-    // Of each panel, where its edges_ and weaves_ end. Its triangles are kept as they were cut by the one or the
+    // Of each panel, where its edges_, weaves_, folds_, bends_ and hinges_ end (those of seams come after all). Its triangles are kept as they were cut by the one or the
     // other: cloth that is being sewn, or that does not stretch, keeps their sides as long as they were cut. The
     // threads pull far harder than anything does on cloth that is worn, and would distort it.
     struct Kept {
-        std::size_t edges = 0, weaves = 0;
+        std::size_t edges = 0, weaves = 0, folds = 0, bends = 0, hinges = 0;
         bool stretches = false;
     };
     std::vector<Kept> kept_;
-    void keepShape();
+    Kept keptBefore(std::size_t panel) const { return panel == 0 ? Kept{} : kept_[panel - 1]; }
+    Particles particlesOf(std::size_t panel) const { return {firstOf_[panel], firstOf_[panel] + positions_[panel].size()}; }
+    void keepShape(std::size_t panel);
     std::vector<Bend> bends_;    // the same sides as folds_
-    std::vector<Slowed> slowed_;
+    std::vector<std::vector<Slowed>> slowed_;  // of each panel
     using Row = std::array<float, 4>;        // a place or a speed, and a zero
     std::vector<Row> placeRows_, speedRows_;  // slowBending's, kept so that it makes no new ones in every sub-step
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out

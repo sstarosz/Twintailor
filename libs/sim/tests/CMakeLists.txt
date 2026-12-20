@@ -10,4 +10,5 @@ twintailor_unit_tests(sim SOURCES
     NormalsTests.cpp
     ObjReadTests.cpp
     SpreadTests.cpp
+    TouchingTests.cpp
 )

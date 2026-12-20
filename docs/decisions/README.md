@@ -136,3 +136,4 @@ Write "reason not recorded" rather than guessing one.
 | 0108 | [Cloth stretches by its warp, weft and bias, and each panel has a grain](0108-cloth-stretches-along-its-grain.md) | 19 December 2026 |
 | 0109 | [Cloth loses its swing as it bends](0109-cloth-loses-its-swing-as-it-bends.md) | 19 December 2026 |
 | 0110 | [Cloth bends by its warp and its weft](0110-cloth-bends-by-its-warp-and-its-weft.md) | 20 December 2026 |
+| 0111 | [The cloth's panels are worked on side by side](0111-the-cloth-s-panels-are-worked-on-side-by-side.md) | 20 December 2026 |
