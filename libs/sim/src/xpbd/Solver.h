@@ -108,9 +108,10 @@ public:
 
 private:
     friend struct SolverParts;
-    double movedSinceSearch(const Particles& cloth) const;
+    double movedSinceSearch(const Particles& cloth, std::vector<double>& moved) const;  // each particle, and the one that moved most
+    double atLeastApart(std::size_t pair) const;     // how near the two can have come since the search
     bool isOld(double touching, double moved) const;  // what the search listed
-    void moveOut(Particles& cloth, bool sewing);
+    void moveOut(Particles& cloth, bool sewing, bool everywhere);
 
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
@@ -122,7 +123,9 @@ private:
     std::vector<double> apartAt_;                 // of each pair the search found: how far apart it was
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
-    std::vector<Vec3> untangledAt_;               // where the particles were when untangle() last looked
+    std::vector<double> moved_;                   // how far each particle has moved since
+    std::vector<Vec3> untangledAt_;               // where each particle was when untangle() last looked at it
+    std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     // moveOut()'s, kept so that it makes no new ones each time:
@@ -132,8 +135,13 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
-    std::vector<uint32_t> maybe_;                 // measureRoom()'s, kept so that it makes no new ones each time: the pairs measured again,
-    std::vector<Nearest> measured_;               // and what that gave
+    // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
+    struct Near {
+        uint32_t pair = 0;
+        Nearest at;
+        double least = 0.0;  // how near the two may come
+    };
+    std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
     struct Touching {
         std::array<uint32_t, 4> who{};
