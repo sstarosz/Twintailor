@@ -140,3 +140,4 @@ Write "reason not recorded" rather than guessing one.
 | 0112 | [The Particles solver is gone, and each solver has a place of its own](0112-each-solver-has-a-place-of-its-own.md) | 20 December 2026 |
 | 0113 | [The search for cloth near cloth knows each piece's neighbours beforehand](0113-the-search-knows-each-piece-s-neighbours.md) | 20 December 2026 |
 | 0114 | [Large panels are worked on in strips, and each part of a step can be timed alone](0114-large-panels-are-worked-on-in-strips.md) | 20 December 2026 |
+| 0115 | [A fine panel takes more sub-steps only while it is sewn or tangled](0115-a-fine-panel-takes-more-sub-steps-only-while-it-is-sewn.md) | 20 December 2026 |

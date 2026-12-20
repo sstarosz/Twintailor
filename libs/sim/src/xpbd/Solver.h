@@ -107,6 +107,7 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
+    bool tangledAnywhere() const { return std::ranges::contains(tangled_, char{1}); }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
@@ -384,6 +385,7 @@ private:
     Particles cloth_;
     SelfContact contact_;
     int substeps_ = 30;  // substeps()
+    int sewingSubsteps_ = 30, wornSubsteps_ = 30;  // while seams close or cloth goes through cloth, and else
     double time_ = 0.0;
 
     // Per panel.
@@ -418,6 +420,7 @@ private:
         uint32_t panel = 0;
         std::vector<uint32_t> particles;  // a border's are in its strips too
         bool stretches = false;
+        int passes = 1;  // in 30 sub-steps a step, how often its lengths that do not give are put right in each
         Ends ends;
     };
     std::vector<Piece> pieces_;
