@@ -37,10 +37,10 @@ double StepTimes::whole() const { return std::ranges::fold_left(milliseconds, 0.
 std::string_view nameOf(StepPart part) {
     switch (part) {
     case StepPart::Start: return "Start";
-    case StepPart::Boxes: return "Search: boxes";
-    case StepPart::Search: return "Search: pairs";
-    case StepPart::Order: return "Search: order";
-    case StepPart::Room: return "Search: room to move";
+    case StepPart::Boxes: return "Boxes round the cloth";
+    case StepPart::Search: return "Find the pairs";
+    case StepPart::Order: return "Put in order";
+    case StepPart::Room: return "Room to move";
     case StepPart::Untangle: return "Untangle";
     case StepPart::Move: return "Move";
     case StepPart::Bends: return "Bends";

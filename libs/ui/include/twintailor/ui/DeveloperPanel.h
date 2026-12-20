@@ -48,6 +48,7 @@ private:
     QLabel* frames_;
     StepChart* chart_;
     struct Row {
+        QWidget* name;  // with its colour
         QLabel* mean;
         QLabel* slowest;
         QLabel* share;
