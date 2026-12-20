@@ -1106,10 +1106,11 @@ void Solver::search(double reach) {
         readySearch();
         nearestAt_.assign(count, reach);
         apartAt_.clear();
-        for (const Touch& touch : nearby_->within(at_, reach)) {
-            apartAt_.push_back(touch.apart);
-            for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
-        }
+        if (nearby_)
+            for (const Touch& touch : nearby_->within(at_, reach)) {
+                apartAt_.push_back(touch.apart);
+                for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
+            }
     }
     searchedAt_ = at_;
     searchedWithin_ = reach;
