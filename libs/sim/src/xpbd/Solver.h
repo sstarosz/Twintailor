@@ -325,7 +325,21 @@ private:
     // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
+    void listWhatTurns();  // what keepFromTurning() looks at in this step
     void keepFromTurning();
+    struct Turns {
+        uint32_t particle, garment;
+        double mass;
+    };
+    std::vector<Turns> turns_;
+    struct Garment {
+        Vec3 middle{}, moving{};
+        double heavy = 0.0, turn = 0.0, spread = 0.0;
+        double round = 0.0;  // radians a second round the upright axis, taken away
+        bool draped = false;
+    };
+    std::vector<uint32_t> garmentOf_;  // of each panel
+    std::vector<Garment> garments_;
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
     std::vector<char> says_;                       // of each thread: whether it says an order just now

@@ -1476,6 +1476,29 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     for (const uint32_t n : layeredNow_) particle(layered_[n], true);
 }
 
+void Solver::listWhatTurns() {
+    turns_.clear();
+    if (!sewing()) return;
+    // Of each panel, the first of the panels that seams join it to.
+    garmentOf_.resize(firstOf_.size());
+    std::ranges::iota(garmentOf_, uint32_t{0});
+    const auto first = [&](uint32_t panel) {
+        while (garmentOf_[panel] != panel) panel = garmentOf_[panel] = garmentOf_[garmentOf_[panel]];
+        return panel;
+    };
+    for (const Thread& thread : threads_)
+        if (thread.holds) garmentOf_[first(cloth_.panelOf[thread.a])] = first(cloth_.panelOf[thread.b]);
+    for (uint32_t panel = 0; panel < garmentOf_.size(); ++panel) garmentOf_[panel] = first(panel);
+    // A garment with cloth that is draped already is held by the body's friction there, and is left as it is.
+    garments_.assign(firstOf_.size(), {});
+    for (std::size_t i = 0; i < cloth_.at.size(); ++i)
+        if (cloth_.draped[i] && !out_[cloth_.panelOf[i]]) garments_[garmentOf_[cloth_.panelOf[i]]].draped = true;
+    for (uint32_t i = 0; i < cloth_.at.size(); ++i) {
+        const uint32_t garment = garmentOf_[cloth_.panelOf[i]];
+        if (cloth_.lightness[i] != 0.0 && !out_[cloth_.panelOf[i]] && !garments_[garment].draped) turns_.push_back({i, garment, 1.0 / cloth_.lightness[i]});
+    }
+}
+
 // While seams are drawn shut the body's friction does not hold the cloth, and a garment that the closing
 // seams set turning round the body would go on turning until they are shut: a skirt ends with its side seam
 // towards the back. Cloth that is being sewn keeps no turn as a whole round its upright axis: each garment,
@@ -1483,49 +1506,29 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
 void Solver::keepFromTurning() {
     // Of the turn, taken away each of the 30 sub-steps of cloth at the default distance: a quarter of it is gone in
     // a step. More disturbs how other garments are sewn (at 5% a seam of the trousers ends on the wrong side of a
-    // leg). Finer cloth, with more sub-steps, loses less in each, and as much in a step.
+    // leg), and so does all of it at once, at the end of a step. Finer cloth, with more sub-steps, loses less in
+    // each, and as much in a step.
     constexpr double partOfTheTurn = 0.01;
     const double part = substeps_ == subSteps ? partOfTheTurn : 1.0 - std::pow(1.0 - partOfTheTurn, static_cast<double>(subSteps) / substeps_);
-    std::vector<uint32_t> garmentOf(firstOf_.size());  // of each panel, the first of the panels that seams join it to
-    std::ranges::iota(garmentOf, uint32_t{0});
-    const auto first = [&](uint32_t panel) {
-        while (garmentOf[panel] != panel) panel = garmentOf[panel] = garmentOf[garmentOf[panel]];
-        return panel;
-    };
-    for (const Thread& thread : threads_)
-        if (thread.holds) garmentOf[first(cloth_.panelOf[thread.a])] = first(cloth_.panelOf[thread.b]);
-    for (uint32_t panel = 0; panel < garmentOf.size(); ++panel) garmentOf[panel] = first(panel);
-    struct Turning {
-        Vec3 middle{}, moving{};
-        double heavy = 0.0, turn = 0.0, spread = 0.0;
-        bool draped = false;
-    };
-    std::vector<Turning> turning(firstOf_.size());
-    // A garment with cloth that is draped already is held by the body's friction there, and is left as it is.
-    for (std::size_t i = 0; i < cloth_.at.size(); ++i)
-        if (cloth_.draped[i] && !out_[cloth_.panelOf[i]]) turning[garmentOf[cloth_.panelOf[i]]].draped = true;
-    const auto taking = [&](std::size_t i) { return cloth_.lightness[i] != 0.0 && !out_[cloth_.panelOf[i]] && !turning[garmentOf[cloth_.panelOf[i]]].draped; };
-    for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
-        if (!taking(i)) continue;
-        Turning& one = turning[garmentOf[cloth_.panelOf[i]]];
-        const double mass = 1.0 / cloth_.lightness[i];
-        one.middle = one.middle + cloth_.at[i] * mass, one.moving = one.moving + cloth_.speed[i] * mass, one.heavy += mass;
+    std::ranges::fill(garments_, Garment{});
+    for (const Turns& it : turns_) {
+        Garment& one = garments_[it.garment];
+        one.middle = one.middle + cloth_.at[it.particle] * it.mass, one.moving = one.moving + cloth_.speed[it.particle] * it.mass, one.heavy += it.mass;
     }
-    for (Turning& one : turning)
+    for (Garment& one : garments_)
         if (one.heavy > 0.0) one.middle = one.middle * (1.0 / one.heavy), one.moving = one.moving * (1.0 / one.heavy);
-    for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
-        if (!taking(i)) continue;
-        Turning& one = turning[garmentOf[cloth_.panelOf[i]]];
-        const double mass = 1.0 / cloth_.lightness[i], x = cloth_.at[i].x - one.middle.x, z = cloth_.at[i].z - one.middle.z;
-        one.turn += mass * (z * (cloth_.speed[i].x - one.moving.x) - x * (cloth_.speed[i].z - one.moving.z));
-        one.spread += mass * (x * x + z * z);
+    for (const Turns& it : turns_) {
+        Garment& one = garments_[it.garment];
+        const Vec3 speed = cloth_.speed[it.particle];
+        const double x = cloth_.at[it.particle].x - one.middle.x, z = cloth_.at[it.particle].z - one.middle.z;
+        one.turn += it.mass * (z * (speed.x - one.moving.x) - x * (speed.z - one.moving.z));
+        one.spread += it.mass * (x * x + z * z);
     }
-    for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
-        if (!taking(i)) continue;
-        const Turning& one = turning[garmentOf[cloth_.panelOf[i]]];
-        if (one.spread < 1e-9) continue;
-        const double round = part * one.turn / one.spread;  // radians a second round the upright axis
-        cloth_.speed[i].x -= round * (cloth_.at[i].z - one.middle.z), cloth_.speed[i].z += round * (cloth_.at[i].x - one.middle.x);
+    for (Garment& one : garments_) one.round = one.spread < 1e-9 ? 0.0 : part * one.turn / one.spread;
+    for (const Turns& it : turns_) {
+        const Garment& one = garments_[it.garment];
+        Vec3& speed = cloth_.speed[it.particle];
+        speed.x -= one.round * (cloth_.at[it.particle].z - one.middle.z), speed.z += one.round * (cloth_.at[it.particle].x - one.middle.x);
     }
 }
 
@@ -1594,6 +1597,7 @@ Solver::Now Solver::startStep(const Body& body, Watched watch) {
     cloth_.pushedApart.resize(cloth_.at.size());
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
+    listWhatTurns();
     lap(StepPart::Start);
     return now;
 }
