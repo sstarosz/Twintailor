@@ -1731,6 +1731,7 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
 }
 
 void Solver::step(const Body& body, Watched watch) {
+    const CoresAwake awake;  // through all the parts of the step
     const Now now = startStep(body, watch);
     // A watch of its own for each panel's part of the work.
     struct Laps {

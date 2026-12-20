@@ -1,6 +1,7 @@
 #include "twintailor/session/Session.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -69,6 +70,7 @@ struct Session::State {
     std::unique_ptr<Simulation> simulation;
     ClothNews cloth;
     bool prepared = false;  // the simulation was told to make the cloth ready that Play would start
+    std::chrono::steady_clock::time_point changedAt;  // when that cloth last became another
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
@@ -469,10 +471,12 @@ void Session::followShapes(bool now) {
         state_->clothPlaced = placed;
         state_->bodyInUse = bodyNow;
     }
-    // Made ready for Play once the pattern has stood still for a frame: not for every place a drag passes.
+    // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
+    constexpr std::chrono::milliseconds aWhile{500};
     if (remeshed || rearranged || simulation.exists()) {
         state_->prepared = false;
-    } else if (!state_->prepared) {
+        state_->changedAt = std::chrono::steady_clock::now();
+    } else if (!state_->prepared && std::chrono::steady_clock::now() - state_->changedAt >= aWhile) {
         simulation.prepare(mesher.mesh(), mesher.arranged());
         state_->prepared = true;
     }

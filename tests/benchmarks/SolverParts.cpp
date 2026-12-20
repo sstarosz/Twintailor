@@ -34,6 +34,7 @@
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "Spread.h"
 #include "xpbd/Solver.h"
 
 // How often memory is asked for, by any thread: a step should not.
@@ -128,6 +129,7 @@ struct SolverParts {
 
     static void time(Measured& here, const Solver& moment, const Now& now, const Work& work, int runs) {
         Solver scratch = moment;
+        const CoresAwake awake;  // as in a step
         double least = 1e300;
         for (int run = 0; run < runs; ++run) {
             scratch = moment;
@@ -315,6 +317,10 @@ int main(int argc, char** argv) {
             const std::vector<Measured> before = load(folder / (name + ".parts"));
             std::printf("%s, %s after %.1f s, %zu particles; a step asks for memory %ld times\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), moment.name, moment.steps / 60.0, solver.lastStep().particles, SolverParts::asksOf(solver, project::avatar()));
             print(*parts, before);
+            // Known only once a part has run before: the first time its lists may grow.
+            if (runs > 1)
+                for (const Measured& part : *parts)
+                    if (part.asks > 0) return std::fprintf(stderr, "\"%s\" asks for memory each time. It runs in every step: let it keep what it needs.\n", part.name.c_str()), 1;
             if (only.empty() && (keep || before.empty())) save(folder / (name + ".parts"), *parts);
         }
     }
