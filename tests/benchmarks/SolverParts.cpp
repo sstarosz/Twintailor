@@ -43,23 +43,32 @@ struct SolverParts {
         std::function<bool(const Solver&, const Now&, int sub)> when = [](const Solver&, const Now&, int) { return true; };
     };
 
-    static Work onPanels(std::function<void(Solver&, std::size_t, const Now&)> work) {
-        return [work = std::move(work)](Solver& s, const Now& now) { s.onEachPanel([&](std::size_t panel, auto&) { work(s, panel, now); }); };
+    using OnPiece = std::function<void(Solver&, std::size_t piece, const Now&)>;
+    static Work onStrips(OnPiece work) {
+        return [work = std::move(work)](Solver& s, const Now& now) { s.onEach(s.strips_, [&](std::size_t piece, auto&) { work(s, piece, now); }); };
+    }
+    static Work onBorders(OnPiece work) {
+        return [work = std::move(work)](Solver& s, const Now& now) { s.onEach(s.borders_, [&](std::size_t piece, auto&) { work(s, piece, now); }); };
     }
 
     // In the order of Solver::step.
     static std::vector<Part> all() {
-        const Work body = onPanels([](Solver& s, std::size_t p, const Now& now) { s.restOnBody(s.particlesOf(p), now.field, now.nearing, now.standing); });
-        const Work lengths = onPanels([](Solver& s, std::size_t p, const Now&) { s.keepShape(p); });
+        const Work body = onStrips([](Solver& s, std::size_t p, const Now& now) { s.restOnBody(s.pieces_[p].particles, now.field, now.nearing, now.standing); });
+        const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
+        const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
+        const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
         const Work stay = [](Solver& s, const Now&) { s.keepInRoom(); };
         const Work apart = [](Solver& s, const Now&) { s.keepTrianglesApart(); };
         return {
             {"search", [](Solver& s, const Now& now) { s.search(now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.searchIsOld(now.touching, s.movedSinceSearch()); }},
             {"find room", [](Solver& s, const Now& now) { s.findRoom(now.touching, now.reach); }, Changes::Room, [](const Solver&, const Now&, int sub) { return sub % 3 == 0; }},
-            {"move", onPanels([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
-            {"bends", onPanels([](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); })},
-            {"lengths", lengths},
-            {"folds", onPanels([](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); })},
+            {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
+            {"bends", onStrips(flat)},
+            {"lengths", onStrips(lengths)},
+            {"folds", onStrips(folds)},
+            {"bends, borders", onBorders(flat)},
+            {"lengths, borders", onBorders(lengths)},
+            {"folds, borders", onBorders(folds)},
             {"folds of seams", [](Solver& s, const Now&) { s.keepFoldsOfSeams(); }},
             {"stitches: front", [](Solver& s, const Now&) { s.findFront(); }},
             {"stitches", [](Solver& s, const Now& now) { s.pullStitches(true, now); }},
@@ -68,13 +77,15 @@ struct SolverParts {
             {"stay in room", stay},
             {"cloth off cloth", apart},
             {"body", body},
-            {"lengths again", lengths},
+            {"lengths again", onStrips(lengths)},
+            {"lengths again, borders", onBorders(lengths)},
             {"stitches again", [](Solver& s, const Now& now) { s.pullStitches(false, now); }},
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
             {"body again", body},
-            {"friction", onPanels([](Solver& s, std::size_t p, const Now& now) { s.holdBack(s.particlesOf(p), 2.0, now); })},
-            {"speed", onPanels([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
+            {"friction", onStrips([](Solver& s, std::size_t p, const Now& now) { s.holdBack(s.pieces_[p].particles, 2.0, now); })},
+            {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
+            {"speed, borders", onBorders([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},
         };
     }
