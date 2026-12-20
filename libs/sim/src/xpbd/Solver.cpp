@@ -1312,8 +1312,8 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     constexpr double apartAtLeast = 0.05;  // cm: two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
     const auto apartOf = [&](const Thread& thread) { return std::min(std::abs(thread.under) / 2.0, apartAtLeast); };
     constexpr double nearly = 0.3;  // cm, and of a side: this near to lying over each other out of order, a pair is looked at every time
-    // Whether the two sides lie over each other, or nearly; out of order, they are moved apart.
-    const auto sides = [&](const LayeredSides& one) {
+    // Whether the two sides lie over each other, or nearly; out of order, they are moved apart if `moves` says so.
+    const auto sides = [&](const LayeredSides& one, bool moves) {
         if (!says[one.thread]) return false;
         const Thread& thread = threads_[one.thread];
         // Towards the front of the cloth at the stitch for a layer held under it, towards its back for one held over.
@@ -1332,7 +1332,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             const double nearing = dot(speed_[one.under[0]] * (1.0 - s) + speed_[one.under[1]] * s - speed_[one.over[0]] * (1.0 - t) - speed_[one.over[1]] * t, up);
             if (short_ <= -std::min(nearly, sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
-        if (short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
+        if (!moves || short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
         const double push = partBack * short_;
         const std::array<double, 4> share{1.0 - s, s, 1.0 - t, t};
         const std::array<uint32_t, 4> who{one.under[0], one.under[1], one.over[0], one.over[1]};
@@ -1343,7 +1343,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         return true;
     };
     // The same of a particle and a triangle.
-    const auto particle = [&](const Layered& one) {
+    const auto particle = [&](const Layered& one, bool moves) {
         if (!says[one.thread]) return false;
         const Thread& thread = threads_[one.thread];
         const Vec3 p0 = at_[one.face[0]], p1 = at_[one.face[1]], p2 = at_[one.face[2]];
@@ -1366,7 +1366,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             const double nearing = -side * dot(speed_[one.particle] - speed_[one.face[0]] * b0 - speed_[one.face[1]] * b1 - speed_[one.face[2]] * b2, facing);
             if (short_ <= -(sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
-        if (short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
+        if (!moves || short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
         const double push = partBack * short_;
         const std::array<double, 3> share{b0, b1, b2};
         double all = lightness_[one.particle];
@@ -1377,16 +1377,24 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         return true;
     };
     if (lookAtAll) {
-        layeredNow_.clear();
-        layeredSidesNow_.clear();
-        for (uint32_t n = 0; n < layeredSides_.size(); ++n)
-            if (sides(layeredSides_[n])) layeredSidesNow_.push_back(n);
-        for (uint32_t n = 0; n < layered_.size(); ++n)
-            if (particle(layered_[n])) layeredNow_.push_back(n);
+        // A garment has tens of thousands of pairs and a few hundred that are near: those are found on all the cores,
+        // where nothing is moved, and only they are then moved, one after another.
+        const auto near = [](const auto& pairs, const auto& look, std::vector<uint32_t>& now) {
+            std::vector<std::vector<uint32_t>> found(stretchesOf(pairs.size()));
+            inStretches(pairs.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+                for (std::size_t n = from; n < to; ++n)
+                    if (look(pairs[n], false)) found[stretch].push_back(static_cast<uint32_t>(n));
+            });
+            now.clear();
+            for (const std::vector<uint32_t>& some : found) now.insert(now.end(), some.begin(), some.end());
+            std::erase_if(now, [&](uint32_t n) { return !look(pairs[n], true); });
+        };
+        near(layeredSides_, sides, layeredSidesNow_);
+        near(layered_, particle, layeredNow_);
         return;
     }
-    for (const uint32_t n : layeredSidesNow_) sides(layeredSides_[n]);
-    for (const uint32_t n : layeredNow_) particle(layered_[n]);
+    for (const uint32_t n : layeredSidesNow_) sides(layeredSides_[n], true);
+    for (const uint32_t n : layeredNow_) particle(layered_[n], true);
 }
 
 // While seams are drawn shut the body's friction does not hold the cloth, and a garment that the closing
