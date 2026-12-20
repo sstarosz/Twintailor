@@ -6,10 +6,13 @@
 //   twintailor_solver_parts out/parts 11 --only stitches
 //   twintailor_solver_parts out/parts --keep             from now on compare with this run
 //
+// "memory" is how often a part asks for memory in a step, after it has run once.
+//
 // The parts are the functions Solver::step calls. Run one after another they must be a step to the last bit: the
 // program looks at that too, and fails if they are not.
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -18,9 +21,12 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <memory>
+#include <new>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Avatar.h"
@@ -28,7 +34,18 @@
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "Spread.h"
 #include "xpbd/Solver.h"
+
+// How often memory is asked for, by any thread: a step should not.
+static std::atomic<long> asked = 0;
+void* operator new(std::size_t size) {
+    ++asked;
+    if (void* at = std::malloc(size == 0 ? 1 : size)) return at;
+    throw std::bad_alloc();
+}
+void operator delete(void* at) noexcept { std::free(at); }
+void operator delete(void* at, std::size_t) noexcept { std::free(at); }
 
 namespace twintailor::sim::xpbd {
 
@@ -57,11 +74,14 @@ struct SolverParts {
         const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
         const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
-        const Work stay = [](Solver& s, const Now&) { s.keepInRoom(); };
-        const Work apart = [](Solver& s, const Now&) { s.keepTrianglesApart(); };
+        const auto moved = std::make_shared<double>(0.0);  // since the search, before untangling moved it further
+        const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
+        const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
+        const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
         return {
-            {"search", [](Solver& s, const Now& now) { s.search(now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.searchIsOld(now.touching, s.movedSinceSearch()); }},
-            {"find room", [](Solver& s, const Now& now) { s.findRoom(now.touching, now.reach); }, Changes::Room, [](const Solver&, const Now&, int sub) { return sub % 3 == 0; }},
+            {"search", [](Solver& s, const Now& now) { s.contact_.search(s.cloth_, now.touching, now.reach); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.contact_.isOld(now.touching, s.contact_.movedSinceSearch(s.cloth_)); }},
+            {"untangle", [moved](Solver& s, const Now&) { *moved = s.contact_.movedSinceSearch(s.cloth_); s.contact_.untangle(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"find room", [moved](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, *moved, s.sewing()); }, Changes::Room, third},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},
@@ -92,9 +112,9 @@ struct SolverParts {
 
     static std::vector<double> resultOf(const Solver& s, Changes changes) {
         if (changes == Changes::Nothing) return {};
-        if (changes == Changes::Room) return s.room_;
+        if (changes == Changes::Room) return s.contact_.room_;
         std::vector<double> numbers;
-        for (const Vec3& v : changes == Changes::Speeds ? s.speed_ : s.at_) numbers.insert(numbers.end(), {v.x, v.y, v.z});
+        for (const Vec3& v : changes == Changes::Speeds ? s.cloth_.speed : s.cloth_.at) numbers.insert(numbers.end(), {v.x, v.y, v.z});
         return numbers;
     }
 
@@ -103,19 +123,31 @@ struct SolverParts {
         double once = 0.0;   // ms
         int times = 0;       // a step
         int sub = 0;         // the sub-step it was timed in
+        long asks = 0;       // for memory, once it has run before
         std::vector<double> result;
     };
 
-    static double best(const Solver& moment, const Now& now, const Work& work, int runs) {
+    static void time(Measured& here, const Solver& moment, const Now& now, const Work& work, int runs) {
         Solver scratch = moment;
+        const CoresAwake awake;  // as in a step
         double least = 1e300;
         for (int run = 0; run < runs; ++run) {
             scratch = moment;
+            const long before = asked;
             const auto from = std::chrono::steady_clock::now();
             work(scratch, now);
             least = std::min(least, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
+            here.asks = asked - before;
         }
-        return least;
+        here.once = least;
+    }
+
+    // How often a whole step asks for memory, once the cloth runs.
+    static long asksOf(Solver solver, const Body& body) {
+        for (int step = 0; step < 5; ++step) solver.step(body, Watched::Nothing);
+        const long before = asked;
+        solver.step(body, Watched::Nothing);
+        return asked - before;
     }
 
     // Goes through a step part by part, and times each where it comes halfway through the sub-steps, or the first time
@@ -125,7 +157,6 @@ struct SolverParts {
         whole.step(body, Watched::Nothing);
         const std::vector<Part> parts = all();
         std::vector<Measured> found(parts.size());
-        Measured untangle{.name = "  of it: untangling"};
         const Now now = solver.startStep(body, Watched::Nothing);
         const int halfway = solver.substeps_ / 6 * 3;
         for (int sub = 0; sub < solver.substeps_; ++sub)
@@ -138,18 +169,12 @@ struct SolverParts {
                 const bool timed = (here.times == 1 || sub == halfway || (sub > halfway && here.sub < halfway)) && (only.empty() || part.name.contains(only));
                 if (timed) {
                     here.sub = sub;
-                    here.once = best(solver, now, part.work, runs);
+                    time(here, solver, now, part.work, runs);
                 }
-                const bool room = part.changes == Changes::Room;
-                if (timed && room) untangle.once = best(solver, now, [](Solver& s, const Now&) { s.untangle(); }, runs);
-                const std::vector<Vec3> before = room ? solver.untangledAt_ : std::vector<Vec3>{};
                 part.work(solver, now);
-                const auto same = [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
-                if (room && !std::ranges::equal(before, solver.untangledAt_, same)) ++untangle.times;
                 if (timed) here.result = resultOf(solver, part.changes);
             }
         if (resultOf(whole, Changes::Places) != resultOf(solver, Changes::Places) || resultOf(whole, Changes::Speeds) != resultOf(solver, Changes::Speeds)) return std::nullopt;
-        if (const auto room = std::ranges::find(found, "find room", &Measured::name); room != found.end()) found.insert(room + 1, untangle);
         std::erase_if(found, [](const Measured& m) { return m.once == 0.0; });
         return found;
     }
@@ -157,13 +182,13 @@ struct SolverParts {
     // A moment of a drape: what a solver made anew does not know.
     static void write(std::ofstream& out, const Solver& s) {
         const auto put = [&](const auto& value) { out.write(reinterpret_cast<const char*>(&value), sizeof value); };
-        for (std::size_t i = 0; i < s.at_.size(); ++i) put(s.at_[i]), put(s.speed_[i]), put(s.draped_[i]);
+        for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) put(s.cloth_.at[i]), put(s.cloth_.speed[i]), put(s.cloth_.draped[i]);
         for (const Solver::Thread& thread : s.threads_) put(thread.left);
         put(s.seamsClosed_), put(s.drawnInAt_), put(s.time_);
     }
     static bool read(std::ifstream& in, Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
-        for (std::size_t i = 0; i < s.at_.size(); ++i) get(s.at_[i]), get(s.speed_[i]), get(s.draped_[i]);
+        for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) get(s.cloth_.at[i]), get(s.cloth_.speed[i]), get(s.cloth_.draped[i]);
         for (Solver::Thread& thread : s.threads_) get(thread.left);
         get(s.seamsClosed_), get(s.drawnInAt_), get(s.time_);
         s.show();
@@ -206,26 +231,27 @@ std::vector<Measured> load(const std::filesystem::path& path) {
 }
 
 void print(const std::vector<Measured>& parts, const std::vector<Measured>& before) {
-    std::printf("  %-24s %9s %6s %10s %10s %7s  %s\n", "part", "once, us", "times", "ms a step", "before", "", "what it did");
+    std::printf("  %-24s %9s %6s %7s %10s %10s %7s  %s\n", "part", "once, us", "times", "memory", "ms a step", "before", "", "what it did");
     double all = 0.0, allBefore = 0.0;
+    long asks = 0;
     for (const Measured& part : parts) {
-        const bool within = part.name.starts_with(' ');  // counted in the part above it
         const double now = part.once * part.times;
-        if (!within) all += now;
+        all += now;
+        asks += part.asks * part.times;
         const auto old = std::ranges::find(before, part.name, &Measured::name);
         std::string against;
         if (old != before.end()) {
             const double then = old->once * old->times;
-            if (!within) allBefore += then;
+            allBefore += then;
             double furthest = 0.0;
             if (old->result.size() == part.result.size())
                 for (std::size_t i = 0; i < part.result.size(); ++i) furthest = std::max(furthest, std::abs(part.result[i] - old->result[i]));
             against = std::format("{:10.2f} {:6.0f}%  {}", then, then > 0.0 ? 100.0 * now / then : 100.0,
-                                  within || part.result.empty() ? "" : old->result.size() != part.result.size() ? "another cloth" : furthest == 0.0 ? "the same" : std::format("differs by up to {:.2g}", furthest));
+                                  part.result.empty() ? "" : old->result.size() != part.result.size() ? "another cloth" : furthest == 0.0 ? "the same" : std::format("differs by up to {:.2g}", furthest));
         }
-        std::printf("  %-24s %9.1f %6d %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, now, against.c_str());
+        std::printf("  %-24s %9.1f %6d %7ld %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, part.asks * part.times, now, against.c_str());
     }
-    std::printf("  %-24s %9s %6s %10.2f %s\n\n", "together", "", "", all, before.empty() ? "" : std::format("{:10.2f} {:6.0f}%", allBefore, 100.0 * all / allBefore).c_str());
+    std::printf("  %-24s %9s %6s %7ld %10.2f %s\n\n", "together", "", "", asks, all, before.empty() ? "" : std::format("{:10.2f} {:6.0f}%", allBefore, 100.0 * all / allBefore).c_str());
 }
 
 } // namespace
@@ -255,7 +281,21 @@ int main(int argc, char** argv) {
     for (const int sample : samples) {
         const Document doc = session::samples()[static_cast<std::size_t>(sample - 1)].build();
         const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
-        const Solver fresh(mesh, sim::Drape{.at = sim::arranged(doc, mesh)}, {});
+        const sim::Placement arranged = sim::arranged(doc, mesh);
+        auto lap = [from = std::chrono::steady_clock::now()]() mutable {
+            const auto now = std::chrono::steady_clock::now();
+            return std::chrono::duration<double, std::milli>(now - std::exchange(from, now)).count();
+        };
+        (void)project::avatar();  // read once, and not counted
+        lap();
+        const Solver fresh(mesh, sim::Drape{.at = arranged}, {});
+        const double made = lap();
+        Solver first = fresh;
+        lap();
+        first.step(project::avatar(), sim::Watched::Nothing);
+        const double step = lap();
+        first.step(project::avatar(), sim::Watched::Nothing);
+        std::printf("%s: made in %.0f ms, its first step %.0f ms, its second %.0f ms\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), made, step, lap());
         std::optional<Solver> draped;  // made only if a moment is not in the folder
         int steps = 0;
         for (const Moment& moment : {Moment{"being sewn", 30}, Moment{"worn", 240}}) {
@@ -275,8 +315,12 @@ int main(int argc, char** argv) {
             const std::optional<std::vector<Measured>> parts = SolverParts::measure(solver, project::avatar(), only, runs);
             if (!parts) return std::fprintf(stderr, "The parts are not what Solver::step does: bring SolverParts::all up to date.\n"), 1;
             const std::vector<Measured> before = load(folder / (name + ".parts"));
-            std::printf("%s, %s after %.1f s, %zu particles\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), moment.name, moment.steps / 60.0, solver.lastStep().particles);
+            std::printf("%s, %s after %.1f s, %zu particles; a step asks for memory %ld times\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), moment.name, moment.steps / 60.0, solver.lastStep().particles, SolverParts::asksOf(solver, project::avatar()));
             print(*parts, before);
+            // Known only once a part has run before: the first time its lists may grow.
+            if (runs > 1)
+                for (const Measured& part : *parts)
+                    if (part.asks > 0) return std::fprintf(stderr, "\"%s\" asks for memory each time. It runs in every step: let it keep what it needs.\n", part.name.c_str()), 1;
             if (only.empty() && (keep || before.empty())) save(folder / (name + ".parts"), *parts);
         }
     }

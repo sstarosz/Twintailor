@@ -38,4 +38,14 @@ void spread(std::size_t count, const Work& work, WhenBusy whenBusy = WhenBusy::S
     spreadOverWorkers(count, [](const void* given, std::size_t i) { (*static_cast<const Work*>(given))(i); }, &work, whenBusy);
 }
 
+// While there is one, the workers do not sleep between two calls: for a run of many short ones, such as a step of the
+// cloth. They use their cores all that time.
+class CoresAwake {
+public:
+    CoresAwake();
+    ~CoresAwake();
+    CoresAwake(const CoresAwake&) = delete;
+    CoresAwake& operator=(const CoresAwake&) = delete;
+};
+
 } // namespace twintailor::sim

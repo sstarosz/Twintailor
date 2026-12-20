@@ -33,6 +33,7 @@ void Simulation::carryOut(const Work& work) {
 }
 
 void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held) {
+    ready_.reset();
     cloth_.emplace(std::move(cloth));
     mesh_ = std::move(mesh);
     held_ = held;
@@ -80,12 +81,27 @@ void Simulation::hand(std::function<void()> work, Kind kind) {
     news_.notify_all();
 }
 
+void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged) {
+    if (threading_ == Threading::OneStepPerAdvance) return;
+    hand([this, mesh = std::move(mesh), arranged = std::move(arranged)]() mutable {
+        ready_.reset();
+        if (cloth_) return;
+        try {
+            sim::Cloth cloth(*mesh, arranged);
+            ready_.emplace(std::move(mesh), std::move(arranged), std::move(cloth));
+        } catch (const std::exception&) {
+            return;  // start() tells of it, if it comes to that
+        }
+    }, Kind::Prepare);
+}
+
 void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body) {
     exists_ = true;
     hand([this, asked = ++asked_, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
         made_ = asked;
         body_ = std::move(body);
-        sim::Cloth cloth(*mesh, arranged);
+        const bool ready = ready_ && ready_->mesh == mesh && ready_->arranged == arranged;
+        sim::Cloth cloth = ready ? std::move(ready_->cloth) : sim::Cloth(*mesh, arranged);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -310,8 +326,9 @@ void Simulation::work() {
             running = running_;
         }
         for (std::size_t i = 0; i < changes.size(); ++i) {
-            const bool standsIn = i + 1 < changes.size() && changes[i + 1].kind != Kind::Other;
-            if (changes[i].kind == Kind::Follow && standsIn) continue;  // the next follow() carries the cloth on from here
+            const Kind after = i + 1 < changes.size() ? changes[i + 1].kind : Kind::Other;
+            if (changes[i].kind == Kind::Follow && (after == Kind::Follow || after == Kind::FollowMoving)) continue;  // it carries the cloth on from here
+            if (changes[i].kind == Kind::Prepare && after == Kind::Prepare) continue;
             carryOut(changes[i].work);
         }
         running = running || held_;

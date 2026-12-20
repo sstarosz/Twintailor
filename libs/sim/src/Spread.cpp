@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <exception>
 #include <mutex>
 #include <vector>
@@ -32,20 +31,30 @@ struct Job {
     }
 };
 
-// A step of the cloth gives the workers something every few dozen microseconds, and waking a thread takes as long:
-// for this long one that has nothing to do looks again and again before it sleeps.
+// How many CoresAwake there are.
+std::atomic<int> keptAwake{0};
+
+// Waking a thread takes as long as a small piece of work: for this long one that has nothing to do looks again and
+// again before it sleeps. While there is a CoresAwake it does not sleep after that, but lets any other thread that
+// wants its core go first: without that, programs beside a running cloth wait for cores that do nothing.
 constexpr std::chrono::microseconds awake{60};
 
-// Waits without sleeping until `come`, or until `awake` has passed.
+// Waits without sleeping until `come`, or until it is time to sleep.
 template <class Come>
 void lookFor(const Come& come) {
     const auto until = std::chrono::steady_clock::now() + awake;
-    while (!come() && std::chrono::steady_clock::now() < until)
+    while (!come()) {
+        if (std::chrono::steady_clock::now() >= until) {
+            if (keptAwake.load(std::memory_order_relaxed) == 0) return;
+            std::this_thread::yield();
+        }
         for (int k = 0; k < 16 && !come(); ++k) _mm_pause();
+    }
 }
 
 // The program's workers: threads that wait for a job, work on it beside the caller, and wait again. They
 // are the library's one piece of state that outlives a call; it is kept for speed (see Spread.h).
+// No lock is taken to begin or end a job: with one, the workers would queue for it at every small piece of work.
 class Workers {
 public:
     // Out of memory while the threads are started, those started are told to go before they are waited for:
@@ -54,21 +63,11 @@ public:
         try {
             for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this] { serve(); });
         } catch (...) {
-            {
-                const std::scoped_lock hold(lock_);
-                quit_ = true;
-            }
-            wake_.notify_all();
+            sendAway();
             throw;
         }
     }
-    ~Workers() {
-        {
-            const std::scoped_lock hold(lock_);
-            quit_ = true;
-        }
-        wake_.notify_all();
-    }  // the threads are waited for as they go
+    ~Workers() { sendAway(); }  // the threads are waited for as they go
     Workers(const Workers&) = delete;
     Workers& operator=(const Workers&) = delete;
 
@@ -76,54 +75,49 @@ public:
     bool work(Job& job) {
         const std::unique_lock oneAtATime(busy_, std::try_to_lock);
         if (!oneAtATime) return false;
-        {
-            const std::scoped_lock hold(lock_);
-            job_ = &job;
-            ++round_;
-        }
-        wake_.notify_all();
+        job_ = &job;
+        ++round_;
+        round_.notify_all();
         job.take();
-        // A worker that has not woken yet finds no job; one that is at work is waited for.
-        {
-            const std::scoped_lock hold(lock_);
-            job_ = nullptr;
-        }
+        // A worker says it is at work before it looks for the job, and the job is taken away before who is at work is
+        // looked at: one that is late finds no job, and one that found it is waited for.
+        job_ = nullptr;
         lookFor([&] { return atWork_ == 0; });
-        std::unique_lock hold(lock_);
-        done_.wait(hold, [&] { return atWork_ == 0; });
+        for (std::size_t some = atWork_; some != 0; some = atWork_) atWork_.wait(some);
         return true;
     }
 
 private:
     void serve() {
-        std::size_t seen = 0;
-        while (true) {
+        for (std::size_t seen = 0; !quit_;) {
             lookFor([&] { return round_ != seen; });
-            std::unique_lock hold(lock_);
-            wake_.wait(hold, [&] { return quit_ || round_ != seen; });
-            if (quit_) return;
+            round_.wait(seen);
             seen = round_;
-            Job* const job = job_;
-            if (!job || job->next >= job->count) continue;
             ++atWork_;
-            hold.unlock();
-            job->take();
-            hold.lock();
-            if (--atWork_ == 0) done_.notify_all();
+            if (Job* const job = job_) job->take();
+            if (--atWork_ == 0) atWork_.notify_all();
         }
     }
+    void sendAway() {
+        quit_ = true;
+        ++round_;
+        round_.notify_all();
+    }
 
+    std::atomic<std::size_t> round_{0};  // counts the jobs
+    std::atomic<Job*> job_{nullptr};
+    std::atomic<bool> quit_{false};
+    // Between round_, which the workers look at, and atWork_, which they write: on one cache line each write would
+    // disturb those that look.
     std::mutex busy_;  // held by the call the workers are on
-    std::mutex lock_;  // guards what follows
-    std::condition_variable wake_, done_;
-    Job* job_ = nullptr;
-    std::atomic<std::size_t> round_{0};  // counts the jobs, so that a worker takes each once
-    std::atomic<std::size_t> atWork_{0};  // both are written under lock_, and looked at without it
-    bool quit_ = false;
     std::vector<std::jthread> threads_;
+    std::atomic<std::size_t> atWork_{0};
 };
 
 } // namespace
+
+CoresAwake::CoresAwake() { ++keptAwake; }
+CoresAwake::~CoresAwake() { --keptAwake; }
 
 void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
     Job job{count, call, work};
