@@ -926,7 +926,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             last = next;
         }
     }
-    mesh.layerGap = 0.6 * d + fabric.thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)
+    mesh.layerGap = fabric.thickness + touchingBeyond;
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);

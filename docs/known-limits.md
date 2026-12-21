@@ -141,8 +141,12 @@ label on GitHub.
   turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
 - Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
   the table cannot show the back, so a fold towards the back is told by its dash and dot.
-- The angle is a little short of the full turn at a fold of 180 degrees, so that two layers lie a layer
-  apart with the crease between them: the crease is round, about 3 mm of cloth.
+- A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
+  layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
+  asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
+- Pleats folded 180 degrees lie flat and hardly show, and cloth lying on cloth so does not come to rest: a strip of
+  two knife pleats goes on moving at 3 cm/s, and a step of the Pleated skirt takes about three times as long. The
+  pleated samples fold theirs 140 and 145 degrees.
 
 ### Pleats
 

@@ -124,7 +124,6 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
     return folds;
 }
 
-constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
 // How far apart layers of cloth `thickness` thick lie on each other: as far as cloth keeps from cloth
 // (SelfContact::pushApart). A stitch through layers holds them that far apart too.
 constexpr double layersApart(double thickness) { return thickness + touchingBeyond; }
@@ -175,8 +174,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
     // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
     // corner stands from the line. A fold open wider than that leans nothing.
-    const auto turnOf = [](double degrees, std::array<double, 2> stands, double thickness) {
-        const double gap = thickness > 0.0 ? layersApart(thickness) : 0.0;
+    const auto turnOf = [](double degrees, std::array<double, 2> stands, double gap) {
         const double leans = std::atan2(gap / 2.0, std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0, std::max(stands[1], 1e-9));
         return std::copysign(std::min(std::abs(radians(degrees)), std::numbers::pi - leans), degrees);
     };
@@ -259,7 +257,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                         const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.thickness), line.holdAt((sideFrom + sideTo) * 0.5)});
+                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -485,7 +483,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 const std::array<double, 2> stands{standsFrom(side), standsFrom(other->second)};
                 // Its two far corners stitched to each other lie on each other: there the fold leans nothing.
                 const bool stitchedShut = std::ranges::binary_search(lieOnEachOther, std::pair{std::min(side[2], other->second[2]), std::max(side[2], other->second[2])});
-                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[cloth_.panelOf[side[0]]].thickness), hold, 0.0, sewnFrom, sewnEnd.to});
+                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[cloth_.panelOf[side[0]]].layerGap), hold, 0.0, sewnFrom, sewnEnd.to});
             }
     }
 

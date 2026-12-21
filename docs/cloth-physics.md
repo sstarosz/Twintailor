@@ -6,7 +6,8 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 
 | Test | Right answer |
 | --- | --- |
-| Two strips sewn with a fold of 45 to 180 degrees | the angle that was asked for |
+| Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
+| A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
 | Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, slow and fast | as far apart as the fabric is thick, and never through each other |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |

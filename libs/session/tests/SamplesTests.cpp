@@ -564,7 +564,7 @@ TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose
     EXPECT_NEAR((shapes[panels[1]].length(ringOf(panels[1]).inner())), (84.0), "with a flare of 90 degrees the waist is as it was");
     EXPECT((shapes[panels[1]].length(ringOf(panels[1]).outer()) > hemAt60 + 40.0), "and the hem much longer");
 
-    EXPECT((shapes[panels[1]].pleats.front().pressed[0] == Fold{-180.0, 1.0, 0.0}), "as it opens its folds are pressed flat all the way");
+    EXPECT((shapes[panels[1]].pleats.front().pressed[0] == Fold{-145.0, 1.0, 0.0}), "as it opens its folds are pressed to 145 degrees all the way");
     setParameter(doc, "fold_opens", 60.0);
     shapes = evaluate(doc);
     REQUIRE(shapes.ok());

@@ -234,6 +234,35 @@ Case fold(double angle, bool stiff, bool crease, double particles) {
     return made;
 }
 
+// A sheet with two knife pleats pressed by creases, each fold two particle distances wide, hangs from its upper edge.
+// Its layers lie on each other, or nearly: it should come to rest with no cloth through cloth.
+Case pleated(double angle, double particles) {
+    Case made{.test = "fold", .name = words("two knife pleats pressed %.0f degrees, hung", angle), .particles = particles};
+    const double scale = particles / 1.5;
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(24.0 * scale, 20, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}}, &rect);
+    for (const auto& [at, turn] : {std::pair{6.0, -1.0}, {9.0, 1.0}, {15.0, 1.0}, {18.0, -1.0}}) {
+        const OpRef<LineBetween> line = setup.document.add(sheet, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at * scale), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at * scale), 0_cm}});
+        setup.document.add(sheet, Crease{.line = line.line(), .angle = turn * angle});
+    }
+    Bench bench(setup, made, 360, 2 * framesShown);
+    double top = -1e9;
+    for (const Vec3& p : bench.at(0)) top = std::max(top, p.y);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.at(0)[i].y > top - 0.01) bench.cloth->pin(0, i);
+    std::size_t most = 0;
+    double fastest = 0.0;
+    for (int i = 0; i < 360; ++i) {
+        bench.step(), most = std::max(most, bench.crossings());
+        if (i >= 240) fastest = std::max(fastest, bench.cloth->fastest());
+    }
+    made.asked.push_back({"speed of the fastest particle from 4 to 6 s", 0, fastest, 5, "cm/s"});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    return made;
+}
+
 // A sheet dropped on one held still: how far apart they come to rest.
 Case lying(double thickness, double particles) {
     Case made{.test = "layers", .name = words("lying, %.0f mm thick", thickness * 10.0), .particles = particles};
@@ -859,6 +888,7 @@ int main(int argc, char** argv) {
                     for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0, -90.0}) cases.push_back(fold(angle, true, crease, particles));
                     for (const double angle : {90.0, 170.0}) cases.push_back(fold(angle, false, crease, particles));
                 }
+                for (const double angle : {140.0, 180.0}) cases.push_back(pleated(angle, particles));
             }
             if (wanted("layers")) {
                 for (const double thickness : {0.1, 0.3}) cases.push_back(lying(thickness, particles));
