@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Garment comparison</title><style>
+*{box-sizing:border-box}body{margin:2% auto;max-width:1260px;padding:0 3%;background:#f6f5f0;color:#163b3e;font:15px/1.5 system-ui}
+a{color:#09695e;text-decoration:none}header,nav,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;font-size:13px;letter-spacing:.07em}h1{font:36px Georgia;margin:14px 0}
+select,button{padding:9px 14px;border:1px solid #c9d6d3;border-radius:8px;color:inherit;background:white;font:inherit;cursor:pointer}
+button{background:#123e40;color:white}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:15px 0}
+section{min-width:0;background:#e4e9e5;border-radius:12px;overflow:hidden;text-align:center;padding-top:12px}
+section select{max-width:95%}canvas{width:100%;display:block;touch-action:none;cursor:grab}input{accent-color:#14766c}
+#time{flex:1}output{font-variant-numeric:tabular-nums}p{color:#526a6a}b{color:#10363a}
+i{display:inline-block;width:110px;height:9px;background:linear-gradient(90deg,#17649c,#f4d761,#cb3829);border-radius:8px}
+</style>
+<header><a href="index.html">← SOLVER LAB</a><span id="mesh"></span></header>
+<h1>Garment comparison</h1>
+<nav><select id="fixture" aria-label="Case"></select><button id="reset">Reset camera</button>
+<label>Zoom <input id="zoom" type="range" min="0.6" max="4" step=".05" value="1"></label>
+<label><input type="checkbox" id="wire"> Mesh</label>
+<label><input type="checkbox" id="heat"> Displacement on right</label></nav>
+<main><section><select id="left" aria-label="Reference"></select><canvas></canvas></section>
+<section><select id="right" aria-label="Candidate"></select><canvas></canvas></section></main>
+<footer><button id="play">Play</button><input id="time" type="range" min="0" aria-label="Recorded sample"><output id="clock"></output></footer>
+<p id="diff"></p><p>Drag to orbit both views. Each sample shows the recorded cloth in world coordinates. Displacement includes rigid motion and measures change, not accuracy. Bodies are hidden.</p>
+<script>
+const [labels,keys]=/*CONFIG*/, $=id=>document.getElementById(id);
+const fixture=$("fixture"), left=$("left"), right=$("right"), slider=$("time"), zoom=$("zoom"), heat=$("heat"), wire=$("wire");
+for(const k of keys) fixture.add(new Option(k,k));
+for(const [i,name] of labels.entries()) for(const sel of [left,right]) sel.add(new Option(name,i));
+const candidate=Number(new URLSearchParams(location.search).get("candidate") ?? labels.length-1);
+right.selectedIndex=labels[candidate]!==undefined?candidate:labels.length-1;
+fixture.value=keys.includes(location.hash.slice(1))?location.hash.slice(1):keys.includes("layer-fitted")?"layer-fitted":"shirt";
+let data,center,radius,yaw,pitch,timer;
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+function load(){
+ stop();data=null;
+ for(const c of document.querySelectorAll("canvas"))c.getContext("2d").clearRect(0,0,c.width,c.height);
+ $("diff").textContent="Loading recorded shapes...";
+ const script=document.createElement("script");script.src=fixture.value+".js";
+ script.onerror=()=>$("diff").textContent="Missing mesh data. Keep the report folder together.";
+ document.body.append(script)
+}
+function showCase(d){
+ if(d.key!==fixture.value)return;
+ data=d;
+ data.values=d.values.map(track=>track.map(s=>new Float32Array(Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer)));
+ slider.max=d.ticks.length-1;slider.value=slider.max;
+ slider.disabled=$("play").disabled=d.ticks.length===1;
+ $("mesh").textContent=(d.faces.length/3).toLocaleString()+" TRIANGLES   /   "+d.ticks.length+" SAMPLES";
+ const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+ for(const track of data.values)for(const v of track)for(let j=0;j<v.length;j++){
+  const k=j%3;lo[k]=Math.min(lo[k],v[j]);hi[k]=Math.max(hi[k],v[j])
+ }
+ center=lo.map((x,k)=>(x+hi[k])/2);radius=Math.max(...hi.map((x,k)=>x-lo[k]));
+ resetCamera()
+}
+function resetCamera(){
+ yaw=.32;pitch=fixture.value.match(/poplin|silk|denim|wool|jersey/)?-.85:-.14;zoom.value=1;draw()
+}
+function draw(){
+ if(!data)return;
+ const i=+slider.value,a=data.values[left.value][i],b=data.values[right.value][i];
+ let sum=0,max=0;
+ const delta=new Float32Array(a.length/3);
+ for(let j=0;j<a.length;j+=3){
+  let d=0;
+  for(let k=0;k<3;k++){
+
+   d+=(a[j+k]-b[j+k])**2
+  }
+  delta[j/3]=10*Math.sqrt(d);sum+=100*d;max=Math.max(max,delta[j/3])
+ }
+ $("clock").textContent=(data.ticks[i]/60).toFixed(3)+" s  ·  "+(i+1)+" / "+data.ticks.length;
+ $("diff").innerHTML="<b>Vertex displacement &nbsp; RMS "+Math.sqrt(sum/delta.length).toFixed(2)+" mm &nbsp; · &nbsp; Peak "+max.toFixed(2)+" mm</b>"+(heat.checked?" &nbsp; 0 <i></i> 50+ mm":"");
+ document.querySelectorAll("canvas").forEach((canvas,index)=>render(canvas,index?b:a,index&&heat.checked?delta:null))
+}
+function render(canvas,v,delta){
+ const W=canvas.width=800,H=canvas.height=690,ctx=canvas.getContext("2d");
+ const image=ctx.createImageData(W,H),pix=image.data,zbuf=new Float32Array(W*H).fill(-Infinity);
+ const s=H*.88*zoom.value/radius,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const points=[];
+ for(let j=0;j<v.length;j+=3){
+  const x=v[j]-center[0],y=v[j+1]-center[1],z=v[j+2]-center[2],r=z*cy-x*sy;
+  points.push([W/2+s*(x*cy+z*sy),H/2-s*(y*cp-r*sp),s*(y*sp+r*cp)])
+ }
+ for(let j=0;j<data.faces.length;j+=3){
+  const ia=data.faces[j],ib=data.faces[j+1],ic=data.faces[j+2];
+  const [x,y,z]=points[ia],[bx,by,bz]=points[ib],[cx,cy2,cz]=points[ic];
+  const u=bx-x,vv=by-y,w=bz-z,p=cx-x,q=cy2-y,r=cz-z;
+  const det=u*q-vv*p,nx=vv*r-w*q,ny=w*p-u*r;
+  if(Math.abs(det)<.001)continue;
+  const light=.42+.65*Math.max(0,Math.sign(det)*(.38*nx+.52*ny+.76*det)/Math.hypot(det,nx,ny));
+  const xmin=Math.max(0,Math.ceil(Math.min(x,bx,cx))),xmax=Math.min(W-1,Math.max(x,bx,cx));
+  const ymax=Math.min(H-1,Math.max(y,by,cy2));
+  for(let Y=Math.max(0,Math.ceil(Math.min(y,by,cy2)));Y<=ymax;Y++)for(let X=xmin;X<=xmax;X++){
+   const l=((X-x)*q-(Y-y)*p)/det,m=((Y-y)*u-(X-x)*vv)/det,n=1-l-m;
+   if(Math.min(l,m,n)<0)continue;
+   const h=z+l*w+m*r,k=Y*W+X;
+   if(h<=zbuf[k])continue;
+   zbuf[k]=h;
+   let R=74,G=157,B=160,f=light;
+   if(delta){
+    const t=Math.min(2,(n*delta[ia]+l*delta[ib]+m*delta[ic])/25),a=Math.min(1,t),b=t-a;
+    R=23+221*a-41*b;G=100+115*a-159*b;B=156-59*a-56*b;f=.75+.25*f
+   }
+   if(wire.checked&&Math.min(l,m,n)<.035)f*=.45;
+   pix[4*k]=R*f;pix[4*k+1]=G*f;pix[4*k+2]=B*f;pix[4*k+3]=255
+  }
+ }
+ ctx.putImageData(image,0,0)
+}
+for(const c of document.querySelectorAll("canvas")){
+ c.onpointerdown=e=>c.setPointerCapture(e.pointerId);
+ c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}}
+}
+for(const control of [left,right,slider,zoom,heat,wire])control.oninput=draw;
+$("reset").onclick=resetCamera;fixture.onchange=load;
+$("play").onclick=()=>{
+ if(!data||timer)return stop();
+ $("play").textContent="Pause";
+ if(slider.value===slider.max)slider.value=0;
+ draw();timer=setInterval(()=>{slider.stepUp();draw();if(slider.value===slider.max)stop()},350)
+};
+load()
+</script></html>

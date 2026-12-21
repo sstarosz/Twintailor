@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cloth solver trials</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5f0;color:#163b3e;font:15px/1.5 system-ui;margin:28px auto;max-width:1180px;padding:0 24px}
+h1,h2{font:38px Georgia;margin:7px 0}h2{font-size:25px}p,small{color:#526a6a;margin:5px 0 12px}
+section{margin:16px 0;padding:20px 24px;background:white;border-radius:14px;border:1px solid #dedfd8}
+nav,#legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+select,label{font:inherit;color:inherit}select{border:1px solid #cfdbd9;padding:7px 11px;background:white;border-radius:7px}
+label{margin-left:auto}input{accent-color:#14766c}#legend{margin-top:14px;font-weight:600}
+svg{display:block;width:100%;font:13px system-ui}svg text{fill:#4b6466}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px;white-space:nowrap;border-bottom:1px solid #ebefec}
+td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#57706e}td small{display:block;margin:0}a{color:#11685e}code{overflow-wrap:anywhere}
+</style><body>
+<!--REPORT-->
+<script>
+const builds=/*DATA*/, $=id=>document.getElementById(id);
+const colors=["#087469","#c45128","#5552aa","#966218","#a93570"];
+function redraw(){
+ const key=$("fixture").value,metric=$("metric").value,svg=$("plot");
+ const data=builds.map(([name,d])=>[name,d[key+metric],d[key+"quality"]]);
+ const zero=$("full").checked;
+ svg.replaceChildren();$("legend").replaceChildren();
+ function add(tag,attrs,text){
+   const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+   if(text!==undefined)el.textContent=text;
+   svg.append(el);return el
+ }
+ function line(x1,y1,x2,y2,stroke,w=1){add("line",{x1,y1,x2,y2,stroke,"stroke-width":w})}
+ function text(x,y,value,anchor="middle"){return add("text",{x,y,"text-anchor":anchor},value)}
+ function axis(index,start,finish){
+  const values=data.flatMap(row=>[row[index].low,row[index].high,...row[index].values]);
+  let lo=Math.min(...values),hi=Math.max(...values);
+  const pad=Math.max((hi-lo)*.12,.1);
+  lo=zero?Math.min(lo,0):lo-pad;
+  hi=zero&&(index===2||metric==="speed")?Math.max(100,hi):hi+pad;
+  for(let i=0;i<=5;i++){
+    const p=start+(finish-start)*i/5,value=(lo+(hi-lo)*i/5).toFixed(2);
+    if(index===1){line(p,20,p,282,"#e1e9e7");text(p,304,value)}
+    else{line(94,p,923,p,"#e1e9e7");text(82,p+4,value,"end")}
+  }
+  return value=>start+(finish-start)*(value-lo)/(hi-lo)
+ }
+ const X=axis(1,94,923),Y=axis(2,282,20);
+ text(508,332,$("metric").selectedOptions[0].text+(metric==="speed"?"   → higher is better":"   · lower is better ←"));
+ text(18,151,"Quality   → higher is better").setAttribute("transform","rotate(-90 18 151)");
+ data.forEach(([name,a,b],i)=>{
+   const color=colors[i%colors.length],x=X(a.mean),y=Y(b.mean);
+   const item=document.createElement("span");item.style.color=color;
+   item.textContent="◆ "+name+"   ·   "+a.mean.toFixed(2)+" × "+b.mean.toFixed(2);$("legend").append(item);
+   line(X(a.low),y,X(a.high),y,color,2);line(x,Y(b.low),x,Y(b.high),color,2);
+   for(const u of [X(a.low),X(a.high)])line(u,y-7,u,y+7,color,2);
+   for(const v of [Y(b.low),Y(b.high)])line(x-7,v,x+7,v,color,2);
+   a.values.forEach((value,j)=>{
+     const dot=add("circle",{cx:X(value),cy:Y(b.values[j]),r:5,stroke:color,fill:"white","stroke-width":2});
+     const title=document.createElementNS(svg.namespaceURI,"title");
+     title.textContent=name+" · Round "+(j+1)+" · "+value.toFixed(2)+" × "+b.values[j].toFixed(2);
+     dot.append(title)
+   });
+   add("path",{d:"M"+x+" "+(y-9)+"l9 9 -9 9 -9 -9Z",fill:color,stroke:"white","stroke-width":1.5})
+ })
+}
+for(const id of ["fixture","metric","full"])$(id).onchange=redraw;
+redraw()
+</script></body></html>
