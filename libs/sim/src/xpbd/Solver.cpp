@@ -349,6 +349,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         if (firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
         const uint32_t a = firstOf_[stitch.panelA] + stitch.pointA, b = firstOf_[stitch.panelB] + stitch.pointB;
         Thread thread{a, b, 0.0, stitch.seam};
+        thread.gently = stitch.panelA == stitch.panelB || stitch.fold != 0.0 || stitch.hold != 1.0;
         thread.on = {a, a, a};
         if (stitch.under != 0.0) {
             thread.under = stitch.under;
@@ -380,7 +381,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     const double small = weight.empty() ? 0.0 : smallPart * std::ranges::max(weight);
     for (Thread& thread : threads_) {
         thread.left = gapOf(thread);
-        thread.gently = std::min(weight[cloth_.panelOf[thread.a]], weight[cloth_.panelOf[thread.b]]) < small;
+        thread.gently = thread.gently || std::min(weight[cloth_.panelOf[thread.a]], weight[cloth_.panelOf[thread.b]]) < small;
     }
     // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
     // layers with the triangles round its first, two triangles from it, and the sides at the one with the
@@ -641,7 +642,7 @@ namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
 constexpr double gravity = 981.0;     // cm per second squared
-constexpr double seamSpeed = 40.0;      // cm per second: about how fast a seam draws its cloth in before the step's speed shows it
+constexpr double seamSpeed = 25.0;      // cm per second: how fast a thread is drawn in at least
 // A seam pulls its cloth together with its whole strength from the first step, as a thread pulled tight would:
 // cloth drawn in slower stays flat and crumples where the body meets it. Open more than `softAbove`, it pulls
 // as a spring of `seamStiffness` for the first `softFor` of sewing, growing to its whole strength, so that a
@@ -649,9 +650,10 @@ constexpr double seamSpeed = 40.0;      // cm per second: about how fast a seam 
 constexpr double seamStiffness = 1e4;   // g/s^2
 constexpr double softFor = 0.5;         // seconds
 constexpr double softAbove = 1.0;       // cm
-// A small panel (a collar, a cuff, a band) is so light that such a pull crumples it before the rest of the
-// garment has come round: its seams close evenly, all at the same moment.
-constexpr double gentlyFor = 0.8;       // seconds
+// Not every seam bears such a pull. A small panel (a collar, a cuff, a band) is so light that it crumples before
+// the rest of the garment has come round; a panel sewn to itself is folded onto itself; and a seam with a fold is
+// thrown past it. These seams close evenly, all at the same moment.
+constexpr double gentlyFor = 0.8;       // seconds, less where the widest of them is drawn in at `seamSpeed` sooner
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
 constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
@@ -1771,7 +1773,13 @@ void Solver::keepFoldsOfSeams() {
 void Solver::pullStitches(bool drawIn, const Now& now) {
     const double soft = sewing() ? std::max(0.0, 1.0 - (time_ - sewingFrom_) / softFor) : 0.0;
     const double spring = soft / (seamStiffness * now.h * now.h);
-    const double gentle = gentlyFor - (time_ - sewingFrom_);
+    if (drawIn && time_ == sewingFrom_ && !gentlyUntil_) {
+        double widest = 0.0;
+        for (const Thread& thread : threads_)
+            if (thread.holds && thread.gently) widest = std::max(widest, thread.left);
+        gentlyUntil_ = time_ + std::min(gentlyFor, widest / seamSpeed);
+    }
+    const double gentle = gentlyUntil_.value_or(time_) - time_;
     for (Thread& thread : threads_) {
         if (!thread.holds) continue;
         // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers
@@ -2071,6 +2079,7 @@ void Solver::sewAgain() {
     seamsClosed_ = false;
     drawnInAt_ = -1.0;
     sewingFrom_ = time_;
+    gentlyUntil_.reset();
     open_.clear();
 }
 

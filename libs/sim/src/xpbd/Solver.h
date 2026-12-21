@@ -27,8 +27,9 @@
 // two layers rest as far apart as the cloth is thick
 // (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
 // sideways by friction; and what the lengths, the stitches and the hand ask
-// for moves no particle further at a time than part of the way to the nearest
-// cloth, so that cloth which is not through cloth does not go through it.
+// for moves no particle further at a time than up to a plane between it and the
+// cloth it may touch, along which it slides freely, so that cloth which is not
+// through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
 // What a stitch holds, and a particle's neighbours in its panel, are passed by.
 
 #include <array>
@@ -274,7 +275,7 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
-        bool gently = false;  // whether it sews a small panel, which a hard pull would crumple
+        bool gently = false;  // whether it closes evenly instead of being pulled hard (gentlyFor)
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
@@ -469,6 +470,7 @@ private:
     bool seamsClosed_ = false;
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
     double sewingFrom_ = 0.0;  // when sewing began, or began again
+    std::optional<double> gentlyUntil_;  // when the seams that close evenly are drawn in; none until the first pull
     std::vector<OpenSeam> open_;
 };
 
