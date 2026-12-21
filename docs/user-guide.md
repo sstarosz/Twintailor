@@ -680,10 +680,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
   Move (W) a drag on the selected panel moves it in space, drape and all, and
   with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
-  cloth is held takes the pull back. The cloth under the hand passes through
-  other cloth while you hold it: where a piece lies on the wrong side of
+  cloth is held takes the pull back. The pull pushes other cloth in its way along
+  and slides over the body. With Shift held, the cloth under the hand passes
+  through other cloth instead: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right
-  side and let go. Let go, it keeps clear of cloth again. A draped panel whose wrap you change bends
+  side with Shift, and let go. Let go, it keeps clear of cloth again. A draped panel whose wrap you change bends
   with it and keeps how it hangs.
 - **Where you pressed the cloth**: a press on the cloth in 3D, with any tool
   but Measure, puts a blue dot on that spot, on the cloth and on the same
@@ -745,8 +746,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   millimetre more, whatever the particles' distance. Cloth that is not through
   cloth does not go through it, and cloth that is through cloth is moved back
   out where no seam holds it there. Cloth lying on cloth is held by friction and
-  comes to rest, and a hand that pulls cloth against other cloth is stopped by
-  it. What it cannot do yet is in the [known limits](known-limits.md#sol-cloth-solver).
+  comes to rest, and a hand that pulls cloth against other cloth pushes it
+  along. What it cannot do yet is in the [known limits](known-limits.md#sol-cloth-solver).
 - The cloth's particles are spread evenly over each panel, not in rows across
   it: the triangles between them are all about as large, and none of them lies
   the way the panel is cut, so a fold falls where the cloth folds and not along

@@ -24,6 +24,10 @@
   ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
+- **A pull keeps cloth out of cloth**: cloth you pull in 3D pushes the cloth in its way along and slides over the body.
+  Hold Shift to lead it through other cloth. A sleeve can be rolled up by hand.
+  ![A sleeve rolled up by hand once, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/cloth-through-cloth/rolled-sleeve.png?raw=true)
 - **A garment wraps the body at once**: its large panels are pulled together in a fraction of a second after Play, and its
   collar, cuffs and bands follow within a second. Cloth slides along other cloth instead of sticking to it.
   ![The Fitted shirt and trousers 0.3 seconds after Play, before and

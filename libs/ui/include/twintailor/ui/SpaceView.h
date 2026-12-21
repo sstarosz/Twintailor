@@ -44,6 +44,7 @@
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/TableGizmo.h"
+#include "twintailor/sim/Step.h"
 
 class QLabel;
 class QVulkanInstance;
@@ -118,7 +119,7 @@ signals:
     // (MoveInSpace), turned (TurnInSpace) or scaled (ScalePanel).
     void gestured(const twintailor::session::Gesture& gesture);
     // The draped cloth pulled by a particle (an index into its panel's mesh) towards `to`, in space.
-    void clothPulled(twintailor::PanelId panel, std::uint32_t point, twintailor::Vec3 to, twintailor::session::DragPhase phase);
+    void clothPulled(twintailor::PanelId panel, std::uint32_t point, twintailor::Vec3 to, twintailor::sim::Pull pull, twintailor::session::DragPhase phase);
     // The left button pressed on the cloth, or on a panel where it is arranged, with any tool but a measuring one,
     // playing or paused, before any drag: the spot pressed.
     void clothPressed(const twintailor::render::ClothHit& hit);

@@ -11,6 +11,9 @@
 
 namespace twintailor::sim {
 
+// What a hand does with other cloth in the way of the cloth it pulls.
+enum class Pull : std::uint8_t { Pushes, PassesThrough };
+
 // How the cloth behaves beyond what the document says of each panel's fabric (Fabric, PanelMesh).
 struct Behaviour {
     double stretch = 1e-7;     // how easily cloth stretches that is being sewn, or whose fabric does not: 0 not at all

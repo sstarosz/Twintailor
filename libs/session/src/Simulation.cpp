@@ -37,7 +37,7 @@ void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> me
     cloth_.emplace(std::move(cloth));
     mesh_ = std::move(mesh);
     held_ = held;
-    if (held_) cloth_->hold(held_->panel, held_->point, held_->to);
+    if (held_) cloth_->hold(held_->panel, held_->point, held_->to, held_->pull);
     leaveThemOut();
     failed_ = false;
     problem_.clear();
@@ -129,11 +129,11 @@ void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placeme
     }, kind);
 }
 
-void Simulation::hold(std::uint32_t panel, std::uint32_t point, Vec3 to) {
-    hand([this, panel, point, to] {
+void Simulation::hold(std::uint32_t panel, std::uint32_t point, Vec3 to, sim::Pull pull) {
+    hand([this, panel, point, to, pull] {
         if (!cloth_) return;
-        held_ = Held{panel, point, to};
-        cloth_->hold(panel, point, to);
+        held_ = Held{panel, point, to, pull};
+        cloth_->hold(panel, point, to, pull);
     });
 }
 

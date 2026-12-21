@@ -546,18 +546,20 @@ label on GitHub.
     pleated skirt ended with 5 to 160 crossings in such trials.
   - While seams are drawn shut cloth is held back from cloth
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
-    through other cloth, and not close to a seam, so it can still go through then. A particle and what it
-    is sewn to pass each other by, and so do a particle's neighbours in its
-    panel: a fold sharper than the mesh can go through itself there.
+    through other cloth, and not close to a seam, so it can still go through then: the T-shirt sample ends
+    with about as many crossings as before.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
   - A small panel such as a collar is sewn on a little later than the rest, and hangs beside its place until then:
     0.8 seconds of cloth time, which is a few seconds on the clock where a step is slow.
-  - After a hand has led cloth through cloth and let go while it was half
+  - After a hand has led cloth through cloth with Shift and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
-    body and other cloth can be pushed through that cloth.
+    body and other cloth takes that cloth along, but through more than eight layers, or against
+    pinned cloth, it can be pushed through.
+  - A sleeve whose hem is rolled up twice by hand goes through itself (782 crossings at particles 2 cm apart); rolled up
+    once it does not ([0117](decisions/0117-a-pull-pushes-other-cloth-along.md)).
   - Layers rest a millimetre further apart than the fabric is thick, and a seam
     sewn through layers holds them as far apart.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
@@ -643,12 +645,14 @@ label on GitHub.
 
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
-- The cloth under the hand, 4 cm round that particle along the cloth and
-  across its seams, passes through other cloth while it is held. The 4 cm
-  cannot be set and are not drawn. Cloth further from the hand does not pass:
-  a piece larger than that is brought over in several pulls, and a hand that
-  leads far stretches the cloth it holds. The hand cannot push other cloth
-  aside. The body still stops the cloth under the hand.
+- With Shift the cloth under the hand, 4 cm round that particle along the
+  cloth and across its seams, passes through other cloth. The 4 cm cannot be
+  set and are not drawn. Cloth further from the hand does not pass: a piece
+  larger than that is brought over in several pulls, and a hand that leads far
+  stretches the cloth it holds.
+- The cloth stays behind the mouse where the body or pinned cloth stops it:
+  1 to 2 cm on average after a fast pull of 25 cm on four samples, 17 cm in
+  the worst of 80. About one such pull in ten still leaves cloth through cloth.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
   rest. The seams between a reset panel and the others are drawn closed again
   from where the panels are, so a reset panel arranged far from them may pull

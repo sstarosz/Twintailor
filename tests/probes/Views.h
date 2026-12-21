@@ -10,6 +10,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -39,6 +40,7 @@ std::vector<Looked> usualViews();
 // Draws the document with the drape of `state` from each place and writes the pictures to `folder` as
 // <stem>-<name>.png. An error says what could not be drawn or written.
 std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer, Document document, SceneState state, std::span<const Looked> views,
-                                                              const std::filesystem::path& folder, const std::string& stem);
+                                                              const std::filesystem::path& folder, const std::string& stem,
+                                                              const std::optional<SavedDrape>& around = std::nullopt);
 
 } // namespace twintailor::probes

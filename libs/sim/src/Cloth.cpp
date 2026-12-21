@@ -27,7 +27,7 @@ Cloth& Cloth::operator=(Cloth&&) noexcept = default;
 Cloth::~Cloth() = default;
 
 void Cloth::pin(uint32_t panel, uint32_t point) { solver_->pin(panel, point); }
-void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { solver_->hold(panel, point, to); }
+void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to, Pull pull) { solver_->hold(panel, point, to, pull); }
 void Cloth::letGo() { solver_->letGo(); }
 bool Cloth::holding() const { return solver_->holding(); }
 void Cloth::leaveOut(const std::vector<uint32_t>& panels) { solver_->leaveOut(panels); }

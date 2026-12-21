@@ -75,13 +75,15 @@ public:
 
     // Takes hold of a particle and leads it to `to`, as a hand pulling the
     // cloth: it goes there at no more than 3 m a second, and the cloth follows.
-    // The cloth under the hand, a few centimetres round the particle, is led
-    // through other cloth while it is held: so cloth that lies on the wrong
-    // side of other cloth is brought back. Let go, it keeps clear of cloth.
+    // Other cloth in its way is pushed along; where the body or a pin stops
+    // that cloth, it stops too. With Pull::PassesThrough the cloth under the
+    // hand, a few centimetres round the particle, goes through other cloth
+    // while it is held: so cloth that lies on the wrong side of other cloth is
+    // brought back. Let go, it keeps clear of cloth.
     // One particle at a time; holding another lets go of the first. `panel`
     // indexes the mesh's panels; a particle that is not there is ignored, and
     // so is a place that is no number.
-    void hold(uint32_t panel, uint32_t point, Vec3 to);
+    void hold(uint32_t panel, uint32_t point, Vec3 to, Pull pull = Pull::Pushes);
     void letGo();
     bool holding() const;
 

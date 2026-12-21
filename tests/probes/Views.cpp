@@ -39,8 +39,8 @@ std::vector<Looked> usualViews() {
 }
 
 std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer, Document document, SceneState state, std::span<const Looked> views,
-                                                              const std::filesystem::path& folder, const std::string& stem) {
-    const std::optional<Bounds3> cloth = state.drape ? boxOf(*state.drape) : std::nullopt;
+                                                              const std::filesystem::path& folder, const std::string& stem, const std::optional<SavedDrape>& around) {
+    const std::optional<Bounds3> cloth = around ? boxOf(*around) : state.drape ? boxOf(*state.drape) : std::nullopt;
     if (!cloth) return std::unexpected("There is no draped cloth to draw.");
     const bool ground = !state.groundOff;
     // A session that holds the drape and never steps it: what the 3D view would show of the file just opened.

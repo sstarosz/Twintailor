@@ -332,7 +332,7 @@ void Session::dropCloth() {
 bool Session::preview(Edit edit, const PullCloth& pull) {
     if (!editor_.editing(edit)) return false;
     if (state_->pull == edit) {
-        if (state_->held) state_->simulation->hold(state_->held->panel, state_->held->point, pull.to);
+        if (state_->held) state_->simulation->hold(state_->held->panel, state_->held->point, pull.to, pull.pull);
         return pulling();
     }
     // An undo or redo that no frame has shown yet may bring another drape, or none.
@@ -349,7 +349,7 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
     state_->shownStep = editor_.step();
     state_->pull = edit;
     state_->held = State::Held{static_cast<std::uint32_t>(found - panels.begin()), pull.point};
-    state_->simulation->hold(state_->held->panel, state_->held->point, pull.to);
+    state_->simulation->hold(state_->held->panel, state_->held->point, pull.to, pull.pull);
     return true;
 }
 

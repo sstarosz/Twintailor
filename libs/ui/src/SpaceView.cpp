@@ -62,7 +62,7 @@ QString hintFor(render::GizmoHandle handle, session::GizmoMode mode) {
 QString hintFor(session::ClothDrag drag, bool playing) {
     switch (drag) {
     case session::ClothDrag::Pull:
-        return playing ? "Drag to pull the cloth. Under the hand it passes through other cloth." : "Drag to pull the cloth. Under the hand it passes through other cloth. It runs while you hold it.";
+        return playing ? "Drag to pull the cloth. Shift: under the hand it passes through other cloth." : "Drag to pull the cloth. Shift: under the hand it passes through other cloth. It runs while you hold it.";
     case session::ClothDrag::Carry: return "The cloth is paused: drag to move the panel, drape and all. Ctrl: whole centimetres.";
     case session::ClothDrag::Nothing:
         return "The cloth is paused: choose Move (W) to move the selected panel, or Select (Q) to pull the cloth.";
@@ -405,7 +405,7 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
                 pulling_->to = pulling_->held.at + *by;
                 const session::DragPhase phase = pullingStarted_ ? session::DragPhase::Continue : session::DragPhase::Begin;
                 pullingStarted_ = true;
-                emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, phase);
+                emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, keys & Qt::ShiftModifier ? sim::Pull::PassesThrough : sim::Pull::Pushes, phase);
             }
         }
         if (carrying_ && movedFromPress_) {
@@ -443,7 +443,7 @@ void SpaceView::release(Qt::MouseButton button) {
     if (hand_ == Hand::None || button != held_) return;
     if (hand_ == Hand::Pick) {
         if (carrying_ && carryingStarted_) emit gestured(reportOf(*carrying_, session::DragPhase::End));
-        else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
+        else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, sim::Pull::Pushes, session::DragPhase::End);
         else if (session::measuring(tool_)) {
             if (!movedFromPress_) emit gestured(session::MeasureAt{render::bodyAt(*scene_, view(), inPicture(pressedAt_)), lie_, more_});
         } else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)), joins_ ? session::Pick::Toggle : session::Pick::Replace);

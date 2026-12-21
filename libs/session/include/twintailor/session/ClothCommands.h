@@ -10,6 +10,7 @@
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/sim/Step.h"
 
 namespace twintailor::session {
 
@@ -27,6 +28,7 @@ struct PullCloth {
     PanelId panel;
     std::uint32_t point{};  // indexes the panel's particles in Session::cloth().mesh
     Vec3 to;
+    sim::Pull pull{};
 };
 
 // The cloth taken off: the panels are back where they are arranged, and nothing

@@ -1,6 +1,6 @@
 # 0084. The hand leads cloth through cloth
 
-**Date:** 10 December 2026, with the owner
+**Date:** 10 December 2026, with the owner (changed by [0117](0117-a-pull-pushes-other-cloth-along.md): only with Shift)
 **Issues/PRs:** follows [0083](0083-a-second-solver-beside-the-first.md)
 
 ## Context

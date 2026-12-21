@@ -2193,11 +2193,11 @@ std::pair<PanelId, render::PicturePoint> frontPanel(const Window& w) {
     return {front, *middle};
 }
 
-void dragBy(Window& w, QPointF from, QPointF by) {
+void dragBy(Window& w, QPointF from, QPointF by, Qt::KeyboardModifiers keys = {}) {
     SpaceView& space = *w.window.space();
-    space.press(from, Qt::LeftButton, {});
+    space.press(from, Qt::LeftButton, keys);
     for (int step = 1; step <= 5; ++step) {
-        space.moveTo(from + by * (step / 5.0), Qt::LeftButton, {});
+        space.moveTo(from + by * (step / 5.0), Qt::LeftButton, keys);
         w.window.tick();
     }
 }
@@ -2313,7 +2313,15 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     // Off the middle again, so that the press is on the cloth and not on the gizmo.
     const render::PicturePoint nowMiddle = frontPanel(w).second;
     const double scale = space.inPicture({1, 1}).x;
-    dragBy(w, onView(space, {nowMiddle.x - 30.0 * scale, nowMiddle.y + 30.0 * scale}), {0.0, -40.0});
+    const QPointF onCloth = onView(space, {nowMiddle.x - 30.0 * scale, nowMiddle.y + 30.0 * scale});
+    std::vector<sim::Pull> pulls;
+    QObject::connect(&space, &SpaceView::clothPulled, &space, [&](PanelId, std::uint32_t, Vec3, sim::Pull pull, session::DragPhase) { pulls.push_back(pull); });
+    dragBy(w, onCloth, {0.0, -40.0});
+    EXPECT((!pulls.empty() && std::ranges::count(pulls, sim::Pull::PassesThrough) == 0), "it pushes the cloth in its way along");
+    EXPECT((w.window.helpLine().contains("Shift")), "and the help line says what Shift does");
+    pulls.clear();
+    space.moveTo(onCloth + QPointF(0.0, -44.0), Qt::LeftButton, Qt::ShiftModifier);
+    EXPECT((pulls == std::vector{sim::Pull::PassesThrough}), "Shift, pressed on the way, leads it through other cloth");
     EXPECT((w.window.session().pulling()), "while the button is held the cloth is held");
     space.release(Qt::LeftButton);
     w.window.tick();
@@ -4158,7 +4166,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     REQUIRE(session.clothShown());
     // One stitched point pulled under the floor and held there, where the one sewn to it cannot follow.
     const sim::Stitch stitch = session.cloth().mesh->stitches.front();
-    emit w.window.space()->clothPulled(session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}, session::DragPhase::Begin);
+    emit w.window.space()->clothPulled(session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}, sim::Pull::Pushes, session::DragPhase::Begin);
     for (int i = 0; i < 600; ++i) w.window.tick();
     const QString said = w.window.attributes()->openShown(seam);
     EXPECT((said.startsWith("Left open: ") && said.endsWith(" cm apart. Move the panels closer, then Reset.")), said.toStdString());

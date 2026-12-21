@@ -38,6 +38,9 @@ does not keep, so they stay when the branch changes.
 - `drape`: a round cloth 60 cm across over a round plate 24 cm across that is
   held still, as laboratories measure drape. Its folds are free, so it shows
   what a fabric's numbers do.
+- `sleeve1`, `sleeve2`: a sleeve hung on an upright cylinder as an arm, its hem
+  rolled up once or twice by a hand that goes round it in four pulls and holds each. It
+  prints the crossings after each pull.
 - a sample's number (`11` is the pleated skirt), `all`, or a saved
   `.twintail` file, on the avatar.
 - `--fabrics 1,2` cuts all panels from each of the ready fabrics, by its place

@@ -50,7 +50,7 @@ struct TwoSheets {
         cloth.pushedOut.resize(count);
         cloth.pressed.resize(count);
         contact.know(cloth, faces);
-        contact.lookAmong(cloth, {}, std::vector<char>(count, 0));
+        contact.lookAmong(cloth, {}, std::vector<char>(count, 0), false);
     }
 
     // Moves the upper sheet by `by` and the lower by `lower`, as far as there is room.
@@ -87,6 +87,16 @@ TEST_CASE("cloth thrown at cloth stops before it, while seams are drawn shut too
         both.move({0, -5, 0}, {0, 3, 0}, sewing);
         EXPECT((both.lowestAbove() > 0.0), "and so do two thrown at each other");
     }
+}
+
+TEST_CASE("cloth pushed past other cloth since room was found is pushed back to the side it was on")
+{
+    TwoSheets sheets;
+    sheets.move({}, {}, false);
+    for (std::size_t i = 0; i < sheets.cloth.at.size(); ++i)
+        if (sheets.cloth.panelOf[i] == 1) sheets.cloth.at[i].y -= between + 0.02;
+    sheets.contact.pushApart(sheets.cloth);
+    EXPECT((sheets.lowestAbove() > -0.02), "it is nearer its own side again, and not pushed further through");
 }
 
 TEST_CASE("cloth slides along cloth further than it may go towards it")

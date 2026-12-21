@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <numbers>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -1007,6 +1008,7 @@ TEST_CASE("cloth does not pass through cloth")
                 crossings(loop, folded.positions()));
     EXPECT((folded.sound() && widest < 0.1), "its seam closes");
     EXPECT((tooClose == 0), "and its two layers stay apart");
+    EXPECT((crossings(loop, folded.positions()) == 0), "and nowhere does it go through itself, at the seam either");
 }
 
 // #307
@@ -1089,7 +1091,119 @@ TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is
         }
 }
 
-TEST_CASE("the cloth under a hand is led through other cloth, and what lies on cloth with no hand does not go through it")
+TEST_CASE("a hand takes the cloth in its way along: a small sheet pulled up from under a large one lifts it and stays under it")
+{
+    Document doc;
+    const PanelId small = doc.add(Panel{.name = "small"});
+    doc.add(small, Rect{.width = 6_cm, .height = 6_cm});
+    const PanelId large = doc.add(Panel{.name = "large"});
+    doc.add(large, Rect{.width = 40_cm, .height = 40_cm});
+    doc.arrange(small, Arrangement{.placed = true, .at = {0, 1, 0}, .tilt = 90});
+    doc.arrange(large, Arrangement{.placed = true, .at = {0, 3, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, Body{}, 1.5);
+    uint32_t middle = 0;
+    const auto offMiddle = [&](uint32_t i) { return length(mesh.panels[0].points[i] - Vec2{3, 3}); };
+    for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+        if (offMiddle(i) < offMiddle(middle)) middle = i;
+    const Vec3 from = cloth.positions()[0][middle];
+    Vec3 to = from;
+    double behind = 0.0;
+    for (int step = 1; step <= 30; ++step) {
+        to = from + Vec3{0, 0.5 * step, 0};
+        cloth.hold(0, middle, to);
+        cloth.step(Body{});
+        behind = std::max(behind, length(cloth.positions()[0][middle] - to));
+    }
+    run(cloth, Body{}, 0.5);
+    double lifted = 0.0;
+    for (const Vec3& at : cloth.positions()[1]) lifted = std::max(lifted, at.y);
+    std::printf("      the hand 15 cm up: the cloth at most %.2f cm behind it, the large sheet lifted to %.1f cm, %zu crossings\n", behind, lifted, crossings(mesh, cloth.positions()));
+    EXPECT((behind < 0.5), "the cloth under the hand is where the hand is");
+    EXPECT((lifted > to.y), "the large sheet lies over it");
+    EXPECT((crossings(mesh, cloth.positions()) == 0), "and neither goes through the other");
+}
+
+TEST_CASE("the body stops a hand: cloth pulled straight through a limb stays outside it, and whole")
+{
+    Document doc;
+    const PanelId sheet = doc.add(Panel{.name = "sheet"});
+    doc.add(sheet, Rect{.width = 30_cm, .height = 30_cm});
+    doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 100, 9}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 140, 0}, 7, 7, 48));
+    uint32_t middle = 0;
+    const auto offMiddle = [&](uint32_t i) { return length(mesh.panels[0].points[i] - Vec2{15, 15}); };
+    for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+        if (offMiddle(i) < offMiddle(middle)) middle = i;
+    const Vec3 from = cloth.positions()[0][middle];
+    double nearest = 1e9;
+    for (int step = 1; step <= 40; ++step) {
+        cloth.hold(0, middle, from - Vec3{0, 0, 0.5 * step});
+        cloth.step(limb);
+        const Vec3 at = cloth.positions()[0][middle];
+        nearest = std::min(nearest, std::hypot(at.x, at.z));
+    }
+    std::printf("      pulled through a limb of 7 cm: the held particle at least %.2f cm from its middle\n", nearest);
+    EXPECT((cloth.sound() && nearest > 6.8), "the held cloth never goes into the limb");
+}
+
+TEST_CASE("a sleeve on an arm, its hem rolled up by hand a quarter at a time, does not go through itself")
+{
+    Document doc;
+    const auto half = [&](const char* name, double z, double turn) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 18_cm, .height = 40_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, z}, .turn = turn});
+        return std::pair{panel, rect};
+    };
+    const auto [front, frontRect] = half("front", 7, 0);
+    const auto [back, backRect] = half("back", -7, 180);
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Body arm = bodyFrom(tests::limb({0, 50, 0}, {0, 135, 0}, 5, 5, 48));
+    arm.floor = noGround;
+    Cloth cloth(mesh, arranged(doc, mesh));
+    // Hung by the middle of each top, so that the seams close, and then by all of it.
+    const auto pinTheTop = [&](double within) {
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            for (uint32_t i = 0; i < mesh.panels[p].points.size(); ++i)
+                if (mesh.panels[p].points[i].y > 39.9 && std::abs(mesh.panels[p].points[i].x - 9.0) < within) cloth.pin(p, i);
+    };
+    pinTheTop(3.0);
+    run(cloth, arm, 2.0);
+    pinTheTop(100.0);
+    std::size_t most = 0;
+    for (int quarter = 0; quarter < 4; ++quarter) {
+        const double angle = quarter * std::numbers::pi / 2.0;
+        const Vec3 out{std::sin(angle), 0.0, std::cos(angle)};
+        std::pair<uint32_t, uint32_t> hem{};  // the lowest of the cloth on that side
+        double lowest = 1e9;
+        for (uint32_t p = 0; p < cloth.positions().size(); ++p)
+            for (uint32_t i = 0; i < cloth.positions()[p].size(); ++i) {
+                const Vec3 at = cloth.positions()[p][i];
+                if (dot(at, out) > 0.95 * std::hypot(at.x, at.z) && at.y < lowest) lowest = at.y, hem = {p, i};
+            }
+        // Out from the arm, up along it and back to it, and held there while the next is rolled.
+        const Vec3 from = cloth.positions()[hem.first][hem.second];
+        for (int step = 1; step <= 60; ++step) {
+            const double way = std::min(1.0, step / 48.0);
+            cloth.hold(hem.first, hem.second, from + out * (4.0 * std::sin(std::numbers::pi * way)) + Vec3{0, 12.0 * way, 0});
+            cloth.step(arm);
+        }
+        EXPECT((cloth.positions()[hem.first][hem.second].y > from.y + 10.0), "the hem goes where the hand takes it");
+        cloth.pin(hem.first, hem.second);
+        run(cloth, arm, 0.3);
+        most = std::max(most, crossings(mesh, cloth.positions()));
+    }
+    std::printf("      a sleeve rolled up once: at most %zu crossings\n", most);
+    EXPECT((cloth.sound() && most == 0), "no cloth goes through cloth");
+}
+
+TEST_CASE("the cloth under a hand that passes through cloth is led through other cloth, and what lies on cloth with no hand does not go through it")
 {
     // A sheet held still in the air by its edges and a small one lying on it. A hand leads the middle of the small one to below the sheet.
     Document doc;
@@ -1120,7 +1234,7 @@ TEST_CASE("the cloth under a hand is led through other cloth, and what lies on c
     const auto under = [&] { return std::ranges::min(beside(), {}, &Vec3::y).y - std::ranges::max(cloth.positions()[1], {}, &Vec3::y).y; };
     run(cloth, Body{}, 1.0);
     const double lying = over();
-    cloth.hold(1, middle, cloth.positions()[1][middle] - Vec3{0, 5, 0});
+    cloth.hold(1, middle, cloth.positions()[1][middle] - Vec3{0, 5, 0}, Pull::PassesThrough);
     run(cloth, Body{}, 1.0);
     const double led = under();
     cloth.letGo();
@@ -2099,7 +2213,7 @@ TEST_CASE("a small finer panel takes more sub-steps only while it is sewn on: wo
     const OpRef<Rect> lower = doc.add(body, Rect{.width = 40_cm, .height = 30_cm});
     const PanelId collar = doc.add(Panel{.name = "collar", .particleDistance = 1_cm});
     const OpRef<Rect> upper = doc.add(collar, Rect{.width = 40_cm, .height = 4_cm});
-    doc.add(Seam{.a = {SeamStretch::whole({body, lower.top()})}, .b = {SeamStretch::whole({collar, upper.bottom()})}});
+    doc.add(Seam::between({body, lower.top()}, {collar, upper.bottom()}));
     doc.arrange(body, Arrangement{.placed = true, .at = {0, 100, 0}});
     doc.arrange(collar, Arrangement{.placed = true, .at = {0, 125, 0}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc));

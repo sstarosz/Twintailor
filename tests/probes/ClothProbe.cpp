@@ -50,6 +50,7 @@
 
 #include "Avatar.h"
 #include "Helpers.h"
+#include "Limb.h"
 #include "Sheet.h"
 #include "Views.h"
 #include "twintailor/core/Avatar.h"
@@ -88,6 +89,8 @@ struct Request {
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
+    std::array<double, 4> pull{30.0, 1.0, 0.5, 1.0};  // the look's hand: cm up the sleeve, cm out from it, seconds it takes, times round the arm
+    std::string look;   // a folder the pictures of a hand and an eye go to (the function look), if named
     std::string sheet;  // a folder the pictures and the page of this run are written to, if named
     std::string name = "this build";  // what the sheet calls this run
     std::string beside;  // the sheet's folder of an earlier run, shown next to this one, if named
@@ -107,6 +110,7 @@ struct Garment {
     std::vector<PanelId> frozen;
     std::vector<PanelId> pinned;
     bool bodyShown = true;
+    int rolls = 0;  // of a sleeve: how many times a hand rolls its hem up, once it hangs from its top
 };
 
 std::vector<double> numbersIn(std::string_view text) {
@@ -145,6 +149,8 @@ constexpr std::array strips{
 // A round piece of cloth 60 cm across over a round plate 24 cm across that is held still, as laboratories measure how
 // a fabric drapes: its folds are free, so they show how it bends along its warp and its weft.
 constexpr std::string_view roundCloth = "drape";
+// "sleeve1", "sleeve2": a sleeve on an upright arm, its hem rolled up by hand once, twice, and held there.
+constexpr std::string_view sleeveOnAnArm = "sleeve";
 
 void printUse() {
     std::printf(
@@ -202,6 +208,12 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
         else if (arg == "--sheet") request.sheet = value();
+        else if (arg == "--look") request.look = value();
+        else if (arg == "--pull") {
+            const std::vector<double> numbers = numbersIn(value());
+            if (numbers.size() != 4) throw std::invalid_argument("--pull needs up,out,seconds,times, as in --pull 15,1,0.5,1.");
+            std::ranges::copy(numbers, request.pull.begin());
+        }
         else if (arg == "--name") request.name = value();
         else if (arg == "--beside") request.beside = value();
         else if (arg == "--view") {
@@ -301,6 +313,26 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         sim::Body nothing;
         nothing.floor = sim::noGround;
         return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {band}, .bodyShown = false};
+    }
+    if (named.starts_with(sleeveOnAnArm)) {
+        Document document;
+        const auto half = [&](const char* name, double z, double turn) {
+            const PanelId panel = document.add(Panel{.name = name});
+            const OpRef<Rect> rect = document.add(panel, Rect{.width = 18_cm, .height = 40_cm});
+            document.arrange(panel, Arrangement{.placed = true, .at = {0, 100, z}, .turn = turn});
+            return std::pair{panel, rect};
+        };
+        const auto [front, frontRect] = half("front", 7, 0);
+        const auto [back, backRect] = half("back", -7, 180);
+        document.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+        document.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+        const BodySurface arm = tests::limb({0, 50, 0}, {0, 135, 0}, 5, 5, 48);
+        document.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "arm", .surface = arm}));
+        auto body = std::make_shared<sim::Body>(sim::bodyFrom(arm));
+        body->floor = sim::noGround;
+        const std::string rounds = named.substr(sleeveOnAnArm.size());
+        if (rounds != "1" && rounds != "2" && rounds != "3") return std::unexpected("a sleeve is rolled 1, 2 or 3 times: sleeve1");
+        return Garment{.name = named, .document = std::move(document), .body = body, .frozen = {}, .pinned = {}, .bodyShown = true, .rolls = std::stoi(rounds)};
     }
     const bool number = !named.empty() && std::ranges::all_of(named, [](char c) { return c >= '0' && c <= '9'; });
     if (number) {
@@ -479,6 +511,94 @@ SavedDrape savedDrapeOf(const sim::ClothMesh& mesh, const sim::Cloth& cloth) {
     return drape;
 }
 
+// What an eye sees in seconds: the collar and a sleeve once the cloth hangs, the sleeve pushed up by hand from its
+// outside, its front and its back, just let go and 4 seconds later, and what a step took meanwhile.
+void lookAtIt(const Garment& garment, const sim::ClothMesh& mesh, sim::Cloth& cloth, render::Renderer& renderer, const std::string& folder, const std::string& name, const std::array<double, 4>& pull) {
+    std::filesystem::create_directories(folder);
+    const auto named = [&](std::string_view part) {
+        std::vector<uint32_t> found;
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            if (garment.document.get(mesh.panels[p].panel).name.find(part) != std::string::npos) found.push_back(p);
+        return found;
+    };
+    const auto shoot = [&](const std::vector<uint32_t>& parts, const char* moment, const std::vector<probes::Looked>& from) {
+        SceneState state{.frozen = garment.frozen, .hidden = {}, .hiddenSeams = {}, .bodyHidden = false, .bodySeeThrough = false, .groundOff = true, .drape = savedDrapeOf(mesh, cloth)};
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            if (!std::ranges::contains(parts, p)) state.hidden.push_back(mesh.panels[p].panel);
+        SavedDrape only = *state.drape;
+        only.panels.clear();
+        for (const uint32_t p : parts) only.panels.push_back(state.drape->panels[p]);
+        const auto drawn = probes::writeViews(renderer, garment.document, std::move(state), from, folder, name + "-" + moment, only);
+        if (!drawn) std::printf("%s\n", drawn.error().c_str());
+    };
+    std::array<double, sim::stepParts> parts{};
+    int taken = 0;
+    const auto step = [&](int times) {
+        for (int i = 0; i < times; ++i) {
+            cloth.step(*garment.body);
+            for (std::size_t part = 0; part < sim::stepParts; ++part) parts[part] += cloth.lastStep().milliseconds[part];
+            ++taken;
+        }
+    };
+    const auto tell = [&](const char* when) {
+        std::array<double, sim::stepParts> each = parts;
+        for (double& part : each) part /= std::max(taken, 1);
+        const sim::StepTimes times{.milliseconds = each};
+        std::printf("%s %s: %.1f ms a step (", name.c_str(), when, times.whole());
+        for (const sim::StepGroup& group : sim::stepGroups) std::printf("%s %.1f, ", std::string(group.name).c_str(), times.of(group));
+        std::printf("), %zu crossings\n", sim::testing::crossings(mesh, cloth.positions()));
+        parts = {}, taken = 0;
+    };
+    std::vector<uint32_t> collar = named("collar");
+    const std::vector<probes::Looked> neck{{.name = "front"}, {.name = "side", .yaw = 60.0}};
+    if (!collar.empty()) shoot(collar, "collar", neck);
+    std::vector<uint32_t> sleeve = named("left sleeve");
+    for (const uint32_t cuff : named("left cuff")) sleeve.push_back(cuff);
+    if (sleeve.empty()) return;
+    const std::vector<probes::Looked> arm{{.name = "front"}, {.name = "back", .yaw = 180.0}};
+    shoot(sleeve, "sleeve", arm);
+    step(1);
+    tell("at rest");
+    // Along the arm, from the hem to the shoulder.
+    Vec3 low{0, 1e9, 0}, high{0, -1e9, 0};
+    for (const uint32_t p : sleeve)
+        for (const Vec3& at : cloth.positions()[p]) {
+            if (at.y < low.y) low = at;
+            if (at.y > high.y) high = at;
+        }
+    const Vec3 up = normalized(high - low);
+    int pulls = 0;
+    for (int time = 0; time < static_cast<int>(pull[3]); ++time)
+    for (const Vec3 side : {Vec3{low.x > 0 ? 1.0 : -1.0, 0, 0}, Vec3{0, 0, 1}, Vec3{0, 0, -1}}) {
+        // The hem on that side: furthest that way among what is within 3 cm of the lowest along the arm.
+        double lowest = 1e9, most = -1e9;
+        std::pair<uint32_t, uint32_t> hem{};
+        for (const uint32_t p : sleeve)
+            for (const Vec3& at : cloth.positions()[p]) lowest = std::min(lowest, dot(at, up));
+        for (const uint32_t p : sleeve)
+            for (uint32_t i = 0; i < cloth.positions()[p].size(); ++i)
+                if (const Vec3 at = cloth.positions()[p][i]; dot(at, up) < lowest + 3.0 && dot(at, side) > most) most = dot(at, side), hem = {p, i};
+        const Vec3 from = cloth.positions()[hem.first][hem.second];
+        const int moving = std::max(1, static_cast<int>(std::lround(60.0 * pull[2])));
+        for (int i = 1; i <= moving + 10; ++i) {
+            cloth.hold(hem.first, hem.second, from + (up * pull[0] + side * pull[1]) * std::min(1.0, static_cast<double>(i) / moving));
+            step(1);
+        }
+        const std::size_t held = sim::testing::crossings(mesh, cloth.positions());
+        cloth.letGo();
+        step(10);
+        std::printf("%s pull %d: %zu crossings while held, %zu just after\n", name.c_str(), ++pulls, held, sim::testing::crossings(mesh, cloth.positions()));
+    }
+    tell("while pulled");
+    shoot(sleeve, "pulled", arm);
+    for (const char* when : {"1 s after", "2 s after", "3 s after", "4 s after"}) {
+        step(60);
+        tell(when);
+    }
+    shoot(sleeve, "after", arm);
+    if (!collar.empty()) shoot(collar, "collar-end", neck);
+}
+
 // One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
 // With a renderer, the sheet also gets the case as the 3D view draws it.
 Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<std::size_t> ready, std::optional<double> thickness, std::optional<double> value, Csv& csv, render::Renderer* renderer) {
@@ -528,6 +648,14 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.pinned, mesh.panels[p].panel))
             for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point) cloth.pin(p, point);
+    // Only the middle of each top while the seams close, all of it once they have.
+    const auto pinTheTop = [&](double within) {
+        if (garment.rolls == 0) return;
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point)
+                if (mesh.panels[p].points[point].y > 39.9 && std::abs(mesh.panels[p].points[point].x - 9.0) < within) cloth.pin(p, point);
+    };
+    pinTheTop(3.0);
     std::size_t particleCount = 0, triangleCount = 0;
     for (const sim::PanelMesh& panel : mesh.panels) particleCount += panel.points.size(), triangleCount += panel.triangles.size();
     if (!request.quiet) std::printf("\n%s: %zu panels, %zu particles, %zu triangles, %zu stitches (made in %.0f ms)\n", label.c_str(), mesh.panels.size(), particleCount, triangleCount,
@@ -572,6 +700,49 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
             lineTime = lineWorst = 0.0;
         }
         if (stopped || !cloth.sound()) break;
+    }
+    pinTheTop(1e9);
+    if (!request.look.empty() && renderer) {
+        lookAtIt(garment, mesh, cloth, *renderer, request.look, request.name, request.pull);
+        return {.label = label, .average = stepping / std::max(stepsTaken, 1), .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped, .picture = {}, .views = {}};
+    }
+    // The hem led up the outside, a quarter of the way round at a time, as fingers roll up a sleeve: out from the arm,
+    // up along it, and back to it.
+    const auto stepNow = [&] {
+        const Clock::time_point start = Clock::now();
+        cloth.step(*garment.body);
+        const double took = millisecondsSince(start);
+        stepping += took, ++stepsTaken, slowest = std::max(slowest, took);
+    };
+    for (int round = 0; round < garment.rolls; ++round)
+        for (int quarter = 0; quarter < 4; ++quarter) {
+            const double angle = quarter * std::numbers::pi / 2.0;
+            const Vec3 out{std::sin(angle), 0.0, std::cos(angle)};
+            // The lowest of the cloth on that side.
+            std::pair<uint32_t, uint32_t> taken{};
+            double lowest = 1e9;
+            for (uint32_t p = 0; p < cloth.positions().size(); ++p)
+                for (uint32_t i = 0; i < cloth.positions()[p].size(); ++i) {
+                    const Vec3 at = cloth.positions()[p][i];
+                    if (dot(at, out) > 0.95 * std::hypot(at.x, at.z) && at.y < lowest) lowest = at.y, taken = {p, i};
+                }
+            const Vec3 from = cloth.positions()[taken.first][taken.second];
+            constexpr int moving = 48;
+            for (int i = 1; i <= moving + 12; ++i) {
+                const double way = std::min(1.0, static_cast<double>(i) / moving);
+                cloth.hold(taken.first, taken.second, from + out * (4.0 * std::sin(std::numbers::pi * way)) + Vec3{0, 12.0 * way, 0});
+                stepNow();
+            }
+            const std::size_t held = sim::testing::crossings(mesh, cloth.positions());
+            // Each quarter stays where the hand brought it, as fingers hold a sleeve while the next is rolled.
+            cloth.pin(taken.first, taken.second);
+            cloth.letGo();
+            for (int i = 0; i < 20; ++i) stepNow();
+            std::printf("  roll %d, quarter %d: %zu crossings while held, %zu after%s\n", round + 1, quarter + 1, held, sim::testing::crossings(mesh, cloth.positions()), cloth.sound() ? "" : "; the cloth is broken");
+        }
+    if (garment.rolls > 0) {
+        for (int i = 0; i < 120; ++i) stepNow();
+        look = report(0.0, 0.0);
     }
     const double average = stepping / std::max(stepsTaken, 1);
     if (!request.quiet) std::printf("  %s: %.2f s of cloth in %.1f s, %.1f ms a step on average (%.0f steps a second; the screen wants 60), slowest %.1f ms%s\n", label.c_str(), cloth.time(),
@@ -670,7 +841,7 @@ int main(int argc, char** argv) {
         }
         // The 3D view's pictures need a graphics card; a sheet without them is still a sheet.
         std::unique_ptr<render::Renderer> renderer;
-        if (!request->sheet.empty()) {
+        if (!request->sheet.empty() || !request->look.empty()) {
             std::expected<std::unique_ptr<render::Renderer>, std::string> made = render::Renderer::create({});
             if (made) renderer = std::move(*made);
             else std::printf("The 3D view's pictures are left out of the sheet: %s\n", made.error().c_str());

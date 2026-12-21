@@ -951,13 +951,13 @@ void MainWindow::connectParts() {
     connect(space_, &SpaceView::hinted, this, [this](const QString& next) {
         if (!choosing_) say(next);
     });
-    connect(space_, &SpaceView::clothPulled, this, [this](PanelId panel, std::uint32_t point, Vec3 to, session::DragPhase phase) {
+    connect(space_, &SpaceView::clothPulled, this, [this](PanelId panel, std::uint32_t point, Vec3 to, sim::Pull pull, session::DragPhase phase) {
         // Pulling the cloth by hand changes nothing in the document, only the drape: one undo step.
         if (choosing_ || !session_.document().contains(panel)) return;
         if (phase == session::DragPhase::Begin) pulled_ = session_.begin();
         if (!pulled_) return;
         if (phase == session::DragPhase::End) session_.commit(*pulled_);
-        else if (session_.preview(*pulled_, session::PullCloth{panel, point, to}) && phase == session::DragPhase::Begin) refresh();  // there is something to undo
+        else if (session_.preview(*pulled_, session::PullCloth{panel, point, to, pull}) && phase == session::DragPhase::Begin) refresh();  // there is something to undo
     });
     connect(space_, &SpaceView::clothPressed, this, [this](const render::ClothHit& hit) {
         // The spot keeps its dot through the pull or click that follows; the next frame shows it in both views.
