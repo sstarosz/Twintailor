@@ -31,6 +31,8 @@
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
 // What a stitch holds, and a particle's neighbours in its panel, are passed by.
+//
+// The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
 #include <array>
 #include <chrono>
