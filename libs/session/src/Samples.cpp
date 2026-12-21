@@ -390,19 +390,18 @@ void addTrousers(Document& doc) {
     sew(rightBand, bandRing.endSide(), leftBand, bandRing.endSide());      // the band's centre front
     sew(rightBand, bandRing.startSide(), leftBand, bandRing.startSide());  // and its centre back
 
-    // Each panel bent half round its leg, the fronts before the body and the
-    // backs behind it, inside the arms, which hang beside the hips. The hem
-    // starts 6 cm above the floor.
+    // Each panel bent most of the way round, the fronts before the body and the backs behind it, inside the arms.
+    // As narrow and as near the middle as that, the hem closes round the ankle and not beside it.
     const auto stand = [&](PanelId panel, double x, double z, double turn) {
-        doc.arrange(panel, Arrangement{.placed = true, .at = {x, 52, z}, .turn = turn, .wrap = 180});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {x, 57, z}, .turn = turn, .wrap = 300});
     };
-    stand(front.panel, -11.5, 22, 0);
-    stand(back.panel, -11.5, -23, 180);
-    stand(leftFront, 11.5, 22, 0);
-    stand(leftBack, 11.5, -23, 180);
+    stand(front.panel, -8, 22, 0);
+    stand(back.panel, -8, -23, 180);
+    stand(leftFront, 8, 22, 0);
+    stand(leftBack, 8, -23, 180);
     // Each band bent half round the waist above its side, just over the trousers' waist.
-    doc.arrange(rightBand, Arrangement{.placed = true, .at = {-15, 100.5, 1}, .turn = -90, .wrap = 180});
-    doc.arrange(leftBand, Arrangement{.placed = true, .at = {15, 100.5, 1}, .turn = 90, .wrap = 180});
+    doc.arrange(rightBand, Arrangement{.placed = true, .at = {-12, 102.5, 1}, .turn = -90, .wrap = 180});
+    doc.arrange(leftBand, Arrangement{.placed = true, .at = {12, 102.5, 1}, .turn = 90, .wrap = 180});
 }
 
 Document trousers() {
@@ -821,7 +820,7 @@ FittedShirt addFittedShirt(Document& doc) {
     // than its sewn one, as the shoulders it lies on are wider than the neck. Cut straight it cannot lie down.
     // Both are of finer cloth than the body, for the stand is only a few particles high. Both start as rings
     // round the neck, leaning forwards as the neck does, clear of the body: the stand close to the neck, the leaf
-    // outside it and turned down, its front side out. Sewn start to start, the seam folds towards the stand's
+    // outside it, above it and turned down, its front side out. Sewn start to start, the seam folds towards the stand's
     // front.
     const Param collarLength = doc.add(Parameter{.name = "collar", .value = 40_cm});        // round the neckline
     const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
@@ -843,7 +842,7 @@ FittedShirt addFittedShirt(Document& doc) {
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 170});
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
     doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});
-    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 138, -8.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
+    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 144, -10.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
     return FittedShirt{.front = front.panel, .back = back.panel, .ease = ease, .length = length, .hem = hem};
 }
 
@@ -864,8 +863,8 @@ Document fittedShirtAndTrousers() {
     doc.set(shirt.hem, 86_cm);
     for (const PanelId panel : {shirt.front, shirt.back}) {
         Arrangement raised = doc.get(panel).arrangement;
-        raised.at.z = raised.at.z > 0 ? 36 : -37;
-        raised.wrap = 140;
+        raised.at.z = raised.at.z > 0 ? 28 : -29;
+        raised.wrap = 180;
         doc.arrange(panel, raised);
         doc.setWearOrder(panel, 1);  // worn over the trousers
     }
