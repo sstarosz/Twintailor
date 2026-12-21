@@ -124,7 +124,6 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
     return folds;
 }
 
-constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
 // How far apart layers of cloth `thickness` thick lie on each other: as far as cloth keeps from cloth
 // (SelfContact::pushApart). A stitch through layers holds them that far apart too.
 constexpr double layersApart(double thickness) { return thickness + touchingBeyond; }
@@ -172,13 +171,12 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
-    // How far short of its whole turn a fold leans: folded, the two layers lie a layer apart and the
-    // fold between them, so each of its two triangles leans as far as its own far corner stands from the
-    // line. In a mesh whose far corners stand differently on the two sides, each leans by its own.
+    // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
+    // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
+    // corner stands from the line. A fold open wider than that leans nothing.
     const auto turnOf = [](double degrees, std::array<double, 2> stands, double gap) {
-        const double whole = std::abs(radians(degrees));
-        const double leans = std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[1], 1e-9));
-        return std::copysign(std::max(whole - leans, 0.0), degrees);
+        const double leans = std::atan2(gap / 2.0, std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0, std::max(stands[1], 1e-9));
+        return std::copysign(std::min(std::abs(radians(degrees)), std::numbers::pi - leans), degrees);
     };
     // How many particles a strip has, about: a small part of the whole cloth, as borders cost time too, and no fewer than
     // pay for handing them to a core. Not by how many cores there are: the cloth falls the same on every computer.

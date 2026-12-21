@@ -80,6 +80,8 @@ struct Hinge {
     friend bool operator==(const Hinge&, const Hinge&) = default;
 };
 
+constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
+
 struct PanelMesh {
     PanelId panel;
     // The panel whose flat coordinates it shares: the one it was cut from (Offcut), at the start of a chain
@@ -97,7 +99,7 @@ struct PanelMesh {
     // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
     std::vector<CreaseLine> creases;
     std::vector<Hinge> hinges;
-    double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
+    double layerGap = 0.0;  // as far apart as the cloth keeps its layers: its thickness and `touchingBeyond`
     // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
     // takes more sub-steps (Cloth::substeps).
     double particleDistance = defaultParticleDistance;

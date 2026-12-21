@@ -28,6 +28,7 @@
 
 #include "Helpers.h"
 #include "Limb.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
@@ -185,35 +186,80 @@ std::vector<Vec3> outline(const Laid& laid, double width, double height) {
     return {laid.middle - a - b, laid.middle + a - b, laid.middle + a + b, laid.middle - a + b, laid.middle - a - b};
 }
 
-// Two strips sewn edge to edge with a fold; the lower is held still. The upper is as stiff as card, so that all of
-// it shows the angle its seam holds, or of cotton, which sags beyond the seam.
-Case fold(double angle, bool stiff, double particles) {
-    Case made{.test = "fold", .name = words("%.0f degrees", angle) + (stiff ? ", stiff as card" : ", cotton"), .particles = particles};
+// Two strips sewn edge to edge with a fold, or one sheet with a crease across its middle: the two fold by one rule.
+// The lower half is held still. The upper is as stiff as card, so that all of it shows the angle the fold holds, or
+// of cotton, which sags beyond the fold.
+Case fold(double angle, bool stiff, bool crease, double particles) {
+    Case made{.test = "fold", .name = words(crease ? "a crease of %.0f degrees" : "a seam that folds %.0f degrees", angle) + (stiff ? ", stiff as card" : ", cotton"), .particles = particles};
     constexpr double width = 16.0, tall = 5.0;
     Setup setup;
     const FabricId fabric = setup.document.add(stiff ? Fabric{.name = "card", .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0} : Fabric{});
-    OpRef<Rect> held, free;
-    const PanelId lower = setup.sheet(width, tall, fabric, particles, {{0, 100.0 - tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, &held);
-    const PanelId upper = setup.sheet(width, tall, fabric, particles, {{0, 100.1 + tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, &free);
-    setup.pinned = {0};
-    Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
-    seam.fold = angle;
-    setup.document.add(seam);
+    if (crease) {
+        OpRef<Rect> rect;
+        const PanelId sheet = setup.sheet(width, 2.0 * tall, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}}, &rect);
+        setup.document.add(sheet, Crease{.line = lineOnEdges(setup.document, sheet, {rect.left(), 0.5}, {rect.right(), 0.5}).line.line(), .angle = angle});
+    } else {
+        OpRef<Rect> held, free;
+        const PanelId lower = setup.sheet(width, tall, fabric, particles, {{0, 100.0 - tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, &held);
+        const PanelId upper = setup.sheet(width, tall, fabric, particles, {{0, 100.1 + tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, &free);
+        Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
+        seam.fold = angle;
+        setup.document.add(seam);
+    }
     Bench bench(setup, made, 240);
+    // The lower half is held still. What is asked is the upper half: all of it, or its triangles with a side on the fold.
+    const uint32_t turning = crease ? 0 : 1;
+    const std::vector<Vec3> began = bench.at(turning);
+    std::vector<char> onTheFold(began.size(), 0);
+    for (uint32_t i = 0; i < began.size(); ++i) onTheFold[i] = began[i].y < (crease ? 100.01 : 100.11);
+    for (uint32_t p = 0; p < bench.mesh.panels.size(); ++p)
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i)
+            if (bench.at(p)[i].y < 100.01) bench.cloth->pin(p, i);
     bench.step(240);
-    // Of the triangles with a side on the seam, or of the whole strip.
-    std::vector<char> sewn(bench.at(1).size(), 0);
-    for (const sim::Stitch& s : bench.mesh.stitches) sewn[s.panelA == 1 ? s.pointA : s.pointB] = 1;
     Vec3 facing{};
-    for (const auto& t : bench.mesh.panels[1].triangles)
-        if (stiff || sewn[t[0]] + sewn[t[1]] + sewn[t[2]] == 2) facing = facing + cross(bench.at(1)[t[1]] - bench.at(1)[t[0]], bench.at(1)[t[2]] - bench.at(1)[t[0]]);
+    for (const auto& t : bench.mesh.panels[turning].triangles) {
+        const int on = onTheFold[t[0]] + onTheFold[t[1]] + onTheFold[t[2]];
+        if (on == 3 || began[t[0]].y + began[t[1]].y + began[t[2]].y < 300.03) continue;  // of the half held still
+        if (stiff || on == 2) facing = facing + cross(bench.at(turning)[t[1]] - bench.at(turning)[t[0]], bench.at(turning)[t[2]] - bench.at(turning)[t[0]]);
+    }
     facing = normalized(facing);
     double turned = -std::atan2(facing.y, facing.z) * 180.0 / pi;
-    if (turned < -90.0) turned += 360.0;
-    made.asked.push_back({stiff ? "angle of the strip" : "angle beside the seam", angle, turned, 10.0, "degrees"});
+    if (turned < angle - 180.0) turned += 360.0;
+    made.asked.push_back({stiff ? "angle of the half that turns" : "angle beside the fold", angle, turned, 10.0, "degrees"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    made.asked.push_back({"most crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
     const double turn = angle * pi / 180.0;
     const Vec3 up{0, std::cos(turn), std::sin(turn)};
     made.right.push_back(outline({Vec3{0, 100, 0} + up * (tall / 2.0), {1, 0, 0}, up}, width, tall));
+    return made;
+}
+
+// A sheet with two knife pleats pressed by creases, each fold two particle distances wide, hangs from its upper edge.
+// Its layers lie on each other, or nearly: it should come to rest with no cloth through cloth.
+Case pleated(double angle, double particles) {
+    Case made{.test = "fold", .name = words("two knife pleats pressed %.0f degrees, hung", angle), .particles = particles};
+    const double scale = particles / 1.5;
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(24.0 * scale, 20, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}}, &rect);
+    for (const auto& [at, turn] : {std::pair{6.0, -1.0}, {9.0, 1.0}, {15.0, 1.0}, {18.0, -1.0}}) {
+        const OpRef<LineBetween> line = setup.document.add(sheet, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at * scale), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at * scale), 0_cm}});
+        setup.document.add(sheet, Crease{.line = line.line(), .angle = turn * angle});
+    }
+    Bench bench(setup, made, 360, 2 * framesShown);
+    double top = -1e9;
+    for (const Vec3& p : bench.at(0)) top = std::max(top, p.y);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.at(0)[i].y > top - 0.01) bench.cloth->pin(0, i);
+    std::size_t most = 0;
+    double fastest = 0.0;
+    for (int i = 0; i < 360; ++i) {
+        bench.step(), most = std::max(most, bench.crossings());
+        if (i >= 240) fastest = std::max(fastest, bench.cloth->fastest());
+    }
+    made.asked.push_back({"speed of the fastest particle from 4 to 6 s", 0, fastest, 5, "cm/s"});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
     return made;
 }
 
@@ -838,8 +884,11 @@ int main(int argc, char** argv) {
         const auto wanted = [&](std::string_view test) { return only.empty() || only == test; };
         for (const double particles : distances) {
             if (wanted("fold")) {
-                for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0}) cases.push_back(fold(angle, true, particles));
-                for (const double angle : {90.0, 170.0}) cases.push_back(fold(angle, false, particles));
+                for (const bool crease : {false, true}) {
+                    for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0, -90.0}) cases.push_back(fold(angle, true, crease, particles));
+                    for (const double angle : {90.0, 170.0}) cases.push_back(fold(angle, false, crease, particles));
+                }
+                for (const double angle : {140.0, 180.0}) cases.push_back(pleated(angle, particles));
             }
             if (wanted("layers")) {
                 for (const double thickness : {0.1, 0.3}) cases.push_back(lying(thickness, particles));

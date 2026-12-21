@@ -23,6 +23,8 @@
   a garment comes to rest sooner, a denim one most of all.
   ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
+- **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
+  stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
 - **A garment wraps the body at once**: its large panels are pulled together in a fraction of a second after Play, and its
   collar, cuffs and bands follow within a second. Cloth slides along other cloth instead of sticking to it.

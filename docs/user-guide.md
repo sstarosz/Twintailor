@@ -386,7 +386,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   its length, and `stitched_down` how far the pleats are sewn shut from the waist. `fold_opens` opens
   every fold towards the hem (try 60 degrees).
   **How the folds are pressed.** The card's last row, Folds, has what a Crease has, for every fold of
-  the layer: how far the cloth is **folded** at the pleated edge (180 degrees is flat, a pressed pleat),
+  the layer: how far the cloth is **folded** at the pleated edge (180 degrees is flat, a pleat ironed so that it hardly shows; the samples have 140 and 145, which stand open a little),
   how firmly it **holds**, and how far it **opens**: that many degrees less at the other side than at
   the pleated edge. Pleats pressed at the waist and soft at the hem are 180 folded, opening 60. The same
   three numbers are in the Pleats layer in the Attribute Editor, and can be formulas. For one fold,

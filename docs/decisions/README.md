@@ -143,3 +143,4 @@ Write "reason not recorded" rather than guessing one.
 | 0115 | [A fine panel takes more sub-steps only while it is sewn or tangled](0115-a-fine-panel-takes-more-sub-steps-only-while-it-is-sewn.md) | 20 December 2026 |
 | 0116 | [Seams pull hard from the first step, and planes keep cloth from cloth](0116-seams-pull-hard-and-planes-keep-cloth-apart.md) | 21 December 2026 |
 | 0117 | [The solver is rated on physics with a known answer, not on garments](0117-the-solver-is-rated-on-physics.md) | 21 December 2026 |
+| 0118 | [A fold turns as far as it is asked, at a seam as at a crease](0118-a-fold-turns-as-far-as-it-is-asked.md) | 21 December 2026 |

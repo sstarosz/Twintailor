@@ -549,7 +549,7 @@ Document pleatedSkirt() {
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
-    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2, .stitchedDown = stitchedDown});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2, .stitchedDown = stitchedDown, .angle = 140_deg});
     // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
     const OpRef<LineBetween> frontHem =
         doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});
@@ -642,7 +642,7 @@ Document flaredPleatedSkirt() {
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = flare, .depth = length});
-    doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown, .opens = foldOpens});
+    doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown, .angle = 145_deg, .opens = foldOpens});
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<RingSector> backRing = back[frontRing];
 
