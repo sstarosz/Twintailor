@@ -1502,18 +1502,22 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
 // through it while all three are outside. Each place of it that is near the skin gets a plane there, found again only
 // once the triangle has moved: cloth at rest asks the body nothing.
 void Solver::findSkin(std::size_t piece, const DistanceField& field) {
-    std::vector<uint32_t>& near = nearSkin_[piece];
-    near.clear();
+    bool changed = false;
     std::vector<OverSkin>& all = overSkin_[piece];
     const double least = fromBody() * partOfFromBody;
-    if (out_[pieces_[piece].panel] != 0) return;
-    for (uint32_t n = 0; n < all.size(); ++n) {
-        OverSkin& one = all[n];
+    if (out_[pieces_[piece].panel] != 0) {
+        if (nearSkin_[piece].empty()) return;
+        nearSkin_[piece].clear();
+        for (OverSkin& one : all) one.goodFor = -1.0;  // found anew once the panel takes part again
+        return;
+    }
+    for (OverSkin& one : all) {
         const std::array<Vec3, 3> at{cloth_.at[one.who[0]], cloth_.at[one.who[1]], cloth_.at[one.who[2]]};
         double moved = 0.0;
         for (std::size_t k = 0; k < 3; ++k) moved = std::max(moved, dot(at[k] - one.foundAt[k], at[k] - one.foundAt[k]));
         if (one.goodFor < 0.0 || moved > one.goodFor * one.goodFor) {
             one.foundAt = at;
+            changed = changed || !one.planes.empty();
             one.planes.clear();
             const Vec3 middle = (at[0] + at[1] + at[2]) * (1.0 / 3.0);
             const double round = std::sqrt(std::max({dot(at[0] - middle, at[0] - middle), dot(at[1] - middle, at[1] - middle), dot(at[2] - middle, at[2] - middle)}));
@@ -1542,32 +1546,36 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
                         // them can the cloth there come too near.
                         const double rounder = share[0] * cornersAt[0] + share[1] * cornersAt[1] + share[2] * cornersAt[2] - contact.distance;
                         if (elsewhere || (fromBody() - rounder > least + roundEnough)) continue;
-                        one.planes.push_back({.share = {static_cast<float>(share[0]), static_cast<float>(share[1]), static_cast<float>(share[2])},
+                        one.planes.push_back({.who = one.who,
+                                              .share = {static_cast<float>(share[0]), static_cast<float>(share[1]), static_cast<float>(share[2])},
                                               .out = {static_cast<float>(contact.outward.x), static_cast<float>(contact.outward.y), static_cast<float>(contact.outward.z)},
                                               .least = static_cast<float>(dot(contact.outward, place) - contact.distance + least)});
                     }
             // Cloth that goes right through the body, as it was arranged or carried there, is let out by its lengths.
             if (through) one.planes.clear();
+            changed = changed || !one.planes.empty();
         }
-        if (!one.planes.empty()) near.push_back(n);
     }
+    if (!changed) return;
+    nearSkin_[piece].clear();
+    for (const OverSkin& one : all) nearSkin_[piece].insert(nearSkin_[piece].end(), one.planes.begin(), one.planes.end());
 }
 
 void Solver::keepOffSkin(std::size_t piece) {
-    for (const uint32_t n : nearSkin_[piece]) {
-        const OverSkin& one = overSkin_[piece][n];
-        for (const Plane& plane : one.planes) {
-            const Vec3 out{plane.out[0], plane.out[1], plane.out[2]};
-            double along = -plane.least, light = 0.0;
-            for (std::size_t k = 0; k < 3; ++k) along += plane.share[k] * dot(cloth_.at[one.who[k]], out), light += cloth_.lightness[one.who[k]] * plane.share[k] * plane.share[k];
-            if (along >= 0.0 || light <= 0.0) continue;
-            for (std::size_t k = 0; k < 3; ++k) {
-                const uint32_t i = one.who[k];
-                const double by = -along * cloth_.lightness[i] * plane.share[k] / light;
-                cloth_.at[i] = cloth_.at[i] + out * by;
-                cloth_.pushedOut[i] = cloth_.pushedOut[i] + out * (by / bodyHoldsTimes);
-                cloth_.pressed[i] += by / bodyHoldsTimes;
-            }
+    for (const Plane& plane : nearSkin_[piece]) {
+        const Vec3 out{plane.out[0], plane.out[1], plane.out[2]};
+        double along = -plane.least;
+        for (std::size_t k = 0; k < 3; ++k) along += plane.share[k] * dot(cloth_.at[plane.who[k]], out);
+        if (along >= 0.0) continue;
+        double light = 0.0;
+        for (std::size_t k = 0; k < 3; ++k) light += cloth_.lightness[plane.who[k]] * plane.share[k] * plane.share[k];
+        if (light <= 0.0) continue;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const uint32_t i = plane.who[k];
+            const double by = -along * cloth_.lightness[i] * plane.share[k] / light;
+            cloth_.at[i] = cloth_.at[i] + out * by;
+            cloth_.pushedOut[i] = cloth_.pushedOut[i] + out * (by / bodyHoldsTimes);
+            cloth_.pressed[i] += by / bodyHoldsTimes;
         }
     }
 }
@@ -2057,7 +2065,6 @@ void Solver::step(const Body& body) {
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
             onEach(strips_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
-                if (looksForSkin) findSkin(piece, *now.field);
                 restOnBody(pieces_[piece].particles, now.field, now.nearing, now.standing);
                 laps.lap(StepPart::Body);
                 keepShape(piece);
@@ -2065,7 +2072,6 @@ void Solver::step(const Body& body) {
             });
             onEach(borders_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
-                if (looksForSkin) findSkin(piece, *now.field);
                 laps.lap(StepPart::Body);
                 keepShape(piece);
                 laps.lap(StepPart::Edges);

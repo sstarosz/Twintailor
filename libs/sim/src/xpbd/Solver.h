@@ -421,6 +421,7 @@ private:
 
     // A plane between the skin and a place on a triangle that is near it: the place stays `least` along `out`.
     struct Plane {
+        std::array<uint32_t, 3> who{};
         std::array<float, 3> share{};
         std::array<float, 3> out{};
         float least = 0.0F;
@@ -433,7 +434,7 @@ private:
         std::vector<Plane> planes;
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
-    std::vector<std::vector<uint32_t>> nearSkin_;        // of each piece: those that have planes
+    std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
     std::vector<double> clearance_;  // of each particle: how far the body was when this step began, if within reach
     // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
