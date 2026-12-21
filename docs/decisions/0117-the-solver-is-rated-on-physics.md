@@ -11,7 +11,7 @@ garment that showed the fault, and broke another. The owner: the goal is a prope
 ## Decision
 
 - Each piece of physics is tested alone, on a small set-up with a known right answer: a seam's fold, cloth against
-  cloth, friction, a closing seam, a stretched band ([the cloth's physics](../cloth-physics.md)).
+  cloth, friction, a closing seam, a piece with several seams, a stretched band ([the cloth's physics](../cloth-physics.md)).
 - Each test has a view that plays in 3D as well as its numbers, and two builds are shown side by side.
 - A case has the points of its worst answer: an average would hide it.
 - Garments come last, to look at.

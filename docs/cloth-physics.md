@@ -10,24 +10,26 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Sheets lying on each other, a curtain pushed into another, a sheet drawn over itself, slow and fast | as far apart as the fabric is thick, and never through each other |
 | A sheet on a slope, of a body and of cloth | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
+| Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
 | A stretched band round a post, straight and narrowing | it holds or slips as its friction says |
 
-Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 2 minutes.
+Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 4 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `slope`, `seam` or `band` runs one test):
+After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `several` or `band` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
-Open `index.html` in the folder: each set-up plays in 3D with the right answer drawn dashed. `results.csv` has every
-number. Points are 100 / (1 + how far off / what earns half); a case has the points of its worst answer, so that a bad
-one is not hidden by good ones.
+Open `index.html` in the folder: each set-up plays in 3D with the right answer drawn dashed and a ring where a hand
+holds the cloth. Beside an earlier run the page first lists each answer that became worse or better. `results.csv` has
+every number. Points are 100 / (1 + how far off / what earns half); a case has the points of its worst answer, so that
+a bad one is not hidden by good ones.
 
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
 - Moving sheets are compared with the solver's own air drag, not with real air.
-- It sees cloth through cloth at every third step, not in between.
+- Garments, repeated timings and a history of ratings are not in it.
 - It does not test how cloth stretches and bends: the unit tests of `sim` do.

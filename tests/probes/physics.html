@@ -10,7 +10,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .scroll{overflow-x:auto}.no{color:var(--no)}.half{color:var(--half)}.yes{color:var(--yes)}b{font-weight:650}
 .look{display:grid;grid-template-columns:minmax(270px,360px) 1fr;gap:20px;align-items:start}@media(max-width:900px){.look{grid-template-columns:1fr}}
 .cases button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--text);background:none;border:1px solid transparent;border-radius:8px;padding:6px 10px;cursor:pointer}
-.cases button:hover{background:var(--panel)}.cases button[aria-pressed=true]{background:var(--panel);border-color:var(--right)}
+.cases button span:last-child{white-space:nowrap}.cases button:hover{background:var(--panel)}.cases button[aria-pressed=true]{background:var(--panel);border-color:var(--right)}
 .views{display:flex;gap:14px;flex-wrap:wrap}.view{flex:1 1 380px;min-width:0}.view h3{font-size:15px;margin:0 0 6px}
 canvas{width:100%;height:440px;background:var(--panel);border-radius:12px;cursor:grab;display:block;touch-action:none}
 .time{display:flex;gap:12px;align-items:center;margin:12px 0}.time input{flex:1;accent-color:var(--right)}.time button{font:inherit;background:var(--right);color:#08211f;border:0;border-radius:8px;padding:6px 18px;font-weight:650;cursor:pointer}
@@ -19,7 +19,7 @@ svg text{fill:var(--soft);font-size:13px}
 </style>
 <main><h1>The solver's physics, test by test</h1>
 <p>Each test is a small piece of cloth with a right answer that is known. No garment is in it. Points say how near the solver came: 100 is right, 50 is as far off as is hard to accept. Drag a view to turn it, use the wheel to come nearer.</p>
-<div id="summary" class="scroll"></div><div id="tests"></div></main>
+<div id="summary" class="scroll"></div><div id="changes" class="scroll"></div><div id="tests"></div></main>
 <script>
 const runs=[/*RUNS*/];
 const about={
@@ -27,18 +27,22 @@ fold:["A seam with a fold","Two strips are sewn edge to edge and the seam is tol
 layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, and a hand draws a sheet over itself.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
 slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.35.","It should stay on slopes under 19.3 degrees and slide on steeper ones. The dashed square is where it should be after 1 s."],
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the loose sheet should fall as any sheet does."],
+several:["A piece with several seams","A square is sewn on four sides, three pieces hang in a row, four walls are sewn into a box, and a tube is sewn to itself and to a ring, as a sleeve is.","All seams should be shut together in the time one needs alone, and the cloth should lie in the dashed shape and rest."],
 band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."]};
 const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,points=c=>Math.min(...c.asked.map(a=>a.points));
 const show=(v,u)=>(Math.abs(v)>=100?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm";
-// Painted from the furthest to the nearest, so a large triangle of a body is cut into small ones.
-for(const run of runs)for(const c of run.cases){const p=c.body,out=[],at=i=>[p[3*i],p[3*i+1],p[3*i+2]],gone=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
- const cut=(a,b,q)=>{const l=[gone(a,b),gone(b,q),gone(q,a)],m=Math.max(...l);if(m<90)return void out.push(a,b,q);const half=(x,y)=>x.map((v,k)=>(v+y[k])/2);
-  if(m===l[0]){const h=half(a,b);cut(a,h,q);cut(h,b,q)}else if(m===l[1]){const h=half(b,q);cut(a,b,h);cut(a,h,q)}else{const h=half(q,a);cut(a,b,h);cut(h,b,q)}};
- for(let i=0;i<c.bodyTriangles.length;i+=3)cut(at(c.bodyTriangles[i]),at(c.bodyTriangles[i+1]),at(c.bodyTriangles[i+2]));c.body=out.flat();c.bodyTriangles=out.map((_,i)=>i)}
 for(const run of runs)for(const c of run.cases)for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i];
 const mine=runs[runs.length-1],tests=Object.keys(about).filter(t=>mine.cases.some(c=>c.test===t));
 const of=(run,t)=>run.cases.filter(c=>c.test===t),twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
 document.getElementById("summary").innerHTML="<table><tr><th>Test"+runs.map(r=>`<th>${r.name}, points on average<th>its worst answer`).join("")+"</tr>"+tests.map(t=>"<tr><td><a style='color:inherit' href='#"+t+"'>"+about[t][0]+"</a>"+runs.map(r=>{const cs=of(r,t);if(!cs.length)return"<td><td>";const m=mean(cs.map(points));let w=null;for(const c of cs)for(const a of c.asked)if(!w||a.points<w.a.points)w={c,a};return`<td class="${grade(m)}"><b>${m.toFixed(0)}</b><td>${sized(w.c)}: ${w.a.what}, right ${show(w.a.right,w.a.unit)}, got ${show(w.a.got,w.a.unit)}`}).join("")).join("")+"</table>";
+
+// An average hides one bad answer behind many good ones, so what changed since the earlier run is listed one by one.
+if(runs.length>1){const was=runs[0],moved=[];for(const c of mine.cases)twin(was,c)?.asked.forEach((a,q)=>{const b=c.asked[q];if(b&&Math.abs(b.points-a.points)>=5)moved.push({c,a,b})});
+ moved.sort((x,y)=>(x.b.points-x.a.points)-(y.b.points-y.a.points));const worse=moved.filter(m=>m.b.points<m.a.points),better=moved.filter(m=>m.b.points>m.a.points).reverse();
+ const list=(title,all)=>`<h3>${title}: ${all.length}</h3>`+(all.length?`<table><tr><th>Set-up<th>Question<th>Right answer<th>${was.name}<th>${mine.name}<th>Points</tr>`+all.map(({c,a,b})=>`<tr><td><a style="color:inherit" href="#${c.test}">${sized(c)}</a><td>${a.what}<td>${show(a.right,a.unit)}<td>${show(a.got,a.unit)}<td>${show(b.got,b.unit)}<td><span class="${grade(a.points)}">${a.points.toFixed(0)}</span> to <b class="${grade(b.points)}">${b.points.toFixed(0)}</b>`).join("")+"</table>":"");
+ const slower=mine.cases.map(c=>({c,before:twin(was,c)?.ms})).filter(m=>m.before&&m.c.ms>1.25*m.before&&m.c.ms-m.before>2).sort((x,y)=>y.c.ms/y.before-x.c.ms/x.before);
+ const slow=`<h3>Slower than ${was.name} by a quarter or more: ${slower.length}</h3>`+(slower.length?`<table><tr><th>Set-up<th>${was.name}, time of a step<th>${mine.name}</tr>`+slower.map(({c,before})=>`<tr><td><a style="color:inherit" href="#${c.test}">${sized(c)}</a><td>${before.toFixed(1)} ms<td class="no"><b>${c.ms.toFixed(1)} ms</b>`).join("")+"</table>":"");
+ document.getElementById("changes").innerHTML=list("Worse than "+was.name,worse)+list("Better than "+was.name,better)+slow}
 
 function chart(t){ // right against got, for the first question of each case
  const cs=of(mine,t),byWhat={};
@@ -50,26 +54,38 @@ class View{constructor(canvas,scene){this.canvas=canvas;this.scene=scene;this.g=
  canvas.onpointerdown=e=>{last=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=()=>last=null;
  canvas.onpointermove=e=>{if(!last)return;scene.yaw+=(e.clientX-last[0])*.008;scene.pitch=Math.max(-1.5,Math.min(1.5,scene.pitch+(e.clientY-last[1])*.008));last=[e.clientX,e.clientY];scene.draw()};
  canvas.addEventListener("wheel",e=>{e.preventDefault();scene.zoom*=Math.exp(-e.deltaY*.001);scene.draw()},{passive:false})}
- draw(){const {canvas,g,scene,c}=this;if(!c)return;const r=devicePixelRatio||1,w=canvas.width=canvas.clientWidth*r,h=canvas.height=canvas.clientHeight*r;
+ draw(){const {canvas,g,scene,c}=this;if(!c)return;const r=devicePixelRatio||1,w=canvas.width=canvas.clientWidth*r|0,h=canvas.height=canvas.clientHeight*r|0;
   const {yaw,pitch,zoom,middle,size}=scene,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),k=Math.min(w*.85,h)/size*zoom;
-  const turn=(x,y,z)=>{x-=middle[0];y-=middle[1];z-=middle[2];const u=x*cy-z*sy,d=x*sy+z*cy;return[w/2+u*k,h/2-(y*cp-d*sp)*k,d*cp+y*sp]};
-  const all=[],add=(pts,tris,colour,edge,nearer)=>{const p=[];for(let i=0;i<pts.length;i+=3)p.push(turn(pts[i],pts[i+1],pts[i+2]));
-   for(let i=0;i<tris.length;i+=3){const a=p[tris[i]],b=p[tris[i+1]],q=p[tris[i+2]],ux=b[0]-a[0],uy=b[1]-a[1],uz=(b[2]-a[2])*k,vx=q[0]-a[0],vy=q[1]-a[1],vz=(q[2]-a[2])*k;
-    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;all.push([(a[2]+b[2]+q[2])/3+nearer,a,b,q,colour(i,nz<0),.5+.5*Math.abs(nz/l*.8+ny/l*.35),edge])}};
-  add(c.body,c.bodyTriangles,()=>[105,113,126],0,0);
-  const f=c.frames[Math.min(scene.frame,c.frames.length-1)],colours=[[244,190,79],[108,170,240],[198,140,230]],second=c.panels[1]??Infinity,third=c.panels[2]??Infinity;
-  add(f,c.triangles,(i,front)=>{const v=c.triangles[i],q=colours[v>=third?2:v>=second?1:0];return front?q:q.map(x=>x*.62)},1,c.body.length?50:0);
-  all.sort((a,b)=>a[0]-b[0]);g.lineWidth=.5*r;g.lineJoin="round";
-  for(const [,a,b,q,m,s,edge] of all){const fill=`rgb(${m.map(x=>x*s|0)})`;g.fillStyle=fill;g.strokeStyle=edge?"rgba(0,0,0,.35)":fill;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(q[0],q[1]);g.closePath();g.fill();g.stroke()}
-  g.strokeStyle="#39c5bb";g.lineWidth=2.5*r;g.setLineDash([8*r,6*r]);for(const line of c.right){g.beginPath();for(let i=0;i<line.length;i+=3){const p=turn(line[i],line[i+1],line[i+2]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()}g.setLineDash([])}}
+  const turn=(x,y,z)=>{x-=middle[0];y-=middle[1];z-=middle[2];const d=x*sy+z*cy;return[(x*cy-z*sy)*k,(y*cp-d*sp)*k,(d*cp+y*sp)*k]};
+  const f=c.frames[Math.min(scene.frame,c.frames.length-1)],colours=[[244,190,79],[108,170,240],[198,140,230]],data=[];
+  const add=(pts,tris,colour,edge)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+    const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i]).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
+  add(c.body,c.bodyTriangles,()=>[105,113,126],0);
+  add(f,c.triangles,v=>colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0],1);
+  g.drawImage(solid(new Float32Array(data),w,h,size*k*4),0,0);
+  const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};
+  g.strokeStyle="#39c5bb";g.lineWidth=2.5*r;g.setLineDash([8*r,6*r]);for(const line of c.right){g.beginPath();for(let i=0;i<line.length;i+=3){const p=flat(line[i],line[i+1],line[i+2]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()}g.setLineDash([]);
+  const held=c.hand[Math.min(scene.frame,c.hand.length-1)];if(held>=0){const p=flat(f[3*held],f[3*held+1],f[3*held+2]);g.strokeStyle="#fff";g.beginPath();g.arc(p[0],p[1],7*r,0,7);g.stroke()}}}
+
+// Layers lie closer together than their triangles are large, so what is in front is decided for each point of the
+// picture. One hidden canvas draws for all views, as a browser allows only a few of its kind.
+const gl=document.createElement("canvas").getContext("webgl2",{antialias:true,preserveDrawingBuffer:true});
+const program=gl.createProgram();for(const [kind,text] of [[gl.VERTEX_SHADER,`#version 300 es
+in vec3 at;in vec3 colour;in vec3 corner;uniform vec3 size;out vec3 c;out vec3 n;void main(){c=colour;n=corner;gl_Position=vec4(at.xy/size.xy*2.,-at.z/size.z,1.);}`],[gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 c;in vec3 n;out vec4 o;void main(){vec3 b=vec3(n.xy,1.-n.x-n.y),w=fwidth(b);vec3 e=smoothstep(vec3(0.),w,b);float line=min(e.x,min(e.y,e.z));o=vec4(c*mix(1.,mix(.62,1.,line),n.z),1.);}`]]){const s=gl.createShader(kind);gl.shaderSource(s,text);gl.compileShader(s);gl.attachShader(program,s)}
+gl.linkProgram(program);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.enable(gl.DEPTH_TEST);
+["at","colour","corner"].forEach((name,i)=>{const where=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(where);gl.vertexAttribPointer(where,3,gl.FLOAT,false,36,12*i)});
+function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.width=w;k.height=h}gl.viewport(0,0,w,h);gl.clearColor(29/255,34/255,41/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3f(gl.getUniformLocation(program,"size"),w,h,deep);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/9);return k}
 
 const scenes={};
 for(const t of tests){const s=document.createElement("section");s.id=t;document.getElementById("tests").append(s);const cs=of(mine,t);
- s.innerHTML=`<h2>${about[t][0]}</h2><p>${about[t][1]} ${about[t][2]}</p><div class="look"><div class="cases">${cs.map((c,i)=>`<button data-i="${i}" aria-pressed="false"><span>${sized(c)}</span><b class="${grade(points(c))}">${points(c).toFixed(0)}</b></button>`).join("")}</div>
+ s.innerHTML=`<h2>${about[t][0]}</h2><p>${about[t][1]} ${about[t][2]}</p><div class="look"><div class="cases">${cs.map((c,i)=>`<button data-i="${i}" aria-pressed="false"><span>${sized(c)}</span><span>${runs.map(r=>{const o=twin(r,c);return o?`<b class="${grade(points(o))}">${points(o).toFixed(0)}</b>`:"-"}).join(" / ")}</span></button>`).join("")}</div>
  <div><div class="views">${runs.map(r=>`<div class="view"><h3>${r.name}</h3><canvas></canvas></div>`).join("")}</div><div class="time"><button>Play</button><input type="range" min="0" value="0" aria-label="Time"><span></span></div><p class="key"><i></i>where the cloth should be</p><div class="data scroll"></div></div></div>${chart(t)}`;
  const scene=scenes[t]={yaw:.6,pitch:.35,zoom:1,frame:0,middle:[0,0,0],size:1,playing:0};
  const views=[...s.querySelectorAll("canvas")].map(k=>new View(k,scene)),slider=s.querySelector("input"),clock=s.querySelector(".time span"),play=s.querySelector(".time button");
- scene.draw=()=>{views.forEach(v=>v.draw());slider.value=scene.frame;clock.textContent=scene.c.times[scene.frame].toFixed(2)+" s"};
+ scene.draw=()=>{views.forEach(v=>v.draw());slider.value=scene.frame;clock.textContent=scene.c.times[scene.frame].toFixed(2)+" s"+(scene.c.hand[scene.frame]>=0?", the hand holds the ring":scene.c.hand.some(p=>p>=0)&&scene.frame?", the hand has let go":"")};
  slider.oninput=()=>{scene.stop();scene.frame=+slider.value;scene.draw()};
  scene.stop=()=>{clearInterval(scene.playing);scene.playing=0;play.textContent="Play"};
  play.onclick=()=>{if(scene.playing)return scene.stop();play.textContent="Stop";if(scene.frame>=scene.c.frames.length-1)scene.frame=0;scene.playing=setInterval(()=>{if(scene.frame>=scene.c.frames.length-1)return scene.stop();scene.frame++;scene.draw()},80)};
