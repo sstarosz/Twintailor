@@ -25,7 +25,6 @@
 namespace twintailor::sim::xpbd {
 
 namespace {
-
 constexpr std::uint32_t none = 0xFFFFFFFFU;   // as a panel's first particle: it has none
 constexpr double stepSeconds = 1.0 / 60.0;  // how far Solver::step moves time on
 // How many sub-steps a step is cut into, for cloth with particles defaultParticleDistance apart; finer cloth
@@ -672,6 +671,7 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
 constexpr double planeGoodFor = 0.2;    // cm: how far a triangle moves before the planes under it are found again
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
+constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer than this to its plane has none
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
@@ -1505,6 +1505,7 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
     near.clear();
     std::vector<OverSkin>& all = overSkin_[piece];
     const double least = fromBody() * partOfFromBody;
+    if (out_[pieces_[piece].panel] != 0) return;
     for (uint32_t n = 0; n < all.size(); ++n) {
         OverSkin& one = all[n];
         const std::array<Vec3, 3> at{cloth_.at[one.who[0]], cloth_.at[one.who[1]], cloth_.at[one.who[2]]};
@@ -1520,20 +1521,26 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
             // The way out at a corner: skin that faces another way is another part of the body, an arm beside the side.
             Vec3 outAtCorners{};
             bool through = false;
+            std::array<double, 3> cornersAt{};
             if (clear < 2.0 * planeGoodFor)
-                for (const Vec3& corner : at) outAtCorners = outAtCorners + field.contact(corner).outward;
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const Contact corner = field.contact(at[k]);
+                    outAtCorners = outAtCorners + corner.outward, cornersAt[k] = corner.distance;
+                }
             if (clear < 2.0 * planeGoodFor)
                 for (uint32_t i = 0; i <= one.places; ++i)
                     for (uint32_t j = 0; i + j <= one.places; ++j) {
                         const uint32_t k = one.places - i - j;
-                        if (i == one.places || j == one.places || k == one.places) continue;  // a corner: restOnBody keeps it
                         const std::array<double, 3> share{static_cast<double>(i) / one.places, static_cast<double>(j) / one.places, static_cast<double>(k) / one.places};
                         const Vec3 place = at[0] * share[0] + at[1] * share[1] + at[2] * share[2];
-                        const Contact contact = field.contact(place);
+                        const Contact contact = field.contactOnRounds(place);
                         if (contact.distance > least + 1.5 * planeGoodFor) continue;
                         const bool elsewhere = dot(contact.outward, outAtCorners) < facesAlike;
                         through = through || contact.distance < -tooDeep || (elsewhere && contact.distance < 0.0);
-                        if (elsewhere) continue;
+                        // The corners keep their distance from the skin: only where it is rounder than so much between
+                        // them can the cloth there come too near.
+                        const double rounder = share[0] * cornersAt[0] + share[1] * cornersAt[1] + share[2] * cornersAt[2] - contact.distance;
+                        if (elsewhere || (fromBody() - rounder > least + roundEnough)) continue;
                         one.planes.push_back({.share = {static_cast<float>(share[0]), static_cast<float>(share[1]), static_cast<float>(share[2])},
                                               .out = {static_cast<float>(contact.outward.x), static_cast<float>(contact.outward.y), static_cast<float>(contact.outward.z)},
                                               .least = static_cast<float>(dot(contact.outward, place) - contact.distance + least)});
@@ -1557,9 +1564,6 @@ void Solver::keepOffSkin(std::size_t piece) {
                 const uint32_t i = one.who[k];
                 const double by = -along * cloth_.lightness[i] * plane.share[k] / light;
                 cloth_.at[i] = cloth_.at[i] + out * by;
-                contact_.takeAlong(i, out * by);
-                cloth_.pushedOut[i] = cloth_.pushedOut[i] + out * by;
-                cloth_.pressed[i] += by;
             }
         }
     }
@@ -1968,6 +1972,9 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
+    // Not while a garment is put together and finds its place on the body: held off the skin between its particles
+    // then, a seam ends caught in an armpit.
+    const bool looksForSkin = now.field && !sewing() && (threads_.empty() || time_ - sewingFrom_ >= slidesFor);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             const bool old = contact_.isOld(cloth_, now.touching);
@@ -1987,7 +1994,13 @@ void Solver::step(const Body& body) {
             lap(StepPart::Room);
         }
         // Before the pass that pushes the cloth off the body; between two such, a plane is good enough.
-        const bool looksForSkin = now.field && sub % roomEvery == 0;
+        if (looksForSkin && sub % roomEvery == 0)
+            for (const std::vector<uint32_t>* some : {&strips_, &borders_})
+                onEach(*some, [&](std::size_t piece, PartTimes& times) {
+                    Laps laps{.times = times};
+                    findSkin(piece, *now.field);
+                    laps.lap(StepPart::Body);
+                });
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             moveFreely(piece, now);
@@ -2015,6 +2028,16 @@ void Solver::step(const Body& body) {
                 lap(StepPart::StayInRoom);
                 contact_.pushApart(cloth_);
                 lap(StepPart::PushApart);
+            }
+            // After cloth is kept from cloth, so that it cannot put cloth back under the skin.
+            if (looksForSkin)
+                for (const std::vector<uint32_t>* some : {&strips_, &borders_})
+                    onEach(*some, [&](std::size_t piece, PartTimes& times) {
+                        Laps laps{.times = times};
+                        keepOffSkin(piece);
+                        laps.lap(StepPart::Body);
+                    });
+            if (behaviour_.collidesWithItself) {
                 // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
                 // still on its way round other cloth.
                 if (!sewing()) pullStitches(false, now);
@@ -2024,7 +2047,6 @@ void Solver::step(const Body& body) {
             onEach(strips_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
                 if (looksForSkin) findSkin(piece, *now.field);
-                if (now.field) keepOffSkin(piece);
                 restOnBody(pieces_[piece].particles, now.field, now.nearing, now.standing);
                 laps.lap(StepPart::Body);
                 keepShape(piece);
@@ -2033,22 +2055,14 @@ void Solver::step(const Body& body) {
             onEach(borders_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
                 if (looksForSkin) findSkin(piece, *now.field);
-                if (now.field) keepOffSkin(piece);
                 laps.lap(StepPart::Body);
                 keepShape(piece);
                 laps.lap(StepPart::Edges);
             });
         }
-        if (now.field)
-            onEach(borders_, [&](std::size_t piece, PartTimes& times) {
-                Laps laps{.times = times};
-                keepOffSkin(piece);
-                laps.lap(StepPart::Body);
-            });
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             const std::span<const uint32_t> of = pieces_[piece].particles;
-            if (now.field) keepOffSkin(piece);
             restOnBody(of, now.field, now.nearing, now.standing);
             // What the body and the floor pushed out is held back once, after everything else:
             // between the corrections it would undo what the stitches and lengths asked for, they would redo it,

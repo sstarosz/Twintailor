@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <utility>
 
 #include "Faces.h"
 #include "Spread.h"
@@ -102,8 +101,6 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
     for (float& d : distance_)
         if (std::isnan(d)) d = static_cast<float>(-band_);
 
-    hugSkin(surface);
-
     // How much the distance changes from one grid point to the next, at most.
     double most = 0.0;
     for (int z = 0; z < nz_; ++z)
@@ -115,30 +112,38 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
                 if (z + 1 < nz_) most = std::max(most, std::abs(at(x, y, z + 1) - here));
             }
     steepest_ = most / cell_;
+    findRounds(surface);
     if (progress) progress->done = 1.0F;
 }
 
 // Between its points the grid's distances run straight, so that over a narrow round of the skin they say that cloth just
-// under it is outside. The grid is brought out there until none of the skin's corners is outside by it.
-void DistanceField::hugSkin(const BodySurface& surface) {
+// under it is outside. Taken off the grid's distances there, rounds_ puts none of the skin's corners outside.
+void DistanceField::findRounds(const BodySurface& surface) {
     // More than half a cell off is not a round but skin inside the body, or beside other skin.
     const double most = cell_ / 2.0;
-    std::vector<std::pair<std::size_t, float>> outBy;
-    for (const Vec3& point : surface.points) {
+    std::vector<Round> outBy;
+    const auto look = [&](Vec3 point) {
         const double off = contact(point).distance;
-        if (off <= 1e-4 || off > most) continue;
+        if (off <= 1e-4 || off > most) return;
         const Vec3 local = (point - origin_) * (1.0 / cell_);
         const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
         const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
         std::array<double, 8> share{};
         double squares = 0.0;
         for (int k = 0; k < 8; ++k) share[k] = ((k & 1) ? fx : 1.0 - fx) * ((k & 2) ? fy : 1.0 - fy) * ((k & 4) ? fz : 1.0 - fz), squares += share[k] * share[k];
-        for (int k = 0; k < 8; ++k) outBy.emplace_back(indexOf(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2)), static_cast<float>(off * share[k] / squares));
-    }
+        for (int k = 0; k < 8; ++k) outBy.push_back({indexOf(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2)), static_cast<float>(off * share[k] / squares)});
+    };
+    for (const Vec3& point : surface.points) look(point);
+    // Between its corners the skin is flat; an edge may still run over a round.
+    for (const std::array<uint32_t, 3>& t : surface.triangles)
+        for (std::size_t k = 0; k < 3; ++k) {
+            const Vec3 a = surface.points[t[k]], b = surface.points[t[(k + 1) % 3]];
+            if (t[k] < t[(k + 1) % 3] && length(b - a) > cell_ / 2.0) look((a + b) * 0.5);
+        }
     // By the most that one of the skin's corners asks for, not by all of them.
-    std::ranges::sort(outBy, [](const auto& a, const auto& b) { return a.first != b.first ? a.first < b.first : a.second > b.second; });
+    std::ranges::sort(outBy, [](const auto& a, const auto& b) { return a.point != b.point ? a.point < b.point : a.by > b.by; });
     for (std::size_t n = 0; n < outBy.size(); ++n)
-        if (n == 0 || outBy[n].first != outBy[n - 1].first) distance_[outBy[n].first] -= outBy[n].second;
+        if (n == 0 || outBy[n].point != outBy[n - 1].point) rounds_.push_back(outBy[n]);
 }
 
 // Every grid point within the band of a triangle gets its distance to the
@@ -231,6 +236,17 @@ bool DistanceField::measure(const BodySurface& surface, Progress* progress) {
 }
 
 Contact DistanceField::contact(Vec3 point) const {
+    return contactBy(point, [this](std::size_t i) { return static_cast<double>(distance_[i]); });
+}
+
+Contact DistanceField::contactOnRounds(Vec3 point) const {
+    return contactBy(point, [this](std::size_t i) {
+        const auto round = std::ranges::lower_bound(rounds_, i, {}, &Round::point);
+        return static_cast<double>(distance_[i]) - (round != rounds_.end() && round->point == i ? round->by : 0.0F);
+    });
+}
+
+template <class DistanceOf> Contact DistanceField::contactBy(Vec3 point, const DistanceOf& distanceOf) const {
     Contact contact;
     if (distance_.empty()) return contact;
     const Vec3 local = (point - origin_) * (1.0 / cell_);
@@ -240,8 +256,10 @@ Contact DistanceField::contact(Vec3 point) const {
     if (!within) return contact;
     const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
     const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
-    const double c000 = at(x, y, z), c100 = at(x + 1, y, z), c010 = at(x, y + 1, z), c110 = at(x + 1, y + 1, z);
-    const double c001 = at(x, y, z + 1), c101 = at(x + 1, y, z + 1), c011 = at(x, y + 1, z + 1), c111 = at(x + 1, y + 1, z + 1);
+    const std::size_t corner = indexOf(x, y, z);
+    const double c000 = distanceOf(corner), c100 = distanceOf(corner + 1), c010 = distanceOf(corner + nx_), c110 = distanceOf(corner + nx_ + 1);
+    const std::size_t behind = corner + static_cast<std::size_t>(nx_) * ny_;
+    const double c001 = distanceOf(behind), c101 = distanceOf(behind + 1), c011 = distanceOf(behind + nx_), c111 = distanceOf(behind + nx_ + 1);
     const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
     contact.distance = mix(mix(mix(c000, c100, fx), mix(c010, c110, fx), fy), mix(mix(c001, c101, fx), mix(c011, c111, fx), fy), fz);
     // The way out is the way the distance grows.

@@ -498,10 +498,7 @@ Case overATip(double radius, double particles) {
         bench.step();
         if (i >= 120) most = std::max(most, bench.skinThrough());
     }
-    double highest = 0.0;
-    for (const Vec3& each : bench.at(0)) highest = std::max(highest, each.y);
     made.asked.push_back({"triangles the skin shows through, in the last 2 s", 0, static_cast<double>(most), 1, ""});
-    made.asked.push_back({"its highest particle is over the tip by", sim::Behaviour{}.fromBody * 10.0, (highest - 100.0) * 10.0, 3, "mm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
 }

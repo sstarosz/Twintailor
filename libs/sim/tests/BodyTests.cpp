@@ -35,6 +35,21 @@ TEST_CASE("a body made while someone watches ends at 1; called off, it is nothin
     EXPECT(distanceTo(nothing, {0, 80, 0}) > 1e20, "called off: far from everything");
 }
 
+TEST_CASE("under a round narrower than the grid is fine, contactOnRounds does not say that a point is outside")
+{
+    const Vec3 tip{0.37, 30.0, 0.21};
+    const BodySurface post = tests::limb(tip - Vec3{0, 20, 0}, tip, 4.0, 0.6, 24);
+    const DistanceField field(post);
+    double grid = -1e9, rounds = -1e9;
+    for (const Vec3& corner : post.points) {
+        grid = std::max(grid, field.contact(corner).distance);
+        rounds = std::max(rounds, field.contactOnRounds(corner).distance);
+    }
+    EXPECT(grid > 0.1, "the grid alone says that the tip's skin is outside");
+    EXPECT(rounds < 0.02, "the rounds put it back");
+    EXPECT(std::abs(field.contactOnRounds({10, 20, 0}).distance - field.contact({10, 20, 0}).distance) < 1e-9, "a wide side is as it was");
+}
+
 TEST_CASE("a field's distances near a surface are the true ones")
 {
     // A tetrahedron with faces of very different sizes, and a small one beside it.

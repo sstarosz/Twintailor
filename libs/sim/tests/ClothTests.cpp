@@ -575,6 +575,25 @@ TEST_CASE("cloth rests on a body")
     EXPECT((lowest < 55.0 && lowest > 30.0), "its sides hang down around it");
 }
 
+TEST_CASE("a narrow round of the body does not show through cloth between its particles")
+{
+    for (const double radius : {1.0, 1.5}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 101, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        // A post with a round tip, between the particles as they are laid.
+        const Vec3 tip{0.37, 100.0 - radius, 0.21};
+        const BodySurface post = tests::limb(tip - Vec3{0, 40, 0}, tip, 6.0, radius, 24);
+        const Body body = bodyFrom(post);
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, body, 4.0);
+        EXPECT(skinThrough(mesh, cloth.positions(), post) == 0, "the tip stays under the cloth");
+        EXPECT((cloth.sound() && cloth.fastest() < 5.0), "which comes to rest on it");
+    }
+}
+
 namespace {
 
 // A panel 20 cm wide and 30 cm high, standing upright with its middle at `height` above the floor.
