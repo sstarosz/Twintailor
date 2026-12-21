@@ -68,8 +68,7 @@ struct Particles {
     std::vector<double> friction;    // its fabric's
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
-    std::vector<uint8_t> draped;     // one: it keeps its weight and friction while seams are drawn closed
-    std::vector<uint8_t> slides;     // one: its seams have just closed, and the body's friction does not hold it yet
+    std::vector<uint8_t> draped;     // one: it keeps its weight while seams are drawn closed
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -280,7 +279,6 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
-        bool gently = false;  // whether it closes evenly instead of being pulled hard (gentlyFor)
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
@@ -320,7 +318,7 @@ private:
         double standing = 0.0;                 // how high a particle is that rests on the floor
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
-        std::array<double, 2> weight{}, holds{};  // gravity, and how much of the body's friction: not draped, and draped
+        std::array<double, 2> weight{};        // gravity: of cloth not draped, and of draped cloth
     };
     Now startStep(const Body& body);
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
@@ -328,7 +326,7 @@ private:
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
     void pullStitches(bool drawIn, const Now& now);  // `drawIn`: each thread gets shorter first
-    void holdBack(std::span<const uint32_t> of, double times, const Now& now);
+    void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
 
     // How far the cloth keeps from the floor and from the body:
@@ -389,7 +387,6 @@ private:
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
     void markDraped();           // what takes part is draped
-    void letSlide();             // a garment all of whose seams pulled hard slides on the body for a moment
     void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
@@ -495,8 +492,8 @@ private:
     // The seams.
     bool seamsClosed_ = false;
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
-    double sewingFrom_ = 0.0;  // when sewing began, or began again
-    std::optional<double> gentlyUntil_;  // when the seams that close evenly are drawn in; none until the first pull
+    double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
+    std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
     std::vector<OpenSeam> open_;
 };
 

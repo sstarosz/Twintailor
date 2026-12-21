@@ -1199,8 +1199,8 @@ TEST_CASE("cloth that goes through cloth is moved back out of it")
     for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
         for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
     const std::size_t through = crossings(mesh, cloth.positions());
-    run(cloth, Body{}, 4.0);
-    std::printf("      arranged through a sheet: %zu crossings; after four seconds %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
+    run(cloth, Body{}, 5.0);  // it comes out below the other at 3 seconds, and falls to the floor
+    std::printf("      arranged through a sheet: %zu crossings; after five seconds %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
     EXPECT((through > 0), "the smaller sheet goes through the other");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "and it comes back out");
     EXPECT((cloth.fastest() < 5.0), "and settles");
@@ -1242,7 +1242,7 @@ TEST_CASE("seams pull panels together")
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
 }
 
-TEST_CASE("the seams of a small panel close evenly, while those of large ones are pulled hard")
+TEST_CASE("seams are drawn in from rest, faster and faster, and all are shut at the same moment: a small panel far away as a large one near")
 {
     // A front and a back facing each other 20 cm apart, sewn down one side, and a small band in front of the front, sewn to its top.
     Document doc;
@@ -1265,13 +1265,17 @@ TEST_CASE("the seams of a small panel close evenly, while those of large ones ar
             if ((s.panelA == 2 || s.panelB == 2) == ofBand) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
         return gap;
     };
-    const double start = widestGap(true);
-    run(cloth, Body{}, 0.4);
-    std::printf("      after 0.4 s: front to back %.2f cm, the band %.1f of %.1f cm\n", widestGap(false), widestGap(true), start);
-    EXPECT((widestGap(false) < 1.0), "the front and the back have met");
-    EXPECT((widestGap(true) > 0.4 * start && widestGap(true) < 0.6 * start), "the band is half way in half of its time");
-    run(cloth, Body{}, 0.6);
-    EXPECT((widestGap(true) < 0.2), "and then sewn on");
+    const double near = widestGap(false), far = widestGap(true);
+    REQUIRE(far > 1.5 * near);
+    run(cloth, Body{}, 8.0 / 60.0);
+    const double nearLeft = widestGap(false) / near, farLeft = widestGap(true) / far;
+    std::printf("      %.1f and %.1f cm open; after 8 steps %.0f %% and %.0f %% of it left\n", near, far, 100 * nearLeft, 100 * farLeft);
+    EXPECT((std::abs(nearLeft - farLeft) < 0.05), "both have come as large a part of their way");
+    run(cloth, Body{}, 4.0 / 60.0);
+    const double then = widestGap(true) / far;
+    EXPECT((1.0 - farLeft < 2.0 * (farLeft - then) && farLeft > 0.6), "in the first eight steps less than twice as far as in the next four: it gathers speed");
+    run(cloth, Body{}, 0.2);
+    EXPECT((!cloth.sewing() && widestGap(false) < 0.2 && widestGap(true) < 0.2), "0.4 seconds after the start both are shut");
 }
 
 TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb")

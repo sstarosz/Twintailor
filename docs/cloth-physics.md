@@ -29,10 +29,16 @@ After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stre
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
-Open `index.html` in the folder: each set-up plays in 3D with the right answer drawn dashed and a ring where a hand
-holds the cloth. Beside an earlier run the page first lists each answer that became worse or better. `results.csv` has
-every number. Points are 100 / (1 + how far off / what earns half); a case has the points of its worst answer, so that
-a bad one is not hidden by good ones.
+Open `index.html` in the folder. The list at the left holds the set-ups, those that became worse, better or slower than
+the earlier run first; the arrow keys step through them and each plays beside it, with the right answer drawn dashed
+and a ring where a hand holds the cloth. Time runs slower while the cloth moves fast. `results.csv` has every number.
+
+A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
+cloth, and bars under the time show how many there are at each moment.
+
+Points are 100 / (1 + how far off / what earns half). A set-up has the points of its worst answer, so that a bad one is
+not hidden by good ones. Only how it ends counts: crossings while the pieces are being sewn are listed and do not lower
+the points, as they may live for one step of 1/60 s and leave no trace.
 
 ## What it does not say
 

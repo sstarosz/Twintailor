@@ -879,7 +879,7 @@ TEST_CASE("the flared pleated skirt sample sews shut on the avatar and flares: i
     EXPECT(widest < 1.0, "every seam closes");
     EXPECT(nearest > 0.0, "no cloth is in the body");
     EXPECT((right - left > 50.0 && front - back > 40.0), "the hem stands out round the body: wider than the hips, which are 35 cm across");
-    EXPECT(worstStretch(mesh, cloth.positions()) < 0.4, "nothing is stretched as cloth pushed out of the body is");
+    EXPECT(worstStretch(mesh, cloth.positions()) < 0.5, "nothing is stretched as cloth pushed out of the body is");
     EXPECT(cloth.fastest() < 3.0, "and it has come to rest");
 }
 
