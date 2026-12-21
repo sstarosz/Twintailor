@@ -532,9 +532,9 @@ label on GitHub.
     about a second (measured before the particles were spread evenly).
   - Cloth that goes through cloth is moved back out, but not where a seam
     holds it there, pulled tight: within two triangles of a seam it stays.
-    After six seconds at particles 2 cm apart the T-shirt sample keeps 12
-    crossings, the T-shirt body 1, the fitted shirt 19, the T-shirt and trousers
-    and the trousers none.
+    After four seconds at particles 2 cm apart the T-shirt sample keeps 71
+    crossings, most of them because its sleeves start through its body, the T-shirt body 7, the T-shirt and
+    trousers 7, the fitted shirt and trousers 2, the fitted shirt and the trousers none.
   - The pleated skirt sample ends with no crossings, but a few small
     places still show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
@@ -544,12 +544,14 @@ label on GitHub.
   - The number of crossings changes much with small changes: the order in which
     pairs are pushed apart, how often near cloth is looked for. The same
     pleated skirt ended with 5 to 160 crossings in such trials.
-  - While seams are drawn shut cloth is pushed off cloth but not held back
-    from it, so cloth can still go through cloth then. A particle and what it
+  - While seams are drawn shut cloth is held back from cloth
+    ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
+    through other cloth, and not close to a seam, so it can still go through then. A particle and what it
     is sewn to pass each other by, and so do a particle's neighbours in its
     panel: a fold sharper than the mesh can go through itself there.
-  - Cloth that nearly touches other cloth moves towards it slowly, so layers
-    that are pulled over each other quickly lag behind.
+  - Cloth that nearly touches other cloth moves towards it slowly.
+  - A small panel such as a collar is sewn on a little later than the rest, and hangs beside its place until then:
+    0.8 seconds of cloth time, which is a few seconds on the clock where a step is slow.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
@@ -566,7 +568,7 @@ label on GitHub.
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm. The T-shirt and trousers
   sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
   panel, such as a collar, sets them for the whole cloth only while seams close and while cloth goes
-  through cloth: a garment that stays tangled stays as slow
+  through cloth and still comes out of it
   ([0115](decisions/0115-a-fine-panel-takes-more-sub-steps-only-while-it-is-sewn.md)).
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body, Play pressed again).
