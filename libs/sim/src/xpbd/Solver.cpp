@@ -172,13 +172,13 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
-    // How far short of its whole turn a fold leans: folded, the two layers lie a layer apart and the
-    // fold between them, so each of its two triangles leans as far as its own far corner stands from the
-    // line. In a mesh whose far corners stand differently on the two sides, each leans by its own.
-    const auto turnOf = [](double degrees, std::array<double, 2> stands, double gap) {
-        const double whole = std::abs(radians(degrees));
-        const double leans = std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[1], 1e-9));
-        return std::copysign(std::max(whole - leans, 0.0), degrees);
+    // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
+    // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
+    // corner stands from the line. A fold open wider than that leans nothing.
+    const auto turnOf = [](double degrees, std::array<double, 2> stands, double thickness) {
+        const double gap = thickness > 0.0 ? layersApart(thickness) : 0.0;
+        const double leans = std::atan2(gap / 2.0, std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0, std::max(stands[1], 1e-9));
+        return std::copysign(std::min(std::abs(radians(degrees)), std::numbers::pi - leans), degrees);
     };
     // How many particles a strip has, about: a small part of the whole cloth, as borders cost time too, and no fewer than
     // pay for handing them to a core. Not by how many cores there are: the cloth falls the same on every computer.
@@ -259,7 +259,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                         const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
+                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.thickness), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -485,7 +485,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 const std::array<double, 2> stands{standsFrom(side), standsFrom(other->second)};
                 // Its two far corners stitched to each other lie on each other: there the fold leans nothing.
                 const bool stitchedShut = std::ranges::binary_search(lieOnEachOther, std::pair{std::min(side[2], other->second[2]), std::max(side[2], other->second[2])});
-                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[cloth_.panelOf[side[0]]].layerGap), hold, 0.0, sewnFrom, sewnEnd.to});
+                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[cloth_.panelOf[side[0]]].thickness), hold, 0.0, sewnFrom, sewnEnd.to});
             }
     }
 

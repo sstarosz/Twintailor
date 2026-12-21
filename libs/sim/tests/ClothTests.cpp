@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <numbers>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -304,6 +305,35 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
         EXPECT((cloth.sound() && !cloth.sewing()), "the seam is shut and every position is still a number");
         EXPECT((angle > 0.0 ? front - depth > 5.0 : front - depth < -5.0), "the free panel turns towards the front for a positive angle, and towards the back for a negative one");
     }
+}
+
+TEST_CASE("a seam's fold turns the cloth as far as it is asked: a stiff panel sewn to one held still stands at 45, 90, 135 and 170 degrees to it, at any particle distance")
+{
+    for (const double particles : {2_cm, 1_cm})
+        for (const double angle : {45.0, 90.0, 135.0, 170.0}) {
+            Document doc;
+            const PanelId lower = doc.add(Panel{.name = "held"});
+            const OpRef<Rect> held = doc.add(lower, Rect{.width = 16_cm, .height = 5_cm});
+            const PanelId upper = doc.add(Panel{.name = "free"});
+            const OpRef<Rect> free = doc.add(upper, Rect{.width = 16_cm, .height = 5_cm});
+            Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
+            seam.fold = angle;
+            doc.add(seam);
+            doc.arrange(lower, Arrangement{.placed = true, .at = {0, 97.5, 0}});  // standing, their fronts towards +z
+            doc.arrange(upper, Arrangement{.placed = true, .at = {0, 102.6, 0}});
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+            Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free panel stays flat
+            for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+            run(cloth, Body{}, 4.0);
+            Vec3 facing{};
+            for (const std::array<uint32_t, 3>& t : mesh.panels[1].triangles)
+                facing = facing + cross(cloth.positions()[1][t[1]] - cloth.positions()[1][t[0]], cloth.positions()[1][t[2]] - cloth.positions()[1][t[0]]);
+            double turned = -std::atan2(facing.y, facing.z) * 180.0 / std::numbers::pi;
+            if (turned < -90.0) turned += 360.0;
+            std::printf("      seam asked to fold %.0f degrees, particles %.0f cm apart: the free panel stands at %.1f\n", angle, particles, turned);
+            EXPECT((cloth.sound() && !cloth.sewing()), "the seam is shut and every position is still a number");
+            EXPECT((std::abs(turned - angle) < 5.0), "the free panel stands at the angle the seam asks, within 5 degrees: 15 to 39 short before, at every angle");
+        }
 }
 
 TEST_CASE("a seam's fold turns the cloth round nothing: two panels sewn with a fold, falling freely, do not start turning as a whole")
