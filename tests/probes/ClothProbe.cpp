@@ -334,6 +334,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
 struct Look {
     std::size_t crossings = 0;
     std::size_t inBody = 0;     // particles inside the body
+    std::size_t skin = 0;       // triangles of cloth the skin shows through
     double deepest = 1e9;       // the nearest a particle is to the body's surface, cm; negative inside
     double widestStitch = 0.0;  // cm
     double lowest = 1e9, highest = -1e9;
@@ -380,7 +381,7 @@ std::string inWords(const std::array<std::optional<double>, 3>& folded) {
     return words;
 }
 
-Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body& body, bool countCrossings) {
+Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body& body, const BodySurface* skin, bool countCrossings) {
     Look look;
     const sim::Placement& at = cloth.positions();
     for (const sim::Stitch& stitch : mesh.stitches)
@@ -398,6 +399,7 @@ Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body
     if (countCrossings) {
         const Clock::time_point start = Clock::now();
         look.crossings = sim::testing::crossings(mesh, at);
+        if (skin) look.skin = sim::testing::skinThrough(mesh, at, *skin);
         look.lookedFor = millisecondsSince(start);
     }
     return look;
@@ -541,8 +543,9 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     int stepsTaken = 0;
     bool stopped = false;
     std::array<double, sim::stepParts> parts{};  // ms, each part over all the steps
+    const BodySurface* const skin = garment.bodyShown && garment.document.avatar() ? &garment.document.avatar()->surface : nullptr;
     const auto report = [&](double average, double worst) {
-        const Look look = lookAt(cloth, mesh, *garment.body, request.crossings);
+        const Look look = lookAt(cloth, mesh, *garment.body, skin, request.crossings);
         const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-");
         // Far from the body its distance is a large number that says only "not near".
         std::array<char, 32> deepest{"-"};
@@ -622,19 +625,19 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
 void printEndings(const std::vector<Ending>& endings, bool crossings) {
     std::size_t widest = 4;
     for (const Ending& ending : endings) widest = std::max(widest, ending.label.size());
-    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  at start  in body  widest stitch  stretch  folded %%  state\n", static_cast<int>(widest), "case");
+    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  at start  in body  skin through  widest stitch  stretch  folded %%  state\n", static_cast<int>(widest), "case");
     for (const Ending& ending : endings) {
         const std::string crossed = crossings ? std::to_string(ending.look.crossings) : std::string("-");
         const std::string atStart = crossings ? std::to_string(ending.arrangedCrossings) : std::string("-");
-        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %8s  %7zu  %13.2f  %6.1f%%  %8s  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
-                    ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, inWords(ending.look.folded).c_str(), ending.state.c_str(),
+        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %8s  %7zu  %12zu  %13.2f  %6.1f%%  %8s  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
+                    ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.skin, ending.look.widestStitch, 100.0 * ending.look.stretch, inWords(ending.look.folded).c_str(), ending.state.c_str(),
                     ending.stopped ? ", stopped: over the budget" : "");
     }
 }
 
 // The run as its sheet has it: the numbers of the table at the end, as text.
 probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings) {
-    probes::Sheet sheet{.name = request.name, .columns = {"ms/step", "fastest cm/s", "crossings", "at start", "in body", "widest stitch cm", "stretch", "folded %", "state"}, .cases = {}};
+    probes::Sheet sheet{.name = request.name, .columns = {"ms/step", "fastest cm/s", "crossings", "at start", "in body", "skin through", "widest stitch cm", "stretch", "folded %", "state"}, .cases = {}};
     const auto number = [](const char* how, double value) {
         std::array<char, 32> text{};
         std::snprintf(text.data(), text.size(), how, value);
@@ -645,7 +648,7 @@ probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings
                                .picture = ending.picture,
                                .views = ending.views,
                                .numbers = {number("%.1f", ending.average), number("%.2f", ending.fastest), request.crossings ? std::to_string(ending.look.crossings) : "-",
-                                           request.crossings ? std::to_string(ending.arrangedCrossings) : "-", std::to_string(ending.look.inBody), number("%.2f", ending.look.widestStitch),
+                                           request.crossings ? std::to_string(ending.arrangedCrossings) : "-", std::to_string(ending.look.inBody), std::to_string(ending.look.skin), number("%.2f", ending.look.widestStitch),
                                            number("%.1f%%", 100.0 * ending.look.stretch), inWords(ending.look.folded), ending.state + (ending.stopped ? ", stopped: over the budget" : "")}});
     return sheet;
 }

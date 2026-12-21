@@ -36,6 +36,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -349,6 +350,9 @@ private:
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing);
 
+    void findSkin(std::size_t piece, const DistanceField& field);  // the planes under those of its triangles that moved
+    void keepOffSkin(std::size_t piece);  // no part of a triangle is under one of its planes
+
     void readyContact();  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void show();  // positions_ from at_
 
@@ -415,6 +419,22 @@ private:
     std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
 
+    // A plane between the skin and a place on a triangle that is near it: the place stays `least` along `out`.
+    struct Plane {
+        std::array<float, 3> share{};
+        std::array<float, 3> out{};
+        float least = 0.0F;
+    };
+    struct OverSkin {
+        std::array<uint32_t, 3> who{};
+        std::array<Vec3, 3> foundAt{};  // where its corners were when its planes were found,
+        double goodFor = -1.0;          // and how far they may go from there before that is done again
+        uint32_t places = 1;            // each of its sides is cut into so many parts, to look at the places between
+        std::vector<Plane> planes;
+    };
+    std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
+    std::vector<std::vector<uint32_t>> nearSkin_;        // of each piece: those that have planes
+    std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
     std::vector<double> clearance_;  // of each particle: how far the body was when this step began, if within reach
     // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
     // is than that, and which way its warp runs in the flat pattern.

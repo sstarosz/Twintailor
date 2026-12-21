@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 #include "Faces.h"
 #include "Spread.h"
@@ -101,6 +102,8 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
     for (float& d : distance_)
         if (std::isnan(d)) d = static_cast<float>(-band_);
 
+    hugSkin(surface);
+
     // How much the distance changes from one grid point to the next, at most.
     double most = 0.0;
     for (int z = 0; z < nz_; ++z)
@@ -113,6 +116,29 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
             }
     steepest_ = most / cell_;
     if (progress) progress->done = 1.0F;
+}
+
+// Between its points the grid's distances run straight, so that over a narrow round of the skin they say that cloth just
+// under it is outside. The grid is brought out there until none of the skin's corners is outside by it.
+void DistanceField::hugSkin(const BodySurface& surface) {
+    // More than half a cell off is not a round but skin inside the body, or beside other skin.
+    const double most = cell_ / 2.0;
+    std::vector<std::pair<std::size_t, float>> outBy;
+    for (const Vec3& point : surface.points) {
+        const double off = contact(point).distance;
+        if (off <= 1e-4 || off > most) continue;
+        const Vec3 local = (point - origin_) * (1.0 / cell_);
+        const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
+        const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
+        std::array<double, 8> share{};
+        double squares = 0.0;
+        for (int k = 0; k < 8; ++k) share[k] = ((k & 1) ? fx : 1.0 - fx) * ((k & 2) ? fy : 1.0 - fy) * ((k & 4) ? fz : 1.0 - fz), squares += share[k] * share[k];
+        for (int k = 0; k < 8; ++k) outBy.emplace_back(indexOf(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2)), static_cast<float>(off * share[k] / squares));
+    }
+    // By the most that one of the skin's corners asks for, not by all of them.
+    std::ranges::sort(outBy, [](const auto& a, const auto& b) { return a.first != b.first ? a.first < b.first : a.second > b.second; });
+    for (std::size_t n = 0; n < outBy.size(); ++n)
+        if (n == 0 || outBy[n].first != outBy[n - 1].first) distance_[outBy[n].first] -= outBy[n].second;
 }
 
 // Every grid point within the band of a triangle gets its distance to the

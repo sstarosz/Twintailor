@@ -75,6 +75,7 @@ public:
 private:
     // The distances near the surface; false if it was called off.
     bool measure(const BodySurface& surface, Progress* progress);
+    void hugSkin(const BodySurface& surface);
     std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * ny_ + y) * nx_ + x; }
     float at(int x, int y, int z) const { return distance_[indexOf(x, y, z)]; }
 
