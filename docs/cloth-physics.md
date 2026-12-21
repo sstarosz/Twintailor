@@ -7,18 +7,22 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Test | Right answer |
 | --- | --- |
 | Two strips sewn with a fold of 45 to 180 degrees | the angle that was asked for |
-| Sheets lying on each other, a curtain pushed into another, a sheet drawn over itself, slow and fast | as far apart as the fabric is thick, and never through each other |
-| A sheet on a slope, of a body and of cloth | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
+| Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, slow and fast | as far apart as the fabric is thick, and never through each other |
+| A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
+| A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
+| A strip that sticks out over an edge | it droops as a beam of its stiffness does |
+| A sheet on a ball and on an arm, which then rises gently | never under the skin, 3 mm off it, and it stays where it lay |
 | Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
+| Four pieces with one middle, and a band across a seam that may fold, with particles and fabrics of one kind or two | no hole and no crossing where the corners meet |
 | A stretched band round a post, straight and narrowing | it holds or slips as its friction says |
 
-Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 4 minutes.
+Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 6 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `several` or `band` runs one test):
+After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting` or `band` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
@@ -32,4 +36,5 @@ a bad one is not hidden by good ones.
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
 - Moving sheets are compared with the solver's own air drag, not with real air.
 - Garments, repeated timings and a history of ratings are not in it.
-- It does not test how cloth stretches and bends: the unit tests of `sim` do.
+- The program has no body that moves yet: the rising arm asks what a moving avatar will need.
+- The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.

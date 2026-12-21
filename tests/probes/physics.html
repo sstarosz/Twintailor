@@ -25,9 +25,13 @@ const runs=[/*RUNS*/];
 const about={
 fold:["A seam with a fold","Two strips are sewn edge to edge and the seam is told to fold. The lower strip is held still.","The upper strip should stand at the angle that was asked for, drawn dashed."],
 layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, and a hand draws a sheet over itself.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
-slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.35.","It should stay on slopes under 19.3 degrees and slide on steeper ones. The dashed square is where it should be after 1 s."],
+slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.15, 0.35 or 0.6.","It should stay on slopes under 8.5, 19.3 and 31 degrees, and slide on steeper ones. The dashed square is where it should be after 1 s."],
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the loose sheet should fall as any sheet does."],
+stretch:["Stretch","A heavy strip hangs from its upper edge. Its fabric gives 25 or 100 % for a pull of 100 gf on each cm, along the threads it hangs by.","Its own weight should make it longer by as much as that says, drawn dashed, the same along warp and weft."],
+stiffness:["Stiffness","A strip is held flat up to an edge and sticks out over it.","It should droop as a beam does under its own weight, by what its stiffness says, along the dashed line."],
+body:["Cloth on a body","A sheet falls on a ball or on an arm. Then the arm may rise 15 cm, starting and stopping gently enough for the cloth to stay on it.","No particle should ever be under the skin, and the cloth should lie 3 mm off it, stay where it lay and come to rest. The program has no body that moves yet: the rising arm asks what a moving avatar will need."],
 several:["A piece with several seams","A square is sewn on four sides, three pieces hang in a row, four walls are sewn into a box, and a tube is sewn to itself and to a ring, as a sleeve is.","All seams should be shut together in the time one needs alone, and the cloth should lie in the dashed shape and rest."],
+meeting:["Where seams meet","Four pieces are sewn into one, so that four corners meet in the middle. Or a band is sewn across two pieces that are sewn to each other, as a waistband across a seam. They hang from their upper edge. The seam under the band may fold, as a pleat does under a waistband.","No hole should stay where the corners meet and no cloth should go through cloth there, with particles of one size or two, with one fabric or two, flat or folded."],
 band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."]};
 const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,points=c=>Math.min(...c.asked.map(a=>a.points));
 const show=(v,u)=>(Math.abs(v)>=100?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm";
@@ -61,7 +65,8 @@ class View{constructor(canvas,scene){this.canvas=canvas;this.scene=scene;this.g=
   const add=(pts,tris,colour,edge)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
     const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i]).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
-  add(c.body,c.bodyTriangles,()=>[105,113,126],0);
+  const up=c.raised[Math.min(scene.frame,c.raised.length-1)],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
+  add(body,c.bodyTriangles,()=>[105,113,126],0);
   add(f,c.triangles,v=>colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0],1);
   g.drawImage(solid(new Float32Array(data),w,h,size*k*4),0,0);
   const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};
