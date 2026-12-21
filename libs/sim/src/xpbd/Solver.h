@@ -100,7 +100,7 @@ public:
     void findCrossings(const Particles& cloth, bool sewing);  // where cloth that moved goes through cloth,
     void moveOut(Particles& cloth, bool sewing);              // and that moved back out of it
     void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
-    void keepInRoom(Particles& cloth) const;
+    void keepInRoom(Particles& cloth);
     void pushApart(Particles& cloth) const;
 
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
@@ -157,6 +157,22 @@ private:
     };
     std::vector<Touching> touching_;
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
+    // A wall between the two of a pair that may touch, where room was found: `way` points from the second to the
+    // first, `apart` of them. Each moves towards the other only as far as its share of `apart`, shared as far as
+    // each would move, and `beyond` more for a particle further from the wall than the nearest point.
+    struct Wall {
+        std::array<uint32_t, 4> who{};
+        Vec3 way;
+        double apart = 0.0;
+        std::array<double, 4> beyond{};
+        bool sides = false;
+    };
+    std::vector<Wall> walls_;
+    std::vector<double> firstShare_;     // of each wall, how much of it the first may go just now
+    std::vector<uint32_t> wallsFrom_;    // of each particle, where its walls begin in wallsOf_
+    std::vector<uint32_t> wallsOf_;      // 4 times the wall, and which of its four the particle is
+    std::vector<uint32_t> wallsPlaced_;
+    std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<Vec3> roomFrom_;
 };
 
@@ -451,6 +467,7 @@ private:
     // The seams.
     bool seamsClosed_ = false;
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
+    double sewingFrom_ = 0.0;  // when sewing began, or began again
     std::vector<OpenSeam> open_;
 };
 
