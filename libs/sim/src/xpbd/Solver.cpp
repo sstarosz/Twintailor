@@ -633,7 +633,6 @@ constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a bod
 constexpr double gravity = 981.0;     // cm per second squared
 constexpr double seamPull = 1000.0;    // cm per second squared: how fast a garment's seam that is furthest open gathers speed
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
-constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
@@ -1124,21 +1123,33 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy);
 }
 
-bool SelfContact::isOld(const Particles& cloth, double touching) {
+bool SelfContact::isOld(const Particles& cloth, double touching, double needed) {
     const std::size_t count = cloth.at.size();
     moved_.assign(count, 0.0);
-    mostMoved_ = 0.0;
+    mostMoved_ = mostMovedInItsBunch_ = 0.0;
     if (searchedAt_.size() != count) return true;
-    // What all of the particles moved together is not counted: that brings none nearer to another.
-    Vec3 together{};
-    for (std::size_t i = 0; i < count; ++i) together = together + (cloth.at[i] - searchedAt_[i]);
-    together = together * (1.0 / static_cast<double>(std::max<std::size_t>(count, 1)));
+    // What all of the particles moved together is not counted: that brings none nearer to another. Nor is, between two
+    // of one bunch, what the bunch moved: a sheet that falls beside one that hangs comes no nearer to itself.
+    std::ranges::fill(bunches_, Bunch{});
+    Bunch all;
     for (std::size_t i = 0; i < count; ++i) {
-        moved_[i] = length(cloth.at[i] - searchedAt_[i] - together);
-        mostMoved_ = std::max(mostMoved_, moved_[i]);
+        Bunch& bunch = bunches_[bunchOf_[cloth.panelOf[i]]];
+        bunch.moved = bunch.moved + (cloth.at[i] - searchedAt_[i]);
+        bunch.count += 1.0;
+    }
+    for (Bunch& bunch : bunches_) {
+        all.moved = all.moved + bunch.moved, all.count += bunch.count;
+        bunch.moved = bunch.moved * (1.0 / std::max(bunch.count, 1.0));
+    }
+    const Vec3 together = all.moved * (1.0 / std::max(all.count, 1.0));
+    for (std::size_t i = 0; i < count; ++i) {
+        const Vec3 gone = cloth.at[i] - searchedAt_[i];
+        moved_[i] = length(gone - bunches_[bunchOf_[cloth.panelOf[i]]].moved);
+        mostMovedInItsBunch_ = std::max(mostMovedInItsBunch_, moved_[i]);
+        mostMoved_ = std::max(mostMoved_, length(gone - together));
     }
     // Two that the search did not list may come to touch before it is looked at again.
-    return !(searchedWithin_ - 2.0 * mostMoved_ >= touching + nearlyTouching);
+    return !(searchedWithin_ - 2.0 * mostMoved_ >= std::max(touching + nearlyTouching, needed));
 }
 
 void SelfContact::enclose(const Particles& cloth) {
@@ -1153,13 +1164,25 @@ void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), reach);
     apartAt_.clear();
     if (nearby_) nearby_->putInOrder();
+    bunchOf_.resize(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1);
+    std::ranges::iota(bunchOf_, uint32_t{0});
+    const auto bunch = [&](uint32_t particle) {
+        uint32_t panel = cloth.panelOf[particle];
+        while (bunchOf_[panel] != panel) panel = bunchOf_[panel] = bunchOf_[bunchOf_[panel]];
+        return panel;
+    };
     for (const Touch& touch : pairs()) {
+        for (std::size_t k = 1; k < touch.who.size(); ++k)
+            if (cloth.panelOf[touch.who[k]] != cloth.panelOf[touch.who[0]]) bunchOf_[bunch(touch.who[k])] = bunch(touch.who[0]);
         apartAt_.push_back(touch.apart);
         for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
     }
+    for (uint32_t& of : bunchOf_)
+        while (bunchOf_[of] != of) of = bunchOf_[of];
+    bunches_.resize(bunchOf_.size());
     searchedAt_ = cloth.at;
     moved_.assign(cloth.at.size(), 0.0);
-    mostMoved_ = 0.0;
+    mostMoved_ = mostMovedInItsBunch_ = 0.0;
     searchedWithin_ = reach;
     untangledAt_.clear();  // the pairs it lists anew are looked through
 }
@@ -1304,7 +1327,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewi
         // Cloth that goes through cloth is not held by it while seams are drawn shut: a seam brings it round the other
         // cloth, and held, it would stay behind, stretched. Cloth it does not go through still holds it.
         if (tangled_[i] != 0 && sewing) room_[i] = std::numeric_limits<double>::infinity();
-        else if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, nearestAt_[i] - 2.0 * mostMoved_);
+        else if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, std::min(room_[i], nearestAt_[i] - 2.0 * mostMovedInItsBunch_));
     // Two came nearer by no more than both have moved since the search: only pairs that may touch before the next
     // measuring by that are measured again, on all the cores, and then gone through in their order.
     emptied(nearIn_, near.size());
@@ -1668,14 +1691,13 @@ Solver::Now Solver::startStep(const Body& body) {
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     cloth_.from = cloth_.at;
     const double touching = layersApart(thickness_);
-    // While stitches are still being drawn closed the cloth is as good as
-    // held in place: it barely feels its weight, so the pieces meet where
-    // they were arranged instead of falling to the floor first.
-    // Draped cloth feels all of it, so that it stays where it is while a new seam closes.
+    // A particle goes only part of the way to the nearest cloth between two measurings: what is looked at reaches
+    // so far that the fastest is not held back by cloth that is not there.
+    const double needed = roomEvery * h * (fastestNow + gravity * stepSeconds) / partOfTheWay;
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
                   // The search looks as far as the cloth can come nearer in a step, within reason.
-                  .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6),
-                  .weight = {gravity * (sewing() ? heldWhileSewing : 1.0), gravity}};
+                  .needed = needed,
+                  .reach = std::max(touching + lookedBeyond, needed) + std::min(2.4 * fastestNow * stepSeconds, 0.6)};
     share(edges_, h * h, false);
     share(weaves_, h * h);
     share(folds_, h * h, true);
@@ -1723,7 +1745,7 @@ void Solver::moveFreely(std::size_t piece, const Now& now) {
             cloth_.at[i] = far > most ? cloth_.at[i] + left * (most / far) : cloth_.held->to;
         }
         if (cloth_.lightness[i] == 0.0) continue;
-        cloth_.speed[i].y -= now.weight[cloth_.draped[i]] * now.h;
+        cloth_.speed[i].y -= gravity * now.h;
         cloth_.at[i] = cloth_.at[i] + cloth_.speed[i] * now.h;
     }
 }
@@ -1860,7 +1882,7 @@ void Solver::step(const Body& body) {
     };
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
-            const bool old = contact_.isOld(cloth_, now.touching);
+            const bool old = contact_.isOld(cloth_, now.touching, now.needed);
             if (old) contact_.enclose(cloth_);
             lap(StepPart::Boxes);
             if (old) {

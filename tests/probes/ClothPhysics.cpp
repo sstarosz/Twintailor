@@ -398,6 +398,26 @@ Case sloping(double degreesDown, bool onCloth, double friction, double particles
     return made;
 }
 
+// Loose sheets fall side by side, `apart` from each other, with no seam and nothing to touch: each as if it were alone.
+Case falling(int sheets, double apart, double particles) {
+    Case made{.test = "fall", .name = sheets == 1 ? std::string("one sheet") : words("%.0f sheets, ", sheets) + words("%.1f cm apart", apart), .particles = particles};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    std::vector<Laid> starts;
+    for (int n = 0; n < sheets; ++n) {
+        starts.push_back({{0, 150, n * apart}, {1, 0, 0}, {0, 1, 0}});
+        setup.sheet(20, 30, fabric, particles, starts.back());
+    }
+    Bench bench(setup, made, 30);
+    bench.step(30);
+    double least = 1e9;
+    for (uint32_t n = 0; n < bench.cloth->positions().size(); ++n) least = std::min(least, starts[n].middle.y - bench.middleOf(n).y);
+    const double way = wayOf(gravity, 0.5);
+    made.asked.push_back({"way the slowest falls in 0.5 s", way, least, way * 0.2, "cm"});
+    for (const Laid& start : starts) made.right.push_back(outline({start.middle - Vec3{0, way, 0}, start.across, start.up}, 20, 30));
+    return made;
+}
+
 // A loose sheet falls while a seam elsewhere is being drawn shut: it falls as any sheet does.
 Case fallingWhileSewing(double particles) {
     Case made{.test = "seam", .name = "a loose sheet falls while a seam closes", .particles = particles};
@@ -898,7 +918,7 @@ int main(int argc, char** argv) {
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg = argv[i];
             std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : nullptr;
-            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder and --only fold, layers, slope, seam, stretch, stiffness, body, several, meeting or band.");
+            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder and --only fold, layers, slope, fall, seam, stretch, stiffness, body, several, meeting or band.");
             *value = argv[++i];
         }
         if (out.empty()) throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
@@ -943,6 +963,10 @@ int main(int argc, char** argv) {
                     if (band)
                         for (const double folded : {90.0, 170.0, -170.0}) cases.push_back(meeting(true, false, false, folded, particles));
                 }
+            if (wanted("fall")) {
+                cases.push_back(falling(1, 0, particles));
+                for (const double apart : {0.3, 1.0}) cases.push_back(falling(3, apart, particles));
+            }
             if (wanted("seam")) {
                 cases.push_back(fallingWhileSewing(particles));
                 for (const double gap : {5.0, 20.0})
