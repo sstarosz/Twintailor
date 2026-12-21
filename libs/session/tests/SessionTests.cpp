@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <thread>
 #include <type_traits>
 
@@ -14,6 +15,7 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Simulation.h"
 #include "twintailor/sim/AvatarImport.h"
@@ -832,6 +834,44 @@ TEST_CASE("an undo brings its drape back also where nothing shows the cloth, so 
     session.update(false);  // the 3D view is hidden
     const SceneState saved = session.state();
     EXPECT((saved.drape && apart({saved.drape->panels.front().at}, before) < 1e-5), "the file holds the drape of the state there is");
+}
+
+TEST_CASE("a panel of the Fitted shirt and trousers carried to another start moves no other panel and starts no cloth, and after Play a Reset brings the others back to where they started")
+{
+    const auto sample = std::ranges::find_if(samples(), [](const Sample& each) { return std::string(each.name).contains("Fitted shirt and trousers"); });
+    REQUIRE(sample != samples().end());
+    Session session(sample->build(), Threading::OneStepPerAdvance);
+    session.update();
+    const sim::Placement start = session.shownPositions();
+    const std::vector<PanelId> panels = session.document().panels();
+    // How far the panels but one are from where they started, at most.
+    const auto othersMoved = [&](PanelId but) {
+        double most = 0.0;
+        for (std::size_t p = 0; p < start.size(); ++p)
+            if (session.shownMesh().panels[p].panel != but)
+                for (std::size_t i = 0; i < start[p].size(); ++i) most = std::max(most, length(session.shownPositions()[p][i] - start[p][i]));
+        return most;
+    };
+    for (const PanelId panel : panels) {
+        INFO(session.document().get(panel).name);
+        REQUIRE(session.run(MovePanelInSpace{panel, {0, 0, 8}}));
+        session.update();
+        EXPECT(!session.clothShown(), "arranging starts no cloth");
+        EXPECT(othersMoved(panel) == 0.0, "the other panels stay where they start");
+        REQUIRE(session.undo());
+        session.update();
+        EXPECT(othersMoved(PanelId{}) == 0.0, "undone, all of them are where they started");
+    }
+    const auto sleeve = std::ranges::find_if(panels, [&](PanelId panel) { return session.document().get(panel).name == "left sleeve"; });
+    REQUIRE(sleeve != panels.end());
+    session.simulate(true);
+    for (int frame = 0; frame < 5; ++frame) session.update();
+    REQUIRE(othersMoved(*sleeve) > 1.0);
+    REQUIRE(session.run(MovePanelInSpace{*sleeve, {0, 0, 8}}));
+    session.update();
+    REQUIRE(session.run(ResetCloth{}));
+    session.update();
+    EXPECT(othersMoved(*sleeve) == 0.0, "Reset puts them back where they started");
 }
 
 TEST_CASE("undone twice before the cloth has told of the first, each state keeps its own drape")

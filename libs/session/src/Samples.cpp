@@ -853,7 +853,8 @@ Document fittedShirt() {
 }
 
 // The fitted shirt worn over the trousers. Its hem is wider than on its own, to go round them, and its front and
-// back stand further from the body than the trousers do, so that the shirt comes to lie on them.
+// back stand further from the body than the trousers do, so that the shirt comes to lie on them. It has no wear order:
+// given to the front and the back alone, it puts them over the shirt's own sleeves, and they move when a sleeve does.
 Document fittedShirtAndTrousers() {
     Document doc;
     const FittedShirt shirt = addFittedShirt(doc);
@@ -863,10 +864,9 @@ Document fittedShirtAndTrousers() {
     doc.set(shirt.hem, 86_cm);
     for (const PanelId panel : {shirt.front, shirt.back}) {
         Arrangement raised = doc.get(panel).arrangement;
-        raised.at.z = raised.at.z > 0 ? 28 : -29;
-        raised.wrap = 180;
+        raised.at.z = raised.at.z > 0 ? 31 : -32;
+        raised.wrap = 175;
         doc.arrange(panel, raised);
-        doc.setWearOrder(panel, 1);  // worn over the trousers
     }
     const std::vector<PanelId> ofShirt = doc.panels();
     addTrousers(doc);

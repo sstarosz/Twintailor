@@ -485,6 +485,10 @@ label on GitHub.
 - A panel grows away from its sewn edges that kept their length. If every
   sewn edge changed (only side seams, and the panel got longer) it grows about
   the middle of those edges; a turn of the outline itself is not followed.
+- A panel with a wear order is put over all cloth of a lower order, that of its own garment too: with an order on a
+  shirt's front alone, the front moves away when a sleeve is moved towards it, before Play too. Give the whole garment
+  one order.
+- The sleeves of the Fitted shirt samples start a little inside the arms, and the first step pushes them out.
 - A wear order (Worn > Order) only puts cloth in order where it starts. While
   it drapes, cloth is kept from cloth the same way whatever its order, so a
   jacket pulled hard against a shirt can still go through it, and the shirt

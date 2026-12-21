@@ -25,7 +25,8 @@ and the rest of the garment had to wait for it. Each kind had come from one garm
 - Pulled four times as hard, seams shut in half the time, and that is the version the owner tried first. In the Fitted
   shirt and trousers the trousers then came out through the shirt at nearly every start position tried, and collars
   turned up more often.
-- The start positions of the Trousers, the collar and the shirt worn over the trousers were set anew.
+- The start positions of the Trousers, the collar and the shirt worn over the trousers were set anew. The shirt
+  over the trousers has no wear order any more: on its front and back alone, it put them over the shirt's own sleeves.
 - The Fitted shirt and trousers still depends on where it starts: with the collar a centimetre away, one side of it can
   turn up.
 - On the physics tests (0117), with friction counted once: slopes go from 55 to 76 points, seams that meet from 92 to
