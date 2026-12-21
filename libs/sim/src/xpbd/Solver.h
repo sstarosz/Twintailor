@@ -108,7 +108,8 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
-    bool tangledAnywhere() const { return std::ranges::contains(tangled_, char{1}); }
+    // Whether cloth goes through cloth and is still moved out of it with some strength.
+    bool comingOut() const { return eagerness_ > 0.1 && std::ranges::contains(tangled_, char{1}); }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 

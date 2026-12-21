@@ -1648,7 +1648,7 @@ void Solver::keepFromTurning() {
 }
 
 Solver::Now Solver::startStep(const Body& body) {
-    substeps_ = sewing() || contact_.tangledAnywhere() ? sewingSubsteps_ : wornSubsteps_;
+    substeps_ = sewing() || contact_.comingOut() ? sewingSubsteps_ : wornSubsteps_;
     lastStep_ = StepTimes{.particles = cloth_.at.size(), .substeps = substeps_};
     offCloth_.assign(cloth_.at.size(), 0.0F);
     outOfBody_.assign(cloth_.at.size(), 0.0F);
