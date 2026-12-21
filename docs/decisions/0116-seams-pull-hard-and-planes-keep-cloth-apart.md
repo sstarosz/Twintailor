@@ -34,6 +34,10 @@ may touch, instead of a ball round each particle.
   the Fitted shirt and trousers in 0.9 instead of 1.8. The Fitted shirt takes 0.9 instead of 0.8.
 - The T-shirt sample ends with cloth through cloth in more places: 71 after 4 seconds against 11. Its sleeves start through
   its body. All 14 samples together end with 81 against 12.
+- A step of worn cloth takes as long as before, within a tenth, in six of nine garments measured; 1.3 to 1.4 times as
+  long in the Fitted shirt, the Flared pleated skirt and the Fitted shirt and trousers.
+- The benchmark "cloth step, 2,800 particles" times its skirt one second after the start. It fell off the body before it
+  was sewn; now it is sewn at once and stays on, crumpled. It takes 1.6 to 2 times as long, over its limit.
 - Where cloth ends through cloth depends on very small changes: a rounding error alone moved the Fitted shirt and
   trousers from 0 places to 300. A change here is judged by all samples together, not by one.
 - Tried and left: the spring for every seam (the Fitted shirt's light collar crumpled within 0.03 seconds and went

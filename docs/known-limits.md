@@ -550,6 +550,8 @@ label on GitHub.
     is sewn to pass each other by, and so do a particle's neighbours in its
     panel: a fold sharper than the mesh can go through itself there.
   - Cloth that nearly touches other cloth moves towards it slowly.
+  - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
+    15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
   - A small panel such as a collar is sewn on a little later than the rest, and hangs beside its place until then:
     0.8 seconds of cloth time, which is a few seconds on the clock where a step is slow.
   - After a hand has led cloth through cloth and let go while it was half
