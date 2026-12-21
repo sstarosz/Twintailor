@@ -24,6 +24,10 @@
   ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
+- **A garment wraps the body at once**: its large panels are pulled together in a fraction of a second after Play, and its
+  collar, cuffs and bands follow within a second. Cloth slides along other cloth instead of sticking to it.
+  ![The Fitted shirt and trousers 0.3 seconds after Play, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/seams-pull/after-play.png?raw=true)
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
   less than half the time. A step takes about half as long as in 0.2.0, and the cloth falls the same. A
   later change takes another fifth to a third off a step while a garment is sewn. Large panels are

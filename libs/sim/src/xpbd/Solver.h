@@ -27,8 +27,9 @@
 // two layers rest as far apart as the cloth is thick
 // (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
 // sideways by friction; and what the lengths, the stitches and the hand ask
-// for moves no particle further at a time than part of the way to the nearest
-// cloth, so that cloth which is not through cloth does not go through it.
+// for moves no particle further at a time than up to a plane between it and the
+// cloth it may touch, along which it slides freely, so that cloth which is not
+// through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
 // What a stitch holds, and a particle's neighbours in its panel, are passed by.
 
 #include <array>
@@ -65,6 +66,7 @@ struct Particles {
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it keeps its weight and friction while seams are drawn closed
+    std::vector<uint8_t> slides;     // one: its seams have just closed, and the body's friction does not hold it yet
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -100,14 +102,15 @@ public:
     void findCrossings(const Particles& cloth, bool sewing);  // where cloth that moved goes through cloth,
     void moveOut(Particles& cloth, bool sewing);              // and that moved back out of it
     void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
-    void keepInRoom(Particles& cloth) const;
+    void keepInRoom(Particles& cloth);
     void pushApart(Particles& cloth) const;
 
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
-    bool tangledAnywhere() const { return std::ranges::contains(tangled_, char{1}); }
+    // Whether cloth goes through cloth and is still moved out of it with some strength.
+    bool comingOut() const { return eagerness_ > 0.1 && std::ranges::contains(tangled_, char{1}); }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
@@ -157,6 +160,22 @@ private:
     };
     std::vector<Touching> touching_;
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
+    // A wall between the two of a pair that may touch, where room was found: `way` points from the second to the
+    // first, `apart` of them. Each moves towards the other only as far as its share of `apart`, shared as far as
+    // each would move, and `beyond` more for a particle further from the wall than the nearest point.
+    struct Wall {
+        std::array<uint32_t, 4> who{};
+        Vec3 way;
+        double apart = 0.0;
+        std::array<double, 4> beyond{};
+        bool sides = false;
+    };
+    std::vector<Wall> walls_;
+    std::vector<double> firstShare_;     // of each wall, how much of it the first may go just now
+    std::vector<uint32_t> wallsFrom_;    // of each particle, where its walls begin in wallsOf_
+    std::vector<uint32_t> wallsOf_;      // 4 times the wall, and which of its four the particle is
+    std::vector<uint32_t> wallsPlaced_;
+    std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<Vec3> roomFrom_;
 };
 
@@ -258,6 +277,7 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
+        bool gently = false;  // whether it closes evenly instead of being pulled hard (gentlyFor)
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
@@ -363,6 +383,7 @@ private:
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
     void markDraped();           // what takes part is draped
+    void letSlide();             // a garment all of whose seams pulled hard slides on the body for a moment
     void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
@@ -451,6 +472,8 @@ private:
     // The seams.
     bool seamsClosed_ = false;
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
+    double sewingFrom_ = 0.0;  // when sewing began, or began again
+    std::optional<double> gentlyUntil_;  // when the seams that close evenly are drawn in; none until the first pull
     std::vector<OpenSeam> open_;
 };
 

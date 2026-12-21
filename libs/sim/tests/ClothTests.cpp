@@ -1179,8 +1179,8 @@ TEST_CASE("seams pull panels together")
         return gap;
     };
     EXPECT((std::abs(widestGap() - 20.0) < 1e-9 && mesh.stitches.size() == 32), "the stitches start 20 cm long");
-    run(cloth, Body{}, 0.1);
-    EXPECT((widestGap() > 10.0 && widestGap() < 20.0), "they are drawn in at the speed of a thread, not at once");
+    run(cloth, Body{}, 0.2);
+    EXPECT((widestGap() < 1.0), "they are pulled together in a fraction of a second");
     run(cloth, Body{}, 4.0);
     std::printf("      sewn: widest stitch %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", widestGap(), cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
     EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
@@ -1188,6 +1188,38 @@ TEST_CASE("seams pull panels together")
     for (const Vec3& p : cloth.positions()[1]) lowestBack = std::min(lowestBack, p.y);
     EXPECT((lowestBack > 60.0), "the back hangs from the front instead of falling to the floor");
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
+}
+
+TEST_CASE("the seams of a small panel close evenly, while those of large ones are pulled hard")
+{
+    // A front and a back facing each other 20 cm apart, sewn down one side, and a small band in front of the front, sewn to its top.
+    Document doc;
+    PanelId front = doc.add(Panel{.name = "front"});
+    OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 40_cm});
+    PanelId back = doc.add(Panel{.name = "back"});
+    OpRef<Rect> backRect = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
+    PanelId band = doc.add(Panel{.name = "band"});
+    OpRef<Rect> bandRect = doc.add(band, Rect{.width = 30_cm, .height = 3_cm});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.top()}, {band, bandRect.bottom()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 10}});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -10}, .turn = 180});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 130, 50}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const auto widestGap = [&](bool ofBand) {
+        double gap = 0.0;
+        for (const Stitch& s : mesh.stitches)
+            if ((s.panelA == 2 || s.panelB == 2) == ofBand) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        return gap;
+    };
+    const double start = widestGap(true);
+    run(cloth, Body{}, 0.4);
+    std::printf("      after 0.4 s: front to back %.2f cm, the band %.1f of %.1f cm\n", widestGap(false), widestGap(true), start);
+    EXPECT((widestGap(false) < 1.0), "the front and the back have met");
+    EXPECT((widestGap(true) > 0.4 * start && widestGap(true) < 0.6 * start), "the band is half way in half of its time");
+    run(cloth, Body{}, 0.6);
+    EXPECT((widestGap(true) < 0.2), "and then sewn on");
 }
 
 TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb")
@@ -1238,7 +1270,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
         return Open{open.upper / upper, open.lower / lower};
     };
     const Open plain = tube(0.0, 0.0), pressed = tube(-180.0, 0.0), opening = tube(-180.0, 180.0);
-    std::printf("      the tube is open at its seams, upper end and lower end: %.0f and %.0f degrees with no fold, %.0f and %.0f folded right back, %.0f and %.0f with a fold that opens\n",
+    std::printf("      the tube is open at its seams, upper end and lower end: %.1f and %.1f degrees with no fold, %.1f and %.1f folded right back, %.1f and %.1f with a fold that opens\n",
                 plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
     EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
     EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
