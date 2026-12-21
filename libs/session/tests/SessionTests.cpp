@@ -851,6 +851,12 @@ TEST_CASE("undone twice before the cloth has told of the first, each state keeps
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     };
+    // Played before its first mesh is made, the cloth would have no panels.
+    for (int frame = 0; frame < 2000 && session.mesh()->panels.empty(); ++frame) {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(!session.mesh()->panels.empty());
     session.simulate(true);
     for (int frame = 0; frame < 2000 && !(session.clothShown() && session.cloth().time > 0.2); ++frame) {
         session.update();
