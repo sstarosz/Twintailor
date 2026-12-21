@@ -671,6 +671,7 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
 constexpr double planeGoodFor = 0.2;    // cm: how far a triangle moves before the planes under it are found again
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
+constexpr double bodyHoldsTimes = 2.0;  // how many times holdBack counts a push of the body; one of a plane is to count once
 constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer than this to its plane has none
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
@@ -1564,6 +1565,8 @@ void Solver::keepOffSkin(std::size_t piece) {
                 const uint32_t i = one.who[k];
                 const double by = -along * cloth_.lightness[i] * plane.share[k] / light;
                 cloth_.at[i] = cloth_.at[i] + out * by;
+                cloth_.pushedOut[i] = cloth_.pushedOut[i] + out * (by / bodyHoldsTimes);
+                cloth_.pressed[i] += by / bodyHoldsTimes;
             }
         }
     }
@@ -2037,6 +2040,14 @@ void Solver::step(const Body& body) {
                         keepOffSkin(piece);
                         laps.lap(StepPart::Body);
                     });
+            // Each side of a seam lies on planes of its own. Held back apart from each other, its two would come apart.
+            if (looksForSkin)
+                for (const Thread& thread : threads_) {
+                    if (!thread.holds || thread.under != 0.0) continue;
+                    const uint32_t a = thread.a, b = thread.b;
+                    cloth_.pushedOut[a] = cloth_.pushedOut[b] = (cloth_.pushedOut[a] + cloth_.pushedOut[b]) * 0.5;
+                    cloth_.pressed[a] = cloth_.pressed[b] = (cloth_.pressed[a] + cloth_.pressed[b]) * 0.5;
+                }
             if (behaviour_.collidesWithItself) {
                 // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
                 // still on its way round other cloth.
@@ -2068,7 +2079,7 @@ void Solver::step(const Body& body) {
             // between the corrections it would undo what the stitches and lengths asked for, they would redo it,
             // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
             // back as much as it would after each of the two passes: cloth at rest on a leg stays.
-            holdBack(of, 2.0, now);
+            holdBack(of, bodyHoldsTimes, now);
             laps.lap(StepPart::Friction);
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
