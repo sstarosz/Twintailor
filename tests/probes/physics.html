@@ -27,8 +27,8 @@ svg text{fill:var(--soft);font-size:13px}[hidden]{display:none!important}
 <main><div id="look" style="display:contents">
 <div class="head"><h2 id="title"></h2><div><button id="before">&uarr; Previous</button> <button id="next">&darr; Next</button></div></div><p id="about"></p>
 <div class="views" id="views"></div>
-<div class="time"><button id="play">Play</button><input type="range" id="slider" min="0" step="1" aria-label="Time"><span id="clock"></span><span></span><svg id="marks"></svg><button id="worst">Most crossings</button></div>
-<p class="key"><i></i>where the cloth should be<i class="x"></i>two triangles go through each other along the white line. Time runs slower while the cloth moves fast; the bars show how many triangles go through others at each moment. Arrow keys: previous and next. Space: play.</p>
+<div class="time"><button id="play">Play</button><input type="range" id="slider" min="0" step="1" aria-label="Time"><span id="clock"></span><button id="speed" aria-pressed="false" title="Play as fast as it really happens">Real speed</button><svg id="marks"></svg><button id="worst">Most crossings</button></div>
+<p class="key"><i></i>where the cloth should be<i class="x"></i>two triangles go through each other along the white line. Played, time runs slower while the cloth moves fast, unless Real speed is on; the bars show how many triangles go through others at each moment. Arrow keys: previous and next. Space: play.</p>
 <div id="data"></div></div><div id="summary" hidden></div></main>
 <script>
 const runs=[/*RUNS*/];
@@ -128,8 +128,9 @@ function draw(){if(!scene.c)return;views.forEach(v=>v.draw());slider.value=scene
 function stop(){cancelAnimationFrame(scene.playing);scene.playing=0;$("play").textContent="Play"}
 // From the beginning, each kept frame for as long as any other: a little of cloth that moves fast fills most of it.
 function start(){stop();$("play").textContent="Stop";const end=scene.times.length-1,takes=Math.min(9000,Math.max(3000,end*70));if(scene.pos>=end)scene.pos=0;let last=performance.now();
- const next=now=>{scene.pos=Math.min(end,scene.pos+(now-last)/takes*end);last=now;draw();if(scene.pos>=end)return stop();scene.playing=requestAnimationFrame(next)};scene.playing=requestAnimationFrame(next)}
-$("play").onclick=()=>scene.playing?stop():start();slider.oninput=()=>{stop();scene.pos=+slider.value;draw()};
+ const real=$("speed").getAttribute("aria-pressed")==="true";let time=timeAt(scene.pos);
+ const next=now=>{if(real){time+=(now-last)/1000;const i=scene.times.findIndex(t=>t>time);scene.pos=i<0?end:Math.max(0,i-1+(time-scene.times[i-1])/(scene.times[i]-scene.times[i-1]))}else scene.pos=Math.min(end,scene.pos+(now-last)/takes*end);last=now;draw();if(scene.pos>=end)return stop();scene.playing=requestAnimationFrame(next)};scene.playing=requestAnimationFrame(next)}
+$("play").onclick=()=>scene.playing?stop():start();$("speed").onclick=()=>{$("speed").setAttribute("aria-pressed",$("speed").getAttribute("aria-pressed")!=="true");scene.pos=0;start()};slider.oninput=()=>{stop();scene.pos=+slider.value;draw()};
 function worst(){let most=0,time=0;views.forEach(v=>v.c?.crossing.forEach((x,i)=>{if(x.length>most)most=x.length,time=v.c.times[i]}));return{most:most/2,time}}
 $("worst").onclick=()=>{stop();scene.pos=Math.max(0,scene.times.findIndex(t=>Math.abs(t-worst().time)<1e-6));draw()};
 function marks(){const n=scene.times.length-1||1,w=1000,high=18,{most}=worst();$("worst").disabled=!most;const of=runs.map((r,k)=>({r,c:views[k].c,k}));
