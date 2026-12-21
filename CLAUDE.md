@@ -184,3 +184,5 @@ These are goals. Where the program falls short of them is in
 - [Benchmarks](docs/benchmarks.md): when to run them, and baselines.
 - [The cloth sheet](docs/cloth-sheet.md): pictures and numbers of draped cases,
   a change beside `main`.
+- [The cloth's physics](docs/cloth-physics.md): small set-ups with a known right
+  answer, to rate the solver before any garment is looked at.
