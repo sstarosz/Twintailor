@@ -109,7 +109,7 @@ struct SolverParts {
             {"cloth off cloth again", apart},
             {"stitches again after that", hold, Changes::Places, worn},
             {"body again", body},
-            {"friction", onStrips([](Solver& s, std::size_t p, const Now& now) { s.holdBack(s.pieces_[p].particles, 2.0, now); })},
+            {"friction", onStrips([](Solver& s, std::size_t p, const Now& now) { s.holdBack(s.pieces_[p].particles, now); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) {
                  s.takeSpeed(p, now);
                  if (!s.sewing()) s.slowBending(p);

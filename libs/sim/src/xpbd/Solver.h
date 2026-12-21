@@ -325,7 +325,7 @@ private:
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
     void pullStitches(bool drawIn, const Now& now);  // `drawIn`: each thread gets shorter first
-    void holdBack(std::span<const uint32_t> of, double times, const Now& now);
+    void holdBack(std::span<const uint32_t> of, const Now& now);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
 
     // How far the cloth keeps from the floor and from the body:

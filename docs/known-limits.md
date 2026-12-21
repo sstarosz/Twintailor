@@ -144,8 +144,8 @@ label on GitHub.
 - A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
   layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
   asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
-- Pleats folded 180 degrees lie flat and hardly show, and cloth lying on cloth so does not come to rest: a strip of
-  two knife pleats goes on moving at 3 cm/s, and a step of the Pleated skirt takes about three times as long. The
+- Pleats folded 180 degrees lie flat and hardly show, and cloth lying on cloth so does not always come to rest: two
+  knife pleats go on moving at 3 cm/s with particles 1.5 cm apart, and rest at 1 and 2 cm. And a step of the Pleated skirt takes about three times as long. The
   pleated samples fold theirs 140 and 145 degrees.
 
 ### Pleats

@@ -1724,9 +1724,9 @@ Solver::Now Solver::startStep(const Body& body) {
 }
 
 // What the body and the floor pushed out is held back sideways by friction, as far as it was pushed in
-// all, `times` over. Pressed from two sides, between an arm and the body, the pushes cancel out: then
+// all, times its friction: the pushes of both passes are in it, so no more. Pressed from two sides, between an arm and the body, the pushes cancel out: then
 // all its movement is held back.
-void Solver::holdBack(std::span<const uint32_t> of, double times, const Now& now) {
+void Solver::holdBack(std::span<const uint32_t> of, const Now& now) {
     for (const uint32_t i : of) {
         const double depth = cloth_.pressed[i];
         if (depth < 1e-12) continue;
@@ -1736,7 +1736,7 @@ void Solver::holdBack(std::span<const uint32_t> of, double times, const Now& now
         const double way = length(pushed);
         const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
         const double slid = length(sideways);
-        if (slid > 1e-12) cloth_.at[i] = cloth_.at[i] - sideways * (std::min(slid, times * holds * cloth_.friction[i] * depth) / slid);
+        if (slid > 1e-12) cloth_.at[i] = cloth_.at[i] - sideways * (std::min(slid, holds * cloth_.friction[i] * depth) / slid);
     }
 }
 
@@ -1952,9 +1952,8 @@ void Solver::step(const Body& body) {
             restOnBody(of, now.field, now.nearing, now.standing);
             // What the body and the floor pushed out is held back once, after everything else:
             // between the corrections it would undo what the stitches and lengths asked for, they would redo it,
-            // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
-            // back as much as it would after each of the two passes: cloth at rest on a leg stays.
-            holdBack(of, 2.0, now);
+            // and the two together pushed a garment round the body, stitched-down pleats round the waist.
+            holdBack(of, now);
             laps.lap(StepPart::Friction);
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
