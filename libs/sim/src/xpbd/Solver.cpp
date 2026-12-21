@@ -331,7 +331,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const std::array<uint32_t, 3> who{first + t[0], first + t[1], first + t[2]};
             const double longest = std::max({length(panel.points[t[1]] - panel.points[t[0]]), length(panel.points[t[2]] - panel.points[t[1]]), length(panel.points[t[0]] - panel.points[t[2]])});
-            overSkin_[pieces_.size() - ofPiece.size() + pieceOf(who)].push_back({.who = who, .places = std::clamp(static_cast<uint32_t>(std::ceil(longest / skinPlaces)), 1U, mostSkinPlaces)});
+            overSkin_[pieces_.size() - ofPiece.size() + pieceOf(who)].push_back({.who = who, .places = std::clamp(static_cast<uint32_t>(std::ceil(longest / skinPlaces)), 1U, mostSkinPlaces), .longest = longest});
         }
         for (const double m : mass) cloth_.lightness.push_back(m > 0.0 ? 1.0 / m : 0.0);
     }
@@ -647,6 +647,7 @@ constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from 
 constexpr double planeGoodFor = 0.2;    // cm: how far a triangle moves before the planes under it are found again
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
 constexpr double settlesFor = 1.5;       // seconds from when the seams were drawn in until planes keep cloth off the skin
+constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer than this to its plane has none
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
@@ -1528,6 +1529,7 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
                                               .least = static_cast<float>(dot(contact.outward, place) - contact.distance + least)});
                     }
             // Cloth that goes right through the body, as it was arranged or carried there, is let out by its lengths.
+            one.through = through;
             if (through) one.planes.clear();
             changed = changed || !one.planes.empty();
         }
@@ -1537,8 +1539,22 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
     for (const OverSkin& one : all) nearSkin_[piece].insert(nearSkin_[piece].end(), one.planes.begin(), one.planes.end());
 }
 
+// A triangle pulled long through the body, as from an armpit's one side to its other, has a corner caught there. Planes
+// under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
+void Solver::findCaught() {
+    caught_.assign(cloth_.at.size(), 0);
+    for (const std::vector<OverSkin>& of : overSkin_)
+        for (const OverSkin& one : of) {
+            if (!one.through) continue;
+            const Vec3 a = cloth_.at[one.who[0]], b = cloth_.at[one.who[1]], c = cloth_.at[one.who[2]];
+            if (std::max({length(b - a), length(c - b), length(a - c)}) < pulledLong * one.longest) continue;
+            for (const uint32_t i : one.who) caught_[i] = 1;
+        }
+}
+
 void Solver::keepOffSkin(std::size_t piece) {
     for (const Plane& plane : nearSkin_[piece]) {
+        if ((caught_[plane.who[0]] | caught_[plane.who[1]] | caught_[plane.who[2]]) != 0) continue;
         const Vec3 out{plane.out[0], plane.out[1], plane.out[2]};
         double along = -plane.least;
         for (std::size_t k = 0; k < 3; ++k) along += plane.share[k] * dot(cloth_.at[plane.who[k]], out);
@@ -1553,6 +1569,30 @@ void Solver::keepOffSkin(std::size_t piece) {
             cloth_.pushedOut[i] = cloth_.pushedOut[i] + out * by;
             cloth_.pressed[i] += by;
         }
+    }
+}
+
+// Not while a garment is put together and finds its place on the body: held off the skin between its particles
+// then, a seam ends caught in an armpit.
+bool Solver::keepsOffSkin(const Now& now) const {
+    return now.field && !sewing() && (threads_.empty() || time_ - drawnInAt_ >= settlesFor);
+}
+
+void Solver::findPlanes(const Now& now) {
+    for (const std::vector<uint32_t>* some : {&strips_, &borders_})
+        onEach(*some, [&](std::size_t piece, PartTimes&) { findSkin(piece, *now.field); });
+    findCaught();
+}
+
+void Solver::keepToPlanes() {
+    for (const std::vector<uint32_t>* some : {&strips_, &borders_})
+        onEach(*some, [&](std::size_t piece, PartTimes&) { keepOffSkin(piece); });
+    // Each side of a seam lies on planes of its own. Held back apart from each other, its two would come apart.
+    for (const Thread& thread : threads_) {
+        if (!thread.holds || thread.under != 0.0) continue;
+        const uint32_t a = thread.a, b = thread.b;
+        cloth_.pushedOut[a] = cloth_.pushedOut[b] = (cloth_.pushedOut[a] + cloth_.pushedOut[b]) * 0.5;
+        cloth_.pressed[a] = cloth_.pressed[b] = (cloth_.pressed[a] + cloth_.pressed[b]) * 0.5;
     }
 }
 
@@ -1959,9 +1999,7 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
-    // Not while a garment is put together and finds its place on the body: held off the skin between its particles
-    // then, a seam ends caught in an armpit.
-    const bool looksForSkin = now.field && !sewing() && (threads_.empty() || time_ - drawnInAt_ >= settlesFor);
+    const bool looksForSkin = keepsOffSkin(now);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             const bool old = contact_.isOld(cloth_, now.touching);
@@ -1981,13 +2019,8 @@ void Solver::step(const Body& body) {
             lap(StepPart::Room);
         }
         // Before the pass that pushes the cloth off the body; between two such, a plane is good enough.
-        if (looksForSkin && sub % roomEvery == 0)
-            for (const std::vector<uint32_t>* some : {&strips_, &borders_})
-                onEach(*some, [&](std::size_t piece, PartTimes& times) {
-                    Laps laps{.times = times};
-                    findSkin(piece, *now.field);
-                    laps.lap(StepPart::Body);
-                });
+        if (looksForSkin && sub % roomEvery == 0) findPlanes(now);
+        lap(StepPart::Body);
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             moveFreely(piece, now);
@@ -2017,21 +2050,8 @@ void Solver::step(const Body& body) {
                 lap(StepPart::PushApart);
             }
             // After cloth is kept from cloth, so that it cannot put cloth back under the skin.
-            if (looksForSkin)
-                for (const std::vector<uint32_t>* some : {&strips_, &borders_})
-                    onEach(*some, [&](std::size_t piece, PartTimes& times) {
-                        Laps laps{.times = times};
-                        keepOffSkin(piece);
-                        laps.lap(StepPart::Body);
-                    });
-            // Each side of a seam lies on planes of its own. Held back apart from each other, its two would come apart.
-            if (looksForSkin)
-                for (const Thread& thread : threads_) {
-                    if (!thread.holds || thread.under != 0.0) continue;
-                    const uint32_t a = thread.a, b = thread.b;
-                    cloth_.pushedOut[a] = cloth_.pushedOut[b] = (cloth_.pushedOut[a] + cloth_.pushedOut[b]) * 0.5;
-                    cloth_.pressed[a] = cloth_.pressed[b] = (cloth_.pressed[a] + cloth_.pressed[b]) * 0.5;
-                }
+            if (looksForSkin) keepToPlanes();
+            lap(StepPart::Body);
             if (behaviour_.collidesWithItself) {
                 // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
                 // still on its way round other cloth.

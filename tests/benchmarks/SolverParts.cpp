@@ -80,12 +80,15 @@ struct SolverParts {
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(false, now); };
         const auto worn = [](const Solver& s, const Now&, int) { return !s.sewing(); };
         const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
+        const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
+        const auto planes = [](const Solver& s, const Now& now, int) { return s.keepsOffSkin(now); };
         return {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); }, Changes::Places, third},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
+            {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.keepsOffSkin(now); }},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},
@@ -100,6 +103,7 @@ struct SolverParts {
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
             {"cloth off cloth", apart},
+            {"off the skin", skin, Changes::Places, planes},
             {"stitches after that", hold, Changes::Places, worn},
             {"body", body},
             {"lengths again", onStrips(lengths)},
@@ -107,6 +111,7 @@ struct SolverParts {
             {"stitches again", hold},
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
+            {"off the skin again", skin, Changes::Places, planes},
             {"stitches again after that", hold, Changes::Places, worn},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},

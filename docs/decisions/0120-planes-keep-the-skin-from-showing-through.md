@@ -19,16 +19,16 @@ triangles had skin showing through after four seconds.
   the planes ask it. Used for every particle, it stretched the cloth in the T-shirt's armpit.
 - A plane's push holds the cloth back by friction as the body's does. The two sides of a seam share
   it: held back apart from each other, they opened a seam that was pulled hard.
-- Planes start 1.5 seconds after the seams are drawn in. From the start they caught the seams in the armpits, and
-  from the moment the seams are shut they held cloth that was caught between the arm and the side where it was:
-  the T-shirt body was left pulled long at 11 of 14 particle distances, and at 5 with no planes. Waiting, at 6.
-- Letting go of the triangles beside a caught one did as well as waiting, but on a lone arm it left cloth caught that the
-  planes bring out. It is not in.
+- Planes start 1.5 seconds after the seams are drawn in. From the start they caught the seams in the armpits.
+- A triangle that goes through the body and is pulled to 1.5 times its length has a corner caught there, as between an arm and
+  the side. The planes under the triangles beside it let go until it is out. Without that, the T-shirt body stayed
+  caught in the armpit, pulled to four times its length, where with no planes it came free by itself two seconds after Play.
 
 ## Consequences
 
-- Since seams are pulled by one force ([0119](0119-every-seam-is-pulled-by-one-force.md)), 12 triangles of the 14 samples
-  still show skin. With particles 1.9 to 2.1 cm apart, samples 8, 9, 12 and 14 went from
-  661 such triangles to 55 in 20 runs. Cloth goes through cloth as often as before.
+- Since seams are pulled by one force ([0119](0119-every-seam-is-pulled-by-one-force.md)), a few triangles still show skin, 9 in the
+  14 samples. With particles 1.9 to 2.1 cm apart, samples 8, 9, 12 and 14 went from 661 such triangles to 103 in 20 runs.
+  Cloth goes through cloth as often as before.
+- On a lone arm, cloth caught on its other side comes out as often as with no planes, and less often than if they held.
 - The physics tests have a sheet over tips of 1, 1.5 and 3 cm, and the probe counts the triangles the skin crosses.
 - Until the planes start, skin can show through.
