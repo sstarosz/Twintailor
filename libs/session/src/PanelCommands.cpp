@@ -78,13 +78,16 @@ std::vector<Vec2> groupPlaces(const Document& doc, const Result& shapes, const s
 // Where a mirrored instance of `source` first stands in space: as its source,
 // mirrored across the body's middle (a second leg beside the first). None, so
 // that it stands where the table has it, as any new panel, if the source has no
-// place of its own, or its anchor is less than a quarter of its width from the
-// middle: its mirror image would start inside it.
+// place of its own, or its anchor is less than a quarter of its width, as it
+// is bent, from the middle: its mirror image would start inside it.
 std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result& shapes, PanelId source) {
     Arrangement from = doc.get(source).arrangement;
     const Pattern& outline = shapes[source];
     const std::optional<Bounds> box = bounds(outline);
-    if (!from.placed || !box || std::abs(from.at.x) < (box->max.x - box->min.x) / 4.0) return std::nullopt;
+    if (!from.placed || !box) return std::nullopt;
+    const double flat = box->max.x - box->min.x, bent = std::abs(from.wrap) * std::numbers::pi / 180.0;
+    const double width = bent > 1e-6 ? 2.0 * flat / bent * std::sin(std::min(bent, std::numbers::pi) / 2.0) : flat;
+    if (std::abs(from.at.x) < width / 4.0) return std::nullopt;
     // Said, though it may be the middle of the box: the instance's anchor is the image of this spot.
     from.anchor = sim::anchorOf(from, outline);
     return sim::mirrored(from);

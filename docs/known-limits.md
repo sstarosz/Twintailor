@@ -480,7 +480,7 @@ label on GitHub.
 - Only a mirrored instance made by the button (or "Add beside") is placed in
   space from its source, and only once. A plain instance, a copy, a panel made
   an instance by adding the layer and a mirrored instance of a panel on the
-  body's middle (its anchor less than a quarter of its width to a side) stand
+  body's middle (its anchor less than a quarter of its width, as it is bent, to a side) stand
   where the table has them.
 - A panel grows away from its sewn edges that kept their length. If every
   sewn edge changed (only side seams, and the panel got longer) it grows about
@@ -556,8 +556,10 @@ label on GitHub.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
-  - A small panel such as a collar is sewn on a little later than the rest, and hangs beside its place until then:
-    0.8 seconds of cloth time, which is a few seconds on the clock where a step is slow.
+  - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
+    the collar can turn up. Reset the cloth, move the collar a little and press Play again.
+  - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
+  - Cloth drawn very fast over itself (300 cm a second) can stay tangled.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
@@ -603,9 +605,8 @@ label on GitHub.
   nothing is lifted to stand above y = 0.
 - Cloth does not resist folding across a seam as it does inside a panel, and a
   pressed seam is shaded round like any other fold.
-- While a cloth is first sewn it slides on the body without friction and
-  weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
-  close against them.
+- While a cloth is first sewn it weighs almost nothing. Draped cloth keeps its
+  weight, so a seam added to it has to close against it.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3
