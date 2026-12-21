@@ -28,6 +28,8 @@
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too.
   ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
+- **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
+  ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
 - **A garment wraps the body at once**: its large panels are pulled together in a fraction of a second after Play, and its
   collar, cuffs and bands follow within a second. Cloth slides along other cloth instead of sticking to it.

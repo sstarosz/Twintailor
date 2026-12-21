@@ -197,6 +197,19 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
     EXPECT(sceneOf(session, {}, &kept).surfaces[0].shownPoints().size() == session.bodySurface().points.size(), "and the avatar's is made again");
 }
 
+TEST_CASE("the body's triangles are drawn over it when asked, from the shape it is drawn from")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    putOn(session, figure());
+    session.update();
+    const Scene plain = sceneOf(session, {}), wired = sceneOf(session, {.bodyWire = true});
+    REQUIRE((plain.surfaces.size() == 3 && wired.surfaces.size() == 3));
+    EXPECT(!plain.surfaces[0].wire, "not unless asked");
+    EXPECT((wired.surfaces[0].wire && !wired.surfaces[1].wire && !wired.surfaces[2].wire), "the body's, not the cloth's");
+    EXPECT(wired.lines.size() == plain.lines.size(), "with no list of lines made for it");
+}
+
 TEST_CASE("a see-through body lets light through, its nearest side alone; the cloth stays solid")
 {
     TwoPanels start;

@@ -75,6 +75,8 @@ std::expected<void, std::string> Card::open(bool forWindows) {
         features.wideLines = VK_TRUE;
         widestLine = physical.getProperties().limits.lineWidthRange[1];
     }
+    drawsWires = physical.getFeatures().fillModeNonSolid == VK_TRUE;
+    features.fillModeNonSolid = drawsWires ? VK_TRUE : VK_FALSE;
     device = vk::raii::Device(physical, vk::DeviceCreateInfo({}, oneQueue, {}, deviceExtensions, &features));
     drawsIntoWindows = !extensions.empty() && !deviceExtensions.empty();
     queue = vk::raii::Queue(device, family, 0);

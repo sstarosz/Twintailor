@@ -54,6 +54,7 @@ constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the 
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr float seeThroughBodyAlpha = 0.35F;
+constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
 double length3(Point a, Point b) { return length(Vec3{b.x - a.x, b.y - a.y, b.z - a.z}); }
 
@@ -782,6 +783,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         Surface surface;
         surface.colour = bodyColour;
         surface.shape = kept.shape;
+        if (options.bodyWire) surface.wire = bodyWireColour;
         if (options.seeThroughBody) {
             surface.colour.alpha = seeThroughBodyAlpha;
             surface.nearestOnly = true;
