@@ -126,3 +126,33 @@ python -B "$tool/trials.py" --out out/exams/trial1 --replay --history out/exams/
 For each metric, take one observation per complete measured round. The 95% interval is mean ± t(0.975, n−1) × sample standard deviation / sqrt(n). The paired table applies that formula to each candidate minus the baseline inside each round. Inspect this interval directly to assess the direction of a difference. Overlap between the separate chart whiskers does not answer that question. A paired interval including zero leaves the direction uncertain. A practically small change may still be unimportant.
 
 The estimates assume independent rounds and roughly normal observations or paired differences. Clock drift, sustained background work and thermal throttling can undermine those assumptions. Small experiments are exploratory. Each interval covers one metric, without a multiple-testing adjustment. Mean intervals are intersected with the known metric bounds. Original limits are stored in summary.json as raw_low and raw_high. Paired differences retain both signs. Identical results are marked explicitly. Repetition measures variation on this fixed suite, not uncertainty over different garments or physical ground truth.
+
+## Controlled performance mode
+
+Use this opt-in mode to compare speed on Windows with one processor group (at most 64 logical CPUs). It uses the Python standard library. Rebuild twintailor_cloth_probe from the same benchmark sources for each solver. Ordinary trials and replay of completed sessions still work without Windows counters.
+
+```powershell
+$tool = "tests/solver_rating"
+python -B "$tool/trials.py" --performance --out out/exams/perf1 --profile quick --repeats 6 --machine dev01-release --history out/exams/perf-history.json --build Main $baseCommit $base --build Candidate $nextCommit $next
+```
+
+Use the binary paths and revision identifiers described under repeated trials. Each fixture starts a new process. Inside it, the probe advances a disposable cloth for 60 steps with the same mesh, placement, pins, excluded panels, fabric and body. It destroys that cloth and initializes the measurement from the original pose. The discarded steps do not enter the solver timings, mesh captures or scores. This exercises the initial drape, not the subsequent sleeve grabs. Override with --warmup-steps 1 through 240. The separate --warmup flag still adds an entire unscored round if requested.
+
+The monitor samples system CPU counters for half a second before each process, then about twice a second until it exits. Background load is system busy time minus the probe process's kernel and user CPU time, divided by total logical CPU time. The readings include other applications, system work and the Python harness. No application names or window contents are recorded. The monitor covers the whole process including warm-up, checks and output. Step timings still cover only simulation steps. The collector does not change affinity, process priority or power settings.
+
+### Reading the timing warning
+
+Open index.html and expand the CPU and repeat stability section. The following initial thresholds are engineering choices. A single flag marks the timing session unreliable.
+
+- Background CPU exceeds 20% for at least 20% of valid sampled time in any fixture. The preflight value is displayed separately.
+- Counter coverage falls below 95% of observed time, the preflight sample is absent, or a gap exceeds 1.5 seconds.
+- The sample standard deviation divided by the mean exceeds 15% for repeated median step times. Check each build and fixture, plus each build's average across fixtures.
+- Absolute drift exceeds 20% for those same series. Drift compares the last half's mean with the first half's mean, leaving the middle observation out for odd counts.
+
+The thresholds flag timing evidence only. They do not grade cloth behavior. A noisy session retains every round and interval in its local report and history.json. It skips the optional shared history. Keep a separate history for each profile and warm-up length. Replaying a session reads its saved settings automatically.
+
+```powershell
+python -B "$tool/trials.py" --out out/exams/perf1 --replay
+```
+
+Each round's matrix.json includes the raw CPU samples and warm-up durations. The top-level summary.json contains the timing status, flags, thresholds and per-case summaries. Missing or inconsistent warm-up markers invalidate the experiment. No flags means only that these checks found no problem. Aggregate CPU usage can miss single-core contention, GPU load, clock changes, thermal throttling and OS scheduling effects. Repeat a questionable comparison on an idle machine before making a speed claim.

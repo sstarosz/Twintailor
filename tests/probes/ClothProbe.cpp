@@ -87,6 +87,7 @@ struct Request {
     std::vector<std::optional<std::size_t>> fabrics{std::nullopt};  // which of the ready fabrics all panels are cut from; none: as the garment has them
     bool crossings = true;
     bool rating = false;
+    int warmupSteps = 0;
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
@@ -169,6 +170,7 @@ void printUse() {
         "  --fabrics a,b       cut all panels from a ready fabric, by its place in their list from 1, one case each\n"
         "  --grain degrees     turn the grain of all panels: 45 cuts them on the bias\n"
         "  sleeve1, sleeve2     roll the sleeve around an arm once or twice (sleevepin2 retains the grip)\n"
+        "  --warmup-steps N    step a disposable copy before measuring (1 to 240)\n"
         "  --rating            add layer and fold CSV readings, step timings and mesh samples with --obj\n"
         "  --no-crossings      do not count cloth through cloth (it takes a while on fine cloth)\n"
         "  --quiet             print only the table of how each case ended\n"
@@ -206,7 +208,13 @@ std::optional<Request> requestFrom(int argc, char** argv) {
                 request.fabrics.emplace_back(static_cast<std::size_t>(number) - 1);
             }
         } else if (arg == "--grain") request.grain = std::stod(std::string(value()));
-        else if (arg == "--rating") request.rating = true;
+        else if (arg == "--warmup-steps") {
+            const std::string count(value());
+            std::size_t parsed = 0;
+            request.warmupSteps = std::stoi(count, &parsed);
+            if (parsed != count.size() || request.warmupSteps < 1 || request.warmupSteps > 240)
+                throw std::invalid_argument("--warmup-steps needs 1 to 240.");
+        } else if (arg == "--rating") request.rating = true;
         else if (arg == "--no-crossings") request.crossings = false;
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
@@ -564,26 +572,41 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     for (const Error& error : shapes.errors) std::printf("%s: the pattern has a problem: %s\n", label.c_str(), error.message.c_str());
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
     const sim::Placement asArranged = sim::arranged(garment.document, mesh);
-    sim::Cloth cloth(mesh, asArranged);
     std::vector<uint32_t> leftOut;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.frozen, mesh.panels[p].panel)) leftOut.push_back(p);
-    if (!leftOut.empty()) cloth.leaveOut(leftOut);
-    for (uint32_t p = 0; p < mesh.panels.size(); ++p)
-        if (std::ranges::contains(garment.pinned, mesh.panels[p].panel))
-            for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point) cloth.pin(p, point);
     // Only the middle of each top while the seams close, all of it once they have.
-    const auto pinTheTop = [&](double within) {
+    const auto pinTheTop = [&](sim::Cloth& cloth, double within) {
         if (!garment.heldAtTheTop) return;
         for (uint32_t p = 0; p < mesh.panels.size(); ++p)
             for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point)
                 if (mesh.panels[p].points[point].y > 39.9 && std::abs(mesh.panels[p].points[point].x - 9.0) < within) cloth.pin(p, point);
     };
-    pinTheTop(3.0);
+    const auto prepare = [&](sim::Cloth& cloth) {
+        if (!leftOut.empty()) cloth.leaveOut(leftOut);
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            if (std::ranges::contains(garment.pinned, mesh.panels[p].panel))
+                for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point) cloth.pin(p, point);
+        pinTheTop(cloth, 3.0);
+    };
+    double warmupTime = 0.0;
+    if (request.warmupSteps > 0) {
+        sim::Cloth warm(mesh, asArranged);
+        prepare(warm);
+        const auto start = Clock::now();
+        for (int step = 0; step < request.warmupSteps; ++step) {
+            warm.step(*garment.body);
+            if (!warm.sound()) throw std::runtime_error("Broken warm-up");
+        }
+        warmupTime = millisecondsSince(start);
+        std::printf("WARMUP,%d,%.6f\n", request.warmupSteps, warmupTime);
+    }
+    sim::Cloth cloth(mesh, asArranged);
+    prepare(cloth);
     std::size_t particleCount = 0, triangleCount = 0;
     for (const sim::PanelMesh& panel : mesh.panels) particleCount += panel.points.size(), triangleCount += panel.triangles.size();
     if (!request.quiet) std::printf("\n%s: %zu panels, %zu particles, %zu triangles, %zu stitches (made in %.0f ms)\n", label.c_str(), mesh.panels.size(), particleCount, triangleCount,
-                mesh.stitches.size(), millisecondsSince(began));
+                mesh.stitches.size(), millisecondsSince(began) - warmupTime);
     if (!request.quiet) std::printf("  cloth s   ms/step  worst ms  fastest cm/s  crossings  in body  deepest cm  widest stitch  lowest  highest  stretch  state\n");
 
     const int steps = static_cast<int>(std::lround(request.seconds * 60.0));
@@ -647,7 +670,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         }
         if (stopped || !cloth.sound()) break;
     }
-    pinTheTop(1e9);
+    pinTheTop(cloth, 1e9);
     // The hem led up the outside, a quarter of the way round at a time, as fingers roll up a sleeve: out from the arm,
     // up along it, and back to it.
     const auto stepNow = [&] {

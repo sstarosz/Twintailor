@@ -45,7 +45,7 @@ def suite(profile):
     return dict(version=2, profile=profile, seconds=4, every=.25, cases=cases)
 
 
-def collect(probe, out, profile, revision=None, machine=None):
+def collect(probe, out, profile, revision=None, machine=None, warmup_steps=None):
     probe, out = probe.resolve(), out.resolve()
     spec = suite(profile)
     stamp = digest(probe)
@@ -55,6 +55,10 @@ def collect(probe, out, profile, revision=None, machine=None):
         env.pop(k, None)
     run = dict(spec=spec, revision=revision or "unattributed",
                machine=machine or platform.node(), recorded=datetime.now(timezone.utc).isoformat(), probe=str(probe), sha256=stamp, recordings={})
+    if warmup_steps is not None:
+        from monitor import monitored
+        from reliability import warmup_duration
+        run.update(warmup_steps=warmup_steps, cpu={})
     start = time.monotonic()
     for key, case in spec["cases"].items():
         print(out.name, key, flush=True)
@@ -64,8 +68,14 @@ def collect(probe, out, profile, revision=None, machine=None):
         if case["fabric"]:
             cmd.extend(["--fabrics", str(case["fabric"])])
         with (out/(key+".txt")).open("wb") as stream:
-            subprocess.run(cmd, env=env, cwd=out, stdout=stream, stderr=subprocess.STDOUT,
-                           check=True, timeout=1000)
+            if warmup_steps is None:
+                subprocess.run(cmd, env=env, cwd=out, stdout=stream, stderr=subprocess.STDOUT,
+                               check=True, timeout=1000)
+            else:
+                cmd.extend(["--warmup-steps", str(warmup_steps)])
+                run["cpu"][key] = monitored(cmd,env,out,stream)
+        if warmup_steps is not None:
+            run["cpu"][key]["warmup_ms"] = warmup_duration(out,key,warmup_steps)
         files = [out/(key+ext) for ext in (".csv", ".txt")]+list((out/key).glob("*.obj"))
         if len(files) != 3:
             raise ValueError(f"{key} did not return one mesh")

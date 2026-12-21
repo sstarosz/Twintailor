@@ -56,6 +56,11 @@ def series(runs, path):
     first = next(iter(runs.values()))
     setup = fingerprint([1, first["protocol"], {k:[v["mesh"], v["initial"], v["name"], v["geometry"]]
                                                for k,v in first["cases"].items()}])
+    steps = first["manifest"].get("warmup_steps")
+    if any(r["manifest"].get("warmup_steps")!=steps for r in runs.values()):
+        raise ValueError("Incompatible warm-up settings")
+    if steps is not None:
+        setup = fingerprint([setup, "performance", steps])
     history = dict(setup=setup, entries=[])
     if path and path.exists():
         history = json.loads(path.read_text(encoding="utf8"))

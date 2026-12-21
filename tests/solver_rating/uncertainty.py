@@ -6,6 +6,7 @@ from pathlib import Path
 from statistics import mean, stdev
 
 from compare import report, table
+from reliability import assess, check_measurement, panel
 from geometry import export
 from metrics import performance, series, fingerprint
 from study import compare_matrix, examine
@@ -87,17 +88,25 @@ def publish(root, history=None):
     plan = json.loads((root/"plan.json").read_text(encoding="utf8"))
     labels = [b["label"] for b in plan["builds"]]
     n = len(plan["order"])
-    if (plan["version"] != 1 or len(set(labels))!=len(labels) or not labels or not 3<=n<=31
+    monitored = plan["version"] == 2
+    if monitored and not 1<=plan["warmup_steps"]<=240:
+        raise ValueError("Invalid warm-up count")
+    if (plan["version"] not in (1,2) or len(set(labels))!=len(labels) or not labels or not 3<=n<=31
             or any(sorted(block)!=list(range(len(labels))) for block in plan["order"])):
         raise ValueError("Invalid trial plan")
-    rounds, all_runs, seen = [], {}, set()
+    rounds, all_runs, seen, readings = [], {}, set(), []
     for number in range(1,n+1):
         runs, folders = {}, {}
+        readings.append({})
         for index,label in enumerate(labels):
             folder = root/f"round-{number:02}-{index}"
             run = examine(folder,{})
             run["performance"] = performance(folder,run)
             check_run(run,plan,index,seen)
+            if monitored:
+                readings[-1][label] = check_measurement(folder,run,plan)
+            elif "warmup_steps" in run["manifest"]:
+                raise ValueError("Monitored recordings require a performance plan")
             runs[label], folders[label] = run, folder
             all_runs[f"{label} / {number}"] = run
         compare_matrix(runs)
@@ -114,6 +123,14 @@ def publish(root, history=None):
         rounds.append({label:measures(run) for label,run in runs.items()})
     result = summarize(rounds)
     result["plan"] = plan
+    if monitored:
+        audit = assess(result["builds"],readings)
+        result["timing"] = audit
+        print("Timing session",audit["status"],audit["reasons"])
+        if audit["reasons"]:
+            if history:
+                print("Shared history skipped. Keeping all measurements in the session directory.")
+            history = None
     page = dashboard(result)
     series(all_runs,history or root/"history.json")
     (root/"summary.json").write_text(json.dumps(result,indent=2,allow_nan=False),encoding="utf8")
@@ -148,6 +165,8 @@ def dashboard(result):
              '<div id="legend"></div><svg id="plot" viewBox="0 0 960 340" role="img" aria-label="Quality versus performance"></svg></section>',
              '<section><h2>Run averages</h2><p>Mean and 95% interval across rounds. Identical means every round returned the same reading. Timing columns average the per-case statistics. Mean intervals respect metric bounds. Original limits are saved in summary.json.</p>',
              table(["Build"]+[fields[k] for k in keys],rows),'</section>']
+    if "timing" in result:
+        parts.insert(2,panel(result["timing"],plan["warmup_steps"],table))
     if result["paired"]:
         parts += [f'<section><h2>Paired changes from {escape(labels[0])}</h2><p>Each comparison subtracts the baseline from the same round. Positive scores and lower milliseconds favor the candidate. A range spanning zero leaves the direction uncertain.</p>']
         parts.append(table(["Measure"]+labels[1:],[[fields[k]]+[display(d[k],True) for d in result["paired"].values()] for k in keys]))
