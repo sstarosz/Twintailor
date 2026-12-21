@@ -2607,13 +2607,27 @@ TEST_CASE("a source with no anchor of its own is mirrored about the middle of it
     EXPECT((there.anchor == Vec2{-15, 25}), "the middle of the instance's outline");
 }
 
+TEST_CASE("a trouser leg bent far round, nearer the body's middle than a quarter of its flat width, is mirrored round the other leg")
+{
+    Document doc;
+    const PanelId leg = doc.add(Panel{.name = "leg"});
+    doc.add(leg, Rect{.width = 37_cm, .height = 92_cm});
+    doc.arrange(leg, Arrangement{.placed = true, .at = {-8, 57, -23}, .turn = 180, .wrap = 300});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+
+    drafting.handle(session, AddBeside{leg, Follow::MirroredInstance});
+    const Arrangement there = session.document().get(session.document().panels()[1]).arrangement;
+    EXPECT((there.at == Vec3{8, 57, -23} && there.wrap == 300), "the mirror image, bent as the leg is");
+}
+
 TEST_CASE("instances of a panel on the body's middle, plain instances and copies stand where the table has them")
 {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front", .at = {10, 60}});
     doc.add(front, Rect{.width = 40_cm, .height = 20_cm});
-    // Less than a quarter of its width to a side: its mirror image would start inside it.
-    doc.arrange(front, Arrangement{.placed = true, .at = {9.9, 104, 14}, .wrap = 165, .anchor = Vec2{20, 10}});
+    // Bent, it is 27.5 cm wide. Less than a quarter of that to a side, its mirror image would start inside it.
+    doc.arrange(front, Arrangement{.placed = true, .at = {6.8, 104, 14}, .wrap = 165, .anchor = Vec2{20, 10}});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const auto standsFromTheTable = [&](PanelId panel) {

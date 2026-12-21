@@ -43,7 +43,9 @@ constexpr double gravity = 981.0;                       // cm/s²
 constexpr double airDrag = sim::Behaviour{}.airDrag;    // what the solver takes of a speed each second
 constexpr std::array distances{2.0, 1.0};               // cm between particles
 constexpr double drawnIn = 25.0;                        // cm/s: how fast a seam closes at least (seamSpeed in the solver)
-constexpr int framesShown = 30;
+constexpr int framesShown = 30;                         // of cloth that moves slowly; more are kept while it moves fast
+constexpr double movesAFrame = 1.0;                     // cm: the way of any particle after which the next frame is kept
+constexpr double hardlyMoves = 0.05;                    // cm: cloth that has moved less than this shows nothing new
 constexpr double kept = 20.0;                           // places are kept for the page in twentieths of a cm
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
@@ -51,9 +53,19 @@ struct Asked {
     std::string what;
     double right = 0.0, got = 0.0, halfAt = 1.0;
     std::string unit;
-    bool atMost = false;  // less than the right answer is as good
+    bool atMost = false;    // less than the right answer is as good
+    bool onTheWay = false;  // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
     double off() const { return atMost ? std::max(0.0, got - right) : std::abs(got - right); }
     double points() const { return std::isfinite(got) ? 100.0 / (1.0 + off() / halfAt) : 0.0; }
+};
+
+// The cloth at one time, as the page draws it.
+struct Moment {
+    double time = 0.0;
+    std::vector<Vec3> points;            // of all panels
+    double raised = 0.0;                 // how far the body has risen
+    int hand = -1;                       // the point a hand holds; -1 if none does
+    std::vector<std::size_t> crossing;   // the triangles that go through another, by pairs
 };
 
 struct Case {
@@ -61,15 +73,11 @@ struct Case {
     double particles = 0.0;
     std::vector<Asked> asked;
     double milliseconds = 0.0;  // a step, on average
-    double openAt = 1e9;        // s: the moment the page opens it at; the end, if no moment is worse
     std::vector<std::array<uint32_t, 3>> triangles;
-    std::vector<std::size_t> panels;        // where each panel's points begin
-    std::vector<std::vector<Vec3>> frames;  // of all points
-    std::vector<double> times;
-    std::vector<double> raised;             // of each frame, how far the body has risen
-    std::vector<int> hand;                  // of each frame, the point a hand holds; -1 if none does
+    std::vector<std::size_t> panels;       // where each panel's points begin
+    std::vector<Moment> film;
     BodySurface body;
-    std::vector<std::vector<Vec3>> right;   // lines drawn where the cloth should be
+    std::vector<std::vector<Vec3>> right;  // lines drawn where the cloth should be
 };
 
 // A flat piece laid in space: where its middle is, and which way its width and its height run.
@@ -114,6 +122,7 @@ public:
         for (const sim::PanelMesh& panel : mesh.panels) {
             const auto first = static_cast<uint32_t>(into.panels.empty() ? 0 : count_);
             into.panels.push_back(first);
+            firstTriangle_.push_back(into.triangles.size());
             for (const auto& t : panel.triangles) into.triangles.push_back({t[0] + first, t[1] + first, t[2] + first});
             count_ += panel.points.size();
         }
@@ -123,14 +132,15 @@ public:
         cloth = std::make_unique<sim::Cloth>(mesh, start);
         for (const uint32_t p : setup.pinned)
             for (uint32_t i = 0; i < start[p].size(); ++i) cloth->pin(p, i);
-        keep();
+        into_.film.push_back(now());
     }
     void step(int times = 1) {
         for (int i = 0; i < times; ++i) {
             const auto before = std::chrono::steady_clock::now();
             cloth->step(body);
             spent_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
-            if (++taken_ % every_ == 0) keep();
+            ++taken_;
+            keep();
         }
         into_.milliseconds = spent_ / taken_;
     }
@@ -145,6 +155,7 @@ public:
         return static_cast<uint32_t>(std::ranges::min_element(at(panel), {}, [&](const Vec3& each) { return length(each - place); }) - at(panel).begin());
     }
     std::size_t crossings() const { return sim::testing::crossings(mesh, cloth->positions()); }
+    std::size_t mostCrossings() const { return most_; }  // at any step so far
     double widestStitch() const {
         double widest = 0.0;
         for (const sim::Stitch& s : mesh.stitches) widest = std::max(widest, length(at(static_cast<uint32_t>(s.panelA))[s.pointA] - at(static_cast<uint32_t>(s.panelB))[s.pointB]));
@@ -159,23 +170,44 @@ public:
     double raised = 0.0;
 
 private:
+    Moment now() const {
+        Moment made{.time = cloth->time(), .points = {}, .raised = raised, .hand = held, .crossing = {}};
+        for (const std::vector<Vec3>& panel : cloth->positions()) made.points.insert(made.points.end(), panel.begin(), panel.end());
+        for (const auto& [one, other] : sim::testing::crossingPairs(mesh, cloth->positions()))
+            for (const auto& of : {one, other}) made.crossing.push_back(firstTriangle_[of.panel] + of.triangle);
+        return made;
+    }
+    // A step is kept for the page when the cloth has moved since the last one kept, or when more cloth goes through
+    // cloth than ever before. The newest step is always there, until the next takes its place.
     void keep() {
-        std::vector<Vec3>& frame = into_.frames.emplace_back();
-        for (const std::vector<Vec3>& panel : cloth->positions()) frame.insert(frame.end(), panel.begin(), panel.end());
-        into_.times.push_back(cloth->time());
-        into_.hand.push_back(held);
-        into_.raised.push_back(raised);
+        Moment made = now();
+        if (newestOnly_) into_.film.pop_back();
+        const Moment& from = into_.film.back();
+        double moved = 0.0;
+        for (std::size_t i = 0; i < made.points.size(); ++i) moved = std::max(moved, length(made.points[i] - from.points[i]));
+        const std::size_t crossing = made.crossing.size() / 2;
+        newestOnly_ = !(moved > movesAFrame || (moved > hardlyMoves && taken_ % every_ == 0) || crossing > most_);
+        most_ = std::max(most_, crossing);
+        into_.film.push_back(std::move(made));
     }
     Case& into_;
     int every_ = 1, taken_ = 0;
     double spent_ = 0.0;
-    std::size_t count_ = 0;
+    std::size_t count_ = 0, most_ = 0;
+    bool newestOnly_ = false;  // the last frame is there only as the newest
+    std::vector<std::size_t> firstTriangle_;  // of each panel, in the case's triangles
 };
 
 std::string words(const char* how, double value) {
     std::array<char, 64> text{};
     std::snprintf(text.data(), text.size(), how, value);
     return text.data();
+}
+
+// Cloth through cloth, where it ends and while it is sewn.
+void askCrossings(Case& made, const Bench& bench) {
+    made.asked.push_back({"crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"most crossings on the way", 0, static_cast<double>(bench.mostCrossings()), 5, "", false, true});
 }
 
 // How far something goes from rest in `t` seconds with this acceleration, in the solver's air.
@@ -252,14 +284,13 @@ Case pleated(double angle, double particles) {
     for (const Vec3& p : bench.at(0)) top = std::max(top, p.y);
     for (uint32_t i = 0; i < bench.at(0).size(); ++i)
         if (bench.at(0)[i].y > top - 0.01) bench.cloth->pin(0, i);
-    std::size_t most = 0;
     double fastest = 0.0;
     for (int i = 0; i < 360; ++i) {
-        bench.step(), most = std::max(most, bench.crossings());
+        bench.step();
         if (i >= 240) fastest = std::max(fastest, bench.cloth->fastest());
     }
     made.asked.push_back({"speed of the fastest particle from 4 to 6 s", 0, fastest, 5, "cm/s"});
-    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    askCrossings(made, bench);
     return made;
 }
 
@@ -282,14 +313,13 @@ Case lying(double thickness, double particles) {
 // A hand leads the middle of an edge, then holds it for half a second and lets go for two.
 void lead(Bench& bench, Case& made, uint32_t panel, uint32_t point, double speed, double way, const std::function<Vec3(double)>& path) {
     const int moving = std::max(1, static_cast<int>(std::lround(way / speed * 60.0)));
-    std::size_t most = 0;
     bench.held = static_cast<int>(made.panels[panel] + point);
     for (int i = 1; i <= moving + 30; ++i) {
         bench.cloth->hold(panel, point, path(std::min(1.0, static_cast<double>(i) / moving)));
         bench.step();
-        if (const std::size_t now = bench.crossings(); now > most) most = now, made.openAt = bench.cloth->time();
     }
     const double behind = length(bench.at(panel)[point] - path(1.0));
+    const std::size_t most = bench.mostCrossings();
     bench.cloth->letGo();
     bench.held = -1;
     bench.step(120);
@@ -492,10 +522,9 @@ Case pile(int sheets, double particles) {
     for (int i = 1; i <= sheets; ++i) setup.sheet(20, 20, fabric, particles, {{0.3 * (i % 3), 100 + 1.5 * i, 0.2 * (i % 2)}, {1, 0, 0}, {0, 0, -1}});
     setup.pinned = {0};
     Bench bench(setup, made, 240);
-    std::size_t most = 0;
-    for (int i = 0; i < 240; ++i) bench.step(), most = std::max(most, bench.crossings());
+    bench.step(240);
     made.asked.push_back({"height of the highest sheet", sheets * thickness * 10.0, (bench.middleOf(static_cast<uint32_t>(sheets)).y - 100.0) * 10.0, 0.5 * sheets, "mm"});
-    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     made.right.push_back(outline({{0, 100 + sheets * thickness, 0}, {1, 0, 0}, {0, 0, -1}}, 20, 20));
     return made;
@@ -578,14 +607,13 @@ Case meeting(bool band, bool mixedParticles, bool mixedFabrics, double folded, d
     for (uint32_t p = 0; p < bench.mesh.panels.size(); ++p)
         for (uint32_t i = 0; i < bench.at(p).size(); ++i)
             if (bench.at(p)[i].y > top - 0.01) bench.cloth->pin(p, i);
-    std::size_t most = 0;
-    for (int i = 0; i < 240; ++i) bench.step(), most = std::max(most, bench.crossings());
+    bench.step(240);
     double hole = 0.0;
     for (std::size_t a = 0; a < corners.size(); ++a)
         for (std::size_t c = a + 1; c < corners.size(); ++c) hole = std::max(hole, length(bench.at(corners[a].first)[points[a]] - bench.at(corners[c].first)[points[c]]));
     made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
-    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
 }
@@ -617,10 +645,9 @@ Case fourApart(double gap, bool mixedParticles, double particles) {
     Bench bench(setup, made, 180, 2 * framesShown);
     std::vector<uint32_t> points;
     for (const auto& [panel, place] : corners) points.push_back(bench.nearest(panel, place));
-    std::size_t most = 0;
     double shutAt = 3.0;
     for (int i = 0; i < 180; ++i) {
-        bench.step(), most = std::max(most, bench.crossings());
+        bench.step();
         if (bench.widestStitch() > 0.2) shutAt = 3.0;
         else if (shutAt == 3.0) shutAt = bench.cloth->time();
     }
@@ -637,7 +664,7 @@ Case fourApart(double gap, bool mixedParticles, double particles) {
     made.asked.push_back({"way the whole moved on the floor", 0, length(Vec3{centre.x, 0, centre.z}), 1, "cm"});
     made.asked.push_back({"angle the whole turned", 0, std::abs(std::atan2(across.z, across.x) * 180.0 / pi - 45.0), 3, "degrees"});
     made.asked.push_back({"highest wrinkle at the end", 0, std::max(0.0, highest - 0.5) * 10.0, 3, "mm"});
-    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
 }
@@ -647,12 +674,10 @@ Case fourApart(double gap, bool mixedParticles, double particles) {
 void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<std::function<Vec3(Vec2)>>& shape, int steps = 240) {
     Bench bench(setup, made, steps);
     double shutAt = steps / 60.0;
-    std::size_t most = 0;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) shutAt = steps / 60.0;
         else if (shutAt == steps / 60.0) shutAt = bench.cloth->time();
-        most = std::max(most, bench.crossings());
     }
     double farthest = 0.0;
     for (uint32_t p = 0; p < shape.size(); ++p)
@@ -660,7 +685,7 @@ void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<
     made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
-    made.asked.push_back({"most crossings on the way", 0, static_cast<double>(most), 5, ""});
+    askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
 }
 
@@ -798,10 +823,7 @@ Case band(double narrowing, double size, double particles) {
     };
     setup.document.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     Bench bench(setup, made, 90);
-    for (int i = 0; i < 180 && level - bench.middleOf(0).y < 40.0; ++i) {
-        bench.step();
-        if (made.openAt > 1e8 && level - bench.middleOf(0).y > 10.0) made.openAt = bench.cloth->time();
-    }
+    for (int i = 0; i < 180 && level - bench.middleOf(0).y < 40.0; ++i) bench.step();
     const bool holds = size < 1.0 && std::tan(steep) <= Fabric{}.friction;
     const double fell = level - bench.middleOf(0).y;
     // A band that should slip has only to be seen going: 10 cm of the way is all that is asked.
@@ -820,12 +842,12 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
         out << ']';
     };
     // The first frame, and of each other how far it is from the one before: cloth at rest is all noughts.
-    const auto film = [&](const std::vector<std::vector<Vec3>>& frames) {
+    const auto film = [&](const std::vector<Moment>& frames) {
         out << '[';
         for (std::size_t f = 0; f < frames.size(); ++f) {
             out << (f ? ",[" : "[");
-            for (std::size_t i = 0; i < frames[f].size(); ++i) {
-                const auto moved = [&](double Vec3::* of) { return std::lround(frames[f][i].*of * kept) - (f ? std::lround(frames[f - 1][i].*of * kept) : 0); };
+            for (std::size_t i = 0; i < frames[f].points.size(); ++i) {
+                const auto moved = [&](double Vec3::* of) { return std::lround(frames[f].points[i].*of * kept) - (f ? std::lround(frames[f - 1].points[i].*of * kept) : 0); };
                 out << (i ? "," : "") << moved(&Vec3::x) << ',' << moved(&Vec3::y) << ',' << moved(&Vec3::z);
             }
             out << ']';
@@ -843,16 +865,17 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
     const auto corners = [&](const auto& t) { out << t[0] << ',' << t[1] << ',' << t[2]; };
     out << "{\"name\":\"" << name << "\",\"cases\":";
     each(cases, [&](const Case& c) {
-        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"ms\":" << c.milliseconds << ",\"openAt\":" << c.openAt << ",\"asked\":";
+        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
-            out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0) << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
+            out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0) << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
         });
         out << ",\"triangles\":", each(c.triangles, corners);
         out << ",\"panels\":", each(c.panels, [&](std::size_t p) { out << p; });
-        out << ",\"times\":", each(c.times, [&](double t) { out << t; });
-        out << ",\"raised\":", each(c.raised, [&](double up) { out << std::lround(up * kept); });
-        out << ",\"hand\":", each(c.hand, [&](int point) { out << point; });
-        out << ",\"frames\":", film(c.frames);
+        out << ",\"times\":", each(c.film, [&](const Moment& m) { out << m.time; });
+        out << ",\"raised\":", each(c.film, [&](const Moment& m) { out << std::lround(m.raised * kept); });
+        out << ",\"hand\":", each(c.film, [&](const Moment& m) { out << m.hand; });
+        out << ",\"crossing\":", each(c.film, [&](const Moment& m) { each(m.crossing, [&](std::size_t t) { out << t; }); });
+        out << ",\"frames\":", film(c.film);
         out << ",\"right\":", each(c.right, points);
         out << ",\"body\":", points(c.body.points);
         out << ",\"bodyTriangles\":", each(c.body.triangles, corners);

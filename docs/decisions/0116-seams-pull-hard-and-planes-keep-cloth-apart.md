@@ -2,6 +2,7 @@
 
 **Date:** 21 December 2026, with the owner
 **Issues/PRs:** #497
+**Changed by:** [0119](0119-every-seam-is-pulled-by-one-force.md): how seams are pulled, and the sliding
 
 ## Context
 
