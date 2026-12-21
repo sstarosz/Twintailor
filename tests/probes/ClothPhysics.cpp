@@ -544,6 +544,58 @@ Case meeting(bool band, bool mixedParticles, bool mixedFabrics, double folded, d
     return made;
 }
 
+// Four pieces lie apart on the floor, each to be sewn to two others: all four seams close at once, and the four
+// corners meet in one middle, where it was. Nothing is held.
+Case fourApart(double gap, bool mixedParticles, double particles) {
+    Case made{.test = "meeting", .name = words("four pieces on the floor, all %.1f cm apart", gap) + (mixedParticles ? ", particles of two sizes" : ""), .particles = particles};
+    constexpr double side = 12.0;
+    const Vec3 x{1, 0, 0}, back{0, 0, -1}, middle{0, 0.4, 0};
+    Setup setup;
+    setup.ground = true;
+    const FabricId fabric = setup.document.add(Fabric{});
+    std::array<PanelId, 4> panels;
+    std::array<OpRef<Rect>, 4> rects;
+    std::vector<std::pair<uint32_t, Vec3>> corners;
+    for (uint32_t p = 0; p < 4; ++p) {
+        const double column = p % 2 ? 1.0 : -1.0, row = p < 2 ? 1.0 : -1.0;
+        const Vec3 away = x * (column * gap / 2.0) + back * (row * gap / 2.0), ends = middle + x * (column * side / 2.0) + back * (row * side / 2.0);
+        panels[p] = setup.sheet(side, side, fabric, mixedParticles && (p == 1 || p == 2) ? particles * 1.37 : particles, {ends + away, x, back}, &rects[p]);
+        corners.emplace_back(p, middle + away);
+        made.right.push_back(outline({ends, x, back}, side, side));
+    }
+    const auto sew = [&](int a, const auto& of, int with, const auto& its) { setup.document.add(Seam::between({panels[a], of}, {panels[with], its})); };
+    sew(0, rects[0].right(), 1, rects[1].left());
+    sew(2, rects[2].right(), 3, rects[3].left());
+    sew(0, rects[0].bottom(), 2, rects[2].top());
+    sew(1, rects[1].bottom(), 3, rects[3].top());
+    Bench bench(setup, made, 180, 2 * framesShown);
+    std::vector<uint32_t> points;
+    for (const auto& [panel, place] : corners) points.push_back(bench.nearest(panel, place));
+    std::size_t most = 0;
+    double shutAt = 3.0;
+    for (int i = 0; i < 180; ++i) {
+        bench.step(), most = std::max(most, bench.crossings());
+        if (bench.widestStitch() > 0.2) shutAt = 3.0;
+        else if (shutAt == 3.0) shutAt = bench.cloth->time();
+    }
+    double hole = 0.0, highest = 0.0;
+    for (std::size_t a = 0; a < 4; ++a)
+        for (std::size_t c = a + 1; c < 4; ++c) hole = std::max(hole, length(bench.at(corners[a].first)[points[a]] - bench.at(corners[c].first)[points[c]]));
+    for (uint32_t p = 0; p < 4; ++p)
+        for (const Vec3& each : bench.at(p)) highest = std::max(highest, each.y);
+    made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
+    // Pulled together evenly from all sides, the whole has no reason to go anywhere or to turn.
+    const Vec3 centre = (bench.middleOf(0) + bench.middleOf(1) + bench.middleOf(2) + bench.middleOf(3)) * 0.25, across = bench.middleOf(3) - bench.middleOf(0);
+    made.asked.push_back({"way the whole moved on the floor", 0, length(Vec3{centre.x, 0, centre.z}), 1, "cm"});
+    made.asked.push_back({"angle the whole turned", 0, std::abs(std::atan2(across.z, across.x) * 180.0 / pi - 45.0), 3, "degrees"});
+    made.asked.push_back({"highest wrinkle at the end", 0, std::max(0.0, highest - 0.5) * 10.0, 3, "mm"});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(most), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    return made;
+}
+
 // Pieces that are held by several seams at once. `shape` says where each panel should end, as `bent` says where it
 // begins: every seam is to be shut in the time its gap needs alone, and the cloth to lie in that shape and rest.
 void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<std::function<Vec3(Vec2)>>& shape, int steps = 240) {
@@ -807,6 +859,9 @@ int main(int argc, char** argv) {
                 for (const double stiffness : {300.0, 1000.0}) cases.push_back(drooping(stiffness, 6, particles));
                 for (const double stiffness : {500.0, 1000.0}) cases.push_back(drooping(stiffness, 8, particles));
             }
+            if (wanted("meeting"))
+                for (const double gap : {1.5, 5.0})
+                    for (const bool mixed : {false, true}) cases.push_back(fourApart(gap, mixed, particles));
             if (wanted("meeting"))
                 for (const bool band : {false, true}) {
                     cases.push_back(meeting(band, false, false, 0, particles));
