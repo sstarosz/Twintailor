@@ -274,6 +274,7 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
+        bool gently = false;  // whether it sews a small panel, which a hard pull would crumple
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,

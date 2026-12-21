@@ -36,6 +36,7 @@ constexpr int mostSubSteps = 960;
 // gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
+constexpr double smallPart = 0.1;           // of the weight of the heaviest panel: one lighter is sewn gently
 
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
@@ -373,7 +374,14 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         threads_.push_back(thread);
     }
     findFront();
-    for (Thread& thread : threads_) thread.left = gapOf(thread);
+    std::vector<double> weight(mesh.panels.size(), 0.0);
+    for (std::size_t i = 0; i < cloth_.at.size(); ++i)
+        if (cloth_.own[i] > 0.0) weight[cloth_.panelOf[i]] += 1.0 / cloth_.own[i];
+    const double small = weight.empty() ? 0.0 : smallPart * std::ranges::max(weight);
+    for (Thread& thread : threads_) {
+        thread.left = gapOf(thread);
+        thread.gently = std::min(weight[cloth_.panelOf[thread.a]], weight[cloth_.panelOf[thread.b]]) < small;
+    }
     // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
     // layers with the triangles round its first, two triangles from it, and the sides at the one with the
     // sides at the other.
@@ -641,6 +649,9 @@ constexpr double seamSpeed = 40.0;      // cm per second: about how fast a seam 
 constexpr double seamStiffness = 1e4;   // g/s^2
 constexpr double softFor = 0.5;         // seconds
 constexpr double softAbove = 1.0;       // cm
+// A small panel (a collar, a cuff, a band) is so light that such a pull crumples it before the rest of the
+// garment has come round: its seams close evenly, all at the same moment.
+constexpr double gentlyFor = 0.8;       // seconds
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
 constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
@@ -1759,12 +1770,14 @@ void Solver::keepFoldsOfSeams() {
 
 void Solver::pullStitches(bool drawIn, const Now& now) {
     const double soft = sewing() ? std::max(0.0, 1.0 - (time_ - sewingFrom_) / softFor) : 0.0;
-    const double give = soft / (seamStiffness * now.h * now.h);
+    const double spring = soft / (seamStiffness * now.h * now.h);
+    const double gentle = gentlyFor - (time_ - sewingFrom_);
     for (Thread& thread : threads_) {
         if (!thread.holds) continue;
-        // A stitch is a thread drawn in: it may be no longer than the layers between, and it carries weight
-        // like any thread.
-        if (drawIn) thread.left = 0.0;
+        // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers
+        // between, and it carries weight like any thread.
+        if (drawIn) thread.left = thread.gently && gentle > now.h ? thread.left * (1.0 - now.h / gentle) : 0.0;
+        const double give = thread.gently ? 0.0 : spring;
         const double held = thread.left + thread.apart;
         const double wb = cloth_.lightness[thread.b];
         if (thread.under == 0.0) {
