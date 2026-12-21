@@ -22,6 +22,10 @@ may touch, instead of a ball round each particle.
 - Large panels are pulled together as by a spring, from the first step.
 - Three kinds of seams close evenly instead, all at the same moment, in 0.8 seconds or less: those of a panel lighter
   than a tenth of the heaviest one, those that sew a panel to itself, and those with a fold.
+- A garment whose seams all pull hard slides on the body, with no friction, until 1.5 seconds after sewing began. Its
+  seams are shut in 0.1 seconds, before it lies on the body; held at once, the T-shirt body was caught in an armpit and
+  hung twisted from there at 3 of 8 particle distances. A garment with seams that close evenly has settled by the time
+  they are shut, and keeps its friction then: without it a skirt slipped 4 cm down from its waistband.
 - The extra sub-steps for cloth that goes through cloth (0115) stop once it hardly comes out any more.
 
 ## What follows
@@ -29,7 +33,7 @@ may touch, instead of a ball round each particle.
 - Sewn on the clock of the cloth: the T-shirt body in 0.1 seconds instead of 0.7, the Trousers in 0.8 instead of 1.1,
   the Fitted shirt and trousers in 0.9 instead of 1.8. The Fitted shirt takes 0.9 instead of 0.8.
 - The T-shirt sample ends with cloth through cloth in more places: 71 after 4 seconds against 11. Its sleeves start through
-  its body. All 14 samples together end with 91 against 12.
+  its body. All 14 samples together end with 81 against 12.
 - Where cloth ends through cloth depends on very small changes: a rounding error alone moved the Fitted shirt and
   trousers from 0 places to 300. A change here is judged by all samples together, not by one.
 - Tried and left: the spring for every seam (the Fitted shirt's light collar crumpled within 0.03 seconds and went

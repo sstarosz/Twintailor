@@ -66,6 +66,7 @@ struct Particles {
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it keeps its weight and friction while seams are drawn closed
+    std::vector<uint8_t> slides;     // one: its seams have just closed, and the body's friction does not hold it yet
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -382,6 +383,7 @@ private:
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
     void markDraped();           // what takes part is draped
+    void letSlide();             // a garment all of whose seams pulled hard slides on the body for a moment
     void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list

@@ -533,8 +533,8 @@ label on GitHub.
   - Cloth that goes through cloth is moved back out, but not where a seam
     holds it there, pulled tight: within two triangles of a seam it stays.
     After four seconds at particles 2 cm apart the T-shirt sample keeps 71
-    crossings, most of them because its sleeves start through its body, the T-shirt body 7, the T-shirt and
-    trousers 7, the fitted shirt and trousers 2, the fitted shirt and the trousers none.
+    crossings, most of them because its sleeves start through its body, the T-shirt and
+    trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
   - The pleated skirt sample ends with no crossings, but a few small
     places still show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through

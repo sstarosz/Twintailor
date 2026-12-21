@@ -339,6 +339,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     cloth_.own = cloth_.lightness;
     out_.assign(mesh.panels.size(), 0);
     cloth_.draped.assign(cloth_.at.size(), 0);
+    cloth_.slides.assign(cloth_.at.size(), 0);
     put_ = given.put;
     put_.resize(mesh.panels.size(), Put::Arranged);
     for (const uint32_t panel : given.draped) drape(panel);
@@ -648,6 +649,10 @@ constexpr double seamSpeed = 25.0;      // cm per second: how fast a thread is d
 // as a spring of `seamStiffness` for the first `softFor` of sewing, growing to its whole strength, so that a
 // garment wraps the body in a fraction of a second without flying off it.
 constexpr double seamStiffness = 1e4;   // g/s^2
+// Seams that pull hard are closed before the garment lies on the body. Held by friction at once, it stays
+// caught where it was thrown, a side seam in an armpit, and hangs twisted from there. A garment with seams that
+// close evenly has had that time by then, and would slip down from its waistband.
+constexpr double slidesFor = 1.5;       // seconds from when sewing began
 constexpr double softFor = 0.5;         // seconds
 constexpr double softAbove = 1.0;       // cm
 // Not every seam bears such a pull. A small panel (a collar, a cuff, a band) is so light that it crumples before
@@ -1688,6 +1693,7 @@ Solver::Now Solver::startStep(const Body& body) {
     for (std::size_t p = 0; p < put_.size(); ++p)
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     cloth_.from = cloth_.at;
+    if (time_ - sewingFrom_ >= slidesFor) std::ranges::fill(cloth_.slides, std::uint8_t{0});
     const double touching = layersApart(thickness_);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
@@ -1726,12 +1732,13 @@ void Solver::holdBack(std::span<const uint32_t> of, double times, const Now& now
     for (const uint32_t i : of) {
         const double depth = cloth_.pressed[i];
         if (depth < 1e-12) continue;
+        const double holds = cloth_.slides[i] != 0 ? 0.0 : now.holds[cloth_.draped[i]];
         outOfBody_[i] += static_cast<float>(depth);
         const Vec3 pushed = cloth_.pushedOut[i], moved = cloth_.at[i] - cloth_.before[i];
         const double way = length(pushed);
         const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
         const double slid = length(sideways);
-        if (slid > 1e-12) cloth_.at[i] = cloth_.at[i] - sideways * (std::min(slid, times * now.holds[cloth_.draped[i]] * cloth_.friction[i] * depth) / slid);
+        if (slid > 1e-12) cloth_.at[i] = cloth_.at[i] - sideways * (std::min(slid, times * holds * cloth_.friction[i] * depth) / slid);
     }
 }
 
@@ -2071,6 +2078,7 @@ void Solver::checkTheSeams() {
     const bool allClosed = std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
     seamsClosed_ = allClosed || time_ - drawnInAt_ >= givingUpAfter;
     if (!seamsClosed_) return;
+    letSlide();
     markDraped();
     if (!allClosed) listOpenSeams();
 }
@@ -2132,6 +2140,18 @@ void Solver::drawSeamsInAgain(double within) {
     for (Thread& thread : threads_) thread.left = gapOf(thread);
     sewAgain();
     keepClosedSeams(within);
+}
+
+void Solver::letSlide() {
+    if (time_ - sewingFrom_ >= slidesFor) return;
+    if (garmentOf_.size() != firstOf_.size()) return;  // no step was made: nothing was sewn
+    std::vector<char> pulled(firstOf_.size(), 0), even(firstOf_.size(), 0);
+    for (const Thread& thread : threads_)
+        if (thread.holds) (thread.gently ? even : pulled)[garmentOf_[cloth_.panelOf[thread.a]]] = 1;
+    for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
+        const uint32_t garment = garmentOf_[cloth_.panelOf[i]];
+        if (pulled[garment] != 0 && even[garment] == 0 && cloth_.draped[i] == 0) cloth_.slides[i] = 1;
+    }
 }
 
 void Solver::markDraped() {
