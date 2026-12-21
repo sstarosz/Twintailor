@@ -327,6 +327,7 @@ private:
         double reach = 0.0;                    // how far the search for cloth near cloth looks
     };
     Now startStep(const Body& body);
+    bool isHeldUp(uint32_t panel) const;
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
