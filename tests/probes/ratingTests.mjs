@@ -79,6 +79,15 @@ test("two pieces joined by a shut seam are drawn as one cloth: one face across t
     assert.deepEqual(at(7), at(2));
     assert.deepEqual(openRim(rimOf(triangles), same).length, 6);
 });
+test("two pieces sewn at an edge and lying flat on each other have one face round that edge", () => {
+    // As a pillowcase at its side: the lower piece faces down and the upper one up, joined along x = 1.
+    const points = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0.02, 0, 1, 0, 0, 1, 0, 1, 0, 0.02, 1];
+    const triangles = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6], half = new Array(8).fill(0.1);
+    const {over, under} = slab(points, triangles, half), at = (face, v) => [0, 1, 2].map(d => +face[3 * v + d].toFixed(6));
+    assert.deepEqual(at(over, 5), at(over, 1));
+    assert.deepEqual(at(under, 5), at(under, 1));
+    assert.ok(at(over, 1)[0] > 1.15 && Math.abs(at(over, 1)[1] - 0.01) < 0.02, "the outer face goes round the outside of the edge, as far off as at a sharp fold");
+});
 test("cloth folded square is as thick beside the fold as elsewhere", () => {
     // Two squares that share the side from 0 to 1: one lies in x, the other stands in y.
     const points = [0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0], triangles = [0, 1, 2, 0, 2, 3, 1, 0, 5, 1, 5, 4];
