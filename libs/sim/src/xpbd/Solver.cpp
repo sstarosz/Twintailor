@@ -1075,6 +1075,11 @@ void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
     if (lists.size() < stretchesOf(count)) lists.resize(stretchesOf(count));
 }
 
+// From the second of a pair to the first, each at its place.
+Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, const std::array<double, 4>& share) {
+    return at[who[0]] * share[0] + at[who[1]] * share[1] + at[who[2]] * share[2] + at[who[3]] * share[3];
+}
+
 } // namespace
 
 // Pushes apart the pairs that are nearer than they may come, the lighter particles further, each by its share
@@ -1348,7 +1353,10 @@ void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewi
     for (const std::vector<Near>& found : nearIn_)
         for (const Near& one : found) {
             const Touch& touch = near[one.pair];
-            if (one.at.apart < one.least + nearlyTouching) touching_.push_back({touch.who, one.at.share, one.least});
+            if (one.at.apart < one.least + nearlyTouching) {
+                const bool inside = one.at.apart > 1e-6 && std::ranges::none_of(one.at.share, [](double share) { return std::abs(share) < 1e-6; });
+                touching_.push_back({touch.who, one.at.share, one.least, inside ? std::optional(between(cloth.at, touch.who, one.at.share) * (1.0 / one.at.apart)) : std::nullopt});
+            }
             const bool onePanel = cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[1]] && cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[2]] && cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[3]];
             // A pair with no way between them gets the room it has, and no wall: touching (not yet apart), of a
             // panel that goes through cloth (which side is which is not known), or near in one panel's pattern
@@ -1385,15 +1393,17 @@ void SelfContact::pushApart(Particles& cloth) const {
         const std::array<uint32_t, 4>& who = one.who;
         const std::array<double, 4>& share = one.share;
         const double touching = one.least;
-        const Vec3 between = cloth.at[who[0]] * share[0] + cloth.at[who[1]] * share[1] + cloth.at[who[2]] * share[2] + cloth.at[who[3]] * share[3];
-        const double squared = dot(between, between);
-        if (squared >= touching * touching || squared < 1e-18) continue;
+        // How far apart the two are along the way they were apart, and not how far these places are from each other:
+        // slid past each other they lie as near as before, and pushed from place to place they would be pressed harder
+        // the faster they slide.
+        const Vec3 way = between(cloth.at, who, share);
+        const double apart = one.away ? dot(way, *one.away) : length(way);
+        if (apart >= touching || (!one.away && apart < 1e-9)) continue;
+        const Vec3 away = one.away ? *one.away : way * (1.0 / apart);
         const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
         double whole = 0.0;
         for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k];
         if (whole <= 0.0) continue;
-        const double apart = std::sqrt(squared);
-        const Vec3 away = between * (1.0 / apart);
         const double depth = touching - apart;
         // How the two have slid past each other in this sub-step, across the way they are pushed.
         Vec3 slid{};

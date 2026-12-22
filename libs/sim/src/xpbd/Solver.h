@@ -159,6 +159,7 @@ private:
         std::array<uint32_t, 4> who{};
         std::array<double, 4> share{};
         double least = 0.0;
+        std::optional<Vec3> away;  // from the second to the first; none at a corner or an end, that slides past
     };
     std::vector<Touching> touching_;
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found

@@ -1184,6 +1184,36 @@ TEST_CASE("the cloth under a hand is led through other cloth, and what lies on c
     EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth is left through cloth");
 }
 
+TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction say, and lies still where the slope is less steep than its friction")
+{
+    for (const double slope : {17.0, 22.0}) {
+        constexpr double friction = 0.35;
+        Document doc;
+        const FabricId fabric = doc.add(Fabric{.name = "sheet", .friction = friction});
+        const PanelId under = doc.add(Panel{.name = "under", .fabric = fabric});
+        doc.add(under, Rect{.width = 24_cm, .height = 60_cm});
+        const PanelId over = doc.add(Panel{.name = "over", .fabric = fabric});
+        doc.add(over, Rect{.width = 14_cm, .height = 14_cm});
+        doc.arrange(under, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
+        doc.arrange(over, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Placement start = arranged(doc, mesh);
+        // The way out of the slope, upwards.
+        const std::array<uint32_t, 3> corners = mesh.panels[0].triangles.front();
+        Vec3 out = normalized(cross(start[0][corners[1]] - start[0][corners[0]], start[0][corners[2]] - start[0][corners[0]]));
+        if (out.y < 0.0) out = out * -1.0;
+        for (Vec3& at : start[1]) at = at + out * 0.2;
+        Cloth cloth(mesh, start);
+        for (uint32_t point = 0; point < start[0].size(); ++point) cloth.pin(0, point);
+        run(cloth, Body{}, 1.0);
+        const double angle = slope * std::numbers::pi / 180.0, slid = length(cloth.positions()[1].front() - start[1].front());
+        const double drag = Behaviour{}.airDrag, pull = std::max(0.0, 981.0 * (std::sin(angle) - friction * std::cos(angle)));
+        const double right = pull / (drag * drag) * (drag - 1.0 + std::exp(-drag));  // a second, held back by the air
+        std::printf("      %.0f degrees down, friction %.2f: slid %.1f cm in a second, %.1f is right\n", slope, friction, slid, right);
+        EXPECT((std::abs(slid - right) < 1.0 + 0.1 * right), "as far as its weight pulls it past its friction");
+    }
+}
+
 TEST_CASE("cloth that goes through cloth is moved back out of it")
 {
     // A sheet held still in the air by its edges, and a smaller one arranged aslant through it.
@@ -2031,7 +2061,8 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
                 pressed.open[0], pressed.open[1], pressed.open[2], pressed.open[3], opening.hem, opening.open[0], opening.open[1], opening.open[2], opening.open[3], one.hem, one.open[0], one.open[1],
                 one.open[2], one.open[3]);
     EXPECT((pressed.hem < 28.0), "pressed pleats hang about as wide at the hem as at the band, 24 cm");
-    EXPECT((opening.hem > pressed.hem + 3.0), "pleats that open by 120 degrees hang wider at the hem");
+    for (std::size_t k = 0; k < 4; ++k) EXPECT((opening.open[k] > pressed.open[k] + 2.5), "every pleat that opens by 120 degrees stands open at the hem");
+    EXPECT((opening.hem > pressed.hem + 2.0), "and the hem hangs wider");
     EXPECT((one.open[2] > pressed.open[2] + 1.5), "the pleat whose two folds are not pressed opens");
     EXPECT((one.open[0] < pressed.open[0] + 1.0 && one.open[1] < pressed.open[1] + 1.0), "and the pleats before it stay shut, as the Pleats layer presses them");
 }
