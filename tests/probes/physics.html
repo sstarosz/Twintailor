@@ -23,6 +23,7 @@ canvas{width:100%;flex:1;height:0;min-height:0;background:var(--panel);border-ra
 svg text{fill:var(--soft);font-size:13px}[hidden]{display:none!important}
 .tabs button{padding:4px 7px;font-size:14px}
 .order{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--soft)}
+#fold{margin-left:auto;padding:2px 9px;font-size:14px;min-width:7.5em}
 select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
 #busy{margin:0;padding:8px 14px;font-size:13px;color:var(--half);border-bottom:1px solid var(--line)}
 #list details{margin:0 0 10px}#list summary{display:flex;align-items:center;gap:8px;cursor:pointer;position:sticky;top:-8px;z-index:1;background:#2a323d;border-left:4px solid var(--right);border-radius:6px;padding:8px 10px;margin-bottom:3px;font-size:15px;font-weight:650;list-style:none}
@@ -35,7 +36,7 @@ details.more{color:var(--soft);font-size:14px;margin:4px 0 10px}details.more sum
 #summary table{max-width:900px}#summary h3{font-size:16px;margin:20px 0 8px}#summary td,#summary th{padding:7px 12px 7px 0}#summary tr[data-t]{cursor:pointer}#summary tr[data-t]:hover td{background:var(--panel)}#summary tr.next td{border-top:14px solid var(--ground);color:var(--soft)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px}.bar i{display:block;height:100%}
 </style>
 <aside><h1>The solver's physics, test by test</h1><div class="tabs" id="tabs"></div><p id="busy" hidden></p>
-<div class="order"><label title="2.1: as 2.0, with the next milestone apart. 2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>2.1<option>2.0<option>1.0</select></label><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
+<div class="order"><label title="2.1: as 2.0, with the next milestone apart. 2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>2.1<option>2.0<option>1.0</select></label><button id="fold"></button><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
 <main><div id="look" style="display:contents">
 <div class="head"><h2 id="title"></h2><div><button id="before" title="Arrow up">&uarr; Previous</button> <button id="next" title="Arrow down">&darr; Next</button></div></div><div class="under"><details class="more"><summary>What is asked</summary><p id="about"></p></details>
 <div class="camera" id="camera"><button data-frame="action" title="Closer, where it happens (F)">Action</button><button data-frame="whole" title="All of the set-up (A)">Whole</button><i></i><button data-from="front" title="1">Front</button><button data-from="side" title="2">Side</button><button data-from="top" title="3">Top</button></div></div>
@@ -112,15 +113,15 @@ function all(){const by=$("group").value,order=sorts[$("sort").value],sorted=ord
  return[...groups.map(([title,takes])=>[title,items(cases.filter(takes))]).sort((x,y)=>order&&x[1].length&&y[1].length?order(x[1][0].c,y[1][0].c):0),[milestone,items(coming)]]}
 lists.All=all();
 const count=name=>lists[name].reduce((n,[,items])=>n+items.length,0);
-let shown=[],at=0,open="";
+let shown=[],at=0,open="",folded=false;
 // A set-up that only one run has does not move the average of the two.
 const inAll=cases=>{const both=cases.filter(c=>runs.every(r=>twin(r,c)));return both.length?both:cases};
 const scoresOf=cases=>runs.map(r=>{const there=inAll(cases).map(c=>twin(r,c)).filter(Boolean).map(points);return there.length?`<b class="${grade(mean(there))}">${mean(there).toFixed(0)}</b>`:"-"}).join(" / ");
-function openList(name,keep,first){open=name;lists.All=all();$("allOnly").hidden=name!=="All";
+function openList(name,keep,first){open=name;lists.All=all();$("allOnly").hidden=name!=="All";$("fold").hidden=name==="Summary";
 $("tabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.name===name));
  $("summary").hidden=name!=="Summary";$("look").style.display=name==="Summary"?"none":"contents";stop();if(name==="Summary"){$("list").innerHTML="";shown=[];summary();return}
  const c=shown[at];
- shown=[];$("list").innerHTML=lists[name].filter(([,items])=>items.length).map(([title,items])=>`<details open><summary><span>${title}</span><i>${items.length}</i><span>${scoresOf(items.map(m=>m.c))}</span></summary>`+items.map(m=>`<button data-i="${shown.push(m.c)-1}"><span class="top"><span>${sized(m.c)}</span><span>${scoresOf([m.c])}</span></span>${m.note?`<small>${m.note}</small>`:""}</button>`).join("")+"</details>").join("");
+ shown=[];$("list").innerHTML=lists[name].filter(([,items])=>items.length).map(([title,items])=>`<details${folded?"":" open"}><summary><span>${title}</span><i>${items.length}</i><span>${scoresOf(items.map(m=>m.c))}</span></summary>`+items.map(m=>`<button data-i="${shown.push(m.c)-1}"><span class="top"><span>${sized(m.c)}</span><span>${scoresOf([m.c])}</span></span>${m.note?`<small>${m.note}</small>`:""}</button>`).join("")+"</details>").join("");
  $("list").querySelectorAll("button").forEach(b=>b.onclick=()=>pick(+b.dataset.i));$("list").scrollTop=0;if(shown.length)pick(Math.max(0,shown.indexOf(first??(keep?c:null))))}
 
 function chart(t){ // right against got, for the first question of each case
@@ -265,6 +266,8 @@ addEventListener("keydown",e=>{if($("look").style.display==="none"||e.ctrlKey||e
 $("tabs").innerHTML='<button data-name="Summary">Summary</button>'+Object.keys(lists).map(n=>`<button data-name="${n}">${n} ${count(n)}</button>`).join("");
 $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>openList(b.dataset.name));
 if(!was)$("sort").querySelector("[value=changed]").remove();if(!timed)$("sort").querySelector("[value=slow]").remove();
+const groups=()=>[...$("list").querySelectorAll("details")],foldSays=()=>$("fold").textContent=groups().some(d=>d.open)?"Collapse all":"Expand all";
+$("fold").onclick=()=>{folded=groups().some(d=>d.open);groups().forEach(d=>d.open=!folded);foldSays()};$("list").addEventListener("toggle",foldSays,true);
 $("scoring").onchange=()=>{scoring=$("scoring").value;openList(open,true)};$("group").onchange=$("sort").onchange=()=>openList("All");
 openList("Summary");addEventListener("resize",draw);
 </script></html>
