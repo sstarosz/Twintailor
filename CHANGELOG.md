@@ -56,6 +56,8 @@
   after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
 - **Layers lie nearer each other**: two layers rest as far apart as those two fabrics are thick, and half a millimetre.
   It was the thickest fabric in the scene, and a millimetre, so a shirt under a thick jacket stood off everything.
+- **A closed seam is one row of points**: its two sides are exactly together, also where four pieces meet at the side of a
+  waistband, and Export OBJ joins them there. A garment whose seams were held a little open is sewn sooner.
 - **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag

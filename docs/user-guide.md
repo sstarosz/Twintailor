@@ -1053,6 +1053,9 @@ Blender, Maya or any other 3D program:
 - **One group per panel**, named after it (spaces become `_`; a name used
   twice gets a number). Hidden panels are left out, and the help line says how
   many; deactivated panels are written where they stand.
+- **Closed seams are joined**: the two sides of a seam sewn edge to edge share
+  their points, so the garment is one surface there. A pleated edge stays a
+  layer of its own under what it is sewn to.
 - **UVs are the pattern as it lies on the table**: each panel turned and placed
   as there, all of it in the square from 0 to 1 with one scale both ways. Move
   panels apart on the table to keep their UVs apart. Hiding a panel does not

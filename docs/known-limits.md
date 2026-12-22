@@ -528,6 +528,9 @@ label on GitHub.
 
 ## SOL: cloth solver
 
+- A corner of an armhole that starts on the other side of the arm can stay there, its triangles pulled to 2 to 4 times their
+  length: the T-shirt body sample at 7 of 25 distances between particles from 1.6 to 2.4 cm (6 of them before closed seams
+  were one row of points). Let through the arm, it came back and skin showed instead.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
@@ -779,8 +782,9 @@ label on GitHub.
   program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
   along a pressed fold, where the 3D view draws it round with points of its own.
 - The exported OBJ is the cloth alone, without thickness or seam allowance,
-  and with no materials file (`.mtl`). Panels are not welded: the two sides of
-  a seam are separate points, which lie together only where the seam closed. A
+  and with no materials file (`.mtl`). The two sides of a closed
+  seam share their points, but a pleated edge does not share them with what it is sewn to, a skirt's top with its
+  waistband: it lies 3 mm under it as a layer of its own. Nor do the two legs of a dart in its last triangle, at the tip. A
   panel that shows its back on the outside in the 3D view is inside out in the
   file too. Panels that overlap on the table overlap in the UVs. All panels
   shown are written; a selection cannot be exported on its own.

@@ -151,3 +151,4 @@ Write "reason not recorded" rather than guessing one.
 | 0123 | [A change of the solver is rated beside `main`, and each merge is kept](0123-a-change-of-the-solver-is-rated-beside-main.md) | 22 December 2026 |
 | 0124 | [Set-ups for the next milestone have a score of their own](0124-set-ups-for-the-next-milestone-have-their-own-score.md) | 22 December 2026 |
 | 0125 | [Two layers lie as far apart as those two are thick](0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md) | 22 December 2026 |
+| 0126 | [A closed seam is one row of points](0126-a-closed-seam-is-one-row-of-points.md) | 22 December 2026 |

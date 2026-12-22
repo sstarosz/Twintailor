@@ -62,6 +62,7 @@
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Export.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
@@ -411,17 +412,6 @@ std::string stateOf(const sim::Cloth& cloth) {
     return cloth.openSeams().empty() ? "sewn" : std::to_string(cloth.openSeams().size()) + " open";
 }
 
-void writeObj(const std::filesystem::path& file, const sim::ClothMesh& mesh, const sim::Placement& at) {
-    std::ofstream out(file);
-    std::size_t first = 1;
-    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
-        out << "o panel" << p << '\n';
-        for (const Vec3& v : at[p]) out << "v " << v.x << ' ' << v.y << ' ' << v.z << '\n';
-        for (const auto& t : mesh.panels[p].triangles) out << "f " << first + t[0] << ' ' << first + t[1] << ' ' << first + t[2] << '\n';
-        first += at[p].size();
-    }
-}
-
 // The particles that moved most over the last step, each with where it is in the pattern and on the body: cloth
 // that does not come to rest shows here whether it is a few points or all of it, and where to look.
 void printMovers(const sim::ClothMesh& mesh, const sim::Placement& before, const sim::Placement& at, std::size_t most) {
@@ -598,7 +588,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     if (!request.obj.empty()) {
         const std::filesystem::path path = std::filesystem::path(request.obj) / (file + ".obj");
         std::filesystem::create_directories(request.obj);
-        writeObj(path, mesh, cloth.positions());
+        std::ofstream(path) << sim::objOf(garment.document, mesh, cloth.positions()).text;
         std::printf("  its last drape: %s\n", path.string().c_str());
     }
     std::string picture;

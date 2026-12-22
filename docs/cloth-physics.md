@@ -116,6 +116,12 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every stitch is within 2 cm, 0.3 to 0.6 s | [known limits](known-limits.md) |
 | Cloth at rest on a body, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
+| A sleeve drawn along a sleeve on an arm, the one under it with wrinkles, not smooth | the outer one catches on the wrinkles: it comes along less easily than over a smooth one, and neither goes through the other | the owner, 22 December 2026 |
+| Wrinkles, whether cloth makes them: a flat sheet pushed together by 10 %, and a sleeve pushed up an arm | the sheet buckles and keeps its length, the sleeve folds into rings | the owner, 22 December 2026 |
+| Wrinkles, whether they are right: a strip stretched at its two ends | as wide as Cerda and Mahadevan's formula says for its thickness and stretch, to be looked up | the owner, 22 December 2026 |
+| Wrinkles, whether they are right: a round cloth hung over a smaller disc (the Cusick drape test) | a stiffer fabric has fewer folds and a larger share of the ring in its shadow (the drape coefficient) | the owner, 22 December 2026 |
+| Each of these with 2 cm and with 1 cm particles | as many folds with both | the owner, 22 December 2026 |
+| Clean topology: the mesh of a sewn garment, where three and four panels meet too, as another program reads it | one point where seams meet, no gap, no edge on more than two faces, no face without area, triangles near equal | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
 | A strip sewn to an edge half its length, as a ruffle is, and to one a third of it | the seam shuts, and the long side stands in waves that do not go through each other | the owner, 22 December 2026 |
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |

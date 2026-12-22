@@ -1093,7 +1093,7 @@ TEST_CASE("where the side seams of a pleated skirt meet those of its waistband a
     }
     std::printf("      four corners at a waist: the widest of %zu side stitches is %.3f cm\n", sides, widest);
     EXPECT(sides >= 20, "the bands and the skirts are sewn at both sides");
-    EXPECT(widest < 0.05, "the corners of the skirt meet, and so do those of the band");
+    EXPECT(widest == 0.0, "the corners of the skirt are one point, and so are those of the band");
 }
 
 TEST_CASE("a sheet rolled into a loop is sewn as soon as its two edges meet, and its layers stay apart where it falls flat")
