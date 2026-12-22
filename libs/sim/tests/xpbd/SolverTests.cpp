@@ -55,7 +55,7 @@ struct TwoSheets {
 
     // Moves the upper sheet by `by` and the lower by `lower`, as far as there is room.
     void move(Vec3 by, Vec3 lower, bool sewing) {
-        if (contact.isOld(cloth, touching, 0.0)) {
+        if (contact.isOld(cloth, touching)) {
             contact.enclose(cloth);
             contact.find(cloth, 1.0);
             contact.list(cloth, 1.0);

@@ -94,8 +94,7 @@ public:
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy);
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
-    // `needed`: how far must have been looked for the fastest particle not to be held back where no cloth is near.
-    bool isOld(const Particles& cloth, double touching, double needed);
+    bool isOld(const Particles& cloth, double touching);
     void enclose(const Particles& cloth);
     void find(const Particles& cloth, double reach);
     void list(const Particles& cloth, double reach);
@@ -130,16 +129,8 @@ private:
     std::vector<double> apartAt_;                 // of each pair the search found: how far apart it was
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
-    // Panels that are near each other, one to the next: the search found every pair within one bunch.
-    struct Bunch {
-        Vec3 moved{};  // since the search, on average
-        double count = 0.0;
-    };
-    std::vector<uint32_t> bunchOf_;               // of each panel
-    std::vector<Bunch> bunches_;
-    std::vector<double> moved_;                   // how far each particle has moved since the search, beside its bunch,
-    double mostMovedInItsBunch_ = 0.0;            // how far the one that moved most,
-    double mostMoved_ = 0.0;                      // and how far the one that moved most beside all of the cloth
+    std::vector<double> moved_;                   // how far each particle has moved since,
+    double mostMoved_ = 0.0;                      // and how far the one that moved most
     std::vector<Vec3> untangledAt_;               // where each particle was when findCrossings() last looked at it
     std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
@@ -323,7 +314,6 @@ private:
         double nearing = 1.0;                  // how much nearer the body can come for each cm a particle moves
         double standing = 0.0;                 // how high a particle is that rests on the floor
         double touching = 0.0;                 // how near cloth comes to cloth
-        double needed = 0.0;                   // how far it must have looked at least, for the fastest particle to go on
         double reach = 0.0;                    // how far the search for cloth near cloth looks
     };
     Now startStep(const Body& body);
