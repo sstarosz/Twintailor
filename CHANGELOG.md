@@ -25,6 +25,11 @@
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
+- **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
+  avatar between its particles too.
+  ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
+- **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
+  ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
 - **A garment wraps the body at once**: all its seams, those of the collar and the bands too, are pulled shut together
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.

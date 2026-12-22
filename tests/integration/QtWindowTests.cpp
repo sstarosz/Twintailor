@@ -8405,6 +8405,24 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
 }
 
+TEST_CASE("View > Body wireframe draws the avatar's triangles over it, and changes nothing that is saved", "[qt]")
+{
+    Window w;
+    QAction* wire = w.window.findChild<QAction*>("bodyWire");
+    REQUIRE(wire != nullptr);
+    const auto wired = [&] {
+        w.window.tick();
+        return std::ranges::count_if(w.window.space()->scene()->surfaces, [](const render::Surface& surface) { return surface.wire.has_value() && !surface.panel; });
+    };
+    EXPECT((wire->isCheckable() && !wire->isChecked() && wired() == 0), "off at first");
+    const bool unsaved = w.window.isWindowModified();
+    wire->trigger();
+    EXPECT(wired() == 1, "chosen, the body has its wire");
+    EXPECT(w.window.isWindowModified() == unsaved, "which is no unsaved work");
+    wire->trigger();
+    EXPECT(wired() == 0, "and chosen again, it has none");
+}
+
 // #251
 TEST_CASE("the ground is set under Simulation in the Outliner, and the floor grid is a view setting; the file keeps the ground", "[qt]")
 {

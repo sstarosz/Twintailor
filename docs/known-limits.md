@@ -528,6 +528,11 @@ label on GitHub.
 
 ## SOL: cloth solver
 
+- The avatar's skin can show through the cloth until 1.5 seconds after the seams are drawn in; after that planes keep
+  it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
+  still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, nine
+  triangles do: four of the Fitted shirt, four of the Fitted shirt and trousers and one of the Thigh-high stockings. The planes do not
+  free cloth that was caught between the arm and the side.
 - What keeps cloth from cloth has these limits:
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
@@ -804,8 +809,7 @@ label on GitHub.
   about 50 %.
   A little of the back's cloth stands away from the body under each arm: the armhole is one arc, not
   the deeper curve with a flat foot that a drafted armhole has. Its bust dart is square to the side seam (a dart into an edge does not lean), and the
-  front's side seam is up to 4 mm shorter than the back's, which the seam eases. Its numbers fit the
-  avatar closely, so the body shows through the cloth at the bust in places. It does not
+  front's side seam is up to 4 mm shorter than the back's, which the seam eases. It does not
   drape well at every size: with some values the cloth goes through itself or does not come to rest
   (seen with `bust` 94, `length` 58, `hem` 74, and a little with `bust_dart` 5 and `shoulder_width` 36),
   and with a `length` of 46 or less the bust dart has no room on the side seam above the waist.

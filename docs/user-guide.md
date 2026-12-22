@@ -821,6 +821,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   rest further apart in a thicker fabric, by as much as it is thicker. It does
   not change how stiff the fabric is: that is a number of its own. A pattern
   saved before version 0.3 keeps the stiffness its thickness gave it.
+- **Body wireframe**: View > Body wireframe draws the avatar's triangles over it
+  in 3D, also while you choose an avatar, to see how fine and how even its mesh is. It is only
+  a view, and is not saved. A very detailed avatar looks nearly black until you come closer.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.
 - **What is slow**: View > Developer (Ctrl+Shift+D) opens a dock with the
