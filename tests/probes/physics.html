@@ -51,11 +51,11 @@ band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it 
 const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 // What happens before the cloth is sewn and at rest is shown, and does not lower the points of how it ends.
 const counted=c=>c.asked.filter(a=>!a.onTheWay);
-// Score 1.0 is the worst answer alone. 2.0 is the geometric mean of all answers and of the time of a step: each that gets
-// better raises it, and a low one weighs more than a high one. Both are worked out here, so for old runs as for new.
-const inTime=1000/60,timePoints=c=>100/(1+c.ms/inTime),spread=all=>Math.exp(mean(all.map(p=>Math.log(Math.max(p,1)))));
+// Score 1.0 is the worst answer alone. 2.0 is the geometric mean of all answers, and the time of a step is a fifth of it,
+// however few answers there are: each that gets better raises it, and a low one weighs more than a high one. Both are worked out here, so for old runs as for new.
+const inTime=1000/60,timeWeighs=.2,timePoints=c=>100/(1+c.ms/inTime),log=p=>Math.log(Math.max(p,1));
 let scoring="2.0";
-const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):spread([...counted(c).map(a=>a.points),...busy?[]:[timePoints(c)]]);
+const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(mean(counted(c).map(a=>log(a.points)))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
 const show=(v,u)=>(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
 for(const run of runs)for(const c of run.cases){c.times=c.times.map(t=>+t.toFixed(3));for(const a of c.asked)if(!a.unit)a.unit="count";for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i]}
 const mine=runs[runs.length-1],was=runs.length>1?runs[0]:null,tests=Object.keys(about).filter(t=>mine.cases.some(c=>c.test===t));
@@ -82,7 +82,9 @@ function all(){const by=$("group").value,order=sorts[$("sort").value],cases=orde
 lists.All=all();
 const count=name=>lists[name].reduce((n,[,items])=>n+items.length,0);
 let shown=[],at=0,open="";
-const scoresOf=cases=>runs.map(r=>{const there=cases.map(c=>twin(r,c)).filter(Boolean).map(points);return there.length?`<b class="${grade(mean(there))}">${mean(there).toFixed(0)}</b>`:"-"}).join(" / ");
+// A set-up that only one run has does not move the average of the two.
+const inAll=cases=>{const both=cases.filter(c=>runs.every(r=>twin(r,c)));return both.length?both:cases};
+const scoresOf=cases=>runs.map(r=>{const there=inAll(cases).map(c=>twin(r,c)).filter(Boolean).map(points);return there.length?`<b class="${grade(mean(there))}">${mean(there).toFixed(0)}</b>`:"-"}).join(" / ");
 function openList(name,keep){open=name;lists.All=all();$("allOnly").hidden=name!=="All";
 $("tabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.name===name));
  $("summary").hidden=name!=="Summary";$("look").style.display=name==="Summary"?"none":"contents";stop();if(name==="Summary"){$("list").innerHTML="";shown=[];summary();return}
@@ -95,8 +97,8 @@ function chart(t){ // right against got, for the first question of each case
  for(const c of of(mine,t)){const a=c.asked[0];(byWhat[a.what+"|"+c.particles]??=[]).push({c,a})}
  return Object.values(byWhat).map(list=>{if(list.length<2)return"";const top=Math.max(...list.flatMap(({a})=>[a.right,a.got]),1)*1.1,h=26,w=520,left=360;
   return`<svg viewBox="0 0 ${left+w+80} ${list.length*h+34}" width="100%" style="max-width:960px;display:block;margin-top:14px" role="img"><text x="0" y="14" style="fill:var(--text)">${list[0].a.what}, ${list[0].c.particles} cm between particles</text>`+list.map(({c,a},i)=>{const y=28+i*h,x=v=>left+Math.max(0,v)/top*w;return`<text x="0" y="${y+13}">${c.name}</text><rect x="${left}" y="${y+2}" width="${Math.max(2,x(a.got)-left)}" height="14" rx="3" fill="var(--${grade(a.points)})"/><line x1="${x(a.right)}" x2="${x(a.right)}" y1="${y-2}" y2="${y+20}" stroke="#fff" stroke-width="3"/><text x="${Math.max(x(a.got),x(a.right))+8}" y="${y+14}">${show(a.got,a.unit)}</text>`}).join("")+"</svg>"}).join("")}
-function summary(){$("summary").innerHTML="<h2>All tests, score "+scoring+"</h2><p>Each test is a small piece of cloth with a right answer that is known. No garment is in it. Points say how near the solver came: 100 is right, 50 is as far off as is hard to accept. "+rule()+" What happens on the way to rest is listed, and does not count.</p><table><tr><th>Test"+runs.map(r=>`<th>${r.name}, points on average<th>its worst answer`).join("")+"</tr>"+tests.map(t=>"<tr><td>"+about[t][0]+runs.map(r=>{const cs=of(r,t);if(!cs.length)return"<td><td>";const m=mean(cs.map(points));let w=null;for(const c of cs)for(const a of counted(c))if(!w||a.points<w.a.points)w={c,a};return`<td class="${grade(m)}"><b>${m.toFixed(0)}</b><td>${sized(w.c)}: ${w.a.what}, right ${show(w.a.right,w.a.unit)}, got ${show(w.a.got,w.a.unit)}`}).join("")).join("")+"</table>"+tests.map(t=>`<h3 style="margin-top:28px;font-size:17px">${about[t][0]}</h3><p>${about[t][1]} ${about[t][2]}</p>${chart(t)}`).join("")+"<p class='key'>Bar: what "+mine.name+" gave. White line: the right answer.</p>";}
-const rule=()=>scoring==="1.0"?"A set-up has the points of its worst answer.":"A set-up has an average of all its answers"+(busy?"":" and of the time of a step, which earns half at 1/60 s,")+" in which a low one weighs more.";
+function summary(){$("summary").innerHTML="<h2>All tests, score "+scoring+"</h2><p>Each test is a small piece of cloth with a right answer that is known. No garment is in it. Points say how near the solver came: 100 is right, 50 is as far off as is hard to accept. "+rule()+" What happens on the way to rest is listed, and does not count.</p><table><tr><th>Test"+runs.map(r=>`<th>${r.name}, points on average<th>its worst answer`).join("")+"</tr>"+tests.map(t=>"<tr><td>"+about[t][0]+runs.map(r=>{const cs=of(r,t);if(!cs.length)return"<td><td>";const m=mean(inAll(cs).map(points));let w=null;for(const c of cs)for(const a of counted(c))if(!w||a.points<w.a.points)w={c,a};return`<td class="${grade(m)}"><b>${m.toFixed(0)}</b><td>${sized(w.c)}: ${w.a.what}, right ${show(w.a.right,w.a.unit)}, got ${show(w.a.got,w.a.unit)}`}).join("")).join("")+"</table>"+tests.map(t=>`<h3 style="margin-top:28px;font-size:17px">${about[t][0]}</h3><p>${about[t][1]} ${about[t][2]}</p>${chart(t)}`).join("")+"<p class='key'>Bar: what "+mine.name+" gave. White line: the right answer.</p>";}
+const rule=()=>scoring==="1.0"?"A set-up has the points of its worst answer.":"A set-up has an average of all its answers in which a low one weighs more."+(busy?"":" The time of a step is a fifth of it, and earns half at 1/60 s.");
 
 // Where two triangles go through each other: the points at which a side of one passes through the other, two of them
 // for a whole crossing. None, and they do not cross.

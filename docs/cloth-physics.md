@@ -39,8 +39,8 @@ cloth, and bars under the time show how many there are at each moment.
 An answer's points are 100 / (1 + how far off / what earns half). From them the page works out a set-up's score, in one
 of two ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
 
-- **2.0** is the geometric mean of all answers and of the time of a step, which earns half at 1/60 s. Each answer that
-  gets better raises it, and a low one weighs more than a high one.
+- **2.0** is the geometric mean of all answers, with the time of a step as a fifth of it, which earns half at 1/60 s.
+  Each answer that gets better raises it, and a low one weighs more than a high one.
 - **1.0** is the worst answer alone. It hides what became better beside it.
 
 A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly

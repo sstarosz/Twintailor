@@ -11,8 +11,10 @@ a step takes was shown and counted nowhere.
 
 ## Decision
 
-- Score 2.0 is the geometric mean of all answers and of the time of a step. A plain average would let easy answers hide
-  a bad one; in this one a low answer weighs more. The time earns half at 1/60 s, where the cloth falls behind the clock.
+- Score 2.0 is the geometric mean of all answers. A plain average would let easy answers hide a bad one; in this one a
+  low answer weighs more.
+- The time of a step is a fifth of it, whether a set-up has one answer or five. It earns half at 1/60 s, where the cloth
+  falls behind the clock.
 - The points of an answer stay as they are. The page works out both scores from the answers and times each run has
   kept, so 1.0 and 2.0 can be read for old runs as for new.
 - Where nearly every step of one run takes over 1.3 times as long as in the other, that computer was probably busy: the
