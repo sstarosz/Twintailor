@@ -750,9 +750,9 @@ TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, a
     const auto [doc, panel] = skirt(8.0);
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
-    const auto hipLines = [](const session::Session& session, const SceneOptions& options) {
+    const auto hipLines = [](const session::Session& shown, const SceneOptions& options) {
         std::vector<Lines> found;
-        for (const Lines& lines : sceneOf(session, options).lines)
+        for (const Lines& lines : sceneOf(shown, options).lines)
             if (lines.colour.green > 0.7F && lines.colour.blue > 0.65F && lines.colour.red < 0.3F) found.push_back(lines);  // teal
         return found;
     };

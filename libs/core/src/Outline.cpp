@@ -1049,9 +1049,9 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         return "at the hip line the folds of two neighbours would lie on each other: make the width at the hip larger, or " + depthsThatFit();
     const std::vector<Insert> atTheHip = hip ? spread(hipWidth, hipDepth) : inserts;
     if (depth < leastDepth - tolerance) return std::format("a pleat is at least {:g} cm deep: {}", leastDepth, depthsThatFit());
-    const auto narrowest = [](const std::vector<Insert>& folds) {
+    const auto narrowest = [](const std::vector<Insert>& row) {
         double least = 1e300;
-        for (std::size_t k = 1; k < folds.size(); ++k) least = std::min(least, folds[k].at - folds[k - 1].at);
+        for (std::size_t k = 1; k < row.size(); ++k) least = std::min(least, row[k].at - row[k - 1].at);
         return least;
     };
     if (const double shows = narrowest(inserts); shows < leastShowing - tolerance)

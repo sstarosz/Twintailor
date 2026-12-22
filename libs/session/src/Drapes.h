@@ -29,7 +29,7 @@ struct Drape {
     sim::Placement positions;
     double time = 0.0;
     bool sewing = false;
-    std::vector<std::uint32_t> draped;  // the mesh's panels whose cloth was draped
+    std::vector<std::uint32_t> draped{};  // the mesh's panels whose cloth was draped
     std::vector<PanelId> inactive;      // the panels that took no part in it
 };
 

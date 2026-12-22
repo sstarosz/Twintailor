@@ -76,14 +76,14 @@ struct Moment {
 struct Case {
     std::string test, name;
     double particles = 0.0;
-    std::vector<Asked> asked;
+    std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
-    std::vector<std::array<uint32_t, 3>> triangles;
-    std::vector<std::size_t> panels;       // where each panel's points begin
-    std::vector<double> thick;             // each panel's cloth, in cm
-    std::vector<Moment> film;
-    BodySurface body;
-    std::vector<std::vector<Vec3>> right;  // lines drawn where the cloth should be
+    std::vector<std::array<uint32_t, 3>> triangles{};
+    std::vector<std::size_t> panels{};     // where each panel's points begin
+    std::vector<double> thick{};           // each panel's cloth, in cm
+    std::vector<Moment> film{};
+    BodySurface body{};
+    std::vector<std::vector<Vec3>> right{};  // lines drawn where the cloth should be
 };
 
 // A flat piece laid in space: where its middle is, and which way its width and its height run.

@@ -665,25 +665,25 @@ TEST_CASE("the fitted shirt sample has long sleeves: each cap is as long as its 
     REQUIRE(shapes.ok());
     const auto on = [](const std::vector<SewnPart>& side, PanelId panel) { return !side.empty() && std::ranges::all_of(side, [&](const SewnPart& part) { return part.edge.panel == panel; }); };
     // The seams from one panel to another, and how long each side of them is in all.
-    struct Sides {
+    struct SewnSides {
         int seams = 0;
         double a = 0.0, b = 0.0;
     };
     const auto between = [&](const Result& in, PanelId a, PanelId b) {
-        Sides found;
+        SewnSides found;
         for (const SeamResult& sewn : in.seams)
             if (on(sewn.partsA, a) && on(sewn.partsB, b)) ++found.seams, found.a += sewn.lengthA, found.b += sewn.lengthB;
         return found;
     };
     for (const PanelId sleeve : {leftSleeve, rightSleeve}) {
-        const Sides toFront = between(shapes, front, sleeve), toBack = between(shapes, back, sleeve);
+        const SewnSides toFront = between(shapes, front, sleeve), toBack = between(shapes, back, sleeve);
         REQUIRE((toFront.seams == 1 && toBack.seams == 1));
         EXPECT_NEAR(toFront.a, toBack.a, "the front's armhole and the back's are as long");
         EXPECT((std::abs(toFront.b + toBack.b - toFront.a - toBack.a - 1.5) < 0.1), "the cap is 1.5 cm longer than the two armholes, to 1 mm");
         EXPECT((between(shapes, sleeve, sleeve).seams == 1), "the underarm seam closes the sleeve");
     }
     for (const auto& [cuff, sleeve] : {std::pair{leftCuff, leftSleeve}, std::pair{rightCuff, rightSleeve}}) {
-        const Sides round = between(shapes, cuff, sleeve);
+        const SewnSides round = between(shapes, cuff, sleeve);
         REQUIRE(round.seams == 1);
         EXPECT_NEAR(round.a, 21.0, "the cuff is wrist long: 21 cm");
         EXPECT_NEAR(round.b, 21.0, "and the sleeve's hem is as long");

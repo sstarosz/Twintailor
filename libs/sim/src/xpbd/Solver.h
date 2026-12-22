@@ -439,7 +439,7 @@ private:
         std::array<Vec3, 3> foundAt{};  // where its corners were when its planes were found,
         double goodFor = -1.0;          // and how far they may go from there before that is done again
         uint32_t places = 1;            // each of its sides is cut into so many parts, to look at the places between
-        std::vector<Plane> planes;
+        std::vector<Plane> planes{};
         double longest = 0.0;           // cm: its longest side in the flat pattern
         bool through = false;           // it goes right through the body
         bool letGo = false;  // it was caught there, pulled long, and is not out yet

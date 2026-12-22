@@ -142,8 +142,8 @@ struct Offset {
 //   Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}}
 struct Bezier {
     EdgeRef edge;
-    Offset startHandle;
-    Offset endHandle;
+    Offset startHandle{};
+    Offset endHandle{};
 
     struct Names {
         OpId id;
@@ -187,11 +187,11 @@ struct EdgePoint {
 //   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
 //   doc.add(front, LineBetween{.from = dart.end(), .to = body.topLeft()});
 struct LineBetween {
-    CornerRef from;
-    Offset fromOffset;
-    CornerRef to;
-    Offset toOffset;
-    Expr bulge;
+    CornerRef from{};
+    Offset fromOffset{};
+    CornerRef to{};
+    Offset toOffset{};
+    Expr bulge{};
     Expr bulgeAt = 0.5;  // a share of the straight way from the start to the end
 
     enum class Corner : uint16_t { Start, End };
@@ -280,8 +280,8 @@ struct Mirror {
 //   AdjustPoint{.corner = rect.topLeft(), .dx = 0_cm, .dy = -3_cm}
 struct AdjustPoint {
     CornerRef corner;
-    Expr dx;
-    Expr dy;
+    Expr dx{};
+    Expr dy{};
 
     struct Names {
         OpId id;
@@ -465,7 +465,7 @@ struct Pleats {
 //
 //   doc.add(skirt, Crease{.line = fold.line(), .angle = 180_deg, .opens = 80_deg});  // 100 degrees at the hem
 struct Crease {
-    LineRef line;
+    LineRef line{};
     Expr angle = 180_deg;
     Expr hold = 1.0;
     Expr opens = 0_deg;
