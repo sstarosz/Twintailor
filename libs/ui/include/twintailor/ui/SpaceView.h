@@ -13,7 +13,7 @@
 // of 15° and scales in steps of 10 %. With Move, dragging the selected panel
 // itself carries it too. Select (Q) shows no gizmo and only selects. While the
 // cloth plays, dragging it pulls it by the particle under the mouse,
-// whatever the tool; paused, Select (Q) does,
+// whatever the tool; paused it stands still,
 // and Move carries the selected panel, drape and all (session::clothDrag). With
 // Measure (T) a click is for the body under it, with Shift across a limb. With
 // any other tool a press on the cloth reports the spot pressed, which gets a

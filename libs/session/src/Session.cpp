@@ -221,6 +221,7 @@ void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placem
 void Session::simulate(bool on) {
     if (on != state_->simulating) note(on ? "Play" : "Pause");
     if (on && !state_->simulating && !editor_.unfinished()) keepForPlay();
+    if (!on && state_->simulating) release();  // paused in the middle of a pull, the cloth stands still
     state_->simulating = on;
 }
 

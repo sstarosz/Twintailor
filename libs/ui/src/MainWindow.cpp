@@ -845,7 +845,7 @@ void MainWindow::connectParts() {
         // What a drag on the cloth does changes with Play and Pause.
         if (on && session_.bodyProblem()) say(QString::fromStdString(*session_.bodyProblem()), true);
         else if (on) say(session_.bodyReady() ? playingHint : waitingHint);
-        else if (!followed && session_.clothShown()) say("Paused: in 3D, Select (Q) pulls the cloth and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
+        else if (!followed && session_.clothShown()) say("Paused: in 3D, Select (Q) selects and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
         else if (helpLine() == playingHint || helpLine() == waitingHint) say({});  // reset, or another garment: no cloth to drag
     });
     connect(shelf_->reset(), &QAction::triggered, this, [this] {

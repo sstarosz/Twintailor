@@ -681,7 +681,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
   Move (W) a drag on the selected panel moves it in space, drape and all, and
-  with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
+  Select (Q) only selects. The help line says which happens. Escape while the
   cloth is held takes the pull back. The cloth under the hand passes through
   other cloth while you hold it: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right

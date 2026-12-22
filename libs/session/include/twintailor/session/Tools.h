@@ -134,17 +134,16 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 }
 
 // What a drag does that starts on cloth in the 3D view (a gizmo's handle comes
-// first). While the cloth plays it is pulled, whatever the tool; paused, Select
-// (Q) pulls it, and it runs while it is held. A paused cloth that is not pulled
-// stands still: Move carries the selected panel, drape and all, and anything
-// else is only a click.
+// first). While the cloth plays it is pulled, whatever the tool. Paused it stands
+// still: Move carries the selected panel, drape and all, and anything else, with
+// Select (Q) too, is only a click.
 // With the Measure tools a drag does nothing: their clicks are for the body.
 //
 //   if (clothDrag(tool, draped, playing, hit == selected) == ClothDrag::Carry) ...
 enum class ClothDrag { Nothing, Carry, Pull };
 constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
     if (measuring(tool)) return ClothDrag::Nothing;
-    if (draped && (playing || tool == Tool::Select)) return ClothDrag::Pull;
+    if (draped && playing) return ClothDrag::Pull;
     if (tool == Tool::Move && onSelected) return ClothDrag::Carry;
     return ClothDrag::Nothing;
 }
