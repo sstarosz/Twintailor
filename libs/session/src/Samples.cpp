@@ -627,8 +627,15 @@ Document pleatedSkirt() {
 // half is 36 cm at the waist and 78 cm at the hem folded, and its 12 pleats, 2 cm deep at the waist, are
 // 4.3 cm deep at the hem. A waistband as long as the waist is sewn to both waists, which it sews as they
 // are folded.
-Document flaredPleatedSkirt() {
-    Document doc;
+// The waistband is one piece, or a front and a back half of it: those can start outside of a shirt that is tucked in.
+enum class Band : uint8_t { Whole, InHalves };
+struct FlaredSkirt {
+    std::vector<PanelId> bands;
+    PanelId front, back;
+    Param waist, length, flare, pleats;
+};
+
+FlaredSkirt addFlaredPleatedSkirt(Document& doc, Band made) {
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
     const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
     const Param flare  = doc.add(Parameter{.name = "flare", .value = 60_deg, .unit = Unit::Angle});
@@ -637,19 +644,28 @@ Document flaredPleatedSkirt() {
     const Param stitchedDown = doc.add(Parameter{.name = "stitched_down", .value = 0_cm});
     const Param foldOpens = doc.add(Parameter{.name = "fold_opens", .value = 0_deg, .unit = Unit::Angle});
 
-    const PanelId band = doc.add(Panel{.name = "waistband", .grain = 90.0});
-    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    const bool whole = made == Band::Whole;
+    const PanelId band = doc.add(Panel{.name = whole ? "waistband" : "front waistband", .grain = 90.0});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = whole ? Expr(waist) : waist / 2, .height = 4_cm});
+    const PanelId backBand = whole ? band : doc.add(Panel{.name = "back waistband", .grain = 90.0});
+    const OpRef<Rect> backBandRect = whole ? bandRect : doc.add(backBand, Rect{.width = waist / 2, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = flare, .depth = length});
     doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown, .angle = 145_deg, .opens = foldOpens});
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<RingSector> backRing = back[frontRing];
 
-    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({band, bandRect.left()}, {backBand, backBandRect.right()}));
+    if (!whole) doc.add(Seam::between({band, bandRect.right()}, {backBand, backBandRect.left()}));
     doc.add(Seam::between({front, frontRing.endSide()}, {back, backRing.startSide()}));
     doc.add(Seam::between({back, backRing.endSide()}, {front, frontRing.startSide()}));
-    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
-                 .b = {SeamStretch::whole({front, frontRing.inner()}, false), SeamStretch::whole({back, backRing.inner()}, false)}});
+    if (whole) {
+        doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                     .b = {SeamStretch::whole({front, frontRing.inner()}, false), SeamStretch::whole({back, backRing.inner()}, false)}});
+    } else {
+        doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({front, frontRing.inner()}, false)}});
+        doc.add(Seam{.a = {SeamStretch::whole({backBand, backBandRect.bottom()})}, .b = {SeamStretch::whole({back, backRing.inner()}, false)}});
+    }
 
     const double bandRadius = 72.0 / (2 * std::numbers::pi);
     doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
@@ -658,6 +674,12 @@ Document flaredPleatedSkirt() {
     const double waistRadius = 36.0 / radians(160.0);
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 102.5, waistRadius}, .turn = 0, .wrap = 160});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 102.5, -waistRadius}, .turn = 180, .wrap = 160});
+    return FlaredSkirt{.bands = whole ? std::vector{band} : std::vector{band, backBand}, .front = front, .back = back, .waist = waist, .length = length, .flare = flare, .pleats = pleats};
+}
+
+Document flaredPleatedSkirt() {
+    Document doc;
+    addFlaredPleatedSkirt(doc, Band::Whole);
     return doc;
 }
 
@@ -876,6 +898,113 @@ Document fittedShirtAndTrousers() {
     return doc;
 }
 
+// A cropped jacket, open in front, to be worn over the fitted shirt: a back, a front for each side and two long
+// sleeves. A front is cut away from its point under the bust in a curve to the side seam, and the back has a notch in
+// the middle of its hem. The right front and the right sleeve are mirrored instances.
+void addCroppedJacket(Document& doc, FabricId fabric) {
+    const Param bust          = doc.add(Parameter{.name = "jacket_bust", .value = 98_cm});  // its ease and the shirt under it included
+    const Param length        = doc.add(Parameter{.name = "jacket_length", .value = 34_cm});
+    const Param frontUp       = doc.add(Parameter{.name = "jacket_cut_away", .value = 12_cm});  // from the hem at the side up to the front's point
+    const Param notch         = doc.add(Parameter{.name = "jacket_back_notch", .value = 5.5_cm});
+    const Param neckWidth     = doc.add(Parameter{.name = "jacket_neck_width", .value = 8_cm});
+    const Param backNeckDrop  = doc.add(Parameter{.name = "jacket_back_neck_drop", .value = 2_cm});
+    const Param shoulderWidth = doc.add(Parameter{.name = "jacket_shoulder_width", .value = 36_cm});
+    const Param shoulderDrop  = doc.add(Parameter{.name = "jacket_shoulder_drop", .value = 4_cm});
+    const Param armholeDepth  = doc.add(Parameter{.name = "jacket_armhole_depth", .value = 24.5_cm});
+    const Expr quarter = bust / 4;
+
+    struct Half {
+        PanelId panel;
+        OpRef<Rect> body;
+        EdgeRef armhole;
+    };
+    // Both are drawn from the centre line, their left edge, to the side.
+    const auto half = [&](const char* name) {
+        const PanelId panel = doc.add(Panel{.name = name, .fabric = fabric});
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = length}), "Quarter of the jacket");
+        const OpRef<AddPoint> underarm = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (length - armholeDepth) / length}}), "Underarm point");
+        const EdgeRef armhole = underarm.after(body.right());
+        return Half{.panel = panel, .body = body, .armhole = armhole};
+    };
+    const auto shoulderAndArmhole = [&](const Half& of) {
+        named(doc, doc.add(of.panel, AdjustPoint{.corner = of.body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop}), "Shoulder tip");
+        named(doc, doc.add(of.panel, Curve{.edge = of.armhole, .bulge = -3.5_cm}), "Armhole");
+    };
+    // The front's opening runs from the neck straight down to its point, and from there in a curve to the side.
+    const Half front = half("jacket left front");
+    named(doc, doc.add(front.panel, AdjustPoint{.corner = front.body.topLeft(), .dx = neckWidth, .dy = 0_cm}), "Neck point");
+    named(doc, doc.add(front.panel, AdjustPoint{.corner = front.body.bottomLeft(), .dx = 2_cm, .dy = frontUp}), "Front point");
+    shoulderAndArmhole(front);
+    named(doc, doc.add(front.panel, Curve{.edge = front.body.bottom(), .bulge = 2.5_cm}), "Cut away hem");
+    const PanelId rightFront = doc.add(Panel{.name = "jacket right front", .fabric = fabric});
+    doc.add(rightFront, Instance{.source = front.panel, .mirrored = true});
+
+    const Half back = half("jacket back");
+    const OpRef<AddPoint> neck = named(doc, doc.add(back.panel, AddPoint{.at = {back.body.top(), (quarter - neckWidth) / quarter}}), "Neck point");
+    shoulderAndArmhole(back);
+    named(doc, doc.add(back.panel, AdjustPoint{.corner = back.body.topLeft(), .dx = 0_cm, .dy = -backNeckDrop}), "Neckline drop");
+    named(doc, doc.add(back.panel, Bezier{.edge = neck.after(back.body.top()), .startHandle = {0_cm, -backNeckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}}), "Neckline");
+    named(doc, doc.add(back.panel, AddPoint{.at = {back.body.bottom(), 3.5_cm}, .measured = AddPoint::Measured::FromStart}), "Notch point");
+    named(doc, doc.add(back.panel, AdjustPoint{.corner = back.body.bottomLeft(), .dx = 0_cm, .dy = notch}), "Notch");
+    const OpRef<Mirror> fold = named(doc, doc.add(back.panel, Mirror{.across = back.body.left()}), "Centre fold");
+
+    // The back is turned round in space: the left front meets the back's mirrored half.
+    const auto sew = [&](const EdgeRef& ofFront, const EdgeRef& ofBack) {
+        doc.add(Seam::between({front.panel, ofFront}, {back.panel, fold.image(ofBack)}));
+        doc.add(Seam::between({rightFront, ofFront}, {back.panel, ofBack}));
+    };
+    sew(front.body.right(), back.body.right());
+    sew(front.body.top(), back.body.top());
+
+    const Param bicep        = doc.add(Parameter{.name = "jacket_bicep", .value = 38_cm});
+    const Param sleeveLength = doc.add(Parameter{.name = "jacket_sleeve_length", .value = 40_cm});  // under the arm
+    const Param capHeight    = doc.add(Parameter{.name = "jacket_cap_height", .value = 14_cm});
+    const Param wrist        = doc.add(Parameter{.name = "jacket_wrist", .value = 26_cm});
+    const PanelId     leftSleeve = doc.add(Panel{.name = "jacket left sleeve", .fabric = fabric});
+    const OpRef<Rect> sleeve     = named(doc, doc.add(leftSleeve, Rect{.width = bicep / 2, .height = sleeveLength}), "Half the bicep");
+    named(doc, doc.add(leftSleeve, AdjustPoint{.corner = sleeve.topLeft(), .dx = 0_cm, .dy = capHeight}), "Cap height");
+    named(doc, doc.add(leftSleeve, Bezier{.edge = sleeve.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}}), "Sleeve cap");
+    named(doc, doc.add(leftSleeve, AdjustPoint{.corner = sleeve.bottomRight(), .dx = (wrist - bicep) / 2, .dy = 0_cm}), "Wrist");
+    const OpRef<Mirror> sleeveFold = named(doc, doc.add(leftSleeve, Mirror{.across = sleeve.left()}), "Centre fold");
+    doc.add(Seam::between({leftSleeve, sleeve.right()}, {leftSleeve, sleeveFold.image(sleeve.right())}));  // under the arm
+    const PanelId rightSleeve = doc.add(Panel{.name = "jacket right sleeve", .fabric = fabric});
+    doc.add(rightSleeve, Instance{.source = leftSleeve, .mirrored = true});
+    doc.sewAsSource(rightSleeve);
+    // On both arms the half of the sleeve that faces the front is the mirrored one.
+    doc.add(Seam::between({front.panel, front.armhole}, {leftSleeve, sleeveFold.image(sleeve.top())}));
+    doc.add(Seam::between({back.panel, fold.image(back.armhole)}, {leftSleeve, sleeve.top()}));
+    doc.add(Seam::between({rightFront, front.armhole}, {rightSleeve, sleeveFold.image(sleeve.top())}));
+    doc.add(Seam::between({back.panel, back.armhole}, {rightSleeve, sleeve.top()}));
+
+    doc.arrange(front.panel, Arrangement{.placed = true, .at = {13, 123, 21}, .turn = 30, .wrap = 60});
+    doc.arrange(rightFront, Arrangement{.placed = true, .at = {-13, 123, 21}, .turn = -30, .wrap = 60});
+    doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 123, -24}, .turn = 180, .wrap = 90});
+    doc.arrange(leftSleeve, Arrangement{.placed = true, .at = {28.6, 105.4, 0.2}, .turn = 60, .tilt = -23, .wrap = 300});
+    doc.arrange(rightSleeve, Arrangement{.placed = true, .at = {-28.6, 105.4, 0.2}, .turn = -60, .tilt = -23, .wrap = 300});
+}
+
+// A school uniform, three garments worn over each other: the fitted shirt tucked into a flared pleated skirt, and a
+// cropped jacket over it. Each has its fabric, of its own thickness. None has a wear order: the pieces are placed clear
+// of each other, the skirt outside the shirt's hem and the jacket outside both.
+Document schoolUniform() {
+    Document doc;
+    addFittedShirt(doc);
+    doc.set(FabricId{}, Fabric{.name = "White Shirting", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .front = {236, 242, 248}});
+    const FlaredSkirt skirt = addFlaredPleatedSkirt(doc, Band::InHalves);
+    doc.set(skirt.waist, 68_cm);
+    doc.set(skirt.length, 34_cm);
+    doc.set(skirt.flare, 55_deg);
+    doc.set(skirt.pleats, 6);
+    const FabricId charcoal = doc.add(Fabric{.name = "Charcoal Wool Suiting", .thickness = 0.06, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0, .front = {58, 58, 64}});
+    for (const PanelId panel : {skirt.bands.front(), skirt.bands.back(), skirt.front, skirt.back}) doc.setFabric(panel, charcoal);
+    doc.arrange(skirt.bands.front(), Arrangement{.placed = true, .at = {0, 103.2, 22}, .wrap = 100});
+    doc.arrange(skirt.bands.back(), Arrangement{.placed = true, .at = {0, 103.2, -23}, .turn = 180, .wrap = 100});
+    doc.arrange(skirt.front, Arrangement{.placed = true, .at = {0, 100, 22}, .wrap = 100});
+    doc.arrange(skirt.back, Arrangement{.placed = true, .at = {0, 100, -23}, .turn = 180, .wrap = 100});
+    addCroppedJacket(doc, doc.add(Fabric{.name = "Wine Blazer Wool", .thickness = 0.1, .weight = 300.0, .stiffnessWarp = 20.0, .stiffnessWeft = 15.0, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 3.0, .damping = 30.0, .front = {150, 16, 42}}));
+    return doc;
+}
+
 } // namespace
 
 const std::vector<Sample>& samples() {
@@ -895,6 +1024,7 @@ const std::vector<Sample>& samples() {
         {"12. Fitted shirt", fittedShirt, avatar},
         {"13. Flared pleated skirt", flaredPleatedSkirt, avatar},
         {"14. Fitted shirt and trousers", fittedShirtAndTrousers, avatar},
+        {"15. School uniform", schoolUniform, avatar},
     };
     return all;
 }

@@ -54,6 +54,8 @@
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
+- **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
+  fabrics (File > Samples).
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 

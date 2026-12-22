@@ -385,6 +385,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   and to one waistband. `flare` (60 degrees) is each half's sweep before the pleats, `skirt_length`
   its length, and `stitched_down` how far the pleats are sewn shut from the waist. `fold_opens` opens
   every fold towards the hem (try 60 degrees).
+  The School uniform sample (File > Samples) wears such a skirt over a fitted shirt, with a cropped jacket over
+  both, each in its own fabric. The skirt's waistband is in two halves there, so that it starts outside the shirt.
   **How the folds are pressed.** The card's last row, Folds, has what a Crease has, for every fold of
   the layer: how far the cloth is **folded** at the pleated edge (180 degrees is flat, a pleat ironed so that it hardly shows; the samples have 140 and 145, which stand open a little),
   how firmly it **holds**, and how far it **opens**: that many degrees less at the other side than at

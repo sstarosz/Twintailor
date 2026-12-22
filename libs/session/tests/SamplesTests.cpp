@@ -749,3 +749,34 @@ TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar i
     REQUIRE(shapes.ok());
     EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, 42.0, "with no curve the leaf is straight: as long as the stand from point to point");
 }
+
+TEST_CASE("the school uniform sample is three garments of three fabrics, each of its own thickness: the fitted shirt, a flared pleated skirt with its band in two halves, and a cropped jacket whose sleeves are eased into its armholes")
+{
+    const auto uniform = std::ranges::find_if(session::samples(), [](const session::Sample& sample) { return std::string(sample.name).contains("School uniform"); });
+    REQUIRE(uniform != session::samples().end());
+    Document doc = uniform->build();
+    const auto named = [&](const std::string& name) {
+        for (const PanelId panel : doc.panels())
+            if (doc.get(panel).name == name) return panel;
+        FAIL("no panel is named " + name);
+        return PanelId{};
+    };
+    const auto thickness = [&](const char* name) { return doc.get(doc.fabricOf(named(name))).thickness; };
+    EXPECT((thickness("front") < thickness("skirt front") && thickness("skirt front") < thickness("jacket back")), "the shirt is the thinnest and the jacket the thickest");
+    EXPECT((doc.fabricOf(named("jacket right sleeve")) == doc.fabricOf(named("jacket left sleeve"))), "a mirrored piece is cut from the same fabric");
+    const auto eased = [&] {
+        const Result shapes = evaluate(doc);
+        std::size_t caps = 0;
+        for (const SeamResult& seam : shapes.seams) {
+            REQUIRE(seam.sewn());
+            const std::string a = doc.get(seam.partsA.front().edge.panel).name, b = doc.get(seam.partsB.front().edge.panel).name;
+            if (!a.starts_with("jacket") || a.contains("sleeve") || !b.contains("sleeve")) continue;
+            ++caps;
+            EXPECT((seam.lengthB > seam.lengthA && seam.lengthB < seam.lengthA + 2.0), "each half of a cap is a little longer than its armhole");
+        }
+        return caps;
+    };
+    EXPECT((eased() == 4), "both sleeves are sewn to a front and to the back");
+    setParameter(doc, "jacket_bust", 104.0);
+    EXPECT((evaluate(doc).ok()), "a wider jacket is still whole");
+}
