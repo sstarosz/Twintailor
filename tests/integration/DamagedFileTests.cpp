@@ -36,6 +36,6 @@ TEST_CASE("what opens of the damaged trousers evaluates and meshes")
             CHECK((panel.problem.empty() == !panel.triangles.empty()));
             if (!panel.triangles.empty()) ++meshed;
         }
-    });
+    }, 5);  // meshing them all takes minutes; 5 goes round all the 22 words a word may turn into
     EXPECT((opened > 100 && meshed > 100), "much of it opens and is cloth still");
 }

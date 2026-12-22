@@ -82,7 +82,7 @@ constexpr uint32_t none = 0xffffffff;
 std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(12 * threadsToUse(), count / 8 + 1); }
 template <class Work> void inStretches(std::size_t count, const Work& work) {
     const std::size_t stretches = stretchesOf(count);
-    spread(stretches, [&](std::size_t which) { work(count * which / stretches, count * (which + 1) / stretches, which); });
+    spread(stretches, [&](std::size_t which) { work(count * which / stretches, count * (which + 1) / stretches, which); }, WhenBusy::WorkAlone);
 }
 
 } // namespace

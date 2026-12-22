@@ -363,7 +363,7 @@ TEST_CASE("which cloth is draped is kept through undo and in a file while a new 
            "a cloth started where it is arranged is not draped while it is first sewn");
 }
 
-TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or the cloth is reset")
+TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or the cloth is reset", "[slow]")
 {
     Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);

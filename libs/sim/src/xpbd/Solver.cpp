@@ -1063,7 +1063,7 @@ void inStretches(std::size_t count, const Work& work) {
         work(std::size_t{0}, count, std::size_t{0});
         return;
     }
-    spread(stretches, [&](std::size_t stretch) { work(count * stretch / stretches, count * (stretch + 1) / stretches, stretch); });
+    spread(stretches, [&](std::size_t stretch) { work(count * stretch / stretches, count * (stretch + 1) / stretches, stretch); }, WhenBusy::WorkAlone);
 }
 // As many lists as inStretches() has stretches for so many things.
 std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * threadsToUse(), count / 2048 + 1); }

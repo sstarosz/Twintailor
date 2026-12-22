@@ -1,5 +1,5 @@
 # One test file per header of the library.
-twintailor_unit_tests(sim SOURCES
+twintailor_unit_tests(sim HAS_SLOW SOURCES
     AvatarImportTests.cpp
     BodyTests.cpp
     ClothTests.cpp

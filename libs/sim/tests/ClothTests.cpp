@@ -205,7 +205,7 @@ TEST_CASE("without the ground cloth goes below y = 0, and a floor far below stil
 }
 
 // #304
-TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and it stays folded; with a hold of 0 it is only a mark")
+TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and it stays folded; with a hold of 0 it is only a mark", "[slow]")
 {
     for (const double hold : {1.0, 0.0}) {
         Document doc;
@@ -242,7 +242,7 @@ TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and 
     }
 }
 
-TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth turns over a band beside the line, and its two layers stand apart at the fold; held all the way it is pressed sharp")
+TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth turns over a band beside the line, and its two layers stand apart at the fold; held all the way it is pressed sharp", "[slow]")
 {
     // How high a sheet of 4 mm cloth folded in half on the floor stands at its fold, and how far the cloth is
     // turned at the fold's own line.
@@ -307,7 +307,7 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
     }
 }
 
-TEST_CASE("a seam's fold turns the cloth as far as it is asked: a stiff panel sewn to one held still stands at 45, 90, 135 and 170 degrees to it, at any particle distance")
+TEST_CASE("a seam's fold turns the cloth as far as it is asked: a stiff panel sewn to one held still stands at 45, 90, 135 and 170 degrees to it, at any particle distance", "[slow]")
 {
     for (const double particles : {2_cm, 1_cm})
         for (const double angle : {45.0, 90.0, 135.0, 170.0}) {
@@ -1062,7 +1062,7 @@ TEST_CASE("cloth does not pass through cloth")
 }
 
 // #307
-TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by as much as it is thicker")
+TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by as much as it is thicker", "[slow]")
 {
     // A sheet dropped onto another lying on the floor, in a fabric 0.2 mm thick and in one 8 mm thick.
     const auto settle = [](double thickness) {
@@ -1101,7 +1101,7 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
 //----------------------------------------------------------------------------
 // Cloth against cloth.
 
-TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance")
+TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance", "[slow]")
 {
     // A sheet dropped onto another lying on the floor, in a fabric 1 mm thick and in one 5 mm thick, of particles 1.5 cm and 3 cm apart.
     struct Rested {
@@ -1308,7 +1308,7 @@ TEST_CASE("seams are drawn in from rest, faster and faster, and all are shut at 
     EXPECT((!cloth.sewing() && widestGap(false) < 0.2 && widestGap(true) < 0.2), "0.4 seconds after the start both are shut");
 }
 
-TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb")
+TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb", "[slow]")
 {
     // A front and a back of 20 cm, sewn down both sides, round an upright limb 31 cm about: 9 cm to spare.
     // How far open the cloth is at the seams, front to back, near their upper ends and near their lower ends:
@@ -1364,7 +1364,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
 }
 
 // #100
-TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, concave and convex ones")
+TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, concave and convex ones", "[slow]")
 {
     for (const Dart::Legs legs : {Dart::Legs::Straight, Dart::Legs::Concave, Dart::Legs::Convex}) {
         // A skirt's back, 40 cm at the waist, with a dart 4 cm wide and 12 cm deep in the middle of it.
@@ -1404,7 +1404,7 @@ TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, con
     }
 }
 
-TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut: straight, concave and convex ones")
+TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut: straight, concave and convex ones", "[slow]")
 {
     for (const Dart::Legs legs : {Dart::Legs::Straight, Dart::Legs::Concave, Dart::Legs::Convex}) {
         // A shirt's back, 40 cm wide and 50 cm long, with a waist dart 3 cm wide in the middle of it: 14 cm up and 12 cm down.
@@ -1549,7 +1549,7 @@ TEST_CASE("a seam left open is no longer reported once it closes")
     EXPECT(cloth.openSeams().empty(), "closed, it is not reported any more");
 }
 
-TEST_CASE("a front with creases folded right back, sewn to a band as long as it shows, hangs from it with every stitch closed")
+TEST_CASE("a front with creases folded right back, sewn to a band as long as it shows, hangs from it with every stitch closed", "[slow]")
 {
     // 60 cm wide, three knife pleats 3 cm deep (a crease at 12 and 15, 27 and 30, 42 and 45) lay 18 cm over itself: 42 cm show.
     Document doc;
@@ -1841,7 +1841,7 @@ TEST_CASE("while a seam cannot close, loose cloth falls at once and other pieces
     EXPECT((fallen(2) > 8.0 && fallen(3) > 8.0), "and so do two pieces once they are drawn together");
 }
 
-TEST_CASE("with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was")
+TEST_CASE("with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was", "[slow]")
 {
     Stocking stocking;
     stocking.doc.add(Seam::between({stocking.tube, stocking.lowerA}, {stocking.tube, stocking.lowerB}));
@@ -1947,7 +1947,7 @@ TEST_CASE("a seam stays shut under a hand that pulls the cloth hard beside it, w
     EXPECT((pulled < 0.1), "no stitch opens by a millimetre");
 }
 
-TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the cloth it lies on, and let go it shuts again within 2 seconds")
+TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the cloth it lies on, and let go it shuts again within 2 seconds", "[slow]")
 {
     Document doc;
     const PanelId band = doc.add(Panel{.name = "band"});
@@ -2043,7 +2043,7 @@ TEST_CASE("a crease fades out where it is hardly turned: a sheet held level by o
     EXPECT((turned < plain - 2.0), "a crease of 30 degrees holds the cloth up, firmly");
 }
 
-TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; one pleat whose folds have creases of their own, not pressed, opens while its neighbours stay shut")
+TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; one pleat whose folds have creases of their own, not pressed, opens while its neighbours stay shut", "[slow]")
 {
     // 24 cm at the band with four pleats 3 cm deep, 30 cm long, hung from a band held still.
     struct Hung {
@@ -2139,7 +2139,7 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
-TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there")
+TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there", "[slow]")
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
     Document doc;
@@ -2213,7 +2213,7 @@ TEST_CASE("finer cloth takes more sub-steps, in proportion to how many particles
     EXPECT((substepsAt(0.5_cm) == 120), "cloth at 0.5 cm takes four times as many");
 }
 
-TEST_CASE("a small finer panel takes more sub-steps only while it is sewn on: worn, the rest of the cloth sets them")
+TEST_CASE("a small finer panel takes more sub-steps only while it is sewn on: worn, the rest of the cloth sets them", "[slow]")
 {
     // A collar at 1 cm sewn to a larger body at 2 cm.
     Document doc;
@@ -2351,7 +2351,7 @@ TEST_CASE("the latest step tells what is asked of each particle, panel by panel,
 }
 
 
-TEST_CASE("a large panel falls the same every time, however its strips are shared out") {
+TEST_CASE("a large panel falls the same every time, however its strips are shared out", "[slow]") {
     Document doc;
     const PanelId sheet = doc.add(Panel{.name = "sheet"});
     doc.add(sheet, Rect{.width = 120_cm, .height = 90_cm});

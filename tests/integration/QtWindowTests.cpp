@@ -323,7 +323,7 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
 }
 
 // #36
-TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt]")
+TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt][slow]")
 {
     Window w;
     AttributeEditor& editor = *w.window.attributes();
@@ -4850,7 +4850,7 @@ void setChest(Window& w, const QString& to) { type(w.window.parameters()->field(
 
 } // namespace
 
-TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sample and closing; Cancel keeps all of it", "[qt]")
+TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sample and closing; Cancel keeps all of it", "[qt][slow]")
 {
     Window w;
     EXPECT((!w.window.isWindowModified() && w.window.windowTitle().startsWith("6. T-shirt body[*]")), "a sample just opened is saved");
@@ -4897,7 +4897,7 @@ TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sa
     }
 }
 
-TEST_CASE("a saved pattern is offered by Open, opens, and is saved where it is", "[qt]")
+TEST_CASE("a saved pattern is offered by Open, opens, and is saved where it is", "[qt][slow]")
 {
     Window w;
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-opened-XXXXXX");
@@ -5326,7 +5326,7 @@ TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the 
     EXPECT((w.window.close() && !w.window.session().previewingBody()), "and it closes");
 }
 
-TEST_CASE("each file dialog starts in the folder of the last file of its kind, also the next time the program runs", "[qt]")
+TEST_CASE("each file dialog starts in the folder of the last file of its kind, also the next time the program runs", "[qt][slow]")
 {
     application();  // the folders below are beside the program
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-folder-XXXXXX");
@@ -5902,7 +5902,7 @@ TEST_CASE("an error with nothing unsaved, or with no copy to be had, says which"
     }
 }
 
-TEST_CASE("every sample meshes; random clicks, drags and keys on both views and the shelf find no crash", "[qt]")
+TEST_CASE("every sample meshes; random clicks, drags and keys on both views and the shelf find no crash", "[qt][slow]")
 {
     Window w;
     w.window.shelf()->mesh()->setChecked(true);
@@ -6491,7 +6491,7 @@ TEST_CASE("Enter in the Outliner's rename box renames and closes it; Escape clos
     EXPECT((w.doc().get(front).name == "bodice" && box.isNull()), "Escape keeps the old name, and the box is gone");
 }
 
-TEST_CASE("File > Export OBJ writes the garment, says how many panels went where, and why when it cannot", "[qt]")
+TEST_CASE("File > Export OBJ writes the garment, says how many panels went where, and why when it cannot", "[qt][slow]")
 {
     Window w;
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-export-XXXXXX");
@@ -7253,7 +7253,7 @@ TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, 
 }
 
 // #256
-TEST_CASE("switching any layer of any sample off and on moves no layer, with every section open", "[qt]")
+TEST_CASE("switching any layer of any sample off and on moves no layer, with every section open", "[qt][slow]")
 {
     Window w;
     AttributeEditor& editor = *w.window.attributes();
@@ -8424,7 +8424,7 @@ TEST_CASE("View > Body wireframe draws the avatar's triangles over it, and chang
 }
 
 // #251
-TEST_CASE("the ground is set under Simulation in the Outliner, and the floor grid is a view setting; the file keeps the ground", "[qt]")
+TEST_CASE("the ground is set under Simulation in the Outliner, and the floor grid is a view setting; the file keeps the ground", "[qt][slow]")
 {
     Window w;
     const session::Session& session = w.window.session();
@@ -9820,7 +9820,7 @@ TEST_CASE("a number on a card is pulled by a press and a move, with no text curs
     EXPECT((*asNumber(dart().depth) < stopped), "pulled past it and back a little, it comes down at once");
 }
 
-TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, a crease on a line near each, and each corner, in wide and narrower windows", "[qt]") {
+TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, a crease on a line near each, and each corner, in wide and narrower windows", "[qt][slow]") {
     for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)})
         for (const int edge : {0, 1, 2, 3})
             for (const int kind : {0, 1, 2, 3, 4}) {

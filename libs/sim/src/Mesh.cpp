@@ -642,6 +642,8 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     const int64_t firstColumn = squareOf(box.min.x - anchor.x), lastColumn = squareOf(box.max.x - anchor.x);
     if (static_cast<double>(lastRow - firstRow + 1) * static_cast<double>(lastColumn - firstColumn + 1) > static_cast<double>(triesInASquare * mostPoints)) return points.size();  // more places than are ever kept
     std::vector<std::vector<Place>> inRows(static_cast<std::size_t>(lastRow - firstRow + 1));
+    // Beside other panels the workers are busy, and starting threads takes longer than trying few squares.
+    const bool few = static_cast<int64_t>(inRows.size()) * (lastColumn - firstColumn + 1) < 1024;
     spread(inRows.size(), [&](std::size_t r) {
         const int64_t row = firstRow + static_cast<int64_t>(r);
         for (int64_t column = firstColumn; column <= lastColumn; ++column)
@@ -651,7 +653,7 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
                 const Vec2 at = anchor + Vec2{(static_cast<double>(column) + shareOf(first)) * apart, (static_cast<double>(row) + shareOf(second)) * apart};
                 if (lines.inside(at) && !lines.within(at, off, offCreases)) inRows[r].push_back({third, at});
             }
-    });
+    }, few ? WhenBusy::WorkAlone : WhenBusy::StartThreads);
     std::vector<Place> places;
     for (const std::vector<Place>& some : inRows) places.insert(places.end(), some.begin(), some.end());
     if (places.size() > triesInASquare * mostPoints) return points.size();

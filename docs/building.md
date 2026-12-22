@@ -22,6 +22,7 @@ sets):
     cmake --preset x64-win-msvc2026
     cmake --build --preset x64-win-msvc2026-release
     ctest --preset x64-win-msvc2026-release        # everything
+    ctest --preset x64-win-msvc2026-quick          # while working: all but the slow ones
     ctest --preset x64-win-msvc2026-unit           # unit tests only
     ctest --preset x64-win-msvc2026-integration    # integration tests only
     ctest --preset x64-win-msvc2026-benchmarks     # benchmarks, with their tables
@@ -31,7 +32,9 @@ another one or on a folder another one uses
 ([decision 0050](decisions/0050-tests-run-side-by-side-and-ci-keeps-its-objects.md)).
 While working, build one target and run its tests, for example
 `cmake --build --preset x64-win-msvc2026-release --target twintailor_core_tests`
-and `ctest --preset x64-win-msvc2026-release -R "core:"`.
+and `ctest --preset x64-win-msvc2026-quick -R "core:"`. A test that takes 10
+seconds or more on CI is tagged `[slow]` and labelled `unit-slow` or
+`integration-slow`; the quick preset leaves those out, and CI runs them all.
 
 Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake`.
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
@@ -87,7 +90,9 @@ another version of Qt needs it, and `THIRD-PARTY.md`, brought up to date.
 Every pull request and every push to `main` is built and tested by GitHub
 Actions (`.github/workflows/ci.yml`): Windows, MSVC, Release, Qt 6.12 and
 the Vulkan SDK, then the unit and integration tests. A change of documents
-alone is not built: nothing in it can break the program. `CHANGELOG.md` and
+alone is not built: nothing in it can break the program. Nor is a change of the
+physics rating's page (`tests/probes/physics.html`) alone: look at the page
+yourself, as CI only checks that a run can be written into it. `CHANGELOG.md` and
 `THIRD-PARTY.md` are built all the same, because the tests and the package read
 them.
 To run the same tests locally:

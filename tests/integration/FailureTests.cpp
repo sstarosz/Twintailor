@@ -411,7 +411,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
 }
 
 // #193
-TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on")
+TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on", "[slow]")
 {
     Square start;
     const PanelId second = start.doc.add(Panel{.name = "second", .at = {150, 0}});
