@@ -743,7 +743,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   ever. Like the body's looks it is saved with the file, is no undo step, and
   pauses the cloth when it is switched. Choosing a panel or a seam shows that
   instead.
-- **Cloth keeps off cloth**: layers lie as far apart as the fabric is thick, a
+- **Cloth keeps off cloth**: two layers lie as far apart as those two are thick, half a
   millimetre more, whatever the particles' distance. Cloth that is not through
   cloth does not go through it, and cloth that is through cloth is moved back
   out where no seam holds it there. Cloth lying on cloth is held by friction and

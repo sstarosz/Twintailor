@@ -80,7 +80,9 @@ struct Hinge {
     friend bool operator==(const Hinge&, const Hinge&) = default;
 };
 
-constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
+constexpr double keptClear = 0.05;  // cm: cloth keeps this much further from cloth than it is thick, so that a body does not push one layer through the next
+// cm: how far apart the middles of two layers lie that touch, each one's thickness given.
+constexpr double apartWhenTouching(double one, double other) { return (one + other) / 2.0 + keptClear; }
 
 struct PanelMesh {
     PanelId panel;
@@ -99,7 +101,7 @@ struct PanelMesh {
     // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
     std::vector<CreaseLine> creases;
     std::vector<Hinge> hinges;
-    double layerGap = 0.0;  // as far apart as the cloth keeps its layers: its thickness and `touchingBeyond`
+    double layerGap = 0.0;  // as far apart as the cloth keeps its layers: `apartWhenTouching`
     // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
     // takes more sub-steps (Cloth::substeps).
     double particleDistance = defaultParticleDistance;
@@ -134,7 +136,7 @@ struct Stitch {
     SeamId seam;  // no seam's for a stitch that holds a pleat down
     bool reversed = false;  // its seam sews start to start: the two panels' fronts face opposite ways across it
     // cm: how far behind the back of the cloth at A the particle B is held, where a seam is sewn through the
-    // layers of a pleat: a layer a thickness under the cloth that shows, the next two. 0: the two meet.
+    // layers of a pleat: a layer lies `apartWhenTouching` under the cloth that shows, the next twice that. 0: the two meet.
     // Negative: that far in front of the cloth at A, as a pleat's fold that is stitched down lies on the
     // cloth under it, the pleat's two layers thick.
     double under = 0.0;
