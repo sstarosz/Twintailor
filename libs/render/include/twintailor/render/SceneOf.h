@@ -71,6 +71,7 @@ struct SceneOptions {
     std::vector<SeamId> seams{};   // the selected seams
     double pixel = 1.0;            // picture pixels in one pixel of the screen's own scale: how wide lines are
     bool seeThroughBody = false;   // the body drawn so that cloth inside it shows
+    bool bodyWire = false;         // the body's triangles drawn over it
     bool markInstances = false;    // instances drawn violet, as the table has them
     bool measures = false;         // the measurements' tapes drawn on the body
     std::vector<SurfaceSpot> spotsSoFar{};  // the spots clicked for a tape along the skin that is not finished: marked, and joined once there are two

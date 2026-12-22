@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/sim/Body.h"
@@ -136,6 +137,21 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
 
 // How many there are.
 inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) { return crossingPairs(mesh, now).size(); }
+
+// How many of the cloth's triangles the body's skin shows through, or that dip under it: the skin's own triangles are
+// looked at as one more panel.
+inline std::size_t skinThrough(ClothMesh mesh, Placement now, const BodySurface& skin) {
+    const std::size_t body = mesh.panels.size();
+    mesh.panels.emplace_back().triangles = skin.triangles;
+    now.push_back(skin.points);
+    std::set<std::pair<std::size_t, std::size_t>> through;
+    for (const auto& [one, other] : crossingPairs(mesh, now)) {
+        if ((one.panel == body) == (other.panel == body)) continue;
+        const TriangleOf& cloth = one.panel == body ? other : one;
+        through.emplace(cloth.panel, cloth.triangle);
+    }
+    return through.size();
+}
 
 inline void run(Cloth& cloth, const Body& body, double seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) cloth.step(body);

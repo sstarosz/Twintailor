@@ -155,6 +155,7 @@ public:
         return static_cast<uint32_t>(std::ranges::min_element(at(panel), {}, [&](const Vec3& each) { return length(each - place); }) - at(panel).begin());
     }
     std::size_t crossings() const { return sim::testing::crossings(mesh, cloth->positions()); }
+    std::size_t skinThrough() const { return sim::testing::skinThrough(mesh, cloth->positions(), into_.body); }
     std::size_t mostCrossings() const { return most_; }  // at any step so far
     double widestStitch() const {
         double widest = 0.0;
@@ -508,6 +509,26 @@ Case onBody(bool arm, double rises, double particles) {
     made.asked.push_back({"distance from the skin where it lies", sim::Behaviour{}.fromBody * 10.0, nearest * 10.0, 1, "mm"});
     if (moving) made.asked.push_back({"way it moved on the arm", 0, length(lies - lay), 1, "cm"});
     made.asked.push_back({"crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    return made;
+}
+
+// A sheet hangs over the round tip of a post, as cloth does on a shoulder or a breast: the skin shows through nowhere,
+// between the particles either.
+Case overATip(double radius, double particles) {
+    Case made{.test = "body", .name = words("a sheet over a tip of %.1f cm", radius), .particles = particles};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    const Vec3 tip{0.37, 100.0 - radius, 0.21};
+    setup.body = tests::limb(tip - Vec3{0, 40, 0}, tip, 6.0, radius, 24);
+    setup.sheet(24, 24, fabric, particles, {{0, 101, 0}, {1, 0, 0}, {0, 0, -1}});
+    Bench bench(setup, made, 240);
+    std::size_t most = 0;
+    for (int i = 0; i < 240; ++i) {
+        bench.step();
+        if (i >= 120) most = std::max(most, bench.skinThrough());
+    }
+    made.asked.push_back({"triangles the skin shows through, in the last 2 s", 0, static_cast<double>(most), 1, ""});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
 }
@@ -955,6 +976,7 @@ int main(int argc, char** argv) {
             if (wanted("body")) {
                 cases.push_back(onBody(false, 0, particles));
                 cases.push_back(onBody(true, 0, particles));
+                for (const double radius : {1.0, 1.5, 3.0}) cases.push_back(overATip(radius, particles));
                 for (const double rises : {1.5, 0.6}) cases.push_back(onBody(true, rises, particles));  // 0.6 s: the arm slows by a fifth of what gravity gives
             }
             if (wanted("several")) {

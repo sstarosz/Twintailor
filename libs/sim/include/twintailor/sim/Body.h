@@ -66,6 +66,8 @@ class DistanceField {
 public:
     explicit DistanceField(const BodySurface& surface, Progress* progress = nullptr);
     Contact contact(Vec3 point) const;
+    // The same, but never outside where the skin is rounder than the grid is fine: slower, for the few places it matters.
+    Contact contactOnRounds(Vec3 point) const;
     // How fast the distance it gives can change, at most, along any of the
     // grid's axes: cm per cm. About 1 for a clean closed surface, more where
     // surfaces cross or overlap and the distance jumps. A point that has
@@ -75,6 +77,8 @@ public:
 private:
     // The distances near the surface; false if it was called off.
     bool measure(const BodySurface& surface, Progress* progress);
+    void findRounds(const BodySurface& surface);
+    template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;
     std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * ny_ + y) * nx_ + x; }
     float at(int x, int y, int z) const { return distance_[indexOf(x, y, z)]; }
 
@@ -83,6 +87,11 @@ private:
     double steepest_ = 0.0;
     int nx_ = 0, ny_ = 0, nz_ = 0;
     std::vector<float> distance_;
+    struct Round {
+        std::size_t point = 0;  // of the grid
+        float by = 0.0F;        // how much nearer the skin is
+    };
+    std::vector<Round> rounds_;  // by their points
 };
 
 // A body that is the given surface, ready to collide with (see DistanceField).

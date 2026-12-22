@@ -50,6 +50,7 @@ struct Indexed {
     bool lit{}, nearestOnly{};
     bool ofBody{};                     // it shows no panel: it hides a line whatever the line's `behind`
     const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
+    std::optional<Colour> wire{};
 };
 // Lines to draw.
 struct Plain {
@@ -74,6 +75,7 @@ struct Pass {
     vk::raii::Pipeline seeThrough{nullptr};  // surfaces that leave no depth: they hide nothing
     vk::raii::Pipeline depthOnly{nullptr};   // surfaces that leave their depth and no colour
     vk::raii::Pipeline lines{nullptr};
+    vk::raii::Pipeline wires{nullptr};       // the sides of triangles; none where the card cannot draw them so
 };
 
 } // namespace
@@ -118,6 +120,7 @@ namespace {
 #include "shaders/line.frag.h"
 
 constexpr vk::Format pictureFormat = vk::Format::eR8G8B8A8Unorm;
+constexpr float wireLift = 0.05F;  // cm: less than the cloth keeps off the skin, so that no wire shows through it
 
 constexpr vk::ColorComponentFlags everyColour = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB |
                                                 vk::ColorComponentFlagBits::eA;
@@ -189,7 +192,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLa
     const vk::PipelineViewportStateCreateInfo viewport({}, 1, nullptr, 1, nullptr);
     const vk::PipelineMultisampleStateCreateInfo samples({}, vk::SampleCountFlagBits::e1);
     const auto pipeline = [&](vk::PrimitiveTopology topology, const vk::raii::ShaderModule& vertex, const vk::raii::ShaderModule& fragment,
-                              bool leavesDepth = true, vk::ColorComponentFlags writes = everyColour) {
+                              bool leavesDepth = true, vk::ColorComponentFlags writes = everyColour, vk::PolygonMode drawnAs = vk::PolygonMode::eFill) {
         const vk::PipelineDepthStencilStateCreateInfo depth({}, VK_TRUE, leavesDepth ? VK_TRUE : VK_FALSE, vk::CompareOp::eLessOrEqual);
         const vk::PipelineColorBlendAttachmentState blend(VK_TRUE, vk::BlendFactor::eSrcAlpha, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
                                                           vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd, writes);
@@ -201,7 +204,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLa
                                 vk::PipelineShaderStageCreateInfo({}, vk::ShaderStageFlagBits::eFragment, *fragment, "main")};
         const vk::PipelineInputAssemblyStateCreateInfo assembly({}, topology);
         // Cloth has two sides: nothing is culled.
-        const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, vk::PolygonMode::eFill, vk::CullModeFlagBits::eNone,
+        const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, drawnAs, vk::CullModeFlagBits::eNone,
                                                               vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0F, 0.0F, 0.0F, 1.0F);
         return vk::raii::Pipeline(card.device, nullptr,
                                   vk::GraphicsPipelineCreateInfo({}, stages, &vertexInput, &assembly, nullptr, &viewport, &raster, &samples, &depth, &blending,
@@ -211,6 +214,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLa
     pass.seeThrough = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, false);
     pass.depthOnly = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, true, {});
     pass.lines = pipeline(vk::PrimitiveTopology::eLineList, lineVertex, lineFragment);
+    if (card.drawsWires) pass.wires = pipeline(vk::PrimitiveTopology::eTriangleList, lineVertex, lineFragment, true, everyColour, vk::PolygonMode::eLine);
     passes.push_back(std::move(pass));
     return passes.back();
 }
@@ -237,6 +241,18 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
     };
     for (const Indexed& d : scene.surfaces)
         if (d.colour.alpha >= 1.0F) drawSurface(pass.surfaces, scene, d);
+    if (card.drawsWires)
+        for (const Indexed& d : scene.surfaces) {
+            if (!d.wire) continue;
+            Push forWire = push;
+            forWire.colour = *d.wire;
+            forWire.toLight = {eye.x, eye.y, eye.z, wireLift};
+            commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.wires);
+            commands.pushConstants<Push>(*layout, stages, 0, forWire);
+            commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *scene.vertices.buffer}, {vk::DeviceSize{0}});
+            commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *scene.indices.buffer, 0, vk::IndexType::eUint32);
+            commands.drawIndexed(d.count, 1, d.first, d.base, 0);
+        }
     commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.lines);
     commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize{0}});  // the scene's lines are all in its shared buffer
     Push forLines = push;
@@ -376,13 +392,13 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
         if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
         if (s.shape) {
             into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel,
-                                     &onTheCard(s.shape)});
+                                     &onTheCard(s.shape), s.wire});
             continue;
         }
         writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
-                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel, nullptr});
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel, nullptr, s.wire});
         vertexAt += static_cast<std::uint32_t>(s.points.size());
         indexAt += static_cast<std::uint32_t>(s.triangles.size());
     }

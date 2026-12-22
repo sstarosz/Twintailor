@@ -326,6 +326,7 @@ private:
     std::shared_ptr<const Avatar> shownAvatar_;  // the document's, as last shown
     QAction* exportAction_ = nullptr;
     QAction* seeThroughAction_ = nullptr;
+    QAction* bodyWireAction_ = nullptr;
     QAction* floorGridAction_ = nullptr;
     QAction* measurementsAction_ = nullptr;  // checked while any measurement is shown on the body
     std::optional<Outliner::Setting> settingChosen_;  // its settings are what the Attribute Editor shows
