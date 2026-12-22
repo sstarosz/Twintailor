@@ -2,6 +2,7 @@
 
 **Date:** 20 December 2026, with the owner
 **Issues/PRs:** #497
+**Replaced by:** [0127](0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)
 
 ## Context
 

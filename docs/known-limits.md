@@ -595,9 +595,11 @@ label on GitHub.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm. The T-shirt and trousers
   sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
-  panel, such as a collar, sets them for the whole cloth only while seams close and while cloth goes
-  through cloth and still comes out of it
-  ([0115](decisions/0115-a-fine-panel-takes-more-sub-steps-only-while-it-is-sewn.md)).
+  panel, such as a collar, sets them for the whole cloth: a worn Fitted shirt takes about 24 ms a step, against
+  15 with 30 sub-steps ([0127](decisions/0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)).
+- Cloth still gives more than its fabric does: a strip of wool 60 cm long that should hang 0.013 % longer than it was
+  cut hangs 0.03 % longer at 60 sub-steps and 0.09 % at 30. Round a waist, pulled much harder, that is a few
+  millimetres of the waistband.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it
