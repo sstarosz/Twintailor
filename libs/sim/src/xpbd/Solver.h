@@ -68,7 +68,7 @@ struct Particles {
     std::vector<double> friction;    // its fabric's
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
-    std::vector<uint8_t> draped;     // one: it keeps its weight while seams are drawn closed
+    std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
