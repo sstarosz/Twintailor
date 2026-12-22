@@ -1,3 +1,6 @@
+#ifdef _MSC_VER
+#pragma warning(disable : 4996)
+#endif
 // A program that drapes garments on the avatar without a window and prints how
 // the cloth gets on, second by second: how long a step takes (and, at the end,
 // each part of a step: sim::StepPart), how fast the cloth still moves, whether cloth has gone through cloth or into the body,
@@ -28,6 +31,8 @@
 // tables lie side by side. Run it from an optimised build: a Debug step is
 // many times slower.
 
+#include <cstdlib>
+#include <set>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -400,6 +405,18 @@ Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body
     if (countCrossings) {
         const Clock::time_point start = Clock::now();
         look.crossings = sim::testing::crossings(mesh, at);
+        if (std::getenv("PAIRS")) {
+            std::set<std::pair<std::size_t, std::uint32_t>> sewn;
+            for (const sim::Stitch& stitch : mesh.stitches) sewn.emplace(stitch.panelA, stitch.pointA), sewn.emplace(stitch.panelB, stitch.pointB);
+            std::map<std::pair<std::size_t, std::size_t>, std::array<int, 2>> by;
+            for (const auto& [one, other] : sim::testing::crossingPairs(mesh, at)) {
+                bool atSeam = false;
+                for (const auto& of : {one, other})
+                    for (const std::uint32_t corner : mesh.panels[of.panel].triangles[of.triangle]) atSeam = atSeam || sewn.contains({of.panel, corner});
+                ++by[std::minmax(one.panel, other.panel)][atSeam ? 0 : 1];
+            }
+            for (const auto& [pair, n] : by) std::printf("PAIRS t=%.2f  %zu x %zu  at a seam %d  elsewhere %d\n", cloth.time(), pair.first, pair.second, n[0], n[1]);
+        }
         if (skin) look.skin = sim::testing::skinThrough(mesh, at, *skin);
         look.lookedFor = millisecondsSince(start);
     }
@@ -547,6 +564,18 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         return look;
     };
     // As it is arranged, before it moves: cloth laid through cloth, or into the body, is the arrangement's.
+    if (std::getenv("PAIRS")) for (std::size_t n = 0; n < mesh.panels.size(); ++n) std::printf("PAIRS panel %zu is %s\n", n, garment.document.get(mesh.panels[n].panel).name.c_str());
+    if (const char* later = std::getenv("ONEBYONE")) {
+        const uint32_t first = static_cast<uint32_t>(std::atoi(later));
+        std::vector<uint32_t> waits, worn;
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p) (p >= first ? waits : worn).push_back(p);
+        cloth.leaveOut(waits);
+        for (int step = 0; step < 150; ++step) cloth.step(*garment.body);
+        std::printf("ONEBYONE the garments under are %s after 2.5 s\n", cloth.sewing() ? "still sewing" : "sewn");
+        sim::Placement placed = cloth.positions();
+        for (const uint32_t p : waits) placed[p] = asArranged[p];
+        cloth = sim::Cloth::resumed(mesh, placed, 0.0, false, worn);
+    }
     const Look arranged = report(0.0, 0.0);
     Look look = arranged;
     sim::Placement before;  // where the cloth was a step ago

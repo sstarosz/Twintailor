@@ -106,6 +106,12 @@ public:
     void moveOut(Particles& cloth, bool sewing);              // and that moved back out of it
     void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
     void keepInRoom(Particles& cloth);
+    // Of these pairs of particles, those with another garment on the straight way between them; and which way the cloth
+    // at each particle faces. `garments` is that of each panel.
+    std::vector<std::vector<uint32_t>> facesBetween(const Particles& cloth, std::span<const std::array<uint32_t, 2>> between, std::span<const uint32_t> garments);
+    const std::array<uint32_t, 3>& cornersOf(uint32_t face) const { return faces_[face]; }
+    std::vector<char> withCloth(const Particles& cloth, std::span<const std::array<uint32_t, 2>> between, std::span<const uint32_t> garments);
+    std::vector<Vec3> facings(std::size_t particles) const;
     void pushApart(Particles& cloth) const;
 
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
@@ -119,6 +125,7 @@ private:
     friend struct SolverParts;
     double atLeastApart(std::size_t pair) const;
     const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
+    void face(const Particles& cloth);  // which way each triangle faces now
     std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;     // how near the two can have come since the search
 
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
@@ -280,6 +287,9 @@ private:
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
         bool joined = false;  // its two particles have met and are one point
+        // Which way the cloth at a and at b faces, while the straight way between them runs through another garment:
+        // the thread then pulls along the cloth and not into it. Nothing else: it pulls straight.
+        Vec3 overA{}, overB{};
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
@@ -326,6 +336,9 @@ private:
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
+    std::vector<double> waits_;  // of each garment: seconds of pulling before its own seams begin, while what is worn under it is sewn
+    std::vector<double> wornOff_;  // of each garment: how far off the body it was, on average, when sewing began
+    void findWhatIsBetween(const DistanceField* field);  // of each open stitch: Thread::overA and overB
     void pullStitches(bool drawIn, const Now& now, bool onlyMet = false);  // `drawIn`: each thread gets shorter first
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
