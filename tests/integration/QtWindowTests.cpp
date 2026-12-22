@@ -18,6 +18,7 @@
 #include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
+#include <QIcon>
 #include <QFocusEvent>
 #include <QGridLayout>
 #include <QKeyEvent>
@@ -90,6 +91,7 @@
 #include "twintailor/ui/ValueField.h"
 #include "Expect.h"
 #include "Lines.h"
+#include "Memory.h"
 
 using namespace twintailor;
 using namespace twintailor::ui;
@@ -105,6 +107,17 @@ namespace {
 
 // A panel's inside filled in amber, the selection's colour, over what it was before.
 bool filled(QColor now, QColor before) { return now != before && now.red() - now.blue() > before.red() - before.blue() + 50; }
+
+// What a widget shows, drawn four times as large: a thin line or letter has pixels of its own colour wherever it falls
+// between the pixels of the screen, which the fonts and the sizes of the docks decide.
+QImage closeUp(QWidget* widget) {
+    constexpr int larger = 4;
+    QImage picture(widget->size() * larger, QImage::Format_ARGB32_Premultiplied);
+    picture.setDevicePixelRatio(larger);
+    picture.fill(Qt::black);
+    widget->render(&picture);
+    return picture;
+}
 
 // One application for the whole run, as Qt wants. EndsTheApplication deletes it
 // when the run ends.
@@ -323,6 +336,17 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
 }
 
 // #36
+#ifndef Q_OS_WIN
+TEST_CASE("the window carries Twintailor's icon where the system does not take it from the program's file", "[qt]")
+{
+    Window w;
+    const QIcon icon = w.window.windowIcon();
+    REQUIRE(!icon.isNull());
+    EXPECT((icon.availableSizes().contains(QSize(256, 256))), "large enough for a list of programs");
+    EXPECT((icon.pixmap(256, 256).toImage().pixelColor(128, 128).alpha() > 0), "and its picture is read");
+}
+#endif
+
 TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt][slow]")
 {
     Window w;
@@ -1157,13 +1181,13 @@ TEST_CASE("the Crease tool folds the cloth along a line with a click, and along 
     EXPECT((w.window.shelf()->tool() == Tool::Crease), "the tool stays, for the next line");
     {
         // Crease-coloured pixels right of the line, from `above` to `below` pixels round a place on it: its angle is written there or not.
-        const QImage picture = table->grab().toImage();
+        const QImage picture = closeUp(table);
         const double ratio = picture.devicePixelRatio();
         const auto written = [&](Vec2 place, double above, double below) {
             const QPointF on = table->toScreen(place);
             int drawn = 0;
-            for (double y = on.y() - above; y <= on.y() + below; y += 1.0)
-                for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 1.0) drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
+            for (double y = on.y() - above; y <= on.y() + below; y += 0.5)
+                for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 0.5) drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
             return drawn;
         };
         const Vec2 bottom = between(bottomLeft, bottomRight, 0.5), top = between(topLeft, topRight, 0.5);
@@ -6149,7 +6173,9 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     // The table drawn again and again, as during a drag; a panel dragged on it; the cloth running.
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 6; ++i) {
-        w.window.table()->grab();  // paints it
+        // Painted twice in a row: pictures with a tick between them are not one motion where the 3D view draws slowly.
+        w.window.table()->grab();
+        w.window.table()->grab();
         w.window.tick();
     }
     const PanelId front = w.panel("front");
@@ -7310,8 +7336,8 @@ void* operator new(std::size_t size) {
     if (void* made = std::malloc(size ? size : 1)) return made;
     throw std::bad_alloc();
 }
-void operator delete(void* made) noexcept { std::free(made); }
-void operator delete(void* made, std::size_t) noexcept { std::free(made); }
+void operator delete(void* made) noexcept { giveBack(made); }
+void operator delete(void* made, std::size_t) noexcept { giveBack(made); }
 
 // #157
 TEST_CASE("a pattern or an avatar too large for memory is said in the help line; the pattern stays as it was, and the program goes on", "[qt]")
@@ -7914,7 +7940,7 @@ TEST_CASE("an instance stands out from the table: outlined in violet, and filled
     const QColor plainInside = pixelAt(table, table->toScreen({15, 7}));
     EXPECT(inside.green() >= theme::table.green() + 30, "the instance's inside is plainly lighter than the dark table");
     EXPECT(inside == plainInside, "and the colour of the panel it follows, which is cut from the same cloth");
-    EXPECT(pixelAt(table, table->toScreen({65, 0})) == theme::instance, "its outline is violet");
+    EXPECT(pixelAt(closeUp(table), table->toScreen({65, 0})) == theme::instance, "its outline is violet");
 }
 
 // #278, #279
@@ -9286,7 +9312,7 @@ TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on on
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
     w.window.open(std::move(doc), "folds");
     w.window.tick();
     TableView* table = w.window.table();
@@ -9543,7 +9569,7 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     Window w;
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
-    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
     w.window.open(std::move(doc), "skirt");
     w.window.tick();
     TableView* table = w.window.table();
@@ -10261,7 +10287,7 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> rect = doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
+    doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
     w.window.open(std::move(doc), "shirt");
     w.window.tick();
     TableView* table = w.window.table();
@@ -10807,7 +10833,7 @@ TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enoug
     w.window.tick();
     TableView* table = w.window.table();
     table->fit();
-    const QImage picture = table->grab().toImage();
+    const QImage picture = closeUp(table);
     const auto at = [&](QPointF place) { return picture.pixelColor((place * picture.devicePixelRatio()).toPoint()); };
     EXPECT((at(table->toScreen({20.0, 10.0})) == QColor(255, 255, 255)), "the cloth is as white as it is in 3D");
     // The darkest pixel across each line, over a stretch of it longer than a dash and its gap.

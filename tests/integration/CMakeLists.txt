@@ -58,7 +58,7 @@ catch_discover_tests(twintailor_damaged_file_tests TEST_PREFIX "damaged files: "
 
 # Work on other threads that fails. Its own program: it brings its own
 # operator new, which runs out of memory when a test says so. Labelled "integration".
-add_executable(twintailor_failure_tests FailureTests.cpp)
+add_executable(twintailor_failure_tests FailureTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
 target_link_libraries(twintailor_failure_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_failure_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
 target_compile_definitions(twintailor_failure_tests PRIVATE TWINTAILOR_TEST_FOLDER="${CMAKE_CURRENT_BINARY_DIR}/failure")
@@ -76,7 +76,7 @@ if(TARGET twintailor_ui)
     # Targets are seen only where Qt was found. Qt Test sends keys as the system does;
     # it is for the tests only and is not shipped.
     find_package(Qt6 6.2 REQUIRED COMPONENTS Core Test)
-    add_executable(twintailor_qt_window_tests QtWindowTests.cpp)
+    add_executable(twintailor_qt_window_tests QtWindowTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
     target_link_libraries(twintailor_qt_window_tests PRIVATE twintailor::ui Qt6::Test Catch2::Catch2WithMain)
     target_include_directories(twintailor_qt_window_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     twintailor_warnings(twintailor_qt_window_tests)
@@ -134,12 +134,15 @@ if(TARGET twintailor)
         LABELS integration TIMEOUT 60
         PASS_REGULAR_EXPRESSION "Twintailor ${version_pattern} \\(([0-9a-f]+|unknown)\\)")
     # A Debug build is not handed out: its libraries are not in the package.
-    add_test(NAME "release: the installed folder is complete, and its program starts"
-        COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG>
-                -DFOLDER=${CMAKE_CURRENT_BINARY_DIR}/package-$<CONFIG> -DVERSION=${PROJECT_VERSION}
-                -P ${PROJECT_SOURCE_DIR}/cmake/CheckPackage.cmake
-        CONFIGURATIONS Release RelWithDebInfo)
-    set_tests_properties("release: the installed folder is complete, and its program starts" PROPERTIES LABELS integration)
+    # Only Windows has a package to hand out.
+    if(WIN32)
+        add_test(NAME "release: the installed folder is complete, and its program starts"
+            COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG>
+                    -DFOLDER=${CMAKE_CURRENT_BINARY_DIR}/package-$<CONFIG> -DVERSION=${PROJECT_VERSION}
+                    -P ${PROJECT_SOURCE_DIR}/cmake/CheckPackage.cmake
+            CONFIGURATIONS Release RelWithDebInfo)
+        set_tests_properties("release: the installed folder is complete, and its program starts" PROPERTIES LABELS integration)
+    endif()
     if(MSVC)
         # Kept beside a release, apart from the package, so that its crash dumps can be read.
         add_test(NAME "release: the program has its debug symbols"

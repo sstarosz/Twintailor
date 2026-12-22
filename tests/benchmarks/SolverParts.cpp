@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "Avatar.h"
+#include "Memory.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Layout.h"
@@ -44,8 +45,8 @@ void* operator new(std::size_t size) {
     if (void* at = std::malloc(size == 0 ? 1 : size)) return at;
     throw std::bad_alloc();
 }
-void operator delete(void* at) noexcept { std::free(at); }
-void operator delete(void* at, std::size_t) noexcept { std::free(at); }
+void operator delete(void* at) noexcept { giveBack(at); }
+void operator delete(void* at, std::size_t) noexcept { giveBack(at); }
 
 namespace twintailor::sim::xpbd {
 
@@ -141,7 +142,7 @@ struct SolverParts {
         int times = 0;       // a step
         int sub = 0;         // the sub-step it was timed in
         long asks = 0;       // for memory, once it has run before
-        std::vector<double> result;
+        std::vector<double> result{};
     };
 
     static void time(Measured& here, const Solver& moment, const Now& now, const Work& work, int runs) {

@@ -1,7 +1,7 @@
 # Building, testing and releasing
 
 Needs CMake 3.25 or newer, a C++23 compiler (Visual Studio 2022 17.10 or newer;
-`core`, `sim`, `session` and `render` also compile with GCC 13), clang-tidy (in
+or GCC on Linux, see [below](#on-linux)), clang-tidy (in
 the Visual Studio Installer, "C++ Clang tools for Windows") and vcpkg; the
 libraries in `vcpkg.json` (Catch2, CDT) are built by vcpkg the first time. The window also needs Qt 6
 (6.12 on Windows: the presets point `CMAKE_PREFIX_PATH` at it; its tests use Qt
@@ -41,6 +41,33 @@ Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
 something out with another compiler.
+
+### On Linux
+
+Everything builds with GCC and with Clang, the window too, and the tests run
+without a display. Built and tested on Fedora 45 with GCC 16.2, Clang 23.1 and
+its Qt 6.12; other versions are not tried. The window and its 3D view
+were opened under Wayland and X11 (KDE). Fedora's packages, after a full update, without which
+the desktop can be left with parts that do not fit each other:
+
+    sudo dnf upgrade
+    sudo dnf install gcc-c++ clang cmake ninja-build git nodejs qt6-qtbase-devel vulkan-headers vulkan-loader-devel vulkan-validation-layers glslang
+
+vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
+
+    git clone https://github.com/microsoft/vcpkg.git && ./vcpkg/bootstrap-vcpkg.sh
+    export VCPKG_ROOT=$PWD/vcpkg
+
+    cmake --preset x64-linux-gcc
+    cmake --build --preset x64-linux-gcc-release
+    ctest --preset x64-linux-gcc-release           # everything, benchmarks too
+    ctest --preset x64-linux-gcc-quick             # while working: all but the slow ones
+    ctest --preset x64-linux-gcc-benchmarks        # benchmarks, with their tables
+
+`x64-linux-clang` is the same with Clang. The benchmarks' limits and baselines
+are those of MSVC on the owner's PC: on another machine compare a branch with
+`main`, not with them. There is no package to hand out and no clang-tidy preset
+for Linux, and CI does not build it.
 
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own, that

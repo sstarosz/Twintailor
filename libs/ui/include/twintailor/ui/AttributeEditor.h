@@ -288,10 +288,10 @@ private:
         OpId layer;
         QPoint from;
         bool started = false;
-        QPointer<QWidget> row;
-        QPointer<QLabel> picture;
+        QPointer<QWidget> row{};
+        QPointer<QLabel> picture{};
         int grabbed = 0;  // how far below the top of the row the mouse took hold
-        std::optional<Drop> drop;
+        std::optional<Drop> drop{};
     };
     std::optional<Dragging> dragging_;
     std::vector<QPointer<QPropertyAnimation>> slides_;

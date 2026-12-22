@@ -149,7 +149,7 @@ void unsewDart(Document& doc, const Result& before, OpId dart);
 // goes; the other is as far from it, the way the dart leans, as the pointer went that way. Its widest place
 // is half way between its tips. Drawn under 1 cm long it is as one clicked.
 struct DartFoot {
-    OutlinePoint foot;
+    OutlinePoint foot{};
     double fromEdge = 0.0;  // cm, to its widest place
     double depth = 10.0;    // cm
     double tail = 8.0;      // cm

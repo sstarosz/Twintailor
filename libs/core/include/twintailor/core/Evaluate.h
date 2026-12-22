@@ -68,11 +68,11 @@ struct SewnPart {
 // seam comes back when the edge does.
 struct SeamResult {
     SeamId seam;
-    std::string problem;   // empty when every edge exists
+    std::string problem{}; // empty when every edge exists
     double lengthA = 0.0;  // each side's length, all its parts together, when it is sewn
     double lengthB = 0.0;
-    std::vector<SewnPart> partsA;  // none while it is broken
-    std::vector<SewnPart> partsB;
+    std::vector<SewnPart> partsA{};  // none while it is broken
+    std::vector<SewnPart> partsB{};
 
     bool sewn() const { return problem.empty(); }
     // Whether its two sides differ in length by half a millimetre or more: one side is gathered onto the other.

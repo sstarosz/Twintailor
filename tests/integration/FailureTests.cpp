@@ -15,6 +15,7 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "Memory.h"
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
@@ -98,8 +99,8 @@ void* operator new(std::size_t size) {
     if (void* made = std::malloc(size ? size : 1)) return made;
     throw std::bad_alloc();
 }
-void operator delete(void* made) noexcept { std::free(made); }
-void operator delete(void* made, std::size_t) noexcept { std::free(made); }
+void operator delete(void* made) noexcept { giveBack(made); }
+void operator delete(void* made, std::size_t) noexcept { giveBack(made); }
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -148,7 +149,7 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.simulate(true);
     const std::optional<std::string> news = told(session);
-    EXPECT((says(news, "avatar could not be made ready") && says(news, "bad allocation")), "told, and why");
+    EXPECT((says(news, "avatar could not be made ready") && says(news, std::bad_alloc().what())), "told, and why");
     EXPECT((!session.update() && !session.update()), "once");
     EXPECT((!session.bodyReady() && session.bodyProblem() == news && !session.bodyProgress()), "no body to collide with, and none being made");
     EXPECT((!session.clothShown() && session.simulating()), "so the cloth waits instead of falling through it");
@@ -202,7 +203,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
         const NoMemoryElsewhere failing;
         session.simulate(true);
         const std::optional<std::string> news = told(session);
-        EXPECT((says(news, "simulation stopped") && says(news, "bad allocation")), "told, and why");
+        EXPECT((says(news, "simulation stopped") && says(news, std::bad_alloc().what())), "told, and why");
         EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
         for (int frame = 0; frame < 20; ++frame) EXPECT((!session.update()), "said once");
     }
@@ -227,7 +228,7 @@ TEST_CASE("a recovery copy that runs out of memory is a copy that could not be w
         const NoMemoryElsewhere failing;
         autosave.write(session, "square", "");
         const std::optional<std::string> problem = autosave.wait();
-        EXPECT((says(problem, "recovery copy could not be written") && says(problem, "bad allocation")), "told, and why");
+        EXPECT((says(problem, "recovery copy could not be written") && says(problem, std::bad_alloc().what())), "told, and why");
         autosave.write(session, "square", "");
         autosave.forget();  // waits for it, and must not fail with it
     }
@@ -308,7 +309,7 @@ TEST_CASE("a cloth that failed before a restore reached it is still told of")
     // Not heard of yet, and an undo hands a drape back.
     simulation.restore(mesh, at, 0.0, false);
     simulation.waitForChanges();
-    EXPECT((simulation.fetch(news) && news.failed && news.problem == "bad allocation"), "told, and why");
+    EXPECT((simulation.fetch(news) && news.failed && news.problem == std::bad_alloc().what()), "told, and why");
 }
 
 namespace {

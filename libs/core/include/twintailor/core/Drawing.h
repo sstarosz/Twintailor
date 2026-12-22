@@ -52,7 +52,7 @@ std::optional<Bounds> bounds(const Pattern& pattern);
 struct OutlinePoint {
     EdgeRef edge;
     double along = 0.0;
-    Vec2 position;
+    Vec2 position{};
 };
 std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point);
 

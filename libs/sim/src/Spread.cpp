@@ -18,8 +18,8 @@ struct Job {
     void (*call)(const void*, std::size_t);
     const void* work;
     std::atomic<std::size_t> next{0};
-    std::once_flag once;
-    std::exception_ptr failed;
+    std::once_flag once{};
+    std::exception_ptr failed{};
 
     void take() {
         try {

@@ -1205,7 +1205,7 @@ TEST_CASE("seams follow their edges")
 
     // Cutting the sewn edge away breaks the seam but is no error.
     OpRef<Line> line = doc.add(skirt, Line{.from = skirtRect.topLeft(), .angle = -45_deg});
-    OpRef<Cut> cut = doc.add(skirt, Cut{.along = line, .keep = Cut::Side::Right});
+    OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
     Result afterCut = evaluate(doc);
     EXPECT((afterCut.ok()), "cutting is not an error");
     const bool topRemains = afterCut[skirt].contains(skirtRect.top());
@@ -2780,7 +2780,7 @@ TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat 
 
     // A hem cut on a slant, from 5 cm up on the left to 10 cm up on the right.
     const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
-    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line.line(), .keep = Cut::Side::Left});
     Result result = evaluate(doc);
     REQUIRE(!failed(cut.id));
     EXPECT((result[panel].pleats.size() == 2 && pleatLinesEndOn(result[panel], cut.edge())), "after a slanted cut across the hem, every pleat line ends on the cut");
@@ -2810,7 +2810,7 @@ TEST_CASE("a hem cut or curved after pressed pleats is trued: with the pleats fo
     doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     EXPECT((evaluate(doc)[panel].edges.size() == 4), "a straight hem across is left one edge");
     const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
-    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line.line(), .keep = Cut::Side::Left});
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern& skirt = result[panel];

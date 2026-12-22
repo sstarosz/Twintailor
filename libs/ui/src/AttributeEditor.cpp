@@ -1114,7 +1114,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
-        QString partner, lengths, gathered, about;
+        QString partner, lengths{}, gathered{}, about;
         double fold, opens, hold;
         bool broken, reversed, on;
         bool waits = false;   // its edges are those of a layer that is switched off: it sews again with the layer

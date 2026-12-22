@@ -887,21 +887,21 @@ std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch
         if (edge.seam) roundAHole = !roundAHole;
         if (edge.seam || roundAHole) return;
         const double edgeLength = pattern.length(edge.name);
-        const auto part = [&](double from, double to) { return SewnPart{{stretch.panel, edge.name}, from, to, std::abs(to - from) * edgeLength}; };
+        const auto part = [&](double begins, double ends) { return SewnPart{{stretch.panel, edge.name}, begins, ends, std::abs(ends - begins) * edgeLength}; };
         const std::vector<EdgeSpan> away = foldedAway(pattern, edge);
         if (away.empty()) {
             parts.push_back(part(start, end));
             return;
         }
         std::vector<SewnPart> shown;
-        double from = std::min(start, end);
-        const double last = std::max(start, end);
+        double reached = std::min(start, end);
+        const double highest = std::max(start, end);
         for (const EdgeSpan& span : away) {
-            if (span.to <= from || span.from >= last) continue;
-            if (span.from > from) shown.push_back(part(from, span.from));
-            from = std::max(from, span.to);
+            if (span.to <= reached || span.from >= highest) continue;
+            if (span.from > reached) shown.push_back(part(reached, span.from));
+            reached = std::max(reached, span.to);
         }
-        if (last > from) shown.push_back(part(from, last));
+        if (highest > reached) shown.push_back(part(reached, highest));
         if (shown.empty()) shown.push_back(part(start, start));  // all of it folded away: sewn at one place
         if (end < start) {
             std::ranges::reverse(shown);

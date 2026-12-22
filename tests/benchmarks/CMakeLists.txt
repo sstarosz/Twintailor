@@ -18,7 +18,7 @@ add_test(NAME "benchmark: core and sim" COMMAND twintailor_core_and_sim_benchmar
 set_tests_properties("benchmark: core and sim" PROPERTIES LABELS benchmark RUN_SERIAL TRUE TIMEOUT 1800)
 
 # Each part of a step of the cloth by itself (SolverParts.cpp says how to run it). It reads the solver's own header.
-add_executable(twintailor_solver_parts SolverParts.cpp)
+add_executable(twintailor_solver_parts SolverParts.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
 target_link_libraries(twintailor_solver_parts PRIVATE twintailor::sim twintailor::session)
 target_include_directories(twintailor_solver_parts PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/src)
 target_compile_definitions(twintailor_solver_parts PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
