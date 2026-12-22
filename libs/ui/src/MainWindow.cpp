@@ -342,6 +342,7 @@ void MainWindow::showSpace() {
                   .mesh = shelf_->mesh()->isChecked(),
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
+                  .bodyWire = bodyWireAction_->isChecked(),
                   .markInstances = markInstancesAction_->isChecked(),
                   .measures = !choosing,
                   .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
@@ -1555,6 +1556,11 @@ void MainWindow::buildMenus() {
     seeThroughAction_->setCheckable(true);
     seeThroughAction_->setChecked(session_.bodySeeThrough());
     connect(seeThroughAction_, &QAction::triggered, this, &MainWindow::showBodySeeThrough);
+    bodyWireAction_ = view->addAction("Body wireframe");
+    bodyWireAction_->setObjectName("bodyWire");
+    bodyWireAction_->setCheckable(true);
+    bodyWireAction_->setToolTip("Draws the triangles of the avatar over it in 3D.");
+    connect(bodyWireAction_, &QAction::triggered, this, [this] { showSpace(); });
     floorGridAction_ = view->addAction("Floor grid");
     floorGridAction_->setObjectName("floorGrid");
     floorGridAction_->setCheckable(true);

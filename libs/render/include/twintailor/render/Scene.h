@@ -69,6 +69,7 @@ struct Surface {
     std::vector<Between> between{};
     bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
     std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front
+    std::optional<Colour> wire{};            // the sides of its triangles, drawn over it in this colour
     bool nearestOnly = false;                // of one that lets light through: only its nearest side is blended in
     std::shared_ptr<const Shape> shape{};    // its geometry, in place of the three lists above, which are then empty
 

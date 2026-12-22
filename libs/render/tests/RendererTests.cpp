@@ -355,6 +355,36 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03f), "the body is seen where a deactivated panel is in front of it");
 }
 
+TEST_CASE("the wire of a surface is drawn along the sides of its triangles")
+{
+    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
+    Scene scene;
+    Surface square;
+    square.points = {{-10, -10, 0}, {10, -10, 0}, {10, 10, 0}, {-10, 10, 0}};
+    square.normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    square.triangles = {0, 1, 2, 0, 2, 3};
+    square.colour = {1, 1, 1};
+    square.lit = false;
+    scene.surfaces.push_back(square);
+    OrbitCamera camera;
+    camera.target = {0.0, 0.0, 0.0};
+    camera.pitch = 0.0;
+    camera.yaw = 0.0;
+    camera.distance = 60.0;
+    // How many of the picture's points are dark on the way across the square's middle, over its diagonal.
+    const auto darkOnes = [&] {
+        const auto picture = draw(scene, camera.view({200, 200}));
+        REQUIRE(picture);
+        int dark = 0;
+        for (int x = 90; x < 110; ++x) dark += picture->at(x, 100).red < 0.5F ? 1 : 0;
+        return dark;
+    };
+    EXPECT(darkOnes() == 0, "a plain square is white all over");
+    scene.surfaces[0].wire = Colour{0, 0, 0};
+    const int dark = darkOnes();
+    EXPECT((dark >= 1 && dark <= 3), "with its wire, the diagonal between its triangles is a thin dark line");
+}
+
 TEST_CASE("the body is in the picture of a session")
 {
     if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());

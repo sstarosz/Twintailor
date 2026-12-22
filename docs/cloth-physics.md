@@ -14,6 +14,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
 | A strip that sticks out over an edge | it droops as a beam of its stiffness does |
 | A sheet on a ball and on an arm, which then rises gently | never under the skin, 3 mm off it, and it stays where it lay |
+| A sheet over a tip of 1, 1.5 and 3 cm, as a shoulder or a breast has | no triangle of the cloth has skin showing through |
 | Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
 | Four pieces apart on the floor, all drawn to one middle at once | no hole, and the whole neither moves away nor turns |
 | Four pieces with one middle, and a band across a seam that may fold, with particles and fabrics of one kind or two | no hole and no crossing where the corners meet |
