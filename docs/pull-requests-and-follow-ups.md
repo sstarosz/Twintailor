@@ -77,6 +77,10 @@ them with links like
 A picture that compares things says on itself what is what: a label over each
 column and beside each row, such as the fabric, and "Before" and "After".
 
+A pull request that adds set-ups to the [physics rating](cloth-physics.md) has a
+picture of each, with its name, what should happen and what the solver does
+today. They are taken from the rating's page.
+
 A new feature also has its picture in `CHANGELOG.md`, beside the line that tells
 of it, with the same kind of link: the changelog's section becomes the text of
 the GitHub release, where a path inside the repository does not work. A short GIF

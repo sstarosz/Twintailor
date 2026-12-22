@@ -60,8 +60,8 @@ const next=[["body"," that rises in "]];
 const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
 const about={
 fold:["A fold, at a seam and at a crease","Two strips are sewn edge to edge and the seam is told to fold, or one sheet has a crease across its middle. The lower half is held still.","The upper half should stand at the angle that was asked for, drawn dashed, and the same at a seam as at a crease."],
-layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, draws a sheet over itself, and draws a sleeve that fits closely along an arm, bare or with a sleeve on it already, as a jacket's over a shirt's.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
-over:["Cloth sewn over other cloth","A sheet is drawn down by its seams onto a sheet that lies in its way, and meets it at 1, 2 or 3 m/s. A shirt's sleeve and a jacket's over it are drawn shut round one arm. A jacket's sleeve is drawn shut and sewn to an armhole, a ring that is held, on a bare arm or over a shirt's sleeve. A jacket's front and back are sewn at the sides and the shoulders over a shirt's, all at once, on a post.","The seams should shut in time, and no cloth should be through other cloth when they are shut, however fast the pieces met and however loose the one underneath is."],
+layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, draws a sheet over itself, and draws a sleeve that fits closely along an arm, bare or with a sleeve on it already, as a jacket's over a shirt's. A sheet sewn into a loop falls flat on the floor.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
+over:["Cloth sewn over other cloth","A sheet is drawn down by its seams onto a sheet that lies in its way, and meets it at 1, 2 or 3 m/s. A shirt's sleeve and a jacket's over it are drawn shut round one arm. A jacket's sleeve is drawn shut and sewn to an armhole, a ring that is held, on a bare arm or over a shirt's sleeve. A jacket's front and back are sewn at the sides and the shoulders over a shirt's, all at once, on a post. A tight band is drawn shut over a loose tube, as a waistband over a shirt.","The seams should shut in time, and no cloth should be through other cloth when they are shut, however fast the pieces met and however loose the one underneath is, nor should a band end under what it was put over."],
 slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.15, 0.35 or 0.6.","It should stay on slopes under 8.5, 19.3 and 31 degrees, and slide on steeper ones. The dashed square is where it should be after 1 s."],
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the loose sheet should fall as any sheet does."],
 stretch:["Stretch","A heavy strip hangs from its upper edge. Its fabric gives 25 or 100 % for a pull of 100 gf on each cm, along the threads it hangs by.","Its own weight should make it longer by as much as that says, drawn dashed, the same along warp and weft."],
@@ -69,7 +69,10 @@ stiffness:["Stiffness","A strip is held flat up to an edge and sticks out over i
 body:["Cloth on a body","A sheet falls on a ball or on an arm. Then the arm may rise 15 cm, starting and stopping gently enough for the cloth to stay on it.","No particle should ever be under the skin, and the cloth should lie 3 mm off it, stay where it lay and come to rest."],
 several:["A piece with several seams","A square is sewn on four sides, three pieces hang in a row, four walls are sewn into a box, and a tube is sewn to itself and to a ring, as a sleeve is.","All seams should be shut together in the time one needs alone, and the cloth should lie in the dashed shape and rest."],
 meeting:["Where seams meet","Four pieces lie apart on the floor and are all drawn to one middle at once. Four pieces are sewn into one while the upper two hang, so that four corners meet in the middle. Or a band is sewn across two pieces that are sewn to each other, as a waistband across a seam. They hang from their upper edge. The seam under the band may fold, as a pleat does under a waistband.","No hole should stay where the corners meet and no cloth should go through cloth there, with particles of one size or two, with one fabric or two, flat or folded."],
-band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."]};
+band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."],
+wrinkles:["Wrinkles","A strip is held at its two ends, closer together than it is long. A sheet is held at its four sides, pulled longer one way and pushed together the other. A strip is sewn to an edge half or a third as long, as a ruffle. The ends of a sleeve on an arm are held closer together than it is long.","Cloth should keep its length and sag, not shrink. The tight sheet should fold along the pull, in as many folds as its stiffness and the pull say (Cerda and Mahadevan, 2003), drawn dashed half way up, whatever its particles. A ruffle and a pushed sleeve should lie in folds that do not go through each other. Action shows the lower half alone, cut there; Whole shows all of it."],
+fast:["Fast cloth","Sheets fall 2 m edge on, one alone or five side by side. A hand draws a sheet over a longer one that is held, at up to the 3 m/s a hand can go.","Cloth should fall as fast as its weight and the air let it, with other cloth beside it or not, and go as fast as it is pulled, no longer than it is cut."],
+rest:["Cloth at rest","A sheet lies still on a ball. A metre away a seam that cannot shut is given up, or a hand lets go of other cloth.","The sheet has nothing to do with that and should not move."]};
 </script>
 <script id="slab">
 // Cloth as thick as it is: its two faces, each half a thickness off the triangles the solver moves, and the rim that
@@ -101,7 +104,7 @@ let scoring="2.1";
 // 2.0 and 1.0 have no next milestone: they count every set-up, as they did.
 const apart=c=>scoring==="2.1"&&later(c);
 const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(log(ends(c))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
-const show=(v,u)=>(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
+const show=(v,u)=>v===-999?"the cloth is lost":(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
 for(const run of runs)for(const c of run.cases)for(const a of c.asked)if(!a.unit)a.unit="count";
 // The film of a set-up is unfolded when it is first opened. A page of GitHub (rating.mjs) has the films packed, below this
 // script: the answers show at once, while the films are still on their way.
@@ -128,13 +131,16 @@ if(was){
  lists.Worse=groups(-1);lists.Better=groups(1);lists.Better[0][0]="Ends better";
  const usual=busy?longer:1;if(timed)lists.Slower=[["Steps a quarter longer"+(busy?" than the rest":""),mine.cases.filter(c=>!later(c)).map(c=>({c,before:twin(was,c)?.ms})).filter(m=>m.before&&m.c.ms>1.25*usual*m.before&&m.c.ms-usual*m.before>2).sort((x,y)=>y.c.ms/y.before-x.c.ms/x.before).map(({c,before})=>({c,note:`${before.toFixed(1)} ms to <b class="no">${c.ms.toFixed(1)} ms</b>`}))]]}
 const milestone="Next milestone, not in the score";
-const day=c=>c.added?new Date(c.added+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"";
+const day=c=>{if(!c.added)return"";const [date,time]=c.added.split(" ");return new Date(date+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})+(time?", "+time:"")};
+// Newest first, the set-ups that came together stand together, whatever their test is: those of one day are told apart by their time.
+const batches=()=>[...new Set(mine.cases.map(c=>c.added??""))].sort().reverse().map((added,i)=>[added?(i?"":"New: ")+"added "+day({added}):"The first ones",c=>(c.added??"")===added]);
 const sorts={run:null,new:(x,y)=>(y.added??"").localeCompare(x.added??""),low:(x,y)=>points(x)-points(y),slow:(x,y)=>y.ms-x.ms,name:(x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true})||x.particles-y.particles,
  changed:(x,y)=>change(y)-change(x)},change=c=>{const o=was&&twin(was,c);return o?Math.abs(points(c)-points(o)):-1};
 function all(){const by=$("group").value,order=sorts[$("sort").value],sorted=order?[...mine.cases].sort(order):mine.cases,cases=sorted.filter(c=>!apart(c)),coming=sorted.filter(apart);
- const groups=by==="none"?[["All set-ups",()=>true]]:by==="particles"?[...new Set(mine.cases.map(c=>c.particles))].sort((x,y)=>x-y).map(d=>[d+" cm between particles",c=>c.particles===d]):tests.map(t=>[about[t][0],c=>c.test===t]);
- const slow=$("sort").value==="slow",newest=$("sort").value==="new",items=cs=>cs.map(c=>({c,note:slow?c.ms.toFixed(1)+" ms a step":newest&&c.added?"added "+day(c):""}));
- return[...groups.map(([title,takes])=>[title,items(cases.filter(takes))]).sort((x,y)=>order&&x[1].length&&y[1].length?order(x[1][0].c,y[1][0].c):0),[milestone,items(coming)]]}
+ const slow=$("sort").value==="slow",newest=$("sort").value==="new";$("group").disabled=newest;
+ const groups=newest?batches():by==="none"?[["All set-ups",()=>true]]:by==="particles"?[...new Set(mine.cases.map(c=>c.particles))].sort((x,y)=>x-y).map(d=>[d+" cm between particles",c=>c.particles===d]):tests.map(t=>[about[t][0],c=>c.test===t]);
+ const items=cs=>cs.map(c=>({c,note:slow?c.ms.toFixed(1)+" ms a step":newest?about[c.test][0]:""}));
+ return[...groups.map(([title,takes])=>[title,items(cases.filter(takes))]).sort((x,y)=>order&&!newest&&x[1].length&&y[1].length?order(x[1][0].c,y[1][0].c):0),[milestone,items(coming)]]}
 lists.All=all();
 const count=name=>lists[name].reduce((n,[,items])=>n+items.length,0);
 let shown=[],at=0,open="",folded=false;
@@ -190,12 +196,16 @@ const pixels=(canvas,zoom=scene.zoom)=>Math.min(canvas.clientWidth*.85,canvas.cl
 const move=(right,up)=>{const [x,y]=axes(scene.yaw,scene.pitch);scene.middle=scene.middle.map((m,d)=>m+x[d]*right+y[d]*up)};
 const pointsOf=(f,takes=()=>true)=>{const all=[];for(let i=0;i<f.length;i+=3){const p=[f[i],f[i+1],f[i+2]];if(takes(p,i/3))all.push(p)}return all};
 const boxOf=points=>points.reduce(([low,high],p)=>[low.map((l,d)=>Math.min(l,p[d])),high.map((h,d)=>Math.max(h,p[d]))],[[1e9,1e9,1e9],[-1e9,-1e9,-1e9]]);
+const cutOpen=c=>c.test==="wrinkles"&&c.name.includes("pulled tight");
+function lowerHalf(c){return c.lower??=(()=>{const f=c.frames[0],[low,high]=boxOf(pointsOf(f)),middle=(low[1]+high[1])/2,triangles=[];
+ for(let t=0;t<c.triangles.length;t+=3){const three=c.triangles.slice(t,t+3);if(mean(three.map(v=>f[3*v+1]))<middle)triangles.push(...three)}
+ return{triangles,rim:rimOf(triangles)}})()}
 // Where to look at each test, and from where: a yaw and a pitch, and the points that the picture is to hold.
 const action={
 fold:(c,end)=>c.name.includes("pleats")?[...sides.top,pointsOf(end)]:[...sides.side,pointsOf(end)],
 layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
  if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map((v,d)=>v+(d===1&&by<0&&c.name.includes("sleeve")?-12:by))))];
- const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
+ if(c.name.includes("loop"))return[...sides.front,pointsOf(end)];const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
 over:(c,end)=>c.name.includes("sheet")||c.name.includes("body")?[...sides.front,pointsOf(end)]:[...sides.side,pointsOf(end,(p,i)=>i>=c.panels[c.name.includes("armhole")?1:0])],
 slope:(c,end)=>[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels.at(-1)),...pointsOf(end,(p,i)=>i>=c.panels.at(-1))]],
 seam:(c,end)=>[...(c.name.includes("fold")?sides.side:sides.front),pointsOf(end)],
@@ -204,7 +214,10 @@ stiffness:(c,end)=>[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.ri
 body:(c,end)=>c.name.includes("tip")?[...sides.front,pointsOf(end,p=>p[1]>95)]:[...sides.side,[...pointsOf(c.frames[0]),...pointsOf(c.body),...pointsOf(c.body).map(([x,y,z])=>[x,y+Math.max(...c.raised),z])]],
 several:(c,end)=>[.5,.35,pointsOf(end)],
 meeting:(c,end)=>c.name.includes("floor")?[...sides.top,pointsOf(end)]:[...sides.front,pointsOf(end,p=>Math.abs(p[0])<5&&Math.abs(p[1]-100)<5)],
-band:(c,end)=>[0,.2,pointsOf(end)]};
+band:(c,end)=>[0,.2,pointsOf(end)],
+wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,pointsOf(end)]:c.name.includes("strip")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[0,1.2,pointsOf(end,p=>p[1]<101)],
+fast:(c,end)=>c.name.includes("fall")?[.6,.1,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels[1]),...pointsOf(c.right.flat())]],
+rest:(c,end)=>[.5,.35,pointsOf(end,(p,i)=>i<(c.panels[1]??Infinity))]};
 function frame(how){const c=scene.c;if(!c)return;scene.frame=how;
  if(how==="whole"){const [low,high]=boxOf(pointsOf([...c.frames[0],...(c.right.length?c.right.flat():c.frames.at(-1))]));
   scene.middle=low.map((l,d)=>(l+high[d])/2);scene.zoom=c.test==="fold"?1.15:1;scene.pitch=.35;scene.yaw=c.test==="fold"||c.name.includes("curtain")?1.1:c.test==="slope"?.25:.5}
@@ -241,7 +254,9 @@ class View{constructor(canvas,label){this.canvas=canvas;this.label=label;this.g=
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
   add(body,c.bodyTriangles,()=>[105,113,126],0);
   const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
-  if(c.thick){const {over,under,same}=slab(f,c.triangles,c.half),rim=openRim(c.rim,same);add(over,c.triangles,cloth,1,1);add(under,c.triangles,cloth,1,-1);
+  // Folds show best where the cloth is cut across them: half of it is left out, closer by.
+  const half=scene.frame==="action"&&cutOpen(c)?lowerHalf(c):null,tris=half?.triangles??c.triangles;
+  if(c.thick){const {over,under,same}=slab(f,tris,c.half),rim=openRim(half?.rim??c.rim,same);add(over,tris,cloth,1,1);add(under,tris,cloth,1,-1);
    // The rim is lighter, so that layers are told apart from the side.
    const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
   else add(f,c.triangles,cloth,1);
