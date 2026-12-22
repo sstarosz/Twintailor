@@ -6898,7 +6898,6 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     w.window.select(front);
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 5; ++i) w.window.tick();
-    w.window.shelf()->simulate()->setChecked(false);
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const session::Session& session = w.window.session();
