@@ -708,7 +708,7 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
     REQUIRE(meshedWithItsFolds());
 
     const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
-    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line.line(), .keep = Cut::Side::Left});
     EXPECT((meshedWithItsFolds()), "with the hem cut on a slant after the pleats");
     for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
 

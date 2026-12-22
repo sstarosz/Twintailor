@@ -1610,8 +1610,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
             for (const InternalLine& line : d.pattern.lines) {
                 // A line that ends inside the panel goes from nowhere to nowhere: it cuts nothing.
                 const auto onOutline = [&](Vec2 end) {
-                    const std::optional<OutlinePoint> nearest = nearestOnOutline(d.pattern, end);
-                    return nearest && length(nearest->position - end) < 1e-5;
+                    const std::optional<OutlinePoint> there = nearestOnOutline(d.pattern, end);
+                    return there && length(there->position - end) < 1e-5;
                 };
                 if (!onOutline(line.start) || !onOutline(line.end)) continue;
                 const std::vector<Vec2> shape = linePoints(line);
@@ -3436,9 +3436,9 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
         const auto between = [&](const std::array<Vec2, 3>& one, const std::array<Vec2, 3>& other, int dark) {
-            const std::array<QPointF, 6> hidden{toScreen(one[0]), toScreen(one[1]), toScreen(one[2]), toScreen(other[2]), toScreen(other[1]), toScreen(other[0])};
+            const std::array<QPointF, 6> corners{toScreen(one[0]), toScreen(one[1]), toScreen(one[2]), toScreen(other[2]), toScreen(other[1]), toScreen(other[0])};
             p.setBrush(QColor(0, 0, 0, dark));
-            p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
+            p.drawPolygon(corners.data(), static_cast<int>(corners.size()));
         };
         between(lines.fold, lines.inner, 132);
         between(lines.inner, lines.laidOn, 62);

@@ -88,19 +88,19 @@ struct PanelMesh {
     PanelId panel;
     // The panel whose flat coordinates it shares: the one it was cut from (Offcut), at the start of a chain
     // of them; itself, for a panel not cut from another. A piece lies in them where it lay in the whole.
-    PanelId whole;
+    PanelId whole{};
     std::vector<Vec2> points;                         // flat, in the panel's own coordinates, in cm
     std::vector<std::array<uint32_t, 3>> triangles;   // counter-clockwise
-    std::vector<EdgeParticles> edges;                 // the outline's edges; not a full ring's closing slit
-    std::string problem;                              // why the panel has no triangles, if it has none
+    std::vector<EdgeParticles> edges{};               // the outline's edges; not a full ring's closing slit
+    std::string problem{};                            // why the panel has no triangles, if it has none
     // The spot its arrangement places (Arrangement::anchor), as it was when
     // the mesh was made: a mesh a few frames old is still placed as it was.
-    Vec2 anchor;
+    Vec2 anchor{};
     // Its creases (Pattern::lines with a fold, and its pleats' folds): a line of particles runs along each, from where it meets the
     // outline or ends inside, and on an edge sewn to another panel the rows end where it does. The
     // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
-    std::vector<CreaseLine> creases;
-    std::vector<Hinge> hinges;
+    std::vector<CreaseLine> creases{};
+    std::vector<Hinge> hinges{};
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: `apartWhenTouching`
     // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
     // takes more sub-steps (Cloth::substeps).

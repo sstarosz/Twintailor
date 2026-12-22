@@ -411,12 +411,12 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         for (const Hinge& hinge : hinges_)
             if (!hinge.beside) creased[hinge.a] = creased[hinge.b] = 1;
         const auto round = [&](uint32_t particle) {
-            std::vector<uint32_t> faces = facesAt[particle];
-            for (std::size_t n = 0, first = faces.size(); n < first; ++n)
-                for (const uint32_t corner : triangles[faces[n]])
+            std::vector<uint32_t> found = facesAt[particle];
+            for (std::size_t n = 0, first = found.size(); n < first; ++n)
+                for (const uint32_t corner : triangles[found[n]])
                     for (const uint32_t f : facesAt[corner])
-                        if (!creased[corner] && !std::ranges::contains(faces, f)) faces.push_back(f);
-            return faces;
+                        if (!creased[corner] && !std::ranges::contains(found, f)) found.push_back(f);
+            return found;
         };
         for (uint32_t n = 0; n < threads_.size(); ++n) {
             const Thread& thread = threads_[n];
@@ -482,9 +482,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 if (other == outline.end()) continue;
                 if (const double faded = 1.0 - std::min(std::abs(fold) / CreaseLine::fadesBelow, 1.0); faded > 0.0) {
                     // As far apart as the two far corners are with both triangles flat, the seam's side between them.
-                    const auto alongOf = [&](const std::array<uint32_t, 3>& of, uint32_t start) {
-                        const uint32_t end = of[0] == start ? of[1] : of[0];
-                        return dot(cloth_.flat[of[2]] - cloth_.flat[start], cloth_.flat[end] - cloth_.flat[start]) / std::max(length(cloth_.flat[end] - cloth_.flat[start]), 1e-9);
+                    const auto alongOf = [&](const std::array<uint32_t, 3>& of, uint32_t joint) {
+                        const uint32_t tip = of[0] == joint ? of[1] : of[0];
+                        return dot(cloth_.flat[of[2]] - cloth_.flat[joint], cloth_.flat[tip] - cloth_.flat[joint]) / std::max(length(cloth_.flat[tip] - cloth_.flat[joint]), 1e-9);
                     };
                     const double along = alongOf(side, side[0]) - alongOf(other->second, sewnFrom), across = standsFrom(side) + standsFrom(other->second);
                     seamFolds_.push_back({side[2], other->second[2], std::sqrt(along * along + across * across)});
@@ -769,11 +769,14 @@ void Solver::findSlowed(double h) {
 void Solver::slowBending(std::size_t piece) {
     if (slowed_[piece].empty()) return;
     const std::span<const uint32_t> of = pieces_[piece].particles;
-    const auto rowOf = [](const Vec3& of) { return Row{static_cast<float>(of.x), static_cast<float>(of.y), static_cast<float>(of.z), 0.0F}; };
+    const auto rowOf = [](const Vec3& v) { return Row{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F}; };
     for (const uint32_t i : of) placeRows_[i] = rowOf(cloth_.at[i]), speedRows_[i] = rowOf(cloth_.speed[i]);
     Row* const speeds = speedRows_.data();
     const Row* const places = placeRows_.data();
     const __m128 least = _mm_set1_ps(1e-18F);
+    struct Wide {  // __m128 in a type of its own: as a template argument GCC warns that its alignment is dropped
+        __m128 lanes;
+    };
     const auto dotted = [](__m128 a, __m128 b) {  // in all four
         const __m128 each = _mm_mul_ps(a, b);
         const __m128 pairs = _mm_add_ps(each, _mm_shuffle_ps(each, each, _MM_SHUFFLE(2, 3, 0, 1)));
@@ -781,17 +784,17 @@ void Solver::slowBending(std::size_t piece) {
     };
     for (const Slowed& bend : slowed_[piece]) {
         const __m128 curve = _mm_loadu_ps(bend.curve.data()), share = _mm_loadu_ps(bend.share.data());
-        const std::array<__m128, 4> curves{_mm_shuffle_ps(curve, curve, 0x00), _mm_shuffle_ps(curve, curve, 0x55), _mm_shuffle_ps(curve, curve, 0xAA), _mm_shuffle_ps(curve, curve, 0xFF)};
-        const std::array<__m128, 4> shares{_mm_shuffle_ps(share, share, 0x00), _mm_shuffle_ps(share, share, 0x55), _mm_shuffle_ps(share, share, 0xAA), _mm_shuffle_ps(share, share, 0xFF)};
-        std::array<__m128, 4> speed{};
+        const std::array<Wide, 4> curves{Wide{_mm_shuffle_ps(curve, curve, 0x00)}, Wide{_mm_shuffle_ps(curve, curve, 0x55)}, Wide{_mm_shuffle_ps(curve, curve, 0xAA)}, Wide{_mm_shuffle_ps(curve, curve, 0xFF)}};
+        const std::array<Wide, 4> shares{Wide{_mm_shuffle_ps(share, share, 0x00)}, Wide{_mm_shuffle_ps(share, share, 0x55)}, Wide{_mm_shuffle_ps(share, share, 0xAA)}, Wide{_mm_shuffle_ps(share, share, 0xFF)}};
+        std::array<Wide, 4> speed{};
         __m128 rate = _mm_setzero_ps(), off = _mm_setzero_ps();
         for (std::size_t k = 0; k < 4; ++k) {
-            speed[k] = _mm_loadu_ps(speeds[bend.particles[k]].data());
-            rate = _mm_add_ps(rate, _mm_mul_ps(speed[k], curves[k]));
-            off = _mm_add_ps(off, _mm_mul_ps(_mm_loadu_ps(places[bend.particles[k]].data()), curves[k]));
+            speed[k].lanes = _mm_loadu_ps(speeds[bend.particles[k]].data());
+            rate = _mm_add_ps(rate, _mm_mul_ps(speed[k].lanes, curves[k].lanes));
+            off = _mm_add_ps(off, _mm_mul_ps(_mm_loadu_ps(places[bend.particles[k]].data()), curves[k].lanes));
         }
         const __m128 taken = _mm_mul_ps(off, _mm_div_ps(dotted(rate, off), _mm_add_ps(dotted(off, off), least)));
-        for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(speeds[bend.particles[k]].data(), _mm_sub_ps(speed[k], _mm_mul_ps(taken, shares[k])));
+        for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(speeds[bend.particles[k]].data(), _mm_sub_ps(speed[k].lanes, _mm_mul_ps(taken, shares[k].lanes)));
     }
     for (const uint32_t i : of) cloth_.speed[i] = {speedRows_[i][0], speedRows_[i][1], speedRows_[i][2]};
 }

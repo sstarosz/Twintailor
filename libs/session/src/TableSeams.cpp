@@ -119,9 +119,9 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a,
     // one place on the table, two where they lie apart, as on two panels.
     const auto link = [&](double share) {
         for (const bool next : {false, true}) {
-            const std::pair<Vec2, Vec2> ends{first.at(share, next), second.at(share, next)};
-            const auto same = [&](const std::pair<Vec2, Vec2>& there) { return length(there.first - ends.first) < 1e-9 && length(there.second - ends.second) < 1e-9; };
-            if (std::ranges::none_of(seam.links, same)) seam.links.push_back(ends);
+            const std::pair<Vec2, Vec2> places{first.at(share, next), second.at(share, next)};
+            const auto same = [&](const std::pair<Vec2, Vec2>& there) { return length(there.first - places.first) < 1e-9 && length(there.second - places.second) < 1e-9; };
+            if (std::ranges::none_of(seam.links, same)) seam.links.push_back(places);
         }
     };
     if (!seam.fromOnePlace) {

@@ -48,12 +48,6 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Shift+T"},
 });
 
-const ToolInfo& infoOf(Tool tool) {
-    for (const ToolInfo& info : toolInfo)
-        if (info.tool == tool) return info;
-    return toolInfo[0];
-}
-
 } // namespace
 
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {

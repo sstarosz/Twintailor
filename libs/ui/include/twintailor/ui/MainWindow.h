@@ -210,8 +210,8 @@ private:
     // nothing else takes the hand, and what to put back.
     struct ChoosingAvatar {
         AvatarDialog* dialog = nullptr;
-        std::vector<QPointer<QWidget>> widgets;
-        std::vector<QPointer<QAction>> actions;
+        std::vector<QPointer<QWidget>> widgets{};
+        std::vector<QPointer<QAction>> actions{};
         bool playing = false;
         ViewLayout layout = ViewLayout::SideBySide;
     };

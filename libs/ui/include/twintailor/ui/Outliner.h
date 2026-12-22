@@ -50,7 +50,7 @@ public:
     // drawn and simulated, whether it is ready to collide with, and whether it
     // is drawn see-through.
     struct Body {
-        QString name;
+        QString name{};
         bool shown = true;
         bool ready = true;
         bool seeThrough = false;

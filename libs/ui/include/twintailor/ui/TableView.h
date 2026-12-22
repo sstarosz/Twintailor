@@ -370,8 +370,8 @@ private:
         // it can); none for an edge with no such circle.
         std::vector<std::optional<std::string>> bulgeLocks;
         // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
-        std::vector<session::EdgeLength> lengths;
-        std::vector<session::LineLength> lineLengths;  // and those of its lines
+        std::vector<session::EdgeLength> lengths{};
+        std::vector<session::LineLength> lineLengths{};  // and those of its lines
         // Its darts and their images, in table coordinates: the two ends of the opening and the tip; of a dart
         // inside the panel the ends of its widest place, its tail and its foot on the edge too.
         struct DrawnDart {
@@ -379,9 +379,9 @@ private:
             std::optional<Vec2> tail{}, foot{};
             friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
         };
-        std::vector<DrawnDart> darts;
+        std::vector<DrawnDart> darts{};
         bool active = true;  // deactivated: it takes no part in the cloth, and is drawn faded
-        std::vector<QString> problems;  // what is wrong with its layers, each with its layer's name, written under it
+        std::vector<QString> problems{};  // what is wrong with its layers, each with its layer's name, written under it
         friend bool operator==(const Drawn&, const Drawn&) = default;
     };
 
@@ -407,7 +407,7 @@ private:
         // A press on a panel that is selected leaves the selection alone, so that a drag moves them all; what
         // a click (no drag) then does is told on release: Toggle takes the panel out (Shift or Ctrl), Replace
         // selects it alone.
-        std::optional<session::Pick> onClick;
+        std::optional<session::Pick> onClick{};
         Pattern patternWas{};  // LineEnd: the panel as it was, whose corners and edges the end can be put on
         std::optional<Vec2> onto{};  // LineEnd: the corner or place on an edge it would be put on now
         bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected

@@ -29,7 +29,7 @@ inline constexpr std::array aboutHandles{GizmoHandle::AboutX, GizmoHandle::About
 
 // How the gizmo is seen now: where its centre is drawn and how big a screen pixel is there.
 struct Seen {
-    PicturePoint centre;
+    PicturePoint centre{};
     double perPixel = 1.0;  // cm per pixel of the screen's own scale, at the centre
     double arrow = 0.0;     // cm: how long an arrow is
     Vec3 toEye;        // from the centre to the eye, of unit length
@@ -49,7 +49,7 @@ std::optional<PicturePoint> tipOf(const Gizmo& gizmo, const Seen& seen, const Vi
 struct Plane {
     GizmoHandle handle{};
     Vec3 a, b;
-    Colour colour;
+    Colour colour{};
 };
 
 // Move: one between each two axes in space; Scale: one between the panel's own x and y.

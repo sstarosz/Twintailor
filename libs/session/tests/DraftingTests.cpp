@@ -481,7 +481,7 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
 {
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
-    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.use(Tool::Dart);

@@ -69,7 +69,7 @@ struct SelectPanel {
 // selected together: choosing one kind lets go of the others. Replace with none
 // chooses nothing.
 struct SelectEdges {
-    std::vector<PanelEdge> edges;
+    std::vector<PanelEdge> edges{};
     Pick how = Pick::Replace;
     std::vector<PanelLine> lines{};
 };
