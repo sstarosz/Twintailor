@@ -8,7 +8,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | --- | --- |
 | Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
-| Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, slow and fast | as far apart as the fabric is thick, and never through each other |
+| Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
@@ -115,6 +115,10 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A sheet falls 2 m, flat and on its edge, alone and with others a few mm apart | as fast as its weight and the air let it, and layers together no slower than one; reported to be at most about 3 m/s, and slower in layers, to be measured | layering, 22 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until 1.5 s after the seams are drawn in | [known limits](known-limits.md) |
+| A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |
+| A sleeve of 0.3 mm in a sleeve of 1 mm, drawn shut round one arm, and left for some seconds | no crossings, at any distance the layers are asked to keep; with less than half a millimetre to spare the body pushes the inner one through the outer | the School uniform sample, 22 December 2026 |
+| A tight band drawn shut over a loose sheet on a body, as a waistband over a tucked shirt | the band closes, the sheet stays under it, no crossings | the School uniform sample, 22 December 2026 |
+| A sheet sewn by its left edge to its right one, dropped on the floor: a flat loop | two layers that lie apart; today they lie through each other | a test of the solver, 22 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 
 ## What it does not say

@@ -385,6 +385,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   and to one waistband. `flare` (60 degrees) is each half's sweep before the pleats, `skirt_length`
   its length, and `stitched_down` how far the pleats are sewn shut from the waist. `fold_opens` opens
   every fold towards the hem (try 60 degrees).
+  The School uniform sample (File > Samples) wears such a skirt over a fitted shirt, with a cropped jacket over
+  both, each in its own fabric. The skirt's waistband is in two halves there, so that it starts outside the shirt.
   **How the folds are pressed.** The card's last row, Folds, has what a Crease has, for every fold of
   the layer: how far the cloth is **folded** at the pleated edge (180 degrees is flat, a pleat ironed so that it hardly shows; the samples have 140 and 145, which stand open a little),
   how firmly it **holds**, and how far it **opens**: that many degrees less at the other side than at
@@ -679,7 +681,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
   Move (W) a drag on the selected panel moves it in space, drape and all, and
-  with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
+  Select (Q) only selects. The help line says which happens. Escape while the
   cloth is held takes the pull back. The cloth under the hand passes through
   other cloth while you hold it: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right
@@ -741,7 +743,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   ever. Like the body's looks it is saved with the file, is no undo step, and
   pauses the cloth when it is switched. Choosing a panel or a seam shows that
   instead.
-- **Cloth keeps off cloth**: layers lie as far apart as the fabric is thick, a
+- **Cloth keeps off cloth**: two layers lie as far apart as those two are thick, half a
   millimetre more, whatever the particles' distance. Cloth that is not through
   cloth does not go through it, and cloth that is through cloth is moved back
   out where no seam holds it there. Cloth lying on cloth is held by friction and

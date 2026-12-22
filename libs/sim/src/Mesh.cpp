@@ -928,7 +928,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             last = next;
         }
     }
-    mesh.layerGap = fabric.thickness + touchingBeyond;
+    mesh.layerGap = apartWhenTouching(fabric.thickness, fabric.thickness);
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);
@@ -1109,13 +1109,6 @@ std::vector<uint32_t> particlesOn(const PanelMesh& panel, const std::array<Vec2,
     return points;
 }
 
-// Why the layers a stitch goes through are counted in this: the cloth keeps every layer as far apart as its thickest panel is thick.
-double thickestOf(const std::vector<PanelMesh>& panels) {
-    double thickest = 0.0;
-    for (const PanelMesh& panel : panels) thickest = std::max(thickest, panel.thickness);
-    return thickest;
-}
-
 // The mesh of shapes whose pleats are creases already.
 ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings settings, const std::vector<Tuck>& tucks) {
     ClothMesh cloth;
@@ -1143,7 +1136,6 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
         panels[k].whole = doc.wholeOf(result.panel);
     });
     cloth.panels = std::move(panels);
-    const double thickest = thickestOf(cloth.panels);
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {
         const PanelMesh* const found = cloth.find(panel);
@@ -1169,7 +1161,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             const uint32_t pointA = alongA->points[pairing.forwardsA ? firstA + k : firstA + count - k];
             const uint32_t pointB = alongB->points[pairing.forwardsB ? firstB + k : firstB + count - k];
             if (*a == *b && pointA == pointB) continue;  // a shared corner is already one particle
-            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart, pairing.layersUnder * thickest, pairing.layersUnder == 0 ? doc.get(pairing.seam).fold : 0.0};
+            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart, pairing.layersUnder * cloth.panels[*b].layerGap, pairing.layersUnder == 0 ? doc.get(pairing.seam).fold : 0.0};
             // Where one piece ends and the next begins, the same two particles meet twice.
             const auto same = [&](const Stitch& s) { return s.seam == next.seam && s.panelA == next.panelA && s.pointA == next.pointA && s.panelB == next.panelB && s.pointB == next.pointB; };
             if (k == 0 && !cloth.stitches.empty() && same(cloth.stitches.back())) continue;
@@ -1226,7 +1218,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
     };
     const auto lap = [&](Stitch& stitch, bool turned) {
         if (turned) std::swap(stitch.panelA, stitch.panelB), std::swap(stitch.pointA, stitch.pointB);
-        stitch.under = thickest;
+        stitch.under = apartWhenTouching(cloth.panels[stitch.panelA].thickness, cloth.panels[stitch.panelB].thickness);
         stitch.lap = lapsUnder;
         stitch.fold = 0.0;
     };
@@ -1285,7 +1277,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
     };
     // cm: a fold is held no further off the cloth it lies on. The stitch pulls sideways at a particle that
     // stands off the cloth, and the further off, the more that turns the cloth and the less it rests.
-    constexpr double furthestOff = 0.2;
+    constexpr double furthestOff = 0.3;
     for (const StitchedDown& down : creased.stitched) {
         const auto foldIn = std::ranges::find(cloth.panels, down.foldPanel, &PanelMesh::panel), lineIn = std::ranges::find(cloth.panels, down.linePanel, &PanelMesh::panel);
         if (foldIn == cloth.panels.end() || lineIn == cloth.panels.end()) continue;
@@ -1306,7 +1298,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
             // Two pieces with particles a different distance apart have a different number on the two lines.
             const uint32_t onLine = laidOn[fold.size() > 1 ? (k * (laidOn.size() - 1) + (fold.size() - 1) / 2) / (fold.size() - 1) : 0];
             if ((foldPanel != linePanel || fold[k] != onLine) && !sewn(onLine, fold[k]))
-                cloth.stitches.push_back({linePanel, onLine, foldPanel, fold[k], SeamId{}, false, -std::min(2.0 * thickestOf(cloth.panels), furthestOff)});
+                cloth.stitches.push_back({linePanel, onLine, foldPanel, fold[k], SeamId{}, false, -std::min(2.0 * cloth.panels[foldPanel].layerGap, furthestOff)});
         }
     }
     return cloth;

@@ -2321,7 +2321,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     EXPECT((toText(w.doc()) == pattern), "pulling the cloth changes nothing in the document");
 }
 
-TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and with Select pulls the cloth; it is pulled while it plays, whatever the tool", "[qt]")
+TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and with Select does nothing; it is pulled while it plays, whatever the tool", "[qt]")
 {
     Window w;
     SpaceView& space = *w.window.space();
@@ -2333,7 +2333,7 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     w.window.tick();
     const session::Session& session = w.window.session();
     REQUIRE((session.clothShown() && !session.simulating()));
-    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("Select (Q) pulls")), "pausing says what a drag does now");
+    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("Select (Q) selects")), "pausing says what a drag does now");
 
     // Real mouse events on the surface the picture is drawn on. Without Vulkan
     // (as in CI) there is no surface: the view is then told what it would pass on.
@@ -2382,23 +2382,15 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement == before && moved(positions) < 1e-9), "one undo puts panel and drape back");
 
-    // Select (Q): the paused cloth is pulled, and runs while it is held.
+    // Select (Q): the paused cloth stands still.
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const std::string pattern = toText(w.doc());
-    const sim::Placement unpulled = session.cloth().positions;
+    positions = session.cloth().positions;
     time = session.cloth().time;
     drag();
-    EXPECT((held && session.cloth().time > time && moved(positions) > 1.0), "with Select the paused cloth is held and runs");
-    EXPECT((!session.pulling() && !session.simulating() && toText(w.doc()) == pattern), "let go, it is paused again and the document is as it was");
-    const sim::Placement pulled = session.cloth().positions;
-    REQUIRE(w.window.shelf()->undo()->isEnabled());
-    w.window.shelf()->undo()->trigger();
-    w.window.tick();
-    EXPECT((moved(unpulled) < 1e-5 && toText(w.doc()) == pattern), "one undo takes the whole pull back, and only the pull");
-    w.window.shelf()->redo()->trigger();
-    w.window.tick();
-    EXPECT((moved(pulled) < 1e-5), "and redo pulls it again");
+    EXPECT((!held && session.cloth().time == time && moved(positions) < 1e-9), "with Select the paused cloth is not pulled");
+    EXPECT((!session.simulating() && toText(w.doc()) == pattern), "it stays paused, and the document as it was");
 
     // Playing: a drag pulls the cloth, whatever the tool.
     for (const Tool tool : {Tool::Select, Tool::Move}) {
@@ -2439,8 +2431,12 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     w.window.shelf()->undo()->trigger();
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
+    w.window.shelf()->simulate()->setChecked(true);
+    w.window.tick();
     drag();
-    EXPECT((held && session.cloth().time > time), "and Select pulls it");
+    EXPECT((held && session.cloth().time > time), "and playing, a drag pulls it");
+    w.window.shelf()->simulate()->setChecked(false);
+    w.window.tick();
 
     w.window.shelf()->simulate()->setChecked(true);
     w.window.tick();
@@ -6902,7 +6898,6 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     w.window.select(front);
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 5; ++i) w.window.tick();
-    w.window.shelf()->simulate()->setChecked(false);
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const session::Session& session = w.window.session();

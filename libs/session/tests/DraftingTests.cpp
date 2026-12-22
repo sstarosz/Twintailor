@@ -1186,6 +1186,14 @@ TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries")
     static_assert(clothDrag(Tool::Select, true, true, false) == ClothDrag::Pull);
 }
 
+TEST_CASE("a drag in 3D pulls the cloth only while it plays; paused, Select only selects and Move carries the selected panel")
+{
+    for (const Tool tool : {Tool::Select, Tool::Move}) EXPECT(clothDrag(tool, true, true, true) == ClothDrag::Pull, "playing, a drag pulls");
+    EXPECT(clothDrag(Tool::Select, true, false, true) == ClothDrag::Nothing, "paused, Select does not pull");
+    EXPECT(clothDrag(Tool::Move, true, false, true) == ClothDrag::Carry, "paused, Move carries the selected panel");
+    EXPECT(clothDrag(Tool::Move, true, false, false) == ClothDrag::Nothing, "and no other");
+}
+
 // #250
 TEST_CASE("with the Measure along tool two clicks measure the way along the skin; Ctrl goes on through more spots; Escape starts again")
 {

@@ -45,6 +45,7 @@ struct TwoSheets {
         cloth.lightness.assign(count, 1.0);
         cloth.own.assign(count, 1.0);
         cloth.friction.assign(count, 0.3);
+        cloth.thickness.assign(count, touching);
         cloth.draped.assign(count, 0);
         cloth.pushedApart.resize(count);
         cloth.pushedOut.resize(count);

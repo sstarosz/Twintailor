@@ -16,7 +16,8 @@ apart or lose an arrangement. The drape is the artist's work
   every change of the pattern, the seams, a panel's place and what takes part,
   and undo and redo. A drag pauses it as it begins.
 - The camera, selecting and view settings do not pause it. Pulling the cloth
-  works as before: it is how cloth is moved by hand.
+  works as before: it is how cloth is moved by hand. Since 22 December 2026 it works only while the cloth plays:
+  paused, Select only selects (the owner; PR 550). Pausing in the middle of a pull lets go.
 - It is one rule in `session`, for every command, also one the cloth does not
   see (a new name). A window shows it and says it in the help line.
 - A change that is refused pauses nothing. Before there is any cloth, as while
