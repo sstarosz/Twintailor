@@ -1,6 +1,7 @@
 # 0025. The work happens in the views, not in forms
 
 **Date:** 14 November 2026 (after drawing the sleeve by hand in the first window)
+**Changed by:** [0129](0129-the-help-line-gets-nothing-new.md): the help line gets no new hints
 
 ## Context
 

@@ -53,9 +53,11 @@ These are goals. Where the program falls short of them is in
 4. **Easy to test.** Everything that matters works without a window.
 5. **Viewport-driven interface.** Work happens on the table and in the 3D
    view with a small shelf; the docks only show and fine-tune. Little text:
-   units on every number, hints in the help line. A number that changes the
-   pattern or the drape is drawn on the table where it acts, in the same
-   change that adds it
+   units on every number. What is new to tell is shown where the user is looking,
+   not in the help line, which keeps the hints it has
+   ([decision 0129](docs/decisions/0129-the-help-line-gets-nothing-new.md)).
+   A number that changes the pattern or the drape is drawn on the table where it
+   acts, in the same change that adds it
    ([decision 0081](docs/decisions/0081-a-number-shows-on-the-table.md)).
 6. **Small steps.** One contained piece at a time, with its limits written
    down, not a large rewrite.
@@ -71,6 +73,11 @@ These are goals. Where the program falls short of them is in
 - Before adding a gesture, an operation, a verb, a setter or a public type,
   say which existing one cannot carry it. A field on an existing struct is
   usually better than a new function.
+- A refactoring shows a benefit that can be measured: less code, or faster.
+  Moving code about for its own sake, or into many more files, is not wanted.
+  Where a change is mostly restructuring, say so.
+- One action has one name everywhere: menu, shelf, card, tooltip, message.
+- A view for the advanced, such as the grain arrows, is off until asked for.
 - Every new public name in a header is named in the pull request with the
   reason it is needed.
 - Delete what your change leaves unused, in the same change.
@@ -88,8 +95,8 @@ These are goals. Where the program falls short of them is in
 - Messages to the user are one short sentence that says what to do next; more
   goes in the tooltip.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
-  ones), no global state (the cloth solver may break this and the other rules
-  of style where that makes it faster,
+  ones), no global or hidden state anywhere in the program (only the cloth
+  solver may break this and the other rules of style, where that makes it faster,
   [decision 0088](docs/decisions/0088-the-solver-may-break-the-rules-for-speed.md)),
   no inheritance where a `std::variant` or a table
   will do. Errors a caller must handle are `std::expected<T, std::string>`;
@@ -102,9 +109,15 @@ These are goals. Where the program falls short of them is in
   Tests use Catch2 and read as sentences:
   `EXPECT(r.ok(), "cutting is not an error");` (`tests/support/Expect.h`).
   Unit tests sit beside each library, one file per header; tests across
-  libraries in `tests/integration/`; benchmarks in `tests/benchmarks/`. CTest
-  labels: `unit`, `integration`, `benchmark`; a test that takes 10 seconds or
-  more on CI is tagged `[slow]` and labelled `unit-slow` or `integration-slow`.
+  libraries in `tests/integration/`, in whatever files suit them; benchmarks in
+  `tests/benchmarks/`. CTest labels: `unit`, `integration`, `benchmark`; a test
+  that takes 10 seconds or more on CI is tagged `[slow]` and labelled
+  `unit-slow` or `integration-slow`.
+- **A failing test is answered by fixing the code.** A test is changed only when
+  the test itself is wrong, and the report then says so and why. It is never
+  changed so that it no longer looks at a fault that is still there.
+- A failure that comes back is noted as recurring and its cause is looked for.
+- An old comment in the code is not evidence. Measure, or look.
 - Build and run:
 
       cmake --preset x64-win-msvc2026
@@ -133,6 +146,18 @@ These are goals. Where the program falls short of them is in
 - **Speed never changes the result.** A change that makes the solver faster gives the same drape; one that does not
   is a change of the physics and is proposed as that
   ([decision 0128](docs/decisions/0128-speed-never-changes-the-result.md)).
+- **The solver aims at true cloth physics**, not at one garment's symptom. No
+  quick fixes.
+- Measure a baseline before changing the solver. One sample garment proves
+  little: compare several particle sizes, and look at the pictures. The time of
+  a step is measured on the owner's Windows PC while it is free, not on CI or in
+  the cloud.
+- Small costs in the solver's hot loops add up: allocate nothing there, and mind
+  how memory is laid out ([performance](docs/architecture.md#performance)).
+- A solver's step reads as a plain list of calls that are handed their data.
+- A set-up of the physics rating says in one line what happens and what the
+  right answer is, scores what can be seen in the picture, and carries the day
+  and time it was added.
 - After a change to `sim`, `session` or the drawing, run the benchmarks; see
   [`docs/benchmarks.md`](docs/benchmarks.md). New baselines only when the
   owner agrees.
@@ -142,6 +167,9 @@ These are goals. Where the program falls short of them is in
   could not check.
 - Warnings are defects and stop the build (`TWINTAILOR_WARNINGS_AS_ERRORS`);
   fix the warning, never turn the option off to get past it.
+- It builds on Linux too, with GCC and with Clang (presets `x64-linux-gcc` and
+  `x64-linux-clang`, [building](docs/building.md#on-linux)), where warnings stop
+  the build as well.
 
 ## How to work with the owner
 
@@ -152,22 +180,32 @@ These are goals. Where the program falls short of them is in
   request without asking. Never merge: the owner does
   ([decision 0045](docs/decisions/0045-claude-opens-pull-requests-the-owner-merges.md)).
   Ask before filing issues, writing benchmark baselines or tagging. Never
-  force a push.
-- Branches are named `feature/<topic>`, `fix/<topic>`, `perf/<topic>` or
-  `refactor/<topic>`, never a tool's default name. Several small issues go in
-  one pull request, one commit each.
+  force a push or rewrite a branch's history.
+- Branches are named `feature/<topic>`, `fix/<topic>`, `perf/<topic>`,
+  `refactor/<topic>` or `docs/<topic>`, never a tool's default name. Several
+  small issues go in one pull request, one commit each.
+- Every pull request targets `main`, never another pull request's branch. Work
+  that needs an open pull request goes into that one.
+- A pull request or commit has no paths of the owner's machine, no "Requested
+  by" line and no links to claude.ai sessions.
 - Work on the branch in the owner's own folder, not in another worktree, so
   that the owner can build it and try it. Never commit the owner's own
   changes.
 - A pull request that changes what the window shows has pictures of it in its
   description, and a new feature has one in `CHANGELOG.md`
   ([pictures](docs/pull-requests-and-follow-ups.md#pull-requests-pictures-of-what-the-window-shows)).
+  One that adds set-ups to the physics rating has labelled pictures of them.
 - Each pull request also gets its program built in the
   `NonDestructiveClothCad-issues` worktree (the pull request's commit checked
   out there) and copied to `out\pr-<number>\`, so that the owner can try it
-  while their own copy runs. The report gives that `twintailor.exe` path.
+  while their own copy runs: they are never asked to close it for a build. The
+  report gives that `twintailor.exe` path.
 - Report briefly: what changed, how to use it, what is limited, what was and
   was not verified. Plain words; English is not the owner's first language.
+  For a fault: first what was wrong, then what was changed, then what the owner
+  will see, then what was checked and what was not.
+- When a try makes things worse, say plainly why and offer a way forward to
+  say yes or no to, not another round of patches.
 - When something is a real limitation, write it down
   (`docs/known-limits.md`, `ROADMAP.md`) instead of hiding it; the work to
   remove it becomes an issue
