@@ -1,0 +1,49 @@
+// Tests of rating.mjs, run by CTest where Node.js is found.
+
+import {strict as assert} from "node:assert";
+import {mkdtempSync, readFileSync, readdirSync, rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {test} from "node:test";
+import {compare, keep} from "./rating.mjs";
+
+const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
+const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
+
+test("the same run twice is safe", () => {
+    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)])), /Safe[\s\S]*\| A fold, at a seam and at a crease \| 80 \| 80 \| = \|/);
+});
+test("a set-up that ends 10 points lower is to be investigated, and is named with what became worse", () => {
+    const said = compare(run("main", [answer(80)], [answer(90)]), run("mine", [answer(60)], [answer(90)]), "https://page");
+    assert.match(said, /Investigate 1 set-up\n/);
+    assert.match(said, /set-up 0, 2 cm \| 80 → 60 \| angle: 80\.0 degrees → 60\.0 degrees \(right: 90\.0 degrees\)/);
+    assert.match(said, /\(https:\/\/page\)/);
+    assert.doesNotMatch(said, /set-up 1,/);
+});
+test("a set-up that ends a little lower is worth a look", () => {
+    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(74)])), /Have a look at 1 set-up\n/);
+});
+test("what happens on the way does not count", () => {
+    assert.match(compare(run("main", [answer(80), answer(90, {onTheWay: true})]), run("mine", [answer(80), answer(5, {onTheWay: true})])), /Safe/);
+});
+test("a set-up that main does not have moves no average", () => {
+    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)], [answer(10)])), /Safe[\s\S]*\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
+});
+test("each merge is kept without its film, once, and the page has the newest first with what it won", () => {
+    const folder = mkdtempSync(join(tmpdir(), "rating-"));
+    try {
+        const add = (points, commit, date, title) => keep(run("main", [answer(points)]), folder, {commit, date, title}, "https://github.com/o/r");
+        add(70, "b".repeat(40), "2026-12-22T10:00:00+01:00", "Second | <b>@you</b> (#12)");
+        add(50, "a".repeat(40), "2026-12-21T10:00:00Z", "First");
+        add(70, "b".repeat(40), "2026-12-22T10:00:00+01:00", "Second | <b>@you</b> (#12)");
+        const files = readdirSync(join(folder, "runs"));
+        assert.deepEqual(files, ["2026-12-21T100000-aaaaaaa.json", "2026-12-22T090000-bbbbbbb.json"]);
+        assert.doesNotMatch(readFileSync(join(folder, "runs", files[0]), "utf8"), /frames/);
+        const rows = readFileSync(join(folder, "README.md"), "utf8").split("\n").filter(line => /^\| 2026/.test(line));
+        assert.match(rows[0], /^\| 2026-12-22 .*Second &#124; &#60;b&#62;&#64;you.*\[#12\]\(https:\/\/github\.com\/o\/r\/pull\/12\)\) \| \*\*70\*\* ▲ 20 \|/);
+        assert.match(rows[1], /First \| 50 \|/);
+        assert.match(readFileSync(join(folder, "trend.svg"), "utf8"), /2 merges/);
+    } finally {
+        rmSync(folder, {recursive: true});
+    }
+});

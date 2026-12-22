@@ -1,0 +1,188 @@
+# Rates the cloth solver on physics with a known right answer (docs/cloth-physics.md).
+#
+# - Each merge to main: the answers go to the branch "ratings", whose page shows
+#   how every test has done over time.
+# - A pull request that changes the solver: rated beside the newest main it is
+#   built on. A comment says what became worse, with a link to the page where
+#   each set-up plays beside main's.
+# - On request: Actions > Cloth physics > Run workflow, on any branch.
+#
+# It informs and blocks nothing, so it is not to be made a required check. The
+# time of a step is not rated here, as the runners differ; measure it on your
+# own machine (docs/benchmarks.md). Decision 0123.
+name: Cloth physics
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md]
+  pull_request:
+    paths: ['libs/sim/src/**', 'libs/sim/include/**', tests/probes/ClothPhysics.cpp, .github/workflows/rating.yml]
+  workflow_dispatch:
+
+# A newer push to a pull request cancels the run before it; each merge to main keeps its own.
+concurrency:
+  group: rating-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rate:
+    name: Rate the solver
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read  # to take the run of main
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+      SCCACHE_GHA_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0  # to find which rated main this is built on
+
+      # The same libraries, compiler and compile cache as ci.yml, so that little is built twice.
+      - name: Restore vcpkg's built libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}\vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - name: Open the MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Build the rating, without the window
+        shell: pwsh
+        run: |
+          cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_QT_APP=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
+
+      # The newest rated commit of main that this one has in it. A run keeps its film for 90 days; with none left, there
+      # is nothing to compare with until main is rated again.
+      - name: Take the run of main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --workflow rating.yml --branch main --status success --limit 50 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"' |
+          while read -r id sha; do
+            [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$sha" HEAD || continue
+            gh run download "$id" --name physics-run --dir main-run < /dev/null && echo "Beside main at $sha" && break
+          done
+          [ -f main-run/run.json ] || echo "::notice::No rated main to compare with. Run this workflow on main first."
+
+      - name: Rate
+        shell: bash
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          name="this branch at ${HEAD_SHA:0:7}"
+          [ -z "$PULL_REQUEST" ] || name="pull request $PULL_REQUEST at ${HEAD_SHA:0:7}"
+          [ "$GITHUB_REF" != refs/heads/main ] || name="main at ${HEAD_SHA:0:7}"
+          beside=()
+          [ ! -f main-run/run.json ] || beside=(--beside main-run)
+          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
+          mv rated/index.html cloth-physics.html
+
+      # Not zipped, so that the link opens the page in the browser.
+      - name: Keep the page
+        id: page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: cloth-physics.html
+          archive: false
+
+      - name: Say what changed
+        shell: bash
+        env:
+          PAGE: ${{ steps.page.outputs.artifact-url }}
+        run: |
+          if [ -f main-run/run.json ]; then
+            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" > rated/said.md
+          else
+            printf '### Cloth physics: rated, with nothing to compare\n\nMain has no rating yet: run the workflow "Cloth physics" on main first. [Open the page](%s)\n' "$PAGE" > rated/said.md
+          fi
+          cat rated/said.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: physics-run
+          path: |
+            rated/run.json
+            rated/said.md
+          if-no-files-found: error
+
+  keep:
+    name: Add it to the history
+    needs: rate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write  # the branch "ratings"
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Two merges close together may both add theirs: the one that comes second begins again from what the first has pushed.
+      - name: Add the run to the branch "ratings"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name physics-run --dir rated
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git worktree remove --force history 2>/dev/null || true
+            if git ls-remote --exit-code origin refs/heads/ratings; then
+              git fetch --depth 1 origin ratings
+              git worktree add --detach history FETCH_HEAD
+            else
+              git worktree add --detach --no-checkout history
+              git -C history switch --orphan "ratings-$attempt"
+            fi
+            node tests/probes/rating.mjs keep rated/run.json history --commit "$GITHUB_SHA" --date "$(git log -1 --format=%cI)" --title "$(git log -1 --format=%s)"
+            git -C history add --all
+            if git -C history diff --cached --quiet; then exit 0; fi
+            git -C history commit --quiet -m "Rating of ${GITHUB_SHA:0:7}"
+            if git -C history push origin HEAD:refs/heads/ratings; then exit 0; fi
+          done
+          exit 1
+
+  tell:
+    name: Tell the pull request
+    needs: rate
+    # A pull request from a fork may not write: its answer is in the run's summary.
+    if: github.ref != 'refs/heads/main' && !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Write the comment, or write it anew
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name physics-run --dir rated
+          # Asked for by hand on a branch: its open pull request, if it has one.
+          [ -n "$PULL_REQUEST" ] || PULL_REQUEST=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$PULL_REQUEST" ]; then echo "No pull request: the answer is in the run's summary."; exit 0; fi
+          { echo '<!-- cloth-physics -->'; cat rated/said.md; } > comment.md
+          earlier=$(gh api "repos/$GH_REPO/issues/$PULL_REQUEST/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- cloth-physics -->")))][0].id // empty')
+          if [ -n "$earlier" ]; then gh api --method PATCH "repos/$GH_REPO/issues/comments/$earlier" --field body=@comment.md --silent
+          else gh api --method POST "repos/$GH_REPO/issues/$PULL_REQUEST/comments" --field body=@comment.md --silent; fi

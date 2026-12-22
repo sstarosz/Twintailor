@@ -29,6 +29,9 @@ After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stre
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
+`--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then
+slow each other, so the time of a step is not rated: leave it out to measure speed.
+
 Open `index.html` in the folder. Summary says at once what to do, whichever score is shown:
 
 | It says | When |
@@ -60,11 +63,27 @@ The All list is grouped by test or by particle size, and sorted as asked: by sco
 Only how a set-up ends counts: crossings while the pieces are being sewn are listed and do not lower
 the points, as they may live for one step of 1/60 s and leave no trace.
 
+## On GitHub
+
+The workflow [Cloth physics](../.github/workflows/rating.yml) runs all tests
+([decision 0123](decisions/0123-a-change-of-the-solver-is-rated-beside-main.md)):
+
+- **On each merge to `main`**, but for one of documents alone. The answers are kept on the branch `ratings`, whose
+  [page](https://github.com/sstarosz/Twintailor/tree/ratings) shows how each test has done over time.
+- **On a pull request that changes `libs/sim/src` or `libs/sim/include`**, or this program. A comment says Safe, Have a
+  look or Investigate, as the table above, and names what became worse. Its link opens the page of the branch beside
+  `main`. The next push writes the comment anew.
+- **On request**, for any branch: Actions > Cloth physics > Run workflow. An open pull request of the branch gets the comment.
+
+It is compared with the newest rated `main` that the branch has in it. The pages and the films stay for 90 days; the
+answers on `ratings` stay for good.
+
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
 - Moving sheets are compared with the solver's own air drag, not with real air.
 - The time of a step is that of the computer it ran on: compare runs of one computer only.
-- Garments, repeated timings and a history of ratings are not in it.
+- Garments and repeated timings are not in it. On GitHub the time of a step is not rated at all, as its computers differ.
+- The history on GitHub is of answers from there. A run of your own machine is compared with another of your own.
 - The program has no body that moves yet: the rising arm asks what a moving avatar will need.
 - The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.

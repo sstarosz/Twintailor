@@ -123,6 +123,13 @@ These are goals. Where the program falls short of them is in
   normal build does not run clang-tidy, and CI does
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](docs/decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
+- **A change to the simulator (`libs/sim`) comes with proof that the cloth is not
+  worse**: the physics rating of the branch beside `main`. GitHub makes it and
+  comments on the pull request
+  ([the cloth's physics](docs/cloth-physics.md#on-github)). The report says what
+  it found, and each set-up that ends worse is explained or fixed. It blocks
+  nothing; the owner weighs it
+  ([decision 0123](docs/decisions/0123-a-change-of-the-solver-is-rated-beside-main.md)).
 - After a change to `sim`, `session` or the drawing, run the benchmarks; see
   [`docs/benchmarks.md`](docs/benchmarks.md). New baselines only when the
   owner agrees.
