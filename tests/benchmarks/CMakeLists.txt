@@ -24,7 +24,7 @@ target_include_directories(twintailor_solver_parts PRIVATE ${PROJECT_SOURCE_DIR}
 target_compile_definitions(twintailor_solver_parts PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_solver_parts)
 add_test(NAME "benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" COMMAND twintailor_solver_parts ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-test 11 --runs 2)
-set_tests_properties("benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" PROPERTIES LABELS integration TIMEOUT 300)
+set_tests_properties("benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" PROPERTIES LABELS integration-slow TIMEOUT 300)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)

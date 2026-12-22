@@ -103,7 +103,8 @@ These are goals. Where the program falls short of them is in
   `EXPECT(r.ok(), "cutting is not an error");` (`tests/support/Expect.h`).
   Unit tests sit beside each library, one file per header; tests across
   libraries in `tests/integration/`; benchmarks in `tests/benchmarks/`. CTest
-  labels: `unit`, `integration`, `benchmark`.
+  labels: `unit`, `integration`, `benchmark`; a test that takes 10 seconds or
+  more on CI is tagged `[slow]` and labelled `unit-slow` or `integration-slow`.
 - Build and run:
 
       cmake --preset x64-win-msvc2026
@@ -112,8 +113,9 @@ These are goals. Where the program falls short of them is in
 
 - Build and test only what you changed while you work: one target, in one
   configuration (`cmake --build --preset x64-win-msvc2026-release --target
-  twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-release -R
-  "core:"`). The whole build and all the tests are for the end.
+  twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-quick -R
+  "core:"`, which leaves the slow tests out). The whole build and all the tests
+  are for the end; run the slow ones of what you changed before that.
 - Before the pull request, after a change to a library, build the two
   clang-tidy presets: `x64-win-msvc2026-tidy` (its checks) and
   `x64-win-msvc2026-analyze` (its static analyzer, on the files you changed),

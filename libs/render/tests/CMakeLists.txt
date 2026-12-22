@@ -26,7 +26,7 @@ endif()
 # handled.
 if(EXISTS "$ENV{VULKAN_SDK}/Bin/VkLayer_khronos_validation.json")
     add_test(NAME "render: Vulkan's validation layers find nothing" COMMAND twintailor_render_tests "~[beyond-memory]~[breaks-rules]")
-    set_tests_properties("render: Vulkan's validation layers find nothing" PROPERTIES LABELS unit
+    set_tests_properties("render: Vulkan's validation layers find nothing" PROPERTIES LABELS unit-slow
         ENVIRONMENT "VK_LOADER_LAYERS_ENABLE=*validation;VK_LAYER_VALIDATE_SYNC=1"
         FAIL_REGULAR_EXPRESSION "VUID-;SYNC-HAZARD-")
 endif()

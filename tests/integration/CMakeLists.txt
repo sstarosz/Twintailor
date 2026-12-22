@@ -6,7 +6,7 @@ target_link_libraries(twintailor_avatar_tests PRIVATE twintailor::session Catch2
 target_include_directories(twintailor_avatar_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests)
 target_compile_definitions(twintailor_avatar_tests PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_avatar_tests)
-catch_discover_tests(twintailor_avatar_tests TEST_PREFIX "avatar: " PROPERTIES LABELS integration)
+twintailor_discover_slow_and_other_tests(twintailor_avatar_tests LABEL integration TEST_PREFIX "avatar: ")
 
 # The recovery copy, which is written to disk. Labelled "integration".
 add_executable(twintailor_autosave_tests AutosaveTests.cpp)
@@ -54,7 +54,7 @@ add_executable(twintailor_damaged_file_tests DamagedFileTests.cpp)
 target_link_libraries(twintailor_damaged_file_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_damaged_file_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
 twintailor_warnings(twintailor_damaged_file_tests)
-catch_discover_tests(twintailor_damaged_file_tests TEST_PREFIX "damaged files: " PROPERTIES LABELS integration)
+catch_discover_tests(twintailor_damaged_file_tests TEST_PREFIX "damaged files: " PROPERTIES LABELS integration-slow)
 
 # Work on other threads that fails. Its own program: it brings its own
 # operator new, which runs out of memory when a test says so. Labelled "integration".
@@ -64,7 +64,7 @@ target_include_directories(twintailor_failure_tests PRIVATE ${PROJECT_SOURCE_DIR
 target_compile_definitions(twintailor_failure_tests PRIVATE TWINTAILOR_TEST_FOLDER="${CMAKE_CURRENT_BINARY_DIR}/failure")
 twintailor_warnings(twintailor_failure_tests)
 # A failure that is not caught ends or hangs the program: each test has a time of its own.
-catch_discover_tests(twintailor_failure_tests TEST_PREFIX "failures: " PROPERTIES LABELS integration TIMEOUT 120)
+twintailor_discover_slow_and_other_tests(twintailor_failure_tests LABEL integration TEST_PREFIX "failures: " PROPERTIES TIMEOUT 120)
 
 # Tests that run the whole window: driven through its widgets by mouse and
 # keys, without a screen. Labelled "integration".
@@ -82,12 +82,13 @@ if(TARGET twintailor_ui)
     twintailor_warnings(twintailor_qt_window_tests)
     twintailor_avatars_beside(twintailor_qt_window_tests)
     target_compile_definitions(twintailor_qt_window_tests PRIVATE TWINTAILOR_PROJECT_VERSION="${PROJECT_VERSION}")
-    catch_discover_tests(twintailor_qt_window_tests
+    twintailor_discover_slow_and_other_tests(twintailor_qt_window_tests
+        LABEL integration
         TEST_PREFIX "qt: "
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
         DISCOVERY_MODE PRE_TEST
         DL_PATHS "$<TARGET_FILE_DIR:Qt6::Core>"
-        PROPERTIES LABELS integration ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # What a release is made of. The tag and the notes are checked everywhere; the

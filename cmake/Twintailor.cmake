@@ -127,17 +127,34 @@ function(twintailor_library name)
 endfunction()
 
 # The unit tests of a library: one test file per header, all in one
-# program, each test case its own CTest test, labelled "unit".
+# program, each test case its own CTest test, labelled "unit". HAS_SLOW: some are tagged "[slow]"
+# and labelled "unit-slow" (see twintailor_discover_slow_and_other_tests).
 #
 #   twintailor_unit_tests(core SOURCES ExprTests.cpp ...)
 function(twintailor_unit_tests name)
-    cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(ARG "HAS_SLOW" "" "SOURCES;DEPENDS" ${ARGN})
     add_executable(twintailor_${name}_tests ${ARG_SOURCES})
     target_link_libraries(twintailor_${name}_tests PRIVATE twintailor::${name} ${ARG_DEPENDS} Catch2::Catch2WithMain)
     # The tests may use a library's private headers: they test its insides too.
     target_include_directories(twintailor_${name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src ${PROJECT_SOURCE_DIR}/tests/support)
     twintailor_warnings(twintailor_${name}_tests)
-    catch_discover_tests(twintailor_${name}_tests TEST_PREFIX "${name}: " PROPERTIES LABELS unit)
+    if(ARG_HAS_SLOW)
+        twintailor_discover_slow_and_other_tests(twintailor_${name}_tests LABEL unit TEST_PREFIX "${name}: ")
+    else()
+        catch_discover_tests(twintailor_${name}_tests TEST_PREFIX "${name}: " PROPERTIES LABELS unit)
+    endif()
+endfunction()
+
+# Each test case of a program is a CTest test with this label; those tagged
+# "[slow]" get "<label>-slow", so that a run can leave them out. A label is
+# asked for as a pattern: "unit" also finds "unit-slow". The program needs
+# tests of both kinds: for a kind it has none of, Catch2 adds a test that fails.
+#
+#   twintailor_discover_slow_and_other_tests(twintailor_avatar_tests LABEL integration TEST_PREFIX "avatar: ")
+function(twintailor_discover_slow_and_other_tests target)
+    cmake_parse_arguments(ARG "" "LABEL" "PROPERTIES" ${ARGN})
+    catch_discover_tests(${target} ${ARG_UNPARSED_ARGUMENTS} TEST_SPEC "~[slow]" PROPERTIES LABELS ${ARG_LABEL} ${ARG_PROPERTIES})
+    catch_discover_tests(${target} ${ARG_UNPARSED_ARGUMENTS} TEST_SPEC "[slow]" PROPERTIES LABELS ${ARG_LABEL}-slow ${ARG_PROPERTIES})
 endfunction()
 
 # The samples are draped on the avatars in assets/; the window looks for them

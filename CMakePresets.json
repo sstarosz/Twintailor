@@ -105,6 +105,24 @@
             }
         },
         {
+            "name": "x64-win-msvc2026-quick",
+            "displayName": "While working: unit and integration tests without the slow ones (Release)",
+            "configurePreset": "x64-win-msvc2026",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8,
+                "timeout": 600
+            },
+            "filter": {
+                "exclude": {
+                    "label": "slow|benchmark"
+                }
+            }
+        },
+        {
             "name": "x64-win-msvc2026-unit",
             "displayName": "Unit tests (Debug)",
             "configurePreset": "x64-win-msvc2026",
