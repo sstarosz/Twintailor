@@ -18,6 +18,7 @@
 #include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
+#include <QIcon>
 #include <QFocusEvent>
 #include <QGridLayout>
 #include <QKeyEvent>
@@ -335,6 +336,17 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
 }
 
 // #36
+#ifndef Q_OS_WIN
+TEST_CASE("the window carries Twintailor's icon where the system does not take it from the program's file", "[qt]")
+{
+    Window w;
+    const QIcon icon = w.window.windowIcon();
+    REQUIRE(!icon.isNull());
+    EXPECT((icon.availableSizes().contains(QSize(256, 256))), "large enough for a list of programs");
+    EXPECT((icon.pixmap(256, 256).toImage().pixelColor(128, 128).alpha() > 0), "and its picture is read");
+}
+#endif
+
 TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt][slow]")
 {
     Window w;

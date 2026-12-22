@@ -15,6 +15,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -180,6 +181,10 @@ private:
 
 MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWindow(parent), session_(Document{}, threading) {
     showTitle("untitled");
+#ifndef Q_OS_WIN
+    // The largest picture alone: under Wayland the edge of a small one is shown in false colours.
+    setWindowIcon(QIcon(":/icon/twintailor-256.png"));
+#endif
     resize(1600, 940);
     setDockNestingEnabled(true);
 
