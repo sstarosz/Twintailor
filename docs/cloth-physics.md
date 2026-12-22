@@ -114,7 +114,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A sheet with 2 cm particles pulled over cloth at 50, 150 and 300 cm/s | it goes as fast as it is pulled, at each speed; reported to stop at about 108 cm/s, to be measured | layering, 22 December 2026 |
 | A sheet falls 2 m, flat and on its edge, alone and with others a few mm apart | as fast as its weight and the air let it, and layers together no slower than one; reported to be at most about 3 m/s, and slower in layers, to be measured | layering, 22 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
-| A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every seam is drawn in, about 0.3 s | [known limits](known-limits.md) |
+| A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every stitch is within 2 cm, 0.3 to 0.6 s | [known limits](known-limits.md) |
 | Cloth at rest on a body, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
 | A strip sewn to an edge half its length, as a ruffle is, and to one a third of it | the seam shuts, and the long side stands in waves that do not go through each other | the owner, 22 December 2026 |

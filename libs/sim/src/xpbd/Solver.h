@@ -352,7 +352,7 @@ private:
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing);
 
-    bool isDrawnIn() const { return !sewing() || drawnInAt_ >= 0.0; }  // every thread is, if a seam may still stand a little open
+    bool areSeamsNearlyShut() const { return !sewing() || seamsNearlyShut_; }
     bool keepsOffSkin(const Now& now) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
     void findSkin(std::size_t piece, const DistanceField& field);
@@ -502,6 +502,7 @@ private:
 
     // The seams.
     bool seamsClosed_ = false;
+    bool seamsNearlyShut_ = false;  // each of their stitches has been, at one moment, within 2 cm
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut

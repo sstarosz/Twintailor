@@ -35,6 +35,7 @@ constexpr int mostSubSteps = 960;
 // gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
+constexpr double nearlyShutWithin = 2.0;  // cm: with every stitch this short, no cloth is on its way through other cloth or round the body any more
 constexpr double skinPlaces = 0.7;          // cm: a triangle is kept off the skin at places no further apart than this
 constexpr uint32_t mostSkinPlaces = 6;      // but at no more than this along a side
 
@@ -1583,7 +1584,7 @@ void Solver::keepOffSkin(std::size_t piece) {
 
 // Not while the pieces are still on their way to each other: held off the skin between its particles then, a seam ends
 // caught in an armpit.
-bool Solver::keepsOffSkin(const Now& now) const { return now.field && isDrawnIn(); }
+bool Solver::keepsOffSkin(const Now& now) const { return now.field && areSeamsNearlyShut(); }
 
 void Solver::findPlanes(const Now& now) {
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
@@ -2006,7 +2007,7 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
-    const bool drawnIn = isDrawnIn(), looksForSkin = keepsOffSkin(now);
+    const bool nearlyShut = areSeamsNearlyShut(), looksForSkin = keepsOffSkin(now);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             const bool old = contact_.isOld(cloth_, now.touching);
@@ -2063,7 +2064,7 @@ void Solver::step(const Body& body) {
                 // That opens a seam pulled hard over other cloth, and one where several layers meet, as at a collar.
                 // While a garment is sewn only stitches whose sides have met: one still open would pull cloth through
                 // the cloth it is on its way round.
-                if (drawnIn) pullStitches(false, now, sewing());
+                if (nearlyShut) pullStitches(false, now, sewing());
                 lap(StepPart::Stitches);
             }
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
@@ -2207,6 +2208,7 @@ void Solver::checkTheSeams() {
     if (seamsClosed_) return;
     if (std::ranges::any_of(threads_, [](const Thread& t) { return t.holds && t.left > 0.0; })) return;
     if (drawnInAt_ < 0.0) drawnInAt_ = time_;
+    seamsNearlyShut_ = seamsNearlyShut_ || std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= nearlyShutWithin; });
     const bool allClosed = std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
     seamsClosed_ = allClosed || time_ - drawnInAt_ >= givingUpAfter;
     if (!seamsClosed_) return;
@@ -2216,6 +2218,7 @@ void Solver::checkTheSeams() {
 
 void Solver::sewAgain() {
     seamsClosed_ = false;
+    seamsNearlyShut_ = false;
     drawnInAt_ = -1.0;
     pulledFor_ = 0.0;
     open_.clear();

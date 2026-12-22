@@ -26,7 +26,7 @@
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
-  avatar between its particles too, as soon as its seams are drawn in.
+  avatar between its particles too, as soon as its seams are nearly shut.
   ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
