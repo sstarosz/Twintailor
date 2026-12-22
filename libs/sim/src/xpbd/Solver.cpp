@@ -156,6 +156,24 @@ std::vector<uint32_t> stripsOf(const std::vector<Vec2>& points, const std::vecto
 
 } // namespace
 
+namespace {
+
+// Which way the seam of a stitch runs at its first particle, in the flat panel: towards the nearest other particle there
+// that the seam sews in the same way.
+std::optional<Vec2> alongTheSeam(const ClothMesh& mesh, const Stitch& stitch) {
+    const std::vector<Vec2>& flat = mesh.panels[stitch.panelA].points;
+    std::optional<Vec2> nearest;
+    for (const Stitch& other : mesh.stitches) {
+        if (other.seam != stitch.seam || other.panelA != stitch.panelA || other.lap != stitch.lap) continue;
+        const Vec2 way = flat[other.pointA] - flat[stitch.pointA];
+        if (length(way) > 1e-9 && (!nearest || length(way) < length(*nearest))) nearest = way;
+    }
+    if (nearest) nearest = *nearest * (1.0 / length(*nearest));
+    return nearest;
+}
+
+} // namespace
+
 Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) : behaviour_(behaviour), time_(given.time) {
     const Placement& start = given.at;
     firstOf_.assign(mesh.panels.size(), none);
@@ -364,7 +382,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                     in = in + (flat.points[t[0]] + flat.points[t[1]] + flat.points[t[2]]) * (1.0 / 3.0) - flat.points[stitch.pointA];
                 }
             thread.faces = static_cast<uint32_t>(throughFaces_.size()) - thread.firstFace;
-            // Sewn in from the edge: to the place `lap` in from a, in the triangle that holds it.
+            // Sewn in from the edge: to the place `lap` in from a, in the triangle that holds it. Straight in from the
+            // seam: at its end, where another seam begins, a place slanting in would pull that seam open.
+            if (const std::optional<Vec2> along = alongTheSeam(mesh, stitch); stitch.lap > 0.0 && along) in = in - *along * dot(in, *along);
             if (stitch.lap > 0.0 && length(in) > 1e-9)
                 if (const Locator::Found place = Locator(flat).find(flat.points[stitch.pointA] + in * (stitch.lap / length(in))); place.inside) {
                     for (std::size_t k = 0; k < 3; ++k) thread.on[k] = firstOf_[stitch.panelA] + place.corners[k];

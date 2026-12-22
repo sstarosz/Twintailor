@@ -1060,6 +1060,42 @@ TEST_CASE("cloth does not pass through cloth")
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
 }
 
+TEST_CASE("where the side seams of a pleated skirt meet those of its waistband all four corners meet: neither seam pulls the other open")
+{
+    Document doc;
+    const auto half = [&](const char* name, double z, double turn) {
+        const PanelId band = doc.add(Panel{.name = "band"}), skirt = doc.add(Panel{.name = name});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm}), rect = doc.add(skirt, Rect{.width = 24_cm, .height = 16_cm});
+        doc.add(skirt, Pleats{.edge = rect.top(), .count = 4, .depth = 2_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 311, z}, .turn = turn, .wrap = 100});
+        doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 300, z}, .turn = turn, .wrap = 100});
+        return std::tuple{band, bandRect, skirt, rect};
+    };
+    const auto [frontBand, frontBandRect, front, frontRect] = half("front", 10, 0);
+    const auto [backBand, backBandRect, back, backRect] = half("back", -10, 180);
+    doc.add(Seam::between({frontBand, frontBandRect.left()}, {backBand, backBandRect.right()}));
+    doc.add(Seam::between({frontBand, frontBandRect.right()}, {backBand, backBandRect.left()}));
+    doc.add(Seam::between({front, frontRect.left()}, {back, backRect.right()}));
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    // Last: of stitches that ask for different things, the ones pulled last win.
+    doc.add(Seam::between({frontBand, frontBandRect.bottom()}, {front, frontRect.top()}));
+    doc.add(Seam::between({backBand, backBandRect.bottom()}, {back, backRect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    // It hangs from hips wider than its waist: only pulled tight does the corner show what its stitches ask.
+    run(cloth, bodyFrom(tests::limb({0, 325, 0}, {0, 290, 0}, 7.0, 13.0, 32)), 1.5);
+    double widest = 0.0;
+    std::size_t sides = 0;
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.under != 0.0 || stitch.panelA == stitch.panelB) continue;
+        ++sides;
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    }
+    std::printf("      four corners at a waist: the widest of %zu side stitches is %.3f cm\n", sides, widest);
+    EXPECT(sides >= 20, "the bands and the skirts are sewn at both sides");
+    EXPECT(widest < 0.05, "the corners of the skirt meet, and so do those of the band");
+}
+
 TEST_CASE("a sheet rolled into a loop is sewn as soon as its two edges meet, and its layers stay apart where it falls flat")
 {
     // At 2.4 cm the cloth beside the seam holds it 2 mm open, which kept the garment being sewn for 3 seconds more.

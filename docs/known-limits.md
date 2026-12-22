@@ -532,7 +532,8 @@ label on GitHub.
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
   ten triangles do at the thumbs, inside the cuffs, of each of the Fitted shirt, the Fitted shirt and trousers and the School
-  uniform, and one of the Thigh-high stockings. The planes do not
+  uniform, and one of the Thigh-high stockings. In the School uniform the planes push the shirt
+  through the jacket over it at the sleeves, more than before they started so early. The planes do not
   free cloth that was caught between the arm and the side.
 - What keeps cloth from cloth has these limits:
   - While a garment is sewn a step can take longer than the screen's 60 a second
