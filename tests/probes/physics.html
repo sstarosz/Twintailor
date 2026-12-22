@@ -42,7 +42,7 @@ details.more{color:var(--soft);font-size:14px;margin:4px 0 10px}details.more sum
 <div class="camera" id="camera"><button data-frame="action" title="Closer, where it happens (F)">Action</button><button data-frame="whole" title="All of the set-up (A)">Whole</button><i></i><button data-from="front" title="1">Front</button><button data-from="side" title="2">Side</button><button data-from="top" title="3">Top</button></div></div>
 <div class="views" id="views"></div>
 <div class="time"><button id="play" title="Space. Time runs slower while the cloth moves fast.">Play</button><input type="range" id="slider" min="0" step="1" aria-label="Time"><span id="clock"></span><button id="speed" aria-pressed="false" title="Play as fast as it really happens">Real speed</button><svg id="marks"></svg><button id="worst">Most crossings</button></div>
-<p class="key"><i></i>where it should be<i class="x"></i>goes through other cloth</p>
+<p class="key"><i></i>where it should be<i class="x"></i>goes through other cloth<span id="thick" style="margin-left:16px"></span></p>
 <div id="data"></div></div><div id="summary" hidden></div></main>
 <script id="score">
 // How answers become a score, and when a set-up ends worse. rating.mjs reads this block too: GitHub judges as this page does.
@@ -59,7 +59,7 @@ const next=[["body"," that rises in "]];
 const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
 const about={
 fold:["A fold, at a seam and at a crease","Two strips are sewn edge to edge and the seam is told to fold, or one sheet has a crease across its middle. The lower half is held still.","The upper half should stand at the angle that was asked for, drawn dashed, and the same at a seam as at a crease."],
-layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, draws a sheet over itself, and draws a sleeve along an arm, bare or with a sleeve on it already.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
+layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, draws a sheet over itself, and draws a sleeve that fits closely along an arm, bare or with a sleeve on it already, as a jacket's over a shirt's.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
 slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.15, 0.35 or 0.6.","It should stay on slopes under 8.5, 19.3 and 31 degrees, and slide on steeper ones. The dashed square is where it should be after 1 s."],
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the loose sheet should fall as any sheet does."],
 stretch:["Stretch","A heavy strip hangs from its upper edge. Its fabric gives 25 or 100 % for a pull of 100 gf on each cm, along the threads it hangs by.","Its own weight should make it longer by as much as that says, drawn dashed, the same along warp and weft."],
@@ -68,6 +68,19 @@ body:["Cloth on a body","A sheet falls on a ball or on an arm. Then the arm may 
 several:["A piece with several seams","A square is sewn on four sides, three pieces hang in a row, four walls are sewn into a box, and a tube is sewn to itself and to a ring, as a sleeve is.","All seams should be shut together in the time one needs alone, and the cloth should lie in the dashed shape and rest."],
 meeting:["Where seams meet","Four pieces lie apart on the floor and are all drawn to one middle at once. Four pieces are sewn into one while the upper two hang, so that four corners meet in the middle. Or a band is sewn across two pieces that are sewn to each other, as a waistband across a seam. They hang from their upper edge. The seam under the band may fold, as a pleat does under a waistband.","No hole should stay where the corners meet and no cloth should go through cloth there, with particles of one size or two, with one fabric or two, flat or folded."],
 band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."]};
+</script>
+<script id="slab">
+// Cloth as thick as it is: its two faces, each half a thickness off the triangles the solver moves, and the rim that
+// joins them round the outline. `half` has half the thickness at each point. rating.mjs's tests read this block too.
+function slab(points,triangles,half){const out=new Float64Array(points.length),all=new Float64Array(points.length/3),p=(v,d)=>points[3*v+d];
+ for(let t=0;t<triangles.length;t+=3){const at=[0,1,2].map(k=>triangles[t+k]),way=(a,b)=>[0,1,2].map(d=>p(b,d)-p(a,d)),u=way(at[0],at[1]),v=way(at[0],at[2]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...n)||1;
+  // Each triangle counts by its angle at the point, so that it does not matter into how many the cloth is cut there.
+  at.forEach((one,k)=>{const x=way(one,at[(k+1)%3]),y=way(one,at[(k+2)%3]),angle=Math.atan2(size,x[0]*y[0]+x[1]*y[1]+x[2]*y[2]);all[one]+=angle;for(let d=0;d<3;d++)out[3*one+d]+=n[d]/size*angle})}
+ // Where the cloth turns, a face is farther from the point than from the triangles beside it; at a sharp fold no more than twice.
+ const face=way=>points.map((x,i)=>{const v=i/3|0,long=Math.hypot(out[3*v],out[3*v+1],out[3*v+2])||1;return x+way*half[v]*out[i]/long*Math.min(2,all[v]/long)});
+ return{over:face(1),under:face(-1)}}
+// The sides that only one triangle has, each as two points and that triangle.
+function rimOf(triangles){const sides=new Map();for(let i=0;i<triangles.length;i++){const t=i/3|0,a=triangles[i],b=triangles[3*t+(i+1)%3],back=b+" "+a;sides.has(back)?sides.delete(back):sides.set(a+" "+b,[a,b,t])}return[...sides.values()]}
 </script>
 <script>
 const runs=[/*RUNS*/];
@@ -170,7 +183,7 @@ const boxOf=points=>points.reduce(([low,high],p)=>[low.map((l,d)=>Math.min(l,p[d
 const action={
 fold:(c,end)=>c.name.includes("pleats")?[...sides.top,pointsOf(end)]:[...sides.side,pointsOf(end)],
 layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
- if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map(v=>v+by)))];
+ if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map((v,d)=>v+(d===1&&by<0&&c.name.includes("sleeve")?-12:by))))];
  const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
 slope:(c,end)=>[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels.at(-1)),...pointsOf(end,(p,i)=>i>=c.panels.at(-1))]],
 seam:(c,end)=>[...(c.name.includes("fold")?sides.side:sides.front),pointsOf(end)],
@@ -206,15 +219,20 @@ class View{constructor(canvas,label){this.canvas=canvas;this.label=label;this.g=
   for(const pairs of part?[c.crossing[i],c.crossing[i+1]]:[c.crossing[i]])for(let n=0;n<pairs.length;n+=2){const key=pairs[n]+" "+pairs[n+1];if(seen.has(key))continue;seen.add(key);const x=cut(f,corners(pairs[n]),corners(pairs[n+1]));if(!part||x.length){if(x.length)cuts.push(x);count++;red.add(pairs[n]);red.add(pairs[n+1])}}
   const colours=[[244,190,79],[108,170,240],[198,140,230]],data=[];
   this.label.textContent=count?count+(count===1?" crossing":" crossings"):"";
-  const add=(pts,tris,colour,edge)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
+  // `side` is the face of a slab that is drawn, 1 or -1: of each triangle only where it is seen from outside.
+  const add=(pts,tris,colour,edge,side=0)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
     if(edge){const [s,t]=[[a,b],[b,q],[q,a]].reduce((x,y)=>Math.hypot(y[1][0]-y[0][0],y[1][1]-y[0][1])>Math.hypot(x[1][0]-x[0][0],x[1][1]-x[0][1])?y:x),wide=Math.hypot(t[0]-s[0],t[1]-s[1]);
-     // Cloth seen edge on has no width, so it is drawn as a line.
-     if(wide&&Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/wide<2*r){const m=colour(tris[i],i/3).map(x=>x*.85/255),x=(s[1]-t[1])/wide*r,y=(t[0]-s[0])/wide*r;for(const [p,by] of [[s,1],[t,1],[t,-1],[s,1],[t,-1],[s,-1]])data.push(p[0]+x*by,p[1]+y*by,p[2],...m,0,0,0)}}
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+     // Cloth seen edge on that is thinner than a line is drawn as one.
+     if(wide&&side>=0&&2*(c.half?.[tris[i]]??0)*k<2*r&&Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/wide<2*r){const m=colour(tris[i],i/3).map(x=>x*.85/255),x=(s[1]-t[1])/wide*r,y=(t[0]-s[0])/wide*r;for(const [p,by] of [[s,1],[t,1],[t,-1],[s,1],[t,-1],[s,-1]])data.push(p[0]+x*by,p[1]+y*by,p[2],...m,0,0,0)}}
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nz*side<0)continue;const l=Math.hypot(nx,ny,nz)||1;
     const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
   add(body,c.bodyTriangles,()=>[105,113,126],0);
-  add(f,c.triangles,(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0],1);
+  const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
+  if(c.thick){const {over,under}=slab(f,c.triangles,c.half);add(over,c.triangles,cloth,1,1);add(under,c.triangles,cloth,1,-1);
+   // The rim is lighter, so that layers are told apart from the side.
+   const both=[...over,...under],m=f.length/3;add(both,c.rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,c.rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
+  else add(f,c.triangles,cloth,1);
   g.drawImage(solid(new Float32Array(data),w,h,size*k*4),0,0);
   const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};
   g.strokeStyle="#39c5bb";g.lineWidth=2.5*r;g.setLineDash([8*r,6*r]);for(const line of c.right){g.beginPath();for(let i=0;i<line.length;i+=3){const p=flat(line[i],line[i+1],line[i+2]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()}g.setLineDash([]);
@@ -235,7 +253,7 @@ function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.
 
 $("views").innerHTML=runs.map(r=>`<div class="view"><h3>${r.name}<span></span></h3><canvas></canvas></div>`).join("");
 const views=[...$("views").querySelectorAll(".view")].map(v=>new View(v.querySelector("canvas"),v.querySelector("span"))),slider=$("slider");
-function draw(){if(!scene.c)return;views.forEach(v=>v.draw());$("camera").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.from?b.dataset.from===scene.from:b.dataset.frame===scene.frame));slider.value=scene.pos;const c=scene.c,near=place(c,timeAt(scene.pos))[0];$("clock").textContent=timeAt(scene.pos).toFixed(2)+" s"+(c.hand[near]>=0?", held by the hand":c.hand.some(p=>p>=0)&&near?", let go":"")}
+function draw(){if(!scene.c)return;views.forEach(v=>v.draw());$("camera").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.from?b.dataset.from===scene.from:b.dataset.frame===scene.frame));slider.value=scene.pos;const c=scene.c,near=place(c,timeAt(scene.pos))[0];$("clock").textContent=timeAt(scene.pos).toFixed(2)+" s"+(c.hand[near]>=0?", held by the hand":c.hand.slice(0,near).some(p=>p>=0)?", let go":"")}
 function stop(){cancelAnimationFrame(scene.playing);scene.playing=0;$("play").textContent="Play"}
 // From the beginning, each kept frame for as long as any other: a little of cloth that moves fast fills most of it.
 function start(){stop();if(!scene.c)return;$("play").textContent="Stop";const end=scene.times.length-1,takes=Math.min(9000,Math.max(3000,end*70));if(scene.pos>=end)scene.pos=0;let last=performance.now();
@@ -253,6 +271,9 @@ async function pick(i){stop();at=i;const c=shown[i],t=c.test,both=runs.map(r=>tw
  scene.c=null;views.forEach(v=>{v.c=null;v.canvas.width=v.canvas.width;v.label.textContent="Loading"});$("marks").innerHTML="";
  try{await Promise.all(both.filter(Boolean).map(filmed))}catch(e){if(shown[at]===c)views.forEach(v=>v.label.textContent=e.message);return}
  if(shown[at]!==c)return; // another was opened meanwhile
+ // A run from before thickness was kept is drawn as thick as the other; with none that has it, as a sheet of no thickness.
+ const thick=both.find(o=>o?.thick)?.thick;if(thick)for(const o of both)if(o&&!o.half){o.thick??=thick;o.rim=rimOf(o.triangles);o.half=o.frames[0].slice(0,o.frames[0].length/3).map((_,v)=>o.thick[o.panels.findLastIndex(first=>first<=v)]/2)}
+ $("thick").textContent=thick?"Cloth is drawn as thick as it is: "+[...new Set(thick)].map(t=>+(t*10).toFixed(2)).join(" and ")+" mm.":"";
  scene.c=c;views.forEach((v,n)=>{v.c=both[n];v.label.textContent=""});
  scene.times=[...new Set(views.flatMap(v=>v.c?v.c.times:[]))].sort((a,b)=>a-b);
  {const [low,high]=boxOf(pointsOf([...c.frames[0],...(c.right.length?c.right.flat():c.frames.at(-1))]));scene.size=Math.max(...low.map((l,d)=>high[d]-l))*1.15}
