@@ -29,21 +29,42 @@ After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stre
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
-Open `index.html` in the folder. The list at the left holds the set-ups, those that became worse, better or slower than
+Open `index.html` in the folder. Summary says at once what to do, whichever score is shown:
+
+| It says | When |
+| --- | --- |
+| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time |
+| Have a look | a set-up ends a little worse: an answer lost at least 5 points |
+| Right, but slower | none ends worse, but one in twenty takes a quarter longer, or most take over 1.15 times as long |
+| Safe | none of these |
+
+Below it are the set-ups to open. The list at the left holds the set-ups, those that became worse, better or slower than
 the earlier run first; the arrow keys step through them and each plays beside it, with the right answer drawn dashed
 and a ring where a hand holds the cloth. Time runs slower while the cloth moves fast. `results.csv` has every number.
 
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
 cloth, and bars under the time show how many there are at each moment.
 
-Points are 100 / (1 + how far off / what earns half). A set-up has the points of its worst answer, so that a bad one is
-not hidden by good ones. Only how it ends counts: crossings while the pieces are being sewn are listed and do not lower
+An answer's points are 100 / (1 + how far off / what earns half). From them the page works out a set-up's score, in one
+of two ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
+
+- **2.0** is the geometric mean of all answers, with the time of a step as a fifth of it, which earns half at 1/60 s.
+  Each answer that gets better raises it, and a low one weighs more than a high one.
+- **1.0** is the worst answer alone. It hides what became better beside it.
+
+A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
+everywhere, the page says so and leaves the time out of both scores.
+
+The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name.
+
+Only how a set-up ends counts: crossings while the pieces are being sewn are listed and do not lower
 the points, as they may live for one step of 1/60 s and leave no trace.
 
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
 - Moving sheets are compared with the solver's own air drag, not with real air.
+- The time of a step is that of the computer it ran on: compare runs of one computer only.
 - Garments, repeated timings and a history of ratings are not in it.
 - The program has no body that moves yet: the rising arm asks what a moving avatar will need.
 - The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.

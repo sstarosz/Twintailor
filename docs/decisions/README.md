@@ -147,3 +147,4 @@ Write "reason not recorded" rather than guessing one.
 | 0119 | [Every seam is pulled by one steady force](0119-every-seam-is-pulled-by-one-force.md) | 21 December 2026 |
 | 0120 | [Planes keep the skin from showing through between the cloth's particles](0120-planes-keep-the-skin-from-showing-through.md) | 21 December 2026 |
 | 0121 | [Only pieces being sewn to each other are held up; all other cloth has its weight](0121-only-pieces-being-sewn-are-held-up.md) | 22 December 2026 |
+| 0122 | [A set-up's score counts every answer and the time of a step](0122-the-score-counts-every-answer-and-the-time.md) | 22 December 2026 |
