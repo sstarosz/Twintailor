@@ -645,7 +645,6 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
 constexpr double planeGoodFor = 0.2;    // cm: how far a triangle moves before the planes under it are found again
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
-constexpr double settlesFor = 1.5;       // seconds from when the seams were drawn in until planes keep cloth off the skin
 constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer than this to its plane has none
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
@@ -1581,11 +1580,9 @@ void Solver::keepOffSkin(std::size_t piece) {
     }
 }
 
-// Not while a garment is put together and finds its place on the body: held off the skin between its particles
-// then, a seam ends caught in an armpit.
-bool Solver::keepsOffSkin(const Now& now) const {
-    return now.field && !sewing() && (threads_.empty() || time_ - drawnInAt_ >= settlesFor);
-}
+// Not while the pieces are still on their way to each other: held off the skin between its particles then, a seam ends
+// caught in an armpit. Once every thread is drawn in, even if a seam stays a little open.
+bool Solver::keepsOffSkin(const Now& now) const { return now.field && (!sewing() || drawnInAt_ >= 0.0); }
 
 void Solver::findPlanes(const Now& now) {
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
@@ -2008,6 +2005,7 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
+    const bool drawnIn = !sewing() || drawnInAt_ >= 0.0;
     const bool looksForSkin = keepsOffSkin(now);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
@@ -2062,9 +2060,9 @@ void Solver::step(const Body& body) {
             if (looksForSkin) keepToPlanes();
             lap(StepPart::Body);
             if (behaviour_.collidesWithItself) {
-                // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
-                // still on its way round other cloth.
-                if (!sewing()) pullStitches(false, now);
+                // That opens a seam pulled hard over other cloth or over the body. Not while seams are drawn shut: cloth
+                // is then still on its way round other cloth.
+                if (drawnIn) pullStitches(false, now);
                 lap(StepPart::Stitches);
             }
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step

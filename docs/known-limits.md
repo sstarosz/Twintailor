@@ -528,7 +528,7 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- The avatar's skin can show through the cloth until 1.5 seconds after the seams are drawn in; after that planes keep
+- The avatar's skin can show through the cloth until every seam is drawn in, about 0.3 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, nine
   triangles do: four of the Fitted shirt, four of the Fitted shirt and trousers and one of the Thigh-high stockings. The planes do not

@@ -594,6 +594,29 @@ TEST_CASE("a narrow round of the body does not show through cloth between its pa
     }
 }
 
+TEST_CASE("a narrow round of the body never shows through sewn cloth once its seam is drawn in, and nothing moves the cloth at rest later")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> a = doc.add(left, Rect{.width = 14_cm, .height = 24_cm}), b = doc.add(right, Rect{.width = 14_cm, .height = 24_cm});
+    doc.add(Seam::between({left, a.right()}, {right, b.left()}));
+    doc.arrange(left, Arrangement{.placed = true, .at = {-9, 103, 0}, .tilt = 90});
+    doc.arrange(right, Arrangement{.placed = true, .at = {9, 103, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const BodySurface post = tests::limb({3, 60, 0}, {3, 100, 0}, 1.5, 1.5, 24);
+    const Body body = bodyFrom(post);
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, body, 0.8);
+    REQUIRE(!cloth.sewing());
+    std::size_t shows = 0;
+    for (int step = 0; step < 150; ++step) {
+        cloth.step(body);
+        shows = std::max(shows, skinThrough(mesh, cloth.positions(), post));
+    }
+    EXPECT(shows == 0, "the tip is under the cloth from then on");
+    EXPECT(cloth.fastest() < 5.0, "which comes to rest on it");
+}
+
 namespace {
 
 // A panel 20 cm wide and 30 cm high, standing upright with its middle at `height` above the floor.

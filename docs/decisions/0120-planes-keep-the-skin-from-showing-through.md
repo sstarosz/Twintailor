@@ -19,7 +19,10 @@ triangles had skin showing through after four seconds.
   the planes ask it. Used for every particle, it stretched the cloth in the T-shirt's armpit.
 - A plane's push holds the cloth back by friction as the body's does. The two sides of a seam share
   it: held back apart from each other, they opened a seam that was pulled hard.
-- Planes start 1.5 seconds after the seams are drawn in. From the start they caught the seams in the armpits.
+- Planes start once every seam is drawn in, about 0.3 seconds after Play, also if one stays a little open. While the
+  pieces are still on their way to each other they caught the seams in the armpits: the Fitted shirt and trousers then ended
+  with 91 crossings, not 12. At first they started 1.5 seconds after the garment counted as sewn, up to 4.5 seconds after
+  Play. Changed on 22 December 2026: cloth at rest showed holes for that long, and then jumped as they were shut.
 - A triangle that goes through the body and is pulled to 1.5 times its length has a corner caught there, as between an arm and
   the side. The planes under the triangles beside it let go until it is out. Without that, the T-shirt body stayed
   caught in the armpit, pulled to four times its length, where with no planes it came free by itself two seconds after Play.
@@ -31,4 +34,4 @@ triangles had skin showing through after four seconds.
   Cloth goes through cloth as often as before.
 - On a lone arm, cloth caught on its other side comes out as often as with no planes, and less often than if they held.
 - The physics tests have a sheet over tips of 1, 1.5 and 3 cm, and the probe counts the triangles the skin crosses.
-- Until the planes start, skin can show through.
+- Until every seam is drawn in, skin can show through.
