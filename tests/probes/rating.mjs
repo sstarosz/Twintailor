@@ -17,8 +17,8 @@ import {gzipSync} from "node:zlib";
 // The page's own rules for a score and for what is worse.
 const page = readFileSync(new URL("physics.html", import.meta.url), "utf8");
 const rules = page.match(/<script id="score">([\s\S]*?)<\/script>/)[1];
-const {mean, ends, noticed, investigated, twin, about} =
-    new Function(rules + "; return {mean, ends, noticed, investigated, twin, about};")();
+const {mean, ends, noticed, investigated, twin, about, later} =
+    new Function(rules + "; return {mean, ends, noticed, investigated, twin, about, later};")();
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const setUps = n => n === 1 ? "1 set-up" : `${n} set-ups`;
@@ -27,9 +27,14 @@ const number = (value, unit) => (Math.abs(value) >= 100 || !unit ? value.toFixed
 // Text of a commit or a branch is shown as it is, and makes no table, link or mention of its own.
 const plain = text => text.replace(/[\\`*_[\]<>|@&~]/g, c => `&#${c.charCodeAt(0)};`).replace(/\s+/g, " ");
 
-// The average of a test, or of all: of the set-ups that `other` has too, so that a new one moves no average.
-function score(run, test, other = run) {
-    const cases = run.cases.filter(c => (!test || c.test === test) && twin(other, c));
+// What has a score: all set-ups of now, each test of them, and those for the next milestone, which are in no other.
+const all = "all", next = "next", scored = [all, ...Object.keys(about), next];
+const titled = part => part === all ? "All set-ups" : part === next ? "Next milestone, not in All" : about[part][0];
+const within = (part, c) => part === next ? later(c) : !later(c) && (part === all || c.test === part);
+
+// The average of a part: of the set-ups that `other` has too, so that a new one moves no average.
+function score(run, part, other = run) {
+    const cases = run.cases.filter(c => within(part, c) && twin(other, c));
     return cases.length ? Math.round(mean(cases.map(ends))) : null;
 }
 
@@ -41,7 +46,7 @@ export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
     const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, ms, asked, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
-        films.push({id, first: mine && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
+        films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
         return {test, name, particles, ms, asked, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
@@ -54,9 +59,10 @@ export function pageOf(runs) {
 export function compare(was, now, link) {
     const lost = c => moved(was, c, -1);
     const fell = c => ends(twin(was, c)) - ends(c);
-    const worse = now.cases.filter(c => lost(c).length).sort((x, y) => fell(y) - fell(x));
+    const cases = now.cases.filter(c => !later(c));
+    const worse = cases.filter(c => lost(c).length).sort((x, y) => fell(y) - fell(x));
     const bad = worse.filter(c => fell(c) >= investigated);
-    const better = now.cases.filter(c => moved(was, c, 1).length).length;
+    const better = cases.filter(c => moved(was, c, 1).length).length;
     const [verdict, why] =
         bad.length ? [`❗ Investigate ${setUps(bad.length)}`, `The score of how it ends fell by ${investigated} points or more.`]
         : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, `Slightly worse, none by ${investigated} points or more.`]
@@ -64,11 +70,11 @@ export function compare(was, now, link) {
     const text = [`### Cloth physics: ${verdict}`, "", `${why} ${setUps(better)} ended better in an answer or more.`, ""];
     if (link) text.push(`**[Open the comparison](${link})**: each set-up plays beside main's.`, "");
     text.push(`| Test | ${plain(was.name)} | ${plain(now.name)} | Change |`, "| --- | ---: | ---: | ---: |");
-    for (const test of [...Object.keys(about), undefined]) {
-        const before = score(was, test, now), after = score(now, test, was);
+    for (const part of [...Object.keys(about), all, next]) {
+        const before = score(was, part, now), after = score(now, part, was);
         if (before === null || after === null) continue;
-        const cells = [test ? about[test][0] : "All set-ups", before, after, change(after - before)];
-        text.push(`| ${cells.map(c => test ? c : `**${c}**`).join(" | ")} |`);
+        const cells = [titled(part), before, after, change(after - before)];
+        text.push(`| ${cells.map(c => part === all ? `**${c}**` : c).join(" | ")} |`);
     }
     const shown = worse.slice(0, 10);
     if (shown.length) text.push("", "| Open these first | Score | What became worse |", "| --- | ---: | --- |");
@@ -82,16 +88,16 @@ export function compare(was, now, link) {
 
 // The history as a page GitHub shows, newest first. `runs` are in the order of their dates.
 export function history(runs, repository) {
-    const tests = Object.keys(about), newest = [...runs.entries()].reverse().slice(0, 100);
-    const cell = (at, test) => {
-        const now = score(runs[at], test), was = runs[at - 1];
+    const newest = [...runs.entries()].reverse().slice(0, 100);
+    const cell = (at, part) => {
+        const now = score(runs[at], part), was = runs[at - 1];
         if (now === null) return "";
-        const by = was && twinned(runs[at], was, test) ? score(runs[at], test, was) - score(was, test, runs[at]) : 0;
+        const by = was && twinned(runs[at], was, part) ? score(runs[at], part, was) - score(was, part, runs[at]) : 0;
         return by ? `**${now}** ${change(by)}` : `${now}`;
     };
     const row = ([at, run]) => {
         const title = plain(run.title).replace(/\(#(\d+)\)/g, `([#$1](${repository}/pull/$1))`);
-        return `| ${run.date.slice(0, 10)} | [\`${run.commit.slice(0, 7)}\`](${repository}/commit/${run.commit}) ${title} | ${[undefined, ...tests].map(t => cell(at, t)).join(" | ")} |`;
+        return `| ${run.date.slice(0, 10)} | [\`${run.commit.slice(0, 7)}\`](${repository}/commit/${run.commit}) ${title} | ${scored.map(part => cell(at, part)).join(" | ")} |`;
     };
     return [
         "# How the cloth solver does on physics, over time", "",
@@ -99,21 +105,21 @@ export function history(runs, repository) {
         `What is asked, and how it is scored: [the cloth's physics](${repository}/blob/main/docs/cloth-physics.md).`, "",
         "![Score of each test at each merge; the numbers are in the table below](trend.svg)", "",
         "▲ and ▼ are the points won and lost since the merge before, over the set-ups both have. The time of a step is not counted.", "",
-        `| Merged | Change | All | ${tests.map(t => about[t][0]).join(" | ")} |`, `| --- | --- |${" ---: |".repeat(tests.length + 1)}`,
+        `| Merged | Change | ${scored.map(part => part === all ? "All" : titled(part)).join(" | ")} |`, `| --- | --- |${" ---: |".repeat(scored.length)}`,
         ...newest.map(row), "",
         "Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).", ""].join("\n");
 }
-const twinned = (run, other, test) => run.cases.some(c => (!test || c.test === test) && twin(other, c));
+const twinned = (run, other, part) => run.cases.some(c => within(part, c) && twin(other, c));
 
 // One small chart a test, all to one scale. It carries its own ground, so it reads the same on GitHub's light and dark pages.
 export function trend(runs) {
     const shown = runs.slice(-60), wide = 300, high = 150, columns = 3, left = 34, right = 40, top = 34, bottom = 16;
-    const charts = [undefined, ...Object.keys(about)].map((test, i) => {
+    const charts = scored.map((part, i) => {
         const x0 = 16 + i % columns * wide, y0 = 12 + Math.floor(i / columns) * high;
         const x = n => x0 + left + (shown.length > 1 ? n / (shown.length - 1) : 1) * (wide - left - right - 16), y = v => y0 + top + (1 - v / 100) * (high - top - bottom - 10);
-        const points = shown.map((run, n) => [n, score(run, test)]).filter(([, v]) => v !== null);
+        const points = shown.map((run, n) => [n, score(run, part)]).filter(([, v]) => v !== null);
         const grid = [0, 50, 100].map(v => `<line x1="${x0 + left}" x2="${x0 + wide - right - 16}" y1="${y(v)}" y2="${y(v)}" stroke="#e1e0d9"/><text x="${x0 + left - 8}" y="${y(v) + 4}" text-anchor="end" fill="#898781" font-size="11">${v}</text>`).join("");
-        const head = `<text x="${x0}" y="${y0 + 16}" fill="#0b0b0b" font-size="13" font-weight="600">${test ? about[test][0] : "All set-ups"}</text>`;
+        const head = `<text x="${x0}" y="${y0 + 16}" fill="#0b0b0b" font-size="13" font-weight="600">${titled(part)}</text>`;
         if (!points.length) return head + grid;
         const [last, value] = points.at(-1);
         return head + grid + `<path d="M${points.map(([n, v]) => `${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join("L")}" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>` +

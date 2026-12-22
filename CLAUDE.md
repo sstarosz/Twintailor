@@ -194,4 +194,5 @@ These are goals. Where the program falls short of them is in
 - [The cloth sheet](docs/cloth-sheet.md): pictures and numbers of draped cases,
   a change beside `main`.
 - [The cloth's physics](docs/cloth-physics.md): small set-ups with a known right
-  answer, to rate the solver before any garment is looked at.
+  answer, to rate the solver before any garment is looked at. A limit or a
+  case met on the way that would make a good test goes in its list of ideas.
