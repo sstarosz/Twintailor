@@ -8,7 +8,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | --- | --- |
 | Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
-| Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
+| Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve that fits closely drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
@@ -45,6 +45,10 @@ Open `index.html` in the folder. Summary says at once what to do, whichever scor
 Below it are the set-ups to open. The list at the left holds the set-ups, those that became worse, better or slower than
 the earlier run first; the arrow keys step through them and each plays beside it, with the right answer drawn dashed
 and a ring where a hand holds the cloth. Time runs slower while the cloth moves fast. `results.csv` has every number.
+
+Cloth is drawn as thick as its fabric is, half on each side of the triangles the solver moves, with a lighter rim, and the
+line under the time says how thick. So the gap seen between two layers is the gap there is, and the dashed line of the
+right answer runs through the middle of the cloth. A run from before its thickness was kept is drawn as thick as the run beside it.
 
 Drag turns the view, the right or the middle button (or Shift) moves it, and the wheel zooms to the pointer. The buttons
 above the view, and keys:
