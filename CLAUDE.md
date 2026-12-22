@@ -53,9 +53,11 @@ These are goals. Where the program falls short of them is in
 4. **Easy to test.** Everything that matters works without a window.
 5. **Viewport-driven interface.** Work happens on the table and in the 3D
    view with a small shelf; the docks only show and fine-tune. Little text:
-   units on every number, hints in the help line. A number that changes the
-   pattern or the drape is drawn on the table where it acts, in the same
-   change that adds it
+   units on every number. What is new to tell is shown where the user is looking,
+   not in the help line, which keeps the hints it has
+   ([decision 0129](docs/decisions/0129-the-help-line-gets-nothing-new.md)).
+   A number that changes the pattern or the drape is drawn on the table where it
+   acts, in the same change that adds it
    ([decision 0081](docs/decisions/0081-a-number-shows-on-the-table.md)).
 6. **Small steps.** One contained piece at a time, with its limits written
    down, not a large rewrite.
@@ -93,8 +95,8 @@ These are goals. Where the program falls short of them is in
 - Messages to the user are one short sentence that says what to do next; more
   goes in the tooltip.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
-  ones), no global state (the cloth solver may break this and the other rules
-  of style where that makes it faster,
+  ones), no global or hidden state anywhere in the program (only the cloth
+  solver may break this and the other rules of style, where that makes it faster,
   [decision 0088](docs/decisions/0088-the-solver-may-break-the-rules-for-speed.md)),
   no inheritance where a `std::variant` or a table
   will do. Errors a caller must handle are `std::expected<T, std::string>`;
@@ -146,8 +148,8 @@ These are goals. Where the program falls short of them is in
   quick fixes.
 - Measure a baseline before changing the solver. One sample garment proves
   little: compare several particle sizes, and look at the pictures. The time of
-  a step is measured on the owner's own machine while it is free, not on CI or
-  in the cloud.
+  a step is measured on the owner's Windows PC while it is free, not on CI or in
+  the cloud.
 - Small costs in the solver's hot loops add up: allocate nothing there, and mind
   how memory is laid out ([performance](docs/architecture.md#performance)).
 - A solver's step reads as a plain list of calls that are handed their data.
@@ -166,10 +168,6 @@ These are goals. Where the program falls short of them is in
 - It builds on Linux too, with GCC and with Clang (presets `x64-linux-gcc` and
   `x64-linux-clang`, [building](docs/building.md#on-linux)), where warnings stop
   the build as well.
-- On the owner's Windows PC, which they work on meanwhile: build with at most 4
-  jobs at below-normal priority, run at most 4 tests at once (`-j 4`; the
-  presets say 8), and one heavy job at a time. No rating runs and no rows of
-  simulations there.
 
 ## How to work with the owner
 
