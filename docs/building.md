@@ -46,9 +46,12 @@ something out with another compiler.
 
 Everything builds with GCC and with Clang, the window too, and the tests run
 without a display. Built and tested on Fedora 45 with GCC 16.2, Clang 23.1 and
-its Qt 6.12; other versions are not tried. Not checked: the 3D view on a real
-screen, which the tests draw only off screen. Fedora's packages:
+its Qt 6.12; other versions are not tried. The window and its 3D view
+were opened under Wayland and X11 (KDE). There the title bar has the system's
+icon, not Twintailor's. Fedora's packages, after a full update, without which
+the desktop can be left with parts that do not fit each other:
 
+    sudo dnf upgrade
     sudo dnf install gcc-c++ clang cmake ninja-build git nodejs qt6-qtbase-devel vulkan-headers vulkan-loader-devel vulkan-validation-layers glslang
 
 vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
