@@ -29,7 +29,16 @@ After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stre
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
-Open `index.html` in the folder. The list at the left holds the set-ups, those that became worse, better or slower than
+Open `index.html` in the folder. Summary says at once what to do, whichever score is shown:
+
+| It says | When |
+| --- | --- |
+| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time |
+| Have a look | a set-up ends a little worse: an answer lost at least 5 points |
+| Right, but slower | none ends worse, but one in twenty takes a quarter longer, or most take over 1.15 times as long |
+| Safe | none of these |
+
+Below it are the set-ups to open. The list at the left holds the set-ups, those that became worse, better or slower than
 the earlier run first; the arrow keys step through them and each plays beside it, with the right answer drawn dashed
 and a ring where a hand holds the cloth. Time runs slower while the cloth moves fast. `results.csv` has every number.
 
