@@ -334,6 +334,46 @@ TEST_CASE("the fitted shirt and trousers sample sews shut on the avatar, the shi
     expectTheShirtOverTheTrousers(session::samples()[13].build(), 8);  // after the shirt's sleeves, cuffs and collar
 }
 
+TEST_CASE("the school uniform sample starts with no cloth through cloth and is worn in its order: the shirt's hem inside the skirt, the jacket over both", "[slow]")
+{
+    const Document doc = session::samples()[14].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    EXPECT((crossings(mesh, cloth.positions()) == 0), "its pieces start clear of each other");
+    const Body& body = project::avatar();
+    run(cloth, body, 4.0);
+    double widest = 0.0;
+    for (const Stitch& stitch : mesh.stitches)
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    const auto placesOf = [&](std::initializer_list<const char*> names) {
+        std::vector<Vec3> places;
+        for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+            if (std::ranges::contains(names, doc.get(mesh.panels[p].panel).name)) places.insert(places.end(), cloth.positions()[p].begin(), cloth.positions()[p].end());
+        return places;
+    };
+    const std::vector<Vec3> shirt = placesOf({"front", "back"}), skirt = placesOf({"skirt front", "skirt back"}), bands = placesOf({"front waistband", "back waistband"}),
+                            jacket = placesOf({"jacket left front", "jacket right front", "jacket back"});
+    REQUIRE((!shirt.empty() && !skirt.empty() && !bands.empty() && !jacket.empty()));
+    // Of the outer cloth near the inner one, the share that is further from the body than it.
+    const auto over = [&](const std::vector<Vec3>& outer, const std::vector<Vec3>& inner) {
+        std::size_t near = 0, further = 0;
+        for (const Vec3& at : outer) {
+            const Vec3 other = *std::ranges::min_element(inner, {}, [&](const Vec3& place) { return length(place - at); });
+            if (length(other - at) > 2.0) continue;
+            ++near, further += distanceTo(body, at) > distanceTo(body, other) ? 1 : 0;
+        }
+        return near < 50 ? 0.0 : static_cast<double>(further) / static_cast<double>(near);
+    };
+    const double skirtOver = over(skirt, shirt), jacketOver = over(jacket, shirt);
+    const double waist = std::ranges::min(bands, {}, &Vec3::y).y;
+    std::printf("      uniform: widest stitch %.2f cm, the skirt is over the shirt at %.0f%% of it, the jacket at %.0f%%, the waistband's lowest %.1f cm\n", widest, 100.0 * skirtOver, 100.0 * jacketOver, waist);
+    EXPECT((cloth.sound() && !cloth.sewing() && widest < 0.6), "it is sewn");
+    EXPECT((skirtOver > 0.9 && jacketOver > 0.9), "each garment is outside the one it is worn over");
+    EXPECT((waist > project::avatarWaist - 10.0), "the skirt hangs from the waist");
+}
+
 TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up", "[slow]")
 {
     const Document doc = session::samples()[9].build();

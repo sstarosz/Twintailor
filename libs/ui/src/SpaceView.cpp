@@ -59,13 +59,13 @@ QString hintFor(render::GizmoHandle handle, session::GizmoMode mode) {
 }
 
 // What a drag on draped cloth does, for the help line.
-QString hintFor(session::ClothDrag drag, bool playing) {
+QString hintFor(session::ClothDrag drag) {
     switch (drag) {
     case session::ClothDrag::Pull:
-        return playing ? "Drag to pull the cloth. Under the hand it passes through other cloth." : "Drag to pull the cloth. Under the hand it passes through other cloth. It runs while you hold it.";
+        return "Drag to pull the cloth. Under the hand it passes through other cloth.";
     case session::ClothDrag::Carry: return "The cloth is paused: drag to move the panel, drape and all. Ctrl: whole centimetres.";
     case session::ClothDrag::Nothing:
-        return "The cloth is paused: choose Move (W) to move the selected panel, or Select (Q) to pull the cloth.";
+        return "The cloth is paused: press Space to play it and pull it, or choose Move (W) to move the selected panel.";
     }
     return {};
 }
@@ -371,7 +371,7 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
                                      .by = {},
                                      .turn = {},
                                      .scale = {}};
-            if (draped_ && !session::measuring(tool_)) emit hinted(hintFor(drag, playing_));
+            if (draped_ && !session::measuring(tool_)) emit hinted(hintFor(drag));
         }
     }
     handAt_ = at;

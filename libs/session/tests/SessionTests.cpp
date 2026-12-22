@@ -445,6 +445,25 @@ TEST_CASE("cloth pulled by hand runs while it is held, even when paused")
     EXPECT((!session.pulling() && session.cloth().time == after), "let go, the cloth is paused again");
 }
 
+TEST_CASE("pausing in the middle of a pull lets the cloth go, and it stands still")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    frames(session, 30);
+    const PullCloth up{start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 15}};
+    const Edit pull = session.begin();
+    REQUIRE(session.preview(pull, up));
+    frames(session, 5);
+    session.simulate(false);
+    frames(session, 2);
+    const double paused = session.cloth().time;
+    EXPECT((!session.pulling() && !session.preview(pull, up)), "the hand has let go, and moving on takes no hold");
+    frames(session, 5);
+    EXPECT(session.cloth().time == paused, "and the cloth stands still");
+    session.commit(pull);
+}
+
 TEST_CASE("a pull of the cloth is one undo step: undo brings back the drape as it was, and the document stays")
 {
     Skirt start;

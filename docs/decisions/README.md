@@ -150,3 +150,4 @@ Write "reason not recorded" rather than guessing one.
 | 0122 | [A set-up's score counts every answer and the time of a step](0122-the-score-counts-every-answer-and-the-time.md) | 22 December 2026 |
 | 0123 | [A change of the solver is rated beside `main`, and each merge is kept](0123-a-change-of-the-solver-is-rated-beside-main.md) | 22 December 2026 |
 | 0124 | [Set-ups for the next milestone have a score of their own](0124-set-ups-for-the-next-milestone-have-their-own-score.md) | 22 December 2026 |
+| 0125 | [Two layers lie as far apart as those two are thick](0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md) | 22 December 2026 |

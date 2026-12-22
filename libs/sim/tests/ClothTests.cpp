@@ -1178,8 +1178,42 @@ TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is
                         rested.above, rested.fastest, rested.crossings);
             EXPECT((rested.fastest < 1.0), "both sheets come to rest");
             EXPECT((rested.crossings == 0), "no cloth passes through cloth");
-            EXPECT((rested.above > thickness - 0.02 && rested.above < thickness + 0.2), "the upper sheet lies on the lower one as far from it as the fabric is thick, and a millimetre more");
+            EXPECT((std::abs(rested.above - apartWhenTouching(thickness, thickness)) < 0.02), "the upper sheet lies on the lower one as far from it as the fabric is thick, and half a millimetre more");
         }
+}
+
+TEST_CASE("each two layers rest as far apart as those two are thick, whatever else is in the scene")
+{
+    // Three piles on the floor: thin on thin, thick on thin, thick on thick.
+    constexpr double thin = 0.05, thick = 0.4;
+    Document doc;
+    doc.set(FabricId{}, Fabric{.thickness = thin});
+    const FabricId heavy = doc.add(Fabric{.thickness = thick, .stiffnessWarp = 60.0, .stiffnessWeft = 60.0});
+    const auto pile = [&](double x, bool lowerThick, bool upperThick) {
+        const auto sheet = [&](Expr side, bool isThick, Vec3 at, double roll) {
+            const PanelId panel = isThick ? doc.add(Panel{.name = "sheet", .fabric = heavy}) : doc.add(Panel{.name = "sheet"});
+            doc.add(panel, Rect{.width = side, .height = side});
+            doc.arrange(panel, Arrangement{.placed = true, .at = at, .tilt = 90, .roll = roll});
+        };
+        sheet(30_cm, lowerThick, {x, 1, 0}, 0);
+        sheet(16_cm, upperThick, {x + 1.3, 3, 0.7}, 20);
+    };
+    pile(0, false, false), pile(60, false, true), pile(120, true, true);
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, Body{}, 2.0);
+    const auto height = [&](std::size_t panel) {
+        std::vector<double> heights;
+        for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+        std::ranges::sort(heights);
+        return heights[heights.size() / 2];
+    };
+    const std::array<double, 3> apart{height(1) - height(0), height(3) - height(2), height(5) - height(4)};
+    std::printf("      0.5 mm on 0.5 mm: %.2f mm; 4 mm on 0.5 mm: %.2f mm; 4 mm on 4 mm: %.2f mm\n", 10 * apart[0], 10 * apart[1], 10 * apart[2]);
+    EXPECT((cloth.fastest() < 1.0 && crossings(mesh, cloth.positions()) == 0), "all come to rest, none through another");
+    EXPECT((std::abs(apart[0] - apartWhenTouching(thin, thin)) < 0.02), "two thin layers lie as near as they are thin, though thicker cloth is there");
+    EXPECT((std::abs(apart[1] - apartWhenTouching(thin, thick)) < 0.02), "a thick one on a thin one lies half of each away");
+    EXPECT((std::abs(apart[2] - apartWhenTouching(thick, thick)) < 0.02), "two thick ones lie as far as they are thick");
 }
 
 TEST_CASE("the cloth under a hand is led through other cloth, and what lies on cloth with no hand does not go through it")
@@ -2227,13 +2261,12 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
         if (length(faces) < 0.8 * around) continue;
         ++through;
         const double out = dot(hangs[stitch.pointB] - hangs[stitch.pointA], faces) / length(faces);
-        // Layers 3 mm thick lie as far apart as cloth keeps from cloth: a millimetre more than they are thick.
-        behind += std::abs(out + stitch.under * 0.4 / 0.3) < 0.1 ? 1 : 0;
+        behind += std::abs(out + stitch.under) < 0.1 ? 1 : 0;
     }
     std::printf("      %zu of %zu layers lie behind the cloth that shows, as far as they are sewn; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", behind, through, cloth.fastest(),
                 crossings(mesh, cloth.positions()));
     EXPECT(cloth.openSeams().empty(), "the seam is closed, through the layers too");
-    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 4 mm, the next 8 mm");
+    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3.5 mm, the next 7 mm");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }

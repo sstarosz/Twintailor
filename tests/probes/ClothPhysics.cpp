@@ -367,6 +367,42 @@ Case turnedBack(double speed, double particles) {
     return made;
 }
 
+// A sleeve drawn along an arm by a point of its front edge, over the bare arm or over a sleeve that is on it already
+// and is held by its far edge, as at an armhole. What is under it should make no difference to how it comes along.
+Case drawnAlong(bool overCloth, double speed, double particles) {
+    Case made{.test = "layers", .name = std::string("a sleeve drawn along ") + (overCloth ? "a sleeve on an arm" : "a bare arm") + words(" at %.0f cm/s", speed), .particles = particles};
+    constexpr double arm = 4.0, way = 18.0, wide = 14.0, inner = 4.5, outer = 5.5;
+    Setup setup;
+    setup.body = tests::limb({-30, 100, 0}, {30, 100, 0}, arm, arm, 48);
+    const FabricId fabric = setup.document.add(Fabric{});
+    // Bent round the arm, its seam underneath and nearly closed; the height of the pattern runs along the arm.
+    const auto sleeve = [&](double radius, double from, double length) {
+        const double around = 2.0 * pi * radius;
+        OpRef<Rect> rect;
+        const PanelId panel = setup.sheet(around, length, fabric, particles, {}, &rect);
+        setup.bent.back() = [=](Vec2 at) {
+            const double angle = at.x / radius * 0.985;
+            return Vec3{from + length / 2.0 + at.y, 100.0 + radius * std::cos(angle), radius * std::sin(angle)};
+        };
+        setup.document.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    };
+    if (overCloth) sleeve(inner, -22, 44);
+    sleeve(outer, -18, wide);
+    constexpr int settling = 90;
+    Bench bench(setup, made, settling + stepsOf(way, speed), 2 * framesShown);
+    if (overCloth)
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+            if (bench.at(0)[i].x > 21.9) bench.cloth->pin(0, i);
+    bench.step(settling);
+    const uint32_t drawn = overCloth ? 1 : 0;
+    const uint32_t point = bench.nearest(drawn, {-18 + wide, 100 + outer, 0});
+    const Vec3 from = bench.at(drawn)[point];
+    const double middle = bench.middleOf(drawn).x;
+    lead(bench, made, drawn, point, speed, way, [&](double part) { return from + Vec3{way * part, std::sin(pi * part), 0}; });
+    made.asked.push_back({"way the whole sleeve came along", way, bench.middleOf(drawn).x - middle, 4, "cm"});
+    return made;
+}
+
 // A flat slab, sloping down towards +x.
 BodySurface slab(double slope, double length) {
     const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, 1}, middle{0, 100, 0};
@@ -975,6 +1011,8 @@ int main(int argc, char** argv) {
                 ask([=] { return pile(5, particles); });
                 for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return pushing(speed, particles); });
                 for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return turnedBack(speed, particles); });
+                for (const bool overCloth : {false, true})
+                    for (const double speed : {25.0, 100.0}) ask([=] { return drawnAlong(overCloth, speed, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})

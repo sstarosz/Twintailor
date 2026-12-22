@@ -206,7 +206,7 @@ label on GitHub.
   stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
   pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
   skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
-  the cloth it lies on, but no more than 2 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
+  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
   under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
@@ -573,8 +573,14 @@ label on GitHub.
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
     body and other cloth can be pushed through that cloth.
-  - Layers rest a millimetre further apart than the fabric is thick, and a seam
-    sewn through layers holds them as far apart.
+  - Layers rest half a millimetre further apart than they are thick, and a seam
+    sewn through layers holds them as far apart. Nearer than that, garments worn
+    over each other go through each other on the arms and the back, where the
+    body pushes the inner one out
+    ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
+  - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings: at the
+    collar, and where the inner one is pressed between the body and the outer one, as the shirt at the back of the
+    right elbow. A pull by hand brings it back under.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
@@ -647,8 +653,6 @@ label on GitHub.
 - The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the
   jersey's difference between warp and weft, which is an estimate; their friction is an estimate, and Cotton Poplin's thickness and weight are those the
   program has always had, a heavy one.
-- The cloth keeps all its layers as far apart as the thickest fabric of the
-  garment is thick, also where two thin panels touch. The 3D view draws each panel as thick as its own fabric.
 - A selected panel is amber in 3D, not its fabric's colour. A fabric has no
   texture. Picking a colour pauses the cloth, as every change of the pattern does.
 - No pins in the window.

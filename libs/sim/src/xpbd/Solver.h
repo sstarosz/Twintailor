@@ -24,8 +24,8 @@
 // over a band beside the line, and its two layers stand apart at the fold.
 //
 // Cloth is kept from passing through cloth triangle against triangle:
-// two layers rest as far apart as the cloth is thick
-// (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
+// two layers rest as far apart as they are thick and half
+// a millimetre (apartWhenTouching), whatever the particles' distance, held back
 // sideways by friction; and what the lengths, the stitches and the hand ask
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
@@ -66,6 +66,7 @@ struct Particles {
     std::vector<double> lightness;   // one over its mass; zero when it stands still: pinned, held or left out
     std::vector<double> own;         // its lightness while it takes part and is not held
     std::vector<double> friction;    // its fabric's
+    std::vector<double> thickness;   // its fabric's
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in

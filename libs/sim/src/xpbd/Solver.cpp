@@ -124,10 +124,6 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
     return folds;
 }
 
-// How far apart layers of cloth `thickness` thick lie on each other: as far as cloth keeps from cloth
-// (SelfContact::pushApart). A stitch through layers holds them that far apart too.
-constexpr double layersApart(double thickness) { return thickness + touchingBeyond; }
-
 // Cuts a panel's pattern across its longer way into strips of about as many particles each, and says which each
 // particle is in. What holds cloth together (`joined`: particles that one thing holds) is then within a strip, or on
 // the border of two, and what is on one border has no particle in common with what is on another: strips can be
@@ -200,6 +196,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         cloth_.at.insert(cloth_.at.end(), start[p].begin(), start[p].end());
         cloth_.panelOf.insert(cloth_.panelOf.end(), panel.points.size(), static_cast<uint32_t>(p));
         cloth_.friction.insert(cloth_.friction.end(), panel.points.size(), panel.friction);
+        cloth_.thickness.insert(cloth_.thickness.end(), panel.points.size(), panel.thickness);
         cloth_.flat.insert(cloth_.flat.end(), panel.points.begin(), panel.points.end());
         positions_[p] = start[p];
 
@@ -356,9 +353,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         thread.on = {a, a, a};
         if (stitch.under != 0.0) {
             thread.under = stitch.under;
-            // The layers between lie as far apart as cloth keeps from cloth (SelfContact::pushApart): held nearer,
-            // the stitch and the cloth between would push each other to and fro for good.
-            thread.apart = thickness_ > 0.0 ? std::abs(stitch.under) / thickness_ * layersApart(thickness_) : 0.0;
+            thread.apart = std::abs(stitch.under);
             const PanelMesh& flat = mesh.panels[stitch.panelA];
             thread.firstFace = static_cast<uint32_t>(throughFaces_.size());
             Vec2 in{};
@@ -1034,8 +1029,9 @@ void Solver::liftPlacedPanels(double floor) {
 namespace {
 
 constexpr int roomEvery = 3;            // sub-steps between two measurings of how near the cloth is
-constexpr double nearlyTouching = 0.2;  // cm: pairs this much further apart than touching may touch before the next measuring
-constexpr double lookedBeyond = 0.5;    // cm: how much further than touching the search for cloth nearby looks, at least
+constexpr double nearlyTouching = 0.25; // cm: pairs this much further apart than touching may touch before the next measuring
+constexpr double lookedBeyond = 0.55;   // cm: how much further than touching the search for cloth nearby looks, at least
+constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
@@ -1338,9 +1334,10 @@ void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewi
             if (!cloth.led.empty() && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
             const Nearest nearest = nearestOf(touch, cloth.at);
             if (nearest.apart >= mayTouch) continue;
+            const double least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (sewing ? apartWhileSewn : 0.0);
             // Parts of one panel are not asked to be further apart than they are in its flat pattern.
             const bool onePanel = cloth.panelOf[who[0]] == cloth.panelOf[who[1]] && cloth.panelOf[who[0]] == cloth.panelOf[who[2]] && cloth.panelOf[who[0]] == cloth.panelOf[who[3]];
-            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, onePanel ? std::min(touching, asNearAsFlat * nearestOf(touch, flatAt_).apart) : touching});
+            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, onePanel ? std::min(least, asNearAsFlat * nearestOf(touch, flatAt_).apart) : least});
         }
     });
     tangledPanel_.assign(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1, 0);
@@ -1818,7 +1815,7 @@ Solver::Now Solver::startStep(const Body& body) {
     for (std::size_t p = 0; p < put_.size(); ++p)
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     cloth_.from = cloth_.at;
-    const double touching = layersApart(thickness_);
+    const double touching = apartWhenTouching(thickness_, thickness_);
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
                   // The search looks as far as the cloth can come nearer in a step, within reason.
                   .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6)};

@@ -54,6 +54,12 @@
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
+- **Layers lie nearer each other**: two layers rest as far apart as those two fabrics are thick, and half a millimetre.
+  It was the thickest fabric in the scene, and a millimetre, so a shirt under a thick jacket stood off everything.
+- **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
+  fabrics (File > Samples).
+- **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
+  pulled the paused cloth too.
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 
