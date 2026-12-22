@@ -41,6 +41,33 @@
                 "TWINTAILOR_CLANG_ANALYZER": "CHANGED",
                 "TWINTAILOR_ANALYZE_SINCE": "origin/main"
             }
+        },
+        {
+            "name": "x64-linux-gcc",
+            "displayName": "Linux, GCC, vcpkg",
+            "generator": "Ninja Multi-Config",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "installDir": "${sourceDir}/out/install/${presetName}",
+            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "g++",
+                "VCPKG_TARGET_TRIPLET": "x64-linux",
+                "TWINTAILOR_CLANG_TIDY": "OFF"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "x64-linux-clang",
+            "displayName": "Linux, Clang, vcpkg",
+            "inherits": "x64-linux-gcc",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang++"
+            }
         }
     ],
     "buildPresets": [
@@ -70,6 +97,26 @@
             "displayName": "Run the static analyzer on the changed library files (Debug)",
             "configurePreset": "x64-win-msvc2026-analyze",
             "configuration": "Debug"
+        },
+        {
+            "name": "x64-linux-gcc-debug",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "Debug"
+        },
+        {
+            "name": "x64-linux-gcc-release",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "Release"
+        },
+        {
+            "name": "x64-linux-gcc-relwithdebinfo",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "RelWithDebInfo"
+        },
+        {
+            "name": "x64-linux-clang-release",
+            "configurePreset": "x64-linux-clang",
+            "configuration": "Release"
         }
     ],
     "testPresets": [
@@ -162,6 +209,70 @@
             "name": "x64-win-msvc2026-benchmarks",
             "displayName": "Benchmarks (Release)",
             "configurePreset": "x64-win-msvc2026",
+            "configuration": "Release",
+            "output": {
+                "verbosity": "verbose"
+            },
+            "filter": {
+                "include": {
+                    "label": "benchmark"
+                }
+            },
+            "execution": {
+                "repeat": {
+                    "mode": "until-pass",
+                    "count": 3
+                }
+            }
+        },
+        {
+            "name": "x64-linux-gcc-release",
+            "displayName": "All tests (Release)",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8,
+                "timeout": 600
+            }
+        },
+        {
+            "name": "x64-linux-clang-release",
+            "displayName": "All tests (Release)",
+            "configurePreset": "x64-linux-clang",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8,
+                "timeout": 600
+            }
+        },
+        {
+            "name": "x64-linux-gcc-quick",
+            "displayName": "While working: unit and integration tests without the slow ones (Release)",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8,
+                "timeout": 600
+            },
+            "filter": {
+                "exclude": {
+                    "label": "slow|benchmark"
+                }
+            }
+        },
+        {
+            "name": "x64-linux-gcc-benchmarks",
+            "displayName": "Benchmarks (Release)",
+            "configurePreset": "x64-linux-gcc",
             "configuration": "Release",
             "output": {
                 "verbosity": "verbose"

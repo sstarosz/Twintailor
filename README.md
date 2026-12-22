@@ -96,7 +96,8 @@ Windows, Visual Studio (with its C++ Clang tools), vcpkg, Qt 6.12 and the Vulkan
     cmake --build --preset x64-win-msvc2026-release
     ctest --preset x64-win-msvc2026-release
 
-Details, other setups and releases: [building](docs/building.md).
+On Linux the presets are `x64-linux-gcc` and `x64-linux-clang`
+([what it needs](docs/building.md#on-linux)). Details, other setups and releases: [building](docs/building.md).
 
 ## Documentation
 
