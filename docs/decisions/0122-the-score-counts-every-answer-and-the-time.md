@@ -2,6 +2,7 @@
 
 **Date:** 22 December 2026, with the owner
 **Issues/PRs:** #537, #497
+**Changed by:** [0124](0124-set-ups-for-the-next-milestone-have-their-own-score.md): set-ups for the next milestone are not in it
 
 ## Context
 

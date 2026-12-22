@@ -23,20 +23,23 @@ canvas{width:100%;flex:1;height:0;min-height:0;background:var(--panel);border-ra
 svg text{fill:var(--soft);font-size:13px}[hidden]{display:none!important}
 .tabs button{padding:4px 7px;font-size:14px}
 .order{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--soft)}
+#fold{margin-left:auto;padding:2px 9px;font-size:14px;min-width:7.5em}
 select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
 #busy{margin:0;padding:8px 14px;font-size:13px;color:var(--half);border-bottom:1px solid var(--line)}
 #list details{margin:0 0 10px}#list summary{display:flex;align-items:center;gap:8px;cursor:pointer;position:sticky;top:-8px;z-index:1;background:#2a323d;border-left:4px solid var(--right);border-radius:6px;padding:8px 10px;margin-bottom:3px;font-size:15px;font-weight:650;list-style:none}
 #list summary:hover{background:#343e4b}#list summary i{font-style:normal;font-weight:500;font-size:12px;color:var(--soft);background:var(--ground);border-radius:9px;padding:1px 8px}#list summary span:first-child{flex:1}#list summary span:last-child{white-space:nowrap}#list summary::before{content:"▸";color:var(--right);width:10px}#list details[open]>summary::before{content:"▾"}
 details.more{color:var(--soft);font-size:14px;margin:4px 0 10px}details.more summary{cursor:pointer;width:max-content}details.more summary:hover{color:var(--text)}details.more p{margin:6px 0}
+.under{display:flex;justify-content:space-between;align-items:start;gap:16px}.camera{display:flex;gap:5px;flex:none;margin:2px 0 6px}.camera i{width:8px}.camera button{padding:3px 10px;font-size:14px}
 .verdict{display:flex;gap:18px;align-items:center;border-radius:14px;padding:18px 22px;margin:4px 0 14px;background:var(--panel);border:2px solid var(--now)}.verdict .sign{font-size:34px;line-height:1;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--now);color:#101418;font-weight:800;flex:none}.verdict h2{font-size:26px;color:var(--now)}.verdict p{margin:2px 0 0;color:var(--text);font-size:16px}
 .tiles{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.tiles button{min-width:128px;text-align:left;padding:10px 14px;border-radius:12px;color:var(--soft)}.tiles b{display:block;font-size:26px;line-height:1.2}
 .open button{display:flex;gap:16px;width:100%;max-width:900px;text-align:left;padding:9px 14px;margin-bottom:6px}.open button span:first-child{flex:1}.open small{color:var(--soft);font-size:13px;display:block}
-#summary table{max-width:900px}#summary h3{font-size:16px;margin:20px 0 8px}#summary td,#summary th{padding:7px 12px 7px 0}#summary tr[data-t]{cursor:pointer}#summary tr[data-t]:hover td{background:var(--panel)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px}.bar i{display:block;height:100%}
+#summary table{max-width:900px}#summary h3{font-size:16px;margin:20px 0 8px}#summary td,#summary th{padding:7px 12px 7px 0}#summary tr[data-t]{cursor:pointer}#summary tr[data-t]:hover td{background:var(--panel)}#summary tr.next td{border-top:14px solid var(--ground);color:var(--soft)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px}.bar i{display:block;height:100%}
 </style>
 <aside><h1>The solver's physics, test by test</h1><div class="tabs" id="tabs"></div><p id="busy" hidden></p>
-<div class="order"><label title="2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>2.0<option>1.0</select></label><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
+<div class="order"><label title="2.1: as 2.0, with the next milestone apart. 2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>2.1<option>2.0<option>1.0</select></label><button id="fold"></button><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
 <main><div id="look" style="display:contents">
-<div class="head"><h2 id="title"></h2><div><button id="before" title="Arrow up">&uarr; Previous</button> <button id="next" title="Arrow down">&darr; Next</button></div></div><details class="more"><summary>What is asked</summary><p id="about"></p></details>
+<div class="head"><h2 id="title"></h2><div><button id="before" title="Arrow up">&uarr; Previous</button> <button id="next" title="Arrow down">&darr; Next</button></div></div><div class="under"><details class="more"><summary>What is asked</summary><p id="about"></p></details>
+<div class="camera" id="camera"><button data-frame="action" title="Closer, where it happens (F)">Action</button><button data-frame="whole" title="All of the set-up (A)">Whole</button><i></i><button data-from="front" title="1">Front</button><button data-from="side" title="2">Side</button><button data-from="top" title="3">Top</button></div></div>
 <div class="views" id="views"></div>
 <div class="time"><button id="play" title="Space. Time runs slower while the cloth moves fast.">Play</button><input type="range" id="slider" min="0" step="1" aria-label="Time"><span id="clock"></span><button id="speed" aria-pressed="false" title="Play as fast as it really happens">Real speed</button><svg id="marks"></svg><button id="worst">Most crossings</button></div>
 <p class="key"><i></i>where it should be<i class="x"></i>goes through other cloth</p>
@@ -50,6 +53,10 @@ const counted=c=>c.asked.filter(a=>!a.onTheWay);
 const ends=c=>Math.exp(mean(counted(c).map(a=>log(a.points))));
 const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
 const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
+// Set-ups for the next milestone: the test, and what its name has in it. They have a score of their own and are in no
+// other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
+const next=[["body"," that rises in "]];
+const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
 const about={
 fold:["A fold, at a seam and at a crease","Two strips are sewn edge to edge and the seam is told to fold, or one sheet has a crease across its middle. The lower half is held still.","The upper half should stand at the angle that was asked for, drawn dashed, and the same at a seam as at a crease."],
 layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, and a hand draws a sheet over itself.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast."],
@@ -57,7 +64,7 @@ slope:["Friction on a slope","A sheet lies on a slope, of a body or of cloth tha
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the loose sheet should fall as any sheet does."],
 stretch:["Stretch","A heavy strip hangs from its upper edge. Its fabric gives 25 or 100 % for a pull of 100 gf on each cm, along the threads it hangs by.","Its own weight should make it longer by as much as that says, drawn dashed, the same along warp and weft."],
 stiffness:["Stiffness","A strip is held flat up to an edge and sticks out over it.","It should droop as a beam does under its own weight, by what its stiffness says, along the dashed line."],
-body:["Cloth on a body","A sheet falls on a ball or on an arm. Then the arm may rise 15 cm, starting and stopping gently enough for the cloth to stay on it.","No particle should ever be under the skin, and the cloth should lie 3 mm off it, stay where it lay and come to rest. The program has no body that moves yet: the rising arm asks what a moving avatar will need."],
+body:["Cloth on a body","A sheet falls on a ball or on an arm. Then the arm may rise 15 cm, starting and stopping gently enough for the cloth to stay on it.","No particle should ever be under the skin, and the cloth should lie 3 mm off it, stay where it lay and come to rest."],
 several:["A piece with several seams","A square is sewn on four sides, three pieces hang in a row, four walls are sewn into a box, and a tube is sewn to itself and to a ring, as a sleeve is.","All seams should be shut together in the time one needs alone, and the cloth should lie in the dashed shape and rest."],
 meeting:["Where seams meet","Four pieces lie apart on the floor and are all drawn to one middle at once. Four pieces are sewn into one while the upper two hang, so that four corners meet in the middle. Or a band is sewn across two pieces that are sewn to each other, as a waistband across a seam. They hang from their upper edge. The seam under the band may fold, as a pleat does under a waistband.","No hole should stay where the corners meet and no cloth should go through cloth there, with particles of one size or two, with one fabric or two, flat or folded."],
 band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it presses on the post. Its friction is 0.35.","A tight band should hold on a straight post and on one that narrows by up to 19.3 degrees. It should slip on a steeper one, and a loose band should fall. The ring is drawn where it should be, or 10 cm down where it should slip."]};
@@ -67,7 +74,9 @@ const runs=[/*RUNS*/];
 // Score 1.0 is the worst answer alone. 2.0 is the geometric mean of all answers, and the time of a step is a fifth of it,
 // however few answers there are: each that gets better raises it, and a low one weighs more than a high one. Both are worked out here, so for old runs as for new.
 const inTime=1000/60,timeWeighs=.2,timePoints=c=>100/(1+c.ms/inTime);
-let scoring="2.0";
+let scoring="2.1";
+// 2.0 and 1.0 have no next milestone: they count every set-up, as they did.
+const apart=c=>scoring==="2.1"&&later(c);
 const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(log(ends(c))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
 const show=(v,u)=>(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
 for(const run of runs)for(const c of run.cases)for(const a of c.asked)if(!a.unit)a.unit="count";
@@ -76,7 +85,8 @@ for(const run of runs)for(const c of run.cases)for(const a of c.asked)if(!a.unit
 const filmed=c=>c.unfolded??=(async()=>{
  if(c.film){let there;while(!(there=$(c.film))){if(document.readyState!=="loading")throw Error("The page came without it. Load it again.");await new Promise(r=>setTimeout(r,100))}
   Object.assign(c,await new Response(new Blob([Uint8Array.from(atob(there.textContent),x=>x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json());there.remove()}
- c.times=c.times.map(t=>+t.toFixed(3));for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i]})();
+ c.times=c.times.map(t=>+t.toFixed(3));for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i];
+ const cm=a=>a.map(v=>v/(c.kept??20));c.frames=c.frames.map(cm);c.right=c.right.map(cm);c.body=cm(c.body);c.raised=cm(c.raised)})();
 const mine=runs[runs.length-1],was=runs.length>1?runs[0]:null,tests=Object.keys(about).filter(t=>mine.cases.some(c=>c.test===t));
 const of=(run,t)=>run.cases.filter(c=>c.test===t);
 
@@ -88,28 +98,30 @@ if(busy){$("busy").hidden=false;$("busy").textContent=!timed?"Several set-ups ra
 // The lists beside the view: what changed since the earlier run, set-up by set-up, and all of them.
 const lists={};
 if(was){
- const moved=mine.cases.map(c=>({c,all:(twin(was,c)?.asked??[]).map((a,q)=>({a,b:c.asked[q]})).filter(({a,b})=>b&&Math.abs(b.points-a.points)>=noticed)}));
+ const moved=mine.cases.filter(c=>!later(c)).map(c=>({c,all:(twin(was,c)?.asked??[]).map((a,q)=>({a,b:c.asked[q]})).filter(({a,b})=>b&&Math.abs(b.points-a.points)>=noticed)}));
  const pick=(way,onTheWay)=>moved.map(({c,all})=>({c,all:all.filter(({a,b})=>(b.points-a.points)*way>0)})).filter(m=>m.all.length&&m.all.every(({b})=>b.onTheWay)===onTheWay).sort((x,y)=>Math.max(...y.all.map(({a,b})=>Math.abs(b.points-a.points)))-Math.max(...x.all.map(({a,b})=>Math.abs(b.points-a.points))));
  const line=({c,all})=>({c,note:all.map(({a,b})=>`${a.what}: ${show(a.got,a.unit)} to <b class="${grade(b.points)}">${show(b.got,b.unit)}</b> (right: ${show(a.right,a.unit)})`).join("<br>")});
  const groups=way=>[["Ends worse",pick(way,false).map(line)],["Only on the way",pick(way,true).map(line)]];
  lists.Worse=groups(-1);lists.Better=groups(1);lists.Better[0][0]="Ends better";
- const usual=busy?longer:1;if(timed)lists.Slower=[["Steps a quarter longer"+(busy?" than the rest":""),mine.cases.map(c=>({c,before:twin(was,c)?.ms})).filter(m=>m.before&&m.c.ms>1.25*usual*m.before&&m.c.ms-usual*m.before>2).sort((x,y)=>y.c.ms/y.before-x.c.ms/x.before).map(({c,before})=>({c,note:`${before.toFixed(1)} ms to <b class="no">${c.ms.toFixed(1)} ms</b>`}))]]}
+ const usual=busy?longer:1;if(timed)lists.Slower=[["Steps a quarter longer"+(busy?" than the rest":""),mine.cases.filter(c=>!later(c)).map(c=>({c,before:twin(was,c)?.ms})).filter(m=>m.before&&m.c.ms>1.25*usual*m.before&&m.c.ms-usual*m.before>2).sort((x,y)=>y.c.ms/y.before-x.c.ms/x.before).map(({c,before})=>({c,note:`${before.toFixed(1)} ms to <b class="no">${c.ms.toFixed(1)} ms</b>`}))]]}
+const milestone="Next milestone, not in the score";
 const sorts={run:null,low:(x,y)=>points(x)-points(y),slow:(x,y)=>y.ms-x.ms,name:(x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true})||x.particles-y.particles,
  changed:(x,y)=>change(y)-change(x)},change=c=>{const o=was&&twin(was,c);return o?Math.abs(points(c)-points(o)):-1};
-function all(){const by=$("group").value,order=sorts[$("sort").value],cases=order?[...mine.cases].sort(order):mine.cases;
+function all(){const by=$("group").value,order=sorts[$("sort").value],sorted=order?[...mine.cases].sort(order):mine.cases,cases=sorted.filter(c=>!apart(c)),coming=sorted.filter(apart);
  const groups=by==="none"?[["All set-ups",()=>true]]:by==="particles"?[...new Set(mine.cases.map(c=>c.particles))].sort((x,y)=>x-y).map(d=>[d+" cm between particles",c=>c.particles===d]):tests.map(t=>[about[t][0],c=>c.test===t]);
- const slow=$("sort").value==="slow";return groups.map(([title,takes])=>[title,cases.filter(takes).map(c=>({c,note:slow?c.ms.toFixed(1)+" ms a step":""}))]).sort((x,y)=>order&&x[1].length&&y[1].length?order(x[1][0].c,y[1][0].c):0)}
+ const slow=$("sort").value==="slow",items=cs=>cs.map(c=>({c,note:slow?c.ms.toFixed(1)+" ms a step":""}));
+ return[...groups.map(([title,takes])=>[title,items(cases.filter(takes))]).sort((x,y)=>order&&x[1].length&&y[1].length?order(x[1][0].c,y[1][0].c):0),[milestone,items(coming)]]}
 lists.All=all();
 const count=name=>lists[name].reduce((n,[,items])=>n+items.length,0);
-let shown=[],at=0,open="";
+let shown=[],at=0,open="",folded=false;
 // A set-up that only one run has does not move the average of the two.
 const inAll=cases=>{const both=cases.filter(c=>runs.every(r=>twin(r,c)));return both.length?both:cases};
 const scoresOf=cases=>runs.map(r=>{const there=inAll(cases).map(c=>twin(r,c)).filter(Boolean).map(points);return there.length?`<b class="${grade(mean(there))}">${mean(there).toFixed(0)}</b>`:"-"}).join(" / ");
-function openList(name,keep,first){open=name;lists.All=all();$("allOnly").hidden=name!=="All";
+function openList(name,keep,first){open=name;lists.All=all();$("allOnly").hidden=name!=="All";$("fold").hidden=name==="Summary";
 $("tabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.name===name));
  $("summary").hidden=name!=="Summary";$("look").style.display=name==="Summary"?"none":"contents";stop();if(name==="Summary"){$("list").innerHTML="";shown=[];summary();return}
  const c=shown[at];
- shown=[];$("list").innerHTML=lists[name].filter(([,items])=>items.length).map(([title,items])=>`<details open><summary><span>${title}</span><i>${items.length}</i><span>${scoresOf(items.map(m=>m.c))}</span></summary>`+items.map(m=>`<button data-i="${shown.push(m.c)-1}"><span class="top"><span>${sized(m.c)}</span><span>${scoresOf([m.c])}</span></span>${m.note?`<small>${m.note}</small>`:""}</button>`).join("")+"</details>").join("");
+ shown=[];$("list").innerHTML=lists[name].filter(([,items])=>items.length).map(([title,items])=>`<details${folded?"":" open"}><summary><span>${title}</span><i>${items.length}</i><span>${scoresOf(items.map(m=>m.c))}</span></summary>`+items.map(m=>`<button data-i="${shown.push(m.c)-1}"><span class="top"><span>${sized(m.c)}</span><span>${scoresOf([m.c])}</span></span>${m.note?`<small>${m.note}</small>`:""}</button>`).join("")+"</details>").join("");
  $("list").querySelectorAll("button").forEach(b=>b.onclick=()=>pick(+b.dataset.i));$("list").scrollTop=0;if(shown.length)pick(Math.max(0,shown.indexOf(first??(keep?c:null))))}
 
 function chart(t){ // right against got, for the first question of each case
@@ -119,25 +131,25 @@ function chart(t){ // right against got, for the first question of each case
   return`<svg viewBox="0 0 ${left+w+80} ${list.length*h+34}" width="100%" style="max-width:960px;display:block;margin-top:14px" role="img"><text x="0" y="14" style="fill:var(--text)">${list[0].a.what}, ${list[0].c.particles} cm between particles</text>`+list.map(({c,a},i)=>{const y=28+i*h,x=v=>left+Math.max(0,v)/top*w;return`<text x="0" y="${y+13}">${c.name}</text><rect x="${left}" y="${y+2}" width="${Math.max(2,x(a.got)-left)}" height="14" rx="3" fill="var(--${grade(a.points)})"/><line x1="${x(a.right)}" x2="${x(a.right)}" y1="${y-2}" y2="${y+20}" stroke="#fff" stroke-width="3"/><text x="${Math.max(x(a.got),x(a.right))+8}" y="${y+14}">${show(a.got,a.unit)}</text>`}).join("")+"</svg>"}).join("")}
 // Made of how the set-ups end, whichever score is shown.
 function verdict(){
- if(!was)return{now:"half",sign:"?",say:"Nothing to compare with",more:"Run it with --beside and the folder of an earlier run.",look:[...mine.cases].sort((x,y)=>points(x)-points(y)).slice(0,5),title:"Lowest scores",list:"All"};
+ if(!was)return{now:"half",sign:"?",say:"Nothing to compare with",more:"Run it with --beside and the folder of an earlier run.",look:mine.cases.filter(c=>!later(c)).sort((x,y)=>points(x)-points(y)).slice(0,5),title:"Lowest scores",list:"All"};
  const worse=lists.Worse[0][1].map(m=>m.c),bad=worse.filter(c=>ends(twin(was,c))-ends(c)>=investigated),slow=busy?[]:lists.Slower[0][1].map(m=>m.c),sheets=n=>n===1?"1 set-up":n+" set-ups";
  if(bad.length)return{now:"no",sign:"!",say:"Investigate "+sheets(bad.length),more:"The score of how it ends fell by 10 points or more.",look:[...bad,...worse.filter(c=>!bad.includes(c))],title:"Open these first",list:"Worse"};
  if(worse.length)return{now:"half",sign:"~",say:"Have a look at "+sheets(worse.length),more:"Slightly worse, none by 10 points or more.",look:worse,title:"Open these",list:"Worse"};
  if(slow.length>mine.cases.length/20||!busy&&longer>1.15)return{now:"half",sign:"~",say:"Right, but slower",more:`${sheets(slow.length)} take a quarter longer or more.`,look:slow.slice(0,5),title:"Open these",list:"Slower"};
  return{now:"yes",sign:"✓",say:"Safe",more:"No set-up ends worse than before."+(slow.length?` ${sheets(slow.length)} slower.`:""),look:[],title:"",list:""}}
-function summary(){const v=verdict(),average=(r,t)=>{const cs=of(r,t);return cs.length?mean(inAll(cs).map(points)):null};
- const weak=mine.cases.filter(c=>points(c)<45&&(!was||twin(was,c)&&points(twin(was,c))<45)).length;
+function summary(){const v=verdict(),average=(r,takes)=>{const cs=r.cases.filter(takes);return cs.length?mean(inAll(cs).map(points)):null};
+ const weak=mine.cases.filter(c=>!apart(c)&&points(c)<45&&(!was||twin(was,c)&&points(twin(was,c))<45)).length;
  const tile=(list,colour,text,n=count(list))=>`<button data-list="${list}"><b class="${n?colour:"soft"}">${n}</b>${text}</button>`;
  $("summary").innerHTML=`<div class="verdict" style="--now:var(--${v.now})"><div class="sign">${v.sign}</div><div><h2>${v.say}</h2><p>${v.more}</p></div></div>`+
  `<div class="tiles">${was?tile("Worse","no","worse")+tile("Better","yes","better")+(timed?tile("Slower","half","slower"):""):""}${tile("All","half",was?"weak before and after":"weak",weak)}</div>`+
  (v.look.length?`<h3>${v.title}</h3><div class="open">`+v.look.slice(0,6).map((c,i)=>`<button data-i="${i}"><span>${about[c.test][0]}: ${sized(c)}<small>${lists[v.list].flatMap(([,items])=>items).find(m=>m.c===c)?.note??""}</small></span><span>${scoresOf([c])}</span></button>`).join("")+"</div>":"")+
- `<h3>Score of each test</h3><table><tr><th>Test${runs.map(r=>`<th>${r.name}`).join("")}${was?"<th>Change":""}<th></tr>`+tests.map(t=>{const all=runs.map(r=>average(r,t)),now=all[all.length-1],by=was&&all[0]!==null?Math.round(now)-Math.round(all[0]):0;
-  return`<tr data-t="${t}"><td>${about[t][0]}`+all.map(m=>m===null?"<td>":`<td class="${grade(m)}"><b>${m.toFixed(0)}</b>`).join("")+(was?`<td class="${by>0?"yes":by<0?"no":"soft"}">${by>0?"▲ "+by:by<0?"▼ "+-by:"="}`:"")+`<td><div class="bar"><i style="width:${now}%;background:var(--${grade(now)})"></i></div>`}).join("")+"</table>"+
+ `<h3>Score of each test</h3><table><tr><th>Test${runs.map(r=>`<th>${r.name}`).join("")}${was?"<th>Change":""}<th></tr>`+[...tests.map(t=>[t,about[t][0],c=>c.test===t&&!apart(c)]),["next",milestone,apart]].filter(([,,takes])=>mine.cases.some(takes)).map(([t,title,takes])=>{const all=runs.map(r=>average(r,takes)),now=all[all.length-1],by=was&&all[0]!==null?Math.round(now)-Math.round(all[0]):0;
+  return`<tr data-t="${t}"${t==="next"?' class="next"':""}><td>${title}`+all.map(m=>m===null?"<td>":`<td class="${grade(m)}"><b>${m.toFixed(0)}</b>`).join("")+(was?`<td class="${by>0?"yes":by<0?"no":"soft"}">${by>0?"▲ "+by:by<0?"▼ "+-by:"="}`:"")+`<td><div class="bar"><i style="width:${now}%;background:var(--${grade(now)})"></i></div>`}).join("")+"</table>"+
  `<details class="more"><summary>How the score is made</summary><p>100 is right, 50 is as far off as is hard to accept. ${rule()} What happens on the way to rest does not count.</p></details>`+
  `<details class="more"><summary>Right answers and ours, drawn</summary>${tests.map(t=>`<h3>${about[t][0]}</h3><p>${about[t][1]} ${about[t][2]}</p>${chart(t)}`).join("")}<p>Bar: ${mine.name}. White line: the right answer.</p></details>`;
  $("summary").querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{if(b.dataset.list==="All")$("sort").value="low";openList(b.dataset.list)});
  $("summary").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>openList(v.list,false,v.look[+b.dataset.i]));
- $("summary").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{$("group").value="test";$("sort").value="low";openList("All",false,all().find(([title])=>title===about[b.dataset.t][0])[1][0].c)})}
+ $("summary").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{$("group").value="test";$("sort").value="low";openList("All",false,all().find(([title])=>title===(about[b.dataset.t]?.[0]??milestone))[1][0].c)})}
 const rule=()=>scoring==="1.0"?"A set-up has the points of its worst answer.":"A set-up has an average of all its answers in which a low one weighs more."+(busy?"":" The time of a step is a fifth of it, and earns half at 1/60 s.");
 
 // Where two triangles go through each other: the points at which a side of one passes through the other, two of them
@@ -146,14 +158,45 @@ function cut(f,one,other){const of=t=>t.map(v=>[f[3*v],f[3*v+1],f[3*v+2]]),sub=(
  const through=(s,t)=>{const u=sub(t[1],t[0]),v=sub(t[2],t[0]),n=cross(u,v),uu=dot(u,u),uv=dot(u,v),vv=dot(v,v),whole=uu*vv-uv*uv;if(whole<1e-9)return;
   for(let k=0;k<3;k++){const p=s[k],q=s[(k+1)%3],dp=dot(sub(p,t[0]),n),dq=dot(sub(q,t[0]),n);if(dp*dq>=0)continue;const m=dp/(dp-dq),x=p.map((a,d)=>a+(q[d]-a)*m),y=sub(x,t[0]),a=(vv*dot(u,y)-uv*dot(v,y))/whole,b=(uu*dot(v,y)-uv*dot(u,y))/whole;if(a>0&&b>0&&a+b<1)found.push(x)}};
  const s=of(one),t=of(other);through(s,t);through(t,s);return found}
-const scene={yaw:.5,pitch:.35,zoom:1,pos:0,times:[0],middle:[0,0,0],size:1,playing:0,c:null};
+const scene={yaw:.5,pitch:.35,zoom:1,pos:0,times:[0],middle:[0,0,0],size:1,playing:0,c:null,frame:"whole",from:null};
+const sides={front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2]};
+// The picture's right, up and towards the eye, in space.
+const axes=(yaw,pitch)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);return[[cy,0,-sy],[-sy*sp,cp,-cy*sp],[sy*cp,sp,cy*cp]]};
+const pixels=(canvas,zoom=scene.zoom)=>Math.min(canvas.clientWidth*.85,canvas.clientHeight)/scene.size*zoom; // a cm
+const move=(right,up)=>{const [x,y]=axes(scene.yaw,scene.pitch);scene.middle=scene.middle.map((m,d)=>m+x[d]*right+y[d]*up)};
+const pointsOf=(f,takes=()=>true)=>{const all=[];for(let i=0;i<f.length;i+=3){const p=[f[i],f[i+1],f[i+2]];if(takes(p,i/3))all.push(p)}return all};
+const boxOf=points=>points.reduce(([low,high],p)=>[low.map((l,d)=>Math.min(l,p[d])),high.map((h,d)=>Math.max(h,p[d]))],[[1e9,1e9,1e9],[-1e9,-1e9,-1e9]]);
+// Where to look at each test, and from where: a yaw and a pitch, and the points that the picture is to hold.
+const action={
+fold:(c,end)=>c.name.includes("pleats")?[...sides.top,pointsOf(end)]:[...sides.side,pointsOf(end)],
+layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
+ if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map(v=>v+by)))];
+ const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
+slope:(c,end)=>[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels.at(-1)),...pointsOf(end,(p,i)=>i>=c.panels.at(-1))]],
+seam:(c,end)=>[...(c.name.includes("fold")?sides.side:sides.front),pointsOf(end)],
+stretch:(c,end)=>{const all=[...pointsOf(end),...pointsOf(c.right.flat())],low=boxOf(all)[0][1];return[...sides.front,all.filter(p=>p[1]<low+4)]},
+stiffness:(c,end)=>[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
+body:(c,end)=>c.name.includes("tip")?[...sides.front,pointsOf(end,p=>p[1]>95)]:[...sides.side,[...pointsOf(c.frames[0]),...pointsOf(c.body),...pointsOf(c.body).map(([x,y,z])=>[x,y+Math.max(...c.raised),z])]],
+several:(c,end)=>[.5,.35,pointsOf(end)],
+meeting:(c,end)=>c.name.includes("floor")?[...sides.top,pointsOf(end)]:[...sides.front,pointsOf(end,p=>Math.abs(p[0])<5&&Math.abs(p[1]-100)<5)],
+band:(c,end)=>[0,.2,pointsOf(end)]};
+function frame(how){const c=scene.c;if(!c)return;scene.frame=how;
+ if(how==="whole"){const [low,high]=boxOf(pointsOf([...c.frames[0],...(c.right.length?c.right.flat():c.frames.at(-1))]));
+  scene.middle=low.map((l,d)=>(l+high[d])/2);scene.zoom=c.test==="fold"?1.15:1;scene.pitch=.35;scene.yaw=c.test==="fold"||c.name.includes("curtain")?1.1:c.test==="slope"?.25:.5}
+ else{const [yaw,pitch,points]=action[c.test](c,c.frames.at(-1));scene.yaw=yaw;scene.pitch=pitch;
+  const to=axes(yaw,pitch),[low,high]=boxOf(points.map(p=>to.map(a=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2]))),at=low.map((l,k)=>(l+high[k])/2),{canvas}=views[0];
+  scene.middle=[0,1,2].map(d=>to.reduce((sum,a,k)=>sum+a[d]*at[k],0));
+  scene.zoom=Math.min(...[canvas.clientWidth,canvas.clientHeight].map((there,k)=>there/(1.25*Math.max(1.2,high[k]-low[k]))))/pixels(canvas,1)}}
+function look(from){scene.from=from;if(from)[scene.yaw,scene.pitch]=sides[from];else if(scene.c)frame(scene.frame);draw()}
 // Where a run's own frames are at a time: the frame before it, and how far on to the next.
 function place(c,time){const ts=c.times;let i=ts.findIndex(t=>t>time+1e-6);if(i<0)return[ts.length-1,0];if(i===0)return[0,0];return[i-1,(time-ts[i-1])/(ts[i]-ts[i-1])]}
 const timeAt=pos=>{const i=Math.min(scene.times.length-1,Math.floor(pos)),n=Math.min(scene.times.length-1,i+1);return scene.times[i]+(scene.times[n]-scene.times[i])*(pos-i)};
 class View{constructor(canvas,label){this.canvas=canvas;this.label=label;this.g=canvas.getContext("2d");let last=null;
- canvas.onpointerdown=e=>{last=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=()=>last=null;
- canvas.onpointermove=e=>{if(!last)return;scene.yaw+=(e.clientX-last[0])*.008;scene.pitch=Math.max(-1.5,Math.min(1.5,scene.pitch+(e.clientY-last[1])*.008));last=[e.clientX,e.clientY];draw()};
- canvas.addEventListener("wheel",e=>{e.preventDefault();scene.zoom*=Math.exp(-e.deltaY*.001);draw()},{passive:false})}
+ canvas.title="Drag: turn. Right, middle or Shift and drag: move. Wheel: zoom.";canvas.oncontextmenu=e=>e.preventDefault();
+ canvas.onpointerdown=e=>{e.preventDefault();last=[e.clientX,e.clientY,e.button>0||e.shiftKey];canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=canvas.onpointercancel=()=>last=null;
+ canvas.onpointermove=e=>{if(!last)return;const x=e.clientX-last[0],y=e.clientY-last[1],k=pixels(canvas);if(last[2])move(-x/k,y/k);else{scene.yaw+=x*.008;scene.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,scene.pitch+y*.008));scene.from=null}last=[e.clientX,e.clientY,last[2]];draw()};
+ // What is under the pointer stays there.
+ canvas.addEventListener("wheel",e=>{e.preventDefault();const before=1/pixels(canvas);scene.zoom=Math.max(.1,Math.min(200,scene.zoom*Math.exp(-e.deltaY*.001)));const by=before-1/pixels(canvas);move((e.offsetX-canvas.clientWidth/2)*by,(canvas.clientHeight/2-e.offsetY)*by);draw()},{passive:false})}
  draw(){const {canvas,g,c}=this;if(!c)return;const r=devicePixelRatio||1,w=canvas.width=canvas.clientWidth*r|0,h=canvas.height=canvas.clientHeight*r|0;if(!w||!h)return;
   const {yaw,pitch,zoom,middle,size}=scene,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),k=Math.min(w*.85,h)/size*zoom;
   const turn=(x,y,z)=>{x-=middle[0];y-=middle[1];z-=middle[2];const d=x*sy+z*cy;return[(x*cy-z*sy)*k,(y*cp-d*sp)*k,(d*cp+y*sp)*k]};
@@ -164,6 +207,9 @@ class View{constructor(canvas,label){this.canvas=canvas;this.label=label;this.g=
   const colours=[[244,190,79],[108,170,240],[198,140,230]],data=[];
   this.label.textContent=count?count+(count===1?" crossing":" crossings"):"";
   const add=(pts,tris,colour,edge)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
+    if(edge){const [s,t]=[[a,b],[b,q],[q,a]].reduce((x,y)=>Math.hypot(y[1][0]-y[0][0],y[1][1]-y[0][1])>Math.hypot(x[1][0]-x[0][0],x[1][1]-x[0][1])?y:x),wide=Math.hypot(t[0]-s[0],t[1]-s[1]);
+     // Cloth seen edge on has no width, so it is drawn as a line.
+     if(wide&&Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/wide<2*r){const m=colour(tris[i],i/3).map(x=>x*.85/255),x=(s[1]-t[1])/wide*r,y=(t[0]-s[0])/wide*r;for(const [p,by] of [[s,1],[t,1],[t,-1],[s,1],[t,-1],[s,-1]])data.push(p[0]+x*by,p[1]+y*by,p[2],...m,0,0,0)}}
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
     const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
@@ -189,7 +235,7 @@ function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.
 
 $("views").innerHTML=runs.map(r=>`<div class="view"><h3>${r.name}<span></span></h3><canvas></canvas></div>`).join("");
 const views=[...$("views").querySelectorAll(".view")].map(v=>new View(v.querySelector("canvas"),v.querySelector("span"))),slider=$("slider");
-function draw(){if(!scene.c)return;views.forEach(v=>v.draw());slider.value=scene.pos;const c=scene.c,near=place(c,timeAt(scene.pos))[0];$("clock").textContent=timeAt(scene.pos).toFixed(2)+" s"+(c.hand[near]>=0?", held by the hand":c.hand.some(p=>p>=0)&&near?", let go":"")}
+function draw(){if(!scene.c)return;views.forEach(v=>v.draw());$("camera").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.from?b.dataset.from===scene.from:b.dataset.frame===scene.frame));slider.value=scene.pos;const c=scene.c,near=place(c,timeAt(scene.pos))[0];$("clock").textContent=timeAt(scene.pos).toFixed(2)+" s"+(c.hand[near]>=0?", held by the hand":c.hand.some(p=>p>=0)&&near?", let go":"")}
 function stop(){cancelAnimationFrame(scene.playing);scene.playing=0;$("play").textContent="Play"}
 // From the beginning, each kept frame for as long as any other: a little of cloth that moves fast fills most of it.
 function start(){stop();if(!scene.c)return;$("play").textContent="Stop";const end=scene.times.length-1,takes=Math.min(9000,Math.max(3000,end*70));if(scene.pos>=end)scene.pos=0;let last=performance.now();
@@ -203,22 +249,25 @@ function marks(){const n=scene.times.length-1||1,w=1000,high=18,{most}=worst();$
  $("marks").innerHTML=of.map(({r,c,k})=>{const base=(k+1)*(high+3)-2;return`<g><title>${r.name}: triangles that go through others</title><line x1="0" x2="${w}" y1="${base}" y2="${base}" stroke="#323a45"/>`+(c?scene.times.map((t,i)=>{const x=c.crossing[place(c,t)[0]].length/2;if(!x)return"";const tall=Math.max(3,Math.sqrt(x/most)*high),wide=Math.max(3,w/n*.7);return`<rect x="${i/n*(w-14)+7-wide/2}" y="${base-tall}" width="${wide}" height="${tall}" fill="#ff4d4d"/>`}).join(""):"")+"</g>"}).join("")}
 async function pick(i){stop();at=i;const c=shown[i],t=c.test,both=runs.map(r=>twin(r,c));
  $("list").querySelectorAll("button").forEach(b=>{const on=+b.dataset.i===i;b.setAttribute("aria-pressed",on);if(on){b.closest("details").open=true;b.scrollIntoView({block:"nearest"})}});
- $("title").textContent=about[t][0]+": "+sized(c);$("about").textContent=about[t][1]+" "+about[t][2];answers(c);
+ $("title").textContent=(apart(c)?"Next milestone: ":about[t][0]+": ")+sized(c);$("about").textContent=about[t][1]+" "+about[t][2];answers(c);
  scene.c=null;views.forEach(v=>{v.c=null;v.canvas.width=v.canvas.width;v.label.textContent="Loading"});$("marks").innerHTML="";
  try{await Promise.all(both.filter(Boolean).map(filmed))}catch(e){if(shown[at]===c)views.forEach(v=>v.label.textContent=e.message);return}
  if(shown[at]!==c)return; // another was opened meanwhile
  scene.c=c;views.forEach((v,n)=>{v.c=both[n];v.label.textContent=""});
  scene.times=[...new Set(views.flatMap(v=>v.c?v.c.times:[]))].sort((a,b)=>a-b);
- const low=[1e9,1e9,1e9],high=[-1e9,-1e9,-1e9];for(const pts of [c.frames[0],c.right.length?c.right.flat():c.frames[c.frames.length-1]])for(let k=0;k<pts.length;k++){low[k%3]=Math.min(low[k%3],pts[k]);high[k%3]=Math.max(high[k%3],pts[k])}
- scene.middle=low.map((l,k)=>(l+high[k])/2);scene.size=Math.max(...low.map((l,k)=>high[k]-l))*1.15;scene.yaw=t==="fold"?1.1:t==="slope"?.25:t==="layers"&&c.name.includes("curtain")?1.1:.5;scene.zoom=t==="fold"?1.15:1;
+ {const [low,high]=boxOf(pointsOf([...c.frames[0],...(c.right.length?c.right.flat():c.frames.at(-1))]));scene.size=Math.max(...low.map((l,d)=>high[d]-l))*1.15}
+ frame(scene.frame);if(scene.from)[scene.yaw,scene.pitch]=sides[scene.from];
  slider.max=scene.times.length-1;scene.pos=0;marks();draw();start()}
 function answers(c){$("data").innerHTML="<table><tr><th>Question<th>Right answer"+runs.map(r=>`<th>${r.name}<th>Points`).join("")+"</tr>"+c.asked.map((a,q)=>`<tr${a.onTheWay?' class="soft"':""}><td>${a.what}${a.onTheWay?" (does not count)":""}<td>${show(a.right,a.unit)}`+runs.map(r=>{const o=twin(r,c)?.asked[q];return o?`<td>${show(o.got,o.unit)}<td class="${grade(o.points)}"><b>${o.points.toFixed(0)}</b>`:"<td><td>"}).join("")).join("")+(!timed?"":`<tr${scoring==="1.0"||busy?' class="soft"':""}><td>Time of a step${scoring==="1.0"||busy?" (does not count)":""}<td>`+runs.map(r=>{const o=twin(r,c);return o?`<td>${o.ms.toFixed(1)} ms<td class="${grade(timePoints(o))}"><b>${timePoints(o).toFixed(0)}</b>`:"<td><td>"}).join(""))+`<tr title="${rule()}"><td><b>Score ${scoring}</b><td>`+runs.map(r=>{const o=twin(r,c);return o?`<td><td class="${grade(points(o))}"><b>${points(o).toFixed(0)}</b>`:"<td><td>"}).join("")+`</table>`}
 const go=by=>{if(shown.length)pick((at+by+shown.length)%shown.length)};
 $("before").onclick=()=>go(-1);$("next").onclick=()=>go(1);
-addEventListener("keydown",e=>{if($("look").style.display==="none")return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();go(e.key==="ArrowDown"?1:-1)}else if(e.key===" "){e.preventDefault();document.activeElement?.blur();$("play").click()}});
+$("camera").querySelectorAll("button").forEach(b=>b.onclick=()=>b.dataset.from?look(scene.from===b.dataset.from?null:b.dataset.from):(scene.frame=b.dataset.frame,look(null)));
+addEventListener("keydown",e=>{if($("look").style.display==="none"||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==="SELECT")return;const camera={f:"[data-frame=action]",a:"[data-frame=whole]",1:"[data-from=front]",2:"[data-from=side]",3:"[data-from=top]"}[e.key.toLowerCase()];if(camera)return $("camera").querySelector(camera).click();if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();go(e.key==="ArrowDown"?1:-1)}else if(e.key===" "){e.preventDefault();document.activeElement?.blur();$("play").click()}});
 $("tabs").innerHTML='<button data-name="Summary">Summary</button>'+Object.keys(lists).map(n=>`<button data-name="${n}">${n} ${count(n)}</button>`).join("");
 $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>openList(b.dataset.name));
 if(!was)$("sort").querySelector("[value=changed]").remove();if(!timed)$("sort").querySelector("[value=slow]").remove();
+const groups=()=>[...$("list").querySelectorAll("details")],foldSays=()=>$("fold").textContent=groups().some(d=>d.open)?"Collapse all":"Expand all";
+$("fold").onclick=()=>{folded=groups().some(d=>d.open);groups().forEach(d=>d.open=!folded);foldSays()};$("list").addEventListener("toggle",foldSays,true);
 $("scoring").onchange=()=>{scoring=$("scoring").value;openList(open,true)};$("group").onchange=$("sort").onchange=()=>openList("All");
 openList("Summary");addEventListener("resize",draw);
 </script></html>

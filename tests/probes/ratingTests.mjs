@@ -30,6 +30,19 @@ test("what happens on the way does not count", () => {
 test("a set-up that main does not have moves no average", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)], [answer(10)])), /Safe[\s\S]*\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
 });
+test("a set-up for the next milestone has a score of its own, and moves neither the verdict nor another score", () => {
+    const withArm = (name, points) => {
+        const made = run(name, [answer(80)], [answer(points)]);
+        made.cases.forEach(c => c.test = "body");
+        made.cases[1].name = "a sheet on an arm that rises in 1.5 s";
+        return made;
+    };
+    const said = compare(withArm("main", 60), withArm("mine", 10));
+    assert.match(said, /Safe/);
+    assert.match(said, /\| Cloth on a body \| 80 \| 80 \| = \|/);
+    assert.match(said, /\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
+    assert.match(said, /\| Next milestone, not in All \| 60 \| 10 \| ▼ 50 \|/);
+});
 test("the page has the answers before the films, and first the films of what became worse", () => {
     const made = pageOf([run("main", [answer(80)], [answer(90)]), run("mine", [answer(80)], [answer(20)])]);
     const films = [...made.matchAll(/<script type="text\/plain" id="([^"]*)">([^<]*)</g)];
