@@ -1558,6 +1558,9 @@ void Solver::findCaught() {
             if (std::max({length(b - a), length(c - b), length(a - c)}) < pulledLong * one.longest) continue;
             for (const uint32_t i : one.who) caught_[i] = 1;
         }
+    // And a stitch whose sides have not met: held off the skin, they never would.
+    for (const Thread& thread : threads_)
+        if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
 }
 
 void Solver::keepOffSkin(std::size_t piece) {
@@ -1581,8 +1584,8 @@ void Solver::keepOffSkin(std::size_t piece) {
 }
 
 // Not while the pieces are still on their way to each other: held off the skin between its particles then, a seam ends
-// caught in an armpit. Once every thread is drawn in, even if a seam stays a little open.
-bool Solver::keepsOffSkin(const Now& now) const { return now.field && (!sewing() || drawnInAt_ >= 0.0); }
+// caught in an armpit.
+bool Solver::keepsOffSkin(const Now& now) const { return now.field && isDrawnIn(); }
 
 void Solver::findPlanes(const Now& now) {
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
@@ -1901,13 +1904,13 @@ void Solver::keepFoldsOfSeams() {
     solve(std::span<const Hinge>(hinges_).subspan(seamFolds_.empty() ? panelHinges : 0));
 }
 
-void Solver::pullStitches(bool drawIn, const Now& now) {
+void Solver::pullStitches(bool drawIn, const Now& now, bool onlyMet) {
     // The seams are drawn in as by a steady pull: from rest, faster and faster, all those of a garment shut at the same moment.
     drawIn = drawIn && sewing();
     const double before = pulledFor_;
     if (drawIn) pulledFor_ += now.h;
     for (Thread& thread : threads_) {
-        if (!thread.holds) continue;
+        if (!thread.holds || (onlyMet && gapOf(thread) > joinedWithin)) continue;
         // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers
         // between, and it carries weight like any thread.
         if (drawIn) {
@@ -2005,8 +2008,7 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
-    const bool drawnIn = !sewing() || drawnInAt_ >= 0.0;
-    const bool looksForSkin = keepsOffSkin(now);
+    const bool drawnIn = isDrawnIn(), looksForSkin = keepsOffSkin(now);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             const bool old = contact_.isOld(cloth_, now.touching);
@@ -2060,9 +2062,10 @@ void Solver::step(const Body& body) {
             if (looksForSkin) keepToPlanes();
             lap(StepPart::Body);
             if (behaviour_.collidesWithItself) {
-                // That opens a seam pulled hard over other cloth or over the body. Not while seams are drawn shut: cloth
-                // is then still on its way round other cloth.
-                if (drawnIn) pullStitches(false, now);
+                // That opens a seam pulled hard over other cloth, and one where several layers meet, as at a collar.
+                // While a garment is sewn only stitches whose sides have met: one still open would pull cloth through
+                // the cloth it is on its way round.
+                if (drawnIn) pullStitches(false, now, sewing());
                 lap(StepPart::Stitches);
             }
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step

@@ -326,7 +326,7 @@ private:
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
-    void pullStitches(bool drawIn, const Now& now);  // `drawIn`: each thread gets shorter first
+    void pullStitches(bool drawIn, const Now& now, bool onlyMet = false);  // `drawIn`: each thread gets shorter first
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
 
@@ -351,6 +351,7 @@ private:
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing);
 
+    bool isDrawnIn() const { return !sewing() || drawnInAt_ >= 0.0; }  // every thread is, if a seam may still stand a little open
     bool keepsOffSkin(const Now& now) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
     void findSkin(std::size_t piece, const DistanceField& field);

@@ -1058,30 +1058,48 @@ TEST_CASE("cloth does not pass through cloth")
     EXPECT((meanHeight(with, 1) - meanHeight(with, 0) > Fabric{}.thickness), "the upper sheet lies on the lower one");
     EXPECT((closest(without) < 0.5), "switched off, the sheets end up in the same place");
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
+}
 
-    // A sheet folded back on itself by a seam does not collapse into itself.
-    Document fold;
-    PanelId sheet = fold.add(Panel{.name = "sheet"});
-    OpRef<Rect> rect = fold.add(sheet, Rect{.width = 40_cm, .height = 20_cm});
-    fold.add(Seam{.a = {SeamStretch::whole({sheet, rect.left()})}, .b = {SeamStretch::whole({sheet, rect.right()})}});  // left edge onto right edge, same way up: a flat loop
-    fold.arrange(sheet, Arrangement{.placed = true, .at = {0, 15, 0}, .tilt = 90});
-    const ClothMesh loop = meshOf(fold, evaluate(fold), {.particleDistance = 2_cm});
-    Cloth folded(loop, arranged(fold, loop));
-    run(folded, Body{}, 4.0);
-    double tooClose = 0;
-    const auto& now = folded.positions()[0];
-    const auto& pattern = loop.panels[0].points;
-    std::vector<char> sewn(now.size(), 0);
-    for (const Stitch& stitch : loop.stitches) sewn[stitch.pointA] = sewn[stitch.pointB] = 1;
-    for (std::size_t i = 0; i < now.size(); ++i)
-        for (std::size_t j = i + 1; j < now.size(); ++j)
-            if (!sewn[i] && !sewn[j] && std::hypot(pattern[i].x - pattern[j].x, pattern[i].y - pattern[j].y) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) ++tooClose;
-    double widest = 0.0;
-    for (const Stitch& stitch : loop.stitches) widest = std::max(widest, length(now[stitch.pointA] - now[stitch.pointB]));
-    std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than the cloth is thick, %zu crossings\n", widest, tooClose,
-                crossings(loop, folded.positions()));
-    EXPECT((folded.sound() && widest < 0.1), "its seam closes");
-    EXPECT((tooClose == 0), "and its two layers stay apart");
+TEST_CASE("a sheet rolled into a loop is sewn as soon as its two edges meet, and its layers stay apart where it falls flat")
+{
+    // At 2.4 cm the cloth beside the seam holds it 2 mm open, which kept the garment being sewn for 3 seconds more.
+    for (const double distance : {2.0, 2.4}) {
+        Document doc;
+        const PanelId sheet = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(sheet, Rect{.width = 40_cm, .height = 20_cm});
+        doc.add(Seam{.a = {SeamStretch::whole({sheet, rect.left()})}, .b = {SeamStretch::whole({sheet, rect.right()})}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const std::vector<Vec2>& pattern = mesh.panels[0].points;
+        // Lying on its side on the floor, its edges 3 cm apart at the top.
+        constexpr double radius = 6.4, turned = 5.8;
+        std::vector<std::vector<Vec3>> start = arranged(doc, mesh);
+        for (std::size_t i = 0; i < pattern.size(); ++i) {
+            const double turn = pattern[i].x / 40.0 * turned;
+            start[0][i] = {radius * std::sin(turn), 15.0 - radius * std::cos(turn), pattern[i].y};
+        }
+        Cloth loop(mesh, start);
+        int sewnAfter = 0;
+        for (int step = 1; step <= 240; ++step) {
+            loop.step(Body{});
+            if (sewnAfter == 0 && !loop.sewing()) sewnAfter = step;
+        }
+        const std::vector<Vec3>& now = loop.positions()[0];
+        std::vector<char> sewn(now.size(), 0);
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches) {
+            sewn[stitch.pointA] = sewn[stitch.pointB] = 1;
+            widest = std::max(widest, length(now[stitch.pointA] - now[stitch.pointB]));
+        }
+        int tooClose = 0;
+        for (std::size_t i = 0; i < now.size(); ++i)
+            for (std::size_t j = i + 1; j < now.size(); ++j)
+                if (!sewn[i] && !sewn[j] && length(pattern[i] - pattern[j]) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) ++tooClose;
+        std::printf("      rolled loop at %.1f cm: sewn after %d steps, widest stitch %.2f cm, %d pairs of particles too close, %zu crossings\n", distance, sewnAfter, widest, tooClose,
+                    crossings(mesh, loop.positions()));
+        EXPECT((sewnAfter > 0 && sewnAfter < 60), "it is sewn within a second");
+        EXPECT((loop.sound() && widest < 0.1), "its seam closes");
+        EXPECT((tooClose == 0), "and its two layers stay apart");
+    }
 }
 
 // #307

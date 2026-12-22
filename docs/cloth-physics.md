@@ -117,6 +117,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every seam is drawn in, about 0.3 s | [known limits](known-limits.md) |
 | Cloth at rest on a body, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
+| A strip sewn to an edge half its length, as a ruffle is, and to one a third of it | the seam shuts, and the long side stands in waves that do not go through each other | the owner, 22 December 2026 |
+| A flat sheet in the air, two opposite edges sewn to each other in its own plane | it bends out of the plane before it goes through itself; today a sheet of 40 by 20 cm ends with about 200 crossings | a unit test that passed by luck, 22 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 
 ## What it does not say
