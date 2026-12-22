@@ -1075,6 +1075,11 @@ void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
     if (lists.size() < stretchesOf(count)) lists.resize(stretchesOf(count));
 }
 
+// From the second of a pair to the first, each at its place.
+Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, const std::array<double, 4>& share) {
+    return at[who[0]] * share[0] + at[who[1]] * share[1] + at[who[2]] * share[2] + at[who[3]] * share[3];
+}
+
 } // namespace
 
 // Pushes apart the pairs that are nearer than they may come, the lighter particles further, each by its share
@@ -1306,11 +1311,6 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
         cloth.at[i] = cloth.at[i] + wayOut_[i] * (most / std::max(asked, 1.0));
         moved_[i] += most;
     }
-}
-
-// From the second of a pair to the first, each at its place.
-static Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, const std::array<double, 4>& share) {
-    return at[who[0]] * share[0] + at[who[1]] * share[1] + at[who[2]] * share[2] + at[who[3]] * share[3];
 }
 
 void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewing) {
