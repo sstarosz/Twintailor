@@ -2066,7 +2066,8 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
                 pressed.open[0], pressed.open[1], pressed.open[2], pressed.open[3], opening.hem, opening.open[0], opening.open[1], opening.open[2], opening.open[3], one.hem, one.open[0], one.open[1],
                 one.open[2], one.open[3]);
     EXPECT((pressed.hem < 28.0), "pressed pleats hang about as wide at the hem as at the band, 24 cm");
-    EXPECT((opening.hem > pressed.hem + 3.0), "pleats that open by 120 degrees hang wider at the hem");
+    for (std::size_t k = 0; k < 4; ++k) EXPECT((opening.open[k] > pressed.open[k] + 2.5), "every pleat that opens by 120 degrees stands open at the hem");
+    EXPECT((opening.hem > pressed.hem + 2.0), "and the hem hangs wider");
     EXPECT((one.open[2] > pressed.open[2] + 1.5), "the pleat whose two folds are not pressed opens");
     EXPECT((one.open[0] < pressed.open[0] + 1.0 && one.open[1] < pressed.open[1] + 1.0), "and the pleats before it stay shut, as the Pleats layer presses them");
 }

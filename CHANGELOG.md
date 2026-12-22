@@ -35,6 +35,8 @@
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.
   ![The Fitted shirt and trousers 0.3 seconds after Play, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/seams-pull/after-play.png?raw=true)
+- **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
+  while others are still being sewn. It hung in the air until the last seam was shut.
 - **Friction is what the fabric's number says**: cloth on a body slides at the slope and as fast as it should. It was
   held twice as hard before, and not at all just after sewing.
 - **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
