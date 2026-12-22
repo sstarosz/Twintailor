@@ -9,6 +9,7 @@ What is asked, and how it is scored: [the cloth's physics](https://github.com/ss
 
 | Merged | Change | All | A fold, at a seam and at a crease | Cloth against cloth | Friction on a slope | A seam that closes | Stretch | Stiffness | Cloth on a body | A piece with several seams | Where seams meet | A stretched band, as at a waist |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-22 | [`faf02f1`](https://github.com/sstarosz/Twintailor/commit/faf02f1447b09e95ae4f436aa605ce0f1d83f653) The rating's page on GitHub shows its answers at once ([#546](https://github.com/sstarosz/Twintailor/pull/546)) | 89 | 96 | 53 | 95 | 92 | 95 | 81 | 73 | 96 | 100 | 92 |
 | 2026-12-22 | [`05b1e62`](https://github.com/sstarosz/Twintailor/commit/05b1e62e7ffa001efeed5f29cfc7e3e0d1ad3e23) The solver is rated on physics at each merge, and a change of it beside main ([#545](https://github.com/sstarosz/Twintailor/pull/545)) | 89 | 96 | 53 | 95 | 92 | 95 | 81 | 73 | 96 | 100 | 92 |
 
 Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).
