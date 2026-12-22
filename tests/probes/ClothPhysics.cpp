@@ -515,6 +515,35 @@ Case armhole(bool overSleeve, double particles) {
     return made;
 }
 
+// A shirt and a jacket over it, each a front and a back that start flat before and behind a post with a round top and
+// are sewn at both sides and along the top, all six seams at once, as an outfit is put on: each hangs on the post as
+// a pillowcase would.
+Case twoBodies(double spare, double particles) {
+    Case made{.test = "over", .name = words("a jacket's body sewn over a shirt's with %.1f cm to spare", spare), .particles = particles};
+    constexpr double post = 9.0, tall = 28.0;
+    Setup setup;
+    setup.body = tests::limb({0, 60, 0}, {0, 108, 0}, post, post, 48);
+    const double shirt = post + 0.3 + spare, jacket = shirt + sim::apartWhenTouching(shirting().thickness, suiting().thickness) + 0.1;
+    double gap = 0.0;
+    const auto garment = [&](Fabric of, double round, double off) {
+        const FabricId fabric = setup.document.add(std::move(of));
+        OpRef<Rect> front, back;
+        const PanelId a = setup.sheet(pi * round, tall, fabric, particles, {{0, 105, post + off}, {1, 0, 0}, {0, 1, 0}}, &front);
+        const PanelId b = setup.sheet(pi * round, tall, fabric, particles, {{0, 105, -post - off}, {-1, 0, 0}, {0, 1, 0}}, &back);
+        setup.document.add(Seam::between({a, front.right()}, {b, back.left()}));
+        setup.document.add(Seam::between({a, front.left()}, {b, back.right()}));
+        setup.document.add(Seam::between({a, front.top()}, {b, back.top()}));
+        gap = std::max(gap, 2.0 * (post + off));
+    };
+    garment(shirting(), shirt, 1.5);
+    garment(suiting(), jacket, 3.5);
+    constexpr int steps = 240;
+    Bench bench(setup, made, steps);
+    askSewnOver(made, bench, gap, steps);
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    return made;
+}
+
 // A flat slab, sloping down towards +x.
 BodySurface slab(double slope, double length) {
     const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, 1}, middle{0, 100, 0};
@@ -1132,6 +1161,7 @@ int main(int argc, char** argv) {
                 for (const double speed : {100.0, 200.0, 300.0}) ask([=] { return drawnOnto(speed, particles); });
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoSleeves(spare, particles); });
                 for (const bool overSleeve : {false, true}) ask([=] { return armhole(overSleeve, particles); });
+                for (const double spare : {0.1, 1.0}) ask([=] { return twoBodies(spare, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
