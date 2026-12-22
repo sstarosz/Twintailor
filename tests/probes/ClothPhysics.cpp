@@ -363,10 +363,10 @@ Case turnedBack(double speed, double particles) {
 }
 
 // A flat slab, sloping down towards +x.
-BodySurface slab(double slope) {
+BodySurface slab(double slope, double length) {
     const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, 1}, middle{0, 100, 0};
     BodySurface surface;
-    for (const double x : {-70.0, 70.0})
+    for (const double x : {-length / 2.0, length / 2.0})
         for (const double y : {-12.0, 0.0})
             for (const double z : {-25.0, 25.0}) surface.points.push_back(middle + down * x + out * y + side * z);
     // Counter-clockwise from outside.
@@ -379,13 +379,16 @@ BodySurface slab(double slope) {
 Case sloping(double degreesDown, bool onCloth, double friction, double particles) {
     Case made{.test = "slope", .name = words("%.0f degrees, ", degreesDown) + (onCloth ? "on cloth" : "on a body") + words(", friction %.2f", friction), .particles = particles};
     const double slope = degreesDown * pi / 180.0, seconds = 1.0;
-    const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, -1}, top = Vec3{0, 100, 0} - down * 45.0;
+    const double right = wayOf(std::max(0.0, gravity * (std::sin(slope) - friction * std::cos(slope))), seconds);
+    // So long that the sheet, which starts 20 cm from its upper end, is on it all the time.
+    const double length = std::max(130.0, right + 38.0);
+    const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, -1}, top = Vec3{0, 100, 0} - down * (length / 2.0 - 20.0);
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.friction = friction});
     if (onCloth) {
-        setup.sheet(130, 24, fabric, particles, {{0, 100, 0}, down, side});
+        setup.sheet(length, 24, fabric, particles, {{0, 100, 0}, down, side});
         setup.pinned = {0};
-    } else setup.body = slab(slope);
+    } else setup.body = slab(slope, length + 10.0);
     const uint32_t loose = onCloth ? 1 : 0;
     const Laid start{top + out * (onCloth ? 0.2 : 0.3), down, side};
     setup.sheet(16, 16, fabric, particles, start);
@@ -393,7 +396,6 @@ Case sloping(double degreesDown, bool onCloth, double friction, double particles
     const Vec3 from = bench.middleOf(loose);
     bench.step(60);
     const double slid = dot(bench.middleOf(loose) - from, down);
-    const double right = wayOf(std::max(0.0, gravity * (std::sin(slope) - friction * std::cos(slope))), seconds);
     made.asked.push_back({"way slid in 1 s", right, slid, std::max(1.0, right * 0.2), "cm"});
     made.right.push_back(outline({start.middle + down * right, down, side}, 16, 16));
     return made;
