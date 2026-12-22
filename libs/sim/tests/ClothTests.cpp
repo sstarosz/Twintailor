@@ -2323,26 +2323,30 @@ TEST_CASE("finer cloth takes more sub-steps, in proportion to how many particles
     EXPECT((substepsAt(0.5_cm) == 120), "cloth at 0.5 cm takes four times as many");
 }
 
-TEST_CASE("a small finer panel takes more sub-steps only while it is sewn on: worn, the rest of the cloth sets them", "[slow]")
+TEST_CASE("cloth gives no more once its seams are closed: a small finer panel sets the sub-steps from first to last")
 {
-    // A collar at 1 cm sewn to a larger body at 2 cm.
+    // A strip of wool at 2 cm, held at its top, with a small finer panel sewn to its bottom.
     Document doc;
-    const PanelId body = doc.add(Panel{.name = "body"});
-    const OpRef<Rect> lower = doc.add(body, Rect{.width = 40_cm, .height = 30_cm});
-    const PanelId collar = doc.add(Panel{.name = "collar", .particleDistance = 1_cm});
-    const OpRef<Rect> upper = doc.add(collar, Rect{.width = 40_cm, .height = 4_cm});
-    doc.add(Seam{.a = {SeamStretch::whole({body, lower.top()})}, .b = {SeamStretch::whole({collar, upper.bottom()})}});
-    doc.arrange(body, Arrangement{.placed = true, .at = {0, 100, 0}});
-    doc.arrange(collar, Arrangement{.placed = true, .at = {0, 125, 0}});
+    doc.set(FabricId{}, Fabric{.weight = 210.0, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> upper = doc.add(strip, Rect{.width = 10_cm, .height = 60_cm});
+    const PanelId fine = doc.add(Panel{.name = "fine", .particleDistance = 1_cm});
+    const OpRef<Rect> lower = doc.add(fine, Rect{.width = 10_cm, .height = 4_cm});
+    doc.add(Seam{.a = {SeamStretch::whole({strip, upper.bottom()})}, .b = {SeamStretch::whole({fine, lower.top()}, false)}});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 150, 0}});
+    doc.arrange(fine, Arrangement{.placed = true, .at = {0, 117, 0}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
-    REQUIRE((!mesh.stitches.empty() && mesh.panels[0].points.size() > mesh.panels[1].points.size()));
+    REQUIRE((!mesh.stitches.empty() && mesh.panels.size() == 2));
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t point : mesh.panels[0].along(lower.bottom())->points) cloth.pin(0, point);
-    EXPECT((cloth.sewing() && cloth.substeps() == 60), "while it is sewn on, the collar's 60");
-    for (int step = 0; step < 300 && cloth.sewing(); ++step) cloth.step(Body{});
-    cloth.step(Body{});
+    for (const uint32_t point : mesh.panels[0].along(upper.top())->points) cloth.pin(0, point);
+    EXPECT((cloth.sewing() && cloth.substeps() == 60), "while it is sewn on, the finer panel's 60");
+    run(cloth, Body{}, 6.0);
     EXPECT((!cloth.sewing() && cloth.openSeams().empty()), "it is sewn");
-    EXPECT((cloth.substeps() == 30), "and then the body's 30");
+    EXPECT((cloth.substeps() == 60), "and still 60");
+    const auto [low, high] = std::ranges::minmax(cloth.positions()[0] | std::views::transform(&Vec3::y));
+    const double stretch = 100.0 * ((high - low) / 60.0 - 1.0);
+    std::printf("      a strip of wool with a finer panel at its bottom hangs %.3f %% longer than it was cut\n", stretch);
+    EXPECT((stretch < 0.06), "it gives as little as while it was sewn");
 }
 
 TEST_CASE("finer cloth stretches as little as coarser cloth under its own weight")
