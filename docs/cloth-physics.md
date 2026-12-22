@@ -103,6 +103,19 @@ It is compared with the newest rated `main` that the branch has in it. The pages
 answers on `ratings` stay for good. The page there is a fifth of the size of the program's own: it shows the answers at
 once and unpacks the film of a set-up when it is opened.
 
+## Ideas for rating tests
+
+A limit of the solver, or a case worth asking, that is met while working on something else is noted here in one line.
+It becomes a set-up when its turn comes, and its line then goes.
+
+| Set up | Right answer | From |
+| --- | --- | --- |
+| A sheet with 2 cm particles pulled over cloth at 50, 150 and 300 cm/s | it goes as fast as it is pulled, at each speed; reported to stop at about 108 cm/s, to be measured | layering, 22 December 2026 |
+| A sheet falls 2 m, flat and on its edge, alone and with others a few mm apart | as fast as its weight and the air let it, and layers together no slower than one; reported to be at most about 3 m/s, and slower in layers, to be measured | layering, 22 December 2026 |
+| A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
+| A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until 1.5 s after the seams are drawn in | [known limits](known-limits.md) |
+| The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
+
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
