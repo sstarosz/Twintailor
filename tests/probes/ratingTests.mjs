@@ -8,6 +8,9 @@ import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {compare, keep, pageOf} from "./rating.mjs";
 
+const {slab, rimOf} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
+    .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf};")();
+
 const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
 const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
 
@@ -50,6 +53,19 @@ test("the page has the answers before the films, and first the films of what bec
     assert.ok(made.indexOf('"film":"film-1-1"') < films[0].index);
     assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
     assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
+});
+test("flat cloth is drawn with its faces half a thickness off on both sides, and a rim along its outline alone", () => {
+    const square = [0, 5, 0, 0, 5, 1, 1, 5, 1, 1, 5, 0], triangles = [0, 1, 2, 0, 2, 3], half = [0.15, 0.15, 0.15, 0.15];
+    const {over, under} = slab(square, triangles, half), heights = face => [1, 4, 7, 10].map(i => +face[i].toFixed(6));
+    assert.deepEqual(heights(over), [5.15, 5.15, 5.15, 5.15]);
+    assert.deepEqual(heights(under), [4.85, 4.85, 4.85, 4.85]);
+    assert.deepEqual(rimOf(triangles).map(([a, b, t]) => `${a}-${b} of ${t}`).sort(), ["0-1 of 0", "1-2 of 0", "2-3 of 1", "3-0 of 1"]);
+});
+test("cloth folded square is as thick beside the fold as elsewhere", () => {
+    // Two squares that share the side from 0 to 1: one lies in x, the other stands in y.
+    const points = [0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0], triangles = [0, 1, 2, 0, 2, 3, 1, 0, 5, 1, 5, 4];
+    const {over} = slab(points, triangles, Array(6).fill(0.1));
+    assert.ok(Math.abs(Math.abs(over[0]) - 0.1) < 1e-6 && Math.abs(Math.abs(over[1]) - 0.1) < 1e-6, `${over.slice(0, 3)}`);
 });
 test("each merge is kept without its film, once, and the page has the newest first with what it won", () => {
     const folder = mkdtempSync(join(tmpdir(), "rating-"));

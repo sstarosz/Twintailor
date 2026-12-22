@@ -51,7 +51,7 @@ constexpr double drawnIn = 25.0;                        // cm/s: how fast a seam
 constexpr int framesShown = 30;                         // of cloth that moves slowly; more are kept while it moves fast
 constexpr double movesAFrame = 1.0;                     // cm: the way of any particle after which the next frame is kept
 constexpr double hardlyMoves = 0.05;                    // cm: cloth that has moved less than this shows nothing new
-constexpr double kept = 20.0;                           // places are kept for the page in twentieths of a cm
+constexpr double kept = 100.0;                          // places are kept for the page in tenths of a mm: layers lie half a mm apart
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
 struct Asked {
@@ -80,6 +80,7 @@ struct Case {
     double milliseconds = 0.0;  // a step, on average
     std::vector<std::array<uint32_t, 3>> triangles;
     std::vector<std::size_t> panels;       // where each panel's points begin
+    std::vector<double> thick;             // each panel's cloth, in cm
     std::vector<Moment> film;
     BodySurface body;
     std::vector<std::vector<Vec3>> right;  // lines drawn where the cloth should be
@@ -127,6 +128,7 @@ public:
         for (const sim::PanelMesh& panel : mesh.panels) {
             const auto first = static_cast<uint32_t>(into.panels.empty() ? 0 : count_);
             into.panels.push_back(first);
+            into.thick.push_back(panel.thickness);
             firstTriangle_.push_back(into.triangles.size());
             for (const auto& t : panel.triangles) into.triangles.push_back({t[0] + first, t[1] + first, t[2] + first});
             count_ += panel.points.size();
@@ -368,26 +370,31 @@ Case turnedBack(double speed, double particles) {
 }
 
 // A sleeve drawn along an arm by a point of its front edge, over the bare arm or over a sleeve that is on it already
-// and is held by its far edge, as at an armhole. What is under it should make no difference to how it comes along.
+// and is held by its far edge, as at an armhole. It fits closely, as a jacket's sleeve over a shirt's: the two touch all
+// the way round, not along the top alone. What is under it should make no difference to how it comes along.
 Case drawnAlong(bool overCloth, double speed, double particles) {
-    Case made{.test = "layers", .name = std::string("a sleeve drawn along ") + (overCloth ? "a sleeve on an arm" : "a bare arm") + words(" at %.0f cm/s", speed), .particles = particles};
-    constexpr double arm = 4.0, way = 18.0, wide = 14.0, inner = 4.5, outer = 5.5;
+    Case made{.test = "layers", .name = std::string("a close sleeve drawn along ") + (overCloth ? "a sleeve on an arm" : "a bare arm") + words(" at %.0f cm/s", speed), .particles = particles};
+    constexpr double arm = 4.0, way = 18.0, wide = 14.0;
+    constexpr double looser = 0.05;                                   // than cloth that touches all the way round
+    constexpr double inner = arm + 0.3 + looser;                      // cloth lies 3 mm off a body
+    const double outer = overCloth ? inner + sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) + looser : inner;
     Setup setup;
     setup.body = tests::limb({-30, 100, 0}, {30, 100, 0}, arm, arm, 48);
     const FabricId fabric = setup.document.add(Fabric{});
-    // Bent round the arm, its seam underneath and nearly closed; the height of the pattern runs along the arm.
-    const auto sleeve = [&](double radius, double from, double length) {
+    // Bent round the arm, its seam underneath and open as far as it starts wider than it is: sewing draws it round what is
+    // under it. The height of the pattern runs along the arm.
+    const auto sleeve = [&](double radius, double start, double from, double length) {
         const double around = 2.0 * pi * radius;
         OpRef<Rect> rect;
         const PanelId panel = setup.sheet(around, length, fabric, particles, {}, &rect);
         setup.bent.back() = [=](Vec2 at) {
-            const double angle = at.x / radius * 0.985;
-            return Vec3{from + length / 2.0 + at.y, 100.0 + radius * std::cos(angle), radius * std::sin(angle)};
+            const double angle = at.x / start;
+            return Vec3{from + length / 2.0 + at.y, 100.0 + start * std::cos(angle), start * std::sin(angle)};
         };
         setup.document.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     };
-    if (overCloth) sleeve(inner, -22, 44);
-    sleeve(outer, -18, wide);
+    if (overCloth) sleeve(inner, inner, -22, 44);
+    sleeve(outer, outer + 0.5, -18, wide);
     constexpr int settling = 90;
     Bench bench(setup, made, settling + stepsOf(way, speed), 2 * framesShown);
     if (overCloth)
@@ -395,7 +402,7 @@ Case drawnAlong(bool overCloth, double speed, double particles) {
             if (bench.at(0)[i].x > 21.9) bench.cloth->pin(0, i);
     bench.step(settling);
     const uint32_t drawn = overCloth ? 1 : 0;
-    const uint32_t point = bench.nearest(drawn, {-18 + wide, 100 + outer, 0});
+    const uint32_t point = bench.nearest(drawn, {-18 + wide, 100 + outer + 0.5, 0});
     const Vec3 from = bench.at(drawn)[point];
     const double middle = bench.middleOf(drawn).x;
     lead(bench, made, drawn, point, speed, way, [&](double part) { return from + Vec3{way * part, std::sin(pi * part), 0}; });
@@ -960,6 +967,8 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
         });
         out << ",\"triangles\":", each(c.triangles, corners);
         out << ",\"panels\":", each(c.panels, [&](std::size_t p) { out << p; });
+        out << ",\"thick\":", each(c.thick, [&](double t) { out << t; });
+        out << ",\"kept\":" << kept;
         out << ",\"times\":", each(c.film, [&](const Moment& m) { out << m.time; });
         out << ",\"raised\":", each(c.film, [&](const Moment& m) { out << std::lround(m.raised * kept); });
         out << ",\"hand\":", each(c.film, [&](const Moment& m) { out << m.hand; });
