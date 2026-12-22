@@ -37,8 +37,9 @@
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.
   ![The Fitted shirt and trousers 0.3 seconds after Play, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/seams-pull/after-play.png?raw=true)
-- **Friction is what the fabric's number says**: cloth on a body slides at the slope and as fast as it should. It was
-  held twice as hard before, and not at all just after sewing.
+- **Friction is what the fabric's number says**: cloth on a body or on other cloth slides at the slope and as fast
+  as it should. On a body it was held twice as hard before, and not at all just after sewing. On other cloth it crept: on
+  a slope of 35 degrees it slid 8 cm in a second instead of 90.
 - **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
   middle of the body. It could land flat in front of the body.
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
