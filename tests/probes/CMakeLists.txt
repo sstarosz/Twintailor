@@ -35,6 +35,16 @@ add_test(NAME "probes: the cloth physics program asks how far a seam's fold turn
 set_tests_properties("probes: the cloth physics program asks how far a seam's fold turns and writes its page" PROPERTIES
     LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "angle of the half that turns .*points.*index.html")
 
+# Several set-ups at once, as GitHub runs it (.github/workflows/rating.yml), and what is made there of two runs.
+add_test(NAME "probes: the cloth physics program runs set-ups side by side" COMMAND twintailor_cloth_physics --only stiffness --at-once 2 --out ${CMAKE_CURRENT_BINARY_DIR}/physics-at-once-test)
+set_tests_properties("probes: the cloth physics program runs set-ups side by side" PROPERTIES
+    LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "way its end droops .*points.*index.html")
+find_program(TWINTAILOR_NODE node)
+if(TWINTAILOR_NODE)
+    add_test(NAME "probes: two runs of the cloth physics are compared, and kept as a history" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/ratingTests.mjs)
+    set_tests_properties("probes: two runs of the cloth physics are compared, and kept as a history" PROPERTIES LABELS integration TIMEOUT 60)
+endif()
+
 # Programs that drape garments without a window and print how the cloth gets
 # on, to look at a change of the solver over many cases (ClothProbe.cpp says
 # how to run it). They check nothing; one short run is a test that the program

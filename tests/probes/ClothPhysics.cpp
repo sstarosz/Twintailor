@@ -6,15 +6,18 @@
 //   twintailor_cloth_physics --name main --out out/physics/main
 //   twintailor_cloth_physics --name mine --out out/physics/mine --beside out/physics/main
 //   twintailor_cloth_physics --out out/physics/try --only fold
+//   twintailor_cloth_physics --out out/physics/try --at-once 4
 //
 // The folder gets index.html, where each set-up plays in 3D with the right answer drawn in it, results.csv, a line a
 // question, and run.json, which a later run shows beside its own. It rates and never fails: a no is for a person to weigh.
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -24,6 +27,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "Helpers.h"
@@ -857,7 +862,32 @@ Case band(double narrowing, double size, double particles) {
     return made;
 }
 
-void writeJson(std::ostream& out, const std::string& name, const std::vector<Case>& cases) {
+// Runs the set-ups, so many at once: whoever has finished one takes the next, so that a long one keeps no other waiting.
+// The answers come in the order of the set-ups and do not depend on how many run at once; the time of a step does.
+std::vector<Case> run(const std::vector<std::function<Case()>>& setups, unsigned atOnce) {
+    std::vector<Case> cases(setups.size());
+    std::vector<std::exception_ptr> failed(setups.size());
+    std::atomic<std::size_t> next{0};
+    const auto take = [&] {
+        for (std::size_t i = next++; i < setups.size(); i = next++) {
+            try {
+                cases[i] = setups[i]();
+            } catch (...) {
+                failed[i] = std::current_exception();
+            }
+        }
+    };
+    {
+        std::vector<std::jthread> others;
+        for (unsigned k = 1; k < atOnce; ++k) others.emplace_back(take);
+        take();
+    }
+    for (const std::exception_ptr& each : failed)
+        if (each) std::rethrow_exception(each);
+    return cases;
+}
+
+void writeJson(std::ostream& out, const std::string& name, const std::vector<Case>& cases, bool timed) {
     const auto points = [&](const std::vector<Vec3>& all) {
         out << '[';
         for (std::size_t i = 0; i < all.size(); ++i)
@@ -886,7 +916,7 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
         out << ']';
     };
     const auto corners = [&](const auto& t) { out << t[0] << ',' << t[1] << ',' << t[2]; };
-    out << "{\"name\":\"" << name << "\",\"cases\":";
+    out << "{\"name\":\"" << name << "\",\"timed\":" << (timed ? "true" : "false") << ",\"cases\":";
     each(cases, [&](const Case& c) {
         out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
@@ -917,92 +947,98 @@ std::string textOf(const std::filesystem::path& file) {
 
 int main(int argc, char** argv) {
     try {
-        std::string name = "this build", out, beside, only;
+        std::string name = "this build", out, beside, only, atOnce = "1";
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg = argv[i];
-            std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : nullptr;
-            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder and --only fold, layers, slope, seam, stretch, stiffness, body, several, meeting or band.");
+            std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : arg == "--at-once" ? &atOnce : nullptr;
+            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time and --only fold, layers, slope, seam, stretch, stiffness, body, several, meeting or band.");
             *value = argv[++i];
         }
         if (out.empty()) throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
 
-        std::vector<Case> cases;
+        const int together = std::atoi(atOnce.c_str());
+        if (together < 1 || together > 64) throw std::invalid_argument("Say how many set-ups run at once, 1 to 64, as in --at-once 4.");
+
+        std::vector<std::function<Case()>> setups;
+        const auto ask = [&](std::function<Case()> setup) { setups.push_back(std::move(setup)); };
         const auto wanted = [&](std::string_view test) { return only.empty() || only == test; };
         for (const double particles : distances) {
             if (wanted("fold")) {
                 for (const bool crease : {false, true}) {
-                    for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0, -90.0}) cases.push_back(fold(angle, true, crease, particles));
-                    for (const double angle : {90.0, 170.0}) cases.push_back(fold(angle, false, crease, particles));
+                    for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0, -90.0}) ask([=] { return fold(angle, true, crease, particles); });
+                    for (const double angle : {90.0, 170.0}) ask([=] { return fold(angle, false, crease, particles); });
                 }
-                for (const double angle : {140.0, 180.0}) cases.push_back(pleated(angle, particles));
+                for (const double angle : {140.0, 180.0}) ask([=] { return pleated(angle, particles); });
             }
             if (wanted("layers")) {
-                for (const double thickness : {0.1, 0.3}) cases.push_back(lying(thickness, particles));
-                cases.push_back(pile(5, particles));
-                for (const double speed : {25.0, 100.0, 300.0}) cases.push_back(pushing(speed, particles));
-                for (const double speed : {25.0, 100.0, 300.0}) cases.push_back(turnedBack(speed, particles));
+                for (const double thickness : {0.1, 0.3}) ask([=] { return lying(thickness, particles); });
+                ask([=] { return pile(5, particles); });
+                for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return pushing(speed, particles); });
+                for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return turnedBack(speed, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
-                    for (const double angle : {10.0, 17.0, 22.0, 35.0, 45.0}) cases.push_back(sloping(angle, onCloth, 0.35, particles));  // friction 0.35 holds up to 19.3
+                    for (const double angle : {10.0, 17.0, 22.0, 35.0, 45.0}) ask([=] { return sloping(angle, onCloth, 0.35, particles); });  // friction 0.35 holds up to 19.3
             if (wanted("slope"))
                 for (const bool onCloth : {false, true}) {
-                    for (const double angle : {5.0, 12.0}) cases.push_back(sloping(angle, onCloth, 0.15, particles));  // holds up to 8.5
-                    for (const double angle : {27.0, 35.0}) cases.push_back(sloping(angle, onCloth, 0.6, particles));  // holds up to 31
+                    for (const double angle : {5.0, 12.0}) ask([=] { return sloping(angle, onCloth, 0.15, particles); });  // holds up to 8.5
+                    for (const double angle : {27.0, 35.0}) ask([=] { return sloping(angle, onCloth, 0.6, particles); });  // holds up to 31
                 }
             if (wanted("stiffness")) {
-                for (const double stiffness : {300.0, 1000.0}) cases.push_back(drooping(stiffness, 6, particles));
-                for (const double stiffness : {500.0, 1000.0}) cases.push_back(drooping(stiffness, 8, particles));
+                for (const double stiffness : {300.0, 1000.0}) ask([=] { return drooping(stiffness, 6, particles); });
+                for (const double stiffness : {500.0, 1000.0}) ask([=] { return drooping(stiffness, 8, particles); });
             }
             if (wanted("meeting"))
                 for (const double gap : {1.5, 5.0})
-                    for (const bool mixed : {false, true}) cases.push_back(fourApart(gap, mixed, particles));
+                    for (const bool mixed : {false, true}) ask([=] { return fourApart(gap, mixed, particles); });
             if (wanted("meeting"))
                 for (const bool band : {false, true}) {
-                    cases.push_back(meeting(band, false, false, 0, particles));
-                    cases.push_back(meeting(band, true, false, 0, particles));
-                    cases.push_back(meeting(band, false, true, 0, particles));
-                    cases.push_back(meeting(band, true, true, 0, particles));
+                    ask([=] { return meeting(band, false, false, 0, particles); });
+                    ask([=] { return meeting(band, true, false, 0, particles); });
+                    ask([=] { return meeting(band, false, true, 0, particles); });
+                    ask([=] { return meeting(band, true, true, 0, particles); });
                     if (band)
-                        for (const double folded : {90.0, 170.0, -170.0}) cases.push_back(meeting(true, false, false, folded, particles));
+                        for (const double folded : {90.0, 170.0, -170.0}) ask([=] { return meeting(true, false, false, folded, particles); });
                 }
             if (wanted("seam")) {
-                cases.push_back(fallingWhileSewing(particles));
+                ask([=] { return fallingWhileSewing(particles); });
                 for (const double gap : {5.0, 20.0})
-                    for (const double weight : {200.0, 800.0}) cases.push_back(lifting(gap, weight, 0, particles));
-                cases.push_back(lifting(20, 200, 90, particles));
+                    for (const double weight : {200.0, 800.0}) ask([=] { return lifting(gap, weight, 0, particles); });
+                ask([=] { return lifting(20, 200, 90, particles); });
             }
             if (wanted("stretch"))
                 for (const bool alongWarp : {true, false})
-                    for (const double stretch : {25.0, 100.0}) cases.push_back(hanging(alongWarp, stretch, particles));
+                    for (const double stretch : {25.0, 100.0}) ask([=] { return hanging(alongWarp, stretch, particles); });
             if (wanted("body")) {
-                cases.push_back(onBody(false, 0, particles));
-                cases.push_back(onBody(true, 0, particles));
-                for (const double radius : {1.0, 1.5, 3.0}) cases.push_back(overATip(radius, particles));
-                for (const double rises : {1.5, 0.6}) cases.push_back(onBody(true, rises, particles));  // 0.6 s: the arm slows by a fifth of what gravity gives
+                ask([=] { return onBody(false, 0, particles); });
+                ask([=] { return onBody(true, 0, particles); });
+                for (const double radius : {1.0, 1.5, 3.0}) ask([=] { return overATip(radius, particles); });
+                for (const double rises : {1.5, 0.6}) ask([=] { return onBody(true, rises, particles); });  // 0.6 s: the arm slows by a fifth of what gravity gives
             }
             if (wanted("several")) {
-                for (const bool allSides : {true, false}) cases.push_back(square(allSides, particles));
-                cases.push_back(row(particles));
+                for (const bool allSides : {true, false}) ask([=] { return square(allSides, particles); });
+                ask([=] { return row(particles); });
                 for (const bool standing : {true, false}) {
-                    cases.push_back(box(standing, false, false, particles));
-                    for (const bool flat : {false, true}) cases.push_back(box(standing, true, flat, particles));
+                    ask([=] { return box(standing, false, false, particles); });
+                    for (const bool flat : {false, true}) ask([=] { return box(standing, true, flat, particles); });
                 }
-                cases.push_back(tube(particles));
+                ask([=] { return tube(particles); });
             }
             if (wanted("band")) {
-                cases.push_back(band(0, 0.95, particles));
-                cases.push_back(band(0, 1.1, particles));
-                cases.push_back(band(10, 0.95, particles));
-                cases.push_back(band(25, 0.95, particles));
+                ask([=] { return band(0, 0.95, particles); });
+                ask([=] { return band(0, 1.1, particles); });
+                ask([=] { return band(10, 0.95, particles); });
+                ask([=] { return band(25, 0.95, particles); });
             }
         }
+
+        const std::vector<Case> cases = run(setups, static_cast<unsigned>(together));
 
         const std::filesystem::path folder(out);
         std::filesystem::create_directories(folder);
         {
             std::ofstream json(folder / "run.json", std::ios::binary);
-            writeJson(json, name, cases);
+            writeJson(json, name, cases, together == 1);
         }
         std::ofstream csv(folder / "results.csv");
         csv << "test,case,particles cm,question,right,got,off,unit,points,ms a step\n";
