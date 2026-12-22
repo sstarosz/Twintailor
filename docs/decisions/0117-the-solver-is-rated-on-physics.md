@@ -2,6 +2,7 @@
 
 **Date:** 21 December 2026, with the owner
 **Issues/PRs:** #497
+**Changed by:** [0122](0122-the-score-counts-every-answer-and-the-time.md): how a set-up's score is made of its answers
 
 ## Context
 

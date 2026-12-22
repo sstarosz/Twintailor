@@ -36,14 +36,26 @@ and a ring where a hand holds the cloth. Time runs slower while the cloth moves 
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
 cloth, and bars under the time show how many there are at each moment.
 
-Points are 100 / (1 + how far off / what earns half). A set-up has the points of its worst answer, so that a bad one is
-not hidden by good ones. Only how it ends counts: crossings while the pieces are being sewn are listed and do not lower
+An answer's points are 100 / (1 + how far off / what earns half). From them the page works out a set-up's score, in one
+of two ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
+
+- **2.0** is the geometric mean of all answers and of the time of a step, which earns half at 1/60 s. Each answer that
+  gets better raises it, and a low one weighs more than a high one.
+- **1.0** is the worst answer alone. It hides what became better beside it.
+
+A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
+everywhere, the page says so and leaves the time out of both scores.
+
+The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name.
+
+Only how a set-up ends counts: crossings while the pieces are being sewn are listed and do not lower
 the points, as they may live for one step of 1/60 s and leave no trace.
 
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
 - Moving sheets are compared with the solver's own air drag, not with real air.
+- The time of a step is that of the computer it ran on: compare runs of one computer only.
 - Garments, repeated timings and a history of ratings are not in it.
 - The program has no body that moves yet: the rising arm asks what a moving avatar will need.
 - The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.
