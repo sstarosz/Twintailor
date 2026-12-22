@@ -1776,6 +1776,41 @@ TEST_CASE("draped cloth keeps its weight and friction while a seam elsewhere is 
     EXPECT(moved < 0.5, "nothing moves of the cloth that was not changed");
 }
 
+TEST_CASE("while a seam cannot close, loose cloth falls at once and other pieces as soon as they are drawn together")
+{
+    Document doc;
+    const auto sheetAt = [&](const char* name, Vec3 at, OpRef<Rect>& rect) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        rect = doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = at});
+        return panel;
+    };
+    OpRef<Rect> heldRect, apartRect, leftRect, rightRect, looseRect;
+    const PanelId held = sheetAt("held", {0, 200, 0}, heldRect), apart = sheetAt("held apart", {40, 200, 0}, apartRect);
+    const PanelId left = sheetAt("left", {100, 200, 0}, leftRect), right = sheetAt("right", {130, 200, 0}, rightRect);
+    sheetAt("loose", {200, 200, 0}, looseRect);
+    doc.add(Seam::between({held, heldRect.right()}, {apart, apartRect.left()}));
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t panel : {0u, 1u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    const auto start = cloth.positions();
+    const auto fallen = [&](std::size_t panel) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i < start[panel].size(); ++i) sum += start[panel][i].y - cloth.positions()[panel][i].y;
+        return sum / static_cast<double>(start[panel].size());
+    };
+    run(cloth, Body{}, 0.1);  // 10 cm apart, the two are drawn together in 0.14 s
+    EXPECT((std::abs(fallen(2)) < 0.1 && std::abs(fallen(3)) < 0.1), "pieces wait where they are arranged until their threads are drawn in");
+    EXPECT((std::abs(fallen(4) - 4.9) < 0.5), "loose cloth falls as fast as anything does");
+    run(cloth, Body{}, 0.2);
+    REQUIRE(cloth.sewing());
+    std::printf("      0.3 seconds after the start: loose cloth has fallen %.1f cm, the two sewn to each other %.1f and %.1f\n", fallen(4), fallen(2), fallen(3));
+    EXPECT((fallen(4) > 25.0), "loose cloth falls whatever is still being sewn");
+    EXPECT((fallen(2) > 8.0 && fallen(3) > 8.0), "and so do two pieces once they are drawn together");
+}
+
 TEST_CASE("with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was")
 {
     Stocking stocking;
