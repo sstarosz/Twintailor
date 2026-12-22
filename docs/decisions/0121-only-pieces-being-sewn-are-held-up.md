@@ -1,0 +1,26 @@
+# 0121. Only pieces being sewn to each other are held up; all other cloth has its weight
+
+**Date:** 22 December 2026
+**Issues/PRs:** #497
+
+## Context
+
+While any seam was closing, all cloth that was not draped yet weighed 3 % of its weight. A loose sheet hung in the air
+until the last seam of the scene was shut, or for three seconds if one could not close. The owner asked why cloth
+loses its force while seams close, and why one has to wait for it.
+
+## Decision
+
+- Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
+  drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
+- From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
+- All other cloth has its weight from the first moment.
+
+## Tried and left
+
+Full weight for everything from the first moment. Pieces fall 20 cm and more before their seams are shut: the T-shirt
+of the T-shirt and trousers sample ended round the hips, and the trousers lay crumpled at the feet.
+
+## What we gave up
+
+For the third of a second in which a garment is sewn, its pieces are held by nothing that a person could point at.

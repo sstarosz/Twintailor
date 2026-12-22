@@ -640,7 +640,6 @@ constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a bod
 constexpr double gravity = 981.0;     // cm per second squared
 constexpr double seamPull = 1000.0;    // cm per second squared: how fast a garment's seam that is furthest open gathers speed
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
-constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
@@ -1819,14 +1818,9 @@ Solver::Now Solver::startStep(const Body& body) {
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     cloth_.from = cloth_.at;
     const double touching = layersApart(thickness_);
-    // While stitches are still being drawn closed the cloth is as good as
-    // held in place: it barely feels its weight, so the pieces meet where
-    // they were arranged instead of falling to the floor first.
-    // Draped cloth feels all of it, so that it stays where it is while a new seam closes.
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
                   // The search looks as far as the cloth can come nearer in a step, within reason.
-                  .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6),
-                  .weight = {gravity * (sewing() ? heldWhileSewing : 1.0), gravity}};
+                  .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6)};
     share(edges_, h * h, false);
     share(weaves_, h * h);
     share(folds_, h * h, true);
@@ -1841,6 +1835,13 @@ Solver::Now Solver::startStep(const Body& body) {
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
     listWhatTurns();
+    if (sewing() && pulledFor_ == 0.0) {
+        shutAfter_.assign(garmentOf_.size(), 0.0);
+        for (const Thread& thread : threads_) {
+            double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
+            if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
+        }
+    }
     lap(StepPart::Start);
     return now;
 }
@@ -1861,7 +1862,14 @@ void Solver::holdBack(std::span<const uint32_t> of) {
     }
 }
 
+// Pieces sewn to each other are held up, as by hands, until the threads between them are drawn in: let go before,
+// they fall 20 cm and more, and a shirt is no longer at the shoulders when it is sewn.
+bool Solver::isHeldUp(uint32_t panel) const {
+    return sewing() && !isDraped(panel) && pulledFor_ < shutAfter_[garmentOf_[panel]];
+}
+
 void Solver::moveFreely(std::size_t piece, const Now& now) {
+    const double falls = isHeldUp(pieces_[piece].panel) ? 0.0 : gravity * now.h;
     for (const uint32_t i : pieces_[piece].particles) {
         cloth_.pushedApart[i] = {};
         cloth_.pushedOut[i] = {};
@@ -1874,7 +1882,7 @@ void Solver::moveFreely(std::size_t piece, const Now& now) {
             cloth_.at[i] = far > most ? cloth_.at[i] + left * (most / far) : cloth_.held->to;
         }
         if (cloth_.lightness[i] == 0.0) continue;
-        cloth_.speed[i].y -= now.weight[cloth_.draped[i]] * now.h;
+        cloth_.speed[i].y -= falls;
         cloth_.at[i] = cloth_.at[i] + cloth_.speed[i] * now.h;
     }
 }
@@ -1900,16 +1908,7 @@ void Solver::pullStitches(bool drawIn, const Now& now) {
     // The seams are drawn in as by a steady pull: from rest, faster and faster, all those of a garment shut at the same moment.
     drawIn = drawIn && sewing();
     const double before = pulledFor_;
-    if (drawIn) {
-        if (pulledFor_ == 0.0) {
-            shutAfter_.assign(garmentOf_.size(), 0.0);
-            for (const Thread& thread : threads_) {
-                double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
-                if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
-            }
-        }
-        pulledFor_ += now.h;
-    }
+    if (drawIn) pulledFor_ += now.h;
     for (Thread& thread : threads_) {
         if (!thread.holds) continue;
         // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers

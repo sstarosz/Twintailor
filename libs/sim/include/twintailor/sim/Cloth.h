@@ -106,9 +106,9 @@ public:
     // How fast the fastest particle went over the last step, in cm per second, from where it was to where
     // it is: near zero once the cloth has come to rest.
     double fastest() const;
-    // Whether the seams are still closing. Until they have, cloth that is not
-    // draped yet is held nearly weightless and slides freely on the body, so
-    // that it meets where it was arranged and nothing holds a seam open. Sewing
+    // Whether the seams are still closing. Pieces sewn to
+    // each other that are not draped yet are held up where they were arranged
+    // until their threads are drawn in; all other cloth has its weight. Sewing
     // ends when every stitch has closed, or a few seconds after its thread was
     // drawn in if one cannot close (the pieces do not fit).
     bool sewing() const;

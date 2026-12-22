@@ -68,7 +68,7 @@ struct Particles {
     std::vector<double> friction;    // its fabric's
     std::vector<uint32_t> panelOf;   // its panel
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
-    std::vector<uint8_t> draped;     // one: it keeps its weight while seams are drawn closed
+    std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -319,9 +319,9 @@ private:
         double standing = 0.0;                 // how high a particle is that rests on the floor
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
-        std::array<double, 2> weight{};        // gravity: of cloth not draped, and of draped cloth
     };
     Now startStep(const Body& body);
+    bool isHeldUp(uint32_t panel) const;
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);

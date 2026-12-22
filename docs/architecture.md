@@ -312,7 +312,8 @@ there is now is `xpbd::Solver`.
   a window only shows it. Pulling the cloth is no change.
 - **Draped cloth keeps its weight and friction** while new seams close
   (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
-  is draped.
+  is draped. Of the rest, only pieces sewn to each other are held up, until their threads are drawn in
+  ([decision 0121](decisions/0121-only-pieces-being-sewn-are-held-up.md)).
 - **Nothing starts a panel's cloth again but Reset** (of some panels only, too: the others keep their drape), and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
