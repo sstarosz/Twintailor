@@ -8,8 +8,8 @@ import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {compare, keep, pageOf} from "./rating.mjs";
 
-const {slab, rimOf} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
-    .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf};")();
+const {slab, rimOf, openRim} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
+    .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf, openRim};")();
 
 const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
 const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
@@ -68,6 +68,16 @@ test("flat cloth is drawn with its faces half a thickness off on both sides, and
     assert.deepEqual(heights(over), [5.15, 5.15, 5.15, 5.15]);
     assert.deepEqual(heights(under), [4.85, 4.85, 4.85, 4.85]);
     assert.deepEqual(rimOf(triangles).map(([a, b, t]) => `${a}-${b} of ${t}`).sort(), ["0-1 of 0", "1-2 of 0", "2-3 of 1", "3-0 of 1"]);
+});
+test("two pieces joined by a shut seam are drawn as one cloth: one face across the seam and no rim along it", () => {
+    // A floor piece and a wall piece, each with points of its own, at the same places along x = 1.
+    const points = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1];
+    const triangles = [0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6], half = new Array(8).fill(0.1);
+    const {over, same} = slab(points, triangles, half), at = v => [0, 1, 2].map(d => +over[3 * v + d].toFixed(6));
+    assert.deepEqual([...same], [0, 1, 2, 3, 1, 5, 6, 2]);
+    assert.deepEqual(at(4), at(1));
+    assert.deepEqual(at(7), at(2));
+    assert.deepEqual(openRim(rimOf(triangles), same).length, 6);
 });
 test("cloth folded square is as thick beside the fold as elsewhere", () => {
     // Two squares that share the side from 0 to 1: one lies in x, the other stands in y.

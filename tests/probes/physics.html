@@ -73,14 +73,23 @@ band:["A stretched band, as at a waist","A band is sewn round a post. Tight, it 
 </script>
 <script id="slab">
 // Cloth as thick as it is: its two faces, each half a thickness off the triangles the solver moves, and the rim that
-// joins them round the outline. `half` has half the thickness at each point. rating.mjs's tests read this block too.
+// joins them round the outline, but not along a seam that is shut. `half` has half the thickness at each point. rating.mjs's tests read this block too.
 function slab(points,triangles,half){const out=new Float64Array(points.length),all=new Float64Array(points.length/3),p=(v,d)=>points[3*v+d];
  for(let t=0;t<triangles.length;t+=3){const at=[0,1,2].map(k=>triangles[t+k]),way=(a,b)=>[0,1,2].map(d=>p(b,d)-p(a,d)),u=way(at[0],at[1]),v=way(at[0],at[2]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...n)||1;
   // Each triangle counts by its angle at the point, so that it does not matter into how many the cloth is cut there.
   at.forEach((one,k)=>{const x=way(one,at[(k+1)%3]),y=way(one,at[(k+2)%3]),angle=Math.atan2(size,x[0]*y[0]+x[1]*y[1]+x[2]*y[2]);all[one]+=angle;for(let d=0;d<3;d++)out[3*one+d]+=n[d]/size*angle})}
+ // Points that a closed seam has made one are one point of the cloth: its faces go on across the seam.
+ const same=sameOf(points),sum=new Map();
+ same.forEach((first,v)=>{if(first===v&&!sum.has(v))return;const s=sum.get(first)??sum.set(first,[0,0,0,0]).get(first),way=Math.sign([0,1,2].reduce((x,d)=>x+out[3*v+d]*out[3*first+d],0))||1;for(let d=0;d<3;d++)s[d]+=way*out[3*v+d];s[3]+=all[v]});
+ same.forEach((first,v)=>{const s=sum.get(first);if(!s)return;const way=Math.sign([0,1,2].reduce((x,d)=>x+out[3*v+d]*s[d],0))||1;for(let d=0;d<3;d++)out[3*v+d]=way*s[d];all[v]=s[3]});
  // Where the cloth turns, a face is farther from the point than from the triangles beside it; at a sharp fold no more than twice.
  const face=way=>points.map((x,i)=>{const v=i/3|0,long=Math.hypot(out[3*v],out[3*v+1],out[3*v+2])||1;return x+way*half[v]*out[i]/long*Math.min(2,all[v]/long)});
- return{over:face(1),under:face(-1)}}
+ return{over:face(1),under:face(-1),same}}
+// Of each point the first one that is at the same place: itself, but where a closed seam has joined two.
+function sameOf(points){const at=new Map(),same=new Int32Array(points.length/3);for(let v=0;v<same.length;v++){const key=points[3*v]+" "+points[3*v+1]+" "+points[3*v+2];if(!at.has(key))at.set(key,v);same[v]=at.get(key)}
+ const shared=new Set();same.forEach((first,v)=>{if(first!==v)shared.add(first)});return same.map((first,v)=>first===v&&!shared.has(v)?v:first)}
+// A rim without the sides where a seam is shut: there another piece goes on, and the cloth has no edge.
+function openRim(rim,same){const times=new Map(),key=([a,b])=>Math.min(same[a],same[b])+" "+Math.max(same[a],same[b]);for(const side of rim)times.set(key(side),(times.get(key(side))??0)+1);return rim.filter(side=>times.get(key(side))===1)}
 // The sides that only one triangle has, each as two points and that triangle.
 function rimOf(triangles){const sides=new Map();for(let i=0;i<triangles.length;i++){const t=i/3|0,a=triangles[i],b=triangles[3*t+(i+1)%3],back=b+" "+a;sides.has(back)?sides.delete(back):sides.set(a+" "+b,[a,b,t])}return[...sides.values()]}
 </script>
@@ -233,9 +242,9 @@ class View{constructor(canvas,label){this.canvas=canvas;this.label=label;this.g=
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
   add(body,c.bodyTriangles,()=>[105,113,126],0);
   const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
-  if(c.thick){const {over,under}=slab(f,c.triangles,c.half);add(over,c.triangles,cloth,1,1);add(under,c.triangles,cloth,1,-1);
+  if(c.thick){const {over,under,same}=slab(f,c.triangles,c.half),rim=openRim(c.rim,same);add(over,c.triangles,cloth,1,1);add(under,c.triangles,cloth,1,-1);
    // The rim is lighter, so that layers are told apart from the side.
-   const both=[...over,...under],m=f.length/3;add(both,c.rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,c.rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
+   const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
   else add(f,c.triangles,cloth,1);
   g.drawImage(solid(new Float32Array(data),w,h,size*k*4),0,0);
   const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};

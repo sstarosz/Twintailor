@@ -49,7 +49,8 @@ and a ring where a hand holds the cloth. Time runs slower while the cloth moves 
 
 Cloth is drawn as thick as its fabric is, half on each side of the triangles the solver moves, with a lighter rim, and the
 line under the time says how thick. So the gap seen between two layers is the gap there is, and the dashed line of the
-right answer runs through the middle of the cloth. A run from before its thickness was kept is drawn as thick as the run beside it.
+right answer runs through the middle of the cloth. Pieces joined by a seam that is shut are drawn as one cloth, with
+no rim along the seam: a rim there means that the seam is open. A run from before its thickness was kept is drawn as thick as the run beside it.
 
 Drag turns the view, the right or the middle button (or Shift) moves it, and the wheel zooms to the pointer. The buttons
 above the view, and keys:
