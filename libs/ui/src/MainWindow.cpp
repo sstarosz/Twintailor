@@ -65,6 +65,7 @@
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "twintailor/ui/Version.h"
+#include "Section.h"
 
 namespace twintailor::ui {
 
@@ -226,7 +227,11 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     // The left docks are as wide as the samples' longest parameter name beside its number needs, with how
     // many fields use it and the scroll bar of a long list of parameters.
     const int uses = std::max(fontMetrics().horizontalAdvance("unused"), fontMetrics().horizontalAdvance("88 uses")) + 6;
-    resizeDocks({outlinerDock, attributesDock}, {280 + uses + parametersScroll->verticalScrollBar()->sizeHint().width(), 300}, Qt::Horizontal);
+    // The Attribute Editor is as wide as its widest section needs, which the system's font decides.
+    int widest = 0;
+    for (const Section* section : attributes_->findChildren<Section*>()) widest = std::max(widest, section->content()->minimumSizeHint().width());
+    const int scrollBar = parametersScroll->verticalScrollBar()->sizeHint().width();
+    resizeDocks({outlinerDock, attributesDock}, {280 + uses + scrollBar, std::max(300, widest + scrollBar)}, Qt::Horizontal);
     docks_ = {outlinerDock, parametersDock, attributesDock};
 
     problemNote_ = new QLabel(this);
