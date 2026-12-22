@@ -35,6 +35,7 @@ constexpr int mostSubSteps = 960;
 // gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
+constexpr double nearlyShutWithin = 2.0;  // cm: with every stitch this short, no cloth is on its way through other cloth or round the body any more
 constexpr double skinPlaces = 0.7;          // cm: a triangle is kept off the skin at places no further apart than this
 constexpr uint32_t mostSkinPlaces = 6;      // but at no more than this along a side
 
@@ -151,6 +152,24 @@ std::vector<uint32_t> stripsOf(const std::vector<Vec2>& points, const std::vecto
     }
     std::ranges::fill(strip, 0);
     return strip;
+}
+
+} // namespace
+
+namespace {
+
+// Which way the seam of a stitch runs at its first particle, in the flat panel: towards the nearest other particle there
+// that the seam sews in the same way.
+std::optional<Vec2> alongTheSeam(const ClothMesh& mesh, const Stitch& stitch) {
+    const std::vector<Vec2>& flat = mesh.panels[stitch.panelA].points;
+    std::optional<Vec2> nearest;
+    for (const Stitch& other : mesh.stitches) {
+        if (other.seam != stitch.seam || other.panelA != stitch.panelA || other.lap != stitch.lap) continue;
+        const Vec2 way = flat[other.pointA] - flat[stitch.pointA];
+        if (length(way) > 1e-9 && (!nearest || length(way) < length(*nearest))) nearest = way;
+    }
+    if (nearest) nearest = *nearest * (1.0 / length(*nearest));
+    return nearest;
 }
 
 } // namespace
@@ -363,7 +382,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                     in = in + (flat.points[t[0]] + flat.points[t[1]] + flat.points[t[2]]) * (1.0 / 3.0) - flat.points[stitch.pointA];
                 }
             thread.faces = static_cast<uint32_t>(throughFaces_.size()) - thread.firstFace;
-            // Sewn in from the edge: to the place `lap` in from a, in the triangle that holds it.
+            // Sewn in from the edge: to the place `lap` in from a, in the triangle that holds it. Straight in from the
+            // seam: at its end, where another seam begins, a place slanting in would pull that seam open.
+            if (const std::optional<Vec2> along = alongTheSeam(mesh, stitch); stitch.lap > 0.0 && along) in = in - *along * dot(in, *along);
             if (stitch.lap > 0.0 && length(in) > 1e-9)
                 if (const Locator::Found place = Locator(flat).find(flat.points[stitch.pointA] + in * (stitch.lap / length(in))); place.inside) {
                     for (std::size_t k = 0; k < 3; ++k) thread.on[k] = firstOf_[stitch.panelA] + place.corners[k];
@@ -640,7 +661,6 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
 constexpr double planeGoodFor = 0.2;    // cm: how far a triangle moves before the planes under it are found again
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
-constexpr double settlesFor = 1.5;       // seconds from when the seams were drawn in until planes keep cloth off the skin
 constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer than this to its plane has none
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
@@ -1549,13 +1569,17 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
 // under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
 void Solver::findCaught() {
     caught_.assign(cloth_.at.size(), 0);
-    for (const std::vector<OverSkin>& of : overSkin_)
-        for (const OverSkin& one : of) {
-            if (!one.through) continue;
+    for (std::vector<OverSkin>& of : overSkin_)
+        for (OverSkin& one : of) {
             const Vec3 a = cloth_.at[one.who[0]], b = cloth_.at[one.who[1]], c = cloth_.at[one.who[2]];
-            if (std::max({length(b - a), length(c - b), length(a - c)}) < pulledLong * one.longest) continue;
+            // Until it is out: held again as soon as it is shorter, it would go to and fro, a cuff on a hand for ever.
+            one.letGo = one.through && (one.letGo || std::max({length(b - a), length(c - b), length(a - c)}) >= pulledLong * one.longest);
+            if (!one.letGo) continue;
             for (const uint32_t i : one.who) caught_[i] = 1;
         }
+    // And a stitch whose sides have not met: held off the skin, they never would.
+    for (const Thread& thread : threads_)
+        if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
 }
 
 void Solver::keepOffSkin(std::size_t piece) {
@@ -1578,11 +1602,9 @@ void Solver::keepOffSkin(std::size_t piece) {
     }
 }
 
-// Not while a garment is put together and finds its place on the body: held off the skin between its particles
-// then, a seam ends caught in an armpit.
-bool Solver::keepsOffSkin(const Now& now) const {
-    return now.field && !sewing() && (threads_.empty() || time_ - drawnInAt_ >= settlesFor);
-}
+// Not while the pieces are still on their way to each other: held off the skin between its particles then, a seam ends
+// caught in an armpit.
+bool Solver::keepsOffSkin(const Now& now) const { return now.field && areSeamsNearlyShut(); }
 
 void Solver::findPlanes(const Now& now) {
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
@@ -1901,13 +1923,13 @@ void Solver::keepFoldsOfSeams() {
     solve(std::span<const Hinge>(hinges_).subspan(seamFolds_.empty() ? panelHinges : 0));
 }
 
-void Solver::pullStitches(bool drawIn, const Now& now) {
+void Solver::pullStitches(bool drawIn, const Now& now, bool onlyMet) {
     // The seams are drawn in as by a steady pull: from rest, faster and faster, all those of a garment shut at the same moment.
     drawIn = drawIn && sewing();
     const double before = pulledFor_;
     if (drawIn) pulledFor_ += now.h;
     for (Thread& thread : threads_) {
-        if (!thread.holds) continue;
+        if (!thread.holds || (onlyMet && gapOf(thread) > joinedWithin)) continue;
         // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers
         // between, and it carries weight like any thread.
         if (drawIn) {
@@ -2005,7 +2027,7 @@ void Solver::step(const Body& body) {
         keepFolds(piece);
         laps.lap(StepPart::Folds);
     };
-    const bool looksForSkin = keepsOffSkin(now);
+    const bool nearlyShut = areSeamsNearlyShut(), looksForSkin = keepsOffSkin(now);
     for (int sub = 0; sub < substeps_; ++sub) {
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             const bool old = contact_.isOld(cloth_, now.touching);
@@ -2059,9 +2081,10 @@ void Solver::step(const Body& body) {
             if (looksForSkin) keepToPlanes();
             lap(StepPart::Body);
             if (behaviour_.collidesWithItself) {
-                // That opens a seam pulled hard over other cloth. Not while seams are drawn shut: cloth is then
-                // still on its way round other cloth.
-                if (!sewing()) pullStitches(false, now);
+                // That opens a seam pulled hard over other cloth, and one where several layers meet, as at a collar.
+                // While a garment is sewn only stitches whose sides have met: one still open would pull cloth through
+                // the cloth it is on its way round.
+                if (nearlyShut) pullStitches(false, now, sewing());
                 lap(StepPart::Stitches);
             }
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
@@ -2205,6 +2228,7 @@ void Solver::checkTheSeams() {
     if (seamsClosed_) return;
     if (std::ranges::any_of(threads_, [](const Thread& t) { return t.holds && t.left > 0.0; })) return;
     if (drawnInAt_ < 0.0) drawnInAt_ = time_;
+    seamsNearlyShut_ = seamsNearlyShut_ || std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= nearlyShutWithin; });
     const bool allClosed = std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
     seamsClosed_ = allClosed || time_ - drawnInAt_ >= givingUpAfter;
     if (!seamsClosed_) return;
@@ -2214,6 +2238,7 @@ void Solver::checkTheSeams() {
 
 void Solver::sewAgain() {
     seamsClosed_ = false;
+    seamsNearlyShut_ = false;
     drawnInAt_ = -1.0;
     pulledFor_ = 0.0;
     open_.clear();

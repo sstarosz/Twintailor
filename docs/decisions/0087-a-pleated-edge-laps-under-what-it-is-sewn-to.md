@@ -33,6 +33,9 @@ few millimetres.
 - The layers of a pleat are sewn to the cloth that shows as before.
 - The 0.3 cm is fixed, in `sim`: no number of the seam, nothing to set or to draw. A seam allowance the
   artist sets, for any seam, is a feature of its own.
+- In from the edge is straight in from the seam, also at the seam's end. Before 22 December 2026 it slanted in at a corner:
+  where the side seams of a skirt met those of its waistband the skirt was pulled open and the band's ends past each other,
+  and the School uniform counted as being sewn for 3 seconds more.
 
 ## Consequences
 

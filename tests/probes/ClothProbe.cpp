@@ -453,7 +453,7 @@ struct Csv {
         if (!out.is_open()) return;
         out << '"' << label << "\"," << t << ',' << average << ',' << worst << ',' << cloth.fastest() << ',';
         if (crossings) out << look.crossings;
-        out << ',' << look.inBody << ',' << look.deepest << ',' << look.widestStitch << ',' << look.lowest << ',' << look.highest << ',' << 100.0 * look.stretch << ','
+        out << ',' << look.inBody << ',' << look.skin << ',' << look.deepest << ',' << look.widestStitch << ',' << look.lowest << ',' << look.highest << ',' << 100.0 * look.stretch << ','
             << stateOf(cloth) << '\n';
     }
 };
@@ -534,7 +534,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     for (const sim::PanelMesh& panel : mesh.panels) particleCount += panel.points.size(), triangleCount += panel.triangles.size();
     if (!request.quiet) std::printf("\n%s: %zu panels, %zu particles, %zu triangles, %zu stitches (made in %.0f ms)\n", label.c_str(), mesh.panels.size(), particleCount, triangleCount,
                 mesh.stitches.size(), millisecondsSince(began));
-    if (!request.quiet) std::printf("  cloth s   ms/step  worst ms  fastest cm/s  crossings  in body  deepest cm  widest stitch  lowest  highest  stretch  state\n");
+    if (!request.quiet) std::printf("  cloth s   ms/step  worst ms  fastest cm/s  crossings  in body  skin through  deepest cm  widest stitch  lowest  highest  stretch  state\n");
 
     const int steps = static_cast<int>(std::lround(request.seconds * 60.0));
     const int stepsALine = std::max(1, static_cast<int>(std::lround(request.every * 60.0)));
@@ -551,8 +551,8 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         std::array<char, 32> deepest{"-"};
         if (look.deepest < 1e6) std::snprintf(deepest.data(), deepest.size(), "%.2f", look.deepest);
         if (!request.quiet)
-            std::printf("  %7.2f  %8.1f  %8.1f  %12.2f  %9s  %7zu  %10s  %13.2f  %6.1f  %7.1f  %6.1f%%  %s\n", cloth.time(), average, worst, cloth.fastest(), crossings.c_str(),
-                        look.inBody, deepest.data(), look.widestStitch, look.lowest, look.highest, 100.0 * look.stretch, stateOf(cloth).c_str());
+            std::printf("  %7.2f  %8.1f  %8.1f  %12.2f  %9s  %7zu  %12zu  %10s  %13.2f  %6.1f  %7.1f  %6.1f%%  %s\n", cloth.time(), average, worst, cloth.fastest(), crossings.c_str(),
+                        look.inBody, look.skin, deepest.data(), look.widestStitch, look.lowest, look.highest, 100.0 * look.stretch, stateOf(cloth).c_str());
         csv.line(label, cloth.time(), average, worst, cloth, look, request.crossings);
         return look;
     };
@@ -669,7 +669,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "%s cannot be written; name a file in a folder you can write to.\n", request->csv.c_str());
                 return 2;
             }
-            csv.out << "case,cloth seconds,ms a step,worst ms,fastest cm/s,crossings,in body,deepest cm,widest stitch cm,lowest cm,highest cm,stretch %,state\n";
+            csv.out << "case,cloth seconds,ms a step,worst ms,fastest cm/s,crossings,in body,skin through,deepest cm,widest stitch cm,lowest cm,highest cm,stretch %,state\n";
         }
         // The 3D view's pictures need a graphics card; a sheet without them is still a sheet.
         std::unique_ptr<render::Renderer> renderer;

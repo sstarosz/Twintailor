@@ -673,6 +673,14 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
     std::printf("      at the seam the leaf and the stand are %.0f degrees apart\n", between / beside);
     EXPECT((between / beside < 95.0), "the seam's fold turns the leaf down over the stand: at the seam the two are less than 95 degrees apart");
     EXPECT((cloth.fastest() < 5.0), "it has settled");
+    // A cuff caught on a thumb went to and fro within each step, and the step took three times as long.
+    int searched = 0;
+    for (int step = 0; step < 30; ++step) {
+        cloth.step(body);
+        if (cloth.lastStep().of(StepPart::Search) > 0.0) ++searched;
+    }
+    std::printf("      cloth near cloth is looked for in %d of 30 steps at rest\n", searched);
+    EXPECT((searched < 10), "nothing moves within the steps either: what is near what is not looked for anew in each");
 }
 
 TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well", "[slow]")

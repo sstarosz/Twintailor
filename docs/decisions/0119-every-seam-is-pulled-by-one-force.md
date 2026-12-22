@@ -18,6 +18,11 @@ and the rest of the garment had to wait for it. Each kind had come from one garm
 - While seams close, cloth that goes through cloth is let through the cloth it is caught in, and no other. Before, a
   shirt caught in its own dart could go through the trousers under it.
 
+- Once every stitch is within 2 cm, one whose sides are within half a centimetre has the last word in each sub-step,
+  as it has in a sewn garment. Before, cloth pushed off cloth opened such a seam again, as at a collar where several
+  layers meet, by up to 0.8 cm, and the garment counted as being sewn for 3 seconds more. A stitch still further open
+  has no last word: it pulled cloth through the cloth it was on its way round. Added on 22 December 2026.
+
 ## What follows
 
 - A garment is sewn in 0.2 to 0.35 seconds of cloth time, whatever its panels.
