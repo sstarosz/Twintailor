@@ -1,0 +1,14 @@
+# How the cloth solver does on physics, over time
+
+Each merge to `main` is rated on small set-ups with a known right answer. 100 is right; 50 is as far off as is hard to accept.
+What is asked, and how it is scored: [the cloth's physics](https://github.com/sstarosz/Twintailor/blob/main/docs/cloth-physics.md).
+
+![Score of each test at each merge; the numbers are in the table below](trend.svg)
+
+▲ and ▼ are the points won and lost since the merge before, over the set-ups both have. The time of a step is not counted.
+
+| Merged | Change | All | A fold, at a seam and at a crease | Cloth against cloth | Friction on a slope | A seam that closes | Stretch | Stiffness | Cloth on a body | A piece with several seams | Where seams meet | A stretched band, as at a waist |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-22 | [`05b1e62`](https://github.com/sstarosz/Twintailor/commit/05b1e62e7ffa001efeed5f29cfc7e3e0d1ad3e23) The solver is rated on physics at each merge, and a change of it beside main ([#545](https://github.com/sstarosz/Twintailor/pull/545)) | 89 | 96 | 53 | 95 | 92 | 95 | 81 | 73 | 96 | 100 | 92 |
+
+Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).
