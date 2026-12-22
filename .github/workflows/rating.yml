@@ -93,7 +93,7 @@ jobs:
           beside=()
           [ ! -f main-run/run.json ] || beside=(--beside main-run)
           out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
-          mv rated/index.html cloth-physics.html
+          node tests/probes/rating.mjs page $([ ! -f main-run/run.json ] || echo main-run/run.json) rated/run.json > cloth-physics.html
 
       # Not zipped, so that the link opens the page in the browser.
       - name: Keep the page

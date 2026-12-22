@@ -5,7 +5,8 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {test} from "node:test";
-import {compare, keep} from "./rating.mjs";
+import {gunzipSync} from "node:zlib";
+import {compare, keep, pageOf} from "./rating.mjs";
 
 const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
 const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
@@ -28,6 +29,14 @@ test("what happens on the way does not count", () => {
 });
 test("a set-up that main does not have moves no average", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)], [answer(10)])), /Safe[\s\S]*\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
+});
+test("the page has the answers before the films, and first the films of what became worse", () => {
+    const made = pageOf([run("main", [answer(80)], [answer(90)]), run("mine", [answer(80)], [answer(20)])]);
+    const films = [...made.matchAll(/<script type="text\/plain" id="([^"]*)">([^<]*)</g)];
+    assert.deepEqual(films.map(f => f[1]), ["film-0-1", "film-1-1", "film-0-0", "film-1-0"]);
+    assert.ok(made.indexOf('"film":"film-1-1"') < films[0].index);
+    assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
+    assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
 });
 test("each merge is kept without its film, once, and the page has the newest first with what it won", () => {
     const folder = mkdtempSync(join(tmpdir(), "rating-"));
