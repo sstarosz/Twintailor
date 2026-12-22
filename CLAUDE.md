@@ -130,6 +130,9 @@ These are goals. Where the program falls short of them is in
   it found, and each set-up that ends worse is explained or fixed. It blocks
   nothing; the owner weighs it
   ([decision 0123](docs/decisions/0123-a-change-of-the-solver-is-rated-beside-main.md)).
+- **Speed never changes the result.** A change that makes the solver faster gives the same drape; one that does not
+  is a change of the physics and is proposed as that
+  ([decision 0128](docs/decisions/0128-speed-never-changes-the-result.md)).
 - After a change to `sim`, `session` or the drawing, run the benchmarks; see
   [`docs/benchmarks.md`](docs/benchmarks.md). New baselines only when the
   owner agrees.

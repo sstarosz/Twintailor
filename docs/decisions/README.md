@@ -153,3 +153,4 @@ Write "reason not recorded" rather than guessing one.
 | 0125 | [Two layers lie as far apart as those two are thick](0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md) | 22 December 2026 |
 | 0126 | [A closed seam is one row of points](0126-a-closed-seam-is-one-row-of-points.md) | 22 December 2026 |
 | 0127 | [A cloth keeps its sub-steps from first to last](0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md) | 22 December 2026 |
+| 0128 | [Speed never changes the result](0128-speed-never-changes-the-result.md) | 22 December 2026 |

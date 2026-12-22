@@ -9,6 +9,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
 | Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve that fits closely drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
+| Cloth sewn over other cloth: a sheet drawn by its seams onto one in its way, so that they meet at 1, 2 and 3 m/s; a jacket's sleeve drawn shut over a shirt's that has 1 mm or 1 cm to spare, both at once; a sleeve sewn to an armhole and shut, on a bare arm and over a sleeve | the seams shut in time, and no cloth is through other cloth afterwards. Today the loose sleeve is caught in the seam over it, at 2 cm particles: the straight way between a seam's two edges runs through what is worn under it |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
@@ -26,7 +27,7 @@ Each runs with 2 cm and 1 cm between particles, as the answer must not change wi
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting` or `band` runs one test):
+After a change, beside that run (`--only fold`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting` or `band` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
@@ -129,7 +130,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
 | A strip sewn to an edge half its length, as a ruffle is, and to one a third of it | the seam shuts, and the long side stands in waves that do not go through each other | the owner, 22 December 2026 |
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |
-| A sleeve of 0.3 mm in a sleeve of 1 mm, drawn shut round one arm, and left for some seconds | no crossings, at any distance the layers are asked to keep; with less than half a millimetre to spare the body pushes the inner one through the outer | the School uniform sample, 22 December 2026 |
+| A whole outfit's worth of the same: a loose shirt body with a jacket sewn shut over it at the sides and shoulders, all seams at once | no crossings; the School uniform sample has 300 to 450 of them, nearly all within 3 cm of a seam, from the moment its seams shut, and none of the three set-ups of "sewn over" shows as many | the School uniform sample, 22 December 2026 |
 | A tight band drawn shut over a loose sheet on a body, as a waistband over a tucked shirt | the band closes, the sheet stays under it, no crossings | the School uniform sample, 22 December 2026 |
 | A sheet sewn by its left edge to its right one, dropped on the floor: a flat loop | two layers that lie apart; today they lie through each other | a test of the solver, 22 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
