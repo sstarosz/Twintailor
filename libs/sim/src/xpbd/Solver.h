@@ -439,6 +439,7 @@ private:
         std::vector<Plane> planes;
         double longest = 0.0;           // cm: its longest side in the flat pattern
         bool through = false;           // it goes right through the body
+        bool letGo = false;  // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another

@@ -1551,11 +1551,12 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
 // under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
 void Solver::findCaught() {
     caught_.assign(cloth_.at.size(), 0);
-    for (const std::vector<OverSkin>& of : overSkin_)
-        for (const OverSkin& one : of) {
-            if (!one.through) continue;
+    for (std::vector<OverSkin>& of : overSkin_)
+        for (OverSkin& one : of) {
             const Vec3 a = cloth_.at[one.who[0]], b = cloth_.at[one.who[1]], c = cloth_.at[one.who[2]];
-            if (std::max({length(b - a), length(c - b), length(a - c)}) < pulledLong * one.longest) continue;
+            // Until it is out: held again as soon as it is shorter, it would go to and fro, a cuff on a hand for ever.
+            one.letGo = one.through && (one.letGo || std::max({length(b - a), length(c - b), length(a - c)}) >= pulledLong * one.longest);
+            if (!one.letGo) continue;
             for (const uint32_t i : one.who) caught_[i] = 1;
         }
     // And a stitch whose sides have not met: held off the skin, they never would.

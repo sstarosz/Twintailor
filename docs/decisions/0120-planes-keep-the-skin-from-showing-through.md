@@ -26,7 +26,8 @@ triangles had skin showing through after four seconds.
 - Planes leave a stitch alone while its two sides are more than half a centimetre apart. Held off the skin apart from
   each other, they stayed so, and a Fitted shirt counted as being sewn for 3 seconds more.
 - A triangle that goes through the body and is pulled to 1.5 times its length has a corner caught there, as between an arm and
-  the side. The planes under the triangles beside it let go until it is out. Without that, the T-shirt body stayed
+  the side. The planes under the triangles beside it let go until it is out, not only until it is shorter: a cuff on a
+  thumb was let go and held again for ever, and a step took three times as long. Without letting go, the T-shirt body stayed
   caught in the armpit, pulled to four times its length, where with no planes it came free by itself two seconds after Play.
 
 ## Consequences
