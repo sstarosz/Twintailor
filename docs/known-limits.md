@@ -579,7 +579,8 @@ label on GitHub.
     body pushes the inner one out
     ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
   - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings: at the
-    collar, and where the inner one is pressed between the body and the outer one.
+    collar, and where the inner one is pressed between the body and the outer one, as the shirt at the back of the
+    right elbow. A pull by hand brings it back under.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but

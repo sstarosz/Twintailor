@@ -902,7 +902,9 @@ Document fittedShirtAndTrousers() {
 // sleeves. A front is cut away from its point under the bust in a curve to the side seam, and the back has a notch in
 // the middle of its hem. The right front and the right sleeve are mirrored instances.
 void addCroppedJacket(Document& doc, FabricId fabric) {
-    const Param bust          = doc.add(Parameter{.name = "jacket_bust", .value = 98_cm});  // its ease and the shirt under it included
+    const Param bust          = doc.add(Parameter{.name = "jacket_bust", .value = 93_cm});  // its ease and the shirt under it included
+    const Param backWidth     = doc.add(Parameter{.name = "jacket_back", .value = 44_cm});  // narrower than the fronts, which hang open
+    const Param waistIn       = doc.add(Parameter{.name = "jacket_waist_in", .value = 4_cm});  // each side of the back, at its hem
     const Param length        = doc.add(Parameter{.name = "jacket_length", .value = 34_cm});
     const Param frontUp       = doc.add(Parameter{.name = "jacket_cut_away", .value = 12_cm});  // from the hem at the side up to the front's point
     const Param notch         = doc.add(Parameter{.name = "jacket_back_notch", .value = 5.5_cm});
@@ -911,27 +913,27 @@ void addCroppedJacket(Document& doc, FabricId fabric) {
     const Param shoulderWidth = doc.add(Parameter{.name = "jacket_shoulder_width", .value = 36_cm});
     const Param shoulderDrop  = doc.add(Parameter{.name = "jacket_shoulder_drop", .value = 4_cm});
     const Param armholeDepth  = doc.add(Parameter{.name = "jacket_armhole_depth", .value = 24.5_cm});
-    const Expr quarter = bust / 4;
 
     struct Half {
         PanelId panel;
+        Expr width;
         OpRef<Rect> body;
         EdgeRef armhole;
     };
     // Both are drawn from the centre line, their left edge, to the side.
-    const auto half = [&](const char* name) {
+    const auto half = [&](const char* name, const Expr& width) {
         const PanelId panel = doc.add(Panel{.name = name, .fabric = fabric});
-        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = length}), "Quarter of the jacket");
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = width, .height = length}), "Half of its width");
         const OpRef<AddPoint> underarm = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (length - armholeDepth) / length}}), "Underarm point");
         const EdgeRef armhole = underarm.after(body.right());
-        return Half{.panel = panel, .body = body, .armhole = armhole};
+        return Half{.panel = panel, .width = width, .body = body, .armhole = armhole};
     };
     const auto shoulderAndArmhole = [&](const Half& of) {
-        named(doc, doc.add(of.panel, AdjustPoint{.corner = of.body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop}), "Shoulder tip");
+        named(doc, doc.add(of.panel, AdjustPoint{.corner = of.body.topRight(), .dx = -(of.width - shoulderWidth / 2), .dy = -shoulderDrop}), "Shoulder tip");
         named(doc, doc.add(of.panel, Curve{.edge = of.armhole, .bulge = -3.5_cm}), "Armhole");
     };
     // The front's opening runs from the neck straight down to its point, and from there in a curve to the side.
-    const Half front = half("jacket left front");
+    const Half front = half("jacket left front", bust / 2 - backWidth / 2);
     named(doc, doc.add(front.panel, AdjustPoint{.corner = front.body.topLeft(), .dx = neckWidth, .dy = 0_cm}), "Neck point");
     named(doc, doc.add(front.panel, AdjustPoint{.corner = front.body.bottomLeft(), .dx = 2_cm, .dy = frontUp}), "Front point");
     shoulderAndArmhole(front);
@@ -939,13 +941,14 @@ void addCroppedJacket(Document& doc, FabricId fabric) {
     const PanelId rightFront = doc.add(Panel{.name = "jacket right front", .fabric = fabric});
     doc.add(rightFront, Instance{.source = front.panel, .mirrored = true});
 
-    const Half back = half("jacket back");
-    const OpRef<AddPoint> neck = named(doc, doc.add(back.panel, AddPoint{.at = {back.body.top(), (quarter - neckWidth) / quarter}}), "Neck point");
+    const Half back = half("jacket back", backWidth / 2);
+    const OpRef<AddPoint> neck = named(doc, doc.add(back.panel, AddPoint{.at = {back.body.top(), (back.width - neckWidth) / back.width}}), "Neck point");
     shoulderAndArmhole(back);
     named(doc, doc.add(back.panel, AdjustPoint{.corner = back.body.topLeft(), .dx = 0_cm, .dy = -backNeckDrop}), "Neckline drop");
     named(doc, doc.add(back.panel, Bezier{.edge = neck.after(back.body.top()), .startHandle = {0_cm, -backNeckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}}), "Neckline");
     named(doc, doc.add(back.panel, AddPoint{.at = {back.body.bottom(), 3.5_cm}, .measured = AddPoint::Measured::FromStart}), "Notch point");
     named(doc, doc.add(back.panel, AdjustPoint{.corner = back.body.bottomLeft(), .dx = 0_cm, .dy = notch}), "Notch");
+    named(doc, doc.add(back.panel, AdjustPoint{.corner = back.body.bottomRight(), .dx = -waistIn, .dy = waistIn * waistIn / (2 * (length - armholeDepth))}), "Side");  // up, so that it stays as long as the front's
     const OpRef<Mirror> fold = named(doc, doc.add(back.panel, Mirror{.across = back.body.left()}), "Centre fold");
 
     // The back is turned round in space: the left front meets the back's mirrored half.
@@ -958,7 +961,7 @@ void addCroppedJacket(Document& doc, FabricId fabric) {
 
     const Param bicep        = doc.add(Parameter{.name = "jacket_bicep", .value = 38_cm});
     const Param sleeveLength = doc.add(Parameter{.name = "jacket_sleeve_length", .value = 40_cm});  // under the arm
-    const Param capHeight    = doc.add(Parameter{.name = "jacket_cap_height", .value = 14_cm});
+    const Param capHeight    = doc.add(Parameter{.name = "jacket_cap_height", .value = 13.5_cm});
     const Param wrist        = doc.add(Parameter{.name = "jacket_wrist", .value = 26_cm});
     const PanelId     leftSleeve = doc.add(Panel{.name = "jacket left sleeve", .fabric = fabric});
     const OpRef<Rect> sleeve     = named(doc, doc.add(leftSleeve, Rect{.width = bicep / 2, .height = sleeveLength}), "Half the bicep");

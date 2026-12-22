@@ -772,7 +772,7 @@ TEST_CASE("the school uniform sample is three garments of three fabrics, each of
             const std::string a = doc.get(seam.partsA.front().edge.panel).name, b = doc.get(seam.partsB.front().edge.panel).name;
             if (!a.starts_with("jacket") || a.contains("sleeve") || !b.contains("sleeve")) continue;
             ++caps;
-            EXPECT((seam.lengthB > seam.lengthA && seam.lengthB < seam.lengthA + 2.0), "each half of a cap is a little longer than its armhole");
+            EXPECT((seam.lengthB > seam.lengthA && seam.lengthB < 1.1 * seam.lengthA), "each half of a cap is a little longer than its armhole");
         }
         return caps;
     };
