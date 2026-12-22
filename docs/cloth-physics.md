@@ -13,7 +13,8 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
 | A strip that sticks out over an edge | it droops as a beam of its stiffness does |
-| A sheet on a ball and on an arm, which then rises gently | never under the skin, 3 mm off it, and it stays where it lay |
+| A sheet on a ball and on an arm | never under the skin, 3 mm off it, and it stays where it lay |
+| Next milestone: the arm then rises gently | the same, and the sheet rides along |
 | A sheet over a tip of 1, 1.5 and 3 cm, as a shoulder or a breast has | no triangle of the cloth has skin showing through |
 | Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
 | Four pieces apart on the floor, all drawn to one middle at once | no hole, and the whole neither moves away nor turns |
@@ -45,15 +46,38 @@ Below it are the set-ups to open. The list at the left holds the set-ups, those 
 the earlier run first; the arrow keys step through them and each plays beside it, with the right answer drawn dashed
 and a ring where a hand holds the cloth. Time runs slower while the cloth moves fast. `results.csv` has every number.
 
+Drag turns the view, the right or the middle button (or Shift) moves it, and the wheel zooms to the pointer. The buttons
+above the view, and keys:
+
+| Button | Key | Shows |
+| --- | --- | --- |
+| Action | F | where it happens in this test: the edge of a pile, the way of the hand, the middle where seams meet |
+| Whole | A | all of the set-up |
+| Front, Side, Top | 1, 2, 3 | the same place, seen straight on; once more goes back |
+
+The choice stays for the next set-up. What each test frames is `action` in `physics.html`.
+
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
 cloth, and bars under the time show how many there are at each moment.
 
 An answer's points are 100 / (1 + how far off / what earns half). From them the page works out a set-up's score, in one
-of two ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
+of three ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
 
+- **2.1** is 2.0 with the [next milestone](#the-next-milestone) apart. GitHub uses it, without the time.
 - **2.0** is the geometric mean of all answers, with the time of a step as a fifth of it, which earns half at 1/60 s.
   Each answer that gets better raises it, and a low one weighs more than a high one.
 - **1.0** is the worst answer alone. It hides what became better beside it.
+
+So a score of 2.0 is compared with 2.0 only: choose the same one for both.
+
+### The next milestone
+
+Set-ups that ask for what the program does not do yet have a group and a score of their own, "Next milestone". They
+run and are shown as all others, and count in no other score and not in what Summary says. Today it holds the arm that
+rises, as no body moves yet.
+
+The list `next` in `physics.html` puts a set-up there, by its test and a part of its name. Take its line out and it
+counts again. Older runs, and the history on GitHub, are grouped by the same list.
 
 A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
 everywhere, the page says so and leaves the time out of both scores.
@@ -86,5 +110,4 @@ once and unpacks the film of a set-up when it is opened.
 - The time of a step is that of the computer it ran on: compare runs of one computer only.
 - Garments and repeated timings are not in it. On GitHub the time of a step is not rated at all, as its computers differ.
 - The history on GitHub is of answers from there. A run of your own machine is compared with another of your own.
-- The program has no body that moves yet: the rising arm asks what a moving avatar will need.
 - The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.
