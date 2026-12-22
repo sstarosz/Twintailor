@@ -77,6 +77,8 @@ struct Moment {
 struct Case {
     std::string test, name;
     double particles = 0.0;
+    std::string added;  // the day it came into the rating, as 2026-12-22; none for the first ones
+    std::string says;   // one plain line under its title: what happens, and what should
     std::vector<Asked> asked;
     double milliseconds = 0.0;  // a step, on average
     std::vector<std::array<uint32_t, 3>> triangles;
@@ -428,7 +430,8 @@ void askSewnOver(Case& made, Bench& bench, double gap, int steps) {
 // and is held at its two ends: as a jacket's panel is drawn onto a shirt. A seam gathers speed as it closes, so the
 // further off the sheet starts, the faster the two meet.
 Case drawnOnto(double speed, double particles) {
-    Case made{.test = "over", .name = words("a sheet drawn by its seams onto one in its way at %.0f cm/s", speed), .particles = particles};
+    Case made{.test = "over", .name = words("a sheet drawn by its seams onto one in its way at %.0f cm/s", speed), .particles = particles, .added = "2026-12-22",
+              .says = "The upper sheet is pulled down by seams at its left and right edge and hits the sheet under it at " + words("%.0f", speed) + " cm/s. It should stop on that sheet and not go through it."};
     const double gap = speed * speed / (2.0 * seamGathers);
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
@@ -474,7 +477,8 @@ double jacketRound(double spare) { return shirtRound(spare) + sim::apartWhenTouc
 // A shirt's sleeve and a jacket's over it are drawn shut round one arm at the same time, both open underneath. The
 // straight way between the two edges of a seam runs through the arm and what is worn on it: the edges have to go round.
 Case twoSleeves(double spare, double particles) {
-    Case made{.test = "over", .name = words("a sleeve drawn shut over one that has %.1f cm to spare", spare), .particles = particles};
+    Case made{.test = "over", .name = words("a sleeve drawn shut over one that has %.1f cm to spare", spare), .particles = particles, .added = "2026-12-22",
+              .says = "A shirt sleeve, " + words("%.1f", spare) + " cm wider than the arm, and a jacket sleeve over it are both open underneath and are sewn shut at the same time. The shirt should end inside the jacket, with none of it through the jacket."};
     Setup setup;
     setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
     sleeve(setup, setup.document.add(shirting()), particles, shirtRound(spare), shirtRound(spare) + 1.0, -12, 24);
@@ -489,7 +493,8 @@ Case twoSleeves(double spare, double particles) {
 // held and stands across the arm, as the body of the jacket does. The arm is bare, or wears a shirt's sleeve that is
 // shut already and held where it goes through the armhole.
 Case armhole(bool overSleeve, double particles) {
-    Case made{.test = "over", .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a sleeve" : "on a bare arm"), .particles = particles};
+    Case made{.test = "over", .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a sleeve" : "on a bare arm"), .particles = particles, .added = "2026-12-22",
+              .says = std::string("A jacket sleeve is sewn shut round the arm and, at the same time, pulled along it to the ring, which is held like the body of the jacket.") + (overSleeve ? " The arm wears a shirt sleeve already. The shirt should stay inside the jacket sleeve." : " The seams should shut, with no cloth through cloth.")};
     constexpr double spare = 1.0, gap = 6.0, at = 12.0, wide = 4.0, length = 20.0;
     const double round = jacketRound(spare);
     Setup setup;
@@ -519,7 +524,8 @@ Case armhole(bool overSleeve, double particles) {
 // are sewn at both sides and along the top, all six seams at once, as an outfit is put on: each hangs on the post as
 // a pillowcase would.
 Case twoBodies(double spare, double particles) {
-    Case made{.test = "over", .name = words("a jacket's body sewn over a shirt's with %.1f cm to spare", spare), .particles = particles};
+    Case made{.test = "over", .name = words("a jacket's body sewn over a shirt's with %.1f cm to spare", spare), .particles = particles, .added = "2026-12-22",
+              .says = "A shirt, " + words("%.1f", spare) + " cm wider than the post, and a jacket over it: each is a front and a back, sewn at both sides and along the top at the same time. Both should hang on the post, the shirt inside the jacket everywhere, also at the top corners, and their hems at one height."};
     constexpr double post = 9.0, tall = 28.0;
     Setup setup;
     setup.body = tests::limb({0, 60, 0}, {0, 108, 0}, post, post, 48);
@@ -541,6 +547,9 @@ Case twoBodies(double spare, double particles) {
     Bench bench(setup, made, steps);
     askSewnOver(made, bench, gap, steps);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    // Both are as long and hang from the top of the post: a garment that rides up the post, or slides down it, shows at its hem.
+    const auto hem = [&](uint32_t panel) { return std::ranges::min(bench.at(panel), {}, &Vec3::y).y; };
+    made.asked.push_back({"hem of the jacket above the hem of the shirt", 0, std::min(hem(2), hem(3)) - std::min(hem(0), hem(1)), 1, "cm"});
     return made;
 }
 
@@ -1095,7 +1104,7 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
     const auto corners = [&](const auto& t) { out << t[0] << ',' << t[1] << ',' << t[2]; };
     out << "{\"name\":\"" << name << "\",\"timed\":" << (timed ? "true" : "false") << ",\"cases\":";
     each(cases, [&](const Case& c) {
-        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"ms\":" << c.milliseconds << ",\"asked\":";
+        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0) << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
         });

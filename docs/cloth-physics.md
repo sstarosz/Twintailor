@@ -87,7 +87,7 @@ counts again. Older runs, and the history on GitHub, are grouped by the same lis
 A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
 everywhere, the page says so and leaves the time out of both scores.
 
-The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name. "Collapse all"
+The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name, or newest first, by the day a set-up was added (those from before 22 December 2026 have no day and come last). A set-up added since then says under its title, in one line, what happens in it and what should. "Collapse all"
 leaves only the groups with their scores.
 
 Only how a set-up ends counts: crossings while the pieces are being sewn are listed and do not lower
