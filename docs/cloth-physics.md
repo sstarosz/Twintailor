@@ -76,7 +76,8 @@ The workflow [Cloth physics](../.github/workflows/rating.yml) runs all tests
 - **On request**, for any branch: Actions > Cloth physics > Run workflow. An open pull request of the branch gets the comment.
 
 It is compared with the newest rated `main` that the branch has in it. The pages and the films stay for 90 days; the
-answers on `ratings` stay for good.
+answers on `ratings` stay for good. The page there is a fifth of the size of the program's own: it shows the answers at
+once and unpacks the film of a set-up when it is opened.
 
 ## What it does not say
 

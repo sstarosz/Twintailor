@@ -70,7 +70,13 @@ const inTime=1000/60,timeWeighs=.2,timePoints=c=>100/(1+c.ms/inTime);
 let scoring="2.0";
 const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(log(ends(c))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
 const show=(v,u)=>(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
-for(const run of runs)for(const c of run.cases){c.times=c.times.map(t=>+t.toFixed(3));for(const a of c.asked)if(!a.unit)a.unit="count";for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i]}
+for(const run of runs)for(const c of run.cases)for(const a of c.asked)if(!a.unit)a.unit="count";
+// The film of a set-up is unfolded when it is first opened. A page of GitHub (rating.mjs) has the films packed, below this
+// script: the answers show at once, while the films are still on their way.
+const filmed=c=>c.unfolded??=(async()=>{
+ if(c.film){let there;while(!(there=$(c.film))){if(document.readyState!=="loading")throw Error("The page came without it. Load it again.");await new Promise(r=>setTimeout(r,100))}
+  Object.assign(c,await new Response(new Blob([Uint8Array.from(atob(there.textContent),x=>x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json());there.remove()}
+ c.times=c.times.map(t=>+t.toFixed(3));for(let f=1;f<c.frames.length;f++)for(let i=0;i<c.frames[f].length;i++)c.frames[f][i]+=c.frames[f-1][i]})();
 const mine=runs[runs.length-1],was=runs.length>1?runs[0]:null,tests=Object.keys(about).filter(t=>mine.cases.some(c=>c.test===t));
 const of=(run,t)=>run.cases.filter(c=>c.test===t);
 
@@ -186,7 +192,7 @@ const views=[...$("views").querySelectorAll(".view")].map(v=>new View(v.querySel
 function draw(){if(!scene.c)return;views.forEach(v=>v.draw());slider.value=scene.pos;const c=scene.c,near=place(c,timeAt(scene.pos))[0];$("clock").textContent=timeAt(scene.pos).toFixed(2)+" s"+(c.hand[near]>=0?", held by the hand":c.hand.some(p=>p>=0)&&near?", let go":"")}
 function stop(){cancelAnimationFrame(scene.playing);scene.playing=0;$("play").textContent="Play"}
 // From the beginning, each kept frame for as long as any other: a little of cloth that moves fast fills most of it.
-function start(){stop();$("play").textContent="Stop";const end=scene.times.length-1,takes=Math.min(9000,Math.max(3000,end*70));if(scene.pos>=end)scene.pos=0;let last=performance.now();
+function start(){stop();if(!scene.c)return;$("play").textContent="Stop";const end=scene.times.length-1,takes=Math.min(9000,Math.max(3000,end*70));if(scene.pos>=end)scene.pos=0;let last=performance.now();
  const real=$("speed").getAttribute("aria-pressed")==="true";let time=timeAt(scene.pos);
  const next=now=>{if(real){time+=(now-last)/1000;const i=scene.times.findIndex(t=>t>time);scene.pos=i<0?end:Math.max(0,i-1+(time-scene.times[i-1])/(scene.times[i]-scene.times[i-1]))}else scene.pos=Math.min(end,scene.pos+(now-last)/takes*end);last=now;draw();if(scene.pos>=end)return stop();scene.playing=requestAnimationFrame(next)};scene.playing=requestAnimationFrame(next)}
 $("play").onclick=()=>scene.playing?stop():start();$("speed").onclick=()=>{$("speed").setAttribute("aria-pressed",$("speed").getAttribute("aria-pressed")!=="true");scene.pos=0;start()};slider.oninput=()=>{stop();scene.pos=+slider.value;draw()};
@@ -195,15 +201,18 @@ $("worst").onclick=()=>{stop();scene.pos=Math.max(0,scene.times.findIndex(t=>Mat
 function marks(){const n=scene.times.length-1||1,w=1000,high=18,{most}=worst();$("worst").disabled=!most;const of=runs.map((r,k)=>({r,c:views[k].c,k}));
  $("marks").setAttribute("viewBox",`0 0 ${w} ${of.length*(high+3)}`);$("marks").setAttribute("preserveAspectRatio","none");$("marks").style.height=of.length*(high+3)+"px";
  $("marks").innerHTML=of.map(({r,c,k})=>{const base=(k+1)*(high+3)-2;return`<g><title>${r.name}: triangles that go through others</title><line x1="0" x2="${w}" y1="${base}" y2="${base}" stroke="#323a45"/>`+(c?scene.times.map((t,i)=>{const x=c.crossing[place(c,t)[0]].length/2;if(!x)return"";const tall=Math.max(3,Math.sqrt(x/most)*high),wide=Math.max(3,w/n*.7);return`<rect x="${i/n*(w-14)+7-wide/2}" y="${base-tall}" width="${wide}" height="${tall}" fill="#ff4d4d"/>`}).join(""):"")+"</g>"}).join("")}
-function pick(i){stop();at=i;const c=scene.c=shown[i],t=c.test;views.forEach((v,n)=>v.c=twin(runs[n],c));
+async function pick(i){stop();at=i;const c=shown[i],t=c.test,both=runs.map(r=>twin(r,c));
  $("list").querySelectorAll("button").forEach(b=>{const on=+b.dataset.i===i;b.setAttribute("aria-pressed",on);if(on){b.closest("details").open=true;b.scrollIntoView({block:"nearest"})}});
- $("title").textContent=about[t][0]+": "+sized(c);$("about").textContent=about[t][1]+" "+about[t][2];
+ $("title").textContent=about[t][0]+": "+sized(c);$("about").textContent=about[t][1]+" "+about[t][2];answers(c);
+ scene.c=null;views.forEach(v=>{v.c=null;v.canvas.width=v.canvas.width;v.label.textContent="Loading"});$("marks").innerHTML="";
+ try{await Promise.all(both.filter(Boolean).map(filmed))}catch(e){if(shown[at]===c)views.forEach(v=>v.label.textContent=e.message);return}
+ if(shown[at]!==c)return; // another was opened meanwhile
+ scene.c=c;views.forEach((v,n)=>{v.c=both[n];v.label.textContent=""});
  scene.times=[...new Set(views.flatMap(v=>v.c?v.c.times:[]))].sort((a,b)=>a-b);
  const low=[1e9,1e9,1e9],high=[-1e9,-1e9,-1e9];for(const pts of [c.frames[0],c.right.length?c.right.flat():c.frames[c.frames.length-1]])for(let k=0;k<pts.length;k++){low[k%3]=Math.min(low[k%3],pts[k]);high[k%3]=Math.max(high[k%3],pts[k])}
  scene.middle=low.map((l,k)=>(l+high[k])/2);scene.size=Math.max(...low.map((l,k)=>high[k]-l))*1.15;scene.yaw=t==="fold"?1.1:t==="slope"?.25:t==="layers"&&c.name.includes("curtain")?1.1:.5;scene.zoom=t==="fold"?1.15:1;
- slider.max=scene.times.length-1;scene.pos=0;marks();
- $("data").innerHTML="<table><tr><th>Question<th>Right answer"+runs.map(r=>`<th>${r.name}<th>Points`).join("")+"</tr>"+c.asked.map((a,q)=>`<tr${a.onTheWay?' class="soft"':""}><td>${a.what}${a.onTheWay?" (does not count)":""}<td>${show(a.right,a.unit)}`+runs.map(r=>{const o=twin(r,c)?.asked[q];return o?`<td>${show(o.got,o.unit)}<td class="${grade(o.points)}"><b>${o.points.toFixed(0)}</b>`:"<td><td>"}).join("")).join("")+(!timed?"":`<tr${scoring==="1.0"||busy?' class="soft"':""}><td>Time of a step${scoring==="1.0"||busy?" (does not count)":""}<td>`+runs.map(r=>{const o=twin(r,c);return o?`<td>${o.ms.toFixed(1)} ms<td class="${grade(timePoints(o))}"><b>${timePoints(o).toFixed(0)}</b>`:"<td><td>"}).join(""))+`<tr title="${rule()}"><td><b>Score ${scoring}</b><td>`+runs.map(r=>{const o=twin(r,c);return o?`<td><td class="${grade(points(o))}"><b>${points(o).toFixed(0)}</b>`:"<td><td>"}).join("")+`</table>`;
- draw();start()}
+ slider.max=scene.times.length-1;scene.pos=0;marks();draw();start()}
+function answers(c){$("data").innerHTML="<table><tr><th>Question<th>Right answer"+runs.map(r=>`<th>${r.name}<th>Points`).join("")+"</tr>"+c.asked.map((a,q)=>`<tr${a.onTheWay?' class="soft"':""}><td>${a.what}${a.onTheWay?" (does not count)":""}<td>${show(a.right,a.unit)}`+runs.map(r=>{const o=twin(r,c)?.asked[q];return o?`<td>${show(o.got,o.unit)}<td class="${grade(o.points)}"><b>${o.points.toFixed(0)}</b>`:"<td><td>"}).join("")).join("")+(!timed?"":`<tr${scoring==="1.0"||busy?' class="soft"':""}><td>Time of a step${scoring==="1.0"||busy?" (does not count)":""}<td>`+runs.map(r=>{const o=twin(r,c);return o?`<td>${o.ms.toFixed(1)} ms<td class="${grade(timePoints(o))}"><b>${timePoints(o).toFixed(0)}</b>`:"<td><td>"}).join(""))+`<tr title="${rule()}"><td><b>Score ${scoring}</b><td>`+runs.map(r=>{const o=twin(r,c);return o?`<td><td class="${grade(points(o))}"><b>${points(o).toFixed(0)}</b>`:"<td><td>"}).join("")+`</table>`}
 const go=by=>{if(shown.length)pick((at+by+shown.length)%shown.length)};
 $("before").onclick=()=>go(-1);$("next").onclick=()=>go(1);
 addEventListener("keydown",e=>{if($("look").style.display==="none")return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();go(e.key==="ArrowDown"?1:-1)}else if(e.key===" "){e.preventDefault();document.activeElement?.blur();$("play").click()}});

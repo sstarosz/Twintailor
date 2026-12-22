@@ -1,15 +1,18 @@
 // What GitHub says of the cloth's physics (.github/workflows/rating.yml): a change beside main, and main over time.
 // It reads the run.json that twintailor_cloth_physics writes, and needs Node.js alone.
 //
+//   node rating.mjs page [main/run.json] mine/run.json > page.html
 //   node rating.mjs compare main/run.json mine/run.json [link to the page] > comment.md
 //   node rating.mjs keep mine/run.json ratings --commit 8968bd1... --date 2026-12-22T09:33:39Z --title "Cloth has its weight (#542)"
 //
-// `keep` puts the run's answers, without its film, into the folder as runs/<date>-<commit>.json, and makes README.md
+// `page` makes the page the program makes, a fifth of the size: the answers first, and after them the film of each
+// set-up, packed, those that became worse before the others. `keep` puts the run's answers, without its film, into the folder as runs/<date>-<commit>.json, and makes README.md
 // and trend.svg anew from all that are there: when the score changes, the whole history is scored by the new one.
 
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {gzipSync} from "node:zlib";
 
 // The page's own rules for a score and for what is worse.
 const page = readFileSync(new URL("physics.html", import.meta.url), "utf8");
@@ -30,15 +33,30 @@ function score(run, test, other = run) {
     return cases.length ? Math.round(mean(cases.map(ends))) : null;
 }
 
+// The answers of a set-up that became better (way 1) or worse (way -1), each beside the earlier one.
+const moved = (was, c, way) => c.asked.map((a, q) => ({a, before: twin(was, c)?.asked[q]}))
+    .filter(({a, before}) => before && !a.onTheWay && (a.points - before.points) * way >= noticed);
+
+export function pageOf(runs) {
+    const films = [], was = runs[0], now = runs.at(-1);
+    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, ms, asked, ...film}, i) => {
+        const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
+        films.push({id, first: mine && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
+        return {test, name, particles, ms, asked, film: id};
+    })}));
+    films.sort((x, y) => y.first - x.first);
+    const answers = heads.map(h => JSON.stringify(h).replaceAll("<", "\\u003c")).join(",");
+    return page.replace("/*RUNS*/", () => answers)
+        .replace(/<\/html>\s*$/, () => films.map(f => `<script type="text/plain" id="${f.id}">${f.packed}</script>\n`).join("") + "</html>\n");
+}
+
 // What a run says beside an earlier one, as the page's Summary does, without the time.
 export function compare(was, now, link) {
-    const moved = (c, way) => c.asked.map((a, q) => ({a, before: twin(was, c)?.asked[q]}))
-        .filter(({a, before}) => before && !a.onTheWay && (a.points - before.points) * way >= noticed);
-    const lost = c => moved(c, -1);
+    const lost = c => moved(was, c, -1);
     const fell = c => ends(twin(was, c)) - ends(c);
     const worse = now.cases.filter(c => lost(c).length).sort((x, y) => fell(y) - fell(x));
     const bad = worse.filter(c => fell(c) >= investigated);
-    const better = now.cases.filter(c => moved(c, 1).length).length;
+    const better = now.cases.filter(c => moved(was, c, 1).length).length;
     const [verdict, why] =
         bad.length ? [`❗ Investigate ${setUps(bad.length)}`, `The score of how it ends fell by ${investigated} points or more.`]
         : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, `Slightly worse, none by ${investigated} points or more.`]
@@ -120,11 +138,12 @@ export function keep(run, folder, {commit, date, title}, repository) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [what, one, other, ...rest] = process.argv.slice(2);
     const named = name => rest[rest.indexOf(name) + 1];
-    if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0]));
+    if (what === "page" && one) process.stdout.write(pageOf([one, other].filter(Boolean).map(read)));
+    else if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0]));
     else if (what === "keep" && ["--commit", "--date", "--title"].every(n => rest.includes(n)))
         keep(read(one), other, {commit: named("--commit"), date: named("--date"), title: named("--title")}, `https://github.com/${process.env.GITHUB_REPOSITORY ?? "sstarosz/Twintailor"}`);
     else {
-        console.error("Say compare <earlier run.json> <run.json> [link], or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
+        console.error("Say page [earlier run.json] <run.json>, compare <earlier run.json> <run.json> [link], or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
         process.exit(2);
     }
 }
