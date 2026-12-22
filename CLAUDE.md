@@ -113,8 +113,10 @@ These are goals. Where the program falls short of them is in
   `tests/benchmarks/`. CTest labels: `unit`, `integration`, `benchmark`; a test
   that takes 10 seconds or more on CI is tagged `[slow]` and labelled
   `unit-slow` or `integration-slow`.
-- A failure that comes back is noted as recurring and its cause is looked for;
-  the test is not adjusted once more.
+- **A failing test is answered by fixing the code.** A test is changed only when
+  the test itself is wrong, and the report then says so and why. It is never
+  changed so that it no longer looks at a fault that is still there.
+- A failure that comes back is noted as recurring and its cause is looked for.
 - An old comment in the code is not evidence. Measure, or look.
 - Build and run:
 
