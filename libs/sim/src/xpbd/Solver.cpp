@@ -1580,6 +1580,12 @@ void Solver::findCaught() {
     // And a stitch whose sides have not met: held off the skin, they never would.
     for (const Thread& thread : threads_)
         if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
+    // A point of a seam is let go as a whole: held by its other side, it would stay caught.
+    for (std::size_t n = 0, from = 0; n < joinedEnds_.size(); from = joinedEnds_[n++]) {
+        const std::span<const uint32_t> point = std::span(joined_).subspan(from, joinedEnds_[n] - from);
+        if (std::ranges::any_of(point, [&](uint32_t i) { return caught_[i] != 0; }))
+            for (const uint32_t i : point) caught_[i] = 1;
+    }
 }
 
 void Solver::keepOffSkin(std::size_t piece) {
@@ -1615,12 +1621,14 @@ void Solver::findPlanes(const Now& now) {
 void Solver::keepToPlanes() {
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
         onEach(*some, [&](std::size_t piece, PartTimes&) { keepOffSkin(piece); });
-    // Each side of a seam lies on planes of its own. Held back apart from each other, its two would come apart.
-    for (const Thread& thread : threads_) {
-        if (!thread.holds || thread.under != 0.0) continue;
-        const uint32_t a = thread.a, b = thread.b;
-        cloth_.pushedOut[a] = cloth_.pushedOut[b] = (cloth_.pushedOut[a] + cloth_.pushedOut[b]) * 0.5;
-        cloth_.pressed[a] = cloth_.pressed[b] = (cloth_.pressed[a] + cloth_.pressed[b]) * 0.5;
+    // Each side of a seam lies on planes of its own, and is held back by them as the one point it is.
+    for (std::size_t n = 0, from = 0; n < joinedEnds_.size(); from = joinedEnds_[n++]) {
+        const std::span<const uint32_t> point = std::span(joined_).subspan(from, joinedEnds_[n] - from);
+        Vec3 pushed{};
+        double pressed = 0.0;
+        for (const uint32_t i : point) pushed = pushed + cloth_.pushedOut[i], pressed += cloth_.pressed[i];
+        const double part = 1.0 / static_cast<double>(point.size());
+        for (const uint32_t i : point) cloth_.pushedOut[i] = pushed * part, cloth_.pressed[i] = pressed * part;
     }
 }
 
@@ -1854,6 +1862,7 @@ Solver::Now Solver::startStep(const Body& body) {
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
     listWhatTurns();
+    findJoined();
     if (sewing() && pulledFor_ == 0.0) {
         shutAfter_.assign(garmentOf_.size(), 0.0);
         for (const Thread& thread : threads_) {
@@ -1929,7 +1938,7 @@ void Solver::pullStitches(bool drawIn, const Now& now, bool onlyMet) {
     const double before = pulledFor_;
     if (drawIn) pulledFor_ += now.h;
     for (Thread& thread : threads_) {
-        if (!thread.holds || (onlyMet && gapOf(thread) > joinedWithin)) continue;
+        if (!thread.holds || thread.joined || (onlyMet && gapOf(thread) > joinedWithin)) continue;
         // A stitch is a thread being drawn in: it may be no longer than the thread has left, and the layers
         // between, and it carries weight like any thread.
         if (drawIn) {
@@ -1974,7 +1983,90 @@ void Solver::pullStitches(bool drawIn, const Now& now, bool onlyMet) {
         if (gap < 1e-9 || gap <= held) continue;
         pull(apart * ((gap - held) / gap));
     }
+    joinPlaces();
 }
+
+// A stitch edge to edge that has met is a stitch no more: its two particles are one point, and where several seams meet
+// so are all of theirs. It keeps them until a side is carried off or left out.
+void Solver::findJoined() {
+    bool changed = false;
+    for (Thread& thread : threads_) {
+        const bool joined = thread.holds && thread.under == 0.0 && thread.left == 0.0 && areSeamsNearlyShut() && gapOf(thread) <= joinedWithin;
+        changed = changed || joined != thread.joined;
+        thread.joined = joined;
+    }
+    if (!changed) return;
+    std::vector<uint32_t> firstWith(cloth_.at.size());
+    std::ranges::iota(firstWith, uint32_t{0});
+    const auto first = [&](uint32_t i) {
+        while (firstWith[i] != i) i = firstWith[i] = firstWith[firstWith[i]];
+        return i;
+    };
+    for (const Thread& thread : threads_) {
+        if (!thread.joined) continue;
+        const auto [lower, higher] = std::minmax({first(thread.a), first(thread.b)});
+        firstWith[higher] = lower;
+    }
+    std::map<uint32_t, std::vector<uint32_t>> points;
+    for (const Thread& thread : threads_)
+        if (thread.joined)
+            for (const uint32_t i : {thread.a, thread.b}) points[first(i)].push_back(i);
+    joined_.clear(), joinedEnds_.clear();
+    for (auto& [lowest, particles] : points) {
+        std::ranges::sort(particles);
+        particles.erase(std::ranges::unique(particles).begin(), particles.end());
+        joined_.insert(joined_.end(), particles.begin(), particles.end());
+        joinedEnds_.push_back(static_cast<uint32_t>(joined_.size()));
+    }
+    joinedAt_.resize(joinedEnds_.size());
+}
+
+namespace {
+
+// What the particles of one point have of a thing, the heavier the more. One that stands still, pinned or held, has it all.
+void makeOne(std::span<const uint32_t> joined, std::span<const uint32_t> ends, std::span<const double> lightness, std::vector<Vec3>& of) {
+    for (std::size_t n = 0, from = 0; n < ends.size(); from = ends[n++]) {
+        const std::span<const uint32_t> point = joined.subspan(from, ends[n] - from);
+        const bool still = std::ranges::any_of(point, [&](uint32_t i) { return lightness[i] == 0.0; });
+        Vec3 sum{};
+        double whole = 0.0;
+        for (const uint32_t i : point) {
+            const double weight = !still ? 1.0 / lightness[i] : lightness[i] == 0.0 ? 1.0 : 0.0;
+            sum = sum + of[i] * weight, whole += weight;
+        }
+        for (const uint32_t i : point)
+            if (lightness[i] > 0.0) of[i] = sum * (1.0 / whole);  // two that both stand still keep their places
+    }
+}
+
+} // namespace
+
+void Solver::joinPlaces() { makeOne(joined_, joinedEnds_, cloth_.lightness, cloth_.at); }
+
+// Cloth pushed off cloth: what pushes one side of a seam pushes the whole point as far, where joinPlaces would leave the half.
+// Of what pushes both the same way the point takes one. Not while seams close: cloth on its way is pushed hard, and pushed
+// twice as far garments ended up through each other more often and were sewn later.
+void Solver::pushApart() {
+    if (sewing()) {
+        contact_.pushApart(cloth_);
+        return;
+    }
+    joinPlaces();
+    for (std::size_t n = 0; n < joinedEnds_.size(); ++n) joinedAt_[n] = cloth_.at[joined_[joinedEnds_[n] - 1]];
+    contact_.pushApart(cloth_);
+    for (std::size_t n = 0, from = 0; n < joinedEnds_.size(); from = joinedEnds_[n++]) {
+        const std::span<const uint32_t> point = std::span(joined_).subspan(from, joinedEnds_[n] - from);
+        if (std::ranges::any_of(point, [&](uint32_t i) { return cloth_.lightness[i] == 0.0; })) continue;
+        Vec3 all{};
+        for (const uint32_t i : point) {
+            const Vec3 one = cloth_.at[i] - joinedAt_[n];
+            const double far = dot(one, one);
+            if (far > 0.0) all = all + one * std::max(0.0, 1.0 - dot(one, all) / far);
+        }
+        for (const uint32_t i : point) cloth_.at[i] = joinedAt_[n] + all;
+    }
+}
+void Solver::joinSpeeds() { makeOne(joined_, joinedEnds_, cloth_.lightness, cloth_.speed); }
 
 void Solver::takeSpeed(std::size_t piece, const Now& now) {
     const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * now.h);
@@ -2074,7 +2166,7 @@ void Solver::step(const Body& body) {
             if (behaviour_.collidesWithItself) {
                 contact_.keepInRoom(cloth_);
                 lap(StepPart::StayInRoom);
-                contact_.pushApart(cloth_);
+                pushApart();
                 lap(StepPart::PushApart);
             }
             // After cloth is kept from cloth, so that it cannot put cloth back under the skin.
@@ -2122,6 +2214,10 @@ void Solver::step(const Body& body) {
                 slowBending(piece);
                 laps.lap(StepPart::SlowBending);
             });
+        // Last, so that a seam's two sides end every sub-step at the very same place.
+        joinPlaces();
+        joinSpeeds();
+        lap(StepPart::Stitches);
         if (sewing()) keepFromTurning();
         lap(StepPart::Turning);
     }

@@ -119,6 +119,33 @@ TEST_CASE("an OBJ holds every particle, its place in the pattern and its normal,
     EXPECT(read.facesAlike, "each corner names the same v, vt and vn");
 }
 
+TEST_CASE("where a seam is closed an OBJ has one vertex for its two sides, and a place in the pattern for each; where it is open, two")
+{
+    const Two start;
+    Meshed made(start.doc);
+    REQUIRE(made.mesh.stitches.size() > 3);
+    for (const Stitch& stitch : made.mesh.stitches) made.positions[stitch.panelB][stitch.pointB] = made.positions[stitch.panelA][stitch.pointA];
+    const Read closed(objOf(start.doc, made.mesh, made.positions).text);
+    EXPECT(closed.v.size() == made.particles - made.mesh.stitches.size(), "a vertex less for each stitch");
+    EXPECT((closed.vt.size() == made.particles && closed.vn.size() == made.particles), "the pattern still has both sides");
+    std::map<std::pair<std::size_t, std::size_t>, int> edges;
+    for (const Read::Group& group : closed.groups)
+        for (const auto& face : group.faces)
+            for (std::size_t c = 0; c < 3; ++c) ++edges[std::minmax(face[c], face[(c + 1) % 3])];
+    // Two rectangles joined along one side: what is left on one face only goes round both.
+    const auto along = [&](const PanelMesh& panel) {
+        std::map<std::pair<uint32_t, uint32_t>, int> sides;
+        for (const auto& t : panel.triangles)
+            for (std::size_t c = 0; c < 3; ++c) ++sides[std::minmax(t[c], t[(c + 1) % 3])];
+        return std::ranges::count_if(sides, [](const auto& side) { return side.second == 1; });
+    };
+    const auto open = std::ranges::count_if(edges, [](const auto& edge) { return edge.second == 1; });
+    EXPECT(open == along(made.mesh.panels[0]) + along(made.mesh.panels[1]) - 2 * (std::ssize(made.mesh.stitches) - 1), "the seam is an edge inside the garment, not its border");
+    const Stitch& first = made.mesh.stitches.front();
+    made.positions[first.panelB][first.pointB].x += 0.1;
+    EXPECT(Read(objOf(start.doc, made.mesh, made.positions).text).v.size() == closed.v.size() + 1, "a stitch 1 mm open has a vertex on each side");
+}
+
 TEST_CASE("an OBJ read back has the particles where they are and the same triangles")
 {
     const Two start;

@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <limits>
+#include <numeric>
 #include <set>
+#include <utility>
 
 #include "Arranging.h"
 #include "twintailor/core/Text.h"
@@ -13,6 +16,8 @@
 namespace twintailor::sim {
 
 namespace {
+
+constexpr std::size_t notWritten = std::numeric_limits<std::size_t>::max();
 
 // The square of the table that the UVs' 0-1 square stands for.
 struct UvSquare {
@@ -53,6 +58,35 @@ std::string unitName(double cm) {
     return std::format("1 unit = {}", formatValue(cm, Unit::Length));
 }
 
+// Of each written particle, the first of those that a closed seam makes one vertex with it; itself, if none. Counted
+// through the written panels, `starts` where each begins.
+std::vector<std::size_t> weldedTo(const ClothMesh& mesh, const Placement& positions, const std::vector<std::size_t>& starts, std::size_t particles) {
+    constexpr double closed = 1e-3;  // cm
+    std::vector<std::size_t> to(particles);
+    std::ranges::iota(to, std::size_t{0});
+    const auto first = [&](std::size_t i) {
+        while (to[i] != i) i = to[i] = to[to[i]];
+        return i;
+    };
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.under != 0.0 || starts[stitch.panelA] == notWritten || starts[stitch.panelB] == notWritten) continue;
+        if (length(positions[stitch.panelA][stitch.pointA] - positions[stitch.panelB][stitch.pointB]) > closed) continue;
+        const std::size_t a = first(starts[stitch.panelA] + stitch.pointA), b = first(starts[stitch.panelB] + stitch.pointB);
+        to[std::max(a, b)] = std::min(a, b);
+    }
+    for (std::size_t& i : to) i = first(i);
+    // Where that would leave a triangle with a corner twice, as at the tip of a dart, they stay apart.
+    std::set<std::size_t> apart;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (starts[p] != notWritten)
+            for (const auto& t : mesh.panels[p].triangles)
+                for (std::size_t c = 0; c < 3; ++c)
+                    if (const std::size_t one = to[starts[p] + t[c]]; one == to[starts[p] + t[(c + 1) % 3]]) apart.insert(one);
+    for (std::size_t i = 0; i < to.size(); ++i)
+        if (apart.contains(to[i])) to[i] = i;
+    return to;
+}
+
 } // namespace
 
 Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
@@ -74,13 +108,24 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
     const AvatarImport readAs = doc.avatar() ? doc.avatar()->readAs : AvatarImport{};
     std::format_to(out, "# Twintailor, {} panel{}, {}\n", written.size(), written.size() == 1 ? "" : "s", unitName(readAs.cmPerUnit()));
     std::set<std::string> taken;
-    std::size_t first = 1;  // OBJ counts from 1, through the whole file
+    std::vector<std::size_t> starts(mesh.panels.size(), notWritten);
+    std::size_t particles = 0;
+    for (const std::size_t i : written) starts[i] = std::exchange(particles, particles + mesh.panels[i].points.size());
+    const std::vector<std::size_t> welded = weldedTo(mesh, positions, starts, particles);
+    std::vector<std::size_t> vertexOf(particles, 0);  // OBJ counts from 1, through the whole file
+    std::size_t vertices = 0;
     for (const std::size_t i : written) {
         const PanelMesh& panel = mesh.panels[i];
         const Panel& described = doc.get(panel.panel);
         std::format_to(out, "g {}\n", groupName(described.name, taken));
-        for (const Vec3& here : positions[i]) {
-            const Vec3 p = inFile(readAs, here);
+        for (std::size_t k = 0; k < positions[i].size(); ++k) {
+            const std::size_t particle = starts[i] + k;
+            if (welded[particle] != particle) {
+                vertexOf[particle] = vertexOf[welded[particle]];
+                continue;
+            }
+            vertexOf[particle] = ++vertices;
+            const Vec3 p = inFile(readAs, positions[i][k]);
             std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
         }
         for (const Vec2& point : panel.points) {
@@ -91,9 +136,8 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
             const Vec3 n = directionInFile(readAs, here);
             std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", n.x, n.y, n.z);
         }
-        for (const auto& t : panel.triangles)
-            std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
-        first += panel.points.size();
+        const auto corner = [&](uint32_t k) { return std::format("{0}/{1}/{1}", vertexOf[starts[i] + k], starts[i] + k + 1); };
+        for (const auto& t : panel.triangles) std::format_to(out, "f {} {} {}\n", corner(t[0]), corner(t[1]), corner(t[2]));
     }
     return obj;
 }

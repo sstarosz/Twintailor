@@ -80,7 +80,7 @@ struct SolverParts {
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(false, now); };
         const Work last = [](Solver& s, const Now& now) { s.pullStitches(false, now, s.sewing()); };
         const auto nearlyShut = [](const Solver& s, const Now&, int) { return s.areSeamsNearlyShut(); };
-        const Work apart = [](Solver& s, const Now&) { s.contact_.pushApart(s.cloth_); };
+        const Work apart = [](Solver& s, const Now&) { s.pushApart(); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
         const auto planes = [](const Solver& s, const Now& now, int) { return s.keepsOffSkin(now); };
         return {
@@ -121,6 +121,8 @@ struct SolverParts {
                  if (!s.sewing()) s.slowBending(p);
              }), Changes::Speeds},
             {"speed, borders", onBorders([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
+            {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},
         };
     }

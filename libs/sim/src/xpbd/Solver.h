@@ -281,6 +281,7 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
+        bool joined = false;  // its two particles have met and are one point
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
@@ -328,6 +329,10 @@ private:
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
     void pullStitches(bool drawIn, const Now& now, bool onlyMet = false);  // `drawIn`: each thread gets shorter first
+    void findJoined();  // which particles are one point through this step
+    void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
+    void joinSpeeds();
+    void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
 
@@ -496,6 +501,9 @@ private:
     std::vector<Bend> seamBends_;
     std::vector<SeamFoldEnds> seamFoldEnds_;
     std::vector<Thread> threads_;
+    std::vector<uint32_t> joined_;      // the particles that are one point with others, point after point
+    std::vector<uint32_t> joinedEnds_;  // where each point's end in it
+    std::vector<Vec3> joinedAt_;        // where each point was before cloth was pushed off cloth
     double fastest_ = 0.0;           // cm per second: the furthest a particle went over the last step, by that step's time
 
     double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
