@@ -47,6 +47,7 @@ namespace {
 constexpr double gravity = 981.0;                       // cm/s²
 constexpr double airDrag = sim::Behaviour{}.airDrag;    // what the solver takes of a speed each second
 constexpr std::array distances{2.0, 1.0};               // cm between particles
+constexpr double seamGathers = 1000.0;                  // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
 constexpr double drawnIn = 25.0;                        // cm/s: how fast a seam closes at least (seamSpeed in the solver)
 constexpr int framesShown = 30;                         // of cloth that moves slowly; more are kept while it moves fast
 constexpr double movesAFrame = 1.0;                     // cm: the way of any particle after which the next frame is kept
@@ -76,6 +77,8 @@ struct Moment {
 struct Case {
     std::string test, name;
     double particles = 0.0;
+    std::string added{};  // the day it came into the rating, as 2026-12-22; none for the first ones
+    std::string says{};  // one plain line under its title: what happens, and what should
     std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
     std::vector<std::array<uint32_t, 3>> triangles{};
@@ -407,6 +410,146 @@ Case drawnAlong(bool overCloth, double speed, double particles) {
     const double middle = bench.middleOf(drawn).x;
     lead(bench, made, drawn, point, speed, way, [&](double part) { return from + Vec3{way * part, std::sin(pi * part), 0}; });
     made.asked.push_back({"way the whole sleeve came along", way, bench.middleOf(drawn).x - middle, 4, "cm"});
+    return made;
+}
+
+// When the seams of a set-up are shut, and that they stay so, with the crossings on the way and at the end.
+void askSewnOver(Case& made, Bench& bench, double gap, int steps) {
+    double shutAt = steps / 60.0;
+    for (int i = 0; i < steps; ++i) {
+        bench.step();
+        if (bench.widestStitch() > 0.2) shutAt = steps / 60.0;
+        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time();
+    }
+    made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    askCrossings(made, bench);
+}
+
+// A sheet is drawn down by seams at two of its sides, to strips that are held, and meets a sheet that lies in its way
+// and is held at its two ends: as a jacket's panel is drawn onto a shirt. A seam gathers speed as it closes, so the
+// further off the sheet starts, the faster the two meet.
+Case drawnOnto(double speed, double particles) {
+    Case made{.test = "over", .name = words("a sheet drawn by its seams onto one in its way at %.0f cm/s", speed), .particles = particles, .added = "2026-12-22",
+              .says = "The upper sheet is pulled down by seams at its left and right edge and hits the sheet under it at " + words("%.0f", speed) + " cm/s. It should stop on that sheet and not go through it."};
+    const double gap = speed * speed / (2.0 * seamGathers);
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    const Vec3 across{1, 0, 0}, away{0, 0, -1};
+    OpRef<Rect> left, right, drawn;
+    const PanelId a = setup.sheet(4, 20, fabric, particles, {{-14, 100, 0}, across, away}, &left);
+    const PanelId b = setup.sheet(4, 20, fabric, particles, {{14, 100, 0}, across, away}, &right);
+    setup.sheet(20, 32, fabric, particles, {{0, 99.6, 0}, across, away});
+    const PanelId c = setup.sheet(24, 20, fabric, particles, {{0, 100 + gap, 0}, across, away}, &drawn);
+    setup.pinned = {0, 1};
+    setup.document.add(Seam::between({a, left.right()}, {c, drawn.left()}));
+    setup.document.add(Seam::between({b, right.left()}, {c, drawn.right()}));
+    constexpr int steps = 180;
+    Bench bench(setup, made, steps);
+    for (uint32_t i = 0; i < bench.at(2).size(); ++i)
+        if (std::abs(bench.at(2)[i].z) > 15.5) bench.cloth->pin(2, i);
+    askSewnOver(made, bench, gap, steps);
+    made.right.push_back(outline({{0, 100, 0}, across, away}, 24, 20));
+    return made;
+}
+
+// A sleeve bent round an arm that runs along x, its seam underneath: it starts `start` from the arm's middle and is
+// `radius` wide when it is shut. The height of its pattern runs along the arm.
+PanelId sleeve(Setup& setup, FabricId fabric, double particles, double radius, double start, double from, double length, OpRef<Rect>* rect = nullptr) {
+    OpRef<Rect> made;
+    const PanelId panel = setup.sheet(2.0 * pi * radius, length, fabric, particles, {}, &made);
+    setup.bent.back() = [=](Vec2 at) {
+        const double angle = at.x / start;
+        return Vec3{from + length / 2.0 + at.y, 100.0 + start * std::cos(angle), start * std::sin(angle)};
+    };
+    setup.document.add(Seam::between({panel, made.right()}, {panel, made.left()}));
+    if (rect) *rect = made;
+    return panel;
+}
+
+constexpr double armOfSleeves = 5.0;
+Fabric shirting() { return {.name = "shirt", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 4.0}; }
+Fabric suiting() { return {.name = "jacket", .thickness = 0.1, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0}; }
+// How wide a shirt's sleeve is that has so much to spare round the arm, and a jacket's sleeve that lies on it.
+double shirtRound(double spare) { return armOfSleeves + 0.3 + spare; }
+double jacketRound(double spare) { return shirtRound(spare) + sim::apartWhenTouching(shirting().thickness, suiting().thickness) + 0.1; }
+
+// A shirt's sleeve and a jacket's over it are drawn shut round one arm at the same time, both open underneath. The
+// straight way between the two edges of a seam runs through the arm and what is worn on it: the edges have to go round.
+Case twoSleeves(double spare, double particles) {
+    Case made{.test = "over", .name = words("a sleeve drawn shut over one that has %.1f cm to spare", spare), .particles = particles, .added = "2026-12-22",
+              .says = "A shirt sleeve, " + words("%.1f", spare) + " cm wider than the arm, and a jacket sleeve over it are both open underneath and are sewn shut at the same time. The shirt should end inside the jacket, with none of it through the jacket."};
+    Setup setup;
+    setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
+    sleeve(setup, setup.document.add(shirting()), particles, shirtRound(spare), shirtRound(spare) + 1.0, -12, 24);
+    sleeve(setup, setup.document.add(suiting()), particles, jacketRound(spare), jacketRound(spare) + 2.0, -12, 24);
+    constexpr int steps = 180;
+    Bench bench(setup, made, steps);
+    askSewnOver(made, bench, 2.0 * pi * 2.0, steps);
+    return made;
+}
+
+// A jacket's sleeve is drawn shut round an arm and, at the same time, along it to an armhole: a ring of cloth that is
+// held and stands across the arm, as the body of the jacket does. The arm is bare, or wears a shirt's sleeve that is
+// shut already and held where it goes through the armhole.
+Case armhole(bool overSleeve, double particles) {
+    Case made{.test = "over", .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a sleeve" : "on a bare arm"), .particles = particles, .added = "2026-12-22",
+              .says = std::string("A jacket sleeve is sewn shut round the arm and, at the same time, pulled along it to the ring, which is held like the body of the jacket.") + (overSleeve ? " The arm wears a shirt sleeve already. The shirt should stay inside the jacket sleeve." : " The seams should shut, with no cloth through cloth.")};
+    constexpr double spare = 1.0, gap = 6.0, at = 12.0, wide = 4.0, length = 20.0;
+    const double round = jacketRound(spare);
+    Setup setup;
+    setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
+    const FabricId jacket = setup.document.add(suiting());
+    OpRef<Rect> hole, drawn;
+    const PanelId ring = setup.sheet(2.0 * pi * round, wide, jacket, particles, {}, &hole);
+    setup.bent.back() = [=](Vec2 on) {
+        const double angle = on.x / round, out = round + wide / 2.0 + on.y;
+        return Vec3{at, 100.0 + out * std::cos(angle), out * std::sin(angle)};
+    };
+    setup.document.add(Seam::between({ring, hole.right()}, {ring, hole.left()}));
+    const PanelId outer = sleeve(setup, jacket, particles, round, round + 2.0, at - gap - length, length, &drawn);
+    setup.document.add(Seam::between({ring, hole.bottom()}, {outer, drawn.top()}));
+    if (overSleeve) sleeve(setup, setup.document.add(shirting()), particles, shirtRound(spare), shirtRound(spare), at - 36, 40);
+    setup.pinned = {0};
+    constexpr int steps = 180;
+    Bench bench(setup, made, steps);
+    if (overSleeve)
+        for (uint32_t i = 0; i < bench.at(2).size(); ++i)
+            if (bench.at(2)[i].x > at + 3.9) bench.cloth->pin(2, i);
+    askSewnOver(made, bench, std::max(gap, 2.0 * pi * 2.0), steps);
+    return made;
+}
+
+// A shirt and a jacket over it, each a front and a back that start flat before and behind a post with a round top and
+// are sewn at both sides and along the top, all six seams at once, as an outfit is put on: each hangs on the post as
+// a pillowcase would.
+Case twoBodies(double spare, double particles) {
+    Case made{.test = "over", .name = words("a jacket's body sewn over a shirt's with %.1f cm to spare", spare), .particles = particles, .added = "2026-12-22",
+              .says = "A shirt, " + words("%.1f", spare) + " cm wider than the post, and a jacket over it: each is a front and a back, sewn at both sides and along the top at the same time. Both should hang on the post, the shirt inside the jacket everywhere, also at the top corners, and their hems at one height."};
+    constexpr double post = 9.0, tall = 28.0;
+    Setup setup;
+    setup.body = tests::limb({0, 60, 0}, {0, 108, 0}, post, post, 48);
+    const double shirt = post + 0.3 + spare, jacket = shirt + sim::apartWhenTouching(shirting().thickness, suiting().thickness) + 0.1;
+    double gap = 0.0;
+    const auto garment = [&](Fabric of, double round, double off) {
+        const FabricId fabric = setup.document.add(std::move(of));
+        OpRef<Rect> front, back;
+        const PanelId a = setup.sheet(pi * round, tall, fabric, particles, {{0, 105, post + off}, {1, 0, 0}, {0, 1, 0}}, &front);
+        const PanelId b = setup.sheet(pi * round, tall, fabric, particles, {{0, 105, -post - off}, {-1, 0, 0}, {0, 1, 0}}, &back);
+        setup.document.add(Seam::between({a, front.right()}, {b, back.left()}));
+        setup.document.add(Seam::between({a, front.left()}, {b, back.right()}));
+        setup.document.add(Seam::between({a, front.top()}, {b, back.top()}));
+        gap = std::max(gap, 2.0 * (post + off));
+    };
+    garment(shirting(), shirt, 1.5);
+    garment(suiting(), jacket, 3.5);
+    constexpr int steps = 240;
+    Bench bench(setup, made, steps);
+    askSewnOver(made, bench, gap, steps);
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    // Both are as long and hang from the top of the post: a garment that rides up the post, or slides down it, shows at its hem.
+    const auto hem = [&](uint32_t panel) { return std::ranges::min(bench.at(panel), {}, &Vec3::y).y; };
+    made.asked.push_back({"hem of the jacket above the hem of the shirt", 0, std::min(hem(2), hem(3)) - std::min(hem(0), hem(1)), 1, "cm"});
     return made;
 }
 
@@ -961,7 +1104,7 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
     const auto corners = [&](const auto& t) { out << t[0] << ',' << t[1] << ',' << t[2]; };
     out << "{\"name\":\"" << name << "\",\"timed\":" << (timed ? "true" : "false") << ",\"cases\":";
     each(cases, [&](const Case& c) {
-        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"ms\":" << c.milliseconds << ",\"asked\":";
+        out << "{\"test\":\"" << c.test << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0) << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
         });
@@ -996,7 +1139,7 @@ int main(int argc, char** argv) {
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg = argv[i];
             std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : arg == "--at-once" ? &atOnce : nullptr;
-            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time and --only fold, layers, slope, seam, stretch, stiffness, body, several, meeting or band.");
+            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time and --only fold, layers, over, slope, seam, stretch, stiffness, body, several, meeting or band.");
             *value = argv[++i];
         }
         if (out.empty()) throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
@@ -1022,6 +1165,12 @@ int main(int argc, char** argv) {
                 for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return turnedBack(speed, particles); });
                 for (const bool overCloth : {false, true})
                     for (const double speed : {25.0, 100.0}) ask([=] { return drawnAlong(overCloth, speed, particles); });
+            }
+            if (wanted("over")) {
+                for (const double speed : {100.0, 200.0, 300.0}) ask([=] { return drawnOnto(speed, particles); });
+                for (const double spare : {0.1, 1.0}) ask([=] { return twoSleeves(spare, particles); });
+                for (const bool overSleeve : {false, true}) ask([=] { return armhole(overSleeve, particles); });
+                for (const double spare : {0.1, 1.0}) ask([=] { return twoBodies(spare, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})

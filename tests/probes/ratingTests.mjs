@@ -8,8 +8,8 @@ import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {compare, keep, pageOf} from "./rating.mjs";
 
-const {slab, rimOf} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
-    .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf};")();
+const {slab, rimOf, openRim} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
+    .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf, openRim};")();
 
 const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
 const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
@@ -54,12 +54,39 @@ test("the page has the answers before the films, and first the films of what bec
     assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
     assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
 });
+test("the page has the day a set-up was added and what it says with the answers, to sort by before a film is open", () => {
+    const mine = run("mine", [answer(80)]);
+    Object.assign(mine.cases[0], {added: "2026-12-22", says: "It should stop."});
+    const made = pageOf([mine]), film = made.indexOf('<script type="text/plain"');
+    assert.match(made.slice(0, film), /"added":"2026-12-22","says":"It should stop\."/);
+    assert.doesNotMatch(made.slice(film), /"added"|"says"/);
+});
+
 test("flat cloth is drawn with its faces half a thickness off on both sides, and a rim along its outline alone", () => {
     const square = [0, 5, 0, 0, 5, 1, 1, 5, 1, 1, 5, 0], triangles = [0, 1, 2, 0, 2, 3], half = [0.15, 0.15, 0.15, 0.15];
     const {over, under} = slab(square, triangles, half), heights = face => [1, 4, 7, 10].map(i => +face[i].toFixed(6));
     assert.deepEqual(heights(over), [5.15, 5.15, 5.15, 5.15]);
     assert.deepEqual(heights(under), [4.85, 4.85, 4.85, 4.85]);
     assert.deepEqual(rimOf(triangles).map(([a, b, t]) => `${a}-${b} of ${t}`).sort(), ["0-1 of 0", "1-2 of 0", "2-3 of 1", "3-0 of 1"]);
+});
+test("two pieces joined by a shut seam are drawn as one cloth: one face across the seam and no rim along it", () => {
+    // A floor piece and a wall piece, each with points of its own, at the same places along x = 1.
+    const points = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1];
+    const triangles = [0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6], half = new Array(8).fill(0.1);
+    const {over, same} = slab(points, triangles, half), at = v => [0, 1, 2].map(d => +over[3 * v + d].toFixed(6));
+    assert.deepEqual([...same], [0, 1, 2, 3, 1, 5, 6, 2]);
+    assert.deepEqual(at(4), at(1));
+    assert.deepEqual(at(7), at(2));
+    assert.deepEqual(openRim(rimOf(triangles), same).length, 6);
+});
+test("two pieces sewn at an edge and lying flat on each other have one face round that edge", () => {
+    // As a pillowcase at its side: the lower piece faces down and the upper one up, joined along x = 1.
+    const points = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0.02, 0, 1, 0, 0, 1, 0, 1, 0, 0.02, 1];
+    const triangles = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6], half = new Array(8).fill(0.1);
+    const {over, under} = slab(points, triangles, half), at = (face, v) => [0, 1, 2].map(d => +face[3 * v + d].toFixed(6));
+    assert.deepEqual(at(over, 5), at(over, 1));
+    assert.deepEqual(at(under, 5), at(under, 1));
+    assert.ok(at(over, 1)[0] > 1.15 && Math.abs(at(over, 1)[1] - 0.01) < 0.02, "the outer face goes round the outside of the edge, as far off as at a sharp fold");
 });
 test("cloth folded square is as thick beside the fold as elsewhere", () => {
     // Two squares that share the side from 0 to 1: one lies in x, the other stands in y.
