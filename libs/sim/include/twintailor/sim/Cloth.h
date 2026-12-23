@@ -85,12 +85,13 @@ public:
     void letGo();
     bool holding() const;
 
-    // Which panels take no part, by their index in the mesh; all the others
-    // do. A panel left out stays exactly where it is: it does not move,
+    // Which panels take no part, by their index in the mesh, and which are frozen; all the others
+    // move. A panel left out stays exactly where it is: it does not move,
     // nothing touches it and its seams hold nothing. Taken back, it carries on
-    // from there, and its seams are drawn closed again. A new cloth leaves
+    // from there, and its seams are drawn closed again where they are open. A new cloth leaves
     // none out. A hold on a panel that is left out ends.
-    void leaveOut(const std::vector<uint32_t>& panels);
+    // A frozen panel stands still in the same way, but other cloth rests on it and hangs from its seams.
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {});
 
     // Moves time on by a sixtieth of a second. A panel that was put under the
     // floor (arranged, carried or brought back there) is first lifted as a

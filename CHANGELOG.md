@@ -65,6 +65,10 @@
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
   pulled the paused cloth too.
+- **Freeze a panel**: the snowflake on its row in the Outliner, or Shift+F for the selected panels. It keeps still while
+  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
+  ![The School uniform's shirt draped and frozen, then its skirt sewn over
+  it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 

@@ -683,8 +683,14 @@ label on GitHub.
   the draped ones a little before it settles.
 - Every change pauses the cloth, also one it does not see, such as a new name
   for a panel or a new parameter.
-- A panel cannot be frozen so that it keeps still while cloth rests on it: a
-  deactivated panel is touched by nothing.
+- A frozen panel does not give way: cloth that goes through it when it is
+  frozen, or that starts through it, mostly stays so. The jacket of the School uniform
+  sample starts through the sleeves of the shirt once that is draped, frozen or
+  not: move it out, away from the shirt, before Play.
+- Two frozen panels are not drawn together by the seam between them, and cloth
+  through cloth between them stays. Unfreeze one of them.
+- A frozen panel cannot be pulled. Moving it on the table or with Move in 3D
+  carries it, as a deactivated one.
 - Moving a draped panel's place carries its drape rigidly. A change of its
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
@@ -696,7 +702,7 @@ label on GitHub.
   with the file, and after an undo or redo to a state where the panel has no
   cloth it starts flat when mended. A wrap changed while the panel has no cloth
   is not bent into the waiting drape.
-- Hiding or deactivating is not an undo step; a panel or seam deleted and
+- Hiding, deactivating or freezing is not an undo step; a panel or seam deleted and
   brought back by undo is shown and active.
   A panel activated again where cloth has moved into it is pushed apart from it
   at once, which can jolt.

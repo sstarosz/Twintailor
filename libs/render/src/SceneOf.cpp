@@ -53,6 +53,8 @@ constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
+constexpr Colour frostColour{0.59F, 0.84F, 1.0F};  // over the cloth of a frozen panel, as on the table
+constexpr float frost = 0.45F;                      // and how much of it
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -70,6 +72,11 @@ std::vector<Point> pointsOf(std::span<const Vec3> places) {
 
 constexpr Colour colourOf(FabricColour fabric) {
     return {static_cast<float>(fabric.red) / 255.0F, static_cast<float>(fabric.green) / 255.0F, static_cast<float>(fabric.blue) / 255.0F};
+}
+
+constexpr Colour frosted(Colour cloth) {
+    const auto mixed = [](float own, float ice) { return own + (ice - own) * frost; };
+    return {mixed(cloth.red, frostColour.red), mixed(cloth.green, frostColour.green), mixed(cloth.blue, frostColour.blue), cloth.alpha};
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
@@ -835,6 +842,10 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         if (fabric.back && !marked) {
             surface.back = colourOf(*fabric.back);
             surface.back->alpha = surface.colour.alpha;
+        }
+        if (session.panelFrozen(panel.panel) && !marked) {
+            surface.colour = frosted(surface.colour);
+            surface.back = frosted(*surface.back);
         }
         surface.panel = panel.panel;
         if (selected)

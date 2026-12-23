@@ -461,6 +461,11 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+
+    const Colour before = faded.surfaces[0].colour;
+    session.setPanelFrozen(start.front, true);
+    const Scene frozen = sceneOf(session, {.body = false});
+    EXPECT((frozen.surfaces[0].colour.alpha == 1.0f && frozen.surfaces[0].colour.blue > before.blue), "a frozen one is solid, and frosted");
 }
 
 TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing")

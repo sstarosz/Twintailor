@@ -2527,6 +2527,57 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
     EXPECT((session.panelActive(plain) && session.panelActive(driven)), "and Shift+H again activates them");
 }
 
+// #211
+TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them, and the table draws them frosted", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain"), driven = w.panel("driven");
+    const session::Session& session = w.window.session();
+    w.table()->fit();
+    const auto select = [&](std::vector<PanelId> panels) {
+        emit w.table()->gestured(session::SelectPanels{std::move(panels), session::Pick::Replace});
+        w.window.tick();
+    };
+    const auto justInside = [&] {
+        select({});
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(8, -8);
+        return picture.pixel((at * picture.devicePixelRatio()).toPoint());
+    };
+    const QRgb cloth = justInside();
+    select({plain, driven});
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_F, Qt::ShiftModifier);
+    EXPECT((session.panelFrozen(plain) && session.panelFrozen(driven)), "Shift+F freezes both selected panels");
+    EXPECT((justInside() != cloth), "the table draws them frosted");
+    select({plain, driven});
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_F, Qt::ShiftModifier);
+    EXPECT((!session.panelFrozen(plain) && !session.panelFrozen(driven) && justInside() == cloth), "and Shift+F again unfreezes them");
+
+    Outliner& outliner = *w.window.outliner();
+    QTreeWidgetItem* row = nullptr;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
+        if ((*it)->text(0) == "plain") row = *it;
+    REQUIRE(row != nullptr);
+    const QPointF flake(outliner.columnViewportPosition(Outliner::freezeColumn) + outliner.columnWidth(Outliner::freezeColumn) / 2.0, outliner.visualItemRect(row).center().y());
+    REQUIRE(outliner.viewport()->rect().contains(flake.toPoint()));
+    const auto click = [&] {
+        send(outliner.viewport(), QEvent::MouseButtonPress, flake, Qt::LeftButton, Qt::LeftButton, {});
+        send(outliner.viewport(), QEvent::MouseButtonRelease, flake, Qt::LeftButton, Qt::NoButton, {});
+        w.window.tick();
+    };
+    click();
+    EXPECT((session.panelFrozen(plain) && !session.panelFrozen(driven)), "a click on a row's snowflake freezes that panel");
+    EXPECT(row->toolTip(Outliner::freezeColumn).startsWith("Frozen."), "the snowflake says so");
+    click();
+    EXPECT(!session.panelFrozen(plain), "and another click unfreezes it");
+}
+
 // #207
 TEST_CASE("a length label on the table keeps clear of the panels' names: the right front of the T-shirt and trousers, selected and fitted", "[qt]")
 {

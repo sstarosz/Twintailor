@@ -105,7 +105,7 @@ struct Garment {
     std::string name;
     Document document;
     std::shared_ptr<const sim::Body> body;
-    std::vector<PanelId> frozen;
+    std::vector<PanelId> inactive, frozen{};
     std::vector<PanelId> pinned;
     bool bodyShown = true;
 };
@@ -294,14 +294,14 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         round("cloth", 30_cm, 100.5);
         sim::Body nothing;
         nothing.floor = sim::noGround;
-        return Garment{.name = named, .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {plate}, .bodyShown = false};
+        return Garment{.name = named, .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .inactive = {}, .pinned = {plate}, .bodyShown = false};
     }
     if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
         PanelId band;
         Document document = documentOf(*strip, band);
         sim::Body nothing;
         nothing.floor = sim::noGround;
-        return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {band}, .bodyShown = false};
+        return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .inactive = {}, .pinned = {band}, .bodyShown = false};
     }
     const bool number = !named.empty() && std::ranges::all_of(named, [](char c) { return c >= '0' && c <= '9'; });
     if (number) {
@@ -310,7 +310,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         const session::Sample& sample = session::samples()[n - 1];
         Document document = sample.build();
         if (!document.avatar()) document.setAvatar(theProjectsAvatar());
-        return Garment{.name = sample.name, .document = std::move(document), .body = theProjectsBody(), .frozen = {}, .pinned = {}, .bodyShown = true};
+        return Garment{.name = sample.name, .document = std::move(document), .body = theProjectsBody(), .inactive = {}, .pinned = {}, .bodyShown = true};
     }
     auto opened = open(named);
     if (const FileError* error = std::get_if<FileError>(&opened))
@@ -328,7 +328,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         withoutGround.floor = sim::noGround;
         body = std::make_shared<const sim::Body>(withoutGround);
     }
-    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .frozen = scene.state.frozen, .pinned = {}, .bodyShown = !scene.state.bodyHidden};
+    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .inactive = scene.state.inactive, .frozen = scene.state.frozen, .pinned = {}, .bodyShown = !scene.state.bodyHidden};
 }
 
 // How the cloth is at one moment.
@@ -513,10 +513,11 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
     const sim::Placement asArranged = sim::arranged(garment.document, mesh);
     sim::Cloth cloth(mesh, asArranged);
-    std::vector<uint32_t> leftOut;
+    std::vector<uint32_t> leftOut, frozen;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
-        if (std::ranges::contains(garment.frozen, mesh.panels[p].panel)) leftOut.push_back(p);
-    if (!leftOut.empty()) cloth.leaveOut(leftOut);
+        if (std::ranges::contains(garment.inactive, mesh.panels[p].panel)) leftOut.push_back(p);
+        else if (std::ranges::contains(garment.frozen, mesh.panels[p].panel)) frozen.push_back(p);
+    cloth.leaveOut(leftOut, frozen);
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.pinned, mesh.panels[p].panel))
             for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point) cloth.pin(p, point);
@@ -600,7 +601,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     }
     std::vector<probes::SheetView> views;
     if (!request.sheet.empty() && renderer) {
-        SceneState state{.frozen = garment.frozen, .hidden = {}, .hiddenSeams = {}, .bodyHidden = !garment.bodyShown, .bodySeeThrough = false, .groundOff = garment.body->floor == sim::noGround,
+        SceneState state{.inactive = garment.inactive, .frozen = garment.frozen, .hidden = {}, .hiddenSeams = {}, .bodyHidden = !garment.bodyShown, .bodySeeThrough = false, .groundOff = garment.body->floor == sim::noGround,
                          .drape = savedDrapeOf(mesh, cloth)};
         std::expected<std::vector<probes::SheetView>, std::string> drawn = probes::writeViews(*renderer, garment.document, std::move(state), request.views, request.sheet, file);
         if (drawn) views = std::move(*drawn);

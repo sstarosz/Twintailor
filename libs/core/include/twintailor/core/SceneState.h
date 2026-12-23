@@ -1,5 +1,5 @@
 #pragma once
-// How the scene was left: the draped cloth, and what was hidden or frozen. It
+// How the scene was left: the draped cloth, and what was hidden, deactivated or frozen. It
 // is saved in the file beside the pattern (File.h), but is no part of the
 // document.
 //
@@ -42,7 +42,8 @@ struct SavedDrape {
 // How the scene was left. Saved in the file beside the pattern, but no part of
 // the document: changing it is no undo step.
 struct SceneState {
-    std::vector<PanelId> frozen;  // panels deactivated: they take no part in the cloth
+    std::vector<PanelId> inactive;  // panels deactivated: they take no part in the cloth
+    std::vector<PanelId> frozen{};  // panels that stand still, with other cloth resting on them; none of them is inactive
     std::vector<PanelId> hidden;  // panels not drawn in space
     std::vector<SeamId> hiddenSeams;
     std::vector<MeasurementId> hiddenMeasurements{};  // whose tapes are not drawn on the body

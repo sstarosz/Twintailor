@@ -43,7 +43,7 @@ Icon iconOf(const Document& doc, PanelId panel, QColor& colour) {
 
 Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     setObjectName("outliner");
-    setColumnCount(4);  // the name, how many steps, and the two buttons
+    setColumnCount(5);  // the name, how many steps, and the three buttons
     header()->hide();
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -149,6 +149,9 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
             QAction* active = menu.addAction("Active in the simulation", [this, panel](bool on) { emit panelActiveChanged(*panel, on); });
             active->setCheckable(true);
             active->setChecked(!std::ranges::contains(inactive_, *panel));
+            QAction* frozen = menu.addAction("Frozen", [this, panel](bool on) { emit panelFrozenChanged(*panel, on); });
+            frozen->setCheckable(true);
+            frozen->setChecked(std::ranges::contains(frozen_, *panel));
             menu.addSeparator();
         }
         menu.addAction(icon(Icon::Copy, theme::text), "Copy", [this, panel] { emit copyRequested(*panel); });
@@ -254,6 +257,7 @@ bool Outliner::pressButton(const QMouseEvent* event) {
     // What is reported may make the rows again: nothing of this one is used afterwards.
     if (column == eyeColumn) emit panelShownChanged(*panel, std::ranges::contains(hidden_, *panel));
     else if (column == activeColumn) emit panelActiveChanged(*panel, std::ranges::contains(inactive_, *panel));
+    else if (column == freezeColumn) emit panelFrozenChanged(*panel, !std::ranges::contains(frozen_, *panel));
     else return false;
     return true;
 }
@@ -296,22 +300,27 @@ void Outliner::showState(QTreeWidgetItem* item) {
     const std::optional<PanelId> panel = panelOf(item);
     if (!panel) return;
     const bool cut = !item->data(0, baseOnlyRole).toBool();  // a base only panel is not in 3D or in the cloth
-    const bool shown = !std::ranges::contains(hidden_, *panel), active = !std::ranges::contains(inactive_, *panel);
+    const bool shown = !std::ranges::contains(hidden_, *panel), active = !std::ranges::contains(inactive_, *panel), frozen = std::ranges::contains(frozen_, *panel);
     item->setIcon(eyeColumn, cut ? switchIcon(shown, Icon::Eye, Icon::EyeShut) : QIcon());
     item->setToolTip(eyeColumn, !cut ? QString() : shown ? "Shown in 3D. Click to hide it; it stays in the simulation." : "Hidden in 3D. Click to show it.");
     item->setIcon(activeColumn, cut ? switchIcon(active, Icon::Active, Icon::Inactive) : QIcon());
     item->setToolTip(activeColumn, !cut     ? QString()
                                    : active ? "Simulated. Click to deactivate it: it stays where it is and nothing touches it."
                                             : "Deactivated. Click to simulate it again.");
+    item->setIcon(freezeColumn, cut ? icon(Icon::Freeze, frozen ? theme::frozen : theme::switchedOff) : QIcon());
+    item->setToolTip(freezeColumn, !cut     ? QString()
+                                   : frozen ? "Frozen. Click to unfreeze it: it moves again from where it is."
+                                            : "Click to freeze it: it keeps still, and other cloth rests on it.");
     if (item->data(0, failedRole).toBool()) item->setForeground(0, theme::error);
     else if (cut && (!active || !shown)) item->setForeground(0, theme::switchedOff);
     else item->setData(0, Qt::ForegroundRole, QVariant());
 }
 
-void Outliner::showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive) {
-    if (hidden == hidden_ && inactive == inactive_) return;
+void Outliner::showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive, const std::vector<PanelId>& frozen) {
+    if (hidden == hidden_ && inactive == inactive_ && frozen == frozen_) return;
     hidden_ = hidden;
     inactive_ = inactive;
+    frozen_ = frozen;
     const QSignalBlocker quiet(this);
     for (int i = 0; i < panels_->childCount(); ++i) showState(panels_->child(i));
 }

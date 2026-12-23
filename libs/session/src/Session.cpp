@@ -59,7 +59,7 @@ struct Session::State {
     Drapes drapes;
     std::uint64_t shownStep = 0;        // the state of the history that the cloth is of
     std::optional<std::string> toTell;  // a problem update() has still to hand out
-    // What is hidden and frozen, and the body's looks. Its drape stays empty: the cloth is below.
+    // What is hidden, deactivated and frozen, and the body's looks. Its drape stays empty: the cloth is below.
     SceneState scene;
     std::uint64_t sceneVersion = 1;
     std::vector<Measurement> measured;  // the measurements the scene was last of
@@ -306,7 +306,7 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     state_->shownStep = editor_.step();
     std::shared_ptr<const sim::ClothMesh> mesh = cloth.mesh;
     const double time = cloth.time;
-    state_->drapes.keep(editor_, state_->shownStep, Drape{mesh, positions, time, true, draped, state_->scene.frozen});
+    state_->drapes.keep(editor_, state_->shownStep, Drape{mesh, positions, time, true, draped, state_->scene.inactive, state_->scene.frozen});
 
     state_->held.reset();
     state_->pull.reset();
@@ -339,7 +339,7 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
     // An undo or redo that no frame has shown yet may bring another drape, or none.
     if (editor_.step() != state_->shownStep) catchUp();
     // While a body is being worked out there is nothing under the cloth yet: pulled, it would fall through.
-    if (!clothShown() || !panelActive(pull.panel) || !bodyReady()) return false;
+    if (!clothShown() || !panelActive(pull.panel) || panelFrozen(pull.panel) || !bodyReady()) return false;
     const std::vector<sim::PanelMesh>& panels = state_->cloth.mesh->panels;
     const auto found = std::ranges::find(panels, pull.panel, &sim::PanelMesh::panel);
     if (found == panels.end() || pull.point >= found->points.size()) return false;
@@ -378,7 +378,7 @@ void Session::setThreading(Threading threading) {
     state_->mesher.setThreading(threading);
     state_->simulation = std::make_unique<Simulation>(threading);
     state_->prepared = false;
-    state_->simulation->leaveOut(state_->scene.frozen);
+    state_->simulation->leaveOut(state_->scene.inactive, state_->scene.frozen);
     state_->simulation->setWatched(state_->clothWatched);
     state_->cloth = {};
 }
@@ -386,7 +386,7 @@ void Session::setThreading(Threading threading) {
 void Session::keepDrape() {
     if (!clothShown()) return;
     const ClothNews& cloth = state_->cloth;
-    state_->drapes.keep(editor_, state_->shownStep, Drape{cloth.mesh, cloth.positions, cloth.time, cloth.sewing, cloth.draped, state_->scene.frozen});
+    state_->drapes.keep(editor_, state_->shownStep, Drape{cloth.mesh, cloth.positions, cloth.time, cloth.sewing, cloth.draped, state_->scene.inactive, state_->scene.frozen});
 }
 
 void Session::followShapes(bool now) {
@@ -435,7 +435,8 @@ void Session::followShapes(bool now) {
     if (drapeBack) {
         state_->held.reset();
         // With other panels taking part than took part in it, its seams may stand open: drawn in again.
-        const bool sewing = drapeBack->sewing || !std::ranges::is_permutation(state_->scene.frozen, drapeBack->inactive);
+        const bool sewing = drapeBack->sewing || !std::ranges::is_permutation(state_->scene.inactive, drapeBack->inactive) ||
+                            !std::ranges::all_of(drapeBack->frozen, [&](PanelId panel) { return panelFrozen(panel); });
         if (simulation.exists()) {
             simulation.restore(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, drapeBack->draped);
         } else {  // a Reset or another body ended the cloth
@@ -495,7 +496,7 @@ std::optional<std::string> Session::takeNews() {
 }
 
 //----------------------------------------------------------------------------
-// The body, and what is hidden and frozen.
+// The body, and what is hidden, deactivated and frozen.
 
 namespace {
 
@@ -510,7 +511,7 @@ bool keep(std::vector<Id>& list, Id id, bool in) {
 
 } // namespace
 
-// ---- Panels hidden and deactivated, seams and measurements hidden ---------------------------------
+// ---- Panels hidden, deactivated and frozen, seams and measurements hidden ---------------------------------
 
 void Session::setPanelShown(PanelId panel, bool shown) {
     if (!document().contains(panel) || !keep(state_->scene.hidden, panel, !shown)) return;
@@ -522,16 +523,30 @@ bool Session::panelShown(PanelId panel) const { return !std::ranges::contains(st
 const std::vector<PanelId>& Session::hiddenPanels() const { return state_->scene.hidden; }
 
 void Session::setPanelActive(PanelId panel, bool active) {
-    if (!document().contains(panel) || !keep(state_->scene.frozen, panel, !active)) return;
+    if (!document().contains(panel) || !keep(state_->scene.inactive, panel, !active)) return;
     note(active ? "Activate a panel" : "Deactivate a panel");
+    if (!active) keep(state_->scene.frozen, panel, false);
+    tellWhatTakesPart(panel);
+}
+
+void Session::setPanelFrozen(PanelId panel, bool frozen) {
+    if (!document().contains(panel) || !keep(state_->scene.frozen, panel, frozen)) return;
+    note(frozen ? "Freeze a panel" : "Unfreeze a panel");
+    if (frozen) keep(state_->scene.inactive, panel, false);
+    tellWhatTakesPart(panel);
+}
+
+void Session::tellWhatTakesPart(PanelId changed) {
     pauseForChange();
-    if (!active && state_->held && state_->cloth.mesh->panels[state_->held->panel].panel == panel) release();
-    state_->simulation->leaveOut(state_->scene.frozen);
+    if ((!panelActive(changed) || panelFrozen(changed)) && state_->held && state_->cloth.mesh->panels[state_->held->panel].panel == changed) release();
+    state_->simulation->leaveOut(state_->scene.inactive, state_->scene.frozen);
     ++state_->sceneVersion;
 }
 
-bool Session::panelActive(PanelId panel) const { return !std::ranges::contains(state_->scene.frozen, panel); }
-const std::vector<PanelId>& Session::inactivePanels() const { return state_->scene.frozen; }
+bool Session::panelActive(PanelId panel) const { return !std::ranges::contains(state_->scene.inactive, panel); }
+const std::vector<PanelId>& Session::inactivePanels() const { return state_->scene.inactive; }
+bool Session::panelFrozen(PanelId panel) const { return std::ranges::contains(state_->scene.frozen, panel); }
+const std::vector<PanelId>& Session::frozenPanels() const { return state_->scene.frozen; }
 
 void Session::setSeamShown(SeamId seam, bool shown) {
     if (!document().contains(seam) || !keep(state_->scene.hiddenSeams, seam, !shown)) return;
@@ -556,8 +571,8 @@ void Session::forgetTheGone() {
     if (eraseGone(state_->scene.hidden, document()) > 0) ++state_->sceneVersion;
     if (eraseGone(state_->scene.hiddenSeams, document()) > 0) ++state_->sceneVersion;
     if (eraseGone(state_->scene.hiddenMeasurements, document()) > 0) ++state_->sceneVersion;
-    if (eraseGone(state_->scene.frozen, document()) > 0) {
-        state_->simulation->leaveOut(state_->scene.frozen);
+    if (eraseGone(state_->scene.inactive, document()) + eraseGone(state_->scene.frozen, document()) > 0) {
+        state_->simulation->leaveOut(state_->scene.inactive, state_->scene.frozen);
         ++state_->sceneVersion;
     }
 }
@@ -636,7 +651,7 @@ bool Session::open(Document document, SceneState state) {
     const std::optional<SavedDrape> drape = std::exchange(state.drape, std::nullopt);
     state_->scene = std::move(state);
     forgetTheGone();
-    state_->simulation->leaveOut(state_->scene.frozen);
+    state_->simulation->leaveOut(state_->scene.inactive, state_->scene.frozen);
     followAvatar();
     state_->shownStep = editor_.step();
     // The mesh is of this document before any frame: the views and Play have no other to start from.
@@ -653,7 +668,8 @@ bool Session::open(Document document, SceneState state) {
 
 SceneState Session::state() const {
     SceneState state = state_->scene;
-    eraseGone(state.frozen, document());  // a panel just removed, not yet forgotten
+    eraseGone(state.inactive, document());  // a panel just removed, not yet forgotten
+    eraseGone(state.frozen, document());
     eraseGone(state.hidden, document());
     eraseGone(state.hiddenSeams, document());
     eraseGone(state.hiddenMeasurements, document());
@@ -743,7 +759,7 @@ bool Session::unsaved() const {
     const auto same = [](const auto& a, const auto& b) { return std::ranges::is_permutation(a, b); };
     const SceneState& now = state_->scene;
     const SceneState& saved = state_->saved.scene;
-    return editor_.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough || now.groundOff != saved.groundOff || !same(now.frozen, saved.frozen) ||
+    return editor_.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough || now.groundOff != saved.groundOff || !same(now.inactive, saved.inactive) || !same(now.frozen, saved.frozen) ||
            !same(now.hidden, saved.hidden) || !same(now.hiddenSeams, saved.hiddenSeams) ||
            !same(now.hiddenMeasurements, saved.hiddenMeasurements) || clothShown() != state_->saved.cloth || state_->clothMoved;
 }

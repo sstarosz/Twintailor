@@ -116,7 +116,7 @@ public:
     // ---- The log of what is done (CrashReport.h) ----
     // From now on what is done here is noted in `file` before it is done:
     // commands (one that is previewed, once in its edit), undo and redo, the
-    // cloth, what is hidden and frozen, and what update() has to tell.
+    // cloth, what is hidden, deactivated and frozen, and what update() has to tell.
     // `heading` is the log's first line.
     void keepLog(std::string file, std::string heading);
     // A line for something done outside the session, as saving a file.
@@ -125,7 +125,7 @@ public:
     void endLog();
 
     // ---- Saving ----
-    // How the scene is now, for a file: what is hidden and frozen, the body's
+    // How the scene is now, for a file: what is hidden, deactivated and frozen, the body's
     // looks and the cloth as it hangs. None of it is an undo step.
     SceneState state() const;
     // Whether the document or that scene differs from what was last saved:
@@ -186,7 +186,7 @@ public:
     const std::shared_ptr<const BodySurface>& sharedBody() const;
     const BodySurface& shownBody() const { return *sharedBody(); }
 
-    // ---- Panels hidden and deactivated, seams and measurements hidden ----
+    // ---- Panels hidden, deactivated and frozen, seams and measurements hidden ----
     // None of this changes the document, is an undo step or starts a drape
     // again; it is saved with the file (state()). It is forgotten for a panel,
     // seam or measurement that is gone.
@@ -199,6 +199,11 @@ public:
     void setPanelActive(PanelId panel, bool active);
     bool panelActive(PanelId panel) const;
     const std::vector<PanelId>& inactivePanels() const;
+    // A frozen panel stands where it is, and other cloth rests on it (see sim::Cloth::leaveOut). It is one or the
+    // other: freezing a deactivated panel activates it, and deactivating a frozen one ends its freeze.
+    void setPanelFrozen(PanelId panel, bool frozen);
+    bool panelFrozen(PanelId panel) const;
+    const std::vector<PanelId>& frozenPanels() const;
     // A hidden seam has no lines in 3D; it sews as before.
     void setSeamShown(SeamId seam, bool shown);
     bool seamShown(SeamId seam) const;
@@ -268,6 +273,7 @@ private:
     void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped);
     bool clothAsSaved() const;
     void forgetTheGone();
+    void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither
     // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.
     void catchUp();
     // The parts of update(): the body and what is gone; the mesh, the

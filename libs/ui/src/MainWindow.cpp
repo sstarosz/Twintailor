@@ -35,6 +35,7 @@
 #include <QString>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolTip>
 #include <QUuid>
 #include <algorithm>
 #include <array>
@@ -436,7 +437,7 @@ void MainWindow::tick() {
     space_->showTime(session_.clothShown() ? std::optional<double>(session_.cloth().time) : std::nullopt, session_.clothShown() && session_.cloth().sewing);
     showPreparing(session_.bodyProgress());
     outliner_->showBody(bodyNow());
-    outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels());
+    outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels(), session_.frozenPanels());
     outliner_->showSeamStates(session_.hiddenSeams());
     outliner_->showMeasurementStates(session_.hiddenMeasurements());
     // The menu's item is the eye on "Measurements": ticked while any is shown.
@@ -565,7 +566,7 @@ void MainWindow::refresh() {
     if (const std::optional<FabricId> fabric = chosenFabric()) settings = doc.get(*fabric);
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
-                 drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
+                 drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels(), session_.frozenPanels());
     lightPointedLayer();
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
@@ -1464,6 +1465,11 @@ void MainWindow::connectParts() {
         refresh();  // the table draws a deactivated panel faded
         tick();
     });
+    connect(outliner_, &Outliner::panelFrozenChanged, this, [this, withIt](PanelId panel, bool frozen) {
+        for (const PanelId each : withIt(panel)) session_.setPanelFrozen(each, frozen);
+        refresh();  // the table draws a frozen panel frosted
+        tick();
+    });
     connect(outliner_, &Outliner::seamShownChanged, this, [this](SeamId seam, bool shown) {
         session_.setSeamShown(seam, shown);
         tick();
@@ -1560,6 +1566,17 @@ void MainWindow::buildMenus() {
         refresh();  // the table draws a deactivated panel faded
         tick();
     })->setObjectName("deactivatePanels");
+    item(view, "Freeze or unfreeze the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_F), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            QToolTip::showText(QCursor::pos(), "Select a panel first, then freeze it.", this);
+            return;
+        }
+        const bool freeze = !std::ranges::all_of(panels, [this](PanelId panel) { return session_.panelFrozen(panel); });
+        for (const PanelId panel : panels) session_.setPanelFrozen(panel, freeze);
+        refresh();  // the table draws a frozen panel frosted
+        tick();
+    })->setObjectName("freezePanels");
     view->addSeparator();
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");

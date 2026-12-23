@@ -23,7 +23,7 @@
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is
-// seen through. The body can be see-through too, to show cloth inside it. A
+// seen through and a frozen one is frosted. The body can be see-through too, to show cloth inside it. A
 // body being chosen (Session::previewBody) is drawn in the avatar's place.
 // While the cloth's steps watch something (Session::setClothWatched, View >
 // Developer), the cloth is coloured by it instead, from cool to hot (`heat`):

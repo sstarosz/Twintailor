@@ -113,6 +113,72 @@ TEST_CASE("a panel left out stays where it is and nothing touches it; taken back
     EXPECT((cloth.sound() && cloth.positions()[0][0].y < 4.0), "taken back, it falls too");
 }
 
+// #211
+TEST_CASE("cloth dropped on a frozen panel stays on it, and the frozen panel does not move")
+{
+    for (const double distance : {1.0, 2.0}) {
+        Document doc;
+        const PanelId lower = doc.add(Panel{.name = "lower"});
+        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+        const PanelId upper = doc.add(Panel{.name = "upper"});
+        doc.add(upper, Rect{.width = 25_cm, .height = 25_cm});
+        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 90});
+        doc.arrange(upper, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const Placement start = arranged(doc, mesh);
+        Cloth cloth(mesh, start);
+        cloth.leaveOut({}, {0});
+        cloth.hold(0, 0, {0, 80, 0});
+        EXPECT(!cloth.holding(), "a frozen panel cannot be taken hold of");
+        run(cloth, Body{}, 3.0);
+        EXPECT((cloth.positions()[0] == start[0]), "the frozen panel has not moved at all");
+        double lowest = 1e9, highest = 0.0;
+        for (const Vec3& p : cloth.positions()[1]) lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+        const double lies = start[0][0].y + apartWhenTouching(mesh.panels[0].thickness, mesh.panels[1].thickness);
+        EXPECT((lowest > lies - 0.05 && highest < lies + 0.05), "the other lies on it, as far off it as the two are thick");
+        EXPECT(cloth.fastest() < 0.5, "and rests");
+
+        cloth.leaveOut({}, {});
+        run(cloth, Body{}, 3.0);
+        EXPECT((cloth.sound() && cloth.positions()[0][0].y < 4.0 && cloth.positions()[1][0].y < 4.0), "let go, it falls, and the other with it");
+    }
+}
+
+TEST_CASE("cloth sewn to a frozen panel is drawn to it and hangs from it; two frozen panels are not sewn, and one that was sewn stays so when let go")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(left, Arrangement{.placed = true, .at = {-15, 150, 0}});
+    doc.arrange(right, Arrangement{.placed = true, .at = {15, 150, 0}});
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement start = arranged(doc, mesh);
+    const auto widest = [&](const Cloth& cloth) {
+        double most = 0.0;
+        for (const Stitch& s : mesh.stitches) most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        return most;
+    };
+    Cloth cloth(mesh, start);
+    cloth.leaveOut({}, {0, 1});
+    run(cloth, Body{}, 0.1);
+    EXPECT((cloth.positions() == start && !cloth.sewing()), "both frozen, neither moves and there is nothing to sew");
+    cloth.leaveOut({}, {0});
+    EXPECT(cloth.sewing(), "one let go, the open seam is drawn in");
+    run(cloth, Body{}, 3.0);
+    EXPECT((cloth.positions()[0] == start[0]), "the frozen panel has not moved");
+    EXPECT((!cloth.sewing() && widest(cloth) < 0.1), "the other has come to it and hangs from it");
+
+    cloth.leaveOut({}, {0, 1});
+    cloth.leaveOut({}, {0});
+    EXPECT(!cloth.sewing(), "frozen and let go, the shut seam is not sewn again");
+    cloth.leaveOut({}, {});
+    run(cloth, Body{}, 0.2);
+    EXPECT((cloth.positions()[0][0].y < start[0][0].y - 5.0 && widest(cloth) < 0.1), "let go, both fall as one");
+}
+
 TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when it is taken back")
 {
     Document doc;
