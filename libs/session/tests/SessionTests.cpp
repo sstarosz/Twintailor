@@ -1421,6 +1421,62 @@ TEST_CASE("a frozen panel stands still with other cloth resting on it, through a
     EXPECT(session.frozenPanels().empty(), "a panel that is gone is forgotten");
 }
 
+TEST_CASE("a frozen panel keeps every particle where it is while the panel sewn to it changes, through undo and a file, until it is unfrozen")
+{
+    Document doc;
+    const Param height = doc.add(Parameter{.name = "height", .value = 40});
+    const PanelId still = doc.add(Panel{.name = "still"}), other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> stillRect = doc.add(still, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 30_cm, .height = height});
+    doc.arrange(still, Arrangement{.placed = true, .at = {0, 3, 0}, .tilt = 80});
+    doc.arrange(other, Arrangement{.placed = true, .at = {32, 3, 0}, .tilt = 80});
+    doc.add(Seam::between({still, stillRect.right()}, {other, otherRect.left()}));
+    Session session(doc, Threading::OneStepPerAdvance);
+    session.update();
+    const auto at = [](const Session& of, PanelId panel) {
+        const sim::ClothMesh& mesh = of.shownMesh();
+        return of.shownPositions()[static_cast<std::size_t>(mesh.find(panel) - mesh.panels.data())];
+    };
+    const auto near = [](const std::vector<Vec3>& now, const std::vector<Vec3>& then) { return std::ranges::equal(now, then, [](const Vec3& a, const Vec3& b) { return length(a - b) < 1e-9; }); };
+    session.simulate(true);
+    frames(session, 60);
+    session.setPanelFrozen(still, true);
+    const std::vector<Vec3> stood = at(session, still);
+    const sim::PanelMesh made = *session.shownMesh().find(still);
+
+    for (const double distance : {1.0, 1.7, 0.8}) {
+        REQUIRE(session.run(SetParticleDistance{{other}, Expr(distance)}));
+        session.simulate(true);
+        frames(session, 10);
+        EXPECT((near(at(session, still), stood) && session.shownMesh().find(still)->triangles == made.triangles), "finer cloth beside it");
+    }
+    REQUIRE(tests::change(session, [&](Document& changed) { changed.set(height, Expr(55)); }));
+    session.simulate(true);
+    frames(session, 10);
+    EXPECT(near(at(session, still), stood), "a longer edge sewn to it");
+    REQUIRE(session.undo());
+    frames(session, 5);
+    EXPECT(near(at(session, still), stood), "undone");
+
+    Session again(Document{}, Threading::OneStepPerAdvance);
+    again.open(session.document(), session.state());
+    EXPECT((near(at(again, still), stood) && again.shownMesh().find(still)->triangles == made.triangles), "from a file");
+    REQUIRE(tests::change(again, [&](Document& changed) { changed.set(height, Expr(52)); }));
+    again.simulate(true);
+    frames(again, 10);
+    EXPECT(near(at(again, still), stood), "and changed after that");
+
+    session.setPanelFrozen(still, false);
+    session.update();
+    EXPECT((session.shownMesh().find(still)->along(stillRect.right())->points.size() == 51), "unfrozen, its edge is as fine as the finer cloth asks");
+
+    session.setPanelFrozen(still, true);
+    const std::vector<Vec3> then = at(session, still);
+    REQUIRE(tests::change(session, [&](Document& changed) { changed.remove(other); }));
+    session.update();
+    EXPECT(near(at(session, still), then), "frozen again, it keeps them when the other panel is gone");
+}
+
 TEST_CASE("a seam is hidden and shown again, and forgotten when it is gone")
 {
     Skirt start;

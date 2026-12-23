@@ -163,3 +163,5 @@ Write "reason not recorded" rather than guessing one.
 | 0135 | [A frozen panel keeps still and is touched](0135-a-frozen-panel-keeps-still-and-is-touched.md) | 23 December 2026 |
 | 0141 | [Beside a crease cloth keeps the room its fold leaves](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) | 23 December 2026 |
 | 0142 | [A bend has its fabric's stiffness](0142-a-bend-has-its-fabric-s-stiffness.md) | 23 December 2026 |
+| 0143 | [Cloth rests in a narrow gap of the body, and comes out of the body calmly](0143-cloth-in-a-narrow-gap-and-out-of-the-body.md) | 23 December 2026 |
+| 0144 | [Cloth with an arm right through it is led off the arm](0144-cloth-with-an-arm-through-it-is-led-off.md) | 23 December 2026 |

@@ -462,6 +462,8 @@ private:
     // How far the cloth keeps from the floor and from the body:
     // Behaviour::fromBody, or half its thickness if that is more.
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
+    void bringOut(uint32_t i, Vec3 outward, double by);
+    double offSkinAt(const DistanceField& field, Vec3 at) const;
     // How stiff the cloth is, in g cm2/s2, bent so that the way from one particle to the other curves: its
     // panel's fabric's along that way, and across a seam what two fabrics in a row are together.
     double stiffnessBetween(uint32_t a, uint32_t b) const;
@@ -486,6 +488,8 @@ private:
     bool keepsOffSkin(std::size_t piece) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
     void findSkin(std::size_t piece, const DistanceField& field);
+    void measureFromEdge();
+    void lead(uint32_t a, uint32_t b, double longest);
     void findCaught();                        // the corners of triangles that are caught in the body
     void keepToPlanes();                      // no part of a triangle is under one of its planes
     void keepOffSkin(std::size_t piece);
@@ -617,6 +621,15 @@ private:
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
     std::vector<std::uint8_t> caught_;                   // of each particle: at a triangle that goes right through the body
+    struct Led {
+        uint32_t by = 0xFFFFFFFFU;  // the particle that leads it through the body; none: it is not led
+        Vec3 out{};          // and which way is out where that one lies
+        int now = 0, times = 0;  // for how long it is led, this time and in all
+    };
+    std::vector<Led> led_;           // of each particle
+    std::vector<double> fromEdge_;   // of each particle
+    std::vector<std::uint8_t> comesOut_;  // of each particle: it was put inside the body and is on its way out
+    std::vector<double> offSkin_;    // of each particle: how far it keeps off the body in this step
     std::vector<double> clearance_;  // of each particle: how far the body was when this step began, if within reach
     // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
     // is than that, and which way its warp runs in the flat pattern.

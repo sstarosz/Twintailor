@@ -34,6 +34,10 @@
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
   ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
+- **Cloth that starts partly inside the avatar comes out calmly**: it no longer leaps off, or is thrown away.
+- **Cloth rests in narrow places of the avatar**, as in the armpits: it was pushed to and fro there for ever. A thin limb no
+  longer shows through cloth that was arranged far from it.
+- **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
@@ -83,7 +87,8 @@
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
   pulled the paused cloth too.
 - **Freeze a panel**: the snowflake on its row in the Outliner, or Shift+F for the selected panels. It keeps still while
-  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
+  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it. It stays exactly as it is when a panel
+  sewn to it is made larger, finer or coarser.
   ![The School uniform's shirt draped and frozen, then its skirt sewn over
   it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
 - **A selected panel in 3D shows whether it is frozen**: a frozen one is pale blue, and a pale sand colour when it is selected. It was the

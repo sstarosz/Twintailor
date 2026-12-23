@@ -176,6 +176,11 @@ It becomes a set-up when its turn comes, and its line then goes.
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin; tried, the thick sheet makes no difference today | layering, 22 December 2026 |
 | A collar on a flat round neckline held still in the air: a stand 3 cm high, a leaf folded down over it by 170 degrees, and the neckline's two halves starting 20 cm in front of it and behind | the leaf lies outside the stand, neither through the other; sewn by itself the collar does so, sewn at the same time as the shirt it keeps about 9 places through itself | the uniform's collar, 23 December 2026 |
+| A sheet laid 2, 4 and 8 cm deep in a ball, alone and with another sheet on it | it lies on the ball within half a second and never leaps off it, and the two do not go through each other | cloth against the body, 23 December 2026 |
+| Two sheets draped on a ball, one on the other, both moved 2 cm into it at once | the upper one still lies on the lower; today they end through each other in half of the runs, as before | the review of cloth against the body, 23 December 2026 |
+| A hung sheet with an arm right through it, 1, 2 and 3 cm from its side edge, arms of 4, 6 and 8 cm | it comes off the arm and hangs as long as it was cut | cloth against the body, 23 December 2026 |
+| A panel laid past the middle of an arm, on the side of its back | it comes out on the side it belongs to; today on the nearest one, so a sleeve of two halves does not go round the arm | cloth against the body, 23 December 2026 |
+| A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |
 | A round tube that starts squeezed into 1.6 times less width than its cloth has, as a gathered skirt given more cloth while it is draped | it springs out in folds, and none of it goes through itself; today a skirt does so in about 200 places | a panel changed while draped, 23 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
@@ -183,7 +188,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A hand that draws a sheet over cloth at 300 cm/s stops at once, holds it for half a second and lets go, with 16 particle distances from 1.6 to 2.35 cm | the sheet swings on and lies on the other; today some end with a corner of what is under the hand through it | the hand, 23 December 2026 |
 | A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
 | A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
-| A sheet hung between two arms 4 mm apart | cloth is kept 3 mm off a body, so there is no place that is right by both arms: first say what should happen there | the review of the weak spots, 23 December 2026 |
+| A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0143) | the review of the weak spots, 23 December 2026 |
 | A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
 
 ## What it does not say
