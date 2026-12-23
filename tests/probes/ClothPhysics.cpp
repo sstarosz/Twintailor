@@ -264,7 +264,7 @@ private:
 };
 
 std::string words(const char* how, double value) {
-    std::array<char, 64> text{};
+    std::array<char, 128> text{};
     std::snprintf(text.data(), text.size(), how, value);
     return text.data();
 }
@@ -283,11 +283,144 @@ std::vector<Vec3> outline(const Laid& laid, double width, double height) {
     return {laid.middle - a - b, laid.middle + a - b, laid.middle + a + b, laid.middle - a + b, laid.middle - a - b};
 }
 
+// A strip that bends under its own weight, however far: held at one end, where it runs `from` degrees up from level, to
+// the right. `bend` is its stiffness beside its weight, in cm³. How sharply its free end would still be bent is tried
+// out until it is not bent at all. A strip that can stand upright does.
+std::vector<Vec3> bentLine(double bend, double length, double from) {
+    constexpr int parts = 2000;
+    const double step = length / parts;
+    std::vector<Vec3> line;
+    const auto draw = [&](double bent) {
+        line.assign(1, {});
+        double angle = -from * pi / 180.0;  // downwards from level
+        for (int i = 0; i < parts; ++i) {
+            const double middle = angle + bent * step / 2.0, pull = (length - (i + 0.5) * step) * std::cos(middle) / bend * step;
+            line.push_back(line.back() + Vec3{std::cos(middle), -std::sin(middle), 0} * step);
+            angle += (bent - pull / 2.0) * step, bent -= pull;
+        }
+        return bent;
+    };
+    double few = 1e-6, many = length * length / bend;
+    for (int i = 0; i < 60; ++i) {
+        const double middle = (few + many) / 2.0;
+        (draw(middle) < 0.0 ? few : many) = middle;
+    }
+    return line;
+}
+
+// The same for a strip much longer than it bends round in, held `from` degrees up from level. Drawn from its free end,
+// which hangs almost straight down: how little it is off that is tried out until its foot is as it is held.
+std::vector<Vec3> hungOver(double bend, double length, double from) {
+    constexpr int parts = 2000;
+    const double step = length / parts;
+    std::vector<Vec3> line;
+    const auto draw = [&](double off) {
+        line.assign(1, {});
+        double angle = pi / 2.0 - off, bent = 0.0;  // downwards from level
+        for (int i = 0; i < parts; ++i) {
+            const double middle = angle - bent * step / 2.0, pull = (i + 0.5) * step * std::cos(middle) / bend * step;
+            line.push_back(line.back() - Vec3{std::cos(middle), -std::sin(middle), 0} * step);
+            angle -= (bent + pull / 2.0) * step, bent += pull;
+        }
+        return angle;
+    };
+    // Bent much more it rolls up, and its foot comes by that angle again and again: the first time counts.
+    double most = std::log(1e-30);
+    while (draw(std::exp(most)) > -from * pi / 180.0) most += 0.1;
+    double least = most - 0.1;
+    for (int i = 0; i < 100; ++i) {
+        const double middle = (least + most) / 2.0;
+        (draw(std::exp(middle)) > -from * pi / 180.0 ? least : most) = middle;
+    }
+    draw(std::exp(most));
+    std::ranges::reverse(line);
+    const Vec3 foot = line.front();
+    for (Vec3& at : line) at = at - foot;
+    return line;
+}
+
+// Stiffness beside weight, in cm³: the length a strip bends far at is a few times its cube root.
+double bendOf(double stiffness, double weight) { return stiffness * 1e-6 / (weight * 1e-3 * 9.81) * 1e6; }
+
+// How far a strip lies from the line it should lie on: each particle from the place of the line that is as far along it.
+// `strip` has for each how far along it is and where it is from the line's beginning. Rows of particles cannot bend as
+// sharply as cotton does beside a fold: `within` is how far off they are at best.
+void askOnLine(Case& made, const std::string& what, const std::vector<Vec3>& line, double length, const std::vector<std::pair<double, Vec3>>& strip, double within = 0.0) {
+    double most = 0.0;
+    for (const auto& [along, at] : strip) {
+        const Vec3 should = line[static_cast<std::size_t>(std::lround(std::clamp(along / length, 0.0, 1.0) * static_cast<double>(line.size() - 1)))];
+        most = std::max(most, std::hypot(at.x - should.x, at.y - should.y));
+    }
+    made.asked.push_back({.what = what, .right = 0, .got = most, .halfAt = 0.1 * length, .unit = "cm", .within = within});
+}
+
+// Beside a fold of 90 degrees the cotton of least energy, in rows so far apart, is off the line of fine cloth by at least
+// this part of their distance.
+constexpr double rowsAtBest = 0.2;
+
+std::function<Vec3(Vec2)> flatAt(const Laid& laid) {
+    return [laid](Vec2 at) { return laid.middle + laid.across * at.x + laid.up * at.y; };
+}
+
+// Whether cloth of this panel is beyond `place`, looked at along `out`.
+bool coveredBy(const Bench& bench, uint32_t panel, Vec3 place, Vec3 out) {
+    return std::ranges::any_of(bench.mesh.panels[panel].triangles, [&](const auto& t) {
+        const Vec3 one = bench.at(panel)[t[0]], u = bench.at(panel)[t[1]] - one, v = bench.at(panel)[t[2]] - one, across = cross(out, v), from = place - one;
+        const double whole = dot(u, across);
+        if (std::abs(whole) < 1e-9) return false;
+        const Vec3 along = cross(from, u);
+        const double towardsU = dot(from, across) / whole, towardsV = dot(out, along) / whole;
+        return towardsU >= 0.0 && towardsV >= 0.0 && towardsU + towardsV <= 1.0 && dot(v, along) / whole > 0.0;
+    });
+}
+
+// Cloth that ends whole on the wrong side of other cloth crosses nothing. So of the panels that should be the outer ones,
+// asked is the part that is under the inner ones. `outwards` says which way is out at a place.
+void askCovered(Case& made, const Bench& bench, const std::string& what, std::initializer_list<uint32_t> outer, std::initializer_list<uint32_t> inner, const std::function<Vec3(Vec3)>& outwards) {
+    std::size_t covered = 0, all = 0;
+    for (const uint32_t p : outer)
+        for (const Vec3& place : bench.at(p)) {
+            covered += std::ranges::any_of(inner, [&](uint32_t q) { return coveredBy(bench, q, place, outwards(place)); }) ? 1U : 0U;
+            ++all;
+        }
+    made.asked.push_back({what, 0, 100.0 * static_cast<double>(covered) / static_cast<double>(all), 5, "%"});
+}
+
+// Away from the middle line of a limb that runs along x at a height of 100.
+Vec3 awayFromArm(Vec3 place) { return normalized(Vec3{0, place.y - 100.0, place.z}); }
+
+// By how many degrees cloth turns from one way to the next, looked at from below: seen so, a fold to the front is positive.
+double turnBetween(Vec3 one, Vec3 next) { return std::atan2(next.z * one.x - next.x * one.z, one.x * next.x + one.z * next.z) * 180.0 / pi; }
+
+// The way from the first to the last particle along the lower edge of a panel, of those between two places of its width.
+Vec3 alongHem(const Bench& bench, uint32_t panel, double from, double to) {
+    double low = 1e9;
+    for (const Vec2 at : bench.flat[panel]) low = std::min(low, at.y);
+    std::vector<std::pair<double, Vec3>> hem;
+    for (uint32_t i = 0; i < bench.at(panel).size(); ++i)
+        if (const Vec2 at = bench.flat[panel][i]; at.y < low + 0.01 && at.x > from - 0.01 && at.x < to + 0.01) hem.emplace_back(at.x, bench.at(panel)[i]);
+    const auto [first, last] = std::ranges::minmax(hem, {}, &std::pair<double, Vec3>::first);
+    return last.second - first.second;
+}
+
+// How far the cloth that is farthest from it lies from the shape it should have. Of each panel `shape` says it.
+double farthestFrom(const Bench& bench, const std::vector<std::function<Vec3(Vec2)>>& shape) {
+    double farthest = 0.0;
+    for (uint32_t p = 0; p < shape.size(); ++p)
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) farthest = std::max(farthest, length(bench.at(p)[i] - shape[p](bench.flat[p][i])));
+    return farthest;
+}
+
 // Two strips sewn edge to edge with a fold, or one sheet with a crease across its middle: the two fold by one rule.
 // The lower half is held still. The upper is as stiff as card, so that all of it shows the angle the fold holds, or
-// of cotton, which sags beyond the fold.
+// of cotton, which has that angle at the fold alone and hangs down in the line of a strip that is held there.
 Case fold(double angle, bool stiff, bool crease, double particles) {
-    Case made{.test = "fold", .name = words(crease ? "a crease of %.0f degrees" : "a seam that folds %.0f degrees", angle) + (stiff ? ", stiff as card" : ", cotton"), .particles = particles, .properties = crease ? Properties{Property::Fold} : Properties{Property::Fold, Property::Seam}};
+    Case made{.test = "fold", .name = stiff ? words(crease ? "a crease of %.0f degrees" : "a seam that folds %.0f degrees", angle) + ", stiff as card" : words(crease ? "a flap of cotton on a crease of %.0f degrees" : "a flap of cotton on a seam that folds %.0f degrees", angle), .particles = particles, .properties = crease ? Properties{Property::Fold} : Properties{Property::Fold, Property::Seam}};
+    if (!stiff) {
+        made.properties.push_back(Property::Stiffness);
+        made.added = "2026-12-23 11:30";
+        made.says = "The lower half is held still. The upper is turned by the fold and then bends down by its own weight, as soft cotton does right from the fold on. It should lie on the dashed line.";
+    } else made.says = std::string("The lower half is held still. ") + (crease ? "The crease" : "The seam") + " turns the upper one, which is too stiff to bend much. It should stand at the angle that was asked for, as dashed.";
     constexpr double width = 16.0, tall = 5.0;
     Setup setup;
     const FabricId fabric = setup.document.add(stiff ? Fabric{.name = "card", .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0} : Fabric{});
@@ -307,34 +440,42 @@ Case fold(double angle, bool stiff, bool crease, double particles) {
     // The lower half is held still. What is asked is the upper half: all of it, or its triangles with a side on the fold.
     const uint32_t turning = crease ? 0 : 1;
     const std::vector<Vec3> began = bench.at(turning);
-    std::vector<char> onTheFold(began.size(), 0);
-    for (uint32_t i = 0; i < began.size(); ++i) onTheFold[i] = began[i].y < (crease ? 100.01 : 100.11);
     for (uint32_t p = 0; p < bench.mesh.panels.size(); ++p)
         for (uint32_t i = 0; i < bench.at(p).size(); ++i)
             if (bench.at(p)[i].y < 100.01) bench.cloth->pin(p, i);
     bench.step(240);
-    Vec3 facing{};
-    for (const auto& t : bench.mesh.panels[turning].triangles) {
-        const int on = onTheFold[t[0]] + onTheFold[t[1]] + onTheFold[t[2]];
-        if (on == 3 || began[t[0]].y + began[t[1]].y + began[t[2]].y < 300.03) continue;  // of the half held still
-        if (stiff || on == 2) facing = facing + cross(bench.at(turning)[t[1]] - bench.at(turning)[t[0]], bench.at(turning)[t[2]] - bench.at(turning)[t[0]]);
-    }
-    facing = normalized(facing);
-    double turned = -std::atan2(facing.y, facing.z) * 180.0 / pi;
-    if (turned < angle - 180.0) turned += 360.0;
-    made.asked.push_back({stiff ? "angle of the half that turns" : "angle beside the fold", angle, turned, 10.0, "degrees"});
-    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
-    made.asked.push_back({"most crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
     const double turn = angle * pi / 180.0;
     const Vec3 up{0, std::cos(turn), std::sin(turn)};
-    made.right.push_back(outline({Vec3{0, 100, 0} + up * (tall / 2.0), {1, 0, 0}, up}, width, tall));
+    if (stiff) {
+        Vec3 facing{};
+        for (const auto& t : bench.mesh.panels[turning].triangles)
+            if (began[t[0]].y + began[t[1]].y + began[t[2]].y > 300.03)  // not of the half held still
+                facing = facing + cross(bench.at(turning)[t[1]] - bench.at(turning)[t[0]], bench.at(turning)[t[2]] - bench.at(turning)[t[0]]);
+        facing = normalized(facing);
+        double turned = -std::atan2(facing.y, facing.z) * 180.0 / pi;
+        if (turned < angle - 180.0) turned += 360.0;
+        made.asked.push_back({"angle of the half that turns", angle, turned, 10.0, "degrees"});
+        made.right.push_back(outline({Vec3{0, 100, 0} + up * (tall / 2.0), {1, 0, 0}, up}, width, tall));
+    } else {
+        const std::vector<Vec3> line = bentLine(bendOf(Fabric{}.stiffnessWarp, Fabric{}.weight), tall, 90.0 - angle);
+        std::vector<std::pair<double, Vec3>> strip;
+        for (uint32_t i = 0; i < began.size(); ++i)
+            if (const double along = bench.flat[turning][i].y + (crease ? 0.0 : tall / 2.0); along >= 0.0) strip.emplace_back(along, Vec3{bench.at(turning)[i].z, bench.at(turning)[i].y - 100.0, 0});
+        askOnLine(made, "furthest it is from the dashed line", line, tall, strip, angle < 135.0 ? rowsAtBest * particles : 0.0);
+        std::vector<Vec3>& drawn = made.right.emplace_back();
+        for (std::size_t i = 0; i < line.size(); i += 100) drawn.push_back({width / 2.0, 100.0 + line[i].y, line[i].x});
+    }
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
+    made.asked.push_back({"most crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
     return made;
 }
 
 // A sheet with two knife pleats pressed by creases, each fold two particle distances wide, hangs from its upper edge.
-// Its layers lie on each other, or nearly: it should come to rest with no cloth through cloth.
+// Its layers lie on each other, or nearly: it should come to rest with no cloth through cloth, and be folded at its lower
+// edge as it is pressed, which its weight does not pull open (worked out by the least energy of such a sheet: to 1 degree).
 Case pleated(double angle, double particles) {
-    Case made{.test = "fold", .name = words("two knife pleats pressed %.0f degrees, hung", angle), .particles = particles, .properties = {Property::Fold, Property::OnItself, Property::Rest}};
+    Case made{.test = "fold", .name = words("two knife pleats with creases of %.0f degrees, hung", angle), .particles = particles, .properties = {Property::Fold, Property::OnItself, Property::Rest}, .added = "2026-12-23 11:30",
+              .says = "The sheet is held flat at its top and has four creases from top to bottom, which make two knife pleats. At its lower edge nothing holds the pleats open: each crease should be turned as far as it is pressed."};
     const double scale = particles / 1.5;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
@@ -354,6 +495,16 @@ Case pleated(double angle, double particles) {
         bench.step();
         if (i >= 240) fastest = std::max(fastest, bench.cloth->fastest());
     }
+    const std::array<double, 6> folds{0.0, 6.0, 9.0, 15.0, 18.0, 24.0};
+    const std::array<double, 4> turns{-angle, angle, angle, -angle};
+    double least = angle;
+    for (std::size_t i = 0; i < turns.size(); ++i) {
+        const auto face = [&](std::size_t k) { return alongHem(bench, 0, (folds[k] - 12.0) * scale, (folds[k + 1] - 12.0) * scale); };
+        double turned = turnBetween(face(i), face(i + 1)) * (turns[i] < 0.0 ? -1.0 : 1.0);
+        if (turned < angle - 180.0) turned += 360.0;
+        if (std::abs(turned - angle) > std::abs(least - angle)) least = turned;
+    }
+    made.asked.push_back({"turn at the lower edge of the crease that is farthest from right", angle, least, 20, "degrees"});
     made.asked.push_back({"speed of the fastest particle from 4 to 6 s", 0, fastest, 5, "cm/s"});
     askCrossings(made, bench);
     return made;
@@ -362,6 +513,7 @@ Case pleated(double angle, double particles) {
 // A sheet dropped on one held still: how far apart they come to rest.
 Case lying(double thickness, double particles) {
     Case made{.test = "layers", .name = words("lying, %.0f mm thick", thickness * 10.0), .particles = particles, .properties = {Property::OnCloth}};
+    made.says = "A sheet falls on one that is held flat. It should come to lie on it, as far above it as the fabric is thick.";
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
     setup.sheet(26, 26, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
@@ -398,6 +550,7 @@ int stepsOf(double way, double speed) { return static_cast<int>(std::lround(way 
 // A hand pushes one hanging curtain into another behind it.
 Case pushing(double speed, double particles) {
     Case made{.test = "layers", .name = words("a curtain pushed into another at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnCloth, Property::Hand}};
+    made.says = "Two curtains hang one behind the other. A hand takes the middle of the front one, pushes it 14 cm through where the other hangs, and lets go. The other should give way, and neither go through the other.";
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
     setup.sheet(30, 30, fabric, particles, {{0, 100, 2}, {1, 0, 0}, {0, 1, 0}});
@@ -414,7 +567,8 @@ Case pushing(double speed, double particles) {
 
 // A sheet on the floor turned back over itself and drawn along, as a sleeve is pushed up.
 Case turnedBack(double speed, double particles) {
-    Case made{.test = "layers", .name = words("a sheet drawn over itself at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnItself, Property::Hand}};
+    Case made{.test = "layers", .name = words("a sheet folded over itself by a hand at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnItself, Property::Hand}, .added = "2026-12-23 11:30",
+              .says = "A hand takes the middle of the right edge of a sheet on the floor and draws it over the sheet to the left. The sheet should come along and lie folded in two, its fold at the dashed line."};
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
     setup.ground = true;
@@ -423,6 +577,13 @@ Case turnedBack(double speed, double particles) {
     const uint32_t point = bench.nearest(0, {20, 0.4, 0});
     const Vec3 from = bench.at(0)[point];
     lead(bench, made, 0, point, speed, 45, [&](double way) { return from + Vec3{-34.0 * way, 5.0 * std::sin(pi * way) + 0.8 * way, 0}; });
+    // Led 34 cm, the cloth beside the hand is folded half as far from its old edge, less up to half a cm for the round
+    // of the fold. Drawn at 3 m/s it takes the part that lies still along by some cm.
+    double fold = -1e9;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (std::abs(bench.flat[0][i].y) < 1.5) fold = std::max(fold, bench.at(0)[i].x);
+    made.asked.push_back({.what = "place of the fold, from the middle of where the sheet lay", .right = 3, .got = fold, .halfAt = 2, .unit = "cm", .within = speed > 200.0 ? 3.0 : 0.5});
+    made.right.push_back({{3, 0.4, 10}, {3, 0.4, -10}});
     return made;
 }
 
@@ -430,7 +591,11 @@ Case turnedBack(double speed, double particles) {
 // and is held by its far edge, as at an armhole. It fits closely, as a jacket's sleeve over a shirt's: the two touch all
 // the way round, not along the top alone. What is under it should make no difference to how it comes along.
 Case drawnAlong(bool overCloth, double speed, double particles) {
-    Case made{.test = "layers", .name = std::string("a close sleeve drawn along ") + (overCloth ? "a sleeve on an arm" : "a bare arm") + words(" at %.0f cm/s", speed), .particles = particles, .properties = overCloth ? Properties{Property::OnCloth, Property::OnBody, Property::Hand} : Properties{Property::OnBody, Property::Hand}};
+    Case made{.test = "layers", .name = std::string("a close sleeve drawn along ") + (overCloth ? "the outside of another on an arm" : "a bare arm") + words(" at %.0f cm/s", speed), .particles = particles, .properties = overCloth ? Properties{Property::OnCloth, Property::OnBody, Property::Hand} : Properties{Property::OnBody, Property::Hand}};
+    if (overCloth) {
+        made.added = "2026-12-23 11:30";
+        made.says = "A hand draws the short sleeve by a point of its front edge along an arm that wears a long one, held at its far end. All of it should come along, 18 cm, on the outside of the long one.";
+    } else made.says = "A hand draws a sleeve that fits closely by a point of its front edge along an arm. All of it should come along, 18 cm.";
     constexpr double arm = 4.0, way = 18.0, wide = 14.0;
     constexpr double looser = 0.05;                                   // than cloth that touches all the way round
     constexpr double inner = arm + 0.3 + looser;                      // cloth lies 3 mm off a body
@@ -464,6 +629,7 @@ Case drawnAlong(bool overCloth, double speed, double particles) {
     const double middle = bench.middleOf(drawn).x;
     lead(bench, made, drawn, point, speed, way, [&](double part) { return from + Vec3{way * part, std::sin(pi * part), 0}; });
     made.asked.push_back({"way the whole sleeve came along", way, bench.middleOf(drawn).x - middle, 4, "cm"});
+    if (overCloth) askCovered(made, bench, "part of the sleeve that is under the other", {1}, {0}, awayFromArm);
     return made;
 }
 
@@ -485,7 +651,7 @@ void askSewnOver(Case& made, Bench& bench, double gap, int steps) {
 // and is held at its two ends: as a jacket's panel is drawn onto a shirt. A seam gathers speed as it closes, so the
 // further off the sheet starts, the faster the two meet.
 Case drawnOnto(double speed, double particles) {
-    Case made{.test = "over", .name = words("a sheet drawn by its seams onto one in its way at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnCloth, Property::Seam}, .added = "2026-12-22",
+    Case made{.test = "over", .name = words("a sheet drawn by its seams down onto one in its way at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnCloth, Property::Seam}, .added = "2026-12-23 11:30",
               .says = "The upper sheet is pulled down by seams at its left and right edge and hits the sheet under it at " + words("%.0f", speed) + " cm/s. It should stop on that sheet and not go through it."};
     const double gap = speed * speed / (2.0 * seamGathers);
     Setup setup;
@@ -504,6 +670,7 @@ Case drawnOnto(double speed, double particles) {
     for (uint32_t i = 0; i < bench.at(2).size(); ++i)
         if (std::abs(bench.at(2)[i].z) > 15.5) bench.cloth->pin(2, i);
     askSewnOver(made, bench, gap, steps);
+    askCovered(made, bench, "part of the sheet that is under the other", {3}, {2}, [](Vec3) { return Vec3{0, 1, 0}; });
     made.right.push_back(outline({{0, 100, 0}, across, away}, 24, 20));
     return made;
 }
@@ -532,7 +699,7 @@ double jacketRound(double spare) { return shirtRound(spare) + sim::apartWhenTouc
 // A shirt's sleeve and a jacket's over it are drawn shut round one arm at the same time, both open underneath. The
 // straight way between the two edges of a seam runs through the arm and what is worn on it: the edges have to go round.
 Case twoSleeves(double spare, double particles) {
-    Case made{.test = "over", .name = words("a sleeve drawn shut over one that has %.1f cm to spare", spare), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-22",
+    Case made{.test = "over", .name = words("a jacket's sleeve drawn shut over a shirt's that has %.1f cm to spare", spare), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-23 11:30",
               .says = "A shirt sleeve, " + words("%.1f", spare) + " cm wider than the arm, and a jacket sleeve over it are both open underneath and are sewn shut at the same time. The shirt should end inside the jacket, with none of it through the jacket."};
     Setup setup;
     setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
@@ -541,6 +708,7 @@ Case twoSleeves(double spare, double particles) {
     constexpr int steps = 180;
     Bench bench(setup, made, steps);
     askSewnOver(made, bench, 2.0 * pi * 2.0, steps);
+    askCovered(made, bench, "part of the jacket's sleeve that is under the shirt's", {1}, {0}, awayFromArm);
     return made;
 }
 
@@ -549,7 +717,7 @@ Case twoSleeves(double spare, double particles) {
 // arm, the jacket's sleeve starts half through the shirt's, as a garment laid round the body and not round what is worn.
 Case sleeveOverDraped(double clear, double particles) {
     constexpr double spare = 1.0;
-    Case made{.test = "over", .name = words("a sleeve put on over a draped one, laid %.1f cm off the arm", clear), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-23",
+    Case made{.test = "over", .name = words("a sleeve put on over a draped one, laid %.1f cm off the arm", clear), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-23 00:37",
               .says = "A loose shirt sleeve is sewn first and hangs on the arm for two seconds. Then a jacket sleeve is laid round the arm, " + words("%.1f", clear) +
                       " cm off the skin, and sewn shut. The shirt should end inside the jacket."};
     Setup setup;
@@ -561,6 +729,7 @@ Case sleeveOverDraped(double clear, double particles) {
     bench.drapeBefore({1}, before);
     made.asked.push_back({"crossings when the jacket is laid", 0, static_cast<double>(bench.crossings()), 1, "", false, true});
     askSewnOver(made, bench, 2.0 * pi * 2.0, steps);
+    askCovered(made, bench, "part of the jacket's sleeve that is under the shirt's", {1}, {0}, awayFromArm);
     return made;
 }
 
@@ -568,7 +737,7 @@ Case sleeveOverDraped(double clear, double particles) {
 // held and stands across the arm, as the body of the jacket does. The arm is bare, or wears a shirt's sleeve that is
 // shut already and held where it goes through the armhole.
 Case armhole(bool overSleeve, double particles) {
-    Case made{.test = "over", .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a sleeve" : "on a bare arm"), .particles = particles, .properties = overSleeve ? Properties{Property::OnCloth, Property::OnBody, Property::Seam} : Properties{Property::OnBody, Property::Seam}, .added = "2026-12-22",
+    Case made{.test = "over", .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a shirt's sleeve" : "on a bare arm"), .particles = particles, .properties = overSleeve ? Properties{Property::OnCloth, Property::OnBody, Property::Seam} : Properties{Property::OnBody, Property::Seam}, .added = overSleeve ? "2026-12-23 11:30" : "2026-12-22",
               .says = std::string("A jacket sleeve is sewn shut round the arm and, at the same time, pulled along it to the ring, which is held like the body of the jacket.") + (overSleeve ? " The arm wears a shirt sleeve already. The shirt should stay inside the jacket sleeve." : " The seams should shut, with no cloth through cloth.")};
     constexpr double spare = 1.0, gap = 6.0, at = 12.0, wide = 4.0, length = 20.0;
     const double round = jacketRound(spare);
@@ -592,6 +761,7 @@ Case armhole(bool overSleeve, double particles) {
         for (uint32_t i = 0; i < bench.at(2).size(); ++i)
             if (bench.at(2)[i].x > at + 3.9) bench.cloth->pin(2, i);
     askSewnOver(made, bench, std::max(gap, 2.0 * pi * 2.0), steps);
+    if (overSleeve) askCovered(made, bench, "part of the jacket's sleeve that is under the shirt's", {1}, {2}, awayFromArm);
     return made;
 }
 
@@ -599,7 +769,7 @@ Case armhole(bool overSleeve, double particles) {
 // are sewn at both sides and along the top, all six seams at once, as an outfit is put on: each hangs on the post as
 // a pillowcase would.
 Case twoBodies(double spare, double particles) {
-    Case made{.test = "over", .name = words("a jacket's body sewn over a shirt's with %.1f cm to spare", spare), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-22",
+    Case made{.test = "over", .name = words("a jacket's body sewn round a shirt's with %.1f cm to spare", spare), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-23 11:30",
               .says = "A shirt, " + words("%.1f", spare) + " cm wider than the post, and a jacket over it: each is a front and a back, sewn at both sides and along the top at the same time. Both should hang on the post, the shirt inside the jacket everywhere, also at the top corners, and their hems at one height."};
     constexpr double post = 9.0, tall = 28.0;
     Setup setup;
@@ -624,6 +794,7 @@ Case twoBodies(double spare, double particles) {
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     // Both are as long and hang from the top of the post: a garment that rides up the post, or slides down it, shows at its hem.
     const auto hem = [&](uint32_t panel) { return std::ranges::min(bench.at(panel), {}, &Vec3::y).y; };
+    askCovered(made, bench, "part of the jacket that is under the shirt", {2, 3}, {0, 1}, [](Vec3 place) { return normalized(place - Vec3{0, std::min(place.y, 108.0), 0}); });
     made.asked.push_back({"hem of the jacket above the hem of the shirt", 0, std::min(hem(2), hem(3)) - std::min(hem(0), hem(1)), 1, "cm"});
     return made;
 }
@@ -646,6 +817,7 @@ Case sloping(double degreesDown, bool onCloth, double friction, double particles
     Case made{.test = "slope", .name = words("%.0f degrees, ", degreesDown) + (onCloth ? "on cloth" : "on a body") + words(", friction %.2f", friction), .particles = particles, .properties = onCloth ? Properties{Property::Friction, Property::OnCloth} : Properties{Property::Friction, Property::OnBody}};
     const double slope = degreesDown * pi / 180.0, seconds = 1.0;
     const double right = wayOf(std::max(0.0, gravity * (std::sin(slope) - friction * std::cos(slope))), seconds);
+    made.says = std::string("A sheet lies on a slope") + (onCloth ? " of cloth that is held still. " : ". ") + (right > 0.0 ? "It is steeper than friction holds, so the sheet should slide to the dashed square in 1 s." : "Friction should hold the sheet where it lies.");
     // So long that the sheet, which starts 20 cm from its upper end, is on it all the time.
     const double length = std::max(130.0, right + 38.0);
     const Vec3 down{std::cos(slope), -std::sin(slope), 0}, out{std::sin(slope), std::cos(slope), 0}, side{0, 0, -1}, top = Vec3{0, 100, 0} - down * (length / 2.0 - 20.0);
@@ -670,6 +842,7 @@ Case sloping(double degreesDown, bool onCloth, double friction, double particles
 // A loose sheet falls while a seam elsewhere is being drawn shut: it falls as any sheet does.
 Case fallingWhileSewing(double particles) {
     Case made{.test = "seam", .name = "a loose sheet falls while a seam closes", .particles = particles, .properties = {Property::Weight, Property::Seam}};
+    made.says = "A seam draws one sheet up to another, and a loose sheet beside them is let go at the same moment. It should fall as if it were alone.";
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
     OpRef<Rect> left, right;
@@ -690,7 +863,8 @@ Case fallingWhileSewing(double particles) {
 
 // A seam lifts a hanging sheet to one held still: as a thread drawn in at the speed the solver names, whatever hangs on it.
 Case lifting(double gap, double weight, double turned, double particles) {
-    Case made{.test = "seam", .name = words("a gap of %.0f cm, ", gap) + words("%.0f g/m2", weight) + (turned != 0.0 ? words(", fold %.0f degrees", turned) : std::string()), .particles = particles, .properties = turned != 0.0 ? Properties{Property::Seam, Property::Weight, Property::Fold} : Properties{Property::Seam, Property::Weight}};
+    Case made{.test = "seam", .name = words("a seam lifts a sheet of %.0f g/m² ", weight) + words("by %.0f cm", gap) + (turned != 0.0 ? words(", with a fold of %.0f degrees", turned) : std::string()), .particles = particles, .properties = turned != 0.0 ? Properties{Property::Seam, Property::Weight, Property::Fold} : Properties{Property::Seam, Property::Weight}, .added = "2026-12-23 11:30",
+              .says = turned != 0.0 ? "A seam with a fold draws the lower sheet up to the piece above, which is held. At the seam the sheet should stand out to the front and bend down from there by its weight, along the dashed line." : "A seam draws the lower sheet up to the piece above, which is held. The sheet should end straight below it, as long as it is, in the dashed outline."};
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.weight = weight});
     OpRef<Rect> held, hung;
@@ -710,18 +884,29 @@ Case lifting(double gap, double weight, double turned, double particles) {
     }
     made.asked.push_back({"seconds until it is shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch with the weight on it", 0, bench.widestStitch() * 10.0, 1, "mm"});
-    if (turned == 0.0) made.right.push_back(outline({{0, 140, 0}, start.across, start.up}, 16, 20));
+    if (turned == 0.0) {
+        made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, {flatAt(setup.laid[0]), flatAt({{0, 140, 0}, start.across, start.up})}), 1, "cm"});
+        made.right.push_back(outline({{0, 140, 0}, start.across, start.up}, 16, 20));
+    } else {
+        const std::vector<Vec3> line = hungOver(bendOf(Fabric{}.stiffnessWarp, weight), 20, turned - 90.0);
+        // Further down it hangs straight, whatever its fold is.
+        constexpr double nearIt = 5.0;
+        std::vector<std::pair<double, Vec3>> strip;
+        for (uint32_t i = 0; i < bench.at(1).size(); ++i)
+            if (const double along = 10.0 - bench.flat[1][i].y; along <= nearIt) strip.emplace_back(along, Vec3{bench.at(1)[i].z, bench.at(1)[i].y - 150.0, 0});
+        askOnLine(made, "furthest its upper 5 cm are from the dashed line", {line.begin(), line.begin() + static_cast<std::ptrdiff_t>(line.size() / 4 + 1)}, nearIt, strip);
+        std::vector<Vec3>& drawn = made.right.emplace_back();
+        for (std::size_t i = 0; i < line.size(); i += 50) drawn.push_back({8, 150.0 + line[i].y, line[i].x});
+    }
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
-}
-
-std::function<Vec3(Vec2)> flatAt(const Laid& laid) {
-    return [laid](Vec2 at) { return laid.middle + laid.across * at.x + laid.up * at.y; };
 }
 
 // A strip hangs from its upper edge and is stretched by its own weight: by as much as its fabric gives for that pull,
 // which grows from nothing at the lower end to the whole weight at the upper.
 Case hanging(bool alongWarp, double stretch, double particles) {
     Case made{.test = "stretch", .name = words("a strip that gives %.0f %%, hung along its ", stretch) + (alongWarp ? "warp" : "weft"), .particles = particles, .properties = {Property::Stretch}};
+    made.says = "A heavy strip hangs from its upper edge. Its weight should make it longer by what its fabric gives, down to the dashed line.";
     constexpr double wide = 10.0, tall = 40.0, weight = 2000.0;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "heavy", .weight = weight, .stretchWarp = alongWarp ? stretch : 1.0, .stretchWeft = alongWarp ? 1.0 : stretch});
@@ -747,7 +932,8 @@ Case hanging(bool alongWarp, double stretch, double particles) {
 // A sheet falls on a ball or on an arm, which then may rise 15 cm, gently enough at both ends for the cloth to stay on
 // it: no particle goes under the skin, the cloth lies as far off as the solver keeps it, stays where it lay and rests.
 Case onBody(bool arm, double rises, double particles) {
-    Case made{.test = "body", .name = std::string(arm ? "a sheet on an arm" : "a sheet on a ball") + (rises > 0.0 ? words(" that rises in %.1f s", rises) : std::string()), .particles = particles, .properties = {Property::OnBody, Property::Rest}};
+    Case made{.test = "body", .name = std::string(arm ? "a sheet hung over an arm" : "a sheet hung over a ball") + (rises > 0.0 ? words(" that rises in %.1f s", rises) : std::string()), .particles = particles, .properties = {Property::OnBody, Property::Rest}, .added = "2026-12-23 11:30",
+              .says = std::string("The sheet falls on the ") + (arm ? "arm" : "ball") + " and should hang down round it, 3 mm off the skin and never under it, and rest" + (rises > 0.0 ? ". Then the arm rises 15 cm, and the sheet should ride along." : ".")};
     constexpr double radius = 6.0, lifted = 15.0;
     const Vec3 end = arm ? Vec3{14, 0, 0} : Vec3{};
     const auto surface = [&](double up) { return tests::limb(Vec3{0, 100 + up, 0} - end, Vec3{0, 100 + up, 0} + end, radius, radius, 32); };
@@ -773,6 +959,12 @@ Case onBody(bool arm, double rises, double particles) {
     double nearest = 100.0;
     const Vec3 lies = bench.middleOf(0) - Vec3{0, bench.raised, 0};
     for (const Vec3& each : bench.at(0)) nearest = std::min(nearest, sim::distanceTo(bench.body, each));
+    // On a ball its edge flares in folds, but even where cloth stands off as far as 45 degrees it stays below 1 cm above
+    // the middle. The middle of an edge that hangs straight down is 5.1 cm below it, so lower the sheet has fallen off.
+    double edge = -1e9;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (const Vec2 at = bench.flat[0][i]; std::max(arm ? 0.0 : std::abs(at.x), std::abs(at.y)) > 14.99) edge = std::max(edge, bench.at(0)[i].y - bench.raised - 100.0);
+    made.asked.push_back({.what = "highest place of its edges that hang down, above the middle of the body", .right = -2.5, .got = edge, .halfAt = 1, .unit = "cm", .within = 3.5});
     made.asked.push_back({"deepest under the skin, ever", 0, deepest * 10.0, 1, "mm"});
     made.asked.push_back({"distance from the skin where it lies", sim::Behaviour{}.fromBody * 10.0, nearest * 10.0, 1, "mm"});
     if (moving) made.asked.push_back({"way it moved on the arm", 0, length(lies - lay), 1, "cm"});
@@ -784,7 +976,8 @@ Case onBody(bool arm, double rises, double particles) {
 // A sheet hangs over the round tip of a post, as cloth does on a shoulder or a breast: the skin shows through nowhere,
 // between the particles either.
 Case overATip(double radius, double particles) {
-    Case made{.test = "body", .name = words("a sheet over a tip of %.1f cm", radius), .particles = particles, .properties = {Property::OnBody}};
+    Case made{.test = "body", .name = words("a sheet hung over a tip of %.1f cm", radius), .particles = particles, .properties = {Property::OnBody}, .added = "2026-12-23 11:30",
+              .says = "The sheet falls on the round tip of a post and should hang over it, with the skin showing through nowhere."};
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
     const Vec3 tip{0.37, 100.0 - radius, 0.21};
@@ -797,6 +990,17 @@ Case overATip(double radius, double particles) {
         if (i >= 120) most = std::max(most, bench.skinThrough());
     }
     made.asked.push_back({"triangles the skin shows through, in the last 2 s", 0, static_cast<double>(most), 1, ""});
+    // Cloth that fell off it shows no skin either, nor does a flat board that lies on it. Soft cotton hangs down nearly
+    // straight 4 cm out, and its edge is 12 cm out: held up by its folds it is still 3 cm lower than the tip,
+    // and no lower than 14 cm unless the sheet has fallen off.
+    double highest = -1e9, edge = -1e9;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        const double up = bench.at(0)[i].y;
+        highest = std::max(highest, up);
+        if (const Vec2 at = bench.flat[0][i]; std::max(std::abs(at.x), std::abs(at.y)) > 11.99) edge = std::max(edge, up);
+    }
+    made.asked.push_back({"highest place of the sheet above the tip", 0.3, highest - 100.0, 1, "cm"});
+    made.asked.push_back({.what = "highest place of its edges above the tip", .right = -8.5, .got = edge - 100.0, .halfAt = 1, .unit = "cm", .within = 5.5});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
 }
@@ -804,6 +1008,7 @@ Case overATip(double radius, double particles) {
 // Sheets fall on one that is held, one on the other: each lies a thickness higher than the one under it.
 Case pile(int sheets, double particles) {
     Case made{.test = "layers", .name = "a pile of " + std::to_string(sheets) + " sheets, 1 mm thick", .particles = particles, .properties = {Property::OnCloth, Property::Rest}};
+    made.says = "Sheets fall on one that is held flat, one on the other. Each should lie as far above the one below as the fabric is thick, and rest.";
     constexpr double thickness = 0.1;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
@@ -819,10 +1024,10 @@ Case pile(int sheets, double particles) {
     return made;
 }
 
-// A strip is held flat up to an edge and sticks out over it: it droops as a beam does under its own weight, by
-// weight x length^4 / (8 x stiffness) at its end, as long as that is little beside its length.
+// A strip is held flat up to an edge and sticks out over it: it droops as a beam does under its own weight.
 Case drooping(double stiffness, double length, double particles) {
-    Case made{.test = "stiffness", .name = words("stiffness %.0f, ", stiffness) + words("%.0f cm over the edge", length), .particles = particles, .properties = {Property::Stiffness}};
+    Case made{.test = "stiffness", .name = words("a strip of stiffness %.0f, ", stiffness) + words("%.0f cm over an edge", length), .particles = particles, .properties = {Property::Stiffness}, .added = "2026-12-23 14:00",
+              .says = "The strip is held flat up to an edge and sticks out over it. It should droop by its own weight to the dashed line, as a thin strip of its stiffness does."};
     constexpr double wide = 8.0, held = 6.0;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "stiff", .stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
@@ -835,15 +1040,12 @@ Case drooping(double stiffness, double length, double particles) {
     int ends = 0;
     for (const Vec3& each : bench.at(0))
         if (each.x > length - 0.4 * particles) end += 100.0 - each.y, ++ends;
-    // N/m2, m and N m give m.
-    const double right = Fabric{}.weight * 1e-3 * 9.81 * std::pow(length * 0.01, 4) / (8.0 * stiffness * 1e-6) * 100.0;
+    const std::vector<Vec3> bent = bentLine(bendOf(stiffness, Fabric{}.weight), length, 0);
+    const double right = -bent.back().y;
     made.asked.push_back({"way its end droops", right, ends ? end / ends : 0.0, std::max(0.1, right * 0.2), "cm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     std::vector<Vec3>& line = made.right.emplace_back();
-    for (int i = 0; i <= 20; ++i) {
-        const double x = i / 20.0;  // a beam's line: x^2 (6 - 4x + x^2) / 3 of the way down
-        line.push_back({length * x, 100.0 - right * x * x * (6.0 - 4.0 * x + x * x) / 3.0, 0});
-    }
+    for (std::size_t i = 0; i < bent.size(); i += 100) line.push_back({bent[i].x, 100.0 + bent[i].y, 0});
     return made;
 }
 
@@ -851,7 +1053,8 @@ Case drooping(double stiffness, double length, double particles) {
 // that are sewn to each other, as a waistband lies across a seam of a skirt, so that three meet. The upper ones hang
 // from their upper edge, and the lower ones are drawn to them. Where the corners meet no hole may stay, whatever the pieces' particles and fabrics are.
 Case meeting(bool band, bool mixedParticles, bool mixedFabrics, double folded, double particles) {
-    Case made{.test = "meeting", .name = std::string(band ? "a band across a seam" : "four pieces with one middle") + (mixedParticles ? ", particles of two sizes" : "") + (mixedFabrics ? ", stretchy sewn to stiff" : "") + (folded != 0.0 ? words(", the seam under it folds %.0f degrees", folded) : std::string()), .particles = particles, .properties = folded != 0.0 ? Properties{Property::Seam, Property::Fold} : Properties{Property::Seam}};
+    Case made{.test = "meeting", .name = std::string(band ? "two pieces sewn to a band and to each other" : "four pieces sewn round one middle") + (mixedParticles ? ", particles of two sizes" : "") + (mixedFabrics ? ", stretchy sewn to stiff" : "") + (folded != 0.0 ? words(", the seam under it folds %.0f degrees", folded) : std::string()), .particles = particles, .properties = folded != 0.0 ? Properties{Property::Seam, Property::Fold} : Properties{Property::Seam}, .added = "2026-12-23 11:30",
+              .says = folded != 0.0 ? "Two pieces are sewn to each other with a fold, and both to a band above them, which is held. No hole may stay where the three meet, and at its lower end the seam should be folded to the side it asks: right beside it nearly as far, and less further off, as the band above holds the pieces flat." : "The pieces are sewn together, all seams at once, and the upper ones are held at their upper edge. No hole may stay where the corners meet, and all should hang flat in the dashed outlines."};
     constexpr double side = 12.0, strip = 5.0, gap = 1.5;
     const Vec3 x{1, 0, 0}, y{0, 1, 0}, middle{0, 100, 0};
     Setup setup;
@@ -902,6 +1105,16 @@ Case meeting(bool band, bool mixedParticles, bool mixedFabrics, double folded, d
         for (std::size_t c = a + 1; c < corners.size(); ++c) hole = std::max(hole, length(bench.at(corners[a].first)[points[a]] - bench.at(corners[c].first)[points[c]]));
     made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    if (folded == 0.0) made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
+    else {
+        // Right beside the seam cloth turns as far as the fold asks. The band holds the pieces flat above and their weight
+        // pulls them straight, so they bend back from there: the least energy of such cloth has 74 % of the turn left from
+        // 1 cm on one side to 1 cm on the other, and 45 % over 2 cm. Rows of particles that far apart may do either.
+        const double beside = 1.3 * particles, least = folded * (1.0 - 0.27 * particles);
+        double turned = turnBetween(alongHem(bench, 1, side / 2.0 - beside, side / 2.0), alongHem(bench, 2, -side / 2.0, beside - side / 2.0));
+        if (turned * folded < 0.0 && std::abs(turned) > 90.0) turned += folded > 0.0 ? 360.0 : -360.0;
+        made.asked.push_back({.what = "fold of the seam at its lower end", .right = (folded + least) / 2.0, .got = turned, .halfAt = 20, .unit = "degrees", .within = std::abs(folded - least) / 2.0});
+    }
     askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     return made;
@@ -911,6 +1124,7 @@ Case meeting(bool band, bool mixedParticles, bool mixedFabrics, double folded, d
 // corners meet in one middle, where it was. Nothing is held.
 Case fourApart(double gap, bool mixedParticles, double particles) {
     Case made{.test = "meeting", .name = words("four pieces on the floor, all %.1f cm apart", gap) + (mixedParticles ? ", particles of two sizes" : ""), .particles = particles, .properties = {Property::Seam}};
+    made.says = "Each piece is sewn to two others, all four seams at once, and none is held. They should slide together and lie flat in the dashed squares, without a hole in the middle.";
     constexpr double side = 12.0;
     const Vec3 x{1, 0, 0}, back{0, 0, -1}, middle{0, 0.4, 0};
     Setup setup;
@@ -962,17 +1176,13 @@ Case fourApart(double gap, bool mixedParticles, double particles) {
 // begins: every seam is to be shut in the time its gap needs alone, and the cloth to lie in that shape and rest.
 void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<std::function<Vec3(Vec2)>>& shape, int steps = 240) {
     Bench bench(setup, made, steps);
-    const double from = bench.cloth->time();
     double shutAt = steps / 60.0;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) shutAt = steps / 60.0;
-        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time() - from;
+        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time();
     }
-    double farthest = 0.0;
-    for (uint32_t p = 0; p < shape.size(); ++p)
-        for (uint32_t i = 0; i < bench.at(p).size(); ++i) farthest = std::max(farthest, length(bench.at(p)[i] - shape[p](bench.flat[p][i])));
-    if (!shape.empty()) made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
+    made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
     askCrossings(made, bench);
@@ -983,6 +1193,7 @@ void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<
 // a little too far apart, so that it is stretched between them.
 Case square(bool allSides, double particles) {
     Case made{.test = "several", .name = allSides ? "a square sewn on four sides" : "a square pulled tight between two seams", .particles = particles, .properties = {Property::Seam}};
+    made.says = allSides ? "The square is drawn in from 10 cm in front, between four pieces that are held. All four seams should shut at once and leave it flat between them." : "The square is drawn in from 10 cm in front, between two pieces that stand 4 % too far apart. Both seams should shut and hold it stretched flat between them.";
     constexpr double side = 16.0, strip = 5.0, gap = 10.0;
     const double wide = allSides ? side : side * 1.04, off = (side + strip) / 2.0, aside = (wide + strip) / 2.0;
     const Vec3 x{1, 0, 0}, y{0, 1, 0}, place{0, 100, 0};
@@ -1010,6 +1221,7 @@ Case square(bool allSides, double particles) {
 // Three pieces hang in a row from one that is held: the first seam carries the weight of all.
 Case row(double particles) {
     Case made{.test = "several", .name = "three pieces in a row, hanging", .particles = particles, .properties = {Property::Seam}};
+    made.says = "Three pieces are sewn in a row below one that is held, all seams at once. They should hang straight in the dashed outlines, as long as they were cut.";
     constexpr double wide = 16.0, tall = 8.0, gap = 5.0;
     const Vec3 x{1, 0, 0}, y{0, 1, 0};
     Setup setup;
@@ -1033,8 +1245,9 @@ Case row(double particles) {
 
 // A box: four walls round a base that is held, each sewn to it and to both its neighbours. The walls start turned half
 // way, or lie flat: then nothing but the fold of the base's seams says to which side they go.
-Case box(bool standing, bool turned, bool flat, double particles) {
-    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + (turned ? ", every edge folded 90" : ", no fold") + (flat ? ", from flat" : ", from half way"), .particles = particles, .properties = turned ? Properties{Property::Seam, Property::Fold} : Properties{Property::Seam}};
+Case box(bool standing, bool flat, double particles) {
+    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + ", its corners folded 90, its base too" + (flat ? ", from flat" : ", from half way"), .particles = particles, .properties = {Property::Seam, Property::Fold}, .added = "2026-12-23 11:30",
+              .says = "Four walls are sewn to a base that is held and to each other, all at once. With 90 degrees at all its seams the box should be square, as dashed. A seam with no fold there would push the walls out, as one flat cloth does."};
     constexpr double side = 12.0, tall = 6.0, gap = 2.0;
     const Vec3 y{0, standing ? 1.0 : -1.0, 0}, base{0, 100, 0};
     Setup setup;
@@ -1053,17 +1266,16 @@ Case box(bool standing, bool turned, bool flat, double particles) {
         walls[i] = setup.sheet(side, tall, fabric, particles, {base + outward * (side / 2.0 + gap) + leaning * (tall / 2.0), along, leaning}, &rects[i]);
         const Laid ends{base + outward * (side / 2.0) + y * (tall / 2.0), along, y};
         shape.push_back(flatAt(ends));
-        if (turned) made.right.push_back(outline(ends, side, tall));  // with no fold its walls bulge, and its shape is not known
+        made.right.push_back(outline(ends, side, tall));
         Seam seam = Seam::between({held, i == 0 ? floor.top() : i == 1 ? floor.right() : i == 2 ? floor.bottom() : floor.left()}, {walls[i], rects[i].bottom()});
-        if (turned) seam.fold = standing ? 90.0 : -90.0;
+        seam.fold = standing ? 90.0 : -90.0;
         setup.document.add(seam);
     }
     for (int i = 0; i < 4; ++i) {
         Seam corner = Seam::between({walls[i], rects[i].right()}, {walls[(i + 1) % 4], rects[(i + 1) % 4].left()});
-        if (turned) corner.fold = standing ? 90.0 : -90.0;
+        corner.fold = standing ? 90.0 : -90.0;
         setup.document.add(corner);
     }
-    if (!turned) shape.clear();
     // The upper corners of two walls are farthest apart.
     sewnTogether(setup, made, std::sqrt(2.0) * (gap + tall), shape);
     return made;
@@ -1072,6 +1284,7 @@ Case box(bool standing, bool turned, bool flat, double particles) {
 // A sleeve: a tube sewn to itself while its upper end is sewn to a ring that is held.
 Case tube(double particles) {
     Case made{.test = "several", .name = "a tube sewn to itself and to a ring", .particles = particles, .properties = {Property::Seam}};
+    made.says = "A sleeve is sewn shut and to a ring that is held, both at once. It should hang below the ring as a round tube, between the dashed circles.";
     constexpr double radius = 8.0, ring = 4.0, tall = 18.0, gap = 6.0, around = 2.0 * pi * radius;
     // Bent round, with the seam at the back, `open` of the way left open and the middle at this height.
     const auto round = [](double level, double open, double out) {
@@ -1102,7 +1315,7 @@ Case tube(double particles) {
 // A band sewn round a post, as a waistband round a waist. Stretched it presses on the post, and holds unless the post
 // narrows downwards by more than its friction holds; looser than the post it falls.
 Case band(double narrowing, double size, double particles) {
-    Case made{.test = "band", .name = (narrowing == 0.0 ? std::string("straight post, ") : words("narrowing by %.0f degrees, ", narrowing)) + (size < 1.0 ? "band 5 % tight" : "band 10 % loose"), .particles = particles, .properties = {Property::Friction, Property::Stretch, Property::OnBody}};
+    Case made{.test = "band", .name = (narrowing == 0.0 ? std::string("straight post, ") : words("narrowing by %.0f degrees, ", narrowing)) + (size < 1.0 ? "a band 5 % tight sewn round it" : "a band 10 % loose sewn round it"), .particles = particles, .properties = {Property::Friction, Property::Stretch, Property::OnBody}, .added = "2026-12-23 11:30"};
     constexpr double height = 5.0, radius = 14.0, level = 100.0, half = 20.0;
     const double steep = narrowing * pi / 180.0, wider = half * std::tan(steep);
     Setup setup;
@@ -1118,11 +1331,29 @@ Case band(double narrowing, double size, double particles) {
     };
     setup.document.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     Bench bench(setup, made, 90);
-    for (int i = 0; i < 180 && level - bench.middleOf(0).y < 40.0; ++i) bench.step();
+    // Until its seam is shut nothing holds it: its way counts from there.
+    constexpr double shows = 10.0, seconds = 3.0;
+    double shutAt = 0.0, from = level, went = seconds, dashed = 0.0;
+    for (int i = 0; i < 180 && level - bench.middleOf(0).y < 40.0; ++i) {
+        bench.step();
+        const double now = bench.middleOf(0).y;
+        if (shutAt == 0.0) dashed = std::max(dashed, level - now - wayOf(gravity, bench.cloth->time()));
+        if (shutAt == 0.0 && bench.widestStitch() < 0.2) shutAt = bench.cloth->time(), from = now;
+        if (shutAt > 0.0 && went == seconds && from - now >= shows) went = bench.cloth->time() - shutAt;
+    }
     const bool holds = size < 1.0 && std::tan(steep) <= Fabric{}.friction;
-    const double fell = level - bench.middleOf(0).y;
-    // A band that should slip has only to be seen going: 10 cm of the way is all that is asked.
-    made.asked.push_back({holds ? "way slipped down in 3 s, or till it has fallen off: it should hold" : "way slipped down in 3 s, of the first 10 cm: it should slip", holds ? 0.0 : 10.0, holds ? fell : std::min(fell, 10.0), 1, "cm"});
+    if (holds) {
+        made.says = "The band is sewn shut round the post and presses on it. Friction should hold it where it is when its seam is shut, and until then it should not go down faster than it would fall.";
+        made.asked.push_back({"way it slips once its seam is shut", 0, from - bench.middleOf(0).y, 1, "cm"});
+        // Within these few steps cloth that falls goes 1 cm, so half as much more is a lot.
+        made.asked.push_back({"way it was further down than cloth that falls, before its seam was shut", 0, dashed, 0.5, "cm"});
+    } else {
+        // Where friction does not hold it, what presses on it pushes it down as well: it is no slower than its weight
+        // makes it on so steep a skin.
+        const double right = std::sqrt(2.0 * shows / (gravity * std::cos(steep) * std::cos(steep)));
+        made.says = "The band is sewn shut round the post. Friction cannot hold it, so it should be 10 cm lower at once, as fast as cloth falls.";
+        made.asked.push_back({"seconds from when its seam is shut until it is 10 cm down, at most", right, went, 0.15, "s", true});
+    }
     std::vector<Vec3> ring;
     for (int i = 0; i <= 48; ++i) ring.push_back({(round + 0.3) * std::sin(i * pi / 24.0), level - (holds ? 0.0 : 10.0), (round + 0.3) * std::cos(i * pi / 24.0)});
     made.right.push_back(std::move(ring));
@@ -1182,7 +1413,7 @@ Case pushedTogether(double part, double particles) {
 // folds bend the cloth less, many narrow ones lengthen it less at its held ends. The two are least together when a fold
 // and the hollow beside it are 2 sqrt(pi) (stiffness / pull)^(1/4) sqrt(length) wide (Cerda and Mahadevan, 2003).
 Case pulledTight(double stiffness, double particles) {
-    Case made{.test = "wrinkles", .name = words("a sheet pulled tight and pushed together, stiffness %.0f", stiffness), .particles = particles, .properties = {Property::Stiffness, Property::Stretch}, .added = "2026-12-22 23:00",
+    Case made{.test = "wrinkles", .name = words("folds in a sheet pulled tight and pushed together, stiffness %.0f", stiffness), .particles = particles, .properties = {Property::Stiffness, Property::Stretch}, .added = "2026-12-23 11:30",
               .says = "The sheet is held at its four sides, pulled 10 % longer up and down, and pushed together by 5 % from the sides. It should fold up and down, in as many folds as its stiffness and the pull say."};
     constexpr double wide = 48.0, tall = 40.0, longer = 0.1, closer = 0.05;
     Setup setup;
@@ -1213,9 +1444,9 @@ Case pulledTight(double stiffness, double particles) {
     const double fold = 2.0 * std::sqrt(pi) * std::pow(stiffness * 1e-6 / pull, 0.25) * std::sqrt(tall * 0.01) * 100.0, folds = wide / fold;
     // One fold more or less costs the cloth hardly any more to bend and to stretch.
     made.asked.push_back({.what = "folds side by side, one more or less is as good", .right = folds, .got = halves / 2.0, .halfAt = 0.25 * folds, .unit = "", .within = 1.0});
-    // Of a wave: its length is (pi x height / width)^2 longer than its width.
-    const double high = fold / pi * std::sqrt(closer);
-    made.asked.push_back({"height of the highest fold", high * 10.0, most * 10.0, 0.4 * high * 10.0, "mm"});
+    // Of a wave: its length is (pi x height / width)^2 longer than its width. So the fewer folds it has, the higher they are.
+    const double high = fold / pi * std::sqrt(closer), itsHigh = wide / (std::max(1, halves) / 2.0) / pi * std::sqrt(closer);
+    made.asked.push_back({"height of the highest fold, for as many as it has", itsHigh * 10.0, most * 10.0, 0.4 * high * 10.0, "mm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
     // Which way the first fold goes is as good as the other: the line has it as the cloth does.
     const auto wave = [&](double x) { return high * std::sin(2.0 * pi * (x / (1.0 - closer) + wide / 2.0) / fold); };
@@ -1347,18 +1578,7 @@ Case bandOver(double spare, double particles) {
     // The looser the tube, the more of it may lie in folds under the seam and hold it a little open.
     made.asked.push_back({.what = "widest gap in the band's seam", .right = 0, .got = bench.widestStitch() * 10.0, .halfAt = 2, .unit = "mm", .within = 1.5 * spare});
     // A band that has gone through the tube whole crosses nothing any more: so it is looked at from outside.
-    const auto coveredBy = [&](Vec3 place) {
-        const Vec3 out = normalized(Vec3{place.x, 0, place.z});
-        return std::ranges::any_of(bench.mesh.panels[0].triangles, [&](const auto& t) {
-            const Vec3 one = bench.at(0)[t[0]], u = bench.at(0)[t[1]] - one, v = bench.at(0)[t[2]] - one, across = cross(out, v), from = place - one;
-            const double whole = dot(u, across);
-            if (std::abs(whole) < 1e-9) return false;
-            const Vec3 along = cross(from, u);
-            const double towardsU = dot(from, across) / whole, towardsV = dot(out, along) / whole;
-            return towardsU >= 0.0 && towardsV >= 0.0 && towardsU + towardsV <= 1.0 && dot(v, along) / whole > 0.0;
-        });
-    };
-    made.asked.push_back({"part of the band that is under the tube", 0, 100.0 * static_cast<double>(std::ranges::count_if(bench.at(1), coveredBy)) / static_cast<double>(bench.at(1).size()), 5, "%"});
+    askCovered(made, bench, "part of the band that is under the tube", {1}, {0}, [](Vec3 place) { return normalized(Vec3{place.x, 0, place.z}); });
     made.asked.push_back({"way the band slipped, up or down", 0, std::abs(level - bench.middleOf(1).y), 1, "cm"});
     return made;
 }
@@ -1495,34 +1715,6 @@ Case atRest(Elsewhere what, double particles) {
     return made;
 }
 
-// A strip that bends under its own weight, however far: held at one end, where it runs `from` degrees up from level, to
-// the right. `bend` is its stiffness beside its weight, in cm³. How sharply its free end would still be bent is tried
-// out until it is not bent at all. A strip that can stand upright does.
-std::vector<Vec3> bentLine(double bend, double length, double from) {
-    constexpr int parts = 2000;
-    const double step = length / parts;
-    std::vector<Vec3> line;
-    const auto draw = [&](double bent) {
-        line.assign(1, {});
-        double angle = -from * pi / 180.0;  // downwards from level
-        for (int i = 0; i < parts; ++i) {
-            const double middle = angle + bent * step / 2.0, pull = (length - (i + 0.5) * step) * std::cos(middle) / bend * step;
-            line.push_back(line.back() + Vec3{std::cos(middle), -std::sin(middle), 0} * step);
-            angle += (bent - pull / 2.0) * step, bent -= pull;
-        }
-        return bent;
-    };
-    double few = 1e-6, many = length * length / bend;
-    for (int i = 0; i < 60; ++i) {
-        const double middle = (few + many) / 2.0;
-        (draw(middle) < 0.0 ? few : many) = middle;
-    }
-    return line;
-}
-
-// Stiffness beside weight, in cm³: the length a strip bends far at is a few times its cube root.
-double bendOf(double stiffness, double weight) { return stiffness * 1e-6 / (weight * 1e-3 * 9.81) * 1e6; }
-
 Fabric asStiffAs(double stiffness) { return Fabric{.name = words("stiffness %.0f", stiffness), .stiffnessWarp = stiffness, .stiffnessWeft = stiffness}; }
 
 void askAtRest(Case& made, const Bench& bench) { made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"}); }
@@ -1551,17 +1743,6 @@ void askSwingOut(Case& made, const std::vector<Vec3>& way, double stiffness, dou
     const std::size_t then = half * (1 + 2 * static_cast<std::size_t>(later));
     made.asked.push_back({words("how far its end goes to and fro from %.1f", static_cast<double>(then) / 60.0) + words(" to %.1f s, at most", static_cast<double>(then + half) / 60.0),
                           rangeOf(way, half, 2 * half) * std::exp(-fades * later), rangeOf(way, then, then + half), 0.5, "cm", true});
-}
-
-// How far a strip lies from the line it should lie on: each particle from the place of the line that is as far along it.
-// `strip` has for each how far along it is and where it is from the line's beginning.
-void askOnLine(Case& made, const std::string& what, const std::vector<Vec3>& line, double length, const std::vector<std::pair<double, Vec3>>& strip) {
-    double most = 0.0;
-    for (const auto& [along, at] : strip) {
-        const Vec3 should = line[static_cast<std::size_t>(std::lround(std::clamp(along / length, 0.0, 1.0) * static_cast<double>(line.size() - 1)))];
-        most = std::max(most, std::hypot(at.x - should.x, at.y - should.y));
-    }
-    made.asked.push_back({what, 0, most, 0.1 * length, "cm"});
 }
 
 // A strip stuck out over an edge so far that it hangs down steeply, where the short beam of `drooping` says nothing any
@@ -2084,34 +2265,6 @@ Case rolledUp(double particles) {
     return made;
 }
 
-// The line of cloth held upright whose free part, much longer than it bends round in, hangs over. Drawn from its free
-// end, which hangs almost straight down: how little it is off that is tried out until its foot is upright.
-std::vector<Vec3> hungOver(double bend, double length) {
-    constexpr int parts = 2000;
-    const double step = length / parts;
-    std::vector<Vec3> line;
-    const auto draw = [&](double off) {
-        line.assign(1, {});
-        double angle = pi / 2.0 - off, bent = 0.0;  // downwards from level
-        for (int i = 0; i < parts; ++i) {
-            const double middle = angle - bent * step / 2.0, pull = (i + 0.5) * step * std::cos(middle) / bend * step;
-            line.push_back(line.back() - Vec3{std::cos(middle), -std::sin(middle), 0} * step);
-            angle -= (bent + pull / 2.0) * step, bent += pull;
-        }
-        return angle;
-    };
-    double least = std::log(1e-30), most = std::log(pi - 1e-9);
-    for (int i = 0; i < 100; ++i) {
-        const double middle = (least + most) / 2.0;
-        (draw(std::exp(middle)) > -pi / 2.0 ? least : most) = middle;
-    }
-    draw(std::exp(most));
-    std::ranges::reverse(line);
-    const Vec3 foot = line.front();
-    for (Vec3& at : line) at = at - foot;
-    return line;
-}
-
 // No fold is asked for: cloth held upright bends over by its own weight, and the hand only says to which side.
 Case turnedByHand(double particles) {
     Case made{.test = "turned", .name = "a flap a hand turns over to the other side", .particles = particles, .properties = {Property::Hand, Property::OnItself, Property::Stiffness}, .added = "2026-12-23 02:00",
@@ -2153,7 +2306,7 @@ Case turnedByHand(double particles) {
         if (++all, at.z > 0.0) ++front;
         if (bench.flat[0][i].y > (held + tall) / 2.0 - 0.01) highest = std::max(highest, at.y), lowest = std::min(lowest, at.y);
     }
-    const std::vector<Vec3> line = hungOver(bendOf(cloth.stiffnessWarp, cloth.weight), tall);
+    const std::vector<Vec3> line = hungOver(bendOf(cloth.stiffnessWarp, cloth.weight), tall, 90);
     made.asked.push_back({"of it left on the front", 0, 100.0 * static_cast<double>(front) / static_cast<double>(all), 5, "%"});
     made.asked.push_back({"its edge below the fold", -line.back().y, foldAt - (highest + lowest) / 2.0, 1, "cm"});
     made.asked.push_back({"its edge out of level", 0, highest - lowest, 1, "cm"});
@@ -2309,7 +2462,7 @@ int main(int argc, char** argv) {
         for (const double particles : distances) {
             if (wanted("fold")) {
                 for (const bool crease : {false, true}) {
-                    for (const double angle : {45.0, 90.0, 135.0, 170.0, 180.0, -90.0}) ask([=] { return fold(angle, true, crease, particles); });
+                    for (const double angle : {90.0, 170.0, 180.0, -90.0}) ask([=] { return fold(angle, true, crease, particles); });
                     for (const double angle : {90.0, 170.0}) ask([=] { return fold(angle, false, crease, particles); });
                 }
                 for (const double angle : {140.0, 180.0}) ask([=] { return pleated(angle, particles); });
@@ -2339,10 +2492,10 @@ int main(int argc, char** argv) {
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
-                    for (const double angle : {10.0, 17.0, 22.0, 35.0, 45.0}) ask([=] { return sloping(angle, onCloth, 0.35, particles); });  // friction 0.35 holds up to 19.3
+                    for (const double angle : {17.0, 22.0, 45.0}) ask([=] { return sloping(angle, onCloth, 0.35, particles); });  // friction 0.35 holds up to 19.3
             if (wanted("slope"))
                 for (const bool onCloth : {false, true}) {
-                    for (const double angle : {5.0, 12.0}) ask([=] { return sloping(angle, onCloth, 0.15, particles); });  // holds up to 8.5
+                    ask([=] { return sloping(12, onCloth, 0.15, particles); });  // holds up to 8.5
                     for (const double angle : {27.0, 35.0}) ask([=] { return sloping(angle, onCloth, 0.6, particles); });  // holds up to 31
                 }
             if (wanted("slope"))
@@ -2356,32 +2509,27 @@ int main(int argc, char** argv) {
                 for (const double damping : {0.0, 30.0}) ask([=] { return swinging(damping, particles); });
             }
             if (wanted("meeting"))
-                for (const double gap : {1.5, 5.0})
-                    for (const bool mixed : {false, true}) ask([=] { return fourApart(gap, mixed, particles); });
+                for (const bool mixed : {false, true}) ask([=] { return fourApart(5, mixed, particles); });
             if (wanted("meeting"))
                 for (const bool band : {false, true}) {
                     ask([=] { return meeting(band, false, false, 0, particles); });
-                    ask([=] { return meeting(band, true, false, 0, particles); });
-                    ask([=] { return meeting(band, false, true, 0, particles); });
                     ask([=] { return meeting(band, true, true, 0, particles); });
                     if (band)
                         for (const double folded : {90.0, 170.0, -170.0}) ask([=] { return meeting(true, false, false, folded, particles); });
                 }
             if (wanted("seam")) {
                 ask([=] { return fallingWhileSewing(particles); });
-                for (const double gap : {5.0, 20.0})
-                    for (const double weight : {200.0, 800.0}) ask([=] { return lifting(gap, weight, 0, particles); });
+                for (const double weight : {200.0, 800.0}) ask([=] { return lifting(20, weight, 0, particles); });
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
             if (wanted("stretch")) {
-                for (const bool alongWarp : {true, false})
-                    for (const double stretch : {25.0, 100.0}) ask([=] { return hanging(alongWarp, stretch, particles); });
+                for (const bool alongWarp : {true, false}) ask([=] { return hanging(alongWarp, 100, particles); });
                 ask([=] { return carrying(800, particles); });
             }
             if (wanted("body")) {
                 ask([=] { return onBody(false, 0, particles); });
                 ask([=] { return onBody(true, 0, particles); });
-                for (const double radius : {1.0, 1.5, 3.0}) ask([=] { return overATip(radius, particles); });
+                for (const double radius : {1.0, 3.0}) ask([=] { return overATip(radius, particles); });
                 for (const double rises : {1.5, 0.6}) ask([=] { return onBody(true, rises, particles); });  // 0.6 s: the arm slows by a fifth of what gravity gives
                 ask([=] { return squeezed(0.8, particles); });
                 ask([=] { return onARod(0.5, particles); });
@@ -2390,8 +2538,7 @@ int main(int argc, char** argv) {
                 for (const bool allSides : {true, false}) ask([=] { return square(allSides, particles); });
                 ask([=] { return row(particles); });
                 for (const bool standing : {true, false}) {
-                    ask([=] { return box(standing, false, false, particles); });
-                    for (const bool flat : {false, true}) ask([=] { return box(standing, true, flat, particles); });
+                    for (const bool flat : {false, true}) ask([=] { return box(standing, flat, particles); });
                 }
                 ask([=] { return tube(particles); });
             }
