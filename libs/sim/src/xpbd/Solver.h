@@ -146,13 +146,6 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
-    // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
-    struct Near {
-        uint32_t pair = 0;
-        Nearest at;
-        double least = 0.0;  // how near the two may come
-    };
-    std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
     struct Touching {
         std::array<uint32_t, 4> who{};
@@ -160,8 +153,6 @@ private:
         double least = 0.0;
         std::optional<Vec3> away;  // from the second to the first; none at a corner or an end, that slides past
     };
-    std::vector<Touching> touching_;
-    std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     // A wall between the two of a pair that may touch, where room was found: `way` points from the second to the
     // first, `apart` of them. Each moves towards the other only as far as its share of `apart`, shared as far as
     // each would move, and `beyond` more for a particle further from the wall than the nearest point.
@@ -172,11 +163,17 @@ private:
         std::array<double, 4> beyond{};
         bool sides = false;
     };
-    std::vector<Wall> walls_;
-    std::vector<double> firstShare_;     // of each wall, how much of it the first may go just now
-    std::vector<uint32_t> wallsFrom_;    // of each particle, where its walls begin in wallsOf_
-    std::vector<uint32_t> wallsOf_;      // 4 times the wall, and which of its four the particle is
-    std::vector<uint32_t> wallsPlaced_;
+    // What each stretch of the pairs finds near when room is found, kept so that no new lists are made each time.
+    struct Near {
+        std::vector<Touching> touching;
+        std::vector<Wall> walls;
+        std::vector<std::pair<uint32_t, double>> held;     // pairs with no wall, that get the room they have, and how much
+        std::vector<std::pair<uint32_t, double>> reached;  // walls that hold cloth back just now, and how much of each the first may go
+    };
+    std::vector<Near> nearIn_;
+    std::vector<Touching> touching_;     // all that each found touching
+    std::vector<double> room_;           // how far each particle may go from where it was when room was found
+    std::vector<double> partOfWay_;      // and how much of the way it went it may go just now
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<Vec3> roomFrom_;
 };
