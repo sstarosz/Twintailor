@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -108,4 +109,25 @@ TEST_CASE("cloth that has room is left where it is, to the last digit")
         if (sheets.cloth.panelOf[i] == 1) meant[i] = meant[i] + by;
     sheets.move(by, {}, false);
     EXPECT(std::ranges::equal(sheets.cloth.at, meant, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }), "nothing is rounded on the way");
+}
+
+TEST_CASE("a corner that has next to no share of a contact is not thrown by it")
+{
+    // Everything stands still but one corner of the upper sheet. It lies nearer to the lower than they may touch, and a
+    // particle of the lower lies almost under the corner beside the free one.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t free = across * across + (across / 2) * across + across / 2;
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        cloth.lightness[i] = i == free ? 1.0 : 0.0;
+        if (cloth.panelOf[i] == 1) cloth.at[i] = {cloth.flat[i].x - 0.002, 0.8 * touching, cloth.flat[i].y - 0.001};
+    }
+    cloth.before = cloth.from = cloth.at;
+    const Vec3 from = cloth.at[free];
+    sheets.move({}, {}, false);
+    sheets.contact.pushApart(cloth);
+    const double went = length(cloth.at[free] - from);
+    std::printf("      a corner beside a contact went %.3f cm, the two %.3f cm too near\n", went, 0.2 * touching);
+    EXPECT((went > 0.0), "it is pushed off the cloth it is too near to");
+    EXPECT((went < touching), "and no further than the two were too near, or about");
 }
