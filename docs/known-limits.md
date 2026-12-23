@@ -494,6 +494,8 @@ label on GitHub.
   - A garment is over another as a whole. A shirt tucked in at the front and out at the back is not held so.
   - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again there is no
     order, and cloth is moved out of cloth as the crossing itself tells.
+  - The order is not kept with the drape: a project that is opened, and cloth after a change of the pattern that draws no
+    seam in, has none until cloth is sewn again.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
@@ -693,6 +695,15 @@ label on GitHub.
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
   cloth until the simulation runs (press Reset to start flat on the curve).
+- A panel made much wider at once while it is draped has all its new cloth squeezed into the old drape, and some of it
+  goes through itself as it springs out: a skirt with 2.6 instead of 1.6 times the cloth in its gathers, or trousers
+  twice as wide at the ankle. Up to about 1.3 times the width it comes out nearly as clean as it was.
+- Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
+  places where its sleeves go through its body.
+- A draped panel made longer grows on at its free edge without looking what is there: a shirt made longer over
+  trousers starts partly inside them and keeps crossings.
+- A skirt made much longer at once (20 cm on 40) starts with some cloth through itself beside its side seams, where the
+  folds of the front and the back run into each other. It comes out within a second.
 - Play is an undo step, so Play after an undo ends what could be redone, as
   any change does: to look at the cloth and then redo, redo first.
 - A panel that has no cloth for a while (its creases cross, say) keeps its

@@ -81,9 +81,11 @@ struct SolverParts {
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::Hold, now); };
         const Work last = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::HoldWhatMet, now); };
         const Work apart = [](Solver& s, const Now&) { s.pushApart(); s.contact_.afterContact(s.cloth_); };
+        const Work right = [](Solver& s, const Now&) { s.putOnRightSides(); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
         const auto planes = [](const Solver&, const Now& now, int) { return now.field != nullptr; };
         return {
+            {"wrong sides of garments", [](Solver& s, const Now&) { s.markWrongSides(); }, Changes::Nothing, third},
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
@@ -104,6 +106,7 @@ struct SolverParts {
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
             {"cloth off cloth", apart},
+            {"right sides of garments", right},
             {"off the skin", skin, Changes::Places, planes},
             {"stitches after that", last},
             {"body", body},
@@ -112,6 +115,7 @@ struct SolverParts {
             {"stitches again", hold},
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
+            {"right sides of garments again", right},
             {"off the skin again", skin, Changes::Places, planes},
             {"stitches again after that", last},
             {"body again", body},
@@ -204,6 +208,9 @@ struct SolverParts {
         for (const Solver::Thread& thread : s.threads_) put(thread.left);
         for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) put(s.cloth_.beingSewn[p]), put(s.nearlyShut_[p]), put(s.drawnInAt_[p]);
         put(s.time_);
+        put(s.cloth_.worn.size());
+        for (const signed char way : s.cloth_.worn) put(way);
+        for (const double way : s.cloth_.facesOut) put(way);
     }
     static bool read(std::ifstream& in, Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
@@ -211,6 +218,14 @@ struct SolverParts {
         for (Solver::Thread& thread : s.threads_) get(thread.left);
         for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) get(s.cloth_.beingSewn[p]), get(s.nearlyShut_[p]), get(s.drawnInAt_[p]);
         get(s.time_);
+        std::size_t worn = 0;
+        get(worn);
+        const std::size_t panels = s.firstOf_.size();
+        if (worn != 0 && worn != panels * panels) return false;
+        s.cloth_.worn.resize(worn);
+        s.cloth_.facesOut.resize(panels);
+        for (signed char& way : s.cloth_.worn) get(way);
+        for (double& way : s.cloth_.facesOut) get(way);
         s.show();
         return in.good() && in.peek() == std::ifstream::traits_type::eof();
     }

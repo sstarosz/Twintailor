@@ -83,6 +83,11 @@
   pulled the paused cloth too.
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
+- **Draped cloth follows a wider or narrower panel**: its seams and its pleats stay where they hang, and the new cloth
+  spreads between them. It was laid straight on past the seam, through the panel on the other side, and a fuller or more
+  flared skirt was left torn and tangled.
+  ![Three skirts made wider while draped, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

@@ -1,5 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
 #include "Locator.h"
 #include "Expect.h"
 
@@ -44,6 +49,30 @@ TEST_CASE("a spot off the mesh goes by the nearest triangle, carried on beyond i
     const Locator::Found found = Locator(mesh).find({12, 3});
     EXPECT(!found.inside, "it is not in the mesh");
     EXPECT((length(found.blend(at.data()) - Vec3{12, 3, 27}) < 1e-9), "the slope goes on");
+}
+
+TEST_CASE("cloth beyond an outline goes on as it comes to it: a fold that runs to the hem runs on past it")
+{
+    PanelMesh mesh;
+    std::vector<Vec3> at;
+    const auto fold = [](double x) { return std::sin(x); };
+    for (uint32_t row = 0; row <= 10; ++row)
+        for (uint32_t column = 0; column <= 20; ++column) {
+            const Vec2 flat{column * 0.5, row * 0.5};
+            mesh.points.push_back(flat);
+            at.push_back({flat.x, flat.y, fold(flat.x) * (5.0 - flat.y)});
+            if (row == 10 || column == 20) continue;
+            const uint32_t a = row * 21 + column;
+            mesh.triangles.push_back({a, a + 1, a + 22});
+            mesh.triangles.push_back({a, a + 22, a + 21});
+        }
+    const Locator locator(mesh);
+    double off = 0.0;
+    for (double x = 0.25; x < 10.0; x += 0.25) {
+        const Vec2 spot{x, -3.0};
+        off = std::max(off, length(locator.beyond(locator.find(spot), spot).blend(at.data()) - Vec3{x, -3.0, fold(x) * 8.0}));
+    }
+    EXPECT((off < 0.4), "3 cm below the hem the folds are as deep as they have grown to by there");
 }
 
 TEST_CASE("in a mesh with no cloth no spot is found")
