@@ -1509,8 +1509,9 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
 }
 
 // The two sides of a seam pass each other just before they meet. Cloth that counts as tangled there is no longer kept from
-// the sleeve inside it.
-TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside the other")
+// the sleeve inside it. At one particle distance the last digit decides whether the two get caught in each other, so many are
+// asked. Of these 8, 4 end clean on the solver this came to, and 7 with it.
+TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside the other, at nearly any distance between particles", "[slow]")
 {
     constexpr double arm = 5.0, shirtRound = arm + 1.3;
     Document doc;
@@ -1523,22 +1524,29 @@ TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside th
         doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     };
     sleeve(shirting, shirtRound), sleeve(suiting, jacketRound);
-    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    // Bent round the arm, open underneath.
-    Placement start = arranged(doc, mesh);
-    for (std::size_t panel = 0; panel < 2; ++panel) {
-        const double round = panel == 0 ? shirtRound : jacketRound, wide = round + (panel == 0 ? 1.0 : 2.0);
-        for (std::size_t point = 0; point < start[panel].size(); ++point) {
-            const Vec2 at = mesh.panels[panel].points[point];
-            const double angle = (at.x - std::numbers::pi * round) / wide;
-            start[panel][point] = {at.y - 12.0, 100.0 + wide * std::cos(angle), wide * std::sin(angle)};
+    constexpr int trials = 8;
+    int clean = 0, open = 0;
+    for (int trial = 0; trial < trials; ++trial) {
+        const double particles = 1.6 + 0.1 * trial;
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        // Bent round the arm, open underneath.
+        Placement start = arranged(doc, mesh);
+        for (std::size_t panel = 0; panel < 2; ++panel) {
+            const double round = panel == 0 ? shirtRound : jacketRound, wide = round + (panel == 0 ? 1.0 : 2.0);
+            for (std::size_t point = 0; point < start[panel].size(); ++point) {
+                const Vec2 at = mesh.panels[panel].points[point];
+                const double angle = (at.x - std::numbers::pi * round) / wide;
+                start[panel][point] = {at.y - 12.0, 100.0 + wide * std::cos(angle), wide * std::sin(angle)};
+            }
         }
+        Cloth cloth(mesh, start);
+        run(cloth, bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48)), 3.0);
+        if (cloth.sewing()) ++open;
+        if (crossings(mesh, cloth.positions()) == 0) ++clean;
     }
-    Cloth cloth(mesh, start);
-    run(cloth, bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48)), 3.0);
-    const std::size_t through = crossings(mesh, cloth.positions());
-    std::printf("      a sleeve drawn shut over another: %zu crossings\n", through);
-    EXPECT((!cloth.sewing() && through < 10), "both are shut, and next to no cloth goes through cloth");
+    std::printf("      a sleeve drawn shut over another: no cloth through cloth in %d of %d\n", clean, trials);
+    EXPECT(open == 0, "both are shut");
+    EXPECT(clean >= 6, "and no cloth goes through cloth");
 }
 
 TEST_CASE("cloth falls as fast as its weight and the air let it, alone and with other cloth close to it")
