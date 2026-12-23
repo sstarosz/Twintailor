@@ -53,6 +53,8 @@
   a fifth less: only cloth that moved is looked through for cloth that went through it. A garment with a
   finer collar takes half the time once it is sewn: the collar's extra sub-steps are kept only while it is
   sewn on.
+- **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
+  thrown to and fro.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
