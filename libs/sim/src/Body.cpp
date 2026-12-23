@@ -388,40 +388,43 @@ void DistanceField::measureGaps(const BodySurface& surface, std::span<const uint
         }
     std::ranges::sort(gapCells_);
     const auto placesOf = [&](std::size_t cell) {
-        std::array<Place*, 8> of{};
+        std::array<uint32_t, 8> of{};
+        of.fill(none);
         for (std::size_t k = 0; k < 8; ++k) {
             const auto place = std::ranges::lower_bound(places, cornerOf(cell, k), {}, &Place::point);
-            if (place != places.end() && place->point == cornerOf(cell, k) && !place->many) of[k] = &*place;
+            if (place != places.end() && place->point == cornerOf(cell, k) && !place->many) of[k] = static_cast<uint32_t>(place - places.begin());
         }
         return of;
     };
     // Which of the two skins is the first is another at each place. Where three parts of the skin meet, as at the crotch,
     // the places of a cell do not agree which is which: there the grid's distances stay.
-    const auto swapped = [&](const Place& one, const Place& other) { return dot(found[one.gap].across, found[other.gap].across) < 0.0; };
-    std::vector<Place*> many;
+    const auto swapped = [&](uint32_t one, uint32_t other) { return dot(found[places[one].gap].across, found[places[other].gap].across) < 0.0; };
+    std::vector<uint32_t> many;
     for (const std::size_t cell : gapCells_) {
-        const std::array<Place*, 8> of = placesOf(cell);
+        const std::array<uint32_t, 8> of = placesOf(cell);
         const auto disagree = [&] {
-            for (Place* const a : of)
-                for (Place* const b : of)
-                    for (Place* const c : of)
-                        if (a && b && c && (swapped(*a, *b) != swapped(*b, *c)) != swapped(*a, *c)) return true;
+            for (const uint32_t a : of)
+                for (const uint32_t b : of)
+                    for (const uint32_t c : of)
+                        if (a != none && b != none && c != none && (swapped(a, b) != swapped(b, c)) != swapped(a, c)) return true;
             return false;
         };
         if (disagree())
-            for (Place* const place : of)
-                if (place) many.push_back(place);
+            for (const uint32_t place : of)
+                if (place != none) many.push_back(place);
     }
-    for (Place* const place : many) place->many = true;
+    for (const uint32_t place : many) places[place].many = true;
     inGaps_.resize(gapCells_.size());
     spread(gapCells_.size(), [&](std::size_t at) {
-        const std::array<Place*, 8> of = placesOf(gapCells_[at]);
-        const Place* first = nullptr;
-        for (const Place* const place : of)
-            if (!first) first = place;
+        const std::array<uint32_t, 8> of = placesOf(gapCells_[at]);
+        const uint32_t first = std::ranges::min(of);  // none is more than any
         for (std::size_t k = 0; k < 8; ++k) {
-            const std::size_t other = of[k] && swapped(*first, *of[k]) ? 1 : 0;
-            for (std::size_t side = 0; side < 2; ++side) inGaps_[at][side][k] = of[k] ? static_cast<float>(of[k]->skins[side ^ other]) : distance_[cornerOf(gapCells_[at], k)];
+            if (of[k] == none) {
+                inGaps_[at][0][k] = inGaps_[at][1][k] = distance_[cornerOf(gapCells_[at], k)];
+                continue;
+            }
+            const std::size_t other = swapped(first, of[k]) ? 1 : 0;
+            for (std::size_t side = 0; side < 2; ++side) inGaps_[at][side][k] = static_cast<float>(places[of[k]].skins[side ^ other]);
         }
     });
 }
