@@ -233,7 +233,7 @@ what can be done with it.
 | --- | --- | --- | --- |
 | A | **Fabrics** | Give each panel a fabric, with weight, stretch, stiffness, friction, colour and texture, and see it in a better 3D view | FAB, SOL, V3D, IO |
 | B | **Placing on the body** | Click a place on the body and the panel lies round that part, also an arm, a neck or a foot | PLC, AVT |
-| C | **Hold and freeze the cloth** | Pin points of the cloth, and freeze a panel that others still rest on | DRP, SOL |
+| C | **Hold and freeze the cloth** | Pin points of the cloth, and freeze a panel that others still rest on (**freezing a panel done**, #211) | DRP, SOL |
 | D | **Faster cloth** | Play a whole outfit, and finer cloth, without waiting | SOL, MSH |
 
 ### Must have

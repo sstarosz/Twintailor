@@ -230,12 +230,14 @@ void write(std::string& out, const Avatar& avatar) {
     for (const auto& [a, b, c] : avatar.surface.triangles) add(out, "t {} {} {}\n", a, b, c);
 }
 
-// How the scene was left: a line for each thing frozen or hidden, then the
+// How the scene was left: a line for each thing deactivated ("frozen", the word
+// files have had for it), frozen ("still") or hidden, then the
 // drape: how many panels' cloth follows, and for each its anchor, how many
 // particles (flat u v, space x y z) and triangles, "draped" if it is so while
 // seams are closing, then a line for each.
 void write(std::string& out, const SceneState& state) {
-    for (PanelId panel : state.frozen) add(out, "frozen {}\n", panel.value);
+    for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
+    for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
     for (PanelId panel : state.hidden) add(out, "hidden {}\n", panel.value);
     for (SeamId seam : state.hiddenSeams) add(out, "hiddenseam {}\n", seam.value);
     for (MeasurementId measurement : state.hiddenMeasurements) add(out, "hiddenmeasure {}\n", measurement.value);
@@ -606,7 +608,8 @@ private:
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
             {"fabric", &Reader::readFabric},
-            {"frozen", &Reader::readFrozen},
+            {"frozen", &Reader::readInactive},
+            {"still", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
             {"hiddenmeasure", &Reader::readHiddenMeasurement},
@@ -895,7 +898,13 @@ private:
 
     // ---- How the scene was left ----
 
-    void readFrozen(Words& words) { state_.frozen.push_back(knownPanel(words)); }
+    void readInactive(Words& words) {
+        state_.inactive.push_back(knownPanel(words));
+        std::erase(state_.frozen, state_.inactive.back());
+    }
+    void readFrozen(Words& words) {
+        if (const PanelId panel = knownPanel(words); !std::ranges::contains(state_.inactive, panel)) state_.frozen.push_back(panel);
+    }
     void readHidden(Words& words) { state_.hidden.push_back(knownPanel(words)); }
 
     void readHiddenSeam(Words& words) {

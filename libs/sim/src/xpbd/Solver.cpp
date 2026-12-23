@@ -368,6 +368,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     }
     cloth_.own = cloth_.lightness;
     out_.assign(mesh.panels.size(), 0);
+    frozen_.assign(mesh.panels.size(), 0);
     sewAgain();
     cloth_.draped.assign(cloth_.at.size(), 0);
     put_ = given.put;
@@ -538,12 +539,12 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
 
 void Solver::readyContact() {
     if (!behaviour_.collidesWithItself) return;
-    std::vector<char> passedBy(cloth_.at.size(), 0);
-    for (std::size_t i = 0; i < passedBy.size(); ++i) passedBy[i] = out_[cloth_.panelOf[i]];
+    std::vector<char> passedBy(cloth_.at.size(), 0), frozen(cloth_.at.size(), 0);
+    for (std::size_t i = 0; i < passedBy.size(); ++i) passedBy[i] = out_[cloth_.panelOf[i]], frozen[i] = frozen_[cloth_.panelOf[i]];
     std::vector<std::array<uint32_t, 2>> sewn;
     for (const Thread& thread : threads_)
-        if (thread.holds) sewn.push_back({thread.a, thread.b});
-    contact_.lookAmong(cloth_, sewn, passedBy);
+        if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
+    contact_.lookAmong(cloth_, sewn, passedBy, frozen);
 }
 
 void Solver::show() {
@@ -551,26 +552,33 @@ void Solver::show() {
         if (firstOf_[p] != none) std::copy_n(cloth_.at.begin() + firstOf_[p], positions_[p].size(), positions_[p].begin());
 }
 
-void Solver::leaveOut(const std::vector<uint32_t>& panels) {
-    std::vector<char> out(out_.size(), 0);
+void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozenPanels) {
+    std::vector<char> out(out_.size(), 0), frozen(out_.size(), 0);
     for (const uint32_t panel : panels)
         if (panel < out.size()) out[panel] = 1;
-    if (out == out_) return;
-    if (cloth_.held && out[cloth_.panelOf[cloth_.held->particle]]) letGo();
+    for (const uint32_t panel : frozenPanels)
+        if (panel < out.size() && !out[panel]) frozen[panel] = 1;
+    if (out == out_ && frozen == frozen_) return;
+    const double closed = closedAfterAChange();
+    std::vector<char> stood(out_.size(), 0);
+    for (uint32_t panel = 0; panel < stood.size(); ++panel) stood[panel] = standsStill(panel) ? 1 : 0;
+    out_ = std::move(out);
+    frozen_ = std::move(frozen);
+    if (cloth_.held && standsStill(cloth_.panelOf[cloth_.held->particle])) letGo();
     for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
         const uint32_t panel = cloth_.panelOf[i];
-        if (out[panel] == out_[panel]) continue;
-        cloth_.lightness[i] = out[panel] ? 0.0 : cloth_.own[i];
+        if (standsStill(panel) == (stood[panel] != 0)) continue;
+        cloth_.lightness[i] = standsStill(panel) ? 0.0 : cloth_.own[i];
         cloth_.speed[i] = {};
         cloth_.before[i] = cloth_.at[i];
     }
-    out_ = std::move(out);
     bool joined = false;
     for (Thread& thread : threads_) {
-        const bool holds = !out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]];
-        if (holds && !thread.holds) {  // taken back: drawn closed again from where its two sides are
-            thread.left = gapOf(thread);
-            joined = true;
+        const uint32_t a = cloth_.panelOf[thread.a], b = cloth_.panelOf[thread.b];
+        const bool holds = !out_[a] && !out_[b] && !(frozen_[a] && frozen_[b]);
+        if (holds && !thread.holds) {  // it holds again: drawn closed from where its two sides are, if they are apart
+            thread.left = gapOf(thread) > closed ? gapOf(thread) : 0.0;
+            joined = joined || thread.left > 0.0;
         }
         thread.holds = holds;
     }
@@ -578,7 +586,7 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels) {
     findGarments();
     if (joined) sewAgain(), checkTheSeams(closedWithin);
     if (!sewing()) markDraped();
-    measureOpenSeams();  // a seam of a panel left out holds nothing: it is not open any more
+    measureOpenSeams();  // a seam that holds nothing is not open any more
 }
 
 namespace {
@@ -594,7 +602,7 @@ std::optional<uint32_t> Solver::particleAt(uint32_t panel, uint32_t point) const
 
 void Solver::hold(uint32_t panel, uint32_t point, Vec3 to) {
     const std::optional<uint32_t> particle = particleAt(panel, point);
-    if (!particle || out_[panel] || !somewhere(to)) return;
+    if (!particle || standsStill(panel) || !somewhere(to)) return;
     if (cloth_.held && cloth_.held->particle == *particle) {
         cloth_.held->to = to;
         return;
@@ -762,7 +770,7 @@ void Solver::readySlowing(double seconds) {
         const uint32_t panel = pieces_[piece].panel, first = firstOf_[panel], count = static_cast<uint32_t>(positions_[panel].size());
         const std::span<const double> own = std::span<const double>(cloth_.own).subspan(first, count);
         Slowing& slowing = slowing_[panel];
-        if (slowness_[panel] <= 0.0 || out_[panel] != 0 || std::ranges::equal(own, slowing.madeFor)) continue;
+        if (slowness_[panel] <= 0.0 || standsStill(panel) || std::ranges::equal(own, slowing.madeFor)) continue;
         slowing.madeFor.assign(own.begin(), own.end());
         slowing.place.resize(count), slowing.speed.resize(count), slowing.change.resize(count);
         // One after another along the panel's longer way, so that what a particle has to do with comes soon after it.
@@ -829,7 +837,7 @@ void Solver::readySlowing(double seconds) {
 // particle would do is worked out beside the rest, in the fourth number of each row, and as much of it is taken off as leaves
 // the particle still.
 void Solver::slowBending(uint32_t panel) {
-    if (slowness_[panel] <= 0.0 || out_[panel] != 0) return;
+    if (slowness_[panel] <= 0.0 || standsStill(panel)) return;
     Slowing& slowing = slowing_[panel];
     Row *const place = slowing.place.data(), *const speed = slowing.speed.data(), *const change = slowing.change.data();
     const auto load = [](const Row& row) { return _mm_loadu_ps(row.data()); };
@@ -1103,7 +1111,7 @@ void Solver::solve(std::span<const Hinge> hinges) {
 void Solver::liftPlacedPanels(double floor) {
     bool lifted = false;
     for (std::size_t p = 0; p < firstOf_.size(); ++p) {
-        if (put_[p] == Put::No || firstOf_[p] == none || out_[p] != 0) continue;
+        if (put_[p] == Put::No || firstOf_[p] == none || standsStill(static_cast<uint32_t>(p))) continue;
         const std::size_t first = firstOf_[p], end = first + positions_[p].size();
         double lowest = std::numeric_limits<double>::infinity();
         bool free = true;  // none of it is pinned or held
@@ -1213,7 +1221,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
 }
 
-void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy) {
+void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
     // Of each particle, those sewn to it. Sewn cloth takes part like
@@ -1246,7 +1254,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy);
+    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy, frozen);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching) {
@@ -1892,8 +1900,9 @@ void Solver::findGarments() {
         while (garmentOf_[panel] != panel) panel = garmentOf_[panel] = garmentOf_[garmentOf_[panel]];
         return panel;
     };
+    // Also by a seam between two frozen panels, which holds nothing: a frozen garment is still one.
     for (const Thread& thread : threads_)
-        if (thread.holds) garmentOf_[first(cloth_.panelOf[thread.a])] = first(cloth_.panelOf[thread.b]);
+        if (const uint32_t a = cloth_.panelOf[thread.a], b = cloth_.panelOf[thread.b]; !out_[a] && !out_[b]) garmentOf_[first(a)] = first(b);
     for (uint32_t panel = 0; panel < garmentOf_.size(); ++panel) garmentOf_[panel] = first(panel);
 }
 
@@ -2312,7 +2321,7 @@ Solver::Now Solver::startStep(const Body& body) {
         if (cloth_.at[i].y < standing - restingWithin) cloth_.at[i].y = standing;
     }
     for (std::size_t p = 0; p < put_.size(); ++p)
-        if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
+        if (!standsStill(static_cast<uint32_t>(p))) put_[p] = Put::No;  // one that stands still stays as it was put, until it moves
     cloth_.from = cloth_.at;
     const double touching = apartWhenTouching(thickness_, thickness_);
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
@@ -2885,7 +2894,7 @@ void Solver::drawSeamsInAgain(double within) {
 
 void Solver::markDraped() {
     for (std::size_t i = 0; i < cloth_.at.size(); ++i)
-        if (out_[cloth_.panelOf[i]] == 0) cloth_.draped[i] = 1;
+        if (!standsStill(cloth_.panelOf[i])) cloth_.draped[i] = 1;
 }
 
 void Solver::listOpenSeams() {

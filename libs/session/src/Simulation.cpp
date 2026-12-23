@@ -168,23 +168,27 @@ void Simulation::setWatched(sim::Watched watched) {
     });
 }
 
-void Simulation::leaveOut(std::vector<PanelId> panels) {
-    hand([this, panels = std::move(panels)]() mutable {
+void Simulation::leaveOut(std::vector<PanelId> panels, std::vector<PanelId> frozen) {
+    hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
         leftOut_ = std::move(panels);
+        frozen_ = std::move(frozen);
         if (!cloth_) return;
-        if (held_ && mesh_ && std::ranges::contains(leftOut_, mesh_->panels[held_->panel].panel)) held_.reset();
         leaveThemOut();
+        if (!cloth_->holding()) held_.reset();
         publish();
     });
 }
 
-// Tells the cloth which of its mesh's panels take no part.
+// Tells the cloth which of its mesh's panels take no part, and which are frozen.
 void Simulation::leaveThemOut() {
     if (!cloth_ || !mesh_) return;
-    std::vector<std::uint32_t> panels;
-    for (std::size_t i = 0; i < mesh_->panels.size(); ++i)
-        if (std::ranges::contains(leftOut_, mesh_->panels[i].panel)) panels.push_back(static_cast<std::uint32_t>(i));
-    cloth_->leaveOut(panels);
+    const auto inMesh = [this](const std::vector<PanelId>& panels) {
+        std::vector<std::uint32_t> found;
+        for (std::size_t i = 0; i < mesh_->panels.size(); ++i)
+            if (std::ranges::contains(panels, mesh_->panels[i].panel)) found.push_back(static_cast<std::uint32_t>(i));
+        return found;
+    };
+    cloth_->leaveOut(inMesh(leftOut_), inMesh(frozen_));
 }
 
 void Simulation::run(bool on) {

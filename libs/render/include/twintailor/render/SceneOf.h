@@ -1,8 +1,8 @@
 #pragma once
 // What the 3D view shows of a session: the body, the cloth (draped, or the
 // panels where they are arranged), the floor, and the mesh's triangles when
-// asked. Colours keep their meaning: every selected panel amber, and, when
-// instances are marked, an instance violet. A panel's front (the side the
+// asked. Colours keep their meaning: a frozen panel is pale blue, a
+// selected one amber, one that is both a pale sand, and, when instances are marked, an instance is violet. A panel's front (the side the
 // table shows) has that colour; its back is a darker, cooler shade of it.
 // A crease that is held and turned is drawn round, not as a sharp line: a
 // fold of thick cloth has a round nose, and the light turns from one side to
@@ -23,7 +23,7 @@
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is
-// seen through. The body can be see-through too, to show cloth inside it. A
+// seen through and a frozen one is blue. The body can be see-through too, to show cloth inside it. A
 // body being chosen (Session::previewBody) is drawn in the avatar's place.
 // While the cloth's steps watch something (Session::setClothWatched, View >
 // Developer), the cloth is coloured by it instead, from cool to hot (`heat`):

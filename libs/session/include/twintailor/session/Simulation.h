@@ -86,9 +86,9 @@ public:
     // What the news tells of each particle from now on (sim::Watched), of this cloth and every later one. At once, of
     // the latest step, also while the cloth is paused.
     void setWatched(sim::Watched watched);
-    // The panels that take no part (see sim::Cloth::leaveOut); the others do.
+    // The panels that take no part and those that are frozen (see sim::Cloth::leaveOut); the others move.
     // Kept for every cloth from now on, until told otherwise.
-    void leaveOut(std::vector<PanelId> panels);
+    void leaveOut(std::vector<PanelId> panels, std::vector<PanelId> frozen = {});
     // Lets time pass, or holds the cloth still (unless a particle is held). Told to run, a cloth that rests
     // is stepped again.
     void run(bool on);
@@ -145,7 +145,7 @@ private:
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
     sim::Watched watched_ = sim::Watched::Nothing;
-    std::vector<PanelId> leftOut_;
+    std::vector<PanelId> leftOut_, frozen_;
     struct Held {
         std::uint32_t panel, point;
         Vec3 to;
