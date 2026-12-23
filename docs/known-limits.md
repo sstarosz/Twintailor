@@ -630,8 +630,6 @@ label on GitHub.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
   a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
-- Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
-  fall slower still.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3

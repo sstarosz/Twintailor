@@ -58,8 +58,9 @@ public:
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
     // over one another ended up through each other more often. The list is good until the next search.
     std::span<const Touch> within(std::span<const Vec3> at, double reach);
-    // The same in its three parts, one after the other, each to be timed by itself.
-    void enclose(std::span<const Vec3> at);
+    // The same in its three parts, one after the other, each to be timed by itself. `further`: of each particle, how much
+    // further away than `reach` what it may touch is looked for, for one that moves fast; none if it is empty.
+    void enclose(std::span<const Vec3> at, std::span<const double> further = {});
     void find(std::span<const Vec3> at, double reach);
     void putInOrder();
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
@@ -91,6 +92,7 @@ private:
     std::vector<std::array<uint32_t, 3>> faces_;
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
+    std::vector<double> further_;  // of each particle, as enclose() was told
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
     std::vector<std::vector<Touch>> found_;  // by each stretch of the search

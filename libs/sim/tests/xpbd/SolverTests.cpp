@@ -47,6 +47,7 @@ struct TwoSheets {
         cloth.friction.assign(count, 0.3);
         cloth.thickness.assign(count, touching);
         cloth.draped.assign(count, 0);
+        cloth.heldUp.assign(2, 0);
         cloth.pushedApart.resize(count);
         cloth.pushedOut.resize(count);
         cloth.pressed.resize(count);
@@ -56,7 +57,7 @@ struct TwoSheets {
 
     // Moves the upper sheet by `by` and the lower by `lower`, as far as there is room.
     void move(Vec3 by, Vec3 lower, bool sewing) {
-        if (contact.isOld(cloth, touching)) {
+        if (contact.isOld(cloth, touching, 0.0)) {
             contact.enclose(cloth);
             contact.find(cloth, 1.0);
             contact.list(cloth, 1.0);

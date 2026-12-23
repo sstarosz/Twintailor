@@ -75,7 +75,7 @@ struct SolverParts {
         const OnPiece flat = [](Solver& s, std::size_t p, const Now&) { s.keepFlat(p); };
         const OnPiece lengths = [](Solver& s, std::size_t p, const Now&) { s.keepShape(p); };
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
-        const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching); };
+        const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching, now.untilNext); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
         const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(false, now); };
@@ -88,7 +88,7 @@ struct SolverParts {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
-            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching, now.untilNext)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); }, Changes::Places, third},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
             {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.keepsOffSkin(now); }},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
@@ -117,11 +117,11 @@ struct SolverParts {
             {"stitches again after that", last, Changes::Places, nearlyShut},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
-            {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) {
-                 s.takeSpeed(p, now);
-                 if (!s.sewing()) s.slowBending(p);
-             }), Changes::Speeds},
-            {"speed, borders", onBorders([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
+            {"bounce", [](Solver& s, const Now& now) { s.contact_.takeBounce(s.cloth_, now.h); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"tangles as one", [](Solver& s, const Now&) { s.contact_.moveTanglesAsOne(s.cloth_); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"slow bending", onStrips([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"slow bending, borders", onBorders([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
             {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},

@@ -1297,12 +1297,12 @@ TEST_CASE("the cloth under a hand is led through other cloth, and what lies on c
 
 TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction say, and lies still where the slope is less steep than its friction")
 {
-    for (const double slope : {17.0, 22.0}) {
+    for (const double slope : {17.0, 22.0, 40.0}) {  // at 40 it reaches 3 m a second
         constexpr double friction = 0.35;
         Document doc;
         const FabricId fabric = doc.add(Fabric{.name = "sheet", .friction = friction});
         const PanelId under = doc.add(Panel{.name = "under", .fabric = fabric});
-        doc.add(under, Rect{.width = 24_cm, .height = 60_cm});
+        doc.add(under, Rect{.width = 24_cm, .height = 300_cm});
         const PanelId over = doc.add(Panel{.name = "over", .fabric = fabric});
         doc.add(over, Rect{.width = 14_cm, .height = 14_cm});
         doc.arrange(under, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
@@ -1323,6 +1323,57 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
         std::printf("      %.0f degrees down, friction %.2f: slid %.1f cm in a second, %.1f is right\n", slope, friction, slid, right);
         EXPECT((std::abs(slid - right) < 1.0 + 0.1 * right), "as far as its weight pulls it past its friction");
     }
+}
+
+TEST_CASE("cloth falls as fast as its weight and the air let it, alone and with other cloth close to it")
+{
+    for (const int sheets : {1, 3}) {
+        Document doc;
+        const FabricId fabric = doc.add(Fabric{});
+        for (int i = 0; i < sheets; ++i) {
+            const PanelId sheet = doc.add(Panel{.name = "sheet", .fabric = fabric});
+            doc.add(sheet, Rect{.width = 14_cm, .height = 14_cm});
+            doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 400.0 + 0.5 * i, 0}, .tilt = 90});
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const Placement start = arranged(doc, mesh);
+        Cloth cloth(mesh, start);
+        run(cloth, Body{}, 0.75);
+        const double drag = Behaviour{}.airDrag, seconds = 0.75;
+        const double right = 981.0 / drag * (seconds - (1.0 - std::exp(-drag * seconds)) / drag);
+        for (int i = 0; i < sheets; ++i) {
+            const double fallen = start[i].front().y - cloth.positions()[i].front().y;
+            std::printf("      sheet %d of %d fell %.1f cm in %.2f s, %.1f is right\n", i + 1, sheets, fallen, seconds, right);
+            EXPECT((std::abs(fallen - right) < 0.03 * right), "as far as anything falls in that time");
+        }
+        EXPECT((crossings(mesh, cloth.positions()) == 0), "and none goes through another");
+    }
+}
+
+TEST_CASE("cloth that goes through cloth falls with it: what holds the two together does not hold them up")
+{
+    Document doc;
+    for (const double tilt : {90.0, 0.0}) {
+        const PanelId sheet = doc.add(Panel{.name = "sheet"});
+        doc.add(sheet, Rect{.width = 14_cm, .height = 14_cm});
+        doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 400, tilt > 0.0 ? 0.7 : 0.0}, .tilt = tilt});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement start = arranged(doc, mesh);
+    REQUIRE(crossings(mesh, start) > 0);
+    Cloth cloth(mesh, start);
+    const auto height = [](const Placement& cloth) {
+        double all = 0.0, count = 0.0;
+        for (const std::vector<Vec3>& panel : cloth)
+            for (const Vec3& at : panel) all += at.y, ++count;
+        return all / count;
+    };
+    run(cloth, Body{}, 0.5);
+    const double drag = Behaviour{}.airDrag, seconds = 0.5;
+    const double right = 981.0 / drag * (seconds - (1.0 - std::exp(-drag * seconds)) / drag);
+    const double fallen = height(start) - height(cloth.positions());
+    std::printf("      two sheets through each other fell %.1f cm in %.2f s, %.1f is right\n", fallen, seconds, right);
+    EXPECT((std::abs(fallen - right) < 0.05 * right), "as far as anything falls in that time");
 }
 
 TEST_CASE("cloth that goes through cloth is moved back out of it")

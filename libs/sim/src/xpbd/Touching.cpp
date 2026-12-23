@@ -318,13 +318,16 @@ std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
     return touches_;
 }
 
-void Nearby::enclose(std::span<const Vec3> at) {
+void Nearby::enclose(std::span<const Vec3> at, std::span<const double> further) {
+    further_.assign(further.begin(), further.end());
+    further_.resize(leftOut_.size(), 0.0);
     constexpr double nowhere = std::numeric_limits<double>::quiet_NaN();
     const auto boxRound = [&](const auto& corners) {
         Box box{at[corners[0]], at[corners[0]]};
         for (const uint32_t i : corners) {
             if (leftOut_[i] != 0) return Box{{nowhere, nowhere, nowhere}, {nowhere, nowhere, nowhere}};
-            box = {lowest(box.low, at[i]), highest(box.high, at[i])};
+            const Vec3 round{further_[i], further_[i], further_[i]};
+            box = {lowest(box.low, at[i] - round), highest(box.high, at[i] + round)};
         }
         return box;
     };
@@ -342,8 +345,10 @@ void Nearby::find(std::span<const Vec3> at, double reach) {
     const double perCm = 1.0 / std::max(reach, all / static_cast<double>(sides_.size()));
     const auto take = [&](Touch touch, std::vector<Touch>& found) {
         touch.apart = nearestOf(touch, at).apart;
-        if (!(touch.apart < reach)) return;
         const std::array<uint32_t, 4>& who = touch.who;
+        const double ofFirst = touch.sides ? std::max(further_[who[0]], further_[who[1]]) : further_[who[0]];
+        const double ofSecond = std::max({touch.sides ? 0.0 : further_[who[1]], further_[who[2]], further_[who[3]]});
+        if (!(touch.apart < reach + ofFirst + ofSecond)) return;
         const Vec3 one = (touch.sides ? lowest(at[who[0]], at[who[1]]) : at[who[0]]) - Vec3{reach, reach, reach};
         const Vec3 other = touch.sides ? lowest(at[who[2]], at[who[3]]) : lowest(lowest(at[who[1]], at[who[2]]), at[who[3]]);
         const Vec3 corner = highest(one, other) * perCm;
