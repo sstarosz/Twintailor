@@ -155,3 +155,5 @@ Write "reason not recorded" rather than guessing one.
 | 0127 | [A cloth keeps its sub-steps from first to last](0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md) | 22 December 2026 |
 | 0128 | [Speed never changes the result](0128-speed-never-changes-the-result.md) | 22 December 2026 |
 | 0129 | [The help line gets nothing new](0129-the-help-line-gets-nothing-new.md) | 22 December 2026 |
+| 0135 | [Cloth rests in a narrow gap of the body, and comes out of the body calmly](0135-cloth-in-a-narrow-gap-and-out-of-the-body.md) | 23 December 2026 |
+| 0136 | [Cloth with an arm right through it is led off the arm](0136-cloth-with-an-arm-through-it-is-led-off.md) | 23 December 2026 |

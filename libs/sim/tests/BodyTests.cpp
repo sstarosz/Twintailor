@@ -50,6 +50,30 @@ TEST_CASE("under a round narrower than the grid is fine, contactOnRounds does no
     EXPECT(std::abs(field.contactOnRounds({10, 20, 0}).distance - field.contact({10, 20, 0}).distance) < 1e-9, "a wide side is as it was");
 }
 
+TEST_CASE("a thin rod with corners at its ends alone is a round all along")
+{
+    const DistanceField field(tests::limb({0, 100, -15}, {0, 100, 15}, 0.5, 0.5, 32));
+    for (const double z : {-10.0, 3.2, 7.0}) EXPECT(field.contactOnRounds({0, 100.5, z}).distance < 0.02, "its skin is not outside it");
+}
+
+TEST_CASE("the middle of a gap narrower than the grid is fine is outside, as far from both sides")
+{
+    for (const double gap : {0.4, 0.6, 0.8, 1.2}) {
+        const double out = 4.0 + gap / 2.0;
+        BodySurface arms = tests::limb({-15, 100, out}, {15, 100, out}, 4, 4, 48);
+        const BodySurface other = tests::limb({-15, 100, -out}, {15, 100, -out}, 4, 4, 48);
+        const auto first = static_cast<uint32_t>(arms.points.size());
+        arms.points.insert(arms.points.end(), other.points.begin(), other.points.end());
+        for (const auto& [a, b, c] : other.triangles) arms.triangles.push_back({first + a, first + b, first + c});
+        const DistanceField field(arms);
+        for (const double x : {-7.3, 0.2, 5.0}) {
+            EXPECT(std::abs(field.contact({x, 100, 0}).distance - gap / 2.0) < 0.13, "half the gap from both, but for half the way between two known places");
+            EXPECT(field.contact({x, 100, gap / 2.0 + 0.3}).distance < -0.2, "under the skin of the one");
+            EXPECT(field.contact({x, 100, -gap / 2.0 - 0.3}).distance < -0.2, "and of the other");
+        }
+    }
+}
+
 TEST_CASE("a field's distances near a surface are the true ones")
 {
     // A tetrahedron with faces of very different sizes, and a small one beside it.

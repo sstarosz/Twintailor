@@ -652,6 +652,116 @@ constexpr double freeFall = 981.0 / 60.0 + 0.1;  // cm per second: what one step
 
 } // namespace
 
+TEST_CASE("a thin rod does not show through cloth that falls on it from far above")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 16_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0.3, 120, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    for (const double radius : {0.5, 1.5}) {
+        const BodySurface rod = tests::limb({0, 100, -15}, {0, 100, 15}, radius, radius, 32);
+        const Body body = bodyFrom(rod);
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, body, 3.0);
+        EXPECT(skinThrough(mesh, cloth.positions(), rod) == 0, "the rod stays under the cloth");
+        EXPECT(std::ranges::max(cloth.positions()[0], {}, &Vec3::y).y > 100.0, "which hangs over it");
+    }
+}
+
+TEST_CASE("cloth that starts with an arm right through it, near its edge, comes off the arm")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    int caught = 0;
+    for (const double radius : {3.0, 4.0})
+        for (const double strap : {1.0, 2.0})
+            for (const double particles : {1.6, 2.0, 2.4}) {
+                const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+                Cloth cloth(mesh, arranged(doc, mesh));
+                for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+                const double middle = 12.0 - strap - radius;  // so that the arm's far side is `strap` from the edge
+                const Body arm = bodyFrom(tests::limb({middle, 100, -20}, {middle, 100, 20}, radius, radius, 48));
+                run(cloth, arm, 3.0);
+                std::size_t beyond = 0;
+                for (const Vec3& at : cloth.positions()[0])
+                    if (at.x > middle && std::abs(at.y - 100.0) < radius) ++beyond;
+                std::printf("      an arm of %.0f cm, %.0f cm from the edge, particles %.1f cm: stretch %.0f %%, %zu on the far side\n", 2.0 * radius, strap, particles, 100.0 * worstStretch(mesh, cloth.positions()), beyond);
+                if (beyond > 0 || worstStretch(mesh, cloth.positions()) > 0.15) ++caught;
+            }
+    // Which of them stay is chance: of 108 such sheets 7 did.
+    EXPECT(caught <= 3, "nearly all of the 12 are off the arm, and as long as they were cut");
+}
+
+TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    for (const double gap : {0.3, 0.4, 0.8}) {
+        const double out = 4.0 + gap / 2.0;
+        BodySurface arms = tests::limb({-15, 100, out}, {15, 100, out}, 4, 4, 48);
+        const BodySurface other = tests::limb({-15, 100, -out}, {15, 100, -out}, 4, 4, 48);
+        const auto first = static_cast<uint32_t>(arms.points.size());
+        arms.points.insert(arms.points.end(), other.points.begin(), other.points.end());
+        for (const auto& [a, b, c] : other.triangles) arms.triangles.push_back({first + a, first + b, first + c});
+        const Body body = bodyFrom(arms);
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        run(cloth, body, 2.0);
+        double fastest = 0.0;
+        for (int step = 0; step < 60; ++step) cloth.step(body), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      in a gap of %.0f mm: fastest %.2f cm/s\n", gap * 10.0, fastest);
+        EXPECT(fastest < 5.0, "it rests");
+        EXPECT(lowestOf(cloth) > 84.5, "as long as it was cut");
+    }
+}
+
+TEST_CASE("cloth that starts inside the body comes out of it at once and does not leap off it")
+{
+    const BodySurface ball = tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32);
+    const Body body = bodyFrom(ball);
+    for (const double depth : {2.0, 4.0, 8.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 115.0 - depth, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        double nearest = 1e9, highest = 0.0;
+        for (int step = 0; step < 120; ++step) {
+            cloth.step(body);
+            for (const Vec3& p : cloth.positions()[0]) nearest = std::min(nearest, distanceTo(body, p)), highest = std::max(highest, p.y);
+        }
+        std::printf("      %.0f cm inside: never nearer than %.2f cm, never higher than %.2f cm over the ball\n", depth, nearest, highest - 115.0);
+        EXPECT(nearest > 0.2, "outside from the first step on");
+        EXPECT(highest < 116.0, "it stays on the ball");
+        EXPECT(cloth.fastest() < 5.0, "and rests there");
+    }
+}
+
+TEST_CASE("cloth pinned just under the skin is not pulled long beside its pins")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 107.55, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Body body = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 32));
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const std::vector<Vec3> start = cloth.positions()[0];
+    for (uint32_t i = 0; i < start.size(); ++i)
+        if (std::abs(start[i].x) < 1.2 && std::abs(start[i].z) < 3.0) cloth.pin(0, i);
+    run(cloth, body, 3.0);
+    const double stretch = worstStretch(mesh, cloth.positions());
+    std::printf("      pinned 4.5 mm under the skin: stretch %.0f%%\n", 100.0 * stretch);
+    EXPECT(stretch < 0.2, "it keeps its length");
+}
+
 TEST_CASE("a panel under the floor is lifted to stand on it, at rest and in shape")
 {
     for (const double height : {0.0, -30.0}) {  // half under the floor, and wholly
