@@ -558,7 +558,7 @@ private:
     std::vector<uint32_t> nearestUnder_;  // of each particle: the nearest triangle of the garments worn under its own, at the latest look
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
-    std::vector<char> says_;                       // of each thread: whether it says an order just now
+    std::vector<double> says_;                     // of each thread: how much it says of the order just now, 0 to 1
     std::vector<std::vector<uint32_t>> nearIn_;    // what each stretch of the pairs finds
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers

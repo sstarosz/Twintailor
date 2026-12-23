@@ -195,6 +195,8 @@ label on GitHub.
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
+- A pleated skirt whose pleats are stitched down seldom goes on trembling beside its waistband: 1 of 40 starts of the Flared
+  pleated skirt sample still moved at 1 cm a second after 12 seconds.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
   2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
   8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
