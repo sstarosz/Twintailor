@@ -43,7 +43,8 @@ Places where cloth is through cloth, with 2 and 1 cm between particles:
 A shirt much wider than the jacket's sleeve over it is gathered inside. It crumples there, and can go through itself.
 
 A step takes longer where garments are worn over each other: over the first 3 s of the School uniform 84 ms for 65 on four
-cores in the cloud, most of it the search for what is on the wrong side. On the owner's computer it is not measured yet.
+cores in the cloud, most of it the search for what is on the wrong side. On the owner's computer that search takes 20 ms a
+step of the School uniform and 6 of the T-shirt and trousers.
 
 A garment sewn over none, and cloth that is one garment, moves as before, but for its seams: they stay joined while another
 is sewn.

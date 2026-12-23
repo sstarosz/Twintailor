@@ -44,4 +44,5 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   pieces that start through each other need the time to come out.
 - Cloth that hangs still swings a little after it is let go, as a hanging cloth does. Before, contact inside a pressed
   pleat stopped that swing by itself.
-- How long a step takes was not measured.
+- A step takes longer. With 0130 to 0134 together, on the owner's computer over the first 2 seconds: School uniform 159 ms
+  for 82, Fitted shirt and trousers 93 for 57, T-shirt and trousers 26 for 12, Pleated skirt 17 for 12.
