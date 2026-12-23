@@ -349,6 +349,7 @@ private:
     void solve(std::span<const Weave> weaves);
     void solve(std::span<const Link> links);
     void share(std::vector<Bend>& bends, double stepSquared) const;
+    [[nodiscard]] double bendingArea(const Bend& bend) const;
     void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
     void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel

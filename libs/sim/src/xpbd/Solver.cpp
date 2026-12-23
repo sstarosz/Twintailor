@@ -710,10 +710,16 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
     return {particles, {c03 + c04, c01 + c02, -c01 - c03, -c02 - c04}, {}, area(left) + area(right) * scale * scale};
 }
 
+// A triangle held still at all three corners cannot bend: only the other one's half of the cloth does.
+double Solver::bendingArea(const Bend& bend) const {
+    const auto held = [&](std::size_t k) { return cloth_.lightness[bend.particles[k]] == 0.0; };
+    return held(0) && held(1) && (held(2) || held(3)) ? bend.area / 2.0 : bend.area;
+}
+
 // A constraint that the sum is nothing, which gives by one over what its square is multiplied by (XPBD's compliance).
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
-        double whole = bend.area / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
+        double whole = bendingArea(bend) / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
     }
@@ -736,7 +742,7 @@ void Solver::findSlowed(double h) {
             double moved = 0.0;
             for (std::size_t k = 0; k < 4; ++k) moved += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
             if (slowness <= 0.0 || moved <= 0.0) continue;
-            const double part = 1.0 / (moved + bend.area / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
+            const double part = 1.0 / (moved + bendingArea(bend) / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
             Slowed& slowed = slowed_[piece].emplace_back(Slowed{.particles = bend.particles});
             for (std::size_t k = 0; k < 4; ++k) {
                 slowed.curve[k] = static_cast<float>(bend.curve[k]);

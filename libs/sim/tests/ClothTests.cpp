@@ -815,6 +815,7 @@ TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs ov
     std::printf("      a flap of 160 along its warp and 80 along its weft is as stiff as %.0f, %.0f and %.0f on the bias; one of 120 both ways as %.0f\n", warp, weft, bias, even);
     const double stiffer = measured(192.0, 48.0, 0.0), softer = measured(192.0, 48.0, 90.0);
     std::printf("      and one of 192 and 48 as %.0f and %.0f\n", stiffer, softer);
+    EXPECT((even > 0.75 * 120.0), "beside the held part, which cannot bend, it does not give way");
     EXPECT((std::abs(warp / even - 160.0 / 120.0) < 0.1), "a third stiffer along the warp than halfway");
     EXPECT((std::abs(weft / even - 80.0 / 120.0) < 0.1), "a third softer along the weft");
     EXPECT((std::abs(bias / even - 1.0) < 0.1), "and halfway on the bias");
