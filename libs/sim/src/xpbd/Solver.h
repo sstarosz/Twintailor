@@ -133,7 +133,6 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
-    bool movedOut(uint32_t panel) const { return panel < movedOut_.size() && movedOut_[panel] != 0; }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
@@ -170,7 +169,6 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
-    std::vector<char> movedOut_;                  // of each panel: whether moveOut() has just moved some of it
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
     struct HardToTurn {
         Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
@@ -184,23 +182,32 @@ private:
         Vec3 turn, freeTurn;    // how fast it turns, about which way, and would turn
         HardToTurn hard;
         double heavy = 0.0;
+        uint32_t panel = 0;     // of one of its particles
         bool stands = false;    // a particle of it stands still
     };
-    std::vector<char> besideTangle_;  // of each particle: whether it is of a tangle, or next to one
-    std::vector<uint32_t> tangleOf_;  // of each particle, one before it in its tangle, or itself: the first
-    std::vector<Tangle> tangles_;     // of each such first particle
+    struct OfTangle {
+        uint32_t particle, tangle;
+    };
+    std::vector<OfTangle> ofTangle_;   // the particles that are of a tangle or round one, each with its tangle's number
+    std::vector<Tangle> tangles_;
+    std::vector<char> besideTangle_;   // of each particle: 1 of a tangle, more: that many sides less one from it, 0 neither
+    std::vector<uint32_t> tangleOf_;   // of each particle, one before it in its tangle, or itself: the first
+    std::vector<uint32_t> numberOf_;   // of each such first particle: its tangle's number
     struct Whole {
         Vec3 middle, moving;  // its middle, and how fast that goes
         Vec3 turn;            // how fast it turns, about which way
         Vec3 back, turnBack;  // the speed and the turn it gets back of what its tangles lost
         HardToTurn hard;
         double heavy = 0.0;
-        bool pinned = false;  // it hangs from a particle that stands still
+        bool tangled = false;
+        bool held = false;  // it hangs from a particle that stands still, or lies on the body or the floor
+        bool isLoose() const { return tangled && !held; }
     };
     std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
     std::vector<Whole> wholes_;                        // of each such first panel
     std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
-    void findWholes(const Particles& cloth);
+    void findTangles(const Particles& cloth);
+    void measureWholes(const Particles& cloth);
     // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
     struct Near {
         uint32_t pair = 0;
@@ -416,7 +423,6 @@ private:
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
-    void settleMovedOut();
     void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved

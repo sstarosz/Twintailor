@@ -1071,6 +1071,7 @@ constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keep
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
+constexpr char roundATangle = 2;        // sides of cloth round a tangle that are slowed with it
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
 constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
@@ -1356,13 +1357,13 @@ void SelfContact::findCrossings(const Particles& cloth) {
 }
 
 void SelfContact::moveOut(Particles& cloth) {
-    movedOut_.assign(cloth.heldUp.size(), 0);
     if (!std::exchange(lookedThrough_, false)) return;
     untangledAt_.resize(cloth.at.size());
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
         if (lookAt_[i] != 0) untangledAt_[i] = cloth.at[i];
     if (through_.empty()) {
         eagerness_ = 1.0;
+        ofTangle_.clear();
         return;
     }
     // Cloth that does not come out (a seam holds it through other cloth, pulled tight) is moved less and
@@ -1430,9 +1431,9 @@ void SelfContact::moveOut(Particles& cloth) {
         constexpr double whereKnown = 6.0;
         const double far = !cloth.wrongSide.empty() && cloth.wrongSide[i] != 0 ? whereKnown * most : most;
         cloth.at[i] = cloth.at[i] + wayOut_[i] * (far / std::max(asked, 1.0));
-        movedOut_[cloth.panelOf[i]] = 1;
         moved_[i] += far;
     }
+    findTangles(cloth);
 }
 
 // Any plane with one of the two on each side keeps them apart. Across the way between where they are nearest is the
@@ -1693,116 +1694,147 @@ Vec3 SelfContact::HardToTurn::turnedBy(Vec3 turn) const {
     return (cross(y, z) * turn.x + cross(z, x) * turn.y + cross(x, y) * turn.z) * (1.0 / solves);
 }
 
-// The panels that hang together, by their seams or because they go through each other, and how each such whole moves.
-void SelfContact::findWholes(const Particles& cloth) {
+// Which cloth is of a tangle, and which panels hang together, by their seams or because they go through each other. This
+// stays as it is until cloth is looked through again.
+void SelfContact::findTangles(const Particles& cloth) {
+    ofTangle_.clear();
+    if (through_.empty() || std::ranges::find(tangled_, 1) == tangled_.end()) return;
+    const auto firstOf = [](std::vector<uint32_t>& of, uint32_t one) {
+        while (of[one] != one) one = of[one] = of[of[one]];
+        return one;
+    };
+    tangleOf_.resize(cloth.at.size());
+    std::ranges::iota(tangleOf_, uint32_t{0});
+    const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i); };  // cloth being sewn keeps its speed
+    for (const Through& one : through_) {
+        if (!isOfOne(one.a)) continue;  // or a hand leads it through
+        for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]})
+            if (isOfOne(i)) tangleOf_[firstOf(tangleOf_, i)] = firstOf(tangleOf_, one.a);
+    }
+    // The cloth round a tangle is of it too: it is stretched by what moves the tangle out (moveOut), and springs back.
+    besideTangle_.resize(cloth.at.size());
+    for (uint32_t i = 0; i < besideTangle_.size(); ++i) besideTangle_[i] = isOfOne(i) ? 1 : 0;
+    for (char ring = 1; ring <= roundATangle; ++ring)
+        for (const std::array<uint32_t, 3>& t : faces_) {
+            if ((besideTangle_[t[0]] | besideTangle_[t[1]] | besideTangle_[t[2]]) == 0) continue;
+            for (const uint32_t of : t)
+                if (besideTangle_[of] != 0 && besideTangle_[of] <= ring)
+                    for (const uint32_t i : t) {
+                        if (besideTangle_[i] == 0) besideTangle_[i] = static_cast<char>(ring + 1);
+                        tangleOf_[firstOf(tangleOf_, i)] = firstOf(tangleOf_, of);
+                    }
+        }
+    numberOf_.assign(cloth.at.size(), none);
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < besideTangle_.size(); ++i) {
+        if (besideTangle_[i] == 0) continue;
+        uint32_t& number = numberOf_[firstOf(tangleOf_, i)];
+        if (number == none) number = count++;
+        ofTangle_.push_back({i, number});
+    }
+    tangles_.resize(count);
+
     wholeOf_.resize(cloth.heldUp.size());
     std::ranges::iota(wholeOf_, uint32_t{0});
-    const auto firstOf = [&](uint32_t panel) {
-        while (wholeOf_[panel] != panel) panel = wholeOf_[panel] = wholeOf_[wholeOf_[panel]];
-        return panel;
-    };
-    for (const std::array<uint32_t, 2>& two : sewnPanels_) wholeOf_[firstOf(two[0])] = firstOf(two[1]);
-    for (const Through& one : through_)
-        if (!cloth.isSewn(one.a) && !cloth.isSewn(faces_[one.face][0])) wholeOf_[firstOf(cloth.panelOf[one.a])] = firstOf(cloth.panelOf[faces_[one.face][0]]);
-    for (uint32_t panel = 0; panel < wholeOf_.size(); ++panel) wholeOf_[panel] = firstOf(panel);
+    for (const std::array<uint32_t, 2>& two : sewnPanels_) wholeOf_[firstOf(wholeOf_, two[0])] = firstOf(wholeOf_, two[1]);
+    for (const Through& one : through_) {
+        const uint32_t other = faces_[one.face][0];
+        if (!cloth.isSewn(one.a) && !cloth.isSewn(other)) wholeOf_[firstOf(wholeOf_, cloth.panelOf[one.a])] = firstOf(wholeOf_, cloth.panelOf[other]);
+    }
+    for (uint32_t panel = 0; panel < wholeOf_.size(); ++panel) wholeOf_[panel] = firstOf(wholeOf_, panel);
+}
+
+// How each whole that has a tangle moves, if it is loose.
+void SelfContact::measureWholes(const Particles& cloth) {
     wholes_.assign(wholeOf_.size(), Whole{});
+    for (const OfTangle& one : ofTangle_) wholes_[wholeOf_[cloth.panelOf[one.particle]]].tangled = true;
+    bool someLoose = false;
     for (uint32_t i = 0; i < cloth.at.size(); ++i) {
         Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
-        if (cloth.lightness[i] == 0.0) {
-            whole.pinned = whole.pinned || !cloth.held || cloth.held->particle != i;
-            continue;
-        }
-        const double mass = 1.0 / cloth.lightness[i];
-        whole.middle = whole.middle + cloth.at[i] * mass, whole.moving = whole.moving + cloth.speed[i] * mass, whole.heavy += mass;
+        if (!whole.tangled || whole.held) continue;
+        whole.held = cloth.lightness[i] == 0.0 ? !cloth.held || cloth.held->particle != i : cloth.pressed[i] > 0.0;
     }
+    for (const Whole& whole : wholes_) someLoose = someLoose || whole.isLoose();
+    if (!someLoose) return;
+    const auto each = [&](auto&& what) {
+        for (std::size_t i = 0; i < cloth.at.size(); ++i)
+            if (Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]]; whole.isLoose() && cloth.lightness[i] > 0.0) what(i, whole, 1.0 / cloth.lightness[i]);
+    };
+    each([&](std::size_t i, Whole& whole, double mass) {
+        whole.middle = whole.middle + cloth.at[i] * mass, whole.moving = whole.moving + cloth.speed[i] * mass, whole.heavy += mass;
+    });
     for (Whole& whole : wholes_)
         if (whole.heavy > 0.0) whole.middle = whole.middle * (1.0 / whole.heavy), whole.moving = whole.moving * (1.0 / whole.heavy);
-    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
-        Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
-        if (cloth.lightness[i] == 0.0 || whole.pinned) continue;
-        const double mass = 1.0 / cloth.lightness[i];
+    each([&](std::size_t i, Whole& whole, double mass) {
         const Vec3 from = cloth.at[i] - whole.middle;
         whole.hard.add(from, mass);
         whole.turn = whole.turn + cross(from, cloth.speed[i] - whole.moving) * mass;
-    }
-    for (Whole& whole : wholes_) whole.turn = whole.pinned ? Vec3{} : whole.hard.turnedBy(whole.turn);
+    });
+    for (Whole& whole : wholes_)
+        if (whole.isLoose()) whole.turn = whole.hard.turnedBy(whole.turn);
 }
 
 // Cloth that goes through cloth is pushed about by what holds it there, and keeps none of that as speed: each tangle, all
 // that goes through each other in one place, moves and turns as one piece, as fast as its particles do together. So it
 // falls and is carried with the cloth it is part of. But what holds it only takes speed from it: of what lies between the
-// speed it had and the one it was pushed to, and so of its turn, it gets the slowest, seen from the cloth that hangs together with it. Given
-// the speed of its pushes, layers that go through each other by a hair beside a fold threw each other to and fro for good.
-// Loose cloth gets back, as one piece, what its tangles lost, so that it falls, flies and turns on; cloth that hangs from a pin
-// has lost it to the pin. A tangle with a particle that stands still stands still. Cloth being sewn keeps its speed.
+// speed it had and the one it was pushed to, and so of its turn, it gets the slowest, seen from the cloth that hangs together
+// with it. Given the speed of its pushes, layers that go through each other by a hair beside a fold threw each other to and
+// fro for good. Loose cloth gets back, as one piece, what its tangles lost, so that it falls, flies and turns on; cloth that
+// hangs from a pin or lies on the body or the floor has lost it to them. A tangle with a particle that stands still stands still.
 void SelfContact::moveTanglesAsOne(Particles& cloth) {
-    if (std::ranges::find(tangled_, 1) == tangled_.end()) return;
-    tangleOf_.resize(cloth.at.size());
-    std::ranges::iota(tangleOf_, uint32_t{0});
-    const auto firstOf = [&](uint32_t particle) {
-        while (tangleOf_[particle] != particle) particle = tangleOf_[particle] = tangleOf_[tangleOf_[particle]];
-        return particle;
-    };
-    for (const Through& one : through_) {
-        if (tangled_[one.a] == 0) continue;  // a hand leads it through
-        const uint32_t first = firstOf(one.a);
-        for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]})
-            if (!cloth.isSewn(one.a) && !cloth.isSewn(i)) tangleOf_[firstOf(i)] = firstOf(first);
-    }
-    // The cloth next to a tangle is of it too: it is stretched by what moves the tangle out (moveOut), and pulls it back.
-    besideTangle_.assign(tangled_.begin(), tangled_.end());
-    for (const std::array<uint32_t, 3>& t : faces_)
-        for (const uint32_t of : t)
-            if (tangled_[of] != 0)
-                for (const uint32_t i : t) besideTangle_[i] = 1, tangleOf_[firstOf(i)] = firstOf(of);
-    tangles_.assign(cloth.at.size(), Tangle{});
-    const auto each = [&](auto&& what) {
-        for (uint32_t i = 0; i < cloth.at.size(); ++i)
-            if (besideTangle_[i] != 0 && !cloth.isSewn(i)) what(i, tangles_[firstOf(i)]);
-    };
-    each([&](uint32_t i, Tangle& it) {
+    if (ofTangle_.empty()) return;
+    std::ranges::fill(tangles_, Tangle{});
+    for (const OfTangle& one : ofTangle_) {
+        const uint32_t i = one.particle;
+        Tangle& it = tangles_[one.tangle];
+        it.panel = cloth.panelOf[i];
         if (cloth.lightness[i] == 0.0) {
             it.stands = it.stands || tangled_[i] != 0;
-            return;
+            continue;
         }
         const double mass = 1.0 / cloth.lightness[i];
         it.middle = it.middle + cloth.at[i] * mass, it.moving = it.moving + cloth.speed[i] * mass, it.free = it.free + cloth.free[i] * mass, it.heavy += mass;
-    });
+    }
     for (Tangle& it : tangles_)
         if (it.heavy > 0.0) it.middle = it.middle * (1.0 / it.heavy), it.moving = it.moving * (1.0 / it.heavy), it.free = it.free * (1.0 / it.heavy);
-    each([&](uint32_t i, Tangle& it) {
-        if (it.stands || cloth.lightness[i] == 0.0) return;
+    for (const OfTangle& one : ofTangle_) {
+        const uint32_t i = one.particle;
+        Tangle& it = tangles_[one.tangle];
+        if (it.stands || cloth.lightness[i] == 0.0) continue;
         const double mass = 1.0 / cloth.lightness[i];
         const Vec3 from = cloth.at[i] - it.middle;
         it.turn = it.turn + cross(from, cloth.speed[i] - it.moving) * mass, it.freeTurn = it.freeTurn + cross(from, cloth.free[i] - it.free) * mass;
         it.hard.add(from, mass);
-    });
-    findWholes(cloth);
+    }
+    measureWholes(cloth);
     // The slowest of what lies between the two, seen from what goes as fast as `from`.
     const auto slowest = [](Vec3 free, Vec3 pushedTo, Vec3 from) {
         const Vec3 changed = pushedTo - free;
         const double much = dot(changed, changed);
         return much > 0.0 ? free + changed * std::clamp(-dot(free - from, changed) / much, 0.0, 1.0) : pushedTo;
     };
-    for (uint32_t first = 0; first < tangles_.size(); ++first) {
-        Tangle& it = tangles_[first];
+    for (Tangle& it : tangles_) {
         if (it.heavy <= 0.0) continue;
-        Whole& whole = wholes_[wholeOf_[cloth.panelOf[first]]];
+        Whole& whole = wholes_[wholeOf_[it.panel]];
         const Vec3 pushedTo = it.moving, turnedTo = it.turn;
-        const Vec3 around = whole.pinned ? Vec3{} : it.middle - whole.middle;
-        it.moving = slowest(it.free, pushedTo, whole.pinned ? Vec3{} : whole.moving + cross(whole.turn, around));
+        const Vec3 around = whole.isLoose() ? it.middle - whole.middle : Vec3{};
+        it.moving = slowest(it.free, pushedTo, whole.moving + cross(whole.turn, around));
         it.turn = slowest(it.hard.turnedBy(it.freeTurn), it.hard.turnedBy(turnedTo), whole.turn);
-        if (whole.pinned) continue;
+        if (!whole.isLoose()) continue;
         const Vec3 lost = (pushedTo - it.moving) * it.heavy;
         whole.back = whole.back + lost * (1.0 / whole.heavy), whole.turnBack = whole.turnBack + cross(around, lost) + turnedTo - it.hard.turnIn(it.turn);
     }
-    for (Whole& whole : wholes_) whole.turnBack = whole.hard.turnedBy(whole.turnBack);
-    each([&](uint32_t i, const Tangle& it) {
+    for (const OfTangle& one : ofTangle_) {
+        const uint32_t i = one.particle;
+        const Tangle& it = tangles_[one.tangle];
         if (cloth.lightness[i] > 0.0) cloth.speed[i] = it.stands ? Vec3{} : it.moving + cross(it.turn, cloth.at[i] - it.middle);
-    });
+    }
+    if (std::ranges::none_of(wholes_, &Whole::isLoose)) return;
+    for (Whole& whole : wholes_)
+        if (whole.isLoose()) whole.turnBack = whole.hard.turnedBy(whole.turnBack);
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         const Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
-        if (cloth.lightness[i] > 0.0 && !whole.pinned) cloth.speed[i] = cloth.speed[i] + whole.back + cross(whole.turnBack, cloth.at[i] - whole.middle);
+        if (whole.isLoose() && cloth.lightness[i] > 0.0) cloth.speed[i] = cloth.speed[i] + whole.back + cross(whole.turnBack, cloth.at[i] - whole.middle);
     }
 }
 
@@ -2803,17 +2835,6 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     }
 }
 
-// What was moved out of other cloth has stretched the cloth beside it. That takes its length again before the sub-step
-// begins, so that it does not spring back with a speed nothing gave it. Cloth being sewn goes where its seams bring it.
-void Solver::settleMovedOut() {
-    for (const std::vector<uint32_t>* some : {&strips_, &borders_}) {
-        if (std::ranges::none_of(*some, [&](uint32_t piece) { return contact_.movedOut(pieces_[piece].panel); })) continue;
-        onEach(*some, [&](std::size_t piece, PartTimes&) {
-            if (contact_.movedOut(pieces_[piece].panel) && !isSewn(piece)) keepShape(piece);
-        });
-    }
-}
-
 void Solver::step(const Body& body) {
     const CoresAwake awake;  // through all the parts of the step
     const Now now = startStep(body);
@@ -2854,7 +2875,6 @@ void Solver::step(const Body& body) {
             contact_.findCrossings(cloth_);
             lap(StepPart::Crossings);
             contact_.moveOut(cloth_);
-            settleMovedOut();
             lap(StepPart::MoveOut);
             contact_.measureRoom(cloth_, now.touching);
             lap(StepPart::Room);

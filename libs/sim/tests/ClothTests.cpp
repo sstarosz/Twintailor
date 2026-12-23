@@ -634,13 +634,13 @@ TEST_CASE("a band sewn across a seam that folds almost right back comes to rest,
             if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
         Body nothing;
         nothing.floor = noGround;
-        run(cloth, nothing, 3.5);
+        run(cloth, nothing, 5.0);  // it swings on for a while, and half as wide each half second
         double fastest = 0.0;
         for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
-        std::printf("      %.1f cm particles: at most %.2f cm/s from 3.5 to 4 s\n", particles, fastest);
+        std::printf("      %.1f cm particles: at most %.2f cm/s from 5 to 5.5 s\n", particles, fastest);
         worst = std::max(worst, fastest);
     }
-    EXPECT(worst < 2.0, "it hangs still");
+    EXPECT(worst < 1.0, "it hangs still");
 }
 
 TEST_CASE("a dropped cloth comes to rest on the floor")

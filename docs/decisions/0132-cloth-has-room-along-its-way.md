@@ -27,9 +27,9 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
 - What contact takes out of the speed is the speed of the two against each other, and each gets its share by its weight.
   A tangle, cloth that goes through each other in one place, moves and turns as one piece. Before it lost all speed.
   What holds a tangle only takes speed from it: given the speed of its pushes, layers through each other by a hair beside
-  a fold threw each other to and fro. The cloth next to a tangle is slowed with it: what moves the tangle out stretches
-  that cloth, so it also takes its length again before the sub-step begins, or it would spring back with a speed
-  nothing gave it. Loose cloth gets back as a whole what its tangles lost, so it falls and turns on.
+  a fold threw each other to and fro. The cloth round a tangle, two sides wide, is slowed with it: what moves the tangle
+  out stretches that cloth, and it would spring back with a speed nothing gave it. Loose cloth gets back as a whole what
+  its tangles lost, so it falls and turns on. Cloth that is pinned, or lies on the body or the floor, does not: they took it.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
   crease, which brings it back.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
@@ -46,3 +46,7 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   pleat stopped that swing by itself.
 - A step takes longer. With 0130 to 0134 together, on the owner's computer over the first 2 seconds: School uniform 159 ms
   for 82, Fitted shirt and trousers 93 for 57, T-shirt and trousers 26 for 12, Pleated skirt 17 for 12.
+- Tried and taken out again: letting the cloth beside a tangle take its length again right after the tangle is moved out.
+  It moved whole panels in every third sub-step. The T-shirt's front and back, through each other in one place under the
+  arm, never came to rest at some particle distances, and the skirt of the school uniform moved on for good. That place
+  under the arm has kept the T-shirt from resting before, so a test looks at it with other particles than the sample's.

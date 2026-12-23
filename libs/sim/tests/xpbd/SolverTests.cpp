@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <numeric>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -166,4 +168,35 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = {10.0 * cloth.at[i].z, 0, -10.0 * cloth.at[i].x};
     sheets.contact.moveTanglesAsOne(cloth);
     EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
+}
+
+TEST_CASE("the cloth round a tangle is slowed with it, and the rest gets back only what nothing holds has lost")
+{
+    // Only one particle of the upper sheet, in the middle, is through the lower one.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t middle = across * across + (across / 2) * across + across / 2;
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i == middle ? -0.1 : 0.2;
+    sheets.contact.isOld(cloth, touching, 0.0);
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth);
+    sheets.contact.moveOut(cloth);
+    REQUIRE(sheets.contact.tangled(middle));
+    REQUIRE(!sheets.contact.tangled(middle + 2));
+    // What the cloth beside the tangle springs back with, after the tangle was moved out.
+    const auto springBack = [&] {
+        std::ranges::fill(cloth.free, Vec3{});
+        for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = i == middle + 2 ? Vec3{0, 40, 0} : Vec3{};
+        sheets.contact.moveTanglesAsOne(cloth);
+    };
+    const auto goingUp = [&] { return std::accumulate(cloth.speed.begin(), cloth.speed.end(), 0.0, [](double sum, Vec3 speed) { return sum + speed.y; }); };
+    springBack();
+    EXPECT(length(cloth.speed[middle + 2]) < 40.0 / 10, "cloth two sides from the tangle does not spring back");
+    EXPECT(std::abs(goingUp() - 40.0) < 1e-9, "two loose sheets get back as a whole what they lost");
+    cloth.pressed[across * across] = 0.1;
+    springBack();
+    EXPECT(length(cloth.speed[middle + 2]) < 1e-9, "nor does it where the sheets lie on something");
+    EXPECT(std::abs(goingUp() - 0.0) < 1e-9, "which has taken it: the sheets do not");
 }
