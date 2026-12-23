@@ -2986,7 +2986,8 @@ void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
 
 QColor TableView::clothOf(const Drawn& d) {
     const QColor cloth(d.cloth.red, d.cloth.green, d.cloth.blue);
-    return fadedIfOff(d.frozen ? solidOver(cloth, theme::frozen, 0.45) : cloth, d.active);
+    const int light = qGray(cloth.rgb());  // in grey under the frost, as in 3D: blue over red would be purple
+    return fadedIfOff(d.frozen ? solidOver(QColor(light, light, light), theme::frozen, 0.7) : cloth, d.active);
 }
 
 void TableView::paintFloor(QPainter& painter) {

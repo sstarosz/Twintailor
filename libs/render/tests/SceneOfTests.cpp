@@ -58,14 +58,11 @@ struct TwoPanels {
     }
 };
 
-// Whether the panel has the selection's amber over the look it has in `plain`, which still shows on both sides.
+// Whether the panel is amber on both sides, which it is not in `plain`.
 bool lit(const Scene& scene, const Scene& plain, PanelId panel) {
     const auto of = [&](const Scene& from) -> const Surface& { return *std::ranges::find(from.surfaces, std::optional(panel), &Surface::panel); };
-    const auto between = [](Colour now, Colour own) {
-        const auto part = [](float at, float from, float amber) { return at == from || (std::abs(at - from) < 0.5F * std::abs(amber - from) && (at > from) == (amber > from)); };
-        return part(now.red, own.red, 1.0F) && part(now.green, own.green, 0.75F) && part(now.blue, own.blue, 0.27F) && std::abs(now.blue - own.blue) + std::abs(now.red - own.red) > 0.05F;
-    };
-    return between(of(scene).colour, of(plain).colour) && between(*of(scene).back, *of(plain).back);
+    const auto amber = [](Colour c) { return c.red > c.green && c.green > c.blue; };
+    return amber(of(scene).colour) && amber(*of(scene).back) && !amber(of(plain).colour) && !amber(*of(plain).back);
 }
 
 } // namespace
@@ -481,6 +478,26 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     EXPECT((lit(picked, frozen, start.front) && lit(plain, sceneOf(session, {.body = false}), start.front)), "selected, both have the amber over them");
     const auto blueness = [](const Scene& scene) { return scene.surfaces[0].colour.blue - scene.surfaces[0].colour.red; };
     EXPECT((blueness(picked) > blueness(plain) + 0.1f), "and the frost still shows which one is frozen");
+}
+
+TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is selected, not orange")
+{
+    TwoPanels start;
+    start.doc.setFabric(start.copy, start.doc.add(Fabric{.name = "Red", .front = {204, 0, 51}}));
+    start.doc.setFabric(start.front, start.doc.add(Fabric{.name = "Grey", .front = {67, 67, 67}}));  // as light as the red is
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const auto alike = [&](const Scene& scene) {
+        const auto colour = [&](PanelId panel) { return std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel)->colour; };
+        const Colour red = colour(start.copy), grey = colour(start.front);
+        return std::abs(red.red - grey.red) < 0.01F && std::abs(red.green - grey.green) < 0.01F && std::abs(red.blue - grey.blue) < 0.01F;
+    };
+    const SceneOptions both{.selected = start.copy, .others = {start.front}};
+    EXPECT(!alike(sceneOf(session, {})), "red cloth is red");
+    EXPECT(alike(sceneOf(session, both)), "selected, it has the amber that grey cloth has");
+    for (const PanelId panel : {start.front, start.copy}) session.setPanelFrozen(panel, true);
+    EXPECT(alike(sceneOf(session, {})), "frozen, it has the blue that grey cloth has");
+    EXPECT(alike(sceneOf(session, both)), "and both, the same again");
 }
 
 TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing")

@@ -53,9 +53,9 @@ constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
-constexpr Colour frostColour{0.59F, 0.84F, 1.0F};  // over the cloth of a frozen panel, as on the table
-constexpr float frost = 0.45F;                      // and how much of it
-constexpr float selection = 0.25F;                 // of the selection's amber over that: with more, a frozen panel looks like another
+constexpr Colour frostColour{0.5F, 0.75F, 1.0F};  // over the cloth of a frozen panel, as on the table
+constexpr float frost = 0.7F;                       // and how much of it
+constexpr float selection = 0.65F;                 // of the selection's amber over that: with less, it is not seen on dark or brown cloth
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -79,6 +79,12 @@ constexpr Colour colourOf(FabricColour fabric) {
 constexpr Colour layered(Colour cloth, Colour over, float share) {
     const auto mixed = [share](float own, float layer) { return own + (layer - own) * share; };
     return {mixed(cloth.red, over.red), mixed(cloth.green, over.green), mixed(cloth.blue, over.blue), cloth.alpha};
+}
+
+// The cloth in grey, as light as it is. A layer over it keeps its own hue: blue over red would be purple.
+constexpr Colour greyOf(Colour cloth) {
+    const float light = cloth.red * 0.299F + cloth.green * 0.587F + cloth.blue * 0.114F;
+    return {light, light, light, cloth.alpha};
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
@@ -840,21 +846,22 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
             surface.colour.alpha = inactiveAlpha;
             surface.nearestOnly = true;
         }
-        surface.back = behind(surface.colour);
+        const bool frozen = session.panelFrozen(panel.panel);
+        const auto marksOver = [&](Colour cloth) {
+            if (frozen || selected) cloth = greyOf(cloth);
+            if (frozen) cloth = layered(cloth, frostColour, frost);
+            if (selected) cloth = layered(cloth, selectedColour, selection);
+            return cloth;
+        };
+        surface.colour = marksOver(surface.colour);
+        surface.back = behind(surface.colour);  // after the marks, or it would be as grey as they make it
         if (fabric.back && !marked) {
-            surface.back = colourOf(*fabric.back);
+            surface.back = marksOver(colourOf(*fabric.back));
             surface.back->alpha = surface.colour.alpha;
         }
-        if (session.panelFrozen(panel.panel)) {
-            surface.colour = layered(surface.colour, frostColour, frost);
-            surface.back = layered(*surface.back, frostColour, frost);
-        }
         surface.panel = panel.panel;
-        if (selected) {
+        if (selected)
             for (const Vec3& p : positions[i]) include(scene.chosen, p);
-            surface.colour = layered(surface.colour, selectedColour, selection);
-            surface.back = layered(*surface.back, selectedColour, selection);
-        }
         addSides(surface, panel, positions[i], normals[i]);
         addSheets(surface, panel, positions[i], sewn[i]);
         if (options.mesh)

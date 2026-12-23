@@ -660,8 +660,9 @@ label on GitHub.
 - The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the
   jersey's difference between warp and weft, which is an estimate; their friction is an estimate, and Cotton Poplin's thickness and weight are those the
   program has always had, a heavy one.
-- The selection is a thin layer of amber over a panel's colour in 3D, so it hardly shows on cloth that is amber itself.
-  The panel's row in the Outliner is lit all the same. A fabric has no texture. Picking a colour pauses the cloth, as every change of the pattern does.
+- A frozen or selected panel shows how light its fabric is, not its colour: red and brown cloth look much alike frozen.
+  The selection shows less on cloth that is amber itself, and a selected panel of white cloth looks much the same frozen
+  or not. The panel's row in the Outliner tells both. A fabric has no texture. Picking a colour pauses the cloth, as every change of the pattern does.
 - No pins in the window.
 - The simulation's settings hold the ground only: gravity and the collision with
   itself are fixed. Hiding the body in the Outliner also takes it

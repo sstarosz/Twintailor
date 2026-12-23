@@ -737,7 +737,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   it and hangs from its seams. Use it to dress an avatar a garment at a time:
   drape the shirt, freeze it, then sew the skirt over it. The same button or key
   unfreezes it, and it moves again from where it is. A frozen panel is drawn
-  frosted in 3D and on the table, with a snowflake beside its name there. It is not
+  blue in 3D and on the table, whatever its fabric's colour, light on pale cloth and darker on dark, with a snowflake beside its name there. It is not
   an undo step and is saved with the file. A panel is either frozen or
   deactivated: freezing a deactivated one activates it.
 - **See-through body**: View > See-through body, or the button beside the eye
@@ -786,8 +786,8 @@ length. With no edge selected, Measure is the tape for the body (above).
     through the colours. OK keeps the new one, one undo step; Cancel brings the
     old one back. The arrow beside **Back** makes it the darker shade again.
     Panels have the front's colour in 3D and on the table, where thin lines are
-    drawn darker on a pale cloth, and creases keep their colour. A selected panel has a thin layer of
-    amber over its colour in 3D, which still shows through, as the frost of a frozen one does.
+    drawn darker on a pale cloth, and creases keep their colour. A selected panel is
+    amber in 3D, light on pale cloth and darker on dark, and a frozen one that is selected is a paler, sandy amber.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat. In Fitted shirt and trousers the shirt is poplin, the
     trousers denim, and the Thigh-high stockings are jersey.
@@ -944,8 +944,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
-  gizmo stands at the middle of the group. Every selected panel has a layer of amber
-  over its colour in the 3D view and has a lit row in the Outliner, and panels are picked there
+  gizmo stands at the middle of the group. Every selected panel is amber
+  in the 3D view and has a lit row in the Outliner, and panels are picked there
   too: Shift- or Ctrl-click on a panel in 3D adds it or takes it out, Ctrl-click
   on a row of the Outliner does the same, and Shift-click on a row adds every
   row from the current one to it.
