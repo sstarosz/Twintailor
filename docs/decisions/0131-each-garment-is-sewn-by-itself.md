@@ -25,6 +25,5 @@ jumped by 3 mm, at 13 cm a second, because a seam a metre away was given up.
 
 - What is given up in one garment is not felt in another.
 - A garment that is done counts as draped while others are still being sewn.
-- A shirt's loose sleeve that went through the jacket's sleeve sewn over it comes out again: once its own seam is shut,
-  the jacket holds it.
+- Loose cloth keeps its room and its damping from the first step, so it comes to rest while others are being sewn.
 - A garment's own jump at the end of its sewing stays: its rules still change all at once.
