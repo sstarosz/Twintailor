@@ -45,6 +45,9 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
+    // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
+    // beside the crease between them, so they are neighbours there only where they have a particle in common. Empty: no creases.
+    std::span<const uint32_t> layer;
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,

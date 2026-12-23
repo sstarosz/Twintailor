@@ -499,7 +499,10 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
             }
     }
 
-    contact_.know(cloth_, std::move(faces));
+    std::vector<std::array<uint32_t, 2>> creased;
+    for (const Hinge& hinge : hinges_)
+        if (hinge.sewnA == none && !hinge.beside) creased.push_back({std::min(hinge.a, hinge.b), std::max(hinge.a, hinge.b)});
+    contact_.know(cloth_, std::move(faces), std::move(creased));
     readyContact();
     checkTheSeams();
     // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance: as many
@@ -1092,7 +1095,7 @@ Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, co
 // sideways, by friction. The particle a hand holds gives way as if it were free: a hand does not press
 // cloth through cloth. How far each particle is pushed is kept, to be taken out of its speed (Solver::step).
 
-void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces) {
+void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased) {
     faces_ = std::move(faces);
     for (const std::array<uint32_t, 3>& face : faces_)
         for (std::size_t k = 0; k < 3; ++k) sides_.push_back({std::min(face[k], face[(k + 1) % 3]), std::max(face[k], face[(k + 1) % 3])});
@@ -1105,6 +1108,17 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
             std::array<uint32_t, 2>& of = sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
             (of[0] == none ? of[0] : of[1]) = f;
         }
+    // Triangles beside each other with no crease between them are in one layer.
+    layer_.resize(faces_.size());
+    std::ranges::iota(layer_, uint32_t{0});
+    const auto layerOf = [&](uint32_t face) {
+        while (layer_[face] != face) face = layer_[face] = layer_[layer_[face]];
+        return face;
+    };
+    std::ranges::sort(creased);
+    for (std::size_t side = 0; side < sides_.size(); ++side)
+        if (sideFaces_[side][1] != none && !std::ranges::binary_search(creased, sides_[side])) layer_[layerOf(sideFaces_[side][0])] = layerOf(sideFaces_[side][1]);
+    for (uint32_t face = 0; face < layer_.size(); ++face) layer_[face] = layerOf(face);
     double all = 0.0;
     for (const std::array<uint32_t, 2>& side : sides_) all += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
     flatAt_.reserve(cloth.flat.size());
@@ -1145,7 +1159,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy);
+    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, layer_}, passedBy);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching, double seconds) {
@@ -1457,12 +1471,23 @@ void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewi
             const double inPattern = onePanel ? nearestOf(touch, flatAt_).apart : std::numeric_limits<double>::infinity();
             const bool asInPattern = inPattern < std::max(nearInPattern * mayTouch, notFolded * nearest.apart);
             if (asInPattern && nearest.apart >= mayTouch + nearer(touch, true)) continue;
-            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, std::min(least, asNearAsFlat * inPattern), asInPattern});
+            // Neighbours in the pattern that the search lists all the same lie on either side of a crease (InPattern::layer).
+            bool besideCrease = false;
+            for (std::size_t k = 0; onePanel && k < (sides ? 2U : 1U); ++k)
+                for (std::size_t m = sides ? 2U : 1U; m < 4; ++m) besideCrease = besideCrease || length(cloth.flat[who[k]] - cloth.flat[who[m]]) < nextDoor * typicalSide_;
+            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, std::min(least, asNearAsFlat * inPattern), asInPattern, besideCrease});
         }
     });
     tangledPanel_.assign(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1, 0);
     for (std::size_t i = 0; i < count; ++i)
         if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
+    // Cloth beside a crease is kept from the layer it is folded on, which is right as long as the panel lies as it was folded.
+    // One that goes through cloth, or lies in it with no way between them, is left to its creases: they bring it back.
+    leftToCreases_ = tangledPanel_;
+    for (const std::vector<Near>& found : nearIn_)
+        for (const Near& one : found)
+            if (one.at.apart < 1e-6)
+                for (const uint32_t particle : near[one.pair].who) leftToCreases_[cloth.panelOf[particle]] = 1;
     walls_.clear();
     together_.clear();
     noWalls_.assign(tangledPanel_.size(), 0);
@@ -1476,6 +1501,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching, bool sewi
     for (const std::vector<Near>& found : nearIn_)
         for (const Near& one : found) {
             const Touch& touch = near[one.pair];
+            if (one.besideCrease && leftToCreases_[cloth.panelOf[touch.who[0]]] != 0) continue;
             if (one.at.apart < one.least + nearlyTouching) {
                 const bool inside = one.at.apart > 1e-6 && std::ranges::none_of(one.at.share, [](double share) { return std::abs(share) < 1e-6; });
                 touching_.push_back({touch.who, one.at.share, one.least, inside ? std::optional(between(cloth.at, touch.who, one.at.share) * (1.0 / one.at.apart)) : std::nullopt});
@@ -1526,9 +1552,13 @@ void SelfContact::pushApart(Particles& cloth) {
         if (apart >= touching || (!one.away && apart < 1e-9)) continue;
         const Vec3 away = one.away ? *one.away : way * (1.0 / apart);
         const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
-        double whole = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k];
+        double whole = 0.0, most = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k], most = std::max(most, light[k] * std::abs(share[k]));
         if (whole <= 0.0) continue;
+        // Cloth that is free on one side at least never goes more than twice as far as the two are too near. A corner beside
+        // places that stand still, which has next to no share of the push, would go hundreds of times as far, and part them
+        // by next to nothing: from half a share down it goes less the less share it has.
+        whole = std::max(whole, most * most / (4.0 * whole));
         const double depth = touching - apart;
         one.pushed += depth;
         // How the two have slid past each other in this sub-step, across the way they are pushed.
@@ -1555,9 +1585,13 @@ void SelfContact::takeBounce(Particles& cloth, double h) {
         if (push <= 0.0) continue;
         const Vec3 way = one.away ? *one.away : between(cloth.at, one.who, one.share);
         const double far = length(way);
-        double whole = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) whole += cloth.lightness[one.who[k]] * one.share[k] * one.share[k];
+        double whole = 0.0, most = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) {
+            const double light = cloth.lightness[one.who[k]] * std::abs(one.share[k]);
+            whole += light * std::abs(one.share[k]), most = std::max(most, light);
+        }
         if (far < 1e-9 || whole <= 0.0) continue;
+        whole = std::max(whole, most * most / (4.0 * whole));  // as they were pushed (pushApart)
         const double outward = dot(between(cloth.speed, one.who, one.share), way) / far;
         if (outward <= 0.0) continue;
         const Vec3 taken = way * (std::min(outward, push) / (far * whole));

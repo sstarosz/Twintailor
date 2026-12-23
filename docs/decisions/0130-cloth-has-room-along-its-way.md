@@ -11,9 +11,11 @@ where it was, as wide as part of the way to that cloth. The ball counts any move
 or together with it. So it was a speed limit: about 1 m a second beside other cloth, 2 to 3 for a loose sheet. A sheet
 dropped for 0.75 seconds fell 117 cm where 196 is right, and three close to each other 83.
 
-Two more faults showed once cloth went at its real speed. The speed that contact takes out was taken from each particle
+Three more faults showed once cloth went at its real speed. The speed that contact takes out was taken from each particle
 by itself, as speed against the room and not against the cloth it touches, so two sewn panels that fell began to turn.
 And cloth that goes through cloth lost all its speed in every sub-step: two such sheets hung in the air.
+And the search passed by cloth on either side of a crease, as neighbours in the mesh, so nothing kept a layer from the
+one it is folded on: a pleat pressed flat could go through itself beside its fold.
 
 ## Decision
 
@@ -24,10 +26,14 @@ And cloth that goes through cloth lost all its speed in every sub-step: two such
 - Of the two at a plane, one that goes away makes room for one that follows.
 - What contact takes out of the speed is the speed of the two against each other, and each gets its share by its weight.
   A tangle, cloth that goes through each other in one place, moves and turns as one piece. Before it lost all speed.
+- Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
+  crease, which brings it back.
 
 ## What follows
 
 - A sheet falls 196 cm in 0.75 seconds, alone or with two others beside it, with 2 cm between its particles.
+- Pleats pressed flat, folded from a flat sheet, go through themselves nowhere and come to rest, at six particle distances
+  from 1 to 2 cm. Before, two places stayed through each other at three of the six.
 - Pieces held up for their seams go no faster beside other cloth than before: the seams pull harder than anything real, and
   pieces that start through each other need the time to come out.
 - Cloth that hangs still swings a little after it is let go, as a hanging cloth does. Before, contact inside a pressed

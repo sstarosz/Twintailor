@@ -98,7 +98,8 @@ struct Particles {
 //   contact.moveTanglesAsOne(cloth);
 class SelfContact {
 public:
-    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
+    // The mesh, by its particles, and which of its sides are creases, the lower particle first.
+    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased);
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy);
 
@@ -132,6 +133,7 @@ private:
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
+    std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::optional<Nearby> nearby_;                // the search for what is near what; none until lookAmong()
@@ -170,6 +172,7 @@ private:
         Nearest at;
         double least = 0.0;  // how near the two may come
         bool asInPattern = false;  // both of one panel, with no fold between them
+        bool besideCrease = false;  // both beside one crease, on either side of it
     };
     std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -205,6 +208,7 @@ private:
     };
     std::vector<Together> together_;
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
+    std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;
     // goOnTogether() moves them on together, and those that go different ways are found by measureRoom().
     std::vector<char> noWalls_, differ_;

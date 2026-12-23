@@ -222,9 +222,10 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
             nextTo[b].push_back(a);
         }
     }
+    std::vector<std::vector<uint32_t>> sewnNextTo(count);  // those of what each is sewn to
     if (!pattern.sewnFirst.empty()) {
         const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
-        std::vector<std::vector<uint32_t>> all = nextTo;
+        std::vector<std::vector<uint32_t>>& all = sewnNextTo;
         for (uint32_t i = 0; i < count; ++i) {
             for (const uint32_t other : sewnTo(i)) all[i].insert(all[i].end(), nextTo[other].begin(), nextTo[other].end());
             for (const uint32_t other : nextTo[i]) {
@@ -232,8 +233,19 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 all[i].insert(all[i].end(), sewn.begin(), sewn.end());
             }
         }
-        nextTo = std::move(all);
     }
+    // The layers each particle is in.
+    std::vector<std::vector<uint32_t>> layersAt(pattern.layer.empty() ? 0 : count);
+    for (std::size_t f = 0; f < pattern.layer.size(); ++f)
+        for (const uint32_t i : faces_[f])
+            if (!std::ranges::contains(layersAt[i], pattern.layer[f])) layersAt[i].push_back(pattern.layer[f]);
+    const auto inOneLayer = [&](const auto& one, const auto& other) {
+        if (layersAt.empty()) return true;
+        return std::ranges::any_of(layersAt[one[0]], [&](uint32_t layer) {
+            const auto in = [&](uint32_t i) { return std::ranges::contains(layersAt[i], layer); };
+            return std::ranges::all_of(one, in) && std::ranges::all_of(other, in);
+        });
+    };
     const auto passBy = [&](const Groups& asking, const auto& askingCorners, const Groups& asked, const auto& askedCorners) {
         std::vector<std::vector<uint32_t>> places(count);  // of each particle, where what it is a corner of stands in `asked`
         for (uint32_t place = 0; place < asked.things.size(); ++place)
@@ -246,7 +258,11 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 if (asking.things[n] == none) continue;
                 near.clear();
                 for (const uint32_t corner : askingCorners[asking.things[n]])
-                    for (const uint32_t other : nextTo[corner]) near.insert(near.end(), places[other].begin(), places[other].end());
+                    for (const uint32_t other : sewnNextTo[corner]) near.insert(near.end(), places[other].begin(), places[other].end());
+                for (const uint32_t corner : askingCorners[asking.things[n]])
+                    for (const uint32_t other : nextTo[corner])
+                        for (const uint32_t place : places[other])
+                            if (other == corner || inOneLayer(askingCorners[asking.things[n]], askedCorners[asked.things[place]])) near.push_back(place);
                 std::ranges::sort(near);
                 for (const uint32_t place : near) {
                     if (made[n].empty() || made[n].back().group != place / 8) made[n].push_back({place / 8, 0});
