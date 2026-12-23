@@ -1048,6 +1048,7 @@ constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
+constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
 constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
 constexpr double wallUsed = 0.9;       // of its share of the way to a wall: two that come towards each other still do not meet
 constexpr double nearInPattern = 2.0;  // times how near two may touch: parts of one panel nearer in its pattern have no wall
@@ -1304,7 +1305,13 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
         }
         const double much = length(shorter);
         if (much < 1e-9) continue;
-        shorter = shorter * (1.0 / much);
+        // No further than out: where the side's nearer end is back at the plane, or the point at the triangle's border.
+        double out = std::min(std::abs(dot(cloth.at[one.a] - point, facing)), std::abs(dot(cloth.at[one.b] - point, facing)));
+        for (std::size_t k = 0; k < 3; ++k) {
+            const Vec3 border = cloth.at[t[(k + 1) % 3]] - cloth.at[t[k]];
+            out = std::min(out, length(cross(border, point - cloth.at[t[k]])) / std::max(length(border), 1e-9));
+        }
+        shorter = shorter * (std::min(1.0, (out / typicalSide_ + justOut) / (outAtATime * eagerness_)) / much);
         wayOut_[one.a] = wayOut_[one.a] + shorter;
         wayOut_[one.b] = wayOut_[one.b] + shorter;
         for (const uint32_t corner : t) wayOut_[corner] = wayOut_[corner] - shorter;

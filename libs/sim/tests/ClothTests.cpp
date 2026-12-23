@@ -525,6 +525,36 @@ TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance
 //----------------------------------------------------------------------------
 // The cloth falling, hanging and resting.
 
+TEST_CASE("a band sewn across a seam that folds almost right back comes to rest, whatever the particles' distance: layers through each other by a hair are not thrown apart", "[slow]")
+{
+    double worst = 0.0;
+    for (const double particles : {1.8, 2.0, 2.2}) {
+        Document doc;
+        const PanelId band = doc.add(Panel{.name = "band"}), left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
+        const OpRef<Rect> strip = doc.add(band, Rect{.width = 24_cm, .height = 5_cm}), one = doc.add(left, Rect{.width = 12_cm, .height = 12_cm}), other = doc.add(right, Rect{.width = 12_cm, .height = 12_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 102.5, 0}});
+        doc.arrange(left, Arrangement{.placed = true, .at = {-7.5, 92.5, 0}});
+        doc.arrange(right, Arrangement{.placed = true, .at = {7.5, 92.5, 0}});
+        Seam under = Seam::between({left, one.right()}, {right, other.left()});
+        under.fold = 170.0;
+        doc.add(under);
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.0}, {strip.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({left, one.top()}, false)}});
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.5}, {strip.bottom(), 1.0}, true}}, .b = {SeamStretch::whole({right, other.top()}, false)}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+            if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 3.5);
+        double fastest = 0.0;
+        for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      %.1f cm particles: at most %.2f cm/s from 3.5 to 4 s\n", particles, fastest);
+        worst = std::max(worst, fastest);
+    }
+    EXPECT(worst < 2.0, "it hangs still");
+}
+
 TEST_CASE("a dropped cloth comes to rest on the floor")
 {
     Document doc;
