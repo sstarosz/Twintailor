@@ -34,6 +34,7 @@
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
   while others are still being sewn. It hung in the air until the last seam was shut.
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
+- **Garments sewn over each other go through each other less**: a sleeve drawn shut over another keeps it inside.
 - **A garment wraps the body at once**: all its seams, those of the collar and the bands too, are pulled shut together
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.
   ![The Fitted shirt and trousers 0.3 seconds after Play, before and

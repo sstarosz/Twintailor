@@ -1325,6 +1325,39 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
     }
 }
 
+// The two sides of a seam pass each other just before they meet. Cloth that counts as tangled there is no longer kept from
+// the sleeve inside it.
+TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside the other")
+{
+    constexpr double arm = 5.0, shirtRound = arm + 1.3;
+    Document doc;
+    const Fabric shirting{.name = "shirt", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 4.0};
+    const Fabric suiting{.name = "jacket", .thickness = 0.1, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0};
+    const double jacketRound = shirtRound + apartWhenTouching(shirting.thickness, suiting.thickness) + 0.1;
+    const auto sleeve = [&](const Fabric& fabric, double round) {
+        const PanelId panel = doc.add(Panel{.name = fabric.name, .fabric = doc.add(fabric)});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * round, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    };
+    sleeve(shirting, shirtRound), sleeve(suiting, jacketRound);
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    // Bent round the arm, open underneath.
+    Placement start = arranged(doc, mesh);
+    for (std::size_t panel = 0; panel < 2; ++panel) {
+        const double round = panel == 0 ? shirtRound : jacketRound, wide = round + (panel == 0 ? 1.0 : 2.0);
+        for (std::size_t point = 0; point < start[panel].size(); ++point) {
+            const Vec2 at = mesh.panels[panel].points[point];
+            const double angle = (at.x - std::numbers::pi * round) / wide;
+            start[panel][point] = {at.y - 12.0, 100.0 + wide * std::cos(angle), wide * std::sin(angle)};
+        }
+    }
+    Cloth cloth(mesh, start);
+    run(cloth, bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48)), 3.0);
+    const std::size_t through = crossings(mesh, cloth.positions());
+    std::printf("      a sleeve drawn shut over another: %zu crossings\n", through);
+    EXPECT((!cloth.sewing() && through < 10), "both are shut, and next to no cloth goes through cloth");
+}
+
 TEST_CASE("cloth that goes through cloth is moved back out of it")
 {
     // A sheet held still in the air by its edges, and a smaller one arranged aslant through it.

@@ -1240,6 +1240,11 @@ void SelfContact::findCrossings(const Particles& cloth, bool sewing) {
         for (const uint32_t face : sideFaces_[side])
             if (face != none && (lookAt_[faces_[face][0]] || lookAt_[faces_[face][1]] || lookAt_[faces_[face][2]])) lookAtSide_[side] = 1;
     }
+    // While a seam closes its two sides may pass each other before they meet: the stitches bring them back, and cloth
+    // that counted as tangled there would no longer be kept from the cloth beside it.
+    const auto closing = [&](uint32_t a, uint32_t b, uint32_t face) {
+        return sewing && std::ranges::any_of(faces_[face], [&](uint32_t corner) { return nearby_->besideBySeam(a, corner) || nearby_->besideBySeam(b, corner); });
+    };
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         std::vector<Through>& found = throughIn_[stretch];
         for (std::size_t n = from; n < to; ++n) {
@@ -1247,9 +1252,9 @@ void SelfContact::findCrossings(const Particles& cloth, bool sewing) {
             // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
             const std::array<uint32_t, 4>& who = near[n].who;
             for (const uint32_t face : sideFaces_[near[n].which[1]])
-                if (face != none && goesThrough(cloth, who[0], who[1], face)) found.push_back({who[0], who[1], face});
+                if (face != none && goesThrough(cloth, who[0], who[1], face) && !closing(who[0], who[1], face)) found.push_back({who[0], who[1], face});
             for (const uint32_t face : sideFaces_[near[n].which[0]])
-                if (face != none && goesThrough(cloth, who[2], who[3], face)) found.push_back({who[2], who[3], face});
+                if (face != none && goesThrough(cloth, who[2], who[3], face) && !closing(who[2], who[3], face)) found.push_back({who[2], who[3], face});
         }
     });
     for (const std::vector<Through>& found : throughIn_) through_.insert(through_.end(), found.begin(), found.end());
