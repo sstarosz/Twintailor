@@ -632,8 +632,8 @@ label on GitHub.
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
   is shaded round like any other fold.
-- Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
-  a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
+- Pieces that are sewn to each other are held up and flat where they are arranged until their threads are drawn in, up
+  to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
 - Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
   fall slower still.

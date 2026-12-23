@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <limits>
 #include <numbers>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -2214,6 +2215,69 @@ TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever i
             EXPECT((open[1] < 0.01), "its seam is shut");
             EXPECT((opened < 0.01), "the seam that was shut stays shut while the other is sewn");
         }
+    }
+}
+
+TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from its seam: it does not fold over on its way to the body and stay caught under the skirt", "[slow]")
+{
+    const Body body = bodyFrom(tests::limb({0, 135, 0}, {0, 70, 0}, 3.0, 20.0, 48));
+    Document doc;
+    const FabricId thin = doc.add(Fabric{.name = "thin", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0});
+    const FabricId wool = doc.add(Fabric{.name = "wool", .thickness = 0.06, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0});
+    // A front and a back of each, facing each other with the body between them.
+    std::array<PanelId, 2> shirt, band, skirt;
+    std::array<OpRef<Rect>, 2> shirtRect, bandRect;
+    std::array<OpRef<RingSector>, 2> ring;
+    const auto place = [&](PanelId panel, std::size_t k, double high, double away, double wrap) {
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, high, k == 0 ? away : -away}, .turn = k == 0 ? 0.0 : 180.0, .wrap = wrap});
+    };
+    for (std::size_t k = 0; k < 2; ++k) {
+        shirt[k] = doc.add(Panel{.name = "shirt", .fabric = thin});
+        shirtRect[k] = doc.add(shirt[k], Rect{.width = 44_cm, .height = 50_cm});
+        place(shirt[k], k, 108, 17, 150);
+    }
+    for (std::size_t k = 0; k < 2; ++k) {
+        band[k] = doc.add(Panel{.name = "band", .fabric = wool, .grain = 90.0});
+        bandRect[k] = doc.add(band[k], Rect{.width = 34_cm, .height = 4_cm});
+        place(band[k], k, 102.0, 22, 100);
+        skirt[k] = doc.add(Panel{.name = "skirt", .fabric = wool});
+        ring[k] = doc.add(skirt[k], RingSector{.innerLength = 34_cm, .sweep = 55_deg, .depth = 30_cm});
+        doc.add(skirt[k], Pleats{.edge = ring[k].inner(), .count = 6, .depth = 2_cm});
+        place(skirt[k], k, 100, 22, 100);
+    }
+    for (std::size_t k = 0; k < 2; ++k) {
+        const std::size_t other = 1 - k;
+        doc.add(Seam::between({shirt[k], shirtRect[k].left()}, {shirt[other], shirtRect[other].right()}));
+        doc.add(Seam::between({band[k], bandRect[k].left()}, {band[other], bandRect[other].right()}));
+        doc.add(Seam::between({skirt[k], ring[k].endSide()}, {skirt[other], ring[other].startSide()}));
+        doc.add(Seam{.a = {SeamStretch::whole({band[k], bandRect[k].bottom()})}, .b = {SeamStretch::whole({skirt[k], ring[k].inner()}, false)}});
+    }
+    for (const auto& [apart, lift] : {std::pair{1.8, 0.0}, std::pair{2.0, 0.0}, std::pair{2.0, 0.4}, std::pair{2.0, 1.2}}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Placement start = arranged(doc, mesh);
+        for (const std::size_t panel : {std::size_t{2}, std::size_t{4}})
+            for (Vec3& at : start[panel]) at.y += lift;
+        Cloth cloth(mesh, start);
+        run(cloth, body, 0.9);
+        REQUIRE(cloth.sound());
+        // Along the band's upper edge: how far it stands above the edge that is sewn, straight under it in the pattern.
+        int folded = 0, looked = 0;
+        for (const std::size_t panel : {std::size_t{2}, std::size_t{4}}) {
+            const std::vector<Vec2>& flat = mesh.panels[panel].points;
+            const std::vector<Vec3>& at = cloth.positions()[panel];
+            const auto [low, high] = std::ranges::minmax(flat | std::views::transform(&Vec2::y));
+            for (std::size_t i = 0; i < flat.size(); ++i) {
+                if (flat[i].y < high - 0.01) continue;
+                std::size_t under = i;
+                double aside = std::numeric_limits<double>::max();
+                for (std::size_t j = 0; j < flat.size(); ++j)
+                    if (flat[j].y < low + 0.01 && std::abs(flat[j].x - flat[i].x) < aside) aside = std::abs(flat[j].x - flat[i].x), under = j;
+                ++looked, folded += at[i].y - at[under].y < 2.0 ? 1 : 0;
+            }
+        }
+        std::printf("      %.1f cm between particles, the band laid %.1f cm higher: of its 4 cm less than 2 stand up at %d of %d places\n", apart, lift, folded, looked);
+        EXPECT(looked > 20, "the upper edge was found");
+        EXPECT(folded == 0, "the band stands up all the way round");
     }
 }
 

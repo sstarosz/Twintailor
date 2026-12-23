@@ -731,8 +731,12 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
 // A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
 // that the sum is nothing, which gives by one over that (XPBD's compliance).
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
+    // The hands that hold a piece up for sewing hold it flat too: pulled along by its seams alone, a band folds over on its way
+    // to the body, and is then caught folded under the cloth it is sewn to.
+    constexpr double flatInHands = 100.0;  // times as stiff
     for (Bend& bend : bends) {
-        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
+        const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(cloth_.panelOf[bend.particles[2]]) ? flatInHands : 1.0);
+        double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
     }
@@ -2234,6 +2238,14 @@ Solver::Now Solver::startStep(const Body& body) {
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
                   // The search looks as far as the cloth can come nearer in a step, within reason.
                   .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6)};
+    if (sewing() && pulledFor_ == 0.0) {
+        garmentShut_.assign(garmentOf_.size(), 0);
+        shutAfter_.assign(garmentOf_.size(), 0.0);
+        for (const Thread& thread : threads_) {
+            double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
+            if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
+        }
+    }
     share(edges_, h * h, false);
     share(weaves_, h * h);
     share(folds_, h * h, true);
@@ -2248,15 +2260,7 @@ Solver::Now Solver::startStep(const Body& body) {
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
     listWhatTurns();
-    if (sewing() && pulledFor_ == 0.0) {
-        garmentShut_.assign(garmentOf_.size(), 0);
-        shutAfter_.assign(garmentOf_.size(), 0.0);
-        for (const Thread& thread : threads_) {
-            double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
-            if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
-        }
-        if (behaviour_.collidesWithItself) findWhatIsWornOver();
-    }
+    if (sewing() && pulledFor_ == 0.0 && behaviour_.collidesWithItself) findWhatIsWornOver();
     if (sewing()) findShutGarments();
     findJoined();
     findWrongSides();

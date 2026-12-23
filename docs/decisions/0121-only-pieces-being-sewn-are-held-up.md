@@ -13,6 +13,8 @@ loses its force while seams close, and why one has to wait for it.
 
 - Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
   drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
+- They are held flat meanwhile, a hundred times as stiff against bending as their fabric (added 23 December 2026). Moved
+  by its seams alone, a waistband folded over on its way to the body, and the skirt it is sewn to then slid up over it.
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
 - All other cloth has its weight from the first moment.
 
