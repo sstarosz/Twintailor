@@ -24,6 +24,9 @@ test("a set-up that ends 10 points lower is to be investigated, and is named wit
     assert.match(said, /\(https:\/\/page\)/);
     assert.doesNotMatch(said, /set-up 1,/);
 });
+test("a set-up whose cloth is lost says so in words", () => {
+    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(0, {got: -999})])), /angle: 80\.0 degrees → the cloth is lost \(right: 90\.0 degrees\)/);
+});
 test("a set-up that ends a little lower is worth a look", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(74)])), /Have a look at 1 set-up\n/);
 });
