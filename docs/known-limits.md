@@ -816,6 +816,8 @@ label on GitHub.
   halves cannot start as cones round the body without lying over each other: they start through the
   avatar's hands and the skirt hangs on them. The waistbands of this sample and of the Waistband and
   skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
+- Cloth goes into the narrow gap between the arm and the side now, where before it was pushed down out of it. A sleeve and
+  the front beside it lie close there, and go through each other in some 8 places more on the School uniform's jacket.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
