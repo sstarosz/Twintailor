@@ -124,7 +124,8 @@ public:
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
     void moveOut(Particles& cloth);              // and that moved back out of it
     void measureRoom(const Particles& cloth, double touching);  // how far each particle may go for now, and what could touch
-    void keepInRoom(Particles& cloth);
+    // `joined`: the particles that are one point with others, point after point, and where in it each point ends.
+    void keepInRoom(Particles& cloth, std::span<const uint32_t> joined = {}, std::span<const uint32_t> ends = {});
     void pushApart(Particles& cloth);
     void takeBounce(Particles& cloth, double h);  // out of its speed, once it has the speed of this sub-step
     void moveTanglesAsOne(Particles& cloth);      // and what goes through each other keeps the speed it has together
@@ -159,6 +160,7 @@ private:
     std::vector<Vec3> untangledAt_;               // where each particle was when findCrossings() last looked at it
     std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
+    std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:

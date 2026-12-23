@@ -200,3 +200,47 @@ TEST_CASE("the cloth round a tangle is slowed with it, and the rest gets back on
     EXPECT(length(cloth.speed[middle + 2]) < 1e-9, "nor does it where the sheets lie on something");
     EXPECT(std::abs(goingUp() - 0.0) < 1e-9, "which has taken it: the sheets do not");
 }
+
+TEST_CASE("cloth sewn together at a point does not go through itself there")
+{
+    // The upper sheet is sewn to the lower at one point, and rises from it to every side, turned a little.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const uint32_t lower = (across / 2) * across + across / 2, upper = across * across + lower;
+    const Vec3 at = cloth.at[lower];
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) {
+        const double x = cloth.flat[i].x - cloth.flat[upper].x, z = cloth.flat[i].y - cloth.flat[upper].y;
+        cloth.at[i] = at + Vec3{0.95 * x - 0.3 * z, 0.2 * std::hypot(x, z), 0.3 * x + 0.95 * z};
+    }
+    cloth.at[upper].y -= 1e-15;  // the last digit says it is under the other
+    sheets.contact.lookAmong(cloth, {{lower, upper}}, std::vector<char>(cloth.at.size(), 0));
+    sheets.contact.isOld(cloth, touching, 0.0);
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth);
+    std::size_t tangled = 0;
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) tangled += sheets.contact.tangled(i) ? 1 : 0;
+    EXPECT(tangled == 0, "where the two begin at one point they meet, and do not go through each other");
+}
+
+TEST_CASE("particles sewn into one point go as far as the one that is stopped first")
+{
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const uint32_t middle = across * across + (across / 2) * across + across / 2;
+    const std::vector<uint32_t> joined{0, middle}, ends{2};
+    const Vec3 from = cloth.at[0], over = cloth.at[middle];
+    sheets.contact.isOld(cloth, touching, 0.0);
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth);
+    sheets.contact.measureRoom(cloth, touching);
+    // The upper sheet is thrown at the lower, and that one corner of the lower away from it.
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y -= 5.0;
+    cloth.at[0].y -= 5.0;
+    sheets.contact.keepInRoom(cloth, joined, ends);
+    EXPECT(length(cloth.at[middle] - over) < between, "the one in the middle is stopped");
+    EXPECT(length((cloth.at[0] - from) - (cloth.at[middle] - over)) < 1e-12, "and so is the other, as far on");
+}

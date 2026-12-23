@@ -1173,6 +1173,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     std::vector<uint32_t> byGroup(count);
     std::ranges::iota(byGroup, uint32_t{0});
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
+    pointOf_ = group;
     std::ranges::sort(byGroup, {}, [&](uint32_t i) { return group[i]; });
     std::vector<uint32_t> sewnFirst(count + 1, 0), sewnTo;
     for (std::size_t from = 0, to = 0; from < count; from = to) {
@@ -1294,7 +1295,9 @@ const std::array<uint32_t, 2>& SelfContact::facesOf(uint32_t a, uint32_t b) cons
 // Where the side goes through the triangle, if it does.
 std::optional<Vec3> SelfContact::goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const {
     const std::array<uint32_t, 3>& t = faces_[face];
-    if (a == t[0] || a == t[1] || a == t[2] || b == t[0] || b == t[1] || b == t[2]) return std::nullopt;
+    // A side that begins at a corner of the triangle meets it there and nowhere else. Two particles sewn to each other are one
+    // such point: they are in one place but for the last digits, which would say by chance that the one goes through the other.
+    if (std::ranges::any_of(t, [&](uint32_t corner) { return pointOf_[corner] == pointOf_[a] || pointOf_[corner] == pointOf_[b]; })) return std::nullopt;
     const Vec3 p0 = cloth.at[t[0]], p1 = cloth.at[t[1]], p2 = cloth.at[t[2]];
     const Vec3 facing = facing_[face];
     const double above = dot(cloth.at[a] - p0, facing), under = dot(cloth.at[b] - p0, facing);
@@ -1839,7 +1842,7 @@ void SelfContact::moveTanglesAsOne(Particles& cloth) {
 }
 
 // Each particle goes along its way only as far as its room, and only up to the walls it would reach.
-void SelfContact::keepInRoom(Particles& cloth) {
+void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined, std::span<const uint32_t> ends) {
     const std::size_t count = cloth.at.size();
     gone_.resize(count);
     part_.resize(count);
@@ -1858,6 +1861,17 @@ void SelfContact::keepInRoom(Particles& cloth) {
         }
         part_[i] = std::min(1.0, most / far);
     }
+    // Particles sewn into one point go only as far as the one that is stopped first. Each stopped by itself, and joined again
+    // after, they would pull each other to and fro and never rest.
+    const auto goAsOne = [&] {
+        for (std::size_t n = 0, from = 0; n < ends.size(); from = ends[n++]) {
+            const std::span<const uint32_t> point = joined.subspan(from, ends[n] - from);
+            double least = 1.0;
+            for (const uint32_t i : point) least = std::min(least, part_[i]);
+            for (const uint32_t i : point) part_[i] = least;
+        }
+    };
+    goAsOne();
     // The two of a wall share what is between them as far as each would go. One that goes away makes room for one that comes
     // after it, so that cloth goes on together. What is stopped makes less: it is asked again until none is in the way.
     // One that is still in the way after that gets the room it has whatever the other does, which leaves nothing to ask.
@@ -1911,6 +1925,7 @@ void SelfContact::keepInRoom(Particles& cloth) {
             }
         }
         if (!stopped) break;
+        goAsOne();
     }
     for (std::size_t i = 0; i < count; ++i)
         if (part_[i] < 1.0) cloth.at[i] = roomFrom_[i] + gone_[i] * part_[i];
@@ -2905,7 +2920,8 @@ void Solver::step(const Body& body) {
             // What the lengths, folds and stitches asked for is not followed through cloth, and then cloth is
             // pushed off cloth, which is never the way through.
             if (behaviour_.collidesWithItself) {
-                contact_.keepInRoom(cloth_);
+                joinPlaces();
+                contact_.keepInRoom(cloth_, joined_, joinedEnds_);
                 lap(StepPart::StayInRoom);
                 pushApart();
                 putOnRightSides();
