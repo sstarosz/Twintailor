@@ -160,4 +160,5 @@ Write "reason not recorded" rather than guessing one.
 | 0132 | [Cloth has its room along its way, and a touch changes both pieces](0132-cloth-has-room-along-its-way.md) | 22 December 2026 |
 | 0133 | [Each garment is sewn by itself](0133-each-garment-is-sewn-by-itself.md) | 23 December 2026 |
 | 0134 | [Cloth bends across a seam as beside it](0134-cloth-bends-across-a-seam-as-beside-it.md) | 23 December 2026 |
+| 0141 | [Beside a crease cloth keeps the room its fold leaves](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) | 23 December 2026 |
 | 0142 | [A bend has its fabric's stiffness](0142-a-bend-has-its-fabric-s-stiffness.md) | 23 December 2026 |

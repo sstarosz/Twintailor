@@ -1071,6 +1071,7 @@ constexpr double lookedBeyond = 0.55;   // cm: how much further than touching th
 constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
+constexpr double wedgeEnds = 2.2;       // of a typical side: from the far corner of a crease's triangle to that of the other, laid flat, where they are large
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
 constexpr char roundATangle = 2;        // sides of cloth round a tangle that are slowed with it
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
@@ -1606,7 +1607,10 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             bool besideCrease = false;
             for (std::size_t k = 0; onePanel && k < (sides ? 2U : 1U); ++k)
                 for (std::size_t m = sides ? 2U : 1U; m < 4; ++m) besideCrease = besideCrease || length(cloth.flat[who[k]] - cloth.flat[who[m]]) < nextDoor * typicalSide_;
-            Near found{.pair = static_cast<uint32_t>(n), .at = nearest, .least = std::min(least, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
+            // Folded shut they lie a wedge apart, as wide as a layer where the crease's triangles end and nothing at its line
+            // (turnOf). Asked for more, the fold and this would push them to and fro for good.
+            const double inWedge = besideCrease ? std::min(1.0, length(between(flatAt_, who, nearest.share)) / (wedgeEnds * typicalSide_)) : 1.0;
+            Near found{.pair = static_cast<uint32_t>(n), .at = nearest, .least = std::min(least * inWedge, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
             found.touches = nearest.apart < found.least + nearlyTouching;
             if (found.touches && nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; }))
                 found.away = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart);

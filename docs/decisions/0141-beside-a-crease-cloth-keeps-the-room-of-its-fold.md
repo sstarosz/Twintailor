@@ -1,0 +1,30 @@
+# 0141. Beside a crease cloth keeps the room its fold leaves
+
+**Date:** 23 December 2026
+**Issues/PRs:** the pull request that adds this file; with [0101](0101-a-crease-alone-keeps-its-sides-apart.md) and [0118](0118-a-fold-turns-as-far-as-it-is-asked.md)
+
+## Context
+
+Pleats of 180 degrees sewn into a band never came to rest: 1 mm cloth went at up to 28 cm/s for good. A fold turned
+shut leaves a wedge: a layer of room at the far corners of its two triangles, nothing at its line, half a layer halfway.
+Cloth against cloth asked for a whole layer everywhere, also halfway, where the slanting sides of the two triangles
+cross. The fold pressed them together, the contact pushed them apart, in every sub-step. Switching either off made the
+pleats rest.
+
+It showed only once cloth near cloth could go as fast as it falls; the speed limit before that held it still.
+
+## Decision
+
+- **Between two places on either side of a crease cloth asks for as much room as the wedge has there**, a whole layer from
+  where the crease's triangles end (`wedgeEnds`).
+
+## What follows
+
+- Of 48 plain pleated strips (three fabrics and pleats, 16 particle distances) none goes faster than 5 cm/s in its sixth
+  second; 30 did. That the layers do not rub there either ([0132](0132-cloth-has-room-along-its-way.md)) brings the last five
+  under 1 cm/s.
+
+## Tried and left
+
+- More room in the fold, twice the layer: as calm, but stiff cloth asked to fold 170 degrees stopped at 160.
+- A fold that gives: it had to be as soft as the cloth beside it before the pleats came to rest.

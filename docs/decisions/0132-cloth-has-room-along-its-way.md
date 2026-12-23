@@ -31,9 +31,10 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   out stretches that cloth, and it would spring back with a speed nothing gave it. Loose cloth gets back as a whole what
   its tangles lost, so it falls and turns on. Cloth that is pinned, or lies on the body or the floor, does not: they took it.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
-  crease, which brings it back. The two layers do not rub there: the fold holds them to each other, and a crease pressed flat
-  pulls them together as hard as they are pushed apart, in every sub-step. With friction as strong as that push, pleats of
-  cloth 3 mm thick turned to and fro for ever, at up to 21 cm a second at 10 of 12 particle distances. Now they rest at all.
+  crease, which brings it back. The two layers do not rub there: the fold holds them to each other, and rubbing as hard as
+  a pressed crease pushes them turned pleats to and fro for ever. With this and [0141](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md)
+  none of 48 pleated strips goes faster than 0.3 cm a second in its sixth second. Without either 30 went faster than 5, with
+  only this one 1 faster than 1, with only 0141 5.
 - Particles sewn into one point are one point here too. A side that begins at that point does not go through a triangle that
   has it as a corner, whatever their last digits say, and the point is stopped as far as its first particle is. Before, cloth
   over a folded seam and at the last sewn point of a T-shirt's side was moved out of nothing, or drawn to and fro, and came to

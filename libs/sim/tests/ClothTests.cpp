@@ -2688,6 +2688,34 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
+TEST_CASE("pleats pressed flat and sewn into a band come to rest", "[slow]")
+{
+    // Their folds pressed the layers nearer each other than cloth keeps from cloth: 28 cm/s for good.
+    Document doc;
+    doc.set(FabricId{}, Fabric{.thickness = 0.1, .stiffnessWarp = 45.0, .stiffnessWeft = 45.0});
+    const PanelId band = doc.add(Panel{.name = "band"}), strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm}), rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 6, .depth = 2_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data());
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    Body nothing;
+    nothing.floor = noGround;
+    run(cloth, nothing, 5.0);
+    double fastest = 0.0;
+    for (int step = 0; step < 60; ++step) {
+        cloth.step(nothing);
+        fastest = std::max(fastest, cloth.fastest());
+    }
+    std::printf("      in their sixth second the pleats move %.2f cm/s at most\n", fastest);
+    EXPECT((cloth.sound() && !cloth.sewing()), "they are sewn");
+    EXPECT((fastest < 1.0), "and hang still");
+}
+
 TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there", "[slow]")
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
@@ -2747,8 +2775,8 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
 
 TEST_CASE("pleats of thick cloth come to rest on their band, however far apart the particles are", "[slow]")
 {
-    for (const double distance : {1.4, 1.7}) {
-        // As above. The layers beside a crease press on each other, and rubbed they turned the pleats to and fro.
+    for (const double distance : {2.05, 2.3}) {
+        // The layers beside a crease press on each other, and rubbed they turned the pleats to and fro.
         Document doc;
         doc.set(FabricId{}, Fabric{.thickness = 0.3, .stiffnessWarp = 45.0, .stiffnessWeft = 45.0});
         const PanelId band = doc.add(Panel{.name = "band"});
@@ -2768,7 +2796,7 @@ TEST_CASE("pleats of thick cloth come to rest on their band, however far apart t
         run(cloth, nothing, 5.0);
         double fastest = 0.0;
         for (int step = 0; step < 60; ++step) run(cloth, nothing, 1.0 / 60.0), fastest = std::max(fastest, cloth.fastest());
-        std::printf("      %.1f cm between particles: at most %.2f cm/s in the sixth second\n", distance, fastest);
+        std::printf("      %.2f cm between particles: at most %.2f cm/s in the sixth second\n", distance, fastest);
         EXPECT(fastest < 1.0, "the pleats hang still");
         EXPECT(crossings(mesh, cloth.positions()) == 0, "and none goes through itself");
     }
