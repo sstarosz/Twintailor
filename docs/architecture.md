@@ -303,7 +303,9 @@ there is now is `xpbd::Solver`.
 - **Panels grow away from their seams.** An arrangement places a panel by its
   anchor (`Arrangement::anchor`); when the outline changes, the editor moves
   the anchor with the sewn edges that kept their length, and the draped cloth
-  is carried over by the same anchor. A moved anchor is a change of shape,
+  is carried over by the same anchor. A sewn edge or a crease that a change moves
+  in the panel keeps its place in the drape, and the cloth between shares the new
+  width; only a free edge grows outwards. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**
