@@ -3,8 +3,10 @@
 // failure is running out of memory, made on purpose: this program has its own
 // operator new, so these tests are a program of their own.
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <new>
@@ -22,6 +24,7 @@
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Simulation.h"
+#include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
@@ -34,6 +37,7 @@ std::atomic<bool> wordy{false};           // the error has many words, which tak
 thread_local bool spared = false;         // the thread the test runs on
 thread_local long left = -1;              // how many more allocations this thread gets; negative: any number
 thread_local long asked = 0;              // how many this thread has asked for
+std::atomic<long> askedByAll{0};          // and all threads together
 thread_local long failsAfter = -1;        // after this many more, one allocation of this thread fails; negative: none
 
 struct LongWinded : std::bad_alloc {
@@ -88,7 +92,7 @@ struct MemoryFailsAt {
 }  // namespace
 
 void* operator new(std::size_t size) {
-    ++asked;
+    ++asked, ++askedByAll;
     if (left == 0) throw std::bad_alloc();
     if (failsAfter >= 0 && failsAfter-- == 0) throw std::bad_alloc();
     if (left > 0) --left;
@@ -492,4 +496,44 @@ TEST_CASE("a pattern file that runs out of memory while it is read is never open
         const SavedScene* scene = std::get_if<SavedScene>(&*opened);
         EXPECT((scene && toText(scene->document) == whole), "what is opened is the whole file, and the file is not blamed for the memory");
     }
+}
+
+TEST_CASE("cloth that falls over a body asks for no more memory each time more of it comes near the skin")
+{
+    const Square square(60);
+    const std::shared_ptr<const Avatar> worn = body();
+    const sim::Body on = sim::bodyFrom(worn->surface);
+    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    sim::Placement start(1);
+    for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
+    sim::Cloth cloth(mesh, start, {.collidesWithItself = false});  // the lists of cloth near cloth grow too, as it folds
+    for (int step = 0; step < 10; ++step) cloth.step(on);
+    const long before = askedByAll;
+    for (int step = 0; step < 60; ++step) cloth.step(on);
+    const long asks = askedByAll - before;
+    std::printf("      in 60 steps the cloth asked for memory %ld times\n", asks);
+    EXPECT((asks < 6), "less than once in ten steps");
+}
+
+TEST_CASE("two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step")
+{
+    const Square square(60);
+    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    sim::Placement start(1);
+    for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
+    std::array<sim::Cloth, 2> cloths{sim::Cloth(mesh, start), sim::Cloth(mesh, start)};
+    const auto bothGo = [&](int steps) {
+        const auto go = [&, steps](sim::Cloth& cloth) {
+            const sim::Body nothing;
+            for (int step = 0; step < steps; ++step) cloth.step(nothing);
+        };
+        const std::jthread other([&] { go(cloths[1]); });
+        go(cloths[0]);
+    };
+    bothGo(10);
+    const long before = askedByAll;
+    bothGo(30);
+    const long asks = askedByAll - before;
+    std::printf("      in 30 steps two cloths side by side asked for memory %ld times\n", asks);
+    EXPECT((asks < 30), "less than once in a step, the start of this test's own thread with them");
 }
