@@ -26,6 +26,7 @@ namespace {
 constexpr double weld = 1e-6;         // points closer than this are one point
 constexpr std::size_t mostPoints = 400000;
 constexpr std::size_t mostAlongTheOutline = 20000;
+constexpr double takenAsOutline = 0.3;  // a crease's end this near a particle of the outline, as a share of the particle distance, is that particle
 constexpr std::size_t fewestRoundALoop = 3;  // pieces of an edge that ends where it starts: fewer enclose nothing
 constexpr const char* panelTooLarge = "the particle distance is too small for a panel this large";
 constexpr const char* outlineCrosses = "the outline crosses itself, so it cannot be meshed";
@@ -148,12 +149,13 @@ struct KeptEdge {
     std::vector<Vec2> points;
 };
 
-// The edges of a panel with the particles it had; none if its outline is not the one it had them on.
-std::vector<KeptEdge> keptEdges(const Outline& outline, const PanelMesh& was) {
+// The edges of a panel with the particles it had; none if its outline is not the one it had them on, or a
+// crease ends on it where none of them is.
+std::vector<KeptEdge> keptEdges(const Pattern& pattern, const Outline& outline, const PanelMesh& was) {
     // The sides of one triangle only are the outline.
     std::vector<std::pair<uint32_t, uint32_t>> sides;
     for (const auto& t : was.triangles)
-        for (std::size_t c = 0; c < 3; ++c) sides.push_back(std::minmax(t[c], t[(c + 1) % 3]));
+        for (std::size_t c = 0; c < 3; ++c) sides.emplace_back(std::minmax(t[c], t[(c + 1) % 3]));
     std::ranges::sort(sides);
     std::vector<uint32_t> onOutline;
     std::size_t outlineSides = 0;
@@ -187,6 +189,8 @@ std::vector<KeptEdge> keptEdges(const Outline& outline, const PanelMesh& was) {
         KeptEdge& edge = kept.emplace_back(EdgeKey{was.panel, side.edge->name});
         for (const auto& [far, at] : along) edge.at.push_back(far / side.length), edge.points.push_back(at);
         edge.at.front() = 0.0, edge.at.back() = 1.0;
+        for (const double fold : foldCuts(pattern, *side.edge))
+            if (std::ranges::none_of(edge.at, [&](double at) { return std::abs(at - fold) * side.length < takenAsOutline * outline.distance; })) return {};
         pieces += along.size() - 1;
     }
     if (pieces != outlineSides) return {};
@@ -1047,7 +1051,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     std::vector<Segment> folds;
     const auto outlineParticle = [&](Vec2 at) -> std::optional<uint32_t> {
         std::optional<uint32_t> found;
-        double nearest = 0.3 * d;
+        double nearest = takenAsOutline * d;
         for (const EdgeParticles& along : mesh.edges)
             for (const uint32_t point : along.points)
                 if (const double off = length(mesh.points[point] - at); off < nearest) nearest = off, found = point;
@@ -1286,7 +1290,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, const MeshSet
         for (const OutlineEdge& side : outlines.back().edges)
             if (side.closed) closed.push_back({result.panel, side.edge->name});
         const PanelMesh* was = settings.before && std::ranges::contains(settings.kept, result.panel) ? settings.before->find(result.panel) : nullptr;
-        if (was && was->particleDistance == outlines.back().distance) kept.append_range(keptEdges(outlines.back(), *was));
+        if (was && was->particleDistance == outlines.back().distance) kept.append_range(keptEdges(result.pattern, outlines.back(), *was));
     }
     const SewnEdges sewn(doc, shapes, settings.particleDistance, refused, closed, tucks, kept);
     // Each panel is meshed by itself, so the panels are meshed side by side on the cores; they are kept in the

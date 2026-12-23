@@ -1017,6 +1017,9 @@ TEST_CASE("a panel that keeps its particles is meshed anew once its own outline 
     Document finer = doc;
     finer.setParticleDistance(kept, 1.0);
     EXPECT(asAnew(finer), "another distance");
+    Document creased = doc;
+    creased.add(kept, Crease{.line = creased.add(kept, Line{.from = rect.bottomLeft(), .angle = 80_deg}).line()});
+    EXPECT(asAnew(creased), "a crease that ends on the outline where it has no particle");
 }
 
 TEST_CASE("a seam sewn anew to part of an edge that keeps its particles starts and ends at the nearest of them")
