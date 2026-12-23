@@ -1250,19 +1250,23 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
     return false;
 }
 
-// What its room stopped goes the way it was asked to, as fast as the cloth beside it at most. By the speed it has
-// left it would seem to stand, get no room along its way, and stay behind while the cloth round it is drawn on.
+// What its room stopped goes the way it was asked to, as fast as the cloth beside it goes that way. By the speed it has left
+// it would seem to stand, get no room along its way, and stay behind while the cloth round it is drawn on. Where the cloth
+// beside it stands, so does it: let go as far as anything there moves, its own trembling would keep it trembling for good.
 void SelfContact::goOnWithCloth(const Particles& cloth, double seconds) {
     if (std::ranges::none_of(stoppedFrom_, [](Vec3 from) { return dot(from, from) > 0.0; })) return;
-    besideGoes_.assign(cloth.at.size(), 0.0);
-    for (const std::array<uint32_t, 3>& t : faces_) {
-        const double fastest = std::max({length(cloth.speed[t[0]]), length(cloth.speed[t[1]]), length(cloth.speed[t[2]])}) * seconds;
-        for (const uint32_t i : t) besideGoes_[i] = std::max(besideGoes_[i], fastest);
-    }
+    besideGoes_.assign(cloth.at.size(), Beside{});
+    for (const std::array<uint32_t, 3>& t : faces_)
+        for (std::size_t k = 0; k < 3; ++k) {
+            Beside& beside = besideGoes_[t[k]];
+            beside.speeds = beside.speeds + cloth.speed[t[(k + 1) % 3]] + cloth.speed[t[(k + 2) % 3]], beside.many += 2.0;
+        }
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
-        const double asked = length(stoppedFrom_[i]), most = std::min(asked, besideGoes_[i]);
-        if (most <= farAhead_[i] || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
-        ahead_[i] = stoppedFrom_[i] * (most / asked), farAhead_[i] = most;
+        const double asked = length(stoppedFrom_[i]);
+        if (asked <= 0.0 || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
+        const Vec3 way = stoppedFrom_[i] * (1.0 / asked);
+        const double goes = std::min(asked, dot(besideGoes_[i].speeds, way) * seconds / std::max(besideGoes_[i].many, 1.0));
+        if (goes > farAhead_[i]) ahead_[i] = way * goes, farAhead_[i] = goes;
     }
 }
 

@@ -144,7 +144,7 @@ TEST_CASE("the search passes by a pair that is frozen on both sides, and no othe
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
     std::fill_n(frozen.begin(), frozen.size() / 2, char{1});
-    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}}, cloth.leftOut, frozen);
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, {}}, cloth.leftOut, frozen);
     const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
     const std::vector<Touch> all = cloth.foundInTurn(1.5);
     std::vector<Touch> expected = all;

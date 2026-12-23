@@ -3020,7 +3020,7 @@ TEST_CASE("a stitch through layers does not jump from saying which is on top to 
         middle[k] = static_cast<uint32_t>(std::ranges::min_element(points, {}, [&](Vec2 at) { return std::hypot(at.x - half, at.y - half); }) - points.begin());
     }
     constexpr double behind = 0.15, through = 0.1;
-    mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = middle[0], .panelB = 1, .pointB = middle[1], .under = behind});
+    mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = middle[0], .panelB = 1, .pointB = middle[1], .seam = {}, .under = behind});
     Behaviour alone;  // only the stitch moves the small sheet
     alone.collidesWithItself = false;
     Body nothing;

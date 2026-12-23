@@ -296,7 +296,11 @@ private:
     void goOnTogether(const Particles& cloth, std::span<const char> which, double more);
     std::vector<Vec3> roomFrom_;
     std::vector<Vec3> stoppedFrom_;   // how far it would have gone, of each particle that its room stopped; else nothing
-    std::vector<double> besideGoes_;  // goOnWithCloth()'s: how far the fastest of each particle's triangles goes
+    struct Beside {
+        Vec3 speeds{};      // of the other corners of a particle's triangles, added up
+        double many = 0.0;  // how many they are
+    };
+    std::vector<Beside> besideGoes_;  // goOnWithCloth()'s, of each particle
     void goOnWithCloth(const Particles& cloth, double seconds);
     std::vector<Vec3> gone_;     // keepInRoom()'s: how far each particle would go from there,
     std::vector<double> part_;   // and how much of that it may
