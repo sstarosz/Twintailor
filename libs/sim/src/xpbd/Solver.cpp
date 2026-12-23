@@ -2109,14 +2109,16 @@ void Solver::findWrongSides() {
             if (out_[cloth_.panelOf[i]] != 0) continue;
             WrongSide deepest;
             double depth = 0.0;
+            const auto behind = [&](uint32_t f) {
+                const std::array<uint32_t, 3>& t = faces[f];
+                const int way = cloth_.wornOver(i, t[0]);
+                const double off = dot(cloth_.at[i] - cloth_.at[t[0]], outOfFace_[f]) * way;
+                if (off >= depth || off < -looksThrough || dot(outOfFace_[f], cloth_.out[i]) < std::clamp(-off / surelyBehind, 0.1, 1.0) * facesAsMuch) return;
+                if (overFace(cloth_.at[i], {cloth_.at[t[0]], cloth_.at[t[1]], cloth_.at[t[2]]}, outOfFace_[f], 0.05)) depth = off, deepest = {i, f, static_cast<double>(way), std::nullopt};
+            };
             // A garment worn over this one: which side of it the particle is on is told by the faces it lies behind.
             const auto over = [&](uint32_t garment) { return cloth_.worn[cloth_.panelOf[i] * panels + garment] < 0; };
-            facesNear(cloth_.at[i], looksThrough + 0.5, over, [&](uint32_t f) {
-                const std::array<uint32_t, 3>& t = faces[f];
-                const double off = -dot(cloth_.at[i] - cloth_.at[t[0]], outOfFace_[f]);
-                if (off >= depth || off < -looksThrough || dot(outOfFace_[f], cloth_.out[i]) < std::clamp(-off / surelyBehind, 0.1, 1.0) * facesAsMuch) return;
-                if (overFace(cloth_.at[i], {cloth_.at[t[0]], cloth_.at[t[1]], cloth_.at[t[2]]}, outOfFace_[f], 0.05)) depth = off, deepest = {i, f, -1.0, std::nullopt};
-            });
+            facesNear(cloth_.at[i], looksThrough + 0.5, over, behind);
             // One worn under it: whether the particle is inside is known for sure, and the nearest cloth of it is the way out.
             const auto under = [&](uint32_t garment) { return cloth_.worn[cloth_.panelOf[i] * panels + garment] > 0; };
             double nearest = looksInside;
@@ -2138,6 +2140,8 @@ void Solver::findWrongSides() {
                 const std::array<uint32_t, 3>& t = faces[face];
                 if (nearest > 1e-6 && isInsideOf(cloth_.at[i], garmentOf_[cloth_.panelOf[t[0]]]))
                     depth = -nearest, deepest = {i, face, 1.0, between(cloth_.at, {i, t[0], t[1], t[2]}, on.share) * (-1.0 / nearest)};
+            } else {
+                facesNear(cloth_.at[i], looksThrough + 0.5, under, behind);  // cloth of it so far off is told by its faces too
             }
             if (depth < 0.0) found.push_back(deepest);
         }
