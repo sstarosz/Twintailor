@@ -127,7 +127,7 @@ TEST_CASE("a corner that has next to no share of a contact is not thrown by it")
     }
     cloth.before = cloth.from = cloth.at;
     const Vec3 from = cloth.at[free];
-    sheets.move({}, {}, false);
+    sheets.move({}, {});
     sheets.contact.pushApart(cloth);
     const double went = length(cloth.at[free] - from);
     std::printf("      a corner beside a contact went %.3f cm, the two %.3f cm too near\n", went, 0.2 * touching);
