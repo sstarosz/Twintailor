@@ -626,16 +626,22 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
     // The collar's leaf hangs from the stand's top, outside it: its free edge is below the edge sewn to the stand
     // on both sides of the neck, and it lies on the shirt.
     const std::size_t stand = 6, leaf = 7;
-    // How far each particle of the leaf is, on the table, from the edge sewn to the stand: that edge is curved.
-    std::vector<uint32_t> sewnToStand;
+    // How far each particle of the leaf is, on the table, from the edge sewn to the stand, and each of the stand from
+    // the edge sewn to the leaf: both edges are curved.
+    std::vector<uint32_t> sewnToStand, sewnToLeaf;
     for (const Stitch& stitch : mesh.stitches) {
-        if (stitch.panelA == stand && stitch.panelB == leaf) sewnToStand.push_back(stitch.pointB);
-        if (stitch.panelA == leaf && stitch.panelB == stand) sewnToStand.push_back(stitch.pointA);
+        if (stitch.panelA == stand && stitch.panelB == leaf) sewnToStand.push_back(stitch.pointB), sewnToLeaf.push_back(stitch.pointA);
+        if (stitch.panelA == leaf && stitch.panelB == stand) sewnToStand.push_back(stitch.pointA), sewnToLeaf.push_back(stitch.pointB);
     }
     REQUIRE(!sewnToStand.empty());
-    std::vector<double> fromSeam(mesh.panels[leaf].points.size(), 1e9);
-    for (std::size_t k = 0; k < fromSeam.size(); ++k)
-        for (const uint32_t sewn : sewnToStand) fromSeam[k] = std::min(fromSeam[k], length(mesh.panels[leaf].points[k] - mesh.panels[leaf].points[sewn]));
+    const auto apartFrom = [&](std::size_t panel, const std::vector<uint32_t>& edge) {
+        const std::vector<Vec2>& points = mesh.panels[panel].points;
+        std::vector<double> apart(points.size(), 1e9);
+        for (std::size_t k = 0; k < points.size(); ++k)
+            for (const uint32_t sewn : edge) apart[k] = std::min(apart[k], length(points[k] - points[sewn]));
+        return apart;
+    };
+    const std::vector<double> fromSeam = apartFrom(leaf, sewnToStand), standFromSeam = apartFrom(stand, sewnToLeaf);
     double farthest = 0.0;
     std::array<double, 2> sewnEdge{}, freeEdge{};
     std::array<int, 2> sewnCount{}, freeCount{};
@@ -662,10 +668,9 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
         Vec3 seam = cloth.positions()[leaf][sewnToStand.front()];
         for (const uint32_t sewn : sewnToStand)
             if (length(cloth.positions()[leaf][sewn] - onLeaf) < length(seam - onLeaf)) seam = cloth.positions()[leaf][sewn];
-        std::optional<Vec3> onStand;  // the stand is 3 cm high, its top the seam
+        std::optional<Vec3> onStand;
         for (std::size_t s = 0; s < mesh.panels[stand].points.size(); ++s) {
-            const double y = mesh.panels[stand].points[s].y;
-            if (y >= 1.5 && y <= 2.5 && (!onStand || length(cloth.positions()[stand][s] - seam) < length(*onStand - seam))) onStand = cloth.positions()[stand][s];
+            if (standFromSeam[s] >= 0.5 && standFromSeam[s] <= 1.5 && (!onStand || length(cloth.positions()[stand][s] - seam) < length(*onStand - seam))) onStand = cloth.positions()[stand][s];
         }
         if (!onStand || length(onLeaf - seam) < 1e-6 || length(*onStand - seam) < 1e-6) continue;
         between += degrees(std::acos(std::clamp(dot(normalized(onLeaf - seam), normalized(*onStand - seam)), -1.0, 1.0)));
