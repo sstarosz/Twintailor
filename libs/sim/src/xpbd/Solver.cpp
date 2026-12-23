@@ -1579,7 +1579,7 @@ void Solver::measureFromEdge() {
     std::vector<std::pair<uint32_t, uint32_t>> sides;
     for (const std::vector<OverSkin>& of : overSkin_)
         for (const OverSkin& one : of)
-            for (std::size_t k = 0; k < 3; ++k) sides.push_back(std::minmax(one.who[k], one.who[(k + 1) % 3]));
+            for (std::size_t k = 0; k < 3; ++k) sides.emplace_back(std::minmax(one.who[k], one.who[(k + 1) % 3]));
     std::ranges::sort(sides);
     std::priority_queue<std::pair<double, uint32_t>, std::vector<std::pair<double, uint32_t>>, std::greater<>> next;
     for (std::size_t n = 0; n < sides.size(); ++n) {

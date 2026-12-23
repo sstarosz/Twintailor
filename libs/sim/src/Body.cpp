@@ -336,7 +336,8 @@ void DistanceField::measureGaps(const BodySurface& surface, std::span<const uint
     spread(gapCells_.size(), [&](std::size_t at) {
         const Found& gap = found[at];
         const std::size_t cell = gapCells_[at];
-        const Vec3 low = origin_ + Vec3{static_cast<double>(cell % nx_), static_cast<double>(cell / nx_ % ny_), static_cast<double>(cell / (static_cast<std::size_t>(nx_) * ny_))} * cell_;
+        const std::size_t x = cell % nx_, y = cell / nx_ % ny_, z = cell / nx_ / ny_;
+        const Vec3 low = origin_ + Vec3{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)} * cell_;
         const Vec3 middle = low + Vec3{cell_, cell_, cell_} * 0.5;
         std::array<std::array<double, 8>, 2> sofar{}, facing{};
         for (std::array<double, 8>& side : sofar) side.fill(std::numeric_limits<double>::infinity());
