@@ -488,28 +488,41 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats fo
     EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
 }
 
-TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
-{
-    // The panel of the test above, at 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step), each fold two particle
-    // distances wide. Particles beside a crease, and the edges of two folds that meet, were kept a particle distance
-    // apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5 to 7 cm/s for good.
-    for (const double distance : {2.0, 1.5, 1.0}) {
+// The panel of the test above, each fold two particle distances wide, its creases pressed by `angle` degrees and its pleats
+// `further` apart than those, as cm at particles 1.5 cm apart. It hangs from its upper edge.
+struct NarrowPleats {
+    ClothMesh mesh;
+    Cloth cloth;
+
+    static NarrowPleats of(double distance, double angle, double further = 0.0)
+    {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const double scale = distance / 1.5;
-        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(24.0 * scale), .height = 20_cm});
-        const auto fold = [&](double at, double angle) {
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr((24.0 + further) * scale), .height = 20_cm});
+        const auto fold = [&](double at, double turned) {
             const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
-            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+            doc.add(panel, Crease{.line = line.line(), .angle = turned});
         };
-        fold(6.0 * scale, -140.0);
-        fold(9.0 * scale, 140.0);
-        fold(15.0 * scale, 140.0);
-        fold(18.0 * scale, -140.0);
+        fold(6.0 * scale, -angle);
+        fold(9.0 * scale, angle);
+        fold((15.0 + further) * scale, angle);
+        fold((18.0 + further) * scale, -angle);
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
         for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        return {std::move(mesh), std::move(cloth)};
+    }
+};
+
+TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
+{
+    // At 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step). Particles beside a crease, and the edges of two folds that meet,
+    // were kept a particle distance apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5
+    // to 7 cm/s for good.
+    for (const double distance : {2.0, 1.5, 1.0}) {
+        auto [mesh, cloth] = NarrowPleats::of(distance, 140.0);
         run(cloth, Body{}, 4.0);
         double fastest = 0.0;
         while (cloth.time() < 6.0) {
@@ -521,6 +534,26 @@ TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance
         EXPECT((fastest < 1.0), "from 4 to 6 s no particle goes faster than 1 cm/s");
         EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth goes through cloth");
     }
+}
+
+TEST_CASE("pleats pressed flat hang without going through themselves, however far apart they are")
+{
+    // Where a layer hung from its pins touched the pinned edge of the next, one corner beside them was thrown up to 24 cm in
+    // one correction: the cloth went through itself in hundreds of places, and in one case of three broke down altogether.
+    for (const double distance : {2.0, 1.5})
+        for (const double further : {1.5, 2.5, 4.0}) {
+            auto [mesh, cloth] = NarrowPleats::of(distance, 180.0, further);
+            std::size_t most = 0;
+            double fastest = 0.0;
+            while (cloth.time() < 3.0) {
+                cloth.step(Body{});
+                most = std::max(most, crossings(mesh, cloth.positions()));
+                fastest = std::max(fastest, cloth.fastest());
+            }
+            std::printf("      pleats pressed flat at %.1f cm, %.1f cm further apart: at most %zu triangles through each other, fastest %.0f cm/s\n", distance, further, most, fastest);
+            EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
+            EXPECT((most == 0), "no cloth goes through cloth at any time");
+        }
 }
 
 //----------------------------------------------------------------------------

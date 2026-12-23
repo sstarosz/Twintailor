@@ -1468,9 +1468,13 @@ void SelfContact::pushApart(Particles& cloth) const {
         if (apart >= touching || (!one.away && apart < 1e-9)) continue;
         const Vec3 away = one.away ? *one.away : way * (1.0 / apart);
         const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
-        double whole = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k];
+        double whole = 0.0, most = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k], most = std::max(most, light[k] * std::abs(share[k]));
         if (whole <= 0.0) continue;
+        // Cloth that is free on one side at least never goes more than twice as far as the two are too near. A corner beside
+        // places that stand still, which has next to no share of the push, would go hundreds of times as far, and part them
+        // by next to nothing: from half a share down it goes less the less share it has.
+        whole = std::max(whole, most * most / (4.0 * whole));
         const double depth = touching - apart;
         // How the two have slid past each other in this sub-step, across the way they are pushed.
         Vec3 slid{};
