@@ -9,9 +9,12 @@
 // should be closed, with its faces counter-clockwise seen from outside, as
 // modelling programs export them.
 
+#include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -57,7 +60,8 @@ struct Progress {
 };
 
 // How far any point near a surface is from it, worked out once on a grid so
-// that asking is quick. Exact within 4 cm of the surface (further for a body
+// that asking is quick, and in a narrow gap from either side of it.
+// Exact within 4 cm of the surface (further for a body
 // so large that its grid is coarse); further away it only says which side the
 // point is on. Working it out uses all the cores but one, and takes seconds for
 // a surface of millions of triangles. Called off (Progress::stop), or for a
@@ -76,7 +80,8 @@ public:
 
 private:
     // The distances near the surface; false if it was called off.
-    bool measure(const BodySurface& surface, Progress* progress);
+    bool measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);
+    void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
     template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;
     std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * ny_ + y) * nx_ + x; }
@@ -92,6 +97,11 @@ private:
         float by = 0.0F;        // how much nearer the skin is
     };
     std::vector<Round> rounds_;  // by their points
+    // The cells with a gap in them between two parts of the skin, by their lowest corners, and how far each of the
+    // two is from each corner.
+    std::vector<std::size_t> gapCells_;
+    std::vector<std::array<std::array<float, 8>, 2>> inGaps_;
+    std::vector<uint64_t> isGap_;  // of each cell, a bit: whether it is one of them
 };
 
 // A body that is the given surface, ready to collide with (see DistanceField).
