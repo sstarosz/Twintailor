@@ -41,10 +41,11 @@ The tries were made with the bending of pull request 566, whose cloth is softer 
   and before this 3.0.
 - It costs less than before: 2.6 for 7.5 ms a step on a panel of 2,200 particles at 2 cm, 8.6 for 17 on one of 3,100 at 1 cm
   and 27 for 35 on one of 8,800 (Linux in the cloud, 4 cores).
-- The old damping moved flat cloth out of its plane by itself. That is what made the loose fronts of the Shared base sample
-  fall: they start perfectly flat and upright, and without it they stood for 2 seconds and more, with no damping at all
-  too. Started 0.001 mm uneven, they fell in 0.7 s before and after alike. No cloth is perfectly flat, so loose cloth is
-  stirred when it is put down. Sewn cloth is not: its seams stir it. Nor is cloth that goes on from where it was.
+- The old damping moved flat cloth out of its plane by itself. With the softer bending, that alone made the loose fronts
+  of the Shared base sample fall down: they start perfectly flat and upright, and without it they stood for 2 seconds
+  and more, with no damping at all too. Started 0.001 mm uneven, they fell in 0.7 s before and after alike. No cloth is
+  perfectly flat, so loose cloth is stirred when it is put down. Sewn cloth is not: its seams stir it. Nor is cloth that
+  goes on from where it was.
 
 ## What follows
 
