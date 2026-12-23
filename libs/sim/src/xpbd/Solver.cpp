@@ -1356,6 +1356,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
 }
 
 void SelfContact::moveOut(Particles& cloth) {
+    movedOut_.assign(cloth.heldUp.size(), 0);
     if (!std::exchange(lookedThrough_, false)) return;
     untangledAt_.resize(cloth.at.size());
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
@@ -1429,6 +1430,7 @@ void SelfContact::moveOut(Particles& cloth) {
         constexpr double whereKnown = 6.0;
         const double far = !cloth.wrongSide.empty() && cloth.wrongSide[i] != 0 ? whereKnown * most : most;
         cloth.at[i] = cloth.at[i] + wayOut_[i] * (far / std::max(asked, 1.0));
+        movedOut_[cloth.panelOf[i]] = 1;
         moved_[i] += far;
     }
 }
@@ -2801,6 +2803,17 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     }
 }
 
+// What was moved out of other cloth has stretched the cloth beside it. That takes its length again before the sub-step
+// begins, so that it does not spring back with a speed nothing gave it. Cloth being sewn goes where its seams bring it.
+void Solver::settleMovedOut() {
+    for (const std::vector<uint32_t>* some : {&strips_, &borders_}) {
+        if (std::ranges::none_of(*some, [&](uint32_t piece) { return contact_.movedOut(pieces_[piece].panel); })) continue;
+        onEach(*some, [&](std::size_t piece, PartTimes&) {
+            if (contact_.movedOut(pieces_[piece].panel) && !isSewn(piece)) keepShape(piece);
+        });
+    }
+}
+
 void Solver::step(const Body& body) {
     const CoresAwake awake;  // through all the parts of the step
     const Now now = startStep(body);
@@ -2841,6 +2854,7 @@ void Solver::step(const Body& body) {
             contact_.findCrossings(cloth_);
             lap(StepPart::Crossings);
             contact_.moveOut(cloth_);
+            settleMovedOut();
             lap(StepPart::MoveOut);
             contact_.measureRoom(cloth_, now.touching);
             lap(StepPart::Room);
