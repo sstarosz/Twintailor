@@ -673,9 +673,10 @@ constexpr double roundEnough = 0.05;    // cm: a place that could come no nearer
 constexpr double tooDeep = 0.6;         // cm: the way out from deeper inside the body is not known
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
-// How much more a Bend's stiffness leans to the warp's or the weft's than its own way does: cloth curved along its
-// warp is bent at sides that run every way, and those halfway would even the two out.
-constexpr double leansMore = 2.0;
+// Cloth curved along its warp is bent at sides that run every way, most at those across it. So that it then has its warp's
+// stiffness, a Bend leans to the warp's or the weft's `leansMore` times as far as the two are apart, and as far as that
+// from 30 degrees off either on: only those between are in between.
+constexpr double leansMore = 1.3, leansSooner = 2.0;
 // A Bend's energy is half of this times its stiffness over its area, times the square of its sum. On even triangles, cloth
 // bent round a cylinder then has the energy its fabric's stiffness gives it.
 constexpr double bendsAs = 9.0 / 8.0;
@@ -698,7 +699,7 @@ double Solver::stiffnessBetween(uint32_t a, uint32_t b) const {
     if (one.lean == 0.0) return one.middle;
     const Vec2 way = cloth_.flat[b] - cloth_.flat[a];
     const double along = dot(way, one.warp), across = cross(way, one.warp);
-    const double turned = (along * along - across * across) / std::max(dot(way, way), 1e-18);  // 1 along the warp, -1 along the weft
+    const double turned = std::clamp(leansSooner * (along * along - across * across) / std::max(dot(way, way), 1e-18), -1.0, 1.0);  // 1 along the warp, -1 along the weft
     return std::max(one.middle + leansMore * one.lean * turned, (one.middle - std::abs(one.lean)) / 4.0);
 }
 

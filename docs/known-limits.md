@@ -656,6 +656,8 @@ label on GitHub.
 - The ready fabrics' damping is an estimate. It slows bending alone, not
   stretching, and not the fold of a seam. A real fabric also keeps a little of a
   bend for good; here it goes back all the way.
+- Cloth on particles 2 cm apart is a little too stiff where it curves tighter than about 5 cm: a strip that should point
+  75 degrees down from an edge points 65 down. With 1 cm it points 72 down.
 - Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
   poplin look alike in a pleated skirt. Finer particles show more, and are slower.
 - The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the

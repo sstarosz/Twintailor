@@ -973,6 +973,40 @@ TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs ov
     EXPECT((stiffer > 2.5 * softer), "four times as stiff one way as the other, it is much stiffer that way");
 }
 
+TEST_CASE("cloth ten times as stiff along its warp as along its weft hangs as far over an edge as each says")
+{
+    // How far down from the edge the end of a strip points that hangs 8 cm over it, in degrees.
+    const auto hangs = [](double grain) {
+        constexpr double over = 8.0;
+        Document doc;
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = 200.0, .stiffnessWeft = 20.0});
+        const PanelId panel = doc.add(Panel{.name = "strip", .grain = grain});
+        doc.add(panel, Rect{.width = 8_cm, .height = 14_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const PanelMesh& flat = mesh.panels[0];
+        Vec3 edge{}, end{};
+        int edges = 0, ends = 0;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > over - 1e-6) cloth.pin(0, point);
+            if (std::abs(flat.points[point].y - 14.0) < 1e-6) edge = edge + cloth.positions()[0][point], ++edges;
+        }
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 5.0);
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y < 1e-6) end = end + cloth.positions()[0][point], ++ends;
+        const Vec3 way = end * (1.0 / ends) - edge * (1.0 / edges);
+        return std::atan2(-way.y, std::hypot(way.x, way.z) - (14.0 - over)) * 180.0 / std::numbers::pi;
+    };
+    // A thin strip of 200 g/m² bent by its own weight, worked out without a limit to how far it bends.
+    const double warp = hangs(0.0), weft = hangs(90.0);
+    std::printf("      strips of 200 and 20 hang %.1f degrees down along the warp (right: 30.5) and %.1f along the weft (right: 74.9)\n", warp, weft);
+    EXPECT((std::abs(warp - 30.5) < 5.0), "the strip along the warp hangs as one that stiff does");
+    EXPECT((std::abs(weft - 74.9) < 5.0), "and the soft one along the weft is not held up by the stiff warp");
+}
+
 TEST_CASE("panels worked on side by side fall exactly as one after another, also with a panel of no cloth between them")
 {
     Document doc;

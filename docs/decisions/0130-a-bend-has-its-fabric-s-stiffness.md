@@ -21,7 +21,8 @@ it hung too low by as much as the solver held it too high.
 - Beside a triangle held still at all its corners a bend has only the other triangle's area: the held one cannot bend. Card
   12 cm high, held at its foot, then leans 80 and 87 degrees at 2 and 1 cm (right 80), and not 91 at both; main had 58 and 57.
 - A side leans 2 times as far to the warp's or the weft's stiffness, not 2.3 (0110): 400 and 200 µN·m then hang as 401 and
-  196, for 418 and 172.
+  196, for 418 and 172. Later the same day: 1.3 times, and wholly from 30 degrees off either on. A cloth of 200 and 20 was held
+  up by its warp where its weft hung over: 69 degrees down at 1 cm, for 75; now 73.
 - The rating and the test hold their strip along its middle, and ask softer fabrics too.
 
 ## What follows
