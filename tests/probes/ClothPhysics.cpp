@@ -744,31 +744,59 @@ Case pile(int sheets, double particles) {
     return made;
 }
 
-// A strip is held flat up to an edge and sticks out over it: it droops as a beam does under its own weight, by
-// weight x length^4 / (8 x stiffness) at its end, as long as that is little beside its length.
+// How a thin strip hangs that is held level at one end, by its weight over each square m and its stiffness: places along
+// it, x out and y down, in cm. The bend at the held end is looked for that leaves none at the free one.
+std::vector<Vec2> hungOut(double length, double weight, double stiffness) {
+    constexpr int pieces = 400;
+    const double each = length / pieces, heavy = weight * 1e-3 * 9.81 / (stiffness * 1e-6) * 1e-6;  // over cm^3
+    const auto from = [&](double bend, std::vector<Vec2>* line) {
+        double turned = 0.0;
+        Vec2 at{0, 0};
+        if (line) line->push_back(at);
+        for (int i = 0; i < pieces; ++i) {
+            const double middle = turned + bend * each / 2.0, before = bend;
+            bend -= heavy * (length - (i + 0.5) * each) * std::cos(middle) * each;
+            turned += (before + bend) / 2.0 * each;
+            at = at + Vec2{std::cos(middle), std::sin(middle)} * each;
+            if (line) line->push_back(at);
+        }
+        return bend;
+    };
+    double least = 0.0, most = heavy * length * length;
+    for (int i = 0; i < 60; ++i) {
+        const double bend = (least + most) / 2.0;
+        (from(bend, nullptr) > 0.0 ? most : least) = bend;
+    }
+    std::vector<Vec2> line;
+    from(least, &line);
+    return line;
+}
+
+// A strip is held along its middle line and droops on both sides, as a beam does under its own weight. Held at one end,
+// coarse cloth has only half of its bend there, and hangs too low however right the solver is.
 Case drooping(double stiffness, double length, double particles) {
-    Case made{.test = "stiffness", .name = words("stiffness %.0f, ", stiffness) + words("%.0f cm over the edge", length), .particles = particles};
-    constexpr double wide = 8.0, held = 6.0;
+    Case made{.test = "stiffness", .name = words("stiffness %.0f, ", stiffness) + words("%.0f cm on each side of where it is held", length), .particles = particles, .added = "2026-12-23"};
+    constexpr double wide = 8.0;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "stiff", .stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
-    setup.sheet(held + length, wide, fabric, particles, {{(length - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
+    setup.sheet(2.0 * length, wide, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
     Bench bench(setup, made, 360);
-    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
-        if (bench.at(0)[i].x < 0.01) bench.cloth->pin(0, i);
+    const std::vector<Vec3> start = bench.at(0);
+    for (uint32_t i = 0; i < start.size(); ++i)
+        if (std::abs(start[i].x) < 0.01) bench.cloth->pin(0, i);
     bench.step(360);
     double end = 0.0;
     int ends = 0;
-    for (const Vec3& each : bench.at(0))
-        if (each.x > length - 0.4 * particles) end += 100.0 - each.y, ++ends;
-    // N/m2, m and N m give m.
-    const double right = Fabric{}.weight * 1e-3 * 9.81 * std::pow(length * 0.01, 4) / (8.0 * stiffness * 1e-6) * 100.0;
-    made.asked.push_back({"way its end droops", right, ends ? end / ends : 0.0, std::max(0.1, right * 0.2), "cm"});
+    for (std::size_t i = 0; i < start.size(); ++i)
+        if (std::abs(start[i].x) > length - 0.01) end += 100.0 - bench.at(0)[i].y, ++ends;
+    const std::vector<Vec2> line = hungOut(length, Fabric{}.weight, stiffness);
+    const double right = line.back().y;
+    made.asked.push_back({"way its ends droop", right, ends ? end / ends : 0.0, std::max(0.1, right * 0.2), "cm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.cloth->fastest(), 5, "cm/s"});
-    std::vector<Vec3>& line = made.right.emplace_back();
-    for (int i = 0; i <= 20; ++i) {
-        const double x = i / 20.0;  // a beam's line: x^2 (6 - 4x + x^2) / 3 of the way down
-        line.push_back({length * x, 100.0 - right * x * x * (6.0 - 4.0 * x + x * x) / 3.0, 0});
-    }
+    std::vector<Vec3>& drawn = made.right.emplace_back();
+    for (std::size_t i = line.size(); i-- > 0;)
+        if (i % 20 == 0) drawn.push_back({-line[i].x, 100.0 - line[i].y, 0});
+    for (std::size_t i = 20; i < line.size(); i += 20) drawn.push_back({line[i].x, 100.0 - line[i].y, 0});
     return made;
 }
 
@@ -896,7 +924,7 @@ void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<
     double farthest = 0.0;
     for (uint32_t p = 0; p < shape.size(); ++p)
         for (uint32_t i = 0; i < bench.at(p).size(); ++i) farthest = std::max(farthest, length(bench.at(p)[i] - shape[p](bench.flat[p][i])));
-    made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
+    if (!shape.empty()) made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
     askCrossings(made, bench);
@@ -958,7 +986,7 @@ Case row(double particles) {
 // A box: four walls round a base that is held, each sewn to it and to both its neighbours. The walls start turned half
 // way, or lie flat: then nothing but the fold of the base's seams says to which side they go.
 Case box(bool standing, bool turned, bool flat, double particles) {
-    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + (turned ? ", fold 90" : ", no fold") + (flat ? ", from flat" : ", from half way"), .particles = particles};
+    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + (turned ? ", every edge folded 90" : ", no fold") + (flat ? ", from flat" : ", from half way"), .particles = particles};
     constexpr double side = 12.0, tall = 6.0, gap = 2.0;
     const Vec3 y{0, standing ? 1.0 : -1.0, 0}, base{0, 100, 0};
     Setup setup;
@@ -977,12 +1005,17 @@ Case box(bool standing, bool turned, bool flat, double particles) {
         walls[i] = setup.sheet(side, tall, fabric, particles, {base + outward * (side / 2.0 + gap) + leaning * (tall / 2.0), along, leaning}, &rects[i]);
         const Laid ends{base + outward * (side / 2.0) + y * (tall / 2.0), along, y};
         shape.push_back(flatAt(ends));
-        made.right.push_back(outline(ends, side, tall));
+        if (turned) made.right.push_back(outline(ends, side, tall));  // with no fold its walls bulge, and its shape is not known
         Seam seam = Seam::between({held, i == 0 ? floor.top() : i == 1 ? floor.right() : i == 2 ? floor.bottom() : floor.left()}, {walls[i], rects[i].bottom()});
         if (turned) seam.fold = standing ? 90.0 : -90.0;
         setup.document.add(seam);
     }
-    for (int i = 0; i < 4; ++i) setup.document.add(Seam::between({walls[i], rects[i].right()}, {walls[(i + 1) % 4], rects[(i + 1) % 4].left()}));
+    for (int i = 0; i < 4; ++i) {
+        Seam corner = Seam::between({walls[i], rects[i].right()}, {walls[(i + 1) % 4], rects[(i + 1) % 4].left()});
+        if (turned) corner.fold = standing ? 90.0 : -90.0;
+        setup.document.add(corner);
+    }
+    if (!turned) shape.clear();
     // The upper corners of two walls are farthest apart.
     sewnTogether(setup, made, std::sqrt(2.0) * (gap + tall), shape);
     return made;
@@ -1181,8 +1214,8 @@ int main(int argc, char** argv) {
                     for (const double angle : {27.0, 35.0}) ask([=] { return sloping(angle, onCloth, 0.6, particles); });  // holds up to 31
                 }
             if (wanted("stiffness")) {
-                for (const double stiffness : {300.0, 1000.0}) ask([=] { return drooping(stiffness, 6, particles); });
-                for (const double stiffness : {500.0, 1000.0}) ask([=] { return drooping(stiffness, 8, particles); });
+                for (const double stiffness : {50.0, 300.0, 1000.0}) ask([=] { return drooping(stiffness, 6, particles); });
+                for (const double stiffness : {100.0, 500.0, 1000.0}) ask([=] { return drooping(stiffness, 8, particles); });
             }
             if (wanted("meeting"))
                 for (const double gap : {1.5, 5.0})

@@ -364,8 +364,7 @@ label on GitHub.
   button: add it to the band's length by hand.
 - A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
   along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
-  a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
-  nothing keeps it from folding to a ridge (#74). A seam sewn start to start, whose two
+  a line's end opens over each piece anew. A seam sewn start to start, whose two
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
@@ -624,8 +623,8 @@ label on GitHub.
   in, and stretched cloth springs back.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
-- Cloth does not resist folding across a seam as it does inside a panel, and a
-  pressed seam is shaded round like any other fold.
+- Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
+  is shaded round like any other fold.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
   a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.

@@ -225,14 +225,16 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     std::vector<std::vector<uint32_t>> sewnNextTo(count);  // those of what each is sewn to
     if (!pattern.sewnFirst.empty()) {
         const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
-        std::vector<std::vector<uint32_t>>& all = sewnNextTo;
+        bySeam_.resize(count);
         for (uint32_t i = 0; i < count; ++i) {
-            for (const uint32_t other : sewnTo(i)) all[i].insert(all[i].end(), nextTo[other].begin(), nextTo[other].end());
+            for (const uint32_t other : sewnTo(i)) bySeam_[i].insert(bySeam_[i].end(), nextTo[other].begin(), nextTo[other].end());
             for (const uint32_t other : nextTo[i]) {
                 const std::span<const uint32_t> sewn = sewnTo(other);
-                all[i].insert(all[i].end(), sewn.begin(), sewn.end());
+                bySeam_[i].insert(bySeam_[i].end(), sewn.begin(), sewn.end());
             }
+            std::ranges::sort(bySeam_[i]);
         }
+        sewnNextTo = bySeam_;
     }
     // The layers each particle is in.
     std::vector<std::vector<uint32_t>> layersAt(pattern.layer.empty() ? 0 : count);

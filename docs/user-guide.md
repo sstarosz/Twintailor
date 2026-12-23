@@ -563,7 +563,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   close it.
 - **A seam's fold**, **Fold** on its open card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
-  the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
+  the back, 0° (what a new seam has) lets the cloth go round at the seam as it does beside it. It is for a seam that
   runs down a fold, as a split down a pleat's inner fold or a collar's leaf over its stand. A seam sewn
   start to start, whose two panels' fronts face opposite ways, folds towards the front of its first side
   for a positive angle. The table marks a seam that folds as it marks a

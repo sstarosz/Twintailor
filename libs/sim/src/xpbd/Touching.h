@@ -9,6 +9,7 @@
 //
 // Lengths are cm.
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -67,6 +68,8 @@ public:
     void find(std::span<const Vec3> at, double reach);
     void putInOrder();
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
+    // Whether the two are sewn to each other, or one to a neighbour of the other in its pattern.
+    bool besideBySeam(uint32_t a, uint32_t b) const { return !bySeam_.empty() && std::ranges::binary_search(bySeam_[a], b); }
 
 private:
     struct Eight {
@@ -95,6 +98,7 @@ private:
     std::vector<std::array<uint32_t, 3>> faces_;
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
+    std::vector<std::vector<uint32_t>> bySeam_;  // of each particle, in order; empty where nothing is sewn
     std::vector<double> further_;  // of each particle, as enclose() was told
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
