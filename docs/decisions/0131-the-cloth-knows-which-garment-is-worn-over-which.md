@@ -1,0 +1,59 @@
+# 0131. The cloth knows which garment is worn over which
+
+**Date:** 23 December 2026
+
+## Context
+
+A shirt came through the jacket over it, and stayed there. The solver kept two pieces of cloth apart on whichever side of
+each other they were. Once a corner was through, that was its side, and it was held there. What moved crossing cloth out
+looked only at the crossing itself: it made the line where the two meet shorter. Where a sleeve lies half inside another
+that line runs from end to end and has no shorter place to go.
+
+Garments get there in several ways. A jacket is laid round the body, not round the shirt that hangs on it, and so starts
+inside its sleeves. The body pushes the shirt out through the jacket. A shut seam of the shirt was drawn in anew while the
+jacket was sewn, and let its cloth through.
+
+## Decision
+
+When cloth begins to be sewn, the solver works out for each two garments which is worn over the other. A garment is the
+panels sewn together. The one laid outside where the two lie over each other is over the other; laid partly through each
+other, the one put on later is. From then on:
+
+- **Which side a particle is on is known, not remembered.** Once a step each particle near another garment is looked at. Whether
+  one of an outer garment is inside the inner one is told by the winding number: how much of all round it the inner
+  garment's cloth covers. It has an answer in a sleeve half pulled through, where the nearest triangle's side has none.
+- **What is on the wrong side goes back through**, and what it crosses does not hold it. The outer garment is moved. It gets
+  no speed from it.
+- **At a crossing of two garments the way out is the outer cloth's own way out**, and is taken six times as fast as where it is
+  guessed.
+- **A garment whose seams have met stays one piece** while another is sewn.
+
+A hand that takes hold of cloth ends the order until cloth is sewn again: it may lead cloth out from under other cloth.
+
+## What follows
+
+Places where cloth is through cloth, with 2 and 1 cm between particles:
+
+| | before | now |
+| --- | ---: | ---: |
+| The set-ups of cloth sewn over cloth in the physics rating, all together | 952 | 33 |
+| Garment through garment in the School uniform, mean of 8 particle distances: all sewn at once | 336 | 35 |
+| The same, the jacket sewn over the draped shirt and skirt | 299 | 18 |
+
+A shirt much wider than the jacket's sleeve over it is gathered inside. It crumples there, and can go through itself.
+
+A step takes longer where garments are worn over each other: over the first 3 s of the School uniform 84 ms for 65 on four
+cores in the cloud, most of it the search for what is on the wrong side. On the owner's computer it is not measured yet.
+
+A garment sewn over none, and cloth that is one garment, moves as before, but for its seams: they stay joined while another
+is sewn.
+
+## Tried and left
+
+- The nearest triangle's side, or the nearest corner's or edge's, instead of the winding number: wrong at the armpit, where a sleeve
+  is nearer to the shirt's body than to its sleeve.
+- The inner garment ten times as heavy against the outer: as few crossings, but then a tight band would not draw in a
+  loose shirt.
+- The inner garment sewn first, the outer one waiting: no better on the School uniform and worse on the small set-ups.
+- The inner cloth brought in little by little, held apart from itself: it did not crumple through itself, and did not go in.
+- The order asked of the user (Worn > Order): it says the same as where the garment was laid.
