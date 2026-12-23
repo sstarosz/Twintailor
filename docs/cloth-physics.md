@@ -8,6 +8,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | --- | --- |
 | Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
+| Cloth turned over onto itself, as a collar or a rolled up sleeve, but straight: a flap turned down by a crease, by its seam, and by its seam while a sheet is sewn on below; a flap sewn on from behind; an edge rolled up twice; a flap that a hand turns over to the other side | all of it ends on one side and lies flat on the part below, one thickness off it; by a hand it hangs as cloth of its stiffness does. Today the roll jams half open, a flap from behind can go through the piece it is sewn to, and a stiff flap stands off, more so with finer particles |
 | Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve that fits closely drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
 | Cloth sewn over other cloth: a sheet drawn by its seams onto one in its way, so that they meet at 1, 2 and 3 m/s; a jacket's sleeve drawn shut over a shirt's that has 1 mm or 1 cm to spare, both at once; a sleeve sewn to an armhole and shut, on a bare arm and over a sleeve; a jacket's front and back sewn at the sides and the shoulders over a shirt's, all at once, on a post | the seams shut in time, and no cloth is through other cloth afterwards. Today a loose sleeve is caught in the seam over it at 2 cm particles, and a loose shirt's body stays through the jacket's at the corners where side and shoulder seams meet: the straight way between a seam's two edges runs through what is worn under it |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
@@ -43,7 +44,7 @@ Each runs with 2 cm and 1 cm between particles, as the answer must not change wi
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast` or `rest` runs one test):
+After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast` or `rest` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 

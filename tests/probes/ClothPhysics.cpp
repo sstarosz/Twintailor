@@ -1836,6 +1836,213 @@ Case onARod(double radius, double particles) {
     return made;
 }
 
+// A piece turned over onto the piece it goes on from, as a collar is over its stand or an edge that is rolled up. The
+// piece below is upright and held still, its upper edge at `foldAt`; its front looks along z.
+constexpr double foldAt = 108.0;
+
+PanelId upright(Setup& setup, double width, double bottom, double top, FabricId fabric, double particles, OpRef<Rect>* rect = nullptr, double front = 0.0) {
+    return setup.sheet(width, top - bottom, fabric, particles, {{0, (bottom + top) / 2.0, front}, {1, 0, 0}, {0, 1, 0}}, rect);
+}
+
+void askTurned(Case& made, const Bench& bench, uint32_t panel, const std::vector<char>& turned, double tall) {
+    double most = 0.0, highest = -1e9;
+    std::size_t behind = 0, all = 0;
+    for (uint32_t i = 0; i < turned.size(); ++i) {
+        const Vec3 at = bench.at(panel)[i];
+        if (!turned[i]) continue;
+        if (++all, at.z < 0.0) ++behind;
+        most = std::max(most, std::abs(at.z));
+        // Its free edge.
+        if (std::abs(bench.flat[panel][i].y - std::ranges::max(bench.flat[panel], {}, &Vec2::y).y) < 0.01) highest = std::max(highest, at.y);
+    }
+    const double apart = sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness);
+    made.asked.push_back({"of it that is not on the front", 0, 100.0 * static_cast<double>(behind) / static_cast<double>(all), 5, "%"});
+    made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", apart * 10.0, most * 10.0, 3, "mm"});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
+}
+
+enum class TurnedBy { Crease, Seam, SeamWhileSewn };
+
+Case turnedDown(TurnedBy by, double stiffness, double particles) {
+    const bool crease = by == TurnedBy::Crease, sewn = by == TurnedBy::SeamWhileSewn;
+    Case made{.test = "turned", .name = std::string(crease ? "a flap turned down by a crease" : sewn ? "a flap turned down by its seam, a sheet sewn on below" : "a flap turned down by its seam") + words(", stiffness %.0f", stiffness),
+              .particles = particles, .added = "2026-12-23 02:00",
+              .says = sewn ? "The flap stands on a piece that is held still, and the fold at its seam is 180 degrees. In the same moment a sheet that starts 15 cm behind is sewn to the lower edge of that piece. The flap should turn over the front all the same and lie flat on it, corners and all."
+                           : "The flap stands on a piece that is held still, and its fold is 180 degrees. It should turn over the front and lie flat on that piece, one thickness off it from the fold to its free edge."};
+    constexpr double wide = 24.0, held = 8.0, tall = 7.0;
+    Setup setup;
+    const FabricId fabric = setup.document.add(asStiffAs(stiffness));
+    OpRef<Rect> stand, flap, below;
+    const PanelId lower = upright(setup, wide, foldAt - held, crease ? foldAt + tall : foldAt, fabric, particles, &stand);
+    if (crease) {
+        constexpr double part = held / (held + tall);
+        setup.document.add(lower, Crease{.line = lineOnEdges(setup.document, lower, {stand.left(), 1.0 - part}, {stand.right(), part}).line.line(), .angle = 180.0});
+    } else {
+        const PanelId upper = upright(setup, wide, foldAt + 0.1, foldAt + 0.1 + tall, fabric, particles, &flap);
+        Seam seam = Seam::between({lower, stand.top()}, {upper, flap.bottom()});
+        seam.fold = 180.0;
+        setup.document.add(seam);
+    }
+    if (sewn) {
+        const PanelId sheet = upright(setup, wide, foldAt - held - 20.0, foldAt - held - 1.0, fabric, particles, &below, -15.0);
+        setup.document.add(Seam::between({sheet, below.top()}, {lower, stand.bottom()}));
+    }
+    Bench bench(setup, made, 240);
+    const uint32_t turning = crease ? 0 : 1;
+    std::vector<char> turned;
+    for (const Vec3& at : bench.at(turning)) turned.push_back(at.y > foldAt + 0.11);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.at(0)[i].y < foldAt + 0.01) bench.cloth->pin(0, i);
+    bench.step(240);
+    askTurned(made, bench, turning, turned, tall);
+    if (!crease) made.asked.push_back({"widest gap at its seams", 0, bench.widestStitch() * 10.0, 2, "mm"});
+    return made;
+}
+
+// The flap starts beside the piece it is sewn to, so it has to go over the edge. On which side it ends is as good
+// either way, a fold of 180 degrees and one of -180 are the same, but it has to be one side.
+Case sewnOnFromBehind(double particles) {
+    Case made{.test = "turned", .name = "a flap sewn on from behind", .particles = particles, .added = "2026-12-23 02:00",
+              .says = "The flap starts 5 cm behind a piece that is held still and is sewn to its upper edge, with a fold of 180 degrees. It should lie flat on the front or on the back of that piece, all of it on one side, and never go through it."};
+    constexpr double wide = 24.0, held = 8.0, tall = 7.0;
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> stand, flap;
+    const PanelId lower = upright(setup, wide, foldAt - held, foldAt, fabric, particles, &stand);
+    const PanelId upper = upright(setup, wide, foldAt - tall, foldAt, fabric, particles, &flap, -5.0);
+    Seam seam = Seam::between({lower, stand.top()}, {upper, flap.bottom()});
+    seam.fold = 180.0;
+    setup.document.add(seam);
+    setup.pinned = {0};
+    Bench bench(setup, made, 240);
+    bench.step(240);
+    std::size_t front = 0, back = 0;
+    double most = 0.0;
+    for (const Vec3& at : bench.at(1)) {
+        most = std::max(most, std::abs(at.z));
+        if (at.y < foldAt - 0.5) ++(at.z > 0.0 ? front : back);
+    }
+    made.asked.push_back({"of it on the other side than the rest", 0, 100.0 * static_cast<double>(std::min(front, back)) / static_cast<double>(bench.at(1).size()), 5, "%"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) * 10.0, most * 10.0, 3, "mm"});
+    askCrossings(made, bench);
+    made.asked.push_back({"widest gap at the seam", 0, bench.widestStitch() * 10.0, 2, "mm"});
+    askAtRest(made, bench);
+    return made;
+}
+
+// As a sleeve is rolled up, but straight. The end piece starts folded over the one below it already, so that only the
+// two together have to turn.
+Case rolledUp(double particles) {
+    Case made{.test = "turned", .name = "an edge rolled up twice", .particles = particles, .added = "2026-12-23 02:00",
+              .says = "Three pieces are sewn in a row, with folds of 180 degrees the same way. The lowest is held still, and the end piece starts folded over the middle one. The two should turn over the front as one and lie flat on it, the end piece between the others."};
+    constexpr double wide = 18.0, held = 8.0, tall = 6.0, end = 5.5;
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> first, second, third;
+    const PanelId lowest = upright(setup, wide, foldAt - held, foldAt, fabric, particles, &first);
+    const PanelId middle = upright(setup, wide, foldAt + 0.1, foldAt + 0.1 + tall, fabric, particles, &second);
+    const PanelId last = setup.sheet(wide, end, fabric, particles, {{0, foldAt + 0.1 + tall - end / 2.0, 0.4}, {1, 0, 0}, {0, -1, 0}}, &third);
+    for (Seam seam : {Seam::between({lowest, first.top()}, {middle, second.bottom()}), Seam::between({middle, second.top()}, {last, third.bottom()})}) {
+        seam.fold = 180.0;
+        setup.document.add(seam);
+    }
+    setup.pinned = {0};
+    Bench bench(setup, made, 240);
+    bench.step(240);
+    const double apart = sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness);
+    double most = 0.0, lowestOf = 1e9, freeEdge = 1e9;
+    for (const Vec3& at : bench.at(1)) most = std::max(most, std::abs(at.z)), lowestOf = std::min(lowestOf, at.y);
+    for (uint32_t i = 0; i < bench.at(2).size(); ++i)
+        if (bench.flat[2][i].y > end / 2.0 - 0.01) freeEdge = std::min(freeEdge, bench.at(2)[i].y);
+    made.asked.push_back({"the roll reaches below its fold", tall, foldAt - lowestOf, 1, "cm"});
+    made.asked.push_back({"free edge of the end piece above the lower end of the roll", end, freeEdge - lowestOf, 1, "cm"});
+    made.asked.push_back({"furthest the roll stands off the cloth it lies on", 2.0 * apart * 10.0, most * 10.0, 3, "mm"});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
+    return made;
+}
+
+// The line of cloth held upright whose free part, much longer than it bends round in, hangs over. Drawn from its free
+// end, which hangs almost straight down: how little it is off that is tried out until its foot is upright.
+std::vector<Vec3> hungOver(double bend, double length) {
+    constexpr int parts = 2000;
+    const double step = length / parts;
+    std::vector<Vec3> line;
+    const auto draw = [&](double off) {
+        line.assign(1, {});
+        double angle = pi / 2.0 - off, bent = 0.0;  // downwards from level
+        for (int i = 0; i < parts; ++i) {
+            const double middle = angle - bent * step / 2.0, pull = (i + 0.5) * step * std::cos(middle) / bend * step;
+            line.push_back(line.back() - Vec3{std::cos(middle), -std::sin(middle), 0} * step);
+            angle -= (bent + pull / 2.0) * step, bent += pull;
+        }
+        return angle;
+    };
+    double least = std::log(1e-30), most = std::log(pi - 1e-9);
+    for (int i = 0; i < 100; ++i) {
+        const double middle = (least + most) / 2.0;
+        (draw(std::exp(middle)) > -pi / 2.0 ? least : most) = middle;
+    }
+    draw(std::exp(most));
+    std::ranges::reverse(line);
+    const Vec3 foot = line.front();
+    for (Vec3& at : line) at = at - foot;
+    return line;
+}
+
+// No fold is asked for: cloth held upright bends over by its own weight, and the hand only says to which side.
+Case turnedByHand(double particles) {
+    Case made{.test = "turned", .name = "a flap a hand turns over to the other side", .particles = particles, .added = "2026-12-23 02:00",
+              .says = "The lower part of a sheet is held upright. A hand lays the upper part over the front, lets go, takes its edge again, leads it over to the back at 30 cm/s and lets go. All of it should hang there, bent as the dashed line, which is how cloth of this stiffness and weight hangs."};
+    constexpr double wide = 20.0, held = 6.0, tall = 14.0, speed = 30.0, over = 160.0 * pi / 180.0;
+    Setup setup;
+    const Fabric cloth = asStiffAs(40.0);
+    upright(setup, wide, foldAt - held, foldAt + tall, setup.document.add(cloth), particles);
+    const auto stepsFor = [&](double turn) { return static_cast<int>(std::lround(turn * tall / speed * 60.0)); };
+    Bench bench(setup, made, stepsFor(over) + stepsFor(2.0 * over) + 240, 2 * framesShown);
+    std::vector<char> turned;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        turned.push_back(bench.at(0)[i].y > foldAt + 0.01);
+        if (!turned.back()) bench.cloth->pin(0, i);
+    }
+    const uint32_t point = bench.nearest(0, {0, foldAt + tall, 0});
+    std::size_t most = 0;
+    const auto turn = [&](double from, double to) {
+        const int steps = stepsFor(std::abs(to - from));
+        bench.held = static_cast<int>(made.panels[0] + point);
+        for (int i = 1; i <= steps; ++i) {
+            const double angle = from + (to - from) * i / steps;
+            bench.cloth->hold(0, point, Vec3{0, foldAt, 0} + Vec3{0, std::cos(angle), std::sin(angle)} * (0.98 * tall));
+            bench.step();
+        }
+        most = std::max(most, bench.mostCrossings());
+        bench.cloth->letGo();
+        bench.held = -1;
+    };
+    turn(0.0, over);
+    bench.step(60);
+    turn(over, -over);
+    bench.step(180);
+    std::size_t front = 0, all = 0;
+    double highest = -1e9, lowest = 1e9;
+    for (uint32_t i = 0; i < turned.size(); ++i) {
+        const Vec3 at = bench.at(0)[i];
+        if (!turned[i]) continue;
+        if (++all, at.z > 0.0) ++front;
+        if (bench.flat[0][i].y > (held + tall) / 2.0 - 0.01) highest = std::max(highest, at.y), lowest = std::min(lowest, at.y);
+    }
+    const std::vector<Vec3> line = hungOver(bendOf(cloth.stiffnessWarp, cloth.weight), tall);
+    made.asked.push_back({"of it left on the front", 0, 100.0 * static_cast<double>(front) / static_cast<double>(all), 5, "%"});
+    made.asked.push_back({"its edge below the fold", -line.back().y, foldAt - (highest + lowest) / 2.0, 1, "cm"});
+    made.asked.push_back({"its edge out of level", 0, highest - lowest, 1, "cm"});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
+    for (const double side : {-1.0, 1.0}) showLine(made, line, [&](Vec3 at) { return Vec3{side * wide / 2.0, foldAt + at.y, -std::abs(at.x)}; });
+    return made;
+}
+
 // The same sheet is draped twice, alone and with a patch of finer cloth in the scene that never touches it.
 Case besideFiner(double particles) {
     Case made{.test = "rest", .name = "a sheet hung by two corners, finer cloth a metre away", .particles = particles, .added = "2026-12-23 02:00",
@@ -1983,6 +2190,14 @@ int main(int argc, char** argv) {
                     for (const double angle : {90.0, 170.0}) ask([=] { return fold(angle, false, crease, particles); });
                 }
                 for (const double angle : {140.0, 180.0}) ask([=] { return pleated(angle, particles); });
+            }
+            if (wanted("turned")) {
+                for (const double stiffness : {5.0, 100.0}) ask([=] { return turnedDown(TurnedBy::Crease, stiffness, particles); });
+                ask([=] { return turnedDown(TurnedBy::Seam, 100.0, particles); });
+                ask([=] { return turnedDown(TurnedBy::SeamWhileSewn, 5.0, particles); });
+                ask([=] { return sewnOnFromBehind(particles); });
+                ask([=] { return rolledUp(particles); });
+                ask([=] { return turnedByHand(particles); });
             }
             if (wanted("layers")) {
                 for (const double thickness : {0.1, 0.3}) ask([=] { return lying(thickness, particles); });
