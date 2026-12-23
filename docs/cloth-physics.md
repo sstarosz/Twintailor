@@ -24,7 +24,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A sheet over a tip of 1, 1.5 and 3 cm, as a shoulder or a breast has | no triangle of the cloth has skin showing through |
 | A sheet that falls on a rod of 1 and 3 cm, thinner than its particles are apart or not much thicker | it hangs over the rod, which does not show through. Today it does with 2 cm particles |
 | A sheet hung between two arms 8 mm apart | it is 1 mm thick and cloth keeps 3 mm off each arm, so it hangs still and straight. Today one arm pushes it all the way to the other, and its lower edge swings out by some cm |
-| A cloth on another that a hand pulls over the floor, gently to 50 cm/s and hard to 100 cm/s | pulled gently the two go as one; pulled hard the upper slips back 11 cm, as friction passes on no more, and then goes along as fast as the lower. Today it slips back further, more so with 1 cm particles |
+| A cloth on another that a hand pulls over the floor, gently to 50 cm/s and hard to 100 cm/s | pulled gently the two go as one; pulled hard the upper slips back 12 cm, as friction passes on no more, and then goes along as fast as the lower. Today it slips back further, more so with 1 cm particles |
 | Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
 | Four pieces apart on the floor, all drawn to one middle at once | no hole, and the whole neither moves away nor turns |
 | Four pieces with one middle, and a band across a seam that may fold, with particles and fabrics of one kind or two | no hole and no crossing where the corners meet |
