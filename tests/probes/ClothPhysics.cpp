@@ -1643,10 +1643,10 @@ Case letGo(bool onFloor, double speed, double particles) {
     bench.step(free);
     const Vec3 now = bench.middleOf(0);
     const double on = place.x - thrown.x, fallen = thrown.y - place.y;
-    // The sheet sways as it is led, and the speed of its middle with it.
-    made.asked.push_back({.what = "speed of its middle when the hand lets go", .right = speed, .got = (start.x - before.x) * 60.0 / measured, .halfAt = 0.15 * speed, .unit = "cm/s", .within = 0.15 * speed});
-    made.asked.push_back({"way it goes on after that", on, now.x - start.x, std::max(1.0, 0.15 * on), "cm"});
-    if (!onFloor) made.asked.push_back({"way it falls after that", fallen, start.y - now.y, 0.1 * fallen, "cm"});
+    // On the floor it comes along straight behind the hand. In the air it swings under it: its own speed then is not the hand's.
+    if (onFloor) made.asked.push_back({"speed of its middle when the hand lets go", speed, (start.x - before.x) * 60.0 / measured, 0.15 * speed, "cm/s"});
+    made.asked.push_back({"way it goes on when it is let go", on, now.x - start.x, std::max(1.0, 0.15 * on), "cm"});
+    if (!onFloor) made.asked.push_back({"way it falls when it is let go", fallen, start.y - now.y, 0.1 * fallen, "cm"});
     made.asked.push_back({"most a triangle's side was stretched on the way, at most", 10, stretched, 10, "%", true});
     askCrossings(made, bench);
     return made;
@@ -1706,6 +1706,85 @@ Case drawnFromUnder(double speed, double particles) {
     made.asked.push_back({"way the lower sheet came", led, bench.middleOf(0).x - under.x, 0.15 * led, "cm"});
     askCrossings(made, bench);
     made.right.push_back(outline({{starts + right, 0.7, 0}, {1, 0, 0}, {0, 0, -1}}, side, side));
+    return made;
+}
+
+// Light cloth held at its top carries heavy cloth sewn to its lower edge, as a lining carries a coat. It gets longer by
+// what its own fabric gives for that weight, however much heavier the other is.
+Case carrying(double heavy, double particles) {
+    constexpr double light = 60.0, wide = 10.0, tall = 20.0, below = 60.0;
+    Case made{.test = "stretch", .name = words("cloth of 60 g/m² carries 60 cm of %.0f g/m²", heavy), .particles = particles, .added = "2026-12-23 02:00",
+              .says = "Light cloth is held at its top and carries heavy cloth that is sewn to its lower edge. For that weight its fabric gives " + words("%.1f", heavy * 1e-4 * below * 0.01 * tall * 0.1) + " mm, so the seam should hang at the dashed line."};
+    Setup setup;
+    OpRef<Rect> upper, lower;
+    const PanelId a = setup.sheet(wide, tall, setup.document.add(Fabric{.name = "light", .weight = light}), particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}}, &upper);
+    const PanelId b = setup.sheet(wide, below, setup.document.add(Fabric{.name = "heavy", .weight = heavy}), particles, {{0, 100.0 - (tall + below) / 2.0 - 0.05, 0}, {1, 0, 0}, {0, 1, 0}}, &lower);
+    setup.document.add(Seam::between({a, upper.bottom()}, {b, lower.top()}));
+    Bench bench(setup, made, 300);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y > tall / 2.0 - 0.01) bench.cloth->pin(0, i);
+    bench.step(300);
+    const double load = (heavy * below + light * tall / 2.0) * 1e-4;  // gf for each cm of width, on average
+    const double right = tall * (1.0 + Fabric{}.stretchWarp / 100.0 * load / 100.0);  // stretchWarp is given for 100 gf
+    double seam = 0.0;
+    int on = 0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y < -tall / 2.0 + 0.01) seam += bench.at(0)[i].y, ++on;
+    const double top = 100.0 + tall / 2.0;
+    made.asked.push_back({"length of the light cloth", right, top - seam / on, 0.01 * tall, "cm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    askAtRest(made, bench);
+    made.right.push_back({{-wide / 2.0 - 1.0, top - right, 0}, {wide / 2.0 + 1.0, top - right, 0}});
+    return made;
+}
+
+// A strip of card hangs from its held end, is bent aside and let go. It swings as often as its stiffness, its weight and
+// gravity say, and the swing dies down by the air and by the damping of its fabric.
+Case swinging(double damping, double particles) {
+    constexpr double stiffness = 1000.0, held = 4.0, wide = 6.0, tall = 12.0, aside = 3.0;
+    Case made{.test = "stiffness", .name = words("a strip of card swings, damping %.0f %%", damping), .particles = particles, .added = "2026-12-23 02:00",
+              .says = std::string("A strip of card is held at its top, bent 3 cm aside and let go. It should swing 3.3 times a second ") + (damping > 0.0 ? "and hang still after 1 s, as the threads of its fabric rub on each other." : "for long, as only the air slows it.")};
+    Fabric card = asStiffAs(stiffness);
+    card.damping = damping;
+    Setup setup;
+    setup.sheet(wide, held + tall, setup.document.add(card), particles, {});
+    // Bent as a beam is by its own weight, which is near the shape it swings in.
+    setup.bent.back() = [=](Vec2 at) {
+        const double down = (tall - held) / 2.0 - at.y, part = std::max(0.0, down / tall);
+        return Vec3{aside * part * part * (6.0 - 4.0 * part + part * part) / 3.0, 100.0 - down, at.x};
+    };
+    constexpr int steps = 180, second = 60;
+    Bench bench(setup, made, steps, 3 * framesShown);
+    std::vector<uint32_t> end;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.flat[0][i].y > (tall - held) / 2.0 - 0.01) bench.cloth->pin(0, i);
+        if (bench.flat[0][i].y < -(held + tall) / 2.0 + 0.01) end.push_back(i);
+    }
+    const auto swung = [&] {
+        double sum = 0.0;
+        for (const uint32_t i : end) sum += bench.at(0)[i].x;
+        return sum / static_cast<double>(end.size());
+    };
+    std::vector<double> way{swung()}, through;  // where its end is at each step, and when it goes through the middle, in s
+    for (int i = 1; i <= steps; ++i) {
+        bench.step();
+        way.push_back(swung());
+        const double before = way[way.size() - 2], now = way.back();
+        if (before * now < 0.0) through.push_back((i - 1 + before / (before - now)) / 60.0);
+    }
+    // The first swing of a beam held at one end, stiffened by its own weight that hangs from it.
+    const double length = tall * 0.01, often = std::sqrt(12.36 * stiffness * 1e-6 / (Fabric{}.weight * 1e-3 * std::pow(length, 4)) + 1.571 * gravity * 0.01 / length) / (2.0 * pi);
+    // Through the middle twice for each swing: the first few, while there is a swing left.
+    const std::size_t taken = std::min<std::size_t>(through.size(), 5);
+    made.asked.push_back({"swings a second", often, taken > 1 ? static_cast<double>(taken - 1) / 2.0 / (through[taken - 1] - through[0]) : 0.0, 0.1 * often, "1/s"});
+    std::size_t widest = second;
+    for (std::size_t i = second; i < 2 * second; ++i)
+        if (std::abs(way[i]) > std::abs(way[widest])) widest = i;
+    const double left = std::abs(way[widest]);
+    // Damped by 30 %, less than a tenth is left, whether the loss grows with how fast it swings or not.
+    if (damping > 0.0) made.asked.push_back({"how far it still swings after 1 s, at most", 0.1 * aside, left, 0.1 * aside, "cm", true});
+    else made.asked.push_back({"how far it still swings after 1 s", aside * std::exp(-airDrag / 2.0 * static_cast<double>(widest) / 60.0), left, 0.2 * aside, "cm"});
+    made.right.push_back({{0, 100, wide / 2.0}, {0, 100.0 - tall, wide / 2.0}});
     return made;
 }
 
@@ -1936,6 +2015,7 @@ int main(int argc, char** argv) {
                 ask([=] { return bentFar(60, 2.5, false, particles); });
                 ask([=] { return bothWays(particles); });
                 for (const double times : {1.6, 2.3, 3.0}) ask([=] { return standing(times, particles); });
+                for (const double damping : {0.0, 30.0}) ask([=] { return swinging(damping, particles); });
             }
             if (wanted("meeting"))
                 for (const double gap : {1.5, 5.0})
@@ -1955,9 +2035,11 @@ int main(int argc, char** argv) {
                     for (const double weight : {200.0, 800.0}) ask([=] { return lifting(gap, weight, 0, particles); });
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
-            if (wanted("stretch"))
+            if (wanted("stretch")) {
                 for (const bool alongWarp : {true, false})
                     for (const double stretch : {25.0, 100.0}) ask([=] { return hanging(alongWarp, stretch, particles); });
+                for (const double heavy : {800.0, 2000.0}) ask([=] { return carrying(heavy, particles); });
+            }
             if (wanted("body")) {
                 ask([=] { return onBody(false, 0, particles); });
                 ask([=] { return onBody(true, 0, particles); });

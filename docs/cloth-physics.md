@@ -13,8 +13,10 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
+| Light cloth of 60 g/m² that carries 60 cm of cloth of 800 and 2000 g/m² | longer by what its own fabric gives for that weight, 0.1 to 0.2 mm on 20 cm. Today 5 and 12 mm, though cloth that carries its like is right |
 | A strip that sticks out over an edge | it droops as a beam of its stiffness does |
-| Cloth that bends far: a strip of stiffness 60 that hangs down steeply from an edge; two strips of one cloth, along its stiff warp and along its soft weft; a strip of card that stands on its held foot, 8.6, 12.3 and 16 cm high | the line of a thin strip bent by its own weight, worked out without a limit to how far it bends; the shortest strip of card stands, as any does up to 1.986 (stiffness / weight)^⅓ (Greenhill, 1881). Today the steep ones hang 7 to 26 degrees less than they should, more so with 2 cm particles |
+| Cloth that bends far: a strip of stiffness 60 that hangs down steeply from an edge; two strips of one cloth, along its stiff warp and along its soft weft; a strip of card that stands on its held foot, 8.6, 12.3 and 16 cm high | the line of a thin strip bent by its own weight, worked out without a limit to how far it bends; the shortest strip of card stands, as any does up to 1.986 (stiffness / weight)^⅓ (Greenhill, 1881). Today the steep ones hang 6 to 26 degrees less than they should, mostly more so with 2 cm particles. Tried with stiffness 300 over an edge, a strip 2 cm wide is right and one of 8 cm and more is not |
+| A strip of card that hangs, is bent aside and let go, of a fabric with no damping and with 30 % | it swings 3.3 times a second, as a beam held at one end does under its weight; the damped one swings less than a tenth as wide after 1 s. Today it does so with 2 cm particles, and with 1 cm it still swings a third as wide: its damping hardly works |
 | Sewn cloth bends as one: a strip over an edge with a seam half way; card sewn into a ring, in one strip and in two halves | the same line as a strip in one piece, and a round ring. Today a seam is a hinge: the sewn-on half hangs straight down from it, a ring has a corner at its seam, and one of two halves folds flat |
 | A sheet on a ball and on an arm | never under the skin, 3 mm off it, and it stays where it lay |
 | Next milestone: the arm then rises gently | the same, and the sheet rides along |
@@ -36,7 +38,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A sheet hung by two corners, with a patch of finer cloth a metre away | it hangs as it does alone. Today it lies up to 19 mm elsewhere |
 | A sheet at rest on a ball while, a metre away, a seam that cannot shut is given up, or a hand lets go of other cloth | it does not move. Today it jumps by 1.5 to 3 mm when the seam is given up |
 
-Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 8 minutes.
+Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 9 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
