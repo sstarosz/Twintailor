@@ -2376,8 +2376,8 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         if (size < 1e-12) return false;
         const Vec3 facing = front * (1.0 / size);
         // A triangle turned away from the cloth at the stitch is not the cloth the stitch holds the layer under.
-        const double facesAlike = std::min(1.0, (dot(facing, thread.front) - 0.7) / 0.1);
-        if (facesAlike <= 0.0) return false;
+        const double sameWay = std::min(1.0, (dot(facing, thread.front) - 0.7) / 0.1);
+        if (sameWay <= 0.0) return false;
         const Vec3 from = cloth_.at[one.particle] - p0;
         // Behind the cloth for a stitch that holds its particle under it, in front for one that holds it over.
         const double side = thread.under > 0.0 ? -1.0 : 1.0;
@@ -2392,7 +2392,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             if (short_ <= -(sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
         if (!moves || short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
-        const double push = partBack * short_ * within(std::min({b0, b1, b2})) * says_[one.thread] * facesAlike;
+        const double push = partBack * short_ * within(std::min({b0, b1, b2})) * says_[one.thread] * sameWay;
         const std::array<double, 3> share{b0, b1, b2};
         double all = cloth_.lightness[one.particle];
         for (std::size_t k = 0; k < 3; ++k) all += share[k] * share[k] * cloth_.lightness[one.face[k]];
