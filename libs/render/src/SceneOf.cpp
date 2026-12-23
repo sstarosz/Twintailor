@@ -53,9 +53,10 @@ constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
-constexpr Colour frozenColour{0.63F, 0.8F, 0.98F};  // a frozen panel, whatever its fabric, as on the table
-constexpr Colour selectedFrozenColour{0.94F, 0.89F, 0.7F};  // that with the selection's amber on it, and brighter
-constexpr float selection = 0.8F;  // how much of the selection's amber is over a panel's cloth
+// A panel that is frozen, selected or both, whatever its fabric: bright, as the light on the cloth darkens them.
+constexpr Colour frozenColour{0.72F, 0.89F, 1.0F};  // as on the table
+constexpr Colour selectedPanelColour{1.0F, 0.83F, 0.3F};
+constexpr Colour selectedFrozenColour{1.0F, 0.95F, 0.68F};
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -73,18 +74,6 @@ std::vector<Point> pointsOf(std::span<const Vec3> places) {
 
 constexpr Colour colourOf(FabricColour fabric) {
     return {static_cast<float>(fabric.red) / 255.0F, static_cast<float>(fabric.green) / 255.0F, static_cast<float>(fabric.blue) / 255.0F};
-}
-
-// A layer of a colour over the cloth, as much of it as `share`.
-constexpr Colour layered(Colour cloth, Colour over, float share) {
-    const auto mixed = [share](float own, float layer) { return own + (layer - own) * share; };
-    return {mixed(cloth.red, over.red), mixed(cloth.green, over.green), mixed(cloth.blue, over.blue), cloth.alpha};
-}
-
-// The cloth in grey, as light as it is. A layer over it keeps its own hue: amber over red would be orange.
-constexpr Colour greyOf(Colour cloth) {
-    const float light = cloth.red * 0.299F + cloth.green * 0.587F + cloth.blue * 0.114F;
-    return {light, light, light, cloth.alpha};
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
@@ -847,11 +836,14 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
             surface.nearestOnly = true;
         }
         const bool frozen = session.panelFrozen(panel.panel);
-        const auto lit = [selected](Colour cloth) { return selected ? layered(greyOf(cloth), selectedColour, selection) : cloth; };
-        surface.colour = frozen ? (selected ? selectedFrozenColour : frozenColour) : lit(surface.colour);
+        if (frozen || selected) {
+            const float alpha = surface.colour.alpha;
+            surface.colour = !selected ? frozenColour : frozen ? selectedFrozenColour : selectedPanelColour;
+            surface.colour.alpha = alpha;
+        }
         surface.back = behind(surface.colour);
-        if (fabric.back && !marked && !frozen) {
-            surface.back = lit(colourOf(*fabric.back));
+        if (fabric.back && !marked && !frozen && !selected) {
+            surface.back = colourOf(*fabric.back);
             surface.back->alpha = surface.colour.alpha;
         }
         surface.panel = panel.panel;
