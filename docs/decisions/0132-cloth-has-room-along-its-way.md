@@ -1,4 +1,4 @@
-# 0130. Cloth has its room along its way, and a touch changes both pieces
+# 0132. Cloth has its room along its way, and a touch changes both pieces
 
 **Date:** 22 December 2026, for the owner to accept
 **Issues/PRs:** #497
