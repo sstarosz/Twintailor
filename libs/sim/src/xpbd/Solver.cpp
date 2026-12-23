@@ -2412,7 +2412,6 @@ void Solver::joinSpeeds() { makeOne(joined_, joinedEnds_, cloth_.lightness, clot
 
 void Solver::takeSpeed(std::size_t piece, const Now& now) {
     const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * now.h);
-    const bool sewn = isSewn(piece);
     for (const uint32_t i : pieces_[piece].particles) {
         if (cloth_.lightness[i] == 0.0) {
             // The hand's speed is its own, and the cloth has it when it is let go.
