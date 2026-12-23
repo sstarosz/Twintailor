@@ -374,7 +374,19 @@ int main(int argc, char** argv) {
         };
         turn();  // Particles opened, the long list of seams closed
         shots.save("particle-distance-2-cm");
-        emit window.attributes()->particleDistanceTyped(*window.selected(), "1");
+        const std::vector<PanelId> chosen = window.selectedPanels();
+        const PanelId shown = *window.selected();
+        // One panel finer and one between, then all of them selected again: the field shows the range.
+        window.select(chosen.front());
+        emit window.attributes()->particleDistanceTyped(chosen.front(), "1");
+        window.select(chosen[1]);
+        emit window.attributes()->particleDistanceTyped(chosen[1], "1.5");
+        window.select(std::nullopt);
+        send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+        shots.save("particle-distance-differs");
+        emit window.attributes()->particleDistanceTyped(shown, "1");
         shots.save("particle-distance-1-cm");
         turn();
         window.shelf()->mesh()->setChecked(false);

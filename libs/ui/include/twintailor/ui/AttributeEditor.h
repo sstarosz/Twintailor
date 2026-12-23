@@ -55,6 +55,7 @@ namespace twintailor::ui {
 
 class Section;
 class ValueField;
+class ValueLine;
 
 class AttributeEditor : public QScrollArea {
     Q_OBJECT
@@ -69,20 +70,21 @@ public:
     // The settings shown when no panel or seam is: the simulation's, or a fabric's.
     using Settings = std::variant<SimulationNow, Fabric>;
     // `viewed`: the step the panel is shown as of, if not the last. `seams`: the
-    // selected ones, shown when there is no panel. `settings`: shown when there is neither.
+    // selected ones, shown when there is no panel. `settings`: shown when there is neither. `others`: the panels
+    // selected with this one, which take its grain, wear order and particle distance with it.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
-              const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
+              const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt,
+              const std::vector<PanelId>& others = {});
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
     QPushButton* frontColour() const { return front_; }  // hidden as a fabric's numbers are
     QPushButton* backColour() const { return back_; }
     QComboBox* panelFabric() const { return panelFabric_; }  // first "none chosen", then the document's fabrics
     // How many particles, triangles and stitches the cloth of the selected panels
-    // has now, and their particle distances; none while they have no mesh. The mesh follows the shape a few
+    // has now; none while they have no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
     struct MeshCounts {
         std::size_t particles = 0, triangles = 0, stitches = 0, panels = 0;
-        double finest = 0.0, coarsest = 0.0;
         friend bool operator==(const MeshCounts&, const MeshCounts&) = default;
     };
     void showMesh(std::optional<MeshCounts> counts);
@@ -231,6 +233,7 @@ private:
     Section* panelFabricSection_;
     QComboBox* panelFabric_;
     ValueField* grain_;
+    ValueLine* grainLine_;
     std::vector<FabricId> fabrics_;  // the list's entries after the first
     std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
     Section* lookSection_;
@@ -242,9 +245,10 @@ private:
     QCheckBox* ground_;
     std::array<ValueField*, fabricNumbers.size()> fabricFields_{};  // in the order of fabricNumbers
     ValueField* wearOrder_;
+    ValueLine* wearOrderLine_;
     ValueField* distance_;
+    ValueLine* distanceLine_;
     QLabel* meshCounts_;
-    bool distancesDiffer_ = false;  // among the selected panels, as last counted
     Section* seamsSection_;
     QVBoxLayout* seamRows_;
     std::vector<SeamId> seams_;

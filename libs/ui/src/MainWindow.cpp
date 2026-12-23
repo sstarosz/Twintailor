@@ -498,8 +498,6 @@ void MainWindow::showMeshCounts() {
         if (!chosen.has(panel.panel)) continue;
         counts.particles += panel.points.size();
         counts.triangles += panel.triangles.size();
-        counts.finest = counts.panels == 0 ? panel.particleDistance : std::min(counts.finest, panel.particleDistance);
-        counts.coarsest = std::max(counts.coarsest, panel.particleDistance);
         ++counts.panels;
     }
     for (const sim::Stitch& stitch : mesh.stitches) counts.stitches += chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel);
@@ -568,7 +566,7 @@ void MainWindow::refresh() {
     std::optional<AttributeEditor::Settings> settings;
     if (settingChosen_ && std::holds_alternative<Outliner::Simulation>(*settingChosen_)) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent()};
     if (const std::optional<FabricId> fabric = chosenFabric()) settings = doc.get(*fabric);
-    attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
+    attributes_->show(doc, shapes, selected, viewUntil_, seams, settings, drafting_.selection.others);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
     lightPointedLayer();

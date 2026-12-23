@@ -55,17 +55,20 @@ public:
     // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. Whoever
     // reads what is typed into a field shown so refuses a formula (numberOnly).
     void show(double value);
+    // Shows that the things it is for have different numbers: "1 to 2 cm". A number typed is for them all.
+    void showRange(double low, double high);
     bool numberOnly() const { return numberOnly_; }
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since
-    bool asShown() const { return text() == shown_; }  // nothing else has been typed
+    void putBack();  // drops what is being typed, as Escape does
     Unit unit() const { return unit_; }
     // How much a drag changes the number per pixel; by default it follows the number's size.
     void setDragStep(double perPixel) { dragStep_ = perPixel; }
     // The values the number takes (Fields.h): a drag stops at them. Every number, until it is set.
     void setLimits(const Limits& limits) { limits_ = limits; }
+    const Limits& limits() const { return limits_; }
     // A field that is open for typing from the start (a card's) is dragged as well: a press and a pull
     // sideways changes the number in it, with no text cursor, taking the number that is typed in it now,
     // if it is a plain number in the field's unit. A click without a pull is for typing: from another

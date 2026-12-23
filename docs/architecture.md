@@ -284,6 +284,9 @@ there is now is `xpbd::Solver`.
   filled with `show`, not `setText`, or it cannot be pulled. A new
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
+- **A number that several selected things take together has a `ValueLine`**
+  under its field, filled with `showValues`, which fills the field as well
+  ([decision 0130](decisions/0130-one-field-for-several-values.md)).
 - **A dart's seams go and come with it.** Removing a dart takes the seam of
   its legs away; switching it off keeps that seam in the document, where it
   sews nothing and its card stays in the Seams list, grey, so that no row

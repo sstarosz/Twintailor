@@ -113,6 +113,8 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     if (!number) tip = text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString());
     if (alone) tip += "\nA number typed here changes " + parameter_ + ".";
     showText(text, number, worked, tip);
+    mark(*this, "formula", !number.has_value());
+    mark(*this, "mixed", false);
 }
 
 void ValueField::show(double value) {
@@ -121,6 +123,18 @@ void ValueField::show(double value) {
     parameters_.clear();
     parameter_.clear();
     showText(fieldText(value, unit_), value, std::nullopt, QString());
+    mark(*this, "formula", false);
+    mark(*this, "mixed", false);
+}
+
+void ValueField::showRange(double low, double high) {
+    if (hasFocus() && isModified()) return;  // the user is typing
+    numberOnly_ = true;
+    parameters_.clear();
+    parameter_.clear();
+    showText(fieldText(low, unit_) + " to " + fieldText(high, unit_), std::nullopt, std::nullopt, QString());
+    mark(*this, "formula", false);
+    mark(*this, "mixed", true);
 }
 
 void ValueField::showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip) {
@@ -132,7 +146,6 @@ void ValueField::showText(const QString& text, std::optional<double> number, std
     if (this->text() != shown_) setText(shown_);
     setModified(false);
     keepRoomForUnit();  // what a formula comes to may be wider than the unit
-    mark(*this, "formula", !number.has_value());
     mark(*this, "refused", false);
     showCursor();
 }
@@ -376,10 +389,7 @@ void ValueField::keyPressEvent(QKeyEvent* event) {
             event->accept();
             return;
         case Qt::Key_Escape:
-            setText(shown_);
-            setModified(false);
-            mark(*this, "refused", false);
-            clearFocus();
+            putBack();
             event->accept();
             return;
         default: break;
@@ -437,6 +447,13 @@ void ValueField::focusInEvent(QFocusEvent* event) {
 void ValueField::focusOutEvent(QFocusEvent* event) {
     QLineEdit::focusOutEvent(event);
     showCursor();
+}
+
+void ValueField::putBack() {
+    setText(shown_);
+    setModified(false);
+    mark(*this, "refused", false);
+    clearFocus();
 }
 
 bool ValueField::refused() const { return property("refused").toBool(); }
