@@ -28,6 +28,9 @@ struct Touch {
     friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
 };
 
+// For how many pairs of each particle there is room from the start: cloth folded up has some eight. The list grows with more.
+constexpr std::size_t pairsOfEach = 16;
+
 // Where the two of a Touch are nearest: the sum of each particle's place times its share is the step from
 // the second's nearest point to the first's, and `apart` is how long that step is. The first's shares add
 // up to one, the second's to minus one.

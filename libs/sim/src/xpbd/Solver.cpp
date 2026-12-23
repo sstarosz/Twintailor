@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -1069,11 +1070,14 @@ void inStretches(std::size_t count, const Work& work) {
 }
 // As many lists as inStretches() has stretches for so many things.
 std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * threadsToUse(), count / 2048 + 1); }
-// The lists emptied, with their memory kept, and enough of them for so many things.
+// The lists emptied, with their memory kept, and enough of them for so many things. Each has room for all of its stretch, so
+// that none grows while cloth folds up or is pulled over cloth; twice as much each time there are more things than ever before.
 template <class T>
 void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
+    lists.resize(2 * threadsToUse());
     for (std::vector<T>& list : lists) list.clear();
-    if (lists.size() < stretchesOf(count)) lists.resize(stretchesOf(count));
+    const std::size_t stretches = stretchesOf(count), room = std::max<std::size_t>(2048, std::bit_ceil(count / stretches + 1));
+    for (std::size_t stretch = 0; stretch < stretches; ++stretch) lists[stretch].reserve(room);
 }
 
 // All that the lists hold, one after another. insert() makes an emptied list just as long as it must be, and so asks for
@@ -1117,6 +1121,11 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     flatAt_.reserve(cloth.flat.size());
     for (const Vec2& spot : cloth.flat) flatAt_.push_back({spot.x, spot.y, 0.0});
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
+    // Room for cloth as it is once folded up, asked for now and not while it moves.
+    const std::size_t count = cloth.flat.size();
+    apartAt_.reserve(pairsOfEach * count), touching_.reserve(count), walls_.reserve(4 * count), wallsOf_.reserve(16 * count);
+    through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
+    facing_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size());
 }
 
 void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy) {
