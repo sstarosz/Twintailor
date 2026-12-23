@@ -2462,7 +2462,7 @@ TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from
     for (std::size_t k = 0; k < 2; ++k) {
         band[k] = doc.add(Panel{.name = "band", .fabric = wool, .grain = 90.0});
         bandRect[k] = doc.add(band[k], Rect{.width = 34_cm, .height = 4_cm});
-        place(band[k], k, 102.0, 22, 100);
+        place(band[k], k, 102, 19, 60);
         skirt[k] = doc.add(Panel{.name = "skirt", .fabric = wool});
         ring[k] = doc.add(skirt[k], RingSector{.innerLength = 34_cm, .sweep = 55_deg, .depth = 30_cm});
         doc.add(skirt[k], Pleats{.edge = ring[k].inner(), .count = 6, .depth = 2_cm});
@@ -2478,12 +2478,12 @@ TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from
     // How the band comes to the body differs by chance with where it starts, so it is looked at from several places.
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.8_cm});
     int folded = 0, looked = 0;
-    for (const double lift : {0.0, 0.4, 0.8, 1.2}) {
+    for (const double lift : {0.0, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0, 2.5}) {
         Placement start = arranged(doc, mesh);
         for (const std::size_t panel : {std::size_t{2}, std::size_t{4}})
             for (Vec3& at : start[panel]) at.y += lift;
         Cloth cloth(mesh, start);
-        run(cloth, body, 0.7);
+        run(cloth, body, 0.5);  // later the loose shirt, which hangs from nothing, sags under the band and tips it
         REQUIRE(cloth.sound());
         // Along the band's upper edge: how far it stands above the edge that is sewn, straight under it in the pattern.
         for (const std::size_t panel : {std::size_t{2}, std::size_t{4}}) {

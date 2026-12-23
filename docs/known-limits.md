@@ -636,6 +636,8 @@ label on GitHub.
 - Pieces that are sewn to each other are held up and flat where they are arranged until their threads are drawn in, up
   to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
+  A waistband can still fold over while it is sewn, more so over a loose shirt, and in a garment with a folded seam its
+  pieces are not held flat at all.
 - Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
   fall slower still.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
