@@ -33,6 +33,8 @@
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
   while others are still being sewn. It hung in the air until the last seam was shut.
+- **Each garment is sewn by itself**: one whose seams are shut, or cloth without a seam, no longer moves when a seam of
+  another garment is given up.
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
 - **A garment wraps the body at once**: all its seams, those of the collar and the bands too, are pulled shut together
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.

@@ -1598,6 +1598,44 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
     EXPECT(cloth.openSeams().empty(), "the seam of a panel left out holds nothing, and is not open");
 }
 
+TEST_CASE("cloth at rest does not move when a seam elsewhere is given up") {
+    // A sheet lies on a ball. A metre away two pinned pieces are 6 cm apart, and the seam between them cannot close.
+    // Beside it a pair with a seam of its own, which closes at once, hangs from its two outer corners.
+    Document doc;
+    const auto piece = [&](double width, double height, Vec3 at, double tilt) {
+        const PanelId panel = doc.add(Panel{});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = height});
+        doc.arrange(panel, Arrangement{.placed = true, .at = at, .tilt = tilt});
+        return std::pair{panel, rect};
+    };
+    piece(26, 26, {0.3, 108.6, 0.2}, -90);
+    const auto [a, left] = piece(6, 10, {94, 100, 0}, 0);
+    const auto [b, right] = piece(6, 10, {106, 100, 0}, 0);
+    const auto [c, one] = piece(10, 20, {-100, 100, 0}, 0);
+    const auto [d, other] = piece(10, 20, {-89, 100, 0}, 0);
+    doc.add(Seam::between({a, left.right()}, {b, right.left()}));
+    doc.add(Seam::between({c, one.right()}, {d, other.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t panel : {1u, 2u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    for (const uint32_t panel : {3u, 4u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point)
+            if (cloth.positions()[panel][point].y > 109.9 && std::abs(cloth.positions()[panel][point].x + 94.5) > 10.0) cloth.pin(panel, point);
+    const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 48));
+
+    run(cloth, ball, 1.0);
+    EXPECT((cloth.sewing() && cloth.draped() == std::vector<std::uint32_t>{0, 3, 4}), "the two pieces whose seam cannot close are still being sewn, and only they");
+    while (cloth.sewing()) cloth.step(ball);
+    const Placement lay = cloth.positions();
+    run(cloth, ball, 1.0);
+    REQUIRE(cloth.sound());
+    double moved = 0.0;
+    for (std::size_t i = 0; i < lay[0].size(); ++i) moved = std::max(moved, length(cloth.positions()[0][i] - lay[0][i]));
+    CAPTURE(moved);
+    EXPECT(moved < 0.01, "the sheet on the ball stays where it lies");
+}
+
 TEST_CASE("a stitch left a little open when sewing ended is not drawn in again after a change: the garment is not sewn again")
 {
     // Two panels side by side, every particle pinned, their sewn edges 3 mm apart: sewing ends with the seam that

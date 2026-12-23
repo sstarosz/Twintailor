@@ -34,6 +34,7 @@
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -68,6 +69,8 @@ struct Particles {
     std::vector<double> friction;    // its fabric's
     std::vector<double> thickness;   // its fabric's
     std::vector<uint32_t> panelOf;   // its panel
+    std::vector<uint8_t> beingSewn;  // of each panel: one while the seams of its garment are drawn shut
+    bool isSewn(std::size_t particle) const { return beingSewn[panelOf[particle]] != 0; }
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
@@ -86,9 +89,9 @@ struct Particles {
 // and pushes off each other what touches.
 //
 //   const double moved = contact.search(cloth, touching, reach);   // every few sub-steps
-//   contact.findCrossings(cloth, sewing);
-//   contact.moveOut(cloth, sewing);
-//   contact.measureRoom(cloth, touching, moved, sewing);
+//   contact.findCrossings(cloth);
+//   contact.moveOut(cloth);
+//   contact.measureRoom(cloth, touching);
 //   contact.keepInRoom(cloth);                                     // in every one
 //   contact.pushApart(cloth);
 class SelfContact {
@@ -102,9 +105,9 @@ public:
     void enclose(const Particles& cloth);
     void find(const Particles& cloth, double reach);
     void list(const Particles& cloth, double reach);
-    void findCrossings(const Particles& cloth, bool sewing);  // where cloth that moved goes through cloth,
-    void moveOut(Particles& cloth, bool sewing);              // and that moved back out of it
-    void measureRoom(const Particles& cloth, double touching, bool sewing);  // how far each particle may go for now, and what could touch
+    void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
+    void moveOut(Particles& cloth);              // and that moved back out of it
+    void measureRoom(const Particles& cloth, double touching);  // how far each particle may go for now, and what could touch
     void keepInRoom(Particles& cloth);
     void pushApart(Particles& cloth) const;
 
@@ -196,7 +199,9 @@ public:
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
     double fastest() const { return fastest_; }
-    bool sewing() const { return !seamsClosed_; }
+    bool sewing() const {
+        return std::ranges::any_of(cloth_.beingSewn, [](uint8_t one) { return one != 0; });
+    }
     std::vector<uint32_t> draped() const;
     const std::vector<OpenSeam>& openSeams() const { return open_; }
     bool sound() const;
@@ -326,7 +331,8 @@ private:
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
-    void pullStitches(bool drawIn, const Now& now, bool onlyMet = false);  // `drawIn`: each thread gets shorter first
+    enum class Pull { DrawIn, Hold, HoldWhatMet };  // draw in: each thread gets shorter first
+    void pullStitches(Pull how, const Now& now);
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
@@ -355,8 +361,9 @@ private:
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing);
 
-    bool areSeamsNearlyShut() const { return !sewing() || seamsNearlyShut_; }
-    bool keepsOffSkin(const Now& now) const;  // whether planes keep the cloth between its particles off the skin now
+    bool areSeamsNearlyShut(uint32_t panel) const { return cloth_.beingSewn[panel] == 0 || nearlyShut_[panel] != 0; }
+    bool isSewn(std::size_t piece) const { return cloth_.beingSewn[pieces_[piece].panel] != 0; }
+    bool keepsOffSkin(std::size_t piece) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
     void findSkin(std::size_t piece, const DistanceField& field);
     void findCaught();                        // the corners of triangles that are caught in the body
@@ -373,6 +380,7 @@ private:
     // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
+    void findGarments();
     void listWhatTurns();  // what keepFromTurning() looks at in this step
     void keepFromTurning();
     struct Turns {
@@ -394,7 +402,7 @@ private:
     std::vector<std::vector<uint32_t>> nearIn_;    // what each stretch of the pairs finds
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
-    void checkTheSeams();
+    void checkTheSeams(double within);  // ends the sewing of each garment whose stitches are all this near, or given up on
     void sewAgain();             // some threads are to be drawn in: sewing begins again
     void markDraped();           // what takes part is draped
     void drape(uint32_t panel);  // one panel's cloth is draped
@@ -505,9 +513,13 @@ private:
     double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
 
     // The seams.
-    bool seamsClosed_ = false;
-    bool seamsNearlyShut_ = false;  // each of their stitches has been, at one moment, within 2 cm
-    double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
+    std::vector<uint8_t> nearlyShut_;  // of each panel: each stitch of its garment has been, at one moment, within 2 cm
+    std::vector<double> drawnInAt_;    // of each panel: when its garment's last thread was drawn in; below zero while some still are
+    struct SeamsOf {
+        bool drawnIn = true;  // all its threads
+        double widest = 0.0;  // cm: its most open stitch
+    };
+    std::vector<SeamsOf> seamsOf_;     // of each garment (garmentOf_), as checkTheSeams found them last
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
     std::vector<OpenSeam> open_;
