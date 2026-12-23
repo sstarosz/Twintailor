@@ -535,9 +535,9 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- A corner of an armhole that starts on the other side of the arm can stay there, its triangles pulled to 2 to 4 times their
-  length: the T-shirt body sample at 7 of 25 distances between particles from 1.6 to 2.4 cm (6 of them before closed seams
-  were one row of points). Let through the arm, it came back and skin showed instead.
+- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. A hung sheet with an
+  arm of 4 to 8 cm through it still stays caught in 6 of 108 runs, its triangles pulled long, and with an arm of 3 cm in half of
+  them. An arm through the middle of a panel is led to the nearest edge too.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
@@ -821,6 +821,8 @@ label on GitHub.
   halves cannot start as cones round the body without lying over each other: they start through the
   avatar's hands and the skirt hangs on them. The waistbands of this sample and of the Waistband and
   skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
+- Cloth goes into the narrow gap between the arm and the side now, where before it was pushed down out of it. A sleeve and
+  the front beside it lie close there, and go through each other in some 8 places more on the School uniform's jacket.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
