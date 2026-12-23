@@ -41,6 +41,8 @@
 - **Friction is what the fabric's number says**: cloth on a body or on other cloth slides at the slope and as fast
   as it should. On a body it was held twice as hard before, and not at all just after sewing. On other cloth it crept: on
   a slope of 35 degrees it slid 8 cm in a second instead of 90.
+- **The collar of the shirt samples is cut as a collar is**: its stand is curved and as long as the neckline, where it was a
+  straight strip 1 cm too long. In the School uniform it goes through itself about half as much.
 - **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
   middle of the body. It could land flat in front of the body.
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
@@ -71,6 +73,11 @@
   use](https://github.com/sstarosz/Twintailor/blob/pictures/particle-distance/several-panels.png?raw=true)
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
+- **Draped cloth follows a wider or narrower panel**: its seams and its pleats stay where they hang, and the new cloth
+  spreads between them. It was laid straight on past the seam, through the panel on the other side, and a fuller or more
+  flared skirt was left torn and tangled.
+  ![Three skirts made wider while draped, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

@@ -25,6 +25,14 @@ public:
     };
     Found find(Vec2 spot) const;
 
+    // A spot off the mesh is as far beyond the outline as `inside` is within it: value = 2 outline - inside, so
+    // that cloth goes on there with its folds. One flat triangle carried on would turn away from its neighbours.
+    struct Beyond {
+        Found outline, inside;
+        constexpr Vec3 blend(const Vec3* values) const { return outline.blend(values) * 2.0 - inside.blend(values); }
+    };
+    Beyond beyond(const Found& nearest, Vec2 spot) const;
+
 private:
     int columnOf(double x) const;
     int rowOf(double y) const;

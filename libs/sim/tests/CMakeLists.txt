@@ -10,6 +10,7 @@ twintailor_unit_tests(sim HAS_SLOW SOURCES
     MeshTests.cpp
     NormalsTests.cpp
     ObjReadTests.cpp
+    SpotsBeforeTests.cpp
     SpreadTests.cpp
     StepTests.cpp
     xpbd/SolverTests.cpp

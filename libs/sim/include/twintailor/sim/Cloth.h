@@ -53,9 +53,9 @@ public:
     // `mesh` and `arrangedNow` describe the pattern as it is now; `before` is
     // the cloth so far and `beforeMesh` the mesh it was made from. Each particle takes the place the same spot of
     // its panel had before (panels are matched by id, spots by the panel's own
-    // flat coordinates measured from its anchor); cloth that is new, because a panel grew or was just
-    // added, continues from the nearest cloth there was, or starts where it
-    // is arranged. Panels listed in `moved` were carried through space: their
+    // flat coordinates measured from its anchor). A sewn edge or a crease that the change moved in the panel
+    // keeps its place in the drape, and the cloth between shares the new width. Cloth beyond a free edge
+    // goes on from the nearest cloth there was, and a new panel starts where it is arranged. Panels listed in `moved` were carried through space: their
     // cloth goes with them, drape and all. One whose wrap changed is bent too:
     // each particle goes where `arrangedNow` puts its spot, as far from it (and
     // turned with it) as it hung from the old arrangement. A seam whose two

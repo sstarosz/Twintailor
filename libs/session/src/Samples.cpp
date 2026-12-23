@@ -693,7 +693,7 @@ Document flaredPleatedSkirt() {
 // lies round the arm where the sleeve is sewn in. A bigger bust widens both panels. Each sleeve's cap is
 // 1.5 cm longer than the two armholes it is sewn into, which the seam eases in; that is so for the numbers
 // the sample has, not by a formula. So is the collar's length to the neckline's: `collar` is a number of its
-// own, a little longer than the neckline, which the seam eases in.
+// own, and with it the stand's curved edge is as long as the neckline.
 struct FittedShirt {
     PanelId front, back;
     Param ease, length, hem;
@@ -837,30 +837,40 @@ FittedShirt addFittedShirt(Document& doc) {
     // The collar: a stand sewn round the neckline, from the centre front round the left shoulder and the back
     // to the centre front again, its two ends sewn to each other there as a buttoned collar's are, so that it
     // stands as a ring round the neck; and a leaf sewn to the stand's top, pressed down over it by that seam's
-    // fold. The leaf is deeper at its points than at the back, and open at the centre front. Its sewn edge bows
+    // fold. The stand's ends rise by `collar_stand_curve`, so that its top is shorter than the neckline, as a neck is
+    // narrower higher up: a straight strip has cloth left over there, which crumples under the fold.
+    // The leaf is deeper at its points than at the back, and open at the centre front. Its sewn edge bows
     // `collar_curve` into it at the back and its points reach out past that edge's ends: its free edge is longer
     // than its sewn one, as the shoulders it lies on are wider than the neck. Cut straight it cannot lie down.
     // Both are of finer cloth than the body, for the stand is only a few particles high. Both start as rings
     // round the neck, leaning forwards as the neck does, clear of the body: the stand close to the neck, the leaf
     // outside it, above it and turned down, its front side out. Sewn start to start, the seam folds towards the stand's
     // front.
-    const Param collarLength = doc.add(Parameter{.name = "collar", .value = 40_cm});        // round the neckline
+    const Param collarLength = doc.add(Parameter{.name = "collar", .value = 38.5_cm});        // round the neckline
     const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
     const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
     const Param leafPoint    = doc.add(Parameter{.name = "collar_point", .value = 7_cm});   // at its points
     const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0, .grain = 90.0});
     const OpRef<Rect> standBand = named(doc, doc.add(stand, Rect{.width = collarLength, .height = standHeight}), "Stand band");
+    const Param standCurve = doc.add(Parameter{.name = "collar_stand_curve", .value = 2_cm});
+    // As far as its ends lean in to stand square to its curved edges.
+    const Expr standIn = standHeight * standCurve * 4 / collarLength;
+    named(doc, doc.add(stand, AdjustPoint{.corner = standBand.topLeft(), .dx = standIn, .dy = 0_cm}), "Stand left end");
+    named(doc, doc.add(stand, AdjustPoint{.corner = standBand.topRight(), .dx = -standIn, .dy = 0_cm}), "Stand right end");
+    named(doc, doc.add(stand, Curve{.edge = standBand.bottom(), .bulge = standCurve}), "Stand neckline");
+    named(doc, doc.add(stand, Curve{.edge = standBand.top(), .bulge = -standCurve}), "Stand top");
+    const Expr leafLength = collarLength - standIn * 2;
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.bottom()})},
                  .b = {SeamStretch::whole({front.panel, front.neckline}, false), SeamStretch::whole({back.panel, back.fold.image(back.neckline)}, false),
                        SeamStretch::whole({back.panel, back.neckline}, false), SeamStretch::whole({front.panel, front.fold.image(front.neckline)}, false)}});
     const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0, .grain = 90.0});
-    const OpRef<Rect> leafBand = named(doc, doc.add(leaf, Rect{.width = collarLength, .height = leafDepth}), "Collar band");
+    const OpRef<Rect> leafBand = named(doc, doc.add(leaf, Rect{.width = leafLength, .height = leafDepth}), "Collar band");
     const Param leafCurve = doc.add(Parameter{.name = "collar_curve", .value = 4_cm});
     named(doc, doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}, .offset = {0_cm, leafCurve}}), "Collar middle");
     named(doc, doc.add(leaf, AdjustPoint{.corner = leafBand.topLeft(), .dx = leafCurve * -0.7, .dy = leafPoint - leafDepth}), "Left collar point");
     named(doc, doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = leafCurve * 0.7, .dy = leafPoint - leafDepth}), "Right collar point");
     // A curve bows three quarters as far as its two handles stand off its ends.
-    named(doc, doc.add(leaf, Bezier{.edge = leafBand.bottom(), .startHandle = {collarLength / 3, leafCurve * 4 / 3}, .endHandle = {collarLength / -3, leafCurve * 4 / 3}}), "Collar neckline");
+    named(doc, doc.add(leaf, Bezier{.edge = leafBand.bottom(), .startHandle = {leafLength / 3, leafCurve * 4 / 3}, .endHandle = {leafLength / -3, leafCurve * 4 / 3}}), "Collar neckline");
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 170});
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
     doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});
