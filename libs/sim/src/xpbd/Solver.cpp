@@ -1640,14 +1640,19 @@ void SelfContact::findWholes(const Particles& cloth) {
         if (whole.heavy > 0.0) whole.middle = whole.middle * (1.0 / whole.heavy), whole.moving = whole.moving * (1.0 / whole.heavy);
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
-        if (cloth.lightness[i] > 0.0 && !whole.pinned) whole.hard.add(cloth.at[i] - whole.middle, 1.0 / cloth.lightness[i]);
+        if (cloth.lightness[i] == 0.0 || whole.pinned) continue;
+        const double mass = 1.0 / cloth.lightness[i];
+        const Vec3 from = cloth.at[i] - whole.middle;
+        whole.hard.add(from, mass);
+        whole.turn = whole.turn + cross(from, cloth.speed[i] - whole.moving) * mass;
     }
+    for (Whole& whole : wholes_) whole.turn = whole.pinned ? Vec3{} : whole.hard.turnedBy(whole.turn);
 }
 
 // Cloth that goes through cloth is pushed about by what holds it there, and keeps none of that as speed: each tangle, all
 // that goes through each other in one place, moves and turns as one piece, as fast as its particles do together. So it
 // falls and is carried with the cloth it is part of. But what holds it only takes speed from it: of what lies between the
-// speed it had and the one it was pushed to, it gets the slowest, seen from the cloth that hangs together with it. Given
+// speed it had and the one it was pushed to, and so of its turn, it gets the slowest, seen from the cloth that hangs together with it. Given
 // the speed of its pushes, layers that go through each other by a hair beside a fold threw each other to and fro for good.
 // Loose cloth gets back, as one piece, what its tangles lost, so that it falls, flies and turns on; cloth that hangs from a pin
 // has lost it to the pin. A tangle with a particle that stands still stands still.
@@ -1664,14 +1669,20 @@ void SelfContact::moveTanglesAsOne(Particles& cloth) {
         const uint32_t first = firstOf(one.a);
         for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]}) tangleOf_[firstOf(i)] = first;
     }
+    // The cloth next to a tangle is of it too: it is stretched by what moves the tangle out (moveOut), and pulls it back.
+    besideTangle_.assign(tangled_.begin(), tangled_.end());
+    for (const std::array<uint32_t, 3>& t : faces_)
+        for (const uint32_t of : t)
+            if (tangled_[of] != 0)
+                for (const uint32_t i : t) besideTangle_[i] = 1, tangleOf_[firstOf(i)] = firstOf(of);
     tangles_.assign(cloth.at.size(), Tangle{});
     const auto each = [&](auto&& what) {
         for (uint32_t i = 0; i < cloth.at.size(); ++i)
-            if (tangled_[i] != 0) what(i, tangles_[firstOf(i)]);
+            if (besideTangle_[i] != 0) what(i, tangles_[firstOf(i)]);
     };
     each([&](uint32_t i, Tangle& it) {
         if (cloth.lightness[i] == 0.0) {
-            it.stands = true;
+            it.stands = it.stands || tangled_[i] != 0;
             return;
         }
         const double mass = 1.0 / cloth.lightness[i];
@@ -1680,29 +1691,35 @@ void SelfContact::moveTanglesAsOne(Particles& cloth) {
     for (Tangle& it : tangles_)
         if (it.heavy > 0.0) it.middle = it.middle * (1.0 / it.heavy), it.moving = it.moving * (1.0 / it.heavy), it.free = it.free * (1.0 / it.heavy);
     each([&](uint32_t i, Tangle& it) {
-        if (it.stands) return;
+        if (it.stands || cloth.lightness[i] == 0.0) return;
         const double mass = 1.0 / cloth.lightness[i];
         const Vec3 from = cloth.at[i] - it.middle;
-        it.turn = it.turn + cross(from, cloth.speed[i] - it.moving) * mass;
+        it.turn = it.turn + cross(from, cloth.speed[i] - it.moving) * mass, it.freeTurn = it.freeTurn + cross(from, cloth.free[i] - it.free) * mass;
         it.hard.add(from, mass);
     });
     findWholes(cloth);
+    // The slowest of what lies between the two, seen from what goes as fast as `from`.
+    const auto slowest = [](Vec3 free, Vec3 pushedTo, Vec3 from) {
+        const Vec3 changed = pushedTo - free;
+        const double much = dot(changed, changed);
+        return much > 0.0 ? free + changed * std::clamp(-dot(free - from, changed) / much, 0.0, 1.0) : pushedTo;
+    };
     for (uint32_t first = 0; first < tangles_.size(); ++first) {
         Tangle& it = tangles_[first];
         if (it.heavy <= 0.0) continue;
         Whole& whole = wholes_[wholeOf_[cloth.panelOf[first]]];
-        const Vec3 seenFrom = whole.pinned ? Vec3{} : whole.moving, pushedTo = it.moving, changed = pushedTo - it.free;
-        const double much = dot(changed, changed);
-        if (much > 0.0) it.moving = it.free + changed * std::clamp(-dot(it.free - seenFrom, changed) / much, 0.0, 1.0);
+        const Vec3 pushedTo = it.moving, turnedTo = it.turn;
+        const Vec3 around = whole.pinned ? Vec3{} : it.middle - whole.middle;
+        it.moving = slowest(it.free, pushedTo, whole.pinned ? Vec3{} : whole.moving + cross(whole.turn, around));
+        it.turn = slowest(it.hard.turnedBy(it.freeTurn), it.hard.turnedBy(turnedTo), whole.turn);
         if (whole.pinned) continue;
         const Vec3 lost = (pushedTo - it.moving) * it.heavy;
-        whole.back = whole.back + lost * (1.0 / whole.heavy), whole.turnBack = whole.turnBack + cross(it.middle - whole.middle, lost);
+        whole.back = whole.back + lost * (1.0 / whole.heavy), whole.turnBack = whole.turnBack + cross(around, lost) + turnedTo - it.hard.turnIn(it.turn);
     }
     for (Whole& whole : wholes_) whole.turnBack = whole.hard.turnedBy(whole.turnBack);
-    for (Tangle& it : tangles_) {
-        it.turn = it.stands ? Vec3{} : it.hard.turnedBy(it.turn);
-    }
-    each([&](uint32_t i, const Tangle& it) { cloth.speed[i] = it.stands ? Vec3{} : it.moving + cross(it.turn, cloth.at[i] - it.middle); });
+    each([&](uint32_t i, const Tangle& it) {
+        if (cloth.lightness[i] > 0.0) cloth.speed[i] = it.stands ? Vec3{} : it.moving + cross(it.turn, cloth.at[i] - it.middle);
+    });
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         const Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
         if (cloth.lightness[i] > 0.0 && !whole.pinned) cloth.speed[i] = cloth.speed[i] + whole.back + cross(whole.turnBack, cloth.at[i] - whole.middle);

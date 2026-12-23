@@ -163,19 +163,22 @@ private:
         Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
         void add(Vec3 from, double mass);
         Vec3 turnedBy(Vec3 turn) const;  // how fast it turns with so much turn in it
+        Vec3 turnIn(Vec3 fast) const { return {dot(x, fast), dot(y, fast), dot(z, fast)}; }  // and how much is in it when it turns so fast
     };
     struct Tangle {
         Vec3 middle, moving;    // its middle, and how fast that goes
         Vec3 free;              // and would go, if nothing had held it
-        Vec3 turn;              // how fast it turns, about which way
+        Vec3 turn, freeTurn;    // how fast it turns, about which way, and would turn
         HardToTurn hard;
         double heavy = 0.0;
         bool stands = false;    // a particle of it stands still
     };
+    std::vector<char> besideTangle_;  // of each particle: whether it is of a tangle, or next to one
     std::vector<uint32_t> tangleOf_;  // of each particle, one before it in its tangle, or itself: the first
     std::vector<Tangle> tangles_;     // of each such first particle
     struct Whole {
         Vec3 middle, moving;  // its middle, and how fast that goes
+        Vec3 turn;            // how fast it turns, about which way
         Vec3 back, turnBack;  // the speed and the turn it gets back of what its tangles lost
         HardToTurn hard;
         double heavy = 0.0;
