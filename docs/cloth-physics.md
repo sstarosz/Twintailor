@@ -183,7 +183,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 | A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
 | A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
-| A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0135) | the review of the weak spots, 23 December 2026 |
+| A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0141) | the review of the weak spots, 23 December 2026 |
 | A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
 
 ## What it does not say
