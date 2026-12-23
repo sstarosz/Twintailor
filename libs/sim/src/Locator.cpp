@@ -50,6 +50,26 @@ Locator::Found Locator::find(Vec2 spot) const {
     return {mesh_.triangles[closest], weights(closest, spot)};
 }
 
+Locator::Beyond Locator::beyond(const Found& nearest, Vec2 spot) const {
+    Found on{.corners = nearest.corners};
+    Vec2 there = spot;
+    double apart = 1e300;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const std::size_t next = (k + 1) % 3;
+        const Vec2 a = mesh_.points[nearest.corners[k]], along = mesh_.points[nearest.corners[next]] - a;
+        const double squared = dot(along, along);
+        const double share = squared > 0.0 ? std::clamp(dot(spot - a, along) / squared, 0.0, 1.0) : 0.0;
+        const Vec2 at = a + along * share;
+        if (length(spot - at) >= apart) continue;
+        apart = length(spot - at);
+        there = at;
+        on.weight = {};
+        on.weight[k] = 1.0 - share;
+        on.weight[next] = share;
+    }
+    return {on, find(there * 2.0 - spot)};
+}
+
 int Locator::columnOf(double x) const { return std::clamp(static_cast<int>((x - box_.min.x) / cell_), 0, columns_ - 1); }
 
 int Locator::rowOf(double y) const { return std::clamp(static_cast<int>((y - box_.min.y) / cell_), 0, rows_ - 1); }

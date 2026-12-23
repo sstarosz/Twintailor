@@ -9,6 +9,7 @@
 #include "Arranging.h"
 #include "Drape.h"
 #include "Locator.h"
+#include "SpotsBefore.h"
 #include "xpbd/Solver.h"
 
 namespace twintailor::sim {
@@ -81,6 +82,9 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     start.speed.resize(mesh.panels.size());
     start.put.assign(mesh.panels.size(), Put::Arranged);
     std::vector<Waiting> waiting;
+    std::vector<std::vector<bool>> sewn;
+    for (const PanelMesh& panel : mesh.panels) sewn.emplace_back(panel.points.size());
+    for (const Stitch& stitch : mesh.stitches) sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     const auto hasCloth = [&](std::size_t panel) { return panel < beforeMesh.panels.size() && panel < before.positions().size() && !before.positions()[panel].empty(); };
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
@@ -144,40 +148,42 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         if (wasDraped) start.draped.push_back(static_cast<uint32_t>(p));
         std::optional<Locator> locator;
         if (was) locator.emplace(*was);
-        // Spots are matched relative to the anchor, which moves with the
-        // panel's sewn edges: a longer skirt keeps its waist and grows at the hem.
-        const Vec2 shift = was ? was->anchor - panel.anchor : Vec2{};
+        const std::vector<Vec2> spots = was ? spotsBefore(panel, sewn[p], *was) : panel.points;
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
         std::vector<Vec3> arrangedBefore;
         if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            const Vec2 spot = panel.points[i] + shift;
+            const Vec2 spot = spots[i];
             Locator::Found found;
             const Vec3* fromAt = wasAt;
             const Vec3* fromSpeed = wasSpeed;
+            const Locator* in = locator ? &*locator : nullptr;
             if (locator) found = locator->find(spot);
             if (!locator || !found.inside || !wasJustNow) {
                 // In the piece that has it; with no cloth of its own, beyond the last piece's if none has it.
                 for (std::size_t k = 0; k < pieces.size(); ++k) {
                     Piece& piece = pieces[k];
                     if (!piece.locator) piece.locator.emplace(*piece.mesh);
-                    const Locator::Found there = piece.locator->find(spot);
-                    if (!there.inside && (locator || k + 1 < pieces.size())) continue;
-                    found = there;
+                    const Locator::Found of = piece.locator->find(spot);
+                    if (!of.inside && (locator || k + 1 < pieces.size())) continue;
+                    found = of;
+                    in = &*piece.locator;
                     fromAt = piece.at;
                     fromSpeed = piece.speed;
                     break;
                 }
             }
-            start.at[p][i] = found.blend(fromAt);
-            if (fromSpeed) start.speed[p][i] = found.blend(fromSpeed);
+            const std::optional<Locator::Beyond> beyond = found.inside ? std::nullopt : std::optional(in->beyond(found, spot));
+            const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
+            start.at[p][i] = there(fromAt);
+            if (fromSpeed) start.speed[p][i] = there(fromSpeed);
             if (motion == moved.end()) continue;
             if (arrangedBefore.empty()) {
                 start.at[p][i] = motion->motion(start.at[p][i]);
             } else {
-                start.at[p][i] = arrangedNow[p][i] + motion->motion.turned(start.at[p][i] - found.blend(arrangedBefore.data()));
+                start.at[p][i] = arrangedNow[p][i] + motion->motion.turned(start.at[p][i] - there(arrangedBefore.data()));
             }
             start.speed[p][i] = motion->motion.turned(start.speed[p][i]);
         }
