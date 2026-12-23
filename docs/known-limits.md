@@ -574,7 +574,8 @@ label on GitHub.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
     the collar can turn up. Reset the cloth, move the collar a little and press Play again.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
-  - Cloth drawn very fast over itself (300 cm a second) can stay tangled.
+  - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: with 1 cm between
+    particles a curtain pushed into another so stays through it.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
@@ -586,6 +587,7 @@ label on GitHub.
     ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
   - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings, at the armholes and the
     shoulders, where the inner one is pressed between the body and the outer one. A pull by hand brings it back under.
+    The collar of the shirt under the jacket goes through itself.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
