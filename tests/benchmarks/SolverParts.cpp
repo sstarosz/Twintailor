@@ -81,9 +81,11 @@ struct SolverParts {
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::Hold, now); };
         const Work last = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::HoldWhatMet, now); };
         const Work apart = [](Solver& s, const Now&) { s.pushApart(); };
+        const Work right = [](Solver& s, const Now&) { s.putOnRightSides(); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
         const auto planes = [](const Solver&, const Now& now, int) { return now.field != nullptr; };
         return {
+            {"wrong sides of garments", [](Solver& s, const Now&) { s.markWrongSides(); }, Changes::Nothing, third},
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
@@ -104,6 +106,7 @@ struct SolverParts {
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
             {"cloth off cloth", apart},
+            {"right sides of garments", right},
             {"off the skin", skin, Changes::Places, planes},
             {"stitches after that", last},
             {"body", body},
@@ -112,6 +115,7 @@ struct SolverParts {
             {"stitches again", hold},
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
+            {"right sides of garments again", right},
             {"off the skin again", skin, Changes::Places, planes},
             {"stitches again after that", last},
             {"body again", body},
