@@ -1573,6 +1573,8 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     const std::size_t count = cloth.at.size();
     touching_.clear();
     const double mayTouch = touching + nearlyTouching;
+    constexpr double still = 1e-6;  // cm in a sub-step: what is left of the way to the hand's place is the last digits
+    const bool handRests = cloth.held && dot(cloth.held->each, cloth.held->each) < still * still;
     const std::span<const Touch> near = pairs();
     // What the search did not list is no nearer than this to each of the two together.
     room_.resize(count);
@@ -1623,8 +1625,9 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             // Of two garments worn over each other the one on the wrong side is brought back through the other.
             const int way = cloth.wornOver(who[0], who[3]);
             if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) continue;
-            // Nor is the cloth under a hand: it is led through other cloth.
-            if (!cloth.led.empty() && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
+            // Nor is the cloth under a hand: it is led through other cloth. Through its own piece only while the hand goes: the
+            // rest of the piece swings on past a hand that stops, and would swing through what the hand holds.
+            if (!cloth.led.empty() && !(handRests && cloth.panelOf[who[0]] == cloth.panelOf[who[3]]) && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
             const Nearest nearest = nearestOf(touch, cloth.at);
             if (nearest.apart >= mayTouch + nearer) continue;
             if (way != 0) {
@@ -1729,7 +1732,11 @@ void SelfContact::pushApart(Particles& cloth) {
         const double apart = one.away ? dot(way, *one.away) : length(way);
         if (apart >= touching || (!one.away && apart < 1e-9)) continue;
         const Vec3 away = one.away ? *one.away : way * (1.0 / apart);
-        const std::array<double, 4> light{cloth.lightnessOf(who[0]), cloth.lightnessOf(who[1]), cloth.lightnessOf(who[2]), cloth.lightnessOf(who[3])};
+        // A hand does not press cloth through cloth: what it holds gives way to other cloth. But its own piece hangs from it,
+        // and does not push it off the hand.
+        const bool ofOnePiece = cloth.panelOf[who[0]] == cloth.panelOf[who[3]];
+        const auto lightnessOf = [&](uint32_t particle) { return ofOnePiece ? cloth.lightness[particle] : cloth.lightnessOf(particle); };
+        const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
         double whole = 0.0, most = 0.0;
         for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k], most = std::max(most, light[k] * std::abs(share[k]));
         if (whole <= 0.0) continue;

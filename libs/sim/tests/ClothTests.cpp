@@ -109,6 +109,33 @@ TEST_CASE("cloth lifted by a corner and let go falls back down and lies there, w
     EXPECT(lies >= 8, "let go, it falls back down and lies there");
 }
 
+TEST_CASE("a cloth that hangs from the hand that lifted it by a corner does not go through itself, and does not pull its corner off the hand")
+{
+    // The hand stops, and the cloth swings on past it. It is asked at eight starts that differ by a thousandth of a millimetre.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 5, 0}, .tilt = 90});  // lying flat, just above the floor
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Body nobody;
+    std::size_t through = 0;
+    double off = 0.0;
+    for (int start = 0; start < 8; ++start) {
+        Placement at = arranged(doc, mesh);
+        for (std::size_t i = 0; i < at[0].size(); ++i) at[0][i].y += 1e-5 * start * std::sin(static_cast<double>(i));
+        Cloth cloth(mesh, at);
+        run(cloth, nobody, 1.0);
+        const Vec3 hand = cloth.positions()[0][0] + Vec3{0, 40, 0};
+        cloth.hold(0, 0, hand);
+        run(cloth, nobody, 0.5);
+        for (int step = 0; step < 63; ++step) cloth.step(nobody), off = std::max(off, length(cloth.positions()[0][0] - hand));
+        through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
+    }
+    std::printf("      hanging from the hand, %zu of 8 go through themselves; the corner was at most %.2f cm off the hand\n", through, off);
+    EXPECT((through == 0), "the cloth keeps clear of itself");
+    EXPECT((off < 0.1), "and hangs from the hand");
+}
+
 TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and the cloth flies on when it is let go")
 {
     // The held particle was at its place for the step within its first few sub-steps, at 3 m a second, and stood still for

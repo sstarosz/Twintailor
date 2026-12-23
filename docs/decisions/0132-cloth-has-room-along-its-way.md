@@ -52,9 +52,14 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
 - The particle a hand holds has room along the hand's way. Counted as one that stands still, it fell behind any hand faster
   than 1 to 2 m a second, and the finer the cloth, the later.
-- A particle that its room stopped is given room along the way it was asked to go, as far as the cloth beside it goes at
-  most. By the speed left to it, next to none, it would have none, and stay behind for good while the cloth round it is drawn
+- A particle that its room stopped is given room along the way it was asked to go, as far as the cloth beside it goes that
+  way, in the mean. By the speed left to it, next to none, it would have none, and stay behind for good while the cloth round it is drawn
   on. Given all it asked for, cloth that rests under strain did not come to rest: the Fitted shirt still moved after 3 seconds.
+  Given as much as the fastest beside it went, whichever way, single points of it trembled for good: each let the next go on.
+- Cloth under the hand is led through its own piece only while the hand goes ([0084](0084-the-hand-leads-cloth-through-cloth.md)
+  led it through all cloth while it is held), and its own piece does not push what is held off the hand. Lifted fast by a
+  corner, a sheet swings on past the hand that stops, and went through itself there.
+- What is near cloth is searched for as far round each particle as it goes beside the rest in a while, however it is held.
 
 ## What follows
 
