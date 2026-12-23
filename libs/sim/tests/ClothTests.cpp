@@ -789,12 +789,13 @@ TEST_CASE("cloth that starts inside the body comes out of it in half a second an
 {
     const BodySurface ball = tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32);
     const Body body = bodyFrom(ball);
-    for (const double depth : {2.0, 4.0, 8.0}) {
+    // Fine cloth, which has more sub-steps, comes out no faster.
+    for (const auto& [depth, particles] : {std::pair{2.0, 1.5}, std::pair{4.0, 1.5}, std::pair{8.0, 1.5}, std::pair{6.0, 0.7}}) {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "cloth"});
         doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 115.0 - depth, 0}, .tilt = 90});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
         Cloth cloth(mesh, arranged(doc, mesh));
         double nearest = 1e9, highest = 0.0;
         for (int step = 0; step < 120; ++step) {
@@ -804,7 +805,7 @@ TEST_CASE("cloth that starts inside the body comes out of it in half a second an
                 highest = std::max(highest, p.y);
             }
         }
-        std::printf("      %.0f cm inside: after half a second never nearer than %.2f cm, never higher than %.2f cm over the ball\n", depth, nearest, highest - 115.0);
+        std::printf("      %.0f cm inside, particles %.1f cm apart: after half a second never nearer than %.2f cm, never higher than %.2f cm over the ball\n", depth, particles, nearest, highest - 115.0);
         EXPECT(nearest > 0.2, "outside, and it stays outside");
         EXPECT(highest < 116.0, "it stays on the ball");
         EXPECT(cloth.fastest() < 5.0, "and rests there");

@@ -672,7 +672,7 @@ constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place 
 constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double ledWhenPulled = 1.2;    // times as long as in the pattern: a side this long through the body leads one of its ends through it
 constexpr double ledAtATime = 0.05;       // cm, in each pass
-constexpr double comesOutBy = 0.006;      // cm, in each pass: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
+constexpr double comesOutBy = 0.006;      // cm, in each pass of 30 sub-steps: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
 constexpr double nearlyBeside = 1.0;     // cm: what is led is there once it is no further than this behind what leads it
 constexpr int ledAtOnce = 100;           // times that planes are looked for: led longer than this, it is led by the wrong one, and by another next time
 constexpr int ledForAtMost = 900;        // times in all, 1.5 seconds: what is not through then stays, as a cuff on a thumb does, and comes to rest
@@ -1576,7 +1576,7 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
                 const Contact contact = field->contact(cloth_.at[i]);
                 if (contact.distance >= least) comesOut_[i] = 0;
                 if (comesOut_[i] != 0) {
-                    bringOut(i, contact.outward, std::min(least - contact.distance, comesOutBy));
+                    bringOut(i, contact.outward, std::min(least - contact.distance, comesOutBy * subSteps / substeps_));
                     continue;
                 }
                 if (contact.distance < least) pushOut(contact.outward, least - contact.distance, true);

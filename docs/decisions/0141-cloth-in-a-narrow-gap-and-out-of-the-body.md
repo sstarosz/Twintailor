@@ -26,7 +26,7 @@
 - The corners of the cells round such a gap know both distances too, and beyond them the grid's own count. So the distance
   runs on without a jump: it jumped by up to 1.45 cm from the last such cell to the next one while only the gap's own cells had
   them. Where three parts of the skin meet, as at the crotch, the grid's distances stay.
-- Loose cloth that is arranged inside the body comes out of it 0.006 cm in each pass, some 20 cm a second, inside the normal
+- Loose cloth that is arranged inside the body comes out of it some 20 cm a second at any particle distance, inside the normal
   sub-step: its lengths, its friction and the cloth on it follow. It gains no speed from that, and nothing takes it further in.
   Twice as fast it leaps off a ball again. Panels held up for their seams are pushed out at once, as before: coming out while
   the seams close, the pleats of a skirt went through each other in 10 of 22 runs instead of 4.
