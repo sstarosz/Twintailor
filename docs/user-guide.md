@@ -229,7 +229,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   shoulders are `shoulder_width` apart, so the armholes lie round the arms; change `bust` and the
   panels, the side seams and the darts follow. It has long set-in sleeves with cuffs: `bicep`,
   `sleeve_length` (under the arm, down to the cuff), `cap_height`, `wrist` and `cuff`. The left sleeve
-  and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels: a stand (`collar` long, `collar_stand` high) sewn round the neckline, its two
+  and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels: a stand (`collar` long, `collar_stand` high, its ends `collar_stand_curve` higher
+  than its middle, so that its top is shorter than the neckline) sewn round the neckline, its two
   ends sewn to each other at the centre front as a buttoned collar's are, and a leaf
   sewn to the stand's top and turned down over it by that seam's fold of 170°, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
   its points. The leaf's sewn edge is curved, `collar_curve` deep at the back, so that its free edge is longer
