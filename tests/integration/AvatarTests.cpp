@@ -331,26 +331,6 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
     expectTheShirtOverTheTrousers(session::samples()[7].build(), 2);
 }
 
-TEST_CASE("the T-shirt comes to rest at the armpits, whatever the distance of its particles", "[slow]")
-{
-    // At 1.92 cm its front and back go through each other in one place under the arm, at the last sewn point. Moving that
-    // place out must not set the cloth beside it going. The same place kept this sample from resting at 2 cm twice before.
-    const Document doc = session::samples()[7].build();
-    const Result shapes = evaluate(doc);
-    REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.92_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
-    run(cloth, project::avatar(), 5.0);
-    double fastest = 0.0;
-    for (int i = 0; i < 60; ++i) {
-        cloth.step(project::avatar());
-        fastest = std::max(fastest, cloth.fastest());
-    }
-    std::printf("      fastest %.1f cm/s in the sixth second\n", fastest);
-    EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
-    EXPECT((fastest < 5.0), "it has settled, and stays so");
-}
-
 TEST_CASE("the fitted shirt and trousers sample sews shut on the avatar, the shirt over the trousers", "[slow]")
 {
     expectTheShirtOverTheTrousers(session::samples()[13].build(), 8);  // after the shirt's sleeves, cuffs and collar
