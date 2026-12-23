@@ -27,9 +27,9 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
 - What contact takes out of the speed is the speed of the two against each other, and each gets its share by its weight.
   A tangle, cloth that goes through each other in one place, moves and turns as one piece. Before it lost all speed.
   What holds a tangle only takes speed from it: given the speed of its pushes, layers through each other by a hair beside
-  a fold threw each other to and fro. The cloth round a tangle, two sides wide, is slowed with it: what moves the tangle
-  out stretches that cloth, and it would spring back with a speed nothing gave it. Loose cloth gets back as a whole what
-  its tangles lost, so it falls and turns on. Cloth that is pinned, or lies on the body or the floor, does not: they took it.
+  a fold threw each other to and fro. The cloth beside a tangle keeps its own speed: it has to
+  give way for the tangle to come out. Loose cloth gets back as a whole what its
+  tangles lost, so it falls and turns on. Cloth that is pinned, or lies on the body or the floor, does not: they took it.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
   crease, which brings it back. The two layers do not rub there: the fold holds them to each other, and rubbing as hard as
   a pressed crease pushes them turned pleats to and fro for ever. With this and [0141](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md)
@@ -67,6 +67,10 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   pleat stopped that swing by itself.
 - A step takes longer. With 0131 to 0134 and 0142 together, on the owner's computer over the first 2 seconds: School uniform 159 ms
   for 82, Fitted shirt and trousers 93 for 57, T-shirt and trousers 26 for 12, Pleated skirt 17 for 12.
+- Tried and taken out again: slowing the cloth two sides round a tangle with it, so that it would not spring back from what
+  moves the tangle out. That cloth could not give way: of 21 skirts made 20 cm longer at once, with their new cloth through
+  itself at 60 places or more, 13 stayed so with it and 3 without it (6 before this decision). The band over a folded seam and
+  the T-shirt, for which it was made, come to rest without it.
 - Tried and taken out again: letting whole panels take their length again right after a tangle is moved out. Nothing else
   saw that movement, not friction, the skin, the room or the speed. It kept hanging cloth from ever resting, took the swing
   out of a band unseen, and pulled a shirt that starts across the arm off it by accident.

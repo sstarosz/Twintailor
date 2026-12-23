@@ -170,7 +170,7 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
 }
 
-TEST_CASE("the cloth round a tangle is slowed with it, and the rest gets back only what nothing holds has lost")
+TEST_CASE("a tangle gets no speed from what pushes it, and the cloth beside it keeps its own, so that it can give way")
 {
     // Only one particle of the upper sheet, in the middle, is through the lower one.
     TwoSheets sheets;
@@ -185,20 +185,21 @@ TEST_CASE("the cloth round a tangle is slowed with it, and the rest gets back on
     sheets.contact.moveOut(cloth);
     REQUIRE(sheets.contact.tangled(middle));
     REQUIRE(!sheets.contact.tangled(middle + 2));
-    // What the cloth beside the tangle springs back with, after the tangle was moved out.
-    const auto springBack = [&] {
+    const auto pushed = [&](std::size_t which) {
         std::ranges::fill(cloth.free, Vec3{});
-        for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = i == middle + 2 ? Vec3{0, 40, 0} : Vec3{};
+        for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = i == which ? Vec3{0, 40, 0} : Vec3{};
         sheets.contact.moveTanglesAsOne(cloth);
     };
     const auto goingUp = [&] { return std::accumulate(cloth.speed.begin(), cloth.speed.end(), 0.0, [](double sum, Vec3 speed) { return sum + speed.y; }); };
-    springBack();
-    EXPECT(length(cloth.speed[middle + 2]) < 40.0 / 10, "cloth two sides from the tangle does not spring back");
+    pushed(middle);
+    EXPECT(length(cloth.speed[middle]) < 40.0 / 10, "the tangle is not thrown by its push");
     EXPECT(std::abs(goingUp() - 40.0) < 1e-9, "two loose sheets get back as a whole what they lost");
     cloth.pressed[across * across] = 0.1;
-    springBack();
-    EXPECT(length(cloth.speed[middle + 2]) < 1e-9, "nor does it where the sheets lie on something");
-    EXPECT(std::abs(goingUp() - 0.0) < 1e-9, "which has taken it: the sheets do not");
+    pushed(middle);
+    EXPECT(length(cloth.speed[middle]) < 1e-9, "nor where the sheets lie on something");
+    EXPECT(std::abs(goingUp() - 0.0) < 1e-9, "which has taken it: the sheets do not get it back");
+    pushed(middle + 2);
+    EXPECT(length(cloth.speed[middle + 2] - Vec3{0, 40, 0}) < 1e-9, "cloth two sides from the tangle goes on as fast as it did");
 }
 
 TEST_CASE("cloth sewn together at a point does not go through itself there")

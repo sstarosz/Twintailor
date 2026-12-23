@@ -1073,7 +1073,6 @@ constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double wedgeEnds = 2.2;       // of a typical side: from the far corner of a crease's triangle to that of the other, laid flat, where they are large
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
-constexpr char roundATangle = 2;        // sides of cloth round a tangle that are slowed with it
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
 constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
@@ -1749,23 +1748,10 @@ void SelfContact::findTangles(const Particles& cloth) {
         for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]})
             if (isOfOne(i)) tangleOf_[firstOf(tangleOf_, i)] = firstOf(tangleOf_, one.a);
     }
-    // The cloth round a tangle is of it too: it is stretched by what moves the tangle out (moveOut), and springs back.
-    besideTangle_.resize(cloth.at.size());
-    for (uint32_t i = 0; i < besideTangle_.size(); ++i) besideTangle_[i] = isOfOne(i) ? 1 : 0;
-    for (char ring = 1; ring <= roundATangle; ++ring)
-        for (const std::array<uint32_t, 3>& t : faces_) {
-            if ((besideTangle_[t[0]] | besideTangle_[t[1]] | besideTangle_[t[2]]) == 0) continue;
-            for (const uint32_t of : t)
-                if (besideTangle_[of] != 0 && besideTangle_[of] <= ring)
-                    for (const uint32_t i : t) {
-                        if (besideTangle_[i] == 0) besideTangle_[i] = static_cast<char>(ring + 1);
-                        tangleOf_[firstOf(tangleOf_, i)] = firstOf(tangleOf_, of);
-                    }
-        }
     numberOf_.assign(cloth.at.size(), none);
     uint32_t count = 0;
-    for (uint32_t i = 0; i < besideTangle_.size(); ++i) {
-        if (besideTangle_[i] == 0) continue;
+    for (uint32_t i = 0; i < tangleOf_.size(); ++i) {
+        if (!isOfOne(i)) continue;
         uint32_t& number = numberOf_[firstOf(tangleOf_, i)];
         if (number == none) number = count++;
         ofTangle_.push_back({i, number});

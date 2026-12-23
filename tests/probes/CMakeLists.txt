@@ -38,7 +38,7 @@ set_tests_properties("probes: the cloth physics program asks how far a seam's fo
 # Several set-ups at once, as GitHub runs it (.github/workflows/rating.yml), and what is made there of two runs.
 add_test(NAME "probes: the cloth physics program runs set-ups side by side" COMMAND twintailor_cloth_physics --only stiffness --at-once 2 --out ${CMAKE_CURRENT_BINARY_DIR}/physics-at-once-test)
 set_tests_properties("probes: the cloth physics program runs set-ups side by side" PROPERTIES
-    LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "way its ends droop .*points.*index.html")
+    LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "way its end droops .*points.*index.html")
 find_program(TWINTAILOR_NODE node)
 if(TWINTAILOR_NODE)
     add_test(NAME "probes: two runs of the cloth physics are compared, and kept as a history" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/ratingTests.mjs)

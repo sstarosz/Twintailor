@@ -195,9 +195,8 @@ private:
     struct OfTangle {
         uint32_t particle, tangle;
     };
-    std::vector<OfTangle> ofTangle_;   // the particles that are of a tangle or round one, each with its tangle's number
+    std::vector<OfTangle> ofTangle_;   // the particles that are of a tangle, each with its tangle's number
     std::vector<Tangle> tangles_;
-    std::vector<char> besideTangle_;   // of each particle: 1 of a tangle, more: that many sides less one from it, 0 neither
     std::vector<uint32_t> tangleOf_;   // of each particle, one before it in its tangle, or itself: the first
     std::vector<uint32_t> numberOf_;   // of each such first particle: its tangle's number
     struct Whole {
