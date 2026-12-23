@@ -691,8 +691,8 @@ TEST_CASE("cloth that starts with an arm right through it, near its edge, comes 
                 std::printf("      an arm of %.0f cm, %.0f cm from the edge, particles %.1f cm: stretch %.0f %%, %zu on the far side\n", 2.0 * radius, strap, particles, 100.0 * worstStretch(mesh, cloth.positions()), beyond);
                 if (beyond > 0 || worstStretch(mesh, cloth.positions()) > 0.15) ++caught;
             }
-    // Which of them stay is chance: of 108 such sheets 7 did.
-    EXPECT(caught <= 3, "nearly all of the 12 are off the arm, and as long as they were cut");
+    // Which of them stay is chance: of 108 such sheets 6 did, so of 12 hardly ever more than 2.
+    EXPECT(caught <= 2, "nearly all of the 12 are off the arm, and as long as they were cut");
 }
 
 TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")
@@ -1906,6 +1906,81 @@ TEST_CASE("cloth stays draped when the pattern changes")
     EXPECT((std::abs(heights(carriedOff, 0).second - (heights(withExtra, 0).second + 30.0)) < 1e-9), "30 cm higher, as it was carried");
     const Vec3 sideways = motion.turned({1, 0, 0});
     EXPECT((std::abs(sideways.x) < 1e-12 && std::abs(sideways.z + 1.0) < 1e-12), "and turned a quarter about the vertical");
+}
+
+// #208
+TEST_CASE("a draped tube of a front and a back made wider keeps its seams shut: the new cloth of neither goes through the other")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 30_cm});
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> one = doc.add(front, Rect{.width = width, .height = 30_cm}), other = doc.add(back, Rect{.width = width, .height = 30_cm});
+    doc.add(Seam::between({front, one.left()}, {back, other.right()}));
+    doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 50, 9}, .wrap = 150});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 50, -9}, .turn = 180, .wrap = 150});
+    const Body cone = bodyFrom(tests::limb({0, 80, 0}, {0, 20, 0}, 3, 16, 48));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc));
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, cone, 3.0);
+    REQUIRE(!cloth.sewing());
+    REQUIRE(crossings(mesh, cloth.positions()) == 0);
+
+    for (const double to : {24.0, 38.0}) {
+        doc.set(width, Expr(to));
+        const ClothMesh changed = meshOf(doc, evaluate(doc));
+        Cloth carried = Cloth::continued(changed, arranged(doc, changed), cloth, mesh);
+        double widest = 0.0;
+        for (const Stitch& stitch : changed.stitches)
+            widest = std::max(widest, length(carried.positions()[stitch.panelA][stitch.pointA] - carried.positions()[stitch.panelB][stitch.pointB]));
+        const std::size_t atOnce = crossings(changed, carried.positions());
+        run(carried, cone, 2.0);
+        const std::size_t later = crossings(changed, carried.positions());
+        std::printf("      %.0f cm wide: widest stitch %.2f cm, %zu crossings at once, %zu after 2 s\n", to, widest, atOnce, later);
+        EXPECT((widest < 0.5), "its seams are where they hung");
+        EXPECT((atOnce == 0), "no cloth goes through cloth");
+        EXPECT((carried.sound() && later == 0), "nor later");
+    }
+}
+
+// #208
+TEST_CASE("a skirt of a front and a back that hangs in folds over a cone gets fuller, and then longer, with no cloth through cloth")
+{
+    Document doc;
+    const Param sweep = doc.add(Parameter{.name = "sweep", .value = 100_deg, .unit = Unit::Angle});
+    const Param length = doc.add(Parameter{.name = "length", .value = 40_cm});
+    const RingSector half{.innerLength = 34_cm, .sweep = sweep, .depth = length};
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+    const OpRef<RingSector> one = doc.add(front, half), other = doc.add(back, half);
+    doc.add(Seam::between({front, one.endSide()}, {back, other.startSide()}));
+    doc.add(Seam::between({back, other.endSide()}, {front, one.startSide()}));
+    const double radius = 34.0 / radians(179.0);
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 80, radius}, .wrap = 179});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -radius}, .turn = 180, .wrap = 179});
+    const Body cone = bodyFrom(tests::limb({0, 95, 0}, {0, 70, 0}, 7, 16, 48));
+    ClothMesh mesh = meshOf(doc, evaluate(doc));
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, cone, 3.0);
+    REQUIRE(!cloth.sewing());
+    REQUIRE(crossings(mesh, cloth.positions()) == 0);
+
+    struct Change {
+        Param parameter;
+        double to;
+        bool much;  // so much at once that cloth beside a side seam may start through the other side's
+    };
+    for (const auto& [parameter, to, much] : {Change{sweep, 130.0, false}, Change{length, 45.0, false}, Change{length, 65.0, true}}) {
+        doc.set(parameter, Expr(to));
+        const ClothMesh changed = meshOf(doc, evaluate(doc));
+        cloth = Cloth::continued(changed, arranged(doc, changed), cloth, mesh);
+        mesh = changed;
+        const std::size_t atOnce = crossings(mesh, cloth.positions());
+        run(cloth, cone, 3.0);
+        const std::size_t later = crossings(mesh, cloth.positions());
+        std::printf("      %s %.0f: %zu crossings at once, %zu after 3 s\n", doc.get(parameter).name.c_str(), to, atOnce, later);
+        EXPECT((much || atOnce == 0), "the change takes no cloth through cloth");
+        EXPECT((cloth.sound() && !cloth.sewing() && later == 0), "and none is left through cloth once it hangs again");
+    }
 }
 
 TEST_CASE("a change of wrap bends the cloth as it bends the panel, keeping how far it hangs from it")

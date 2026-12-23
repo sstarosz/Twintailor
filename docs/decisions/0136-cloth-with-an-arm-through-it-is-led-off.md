@@ -28,5 +28,6 @@ out again where they had been, to and fro for ever.
 
 ## What follows
 
-- The sheet comes free in 101 of 108 runs, the T-shirt's body at all 49 particle distances.
+- The sheet comes free in 102 of 108 runs, the T-shirt's body at all 49 particle distances.
+- On an arm only 3 cm thick a sheet still stays caught in half of the runs, as before.
 - An arm right in the middle of a panel is led to the nearest edge too, which may not be what the user meant.

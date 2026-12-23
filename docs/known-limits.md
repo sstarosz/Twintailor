@@ -528,9 +528,9 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- A corner of an armhole that starts on the other side of the arm can stay there, its triangles pulled to 2 to 4 times their
-  length: the T-shirt body sample at 7 of 25 distances between particles from 1.6 to 2.4 cm (6 of them before closed seams
-  were one row of points). Let through the arm, it came back and skin showed instead.
+- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. A hung sheet with an
+  arm of 4 to 8 cm through it still stays caught in 6 of 108 runs, its triangles pulled long, and with an arm of 3 cm in half of
+  them. An arm through the middle of a panel is led to the nearest edge too.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
@@ -689,6 +689,15 @@ label on GitHub.
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
   cloth until the simulation runs (press Reset to start flat on the curve).
+- A panel made much wider at once while it is draped has all its new cloth squeezed into the old drape, and some of it
+  goes through itself as it springs out: a skirt with 2.6 instead of 1.6 times the cloth in its gathers, or trousers
+  twice as wide at the ankle. Up to about 1.3 times the width it comes out nearly as clean as it was.
+- Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
+  places where its sleeves go through its body.
+- A draped panel made longer grows on at its free edge without looking what is there: a shirt made longer over
+  trousers starts partly inside them and keeps crossings.
+- A skirt made much longer at once (20 cm on 40) starts with some cloth through itself beside its side seams, where the
+  folds of the front and the back run into each other. It comes out within a second.
 - Play is an undo step, so Play after an undo ends what could be redone, as
   any change does: to look at the cloth and then redo, redo first.
 - A panel that has no cloth for a while (its creases cross, say) keeps its

@@ -23,12 +23,19 @@
   middle of a narrow gap: it pushed cloth along a gap of 3 mm, which then swung for ever.
 - In a gap narrower than twice what cloth keeps off the skin, a particle keeps half of the gap from both sides.
 - A triangle is looked at again after 2 cm at most.
-- Panels that start inside the body are put outside before the first step, arranged ones too and not only those carried
-  there. The lengths of loose cloth are put right on the skin before it may move. Those of cloth that is being sewn are
-  not: tried on the T-shirt body, cloth then went through itself in 23 places instead of 6.
+- The corners of the cells round such a gap know both distances too, and beyond them the grid's own count. So the distance
+  runs on without a jump: it jumped by up to 1.45 cm from the last such cell to the next one while only the gap's own cells had
+  them. Where three parts of the skin meet, as at the crotch, the grid's distances stay.
+- Loose cloth that is arranged inside the body comes out of it 0.006 cm in each pass, some 20 cm a second, inside the normal
+  sub-step: its lengths, its friction and the cloth on it follow. It gains no speed from that, and nothing takes it further in.
+  Twice as fast it leaps off a ball again. Panels held up for their seams are pushed out at once, as before: coming out while
+  the seams close, the pleats of a skirt went through each other in 10 of 22 runs instead of 4.
 - A plane moves a corner beside one that stands still at most twice as far as the cloth is too near.
 
 ## What follows
 
-- The first step after loose cloth is arranged inside the body takes longer, up to about a tenth of a second.
+- Loose cloth 8 cm deep in the body is seen inside it for a quarter of a second.
+
+Tried, and not kept: to put such cloth outside before the first step and its lengths right there. It saw no other cloth, and a
+sheet lying on another one inside a ball or an arm ended through it in 38 of 192 runs (0 of 288 now, 4 of 240 before).
 - A particle leaves the body by the nearest skin. A panel laid past the middle of an arm comes out on its other side.
