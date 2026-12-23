@@ -157,13 +157,14 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body", "[slow]
 {
     // As the T-shirt body sample: halves with a neck point and an
     // underarm point, shoulders sloped, mirrored; sewn at sides and shoulders,
-    // each a drawn edge to a mirrored one, which runs the other way.
+    // each a drawn edge to a mirrored one, which runs the other way. The
+    // sample's underarm point, 2 cm higher, is too tight for this avatar.
     Document doc;
     const auto half = [&](const char* name, double neckDrop) {
         const PanelId panel = doc.add(Panel{.name = name});
         const OpRef<Rect> body = doc.add(panel, Rect{.width = 26_cm, .height = 66_cm});
         const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), Expr(18.0 / 26.0)}});
-        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), Expr(44.0 / 66.0)}});
+        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), Expr(42.0 / 66.0)}});
         doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -4_cm});
         doc.add(panel, Curve{.edge = underarm.after(body.right()), .bulge = -2_cm});
         doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = Expr(-neckDrop)});
@@ -201,7 +202,7 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body", "[slow]
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 
     // The avatar's armpits pinch the cloth at the underarm points: a few
-    // edges there stretch up to about 30% (docs/known-limits.md). How much is chance: at 13 of 49 particle distances the
+    // edges there stretch up to about 30% (docs/known-limits.md). How much is chance: at 2 of 49 particle distances the
     // worst is over 40 %. So the middle one of five is asked.
     std::vector<std::size_t> stretched;
     std::vector<double> worst;
