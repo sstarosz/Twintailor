@@ -142,8 +142,8 @@ struct Stitch {
     double under = 0.0;
     // Degrees the cloth is turned at its seam here, positive towards the front: Seam::fold at the seam's
     // upper end, Seam::opens less at its lower end. And how firmly that is kept: Seam::hold, less where the
-    // fold fades out (CreaseLine::fadesBelow). A seam with no fold turns nothing and holds all (0 and 1): it
-    // folds as the cloth pleases. A fold that has opened to nothing turns nothing and holds nothing (0 and
+    // fold fades out (CreaseLine::fadesBelow). A seam with no fold turns nothing and holds all (0 and 1): the
+    // cloth bends across it as beside it. A fold that has opened to nothing turns nothing and holds nothing (0 and
     // 0): there the cloth resists folding across the seam as it does inside a panel.
     double fold = 0.0;
     double hold = 1.0;

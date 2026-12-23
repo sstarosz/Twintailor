@@ -65,4 +65,8 @@ The tries were made with the bending of pull request 566, whose cloth is softer 
 - Small bends move more than before, and cloth that moves fast through itself is caught less well: a sheet that the hand draws
   over itself, and a tube that drops on a cone, went through themselves at more particle distances. With the cloth against
   cloth of pull request 566 they do so no more often than without this change, so it goes in after that one.
-- The fold of a seam is still not slowed.
+- A strip as short as 4 cm loses 0.4 to 0.7 of what theory says. That is the bending of coarse triangles and not the damping:
+  the energy of the bends themselves, summed for that swing without running it, is 0.38, 0.53, 0.73 and 0.67 of the beam's at
+  2, 1.5, 1 and 0.7 cm, and the strip loses 0.38, 0.54, 0.73 and 0.67. Half of what is missing is that triangles held still are
+  counted as if they bent.
+- Neither the fold of a seam nor the bending across it is slowed yet.

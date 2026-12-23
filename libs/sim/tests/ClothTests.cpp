@@ -1,6 +1,7 @@
 // Unit tests of Cloth.cpp: the hand, pins, panels left out and pressed pleats.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -487,28 +488,41 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats fo
     EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
 }
 
-TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
-{
-    // The panel of the test above, at 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step), each fold two particle
-    // distances wide. Particles beside a crease, and the edges of two folds that meet, were kept a particle distance
-    // apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5 to 7 cm/s for good.
-    for (const double distance : {2.0, 1.5, 1.0}) {
+// The panel of the test above, each fold two particle distances wide, its creases pressed by `angle` degrees and its pleats
+// `further` apart than those, as cm at particles 1.5 cm apart. It hangs from its upper edge.
+struct NarrowPleats {
+    ClothMesh mesh;
+    Cloth cloth;
+
+    static NarrowPleats of(double distance, double angle, double further = 0.0)
+    {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const double scale = distance / 1.5;
-        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(24.0 * scale), .height = 20_cm});
-        const auto fold = [&](double at, double angle) {
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr((24.0 + further) * scale), .height = 20_cm});
+        const auto fold = [&](double at, double turned) {
             const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
-            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+            doc.add(panel, Crease{.line = line.line(), .angle = turned});
         };
-        fold(6.0 * scale, -140.0);
-        fold(9.0 * scale, 140.0);
-        fold(15.0 * scale, 140.0);
-        fold(18.0 * scale, -140.0);
+        fold(6.0 * scale, -angle);
+        fold(9.0 * scale, angle);
+        fold((15.0 + further) * scale, angle);
+        fold((18.0 + further) * scale, -angle);
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
         for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        return {std::move(mesh), std::move(cloth)};
+    }
+};
+
+TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
+{
+    // At 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step). Particles beside a crease, and the edges of two folds that meet,
+    // were kept a particle distance apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5
+    // to 7 cm/s for good.
+    for (const double distance : {2.0, 1.5, 1.0}) {
+        auto [mesh, cloth] = NarrowPleats::of(distance, 140.0);
         run(cloth, Body{}, 4.0);
         double fastest = 0.0;
         while (cloth.time() < 6.0) {
@@ -522,8 +536,58 @@ TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance
     }
 }
 
+TEST_CASE("pleats pressed flat hang without going through themselves, however far apart they are")
+{
+    // Where a layer hung from its pins touched the pinned edge of the next, one corner beside them was thrown up to 24 cm in
+    // one correction: the cloth went through itself in hundreds of places, and in one case of three broke down altogether.
+    for (const double distance : {2.0, 1.5})
+        for (const double further : {1.5, 2.5, 4.0}) {
+            auto [mesh, cloth] = NarrowPleats::of(distance, 180.0, further);
+            std::size_t most = 0;
+            double fastest = 0.0;
+            while (cloth.time() < 3.0) {
+                cloth.step(Body{});
+                most = std::max(most, crossings(mesh, cloth.positions()));
+                fastest = std::max(fastest, cloth.fastest());
+            }
+            std::printf("      pleats pressed flat at %.1f cm, %.1f cm further apart: at most %zu triangles through each other, fastest %.0f cm/s\n", distance, further, most, fastest);
+            EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
+            EXPECT((most == 0), "no cloth goes through cloth at any time");
+        }
+}
+
 //----------------------------------------------------------------------------
 // The cloth falling, hanging and resting.
+
+TEST_CASE("a band sewn across a seam that folds almost right back comes to rest, whatever the particles' distance: layers through each other by a hair are not thrown apart", "[slow]")
+{
+    double worst = 0.0;
+    for (const double particles : {1.8, 2.0, 2.2}) {
+        Document doc;
+        const PanelId band = doc.add(Panel{.name = "band"}), left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
+        const OpRef<Rect> strip = doc.add(band, Rect{.width = 24_cm, .height = 5_cm}), one = doc.add(left, Rect{.width = 12_cm, .height = 12_cm}), other = doc.add(right, Rect{.width = 12_cm, .height = 12_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 102.5, 0}});
+        doc.arrange(left, Arrangement{.placed = true, .at = {-7.5, 92.5, 0}});
+        doc.arrange(right, Arrangement{.placed = true, .at = {7.5, 92.5, 0}});
+        Seam under = Seam::between({left, one.right()}, {right, other.left()});
+        under.fold = 170.0;
+        doc.add(under);
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.0}, {strip.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({left, one.top()}, false)}});
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.5}, {strip.bottom(), 1.0}, true}}, .b = {SeamStretch::whole({right, other.top()}, false)}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+            if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 3.5);
+        double fastest = 0.0;
+        for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      %.1f cm particles: at most %.2f cm/s from 3.5 to 4 s\n", particles, fastest);
+        worst = std::max(worst, fastest);
+    }
+    EXPECT(worst < 2.0, "it hangs still");
+}
 
 TEST_CASE("a dropped cloth comes to rest on the floor")
 {
@@ -1602,7 +1666,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
                 plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
     EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
     EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
-    EXPECT((opening.lower > plain.lower + 15.0), "and near its lower end, where it has opened to nothing, the cloth goes round: rounder than a seam with no fold, which nothing keeps from folding");
+    EXPECT((plain.upper > 100.0 && plain.lower > 100.0), "with no fold the cloth goes round at the seam, as it does beside it");
 }
 
 // #100
@@ -1727,6 +1791,44 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
 
     cloth.leaveOut({1});
     EXPECT(cloth.openSeams().empty(), "the seam of a panel left out holds nothing, and is not open");
+}
+
+TEST_CASE("cloth at rest does not move when a seam elsewhere is given up") {
+    // A sheet lies on a ball. A metre away two pinned pieces are 6 cm apart, and the seam between them cannot close.
+    // Beside it a pair with a seam of its own, which closes at once, hangs from its two outer corners.
+    Document doc;
+    const auto piece = [&](double width, double height, Vec3 at, double tilt) {
+        const PanelId panel = doc.add(Panel{});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = height});
+        doc.arrange(panel, Arrangement{.placed = true, .at = at, .tilt = tilt});
+        return std::pair{panel, rect};
+    };
+    piece(26, 26, {0.3, 108.6, 0.2}, -90);
+    const auto [a, left] = piece(6, 10, {94, 100, 0}, 0);
+    const auto [b, right] = piece(6, 10, {106, 100, 0}, 0);
+    const auto [c, one] = piece(10, 20, {-100, 100, 0}, 0);
+    const auto [d, other] = piece(10, 20, {-89, 100, 0}, 0);
+    doc.add(Seam::between({a, left.right()}, {b, right.left()}));
+    doc.add(Seam::between({c, one.right()}, {d, other.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t panel : {1u, 2u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    for (const uint32_t panel : {3u, 4u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point)
+            if (cloth.positions()[panel][point].y > 109.9 && std::abs(cloth.positions()[panel][point].x + 94.5) > 10.0) cloth.pin(panel, point);
+    const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 48));
+
+    run(cloth, ball, 1.0);
+    EXPECT((cloth.sewing() && cloth.draped() == std::vector<std::uint32_t>{3, 4}), "the pair whose seam is shut is draped, while the other is still being sewn");
+    while (cloth.sewing()) cloth.step(ball);
+    const Placement lay = cloth.positions();
+    run(cloth, ball, 1.0);
+    REQUIRE(cloth.sound());
+    double moved = 0.0;
+    for (std::size_t i = 0; i < lay[0].size(); ++i) moved = std::max(moved, length(cloth.positions()[0][i] - lay[0][i]));
+    CAPTURE(moved);
+    EXPECT(moved < 0.01, "the sheet on the ball stays where it lies");
 }
 
 TEST_CASE("a stitch left a little open when sewing ended is not drawn in again after a change: the garment is not sewn again")
@@ -2186,6 +2288,63 @@ TEST_CASE("with the first part of a split edge sewn and draped, sewing the secon
         std::printf("      the second part: %.2f cm apart, then %.2f; the first part strays %.2f cm\n", apart, widest(*now), moved);
         EXPECT((!now->sewing() && widest(*now) < joinedWithin && now->openSeams().empty()), "the second part closes");
         EXPECT(moved < 0.5, "the first part stays where it was");
+    }
+}
+
+TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever it was laid, also one narrower than the one worn, whose seam stays shut meanwhile", "[slow]")
+{
+    // The first hangs loose below the arm. The second is laid round the arm nearer than that, so it starts partly inside the first.
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    for (const double round : {6.5, 5.6}) {
+        Document doc;
+        const auto sleeve = [&](const char* name, double radius) {
+            const PanelId panel = doc.add(Panel{.name = name});
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        };
+        sleeve("shirt", 6.3);
+        sleeve("jacket", round);
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off) {
+            start[panel].clear();
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), off * std::sin(angle)});
+            }
+        };
+        lay(0, 7.3), lay(1, 9.0);
+        Cloth shirt(mesh, start);
+        shirt.leaveOut({1});
+        run(shirt, body, 2.0);
+        for (const double clear : {3.0, 1.5}) {
+            start = shirt.positions();
+            lay(1, arm + clear);
+            Cloth cloth = Cloth::resumed(mesh, start, shirt.time(), false, {0});
+            const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel != pair.second.panel; }); };
+            const auto laid = through();
+            std::array<double, 2> open{};  // of each sleeve, its widest stitch now
+            double opened = 0.0;
+            for (int step = 0; step < 180; ++step) {
+                cloth.step(body);
+                open = {};
+                for (const Stitch& s : mesh.stitches) open[s.panelA] = std::max(open[s.panelA], length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+                opened = std::max(opened, open[0]);
+            }
+            const auto roundness = [&](std::size_t panel) {
+                double sum = 0.0;
+                for (const Vec3& at : cloth.positions()[panel]) sum += std::hypot(at.y - 100.0, at.z);
+                return sum / static_cast<double>(cloth.positions()[panel].size());
+            };
+            std::printf("      %.1f cm round, laid %.1f cm off the arm: the sleeves go through each other at %td places, then at %td; the worn seam opened %.2f mm on the way\n", round, clear, laid, through(),
+                        10.0 * opened);
+            EXPECT((laid > 20), "the second sleeve starts partly inside the first");
+            EXPECT((through() == 0), "no cloth of one goes through the other at the end");
+            EXPECT((roundness(1) > roundness(0)), "the second is outside the first");
+            EXPECT((open[1] < 0.01), "its seam is shut");
+            EXPECT((opened < 0.01), "the seam that was shut stays shut while the other is sewn");
+        }
     }
 }
 

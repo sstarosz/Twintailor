@@ -26,6 +26,8 @@
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **Damping works with fine particles too**: cloth stops swinging as soon at 1 and 0.5 cm between particles as at 2 cm.
+- **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
+  to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
@@ -34,6 +36,8 @@
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
   while others are still being sewn. It hung in the air until the last seam was shut.
+- **Each garment is sewn by itself**: one whose seams are shut, or cloth without a seam, no longer moves when a seam of
+  another garment is given up.
 - **Seams stay shut** when cloth is pulled hard beside them in 3D.
 - **A garment wraps the body at once**: all its seams, those of the collar and the bands too, are pulled shut together
   within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.
@@ -54,6 +58,10 @@
   a fifth less: only cloth that moved is looked through for cloth that went through it. A garment with a
   finer collar takes half the time once it is sewn: the collar's extra sub-steps are kept only while it is
   sewn on.
+- **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
+  thrown to and fro.
+- **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
+  into a ring is a ring.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
@@ -62,6 +70,9 @@
   It was the thickest fabric in the scene, and a millimetre, so a shirt under a thick jacket stood off everything.
 - **A closed seam is one row of points**: its two sides are exactly together, also where four pieces meet at the side of a
   waistband, and Export OBJ joins them there. A garment whose seams were held a little open is sewn sooner.
+- **A jacket stays over the shirt**: the cloth knows which garment is worn over which, by where you laid them, and brings
+  cloth that is on the wrong side back through. A garment sewn over one that is draped already ends over it, also where it
+  was laid partly inside it.
 - **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
