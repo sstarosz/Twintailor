@@ -183,8 +183,6 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body", "[slow]
 
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    // Not every distance will do: at 7 of 25 between 1.6 and 2.4 cm, 2 cm among them, a corner of the armhole that starts in
-    // front of the arm stays there (docs/known-limits.md).
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2.1_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
