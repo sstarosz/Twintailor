@@ -28,6 +28,8 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   A tangle, cloth that goes through each other in one place, moves and turns as one piece. Before it lost all speed.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
   crease, which brings it back.
+- The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
+  a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
 
 ## What follows
 

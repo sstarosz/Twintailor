@@ -79,6 +79,7 @@ struct Particles {
         uint32_t particle;
         double lightness;  // what it had before it was taken hold of
         Vec3 to;
+        Vec3 each{};       // how far the hand takes it in each sub-step of this step
     };
     std::optional<Held> held;
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty

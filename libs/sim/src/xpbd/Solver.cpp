@@ -2100,6 +2100,13 @@ Solver::Now Solver::startStep(const Body& body) {
     for (std::size_t p = 0; p < put_.size(); ++p)
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     cloth_.from = cloth_.at;
+    if (cloth_.held) {
+        // Evenly through the step: there in its first few sub-steps, and waiting for the rest, it would jerk the cloth along
+        // at its top speed sixty times a second, however slowly the hand goes.
+        const Vec3 left = cloth_.held->to - cloth_.at[cloth_.held->particle];
+        const double far = length(left), most = leadSpeed * stepSeconds;
+        cloth_.held->each = left * ((far > most ? most / far : 1.0) / substeps_);
+    }
     const double touching = apartWhenTouching(thickness_, thickness_);
     const double untilNext = roomEvery * h;
     const Now now{.h = h, .untilNext = untilNext, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
@@ -2159,11 +2166,9 @@ void Solver::moveFreely(std::size_t piece, const Now& now) {
         cloth_.pushedOut[i] = {};
         cloth_.pressed[i] = 0.0;
         cloth_.before[i] = cloth_.at[i];
-        // The hand: the held particle goes towards where it is led.
+        // The hand: the held particle goes to where it is led.
         if (cloth_.held && cloth_.held->particle == i) {
-            const Vec3 left = cloth_.held->to - cloth_.at[i];
-            const double far = length(left), most = leadSpeed * now.h;
-            cloth_.at[i] = far > most ? cloth_.at[i] + left * (most / far) : cloth_.held->to;
+            cloth_.at[i] = cloth_.at[i] + cloth_.held->each;
         }
         if (cloth_.lightness[i] == 0.0) continue;
         cloth_.speed[i].y -= falls;
@@ -2328,7 +2333,8 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * now.h);
     for (const uint32_t i : pieces_[piece].particles) {
         if (cloth_.lightness[i] == 0.0) {
-            cloth_.speed[i] = {};
+            // The hand's speed is its own, and the cloth has it when it is let go.
+            cloth_.speed[i] = cloth_.held && cloth_.held->particle == i ? cloth_.held->each * (1.0 / now.h) : Vec3{};
             continue;
         }
         cloth_.speed[i] = (cloth_.at[i] - cloth_.before[i]) * (keep / now.h);

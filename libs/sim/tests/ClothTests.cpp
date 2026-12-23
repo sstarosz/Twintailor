@@ -85,6 +85,43 @@ TEST_CASE("a held particle is led by the hand and the cloth follows it")
     EXPECT((!cloth.holding()), "a particle that is not there is not held");
 }
 
+TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and the cloth flies on when it is let go")
+{
+    // The held particle was at its place for the step within its first few sub-steps, at 3 m a second, and stood still for
+    // the rest: sixty times a second the cloth was jerked along, and it was drawn through the cloth it lay on.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 200, 0}, .tilt = 90});
+    for (const double distance : {2.0, 1.0}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        // By the middle of an edge, along the cloth.
+        const std::vector<Vec3>& at = cloth.positions()[0];
+        const auto led = static_cast<uint32_t>(std::ranges::max_element(at, {}, [](Vec3 p) { return p.x - 0.1 * std::abs(p.z); }) - at.begin());
+        const Vec3 from = at[led];
+        const auto along = [&] {
+            double all = 0.0;
+            for (const Vec3& p : cloth.positions()[0]) all += p.x;
+            return all / static_cast<double>(cloth.positions()[0].size());
+        };
+        constexpr double speed = 150.0;
+        double stretch = 0.0;
+        for (int i = 1; i <= 30; ++i) {
+            cloth.hold(0, led, from + Vec3{speed * i / 60.0, 0, 0});
+            cloth.step(Body{});
+            if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+        }
+        cloth.letGo();
+        const double before = along();
+        cloth.step(Body{});
+        const double flies = (along() - before) * 60.0;
+        std::printf("      led at %.0f cm/s, particles %.0f cm apart: stretched %.0f%%, and flies on at %.0f cm/s\n", speed, distance, 100.0 * stretch, flies);
+        EXPECT((stretch < 0.05), "the hand does not stretch it");
+        EXPECT((flies > 0.7 * speed), "let go, it goes on about as fast as it was led");
+    }
+}
+
 TEST_CASE("a panel left out stays where it is and nothing touches it; taken back, it carries on")
 {
     // Two sheets lying flat in the air, one above the other.

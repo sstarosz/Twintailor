@@ -26,7 +26,7 @@
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **Cloth falls and slides as fast as it should**: near other cloth it went no faster than about 1 m a second, and
-  loose cloth fell no faster than 2 to 3.
+  loose cloth fell no faster than 2 to 3. Pulled in 3D it follows the pointer evenly, without jerks.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
