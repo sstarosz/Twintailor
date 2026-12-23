@@ -148,6 +148,8 @@ there is now is `xpbd::Solver`.
             what the user did (a session::Gesture or a signal)
 
 - `core` turns a document into outlines, from scratch, every time.
+- `sim::meshOf` makes the mesh from those outlines alone, but for frozen panels: they keep the particles they have in the
+  mesh before ([decision 0135](decisions/0135-a-frozen-panel-keeps-still-and-is-touched.md)).
 - The open document is changed through `session::Session`, by commands; its
   `Editor` does the work, and `Session` works out again only what a change
   touched (version numbers, see Performance).

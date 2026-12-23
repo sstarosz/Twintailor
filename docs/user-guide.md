@@ -737,11 +737,14 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Freeze a panel**: the snowflake on a panel's row in the Outliner, or Shift+F
   for the selected panels. A frozen panel keeps still, and other cloth rests on
   it and hangs from its seams. Use it to dress an avatar a garment at a time:
-  drape the shirt, freeze it, then sew the skirt over it. The same button or key
+  drape the shirt, freeze it, then sew the skirt over it. Changing what is sewn to
+  it leaves it exactly as it is. The same button or key
   unfreezes it, and it moves again from where it is. A frozen panel is drawn
   pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is not
   an undo step and is saved with the file. A panel is either frozen or
-  deactivated: freezing a deactivated one activates it.
+  deactivated: freezing a deactivated one activates it. For cloth that other
+  cloth lies on, freeze it: deactivated, even for a moment, it lets that cloth
+  through.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
