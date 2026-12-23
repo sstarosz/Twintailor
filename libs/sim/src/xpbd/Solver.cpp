@@ -1875,23 +1875,25 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
     const std::size_t count = cloth.at.size();
     gone_.resize(count);
     part_.resize(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        gone_[i] = cloth.at[i] - roomFrom_[i];
-        part_[i] = 1.0;
-        stoppedFrom_[i] = {};
-        const double room = room_[i];
-        if (dot(gone_[i], gone_[i]) <= room * room) continue;
-        // Round the way it goes on, from its start to its end, it has its room to every side. What goes beyond is put back
-        // there the shortest way, so that it goes on along its way: pulled back to its start, cloth that falls fast would be
-        // stopped in the air by leaving its way by a hair.
-        const double along = farAhead_[i] > 0.0 ? std::clamp(dot(gone_[i], ahead_[i]) / (farAhead_[i] * farAhead_[i]), 0.0, 1.0) : 0.0;
-        const Vec3 on = ahead_[i] * along, aside = gone_[i] - on;
-        const double far = length(aside);
-        if (far <= room) continue;
-        stoppedFrom_[i] = gone_[i];
-        gone_[i] = on + aside * (room / far);
-        cloth.at[i] = roomFrom_[i] + gone_[i];
-    }
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) {
+            gone_[i] = cloth.at[i] - roomFrom_[i];
+            part_[i] = 1.0;
+            stoppedFrom_[i] = {};
+            const double room = room_[i];
+            if (dot(gone_[i], gone_[i]) <= room * room) continue;
+            // Round the way it goes on, from its start to its end, it has its room to every side. What goes beyond is put back
+            // there the shortest way, so that it goes on along its way: pulled back to its start, cloth that falls fast would be
+            // stopped in the air by leaving its way by a hair.
+            const double along = farAhead_[i] > 0.0 ? std::clamp(dot(gone_[i], ahead_[i]) / (farAhead_[i] * farAhead_[i]), 0.0, 1.0) : 0.0;
+            const Vec3 on = ahead_[i] * along, aside = gone_[i] - on;
+            const double far = length(aside);
+            if (far <= room) continue;
+            stoppedFrom_[i] = gone_[i];
+            gone_[i] = on + aside * (room / far);
+            cloth.at[i] = roomFrom_[i] + gone_[i];
+        }
+    });
     // Particles sewn into one point go only as far as the one that is stopped first. Each stopped by itself, and joined again
     // after, they would pull each other to and fro and never rest.
     const auto goAsOne = [&] {
@@ -1908,6 +1910,32 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         const Vec3 least = gone_[*std::ranges::min_element(point, {}, [&](uint32_t i) { return dot(gone_[i], gone_[i]); })];
         for (const uint32_t i : point) gone_[i] = least, cloth.at[i] = roomFrom_[i] + least;
     }
+    // However much of its way each goes, most pairs do not use up what is between them: they stop nothing and are left aside.
+    emptied(mayStopTogether_, together_.size());
+    inStretches(together_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        for (std::size_t n = from; n < to; ++n) {
+            const Together& one = together_[n];
+            const std::size_t second = one.sides ? 2 : 1;
+            double first = 0.0, other = 0.0;
+            for (std::size_t k = 0; k < 4; ++k) (k < second ? first : other) = std::max(k < second ? first : other, dot(gone_[one.who[k]], gone_[one.who[k]]));
+            constexpr double surely = 0.99;  // the last digits are left to the look at it below
+            if (std::sqrt(first) + std::sqrt(other) > surely * wallUsed * one.apart) mayStopTogether_[stretch].push_back(static_cast<uint32_t>(n));
+        }
+    });
+    emptied(mayStopWall_, walls_.size());
+    inStretches(walls_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        for (std::size_t n = from; n < to; ++n) {
+            const Wall& wall = walls_[n];
+            const std::size_t second = wall.sides ? 2 : 1;
+            std::array<double, 2> most{-std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
+            for (std::size_t k = 0; k < 4; ++k) {
+                const double along = dot(gone_[wall.who[k]], wall.way);
+                double& side = most[k < second ? 0 : 1];
+                side = std::max(side, std::max(k < second ? -along : along, 0.0) - wall.beyond[k]);
+            }
+            if (most[0] + most[1] > wallUsed * wall.apart) mayStopWall_[stretch].push_back(static_cast<uint32_t>(n));
+        }
+    });
     // The two of a wall share what is between them as far as each would go. One that goes away makes room for one that comes
     // after it, so that cloth goes on together. What is stopped makes less: it is asked again until none is in the way.
     // One that is still in the way after that gets the room it has whatever the other does, which leaves nothing to ask.
@@ -1917,7 +1945,8 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         const auto goOnly = [&](uint32_t particle, double part) {
             if (part < part_[particle] - 1e-12) part_[particle] = part, stopped = true;
         };
-        for (const Together& one : together_) {
+        for (const uint32_t n : std::views::join(mayStopTogether_)) {
+            const Together& one = together_[n];
             const double most = wallUsed * one.apart;
             const std::size_t second = one.sides ? 2 : 1;
             double further = 0.0, ofAll = 0.0;
@@ -1939,7 +1968,8 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
                 if (far * part_[particle] > most / 2.0) goOnly(particle, std::max(part, most / (2.0 * far)));
             }
         }
-        for (const Wall& wall : walls_) {
+        for (const uint32_t n : std::views::join(mayStopWall_)) {
+            const Wall& wall = walls_[n];
             const std::size_t second = wall.sides ? 2 : 1;
             std::array<double, 4> towards{};
             // How far each of the two would go towards the other, and how far it still may, past the nearest one of its side.
