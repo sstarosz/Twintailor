@@ -149,6 +149,9 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin; tried, the thick sheet makes no difference today | layering, 22 December 2026 |
 | A collar on a flat round neckline held still in the air: a stand 3 cm high, a leaf folded down over it by 170 degrees, and the neckline's two halves starting 20 cm in front of it and behind | the leaf lies outside the stand, neither through the other; sewn by itself the collar does so, sewn at the same time as the shirt it keeps about 9 places through itself | the uniform's collar, 23 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
+| A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
+| A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
+| A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
 
 ## What it does not say
 
@@ -158,6 +161,3 @@ It becomes a set-up when its turn comes, and its line then goes.
 - Garments and repeated timings are not in it. On GitHub the time of a step is not rated at all, as its computers differ.
 - The history on GitHub is of answers from there. A run of your own machine is compared with another of your own.
 - The droop of a strip is compared with a beam that bends little; the strips droop up to a quarter of their length.
-| A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
-| A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
-| A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
