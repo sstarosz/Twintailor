@@ -13,6 +13,7 @@ twintailor_library(sim
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp
+        src/SpotsBefore.cpp
         src/Spread.cpp
         src/Step.cpp
         src/xpbd/Solver.cpp
