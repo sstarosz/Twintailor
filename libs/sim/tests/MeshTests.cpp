@@ -949,3 +949,92 @@ TEST_CASE("a seam's fold that opens gives its stitches less and less fold toward
     const ClothMesh plain = sewn(0.0, 0.0, 1.0);
     EXPECT((std::ranges::all_of(plain.stitches, [](const Stitch& stitch) { return stitch.fold == 0.0 && stitch.hold == 1.0; })), "a seam with no fold has stitches that turn nothing");
 }
+
+TEST_CASE("a panel that keeps its particles has them whatever is done to the panels sewn to it, and is sewn at every one of them")
+{
+    // A sleeve's cap sewn to two edges of different panels that meet at a shoulder, and a band sewn to both of those.
+    Document doc;
+    const PanelId sleeve = doc.add(Panel{.name = "sleeve"}), front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"}), band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> cap = doc.add(sleeve, Rect{.width = 40_cm, .height = 20_cm});
+    doc.add(sleeve, Curve{.edge = cap.top(), .bulge = 5_cm});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm}), backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    doc.add(Seam{.a = {SeamStretch::whole({sleeve, cap.top()}, false)}, .b = {SeamStretch::whole({front, frontRect.bottom()}), SeamStretch::whole({back, backRect.bottom()})}});
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+    const ClothMesh before = meshOf(doc, evaluate(doc));
+    const PanelMesh& was = *before.find(sleeve);
+    const std::vector<uint32_t>& capWas = was.along(cap.top())->points;
+
+    const auto keeps = [&](const Document& changed, const char* what) {
+        const Result shapes = evaluate(changed);
+        const ClothMesh now = meshOf(changed, shapes, {.before = &before, .kept = {sleeve}});
+        const PanelMesh& kept = *now.find(sleeve);
+        INFO(what);
+        EXPECT((kept.points == was.points && kept.triangles == was.triangles), "the same particles and triangles");
+        EXPECT((meshOf(changed, shapes).find(sleeve)->points != was.points), "which it would not have been left with");
+        const auto sleeveIndex = static_cast<uint32_t>(&kept - now.panels.data());
+        EXPECT((std::ranges::all_of(capWas, [&](uint32_t point) {
+                   return std::ranges::any_of(now.stitches, [&](const Stitch& s) { return (s.panelA == sleeveIndex && s.pointA == point) || (s.panelB == sleeveIndex && s.pointB == point); });
+               })),
+               "each particle of its cap is sewn");
+        // Every particle of the two edges is sewn to the cap, and the shoulder's corners to one place of it.
+        for (const auto& [panel, edge] : {std::pair<PanelId, EdgeRef>{front, frontRect.bottom()}, {back, backRect.bottom()}}) {
+            const auto index = static_cast<uint32_t>(now.find(panel) - now.panels.data());
+            EXPECT((std::ranges::all_of(now.find(panel)->along(edge)->points, [&](uint32_t point) {
+                       return std::ranges::count_if(now.stitches, [&](const Stitch& s) {
+                                  return (s.panelA == sleeveIndex && s.panelB == index && s.pointB == point) || (s.panelB == sleeveIndex && s.panelA == index && s.pointA == point);
+                              }) == 1;
+                   })),
+                   "and each particle of what is sewn to it, once");
+        }
+        EXPECT((std::ranges::all_of(now.panels, [](const PanelMesh& mesh) { return mesh.problem.empty() && watertight(mesh); })), "all of them mesh");
+    };
+    const auto with = [&](const auto& change) {
+        Document changed = doc;
+        change(changed);
+        return changed;
+    };
+    keeps(with([&](Document& d) { d.setParticleDistance(front, 0.7); }), "a finer front");
+    keeps(with([&](Document& d) { d.set(frontRect, &Rect::width, 27_cm); }), "a wider front: the shoulder meets another place of the cap");
+    keeps(with([&](Document& d) { d.set(frontRect, &Rect::width, 11.3_cm); d.set(backRect, &Rect::width, 90_cm); }), "a narrow front and a gathered back");
+    keeps(with([&](Document& d) { d.setParticleDistance(front, 9.0); d.setParticleDistance(back, 9.0); d.set(frontRect, &Rect::width, 25_cm); }), "coarser ones");
+}
+
+TEST_CASE("a panel that keeps its particles is meshed anew once its own outline or particle distance is another")
+{
+    Document doc;
+    const PanelId kept = doc.add(Panel{.name = "kept"}), other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 20_cm, .height = 30_cm}), otherRect = doc.add(other, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(Seam::between({kept, rect.right()}, {other, otherRect.left()}));
+    const ClothMesh before = meshOf(doc, evaluate(doc));
+    const auto asAnew = [&](const Document& changed) {
+        const Result shapes = evaluate(changed);
+        return meshOf(changed, shapes, {.before = &before, .kept = {kept}}).find(kept)->points == meshOf(changed, shapes).find(kept)->points;
+    };
+    Document wider = doc;
+    wider.set(rect, &Rect::width, 24_cm);
+    EXPECT(asAnew(wider), "another outline");
+    Document finer = doc;
+    finer.setParticleDistance(kept, 1.0);
+    EXPECT(asAnew(finer), "another distance");
+    Document creased = doc;
+    creased.add(kept, Crease{.line = creased.add(kept, Line{.from = rect.bottomLeft(), .angle = 80_deg}).line()});
+    EXPECT(asAnew(creased), "a crease that ends on the outline where it has no particle");
+}
+
+TEST_CASE("a seam sewn anew to part of an edge that keeps its particles starts and ends at the nearest of them")
+{
+    Document doc;
+    const PanelId kept = doc.add(Panel{.name = "kept"}), pocket = doc.add(Panel{.name = "pocket"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm}), pocketRect = doc.add(pocket, Rect{.width = 15_cm, .height = 5_cm});
+    const ClothMesh before = meshOf(doc, evaluate(doc));
+    doc.add(Seam{.a = {{kept, {rect.bottom(), 0.27}, {rect.bottom(), 0.64}, true}}, .b = {SeamStretch::whole({pocket, pocketRect.top()}, false)}});
+    const ClothMesh now = meshOf(doc, evaluate(doc), {.before = &before, .kept = {kept}});
+    EXPECT((now.find(kept)->points == before.find(kept)->points), "it keeps them");
+    // 10.8 cm to 25.6 cm, with a particle every 2 cm.
+    double first = 1e9, last = -1e9;
+    for (const Stitch& stitch : now.stitches) first = std::min(first, now.panels[stitch.panelA].points[stitch.pointA].x), last = std::max(last, now.panels[stitch.panelA].points[stitch.pointA].x);
+    EXPECT_NEAR(first, 10.0, 1e-6);
+    EXPECT_NEAR(last, 26.0, 1e-6);
+    EXPECT((now.stitches.size() == 9 && now.find(pocket)->along(pocketRect.top())->points.size() == 9), "and the whole of the other edge is sewn between");
+}

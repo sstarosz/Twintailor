@@ -424,7 +424,11 @@ void Session::followShapes(bool now) {
     }
     // A drape brought back is put on a mesh of the same outlines: made now, not in the background.
     ClothMesher& mesher = state_->mesher;
-    const bool remeshed = mesher.remesh(editor_, now || drapeBack.has_value());
+    // A frozen panel keeps the particles that its cloth is made of.
+    KeptPanels kept;
+    if (drapeBack || state_->simulation->exists()) kept.panels = state_->scene.frozen;
+    if (drapeBack) kept.before = drapeBack->mesh;
+    const bool remeshed = mesher.remesh(editor_, now || drapeBack.has_value(), kept);
     if (std::optional<std::string> failed = mesher.takeProblem()) state_->toTell = std::move(failed);
     // Where its particles are arranged is worked out again only when the mesh or a placement changed.
     const bool rearranged = mesher.arrange(document(), remeshed);
@@ -695,10 +699,6 @@ SceneState Session::state() const {
 // over as it is after a change of the pattern.
 void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
-    mesher.make(editor_);
-    mesher.arrange(document(), true);
-    const std::shared_ptr<const sim::ClothMesh>& mesh = mesher.mesh();
-
     sim::ClothMesh then;
     sim::Placement thenAt;
     for (const DrapedPanel& draped : drape.panels) {
@@ -708,10 +708,14 @@ void Session::hang(const SavedDrape& drape) {
         panel.points = draped.flat;
         panel.triangles = draped.triangles;
         panel.anchor = draped.anchor;
+        if (document().contains(draped.panel)) panel.particleDistance = document().get(draped.panel).particleDistance.value_or(defaultParticleDistance);
         then.panels.push_back(std::move(panel));
         thenAt.push_back(draped.at);
     }
+    mesher.make(editor_, {.panels = state_->scene.frozen, .before = std::make_shared<const sim::ClothMesh>(then)});
+    mesher.arrange(document(), true);
     if (then.panels.empty()) return;
+    const std::shared_ptr<const sim::ClothMesh>& mesh = mesher.mesh();
 
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());

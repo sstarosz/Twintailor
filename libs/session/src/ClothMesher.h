@@ -35,15 +35,22 @@ struct Placed {
     friend bool operator==(const Placed&, const Placed&) = default;
 };
 
+// The panels that keep their particles in the next mesh (sim::MeshSettings::kept).
+struct KeptPanels {
+    std::vector<PanelId> panels{};
+    std::shared_ptr<const sim::ClothMesh> before{};  // the mesh they have them in; none: the last one made
+};
+
 class ClothMesher {
 public:
     explicit ClothMesher(Threading threading) : threading_(threading) {}
     void setThreading(Threading threading) { threading_ = threading; }
 
     // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
-    bool remesh(const Editor& editor, bool now);
+    // Made again too when a panel need not keep its particles any more.
+    bool remesh(const Editor& editor, bool now, const KeptPanels& kept = {});
     // The mesh of the outlines as they are, made at once. Throws if it cannot be.
-    void make(const Editor& editor);
+    void make(const Editor& editor, const KeptPanels& kept = {});
     // Arranges the mesh again if it is another (`remeshed`) or a panel of it
     // stands elsewhere. Whether it did.
     bool arrange(const Document& doc, bool remeshed);
@@ -67,8 +74,9 @@ private:
     struct Of {
         std::uint64_t version = 0;
         std::uint64_t shapes = 0;
+        std::vector<PanelId> kept{};
     };
-    static Of stateOf(const Editor& editor);
+    static Of stateOf(const Editor& editor, const KeptPanels& kept);
     bool takeIfMade(const Document& doc, bool wait);
     void couldNotMake(Of state, const char* why);  // for takeProblem() and failed()
     bool stillDragged(const Editor& editor);
