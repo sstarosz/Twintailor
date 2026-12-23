@@ -217,9 +217,16 @@ private:
         uint32_t pair = 0;
         Nearest at;
         double least = 0.0;  // how near the two may come
-        bool asInPattern = false;  // both of one panel, with no fold between them
+        double towards = 0.0;      // how much nearer they come by going on as they do, if they get no wall
+        std::optional<Vec3> away;  // from the second to the first, or on each other's wrong side once they are not
+        enum Kind : uint8_t {
+            Walled,
+            AsInPattern,  // both of one panel, with no fold between them
+            NoSide,       // which side is which is not known
+            WrongSide,    // they are on each other's wrong side
+        } kind = Walled;
+        bool touches = false;
         bool besideCrease = false;  // both beside one crease, on either side of it
-        std::optional<Vec3> back;  // they are on each other's wrong side: from the second to the first once they are not
     };
     std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -246,6 +253,7 @@ private:
         bool sides = false;
     };
     Wall wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const;
+    std::vector<std::vector<Wall>> wallsIn_;  // of the Walled of each stretch of nearIn_, in their order
     std::vector<Wall> walls_;
     // Two with no wall between them, `apart` where room was found: neither comes nearer the other than that lets it.
     struct Together {
