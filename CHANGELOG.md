@@ -81,7 +81,8 @@
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
   pulled the paused cloth too.
 - **Freeze a panel**: the snowflake on its row in the Outliner, or Shift+F for the selected panels. It keeps still while
-  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
+  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it. It stays exactly as it is when a panel
+  sewn to it is made larger, finer or coarser.
   ![The School uniform's shirt draped and frozen, then its skirt sewn over
   it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
 - **A selected panel in 3D shows whether it is frozen**: a frozen one is pale blue, and a pale sand colour when it is selected. It was the

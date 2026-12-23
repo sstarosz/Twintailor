@@ -30,10 +30,17 @@ struct Result;
 
 namespace twintailor::sim {
 
+struct ClothMesh;
+
 struct MeshSettings {
     // Roughly how far apart particles are in a panel that has no distance of
     // its own (Panel::particleDistance); smaller is finer and slower.
     double particleDistance = defaultParticleDistance;
+    // Panels that keep the particles they have in the mesh `before`, however what they are sewn to
+    // changes: the other edge of the seam takes its particles from theirs. One whose own outline or
+    // particle distance is another now is meshed anew.
+    const ClothMesh* before = nullptr;
+    std::vector<PanelId> kept{};
 };
 
 // The particles along one edge of a panel, from the edge's start to its end.
@@ -162,6 +169,6 @@ struct ClothMesh {
     const PanelMesh* find(PanelId panel) const;
 };
 
-ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings = {});
+ClothMesh meshOf(const Document& doc, const Result& shapes, const MeshSettings& settings = {});
 
 } // namespace twintailor::sim
