@@ -475,7 +475,7 @@ void Session::followShapes(bool now) {
     }
     // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
     constexpr std::chrono::milliseconds aWhile{500};
-    if (remeshed || rearranged || simulation.exists()) {
+    if (remeshed || rearranged || simulation.exists() || mesher.behind(editor_.meshVersion())) {
         state_->prepared = false;
         state_->changedAt = std::chrono::steady_clock::now();
     } else if (!state_->prepared && std::chrono::steady_clock::now() - state_->changedAt >= aWhile) {
@@ -788,7 +788,7 @@ std::expected<sim::Obj, std::string> Session::obj() {
     note("Export OBJ");
     followBody();
     followShapes(true);
-    if (state_->mesher.failed(editor_.shapesVersion())) {
+    if (state_->mesher.failed(editor_.meshVersion())) {
         state_->toTell.reset();  // said here
         return std::unexpected("The cloth mesh could not be made, so there is nothing to export of the pattern as it is. Undo the last change and export again.");
     }

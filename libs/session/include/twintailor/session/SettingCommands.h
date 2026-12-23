@@ -84,16 +84,16 @@ struct SetConstruction {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// How fine a panel's cloth is meshed: a plain number from finestParticleDistance
+// How fine the panels' cloth is meshed: a plain number from finestParticleDistance
 // to coarsestParticleDistance, in cm.
 struct SetParticleDistance {
     static constexpr std::string_view logName = "SetParticleDistance";
 
-    PanelId panel;
+    std::vector<PanelId> panels;
     Expr distance;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::MeshOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

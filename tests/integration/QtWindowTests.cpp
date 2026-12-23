@@ -89,6 +89,7 @@
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
+#include "twintailor/ui/ValueLine.h"
 #include "Expect.h"
 #include "Lines.h"
 #include "Memory.h"
@@ -4622,6 +4623,116 @@ TEST_CASE("a wear order typed in the Attribute Editor is given to every selected
     EXPECT((w.doc().get(driven).wearOrder == 1 && editor->wearOrder()->property("refused").toBool()), "half an order is refused, with the field marked");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(plain).wearOrder == 0 && w.doc().get(driven).wearOrder == 0), "one undo gives both back");
+}
+
+// #24
+TEST_CASE("a particle distance typed or dragged is given to every selected panel in one undo step, and the counts are of them all", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    auto* editor = w.window.attributes();
+    const auto of = [&](PanelId panel) { return w.doc().get(panel).particleDistance; };
+    click(table, table->toScreen(w.middle(plain)));
+    w.window.tick();
+    EXPECT((!editor->meshShown().contains("panels")), "of one panel, the counts are its own");
+    type(editor->particleDistance(), "3");
+    REQUIRE(of(plain) == 3.0);
+
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    REQUIRE(w.window.selectedPanels().size() == 2);
+    w.window.tick();
+    EXPECT((editor->meshShown().startsWith("2 panels")), "two are counted together");
+    EXPECT((editor->particleDistance()->text() == "2 to 3"), "and the field says that their distances differ");
+
+    type(editor->particleDistance(), "1");
+    EXPECT((of(plain) == 1.0 && of(driven) == 1.0), "a number typed is given to both");
+    EXPECT((editor->particleDistance()->text() == "1"), "and the field shows the one number again");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((of(plain) == 3.0 && !of(driven)), "one undo gives both back");
+
+    type(editor->particleDistance(), "2");
+    dragField(*editor->particleDistance(), 3000.0);
+    EXPECT((of(plain) == coarsestParticleDistance && of(driven) == coarsestParticleDistance), "a pull goes for both, to the limit");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "and is one undo step");
+}
+
+TEST_CASE("the line under a field whose values differ gives one of them, or a number between, to every selected panel", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    auto* editor = w.window.attributes();
+    ValueField* field = editor->particleDistance();
+    const auto of = [&](PanelId panel) { return w.doc().get(panel).particleDistance.value_or(defaultParticleDistance); };
+    click(table, table->toScreen(w.middle(plain)));
+    type(field, "1");
+    const std::vector<ValueLine*> lines = [&] {
+        std::vector<ValueLine*> found;
+        for (ValueLine* each : editor->findChildren<ValueLine*>())
+            if (each->parentWidget() == field->parentWidget()) found.push_back(each);
+        return found;
+    }();
+    REQUIRE(lines.size() == 1);
+    ValueLine* line = lines.front();
+    line->resize(218, 18);
+    EXPECT((line->isHidden() && !field->property("mixed").toBool()), "one panel has one number, and no line");
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    REQUIRE((!line->isHidden() && field->text() == "1 to 2" && field->property("mixed").toBool()));
+    EXPECT((!field->property("formula").toBool()), "a range is no formula");
+    EXPECT((line->said(1.0) == "1 cm: plain" && line->said(2.0) == "2 cm: driven" && line->said(1.5) == "1.5 cm"), "a dot says which panels have its number");
+
+    const auto step = w.window.session().editor().step();
+    const auto press = [&](double value) { send(line, QEvent::MouseButtonPress, line->at(value), Qt::LeftButton, Qt::LeftButton, {}); };
+    const auto pull = [&](double value) { send(line, QEvent::MouseMove, line->at(value), Qt::NoButton, Qt::LeftButton, {}); };
+    const auto letGo = [&](double value) { send(line, QEvent::MouseButtonRelease, line->at(value), Qt::LeftButton, Qt::NoButton, {}); };
+    press(1.0);
+    letGo(1.0);
+    EXPECT((of(plain) == 1.0 && of(driven) == 1.0), "a click on the first dot gives the smallest to all");
+    EXPECT((line->isHidden() && field->text() == "1" && !field->property("mixed").toBool()), "and the field is the ordinary one again");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.window.session().editor().step() == step && of(driven) == 2.0 && !line->isHidden()), "in one undo step");
+
+    press(2.0);
+    letGo(2.0);
+    EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "the last dot gives the largest");
+    w.window.shelf()->undo()->trigger();
+
+    press(1.2);
+    pull(1.4);
+    EXPECT((of(plain) == 1.4 && of(driven) == 1.4 && !line->isHidden() && field->text() == "1.4"), "a pull along the line gives the numbers between, and the line stays while it lasts");
+    pull(1.7);
+    letGo(1.7);
+    EXPECT((of(plain) == 1.7 && of(driven) == 1.7 && line->isHidden()), "until it is let go");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.window.session().editor().step() == step && of(plain) == 1.0 && of(driven) == 2.0), "a pull is one undo step");
+}
+
+TEST_CASE("the grain and the wear order of several panels are shown and given on a line as well", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    auto* editor = w.window.attributes();
+    click(table, table->toScreen(w.middle(plain)));
+    type(editor->grain(), "45");
+    type(editor->wearOrder(), "3");
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    EXPECT((editor->grain()->text() == "0 to 45" && editor->wearOrder()->text() == "0 to 3"), "each field shows its range");
+    for (ValueLine* line : editor->findChildren<ValueLine*>()) {
+        if (line->isHidden()) continue;
+        line->resize(218, 18);
+        const bool grain = line->parentWidget() == editor->grain()->parentWidget();
+        const QPointF at = line->at(grain ? 45.0 : 1.2);
+        send(line, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(line, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    }
+    EXPECT((w.doc().grainOf(plain) == 45.0 && w.doc().grainOf(driven) == 45.0), "a dot gives its grain to both");
+    EXPECT((w.doc().get(plain).wearOrder == 1 && w.doc().get(driven).wearOrder == 1), "between the dots a wear order is a whole number");
 }
 
 TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches", "[qt]")

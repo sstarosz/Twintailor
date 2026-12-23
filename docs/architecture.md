@@ -284,6 +284,9 @@ there is now is `xpbd::Solver`.
   filled with `show`, not `setText`, or it cannot be pulled. A new
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
+- **A number that several selected things take together has a `ValueLine`**
+  under its field, filled with `showValues`, which fills the field as well
+  ([decision 0130](decisions/0130-one-field-for-several-values.md)).
 - **A dart's seams go and come with it.** Removing a dart takes the seam of
   its legs away; switching it off keeps that seam in the document, where it
   sews nothing and its card stays in the Seams list, grey, so that no row
@@ -332,7 +335,9 @@ The budgets and the measured times are in
 [`benchmarks.md`](benchmarks.md).
 
 - **Never work something out every frame that has not changed.** `Session`
-  makes the mesh again only when `Editor::shapesVersion()` moves, and a 3D
+  makes the mesh again only when `Editor::meshVersion()` moves, and while a drag
+  changes only how the outlines are meshed (`Touches::MeshOnly`), only when it
+  stands still or is let go; and a 3D
   view redraws only when `Session::sceneVersion()` or its camera changed.
   Anything new that a 3D view shows must bump `sceneVersion_` when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a

@@ -74,6 +74,12 @@
   ![A shirt in six colours: plain, frozen, with its front selected, and
   both](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/selected.png?raw=true)
 - **The Outliner's buttons light up under the pointer**: the eye, the switch and the snowflake.
+- **Particle distance for several panels**: select panels and set Particles > Distance once: all of them take it, in one
+  undo step. While the number is pulled the window stays smooth: the cloth is made again when the number stands still.
+  Where the panels differ, the field shows the range and a line of dots: click a dot to give its number to all, or pull
+  along the line. Grain and Worn > Order have it too.
+  ![The particle distance of a T-shirt's four panels, 1 to 2 cm, with a dot for each distance in
+  use](https://github.com/sstarosz/Twintailor/blob/pictures/particle-distance/several-panels.png?raw=true)
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 - **Draped cloth follows a wider or narrower panel**: its seams and its pleats stay where they hang, and the new cloth
