@@ -1076,6 +1076,17 @@ void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
     if (lists.size() < stretchesOf(count)) lists.resize(stretchesOf(count));
 }
 
+// All that the lists hold, one after another. insert() makes an emptied list just as long as it must be, and so asks for
+// memory each time there is a little more than ever before: here it gets room for twice as many.
+template <class T>
+void putTogether(const std::vector<std::vector<T>>& lists, std::vector<T>& all) {
+    all.clear();
+    std::size_t many = 0;
+    for (const std::vector<T>& list : lists) many += list.size();
+    if (all.capacity() < many) all.reserve(2 * many);
+    for (const std::vector<T>& list : lists) all.insert(all.end(), list.begin(), list.end());
+}
+
 // From the second of a pair to the first, each at its place.
 Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, const std::array<double, 4>& share) {
     return at[who[0]] * share[0] + at[who[1]] * share[1] + at[who[2]] * share[2] + at[who[3]] * share[3];
@@ -1252,7 +1263,7 @@ void SelfContact::findCrossings(const Particles& cloth, bool sewing) {
                 if (face != none && goesThrough(cloth, who[2], who[3], face)) found.push_back({who[2], who[3], face});
         }
     });
-    for (const std::vector<Through>& found : throughIn_) through_.insert(through_.end(), found.begin(), found.end());
+    putTogether(throughIn_, through_);
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
     std::ranges::sort(through_, {}, key);
     through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
@@ -1491,23 +1502,30 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
 // through it while all three are outside. Each place of it that is near the skin gets a plane there, found again only
 // once the triangle has moved: cloth at rest asks the body nothing.
 void Solver::findSkin(std::size_t piece, const DistanceField& field) {
-    bool changed = false;
     std::vector<OverSkin>& all = overSkin_[piece];
     const double least = fromBody() * partOfFromBody;
     if (out_[pieces_[piece].panel] != 0) {
         if (nearSkin_[piece].empty()) return;
         nearSkin_[piece].clear();
-        for (OverSkin& one : all) one.goodFor = -1.0;  // found anew once the panel takes part again
+        for (OverSkin& one : all) one.goodFor = -1.0, one.planes = 0;  // found anew once the panel takes part again
         return;
     }
-    for (OverSkin& one : all) {
-        const std::array<Vec3, 3> at{cloth_.at[one.who[0]], cloth_.at[one.who[1]], cloth_.at[one.who[2]]};
+    const auto asksAgain = [&](const OverSkin& one) {
         double moved = 0.0;
-        for (std::size_t k = 0; k < 3; ++k) moved = std::max(moved, dot(at[k] - one.foundAt[k], at[k] - one.foundAt[k]));
-        if (one.goodFor < 0.0 || moved > one.goodFor * one.goodFor) {
+        for (std::size_t k = 0; k < 3; ++k) moved = std::max(moved, dot(cloth_.at[one.who[k]] - one.foundAt[k], cloth_.at[one.who[k]] - one.foundAt[k]));
+        return one.goodFor < 0.0 || moved > one.goodFor * one.goodFor;
+    };
+    if (std::ranges::none_of(all, asksAgain)) return;
+    std::vector<Plane>& planes = nearSkinNext_[piece];
+    planes.clear();
+    auto was = nearSkin_[piece].begin();
+    for (OverSkin& one : all) {
+        const auto from = std::exchange(was, was + one.planes);
+        const std::size_t first = planes.size();
+        if (!asksAgain(one)) planes.insert(planes.end(), from, was);
+        else {
+            const std::array<Vec3, 3> at{cloth_.at[one.who[0]], cloth_.at[one.who[1]], cloth_.at[one.who[2]]};
             one.foundAt = at;
-            changed = changed || !one.planes.empty();
-            one.planes.clear();
             const Vec3 middle = (at[0] + at[1] + at[2]) * (1.0 / 3.0);
             const double round = std::sqrt(std::max({dot(at[0] - middle, at[0] - middle), dot(at[1] - middle, at[1] - middle), dot(at[2] - middle, at[2] - middle)}));
             const double clear = field.contact(middle).distance - round - least;
@@ -1535,20 +1553,18 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
                         // them can the cloth there come too near.
                         const double rounder = share[0] * cornersAt[0] + share[1] * cornersAt[1] + share[2] * cornersAt[2] - contact.distance;
                         if (elsewhere || (fromBody() - rounder > least + roundEnough)) continue;
-                        one.planes.push_back({.who = one.who,
-                                              .share = {static_cast<float>(share[0]), static_cast<float>(share[1]), static_cast<float>(share[2])},
-                                              .out = {static_cast<float>(contact.outward.x), static_cast<float>(contact.outward.y), static_cast<float>(contact.outward.z)},
-                                              .least = static_cast<float>(dot(contact.outward, place) - contact.distance + least)});
+                        planes.push_back({.who = one.who,
+                                          .share = {static_cast<float>(share[0]), static_cast<float>(share[1]), static_cast<float>(share[2])},
+                                          .out = {static_cast<float>(contact.outward.x), static_cast<float>(contact.outward.y), static_cast<float>(contact.outward.z)},
+                                          .least = static_cast<float>(dot(contact.outward, place) - contact.distance + least)});
                     }
             // Cloth that goes right through the body, as it was arranged or carried there, is let out by its lengths.
             one.through = through;
-            if (through) one.planes.clear();
-            changed = changed || !one.planes.empty();
+            if (through) planes.resize(first);
+            one.planes = static_cast<uint32_t>(planes.size() - first);
         }
     }
-    if (!changed) return;
-    nearSkin_[piece].clear();
-    for (const OverSkin& one : all) nearSkin_[piece].insert(nearSkin_[piece].end(), one.planes.begin(), one.planes.end());
+    nearSkin_[piece].swap(planes);
 }
 
 // A triangle pulled long through the body, as from an armpit's one side to its other, has a corner caught there. Planes
@@ -1715,8 +1731,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
                 for (std::size_t n = from; n < to; ++n)
                     if (look(pairs[n], false)) nearIn_[stretch].push_back(static_cast<uint32_t>(n));
             });
-            now.clear();
-            for (const std::vector<uint32_t>& some : nearIn_) now.insert(now.end(), some.begin(), some.end());
+            putTogether(nearIn_, now);
             std::erase_if(now, [&](uint32_t n) { return !look(pairs[n], true); });
         };
         near(layeredSides_, sides, layeredSidesNow_);
@@ -1805,8 +1820,10 @@ Solver::Now Solver::startStep(const Body& body) {
     if (skin_ != body.field) {
         skin_ = body.field;
         for (std::vector<OverSkin>& of : overSkin_)
-            for (OverSkin& one : of) one.goodFor = -1.0, one.planes.clear();
-        nearSkin_.assign(overSkin_.size(), {});
+            for (OverSkin& one : of) one.goodFor = -1.0, one.planes = 0;
+        nearSkin_.resize(overSkin_.size()), nearSkinNext_.resize(overSkin_.size());
+        for (std::size_t piece = 0; piece < overSkin_.size(); ++piece)
+            for (std::vector<Plane>* planes : {&nearSkin_[piece], &nearSkinNext_[piece]}) planes->clear(), planes->reserve(2 * overSkin_[piece].size());
     }
     // How much nearer the body can come, at most, for each cm a particle
     // moves: what the grid of its distances allows.
@@ -1981,27 +1998,27 @@ void Solver::findJoined() {
         thread.joined = joined;
     }
     if (!changed) return;
-    std::vector<uint32_t> firstWith(cloth_.at.size());
-    std::ranges::iota(firstWith, uint32_t{0});
+    joinedWith_.resize(cloth_.at.size());
+    std::ranges::iota(joinedWith_, uint32_t{0});
     const auto first = [&](uint32_t i) {
-        while (firstWith[i] != i) i = firstWith[i] = firstWith[firstWith[i]];
+        while (joinedWith_[i] != i) i = joinedWith_[i] = joinedWith_[joinedWith_[i]];
         return i;
     };
     for (const Thread& thread : threads_) {
         if (!thread.joined) continue;
         const auto [lower, higher] = std::minmax({first(thread.a), first(thread.b)});
-        firstWith[higher] = lower;
+        joinedWith_[higher] = lower;
     }
-    std::map<uint32_t, std::vector<uint32_t>> points;
+    joinedPairs_.clear();
     for (const Thread& thread : threads_)
         if (thread.joined)
-            for (const uint32_t i : {thread.a, thread.b}) points[first(i)].push_back(i);
+            for (const uint32_t i : {thread.a, thread.b}) joinedPairs_.emplace_back(first(i), i);
+    std::ranges::sort(joinedPairs_);
+    joinedPairs_.erase(std::ranges::unique(joinedPairs_).begin(), joinedPairs_.end());
     joined_.clear(), joinedEnds_.clear();
-    for (auto& [lowest, particles] : points) {
-        std::ranges::sort(particles);
-        particles.erase(std::ranges::unique(particles).begin(), particles.end());
-        joined_.insert(joined_.end(), particles.begin(), particles.end());
-        joinedEnds_.push_back(static_cast<uint32_t>(joined_.size()));
+    for (std::size_t n = 0; n < joinedPairs_.size(); ++n) {
+        joined_.push_back(joinedPairs_[n].second);
+        if (n + 1 == joinedPairs_.size() || joinedPairs_[n + 1].first != joinedPairs_[n].first) joinedEnds_.push_back(static_cast<uint32_t>(joined_.size()));
     }
     joinedAt_.resize(joinedEnds_.size());
 }
