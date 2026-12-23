@@ -154,6 +154,16 @@ public:
         }
         into_.milliseconds = spent_ / taken_;
     }
+    // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
+    // steps, and are then sewn over them.
+    void drapeBefore(const std::vector<uint32_t>& later, int steps) {
+        cloth->leaveOut(later);
+        step(steps);
+        std::vector<uint32_t> worn;
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+            if (!std::ranges::contains(later, p)) worn.push_back(p);
+        cloth = std::make_unique<sim::Cloth>(sim::Cloth::resumed(mesh, cloth->positions(), cloth->time(), false, worn));
+    }
     const std::vector<Vec3>& at(uint32_t panel) const { return cloth->positions()[panel]; }
     Vec3 middleOf(uint32_t panel) const {
         Vec3 sum{};
@@ -415,11 +425,12 @@ Case drawnAlong(bool overCloth, double speed, double particles) {
 
 // When the seams of a set-up are shut, and that they stay so, with the crossings on the way and at the end.
 void askSewnOver(Case& made, Bench& bench, double gap, int steps) {
+    const double from = bench.cloth->time();
     double shutAt = steps / 60.0;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) shutAt = steps / 60.0;
-        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time();
+        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time() - from;
     }
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
@@ -485,6 +496,26 @@ Case twoSleeves(double spare, double particles) {
     sleeve(setup, setup.document.add(suiting()), particles, jacketRound(spare), jacketRound(spare) + 2.0, -12, 24);
     constexpr int steps = 180;
     Bench bench(setup, made, steps);
+    askSewnOver(made, bench, 2.0 * pi * 2.0, steps);
+    return made;
+}
+
+// An outfit is put on one garment at a time. A shirt's loose sleeve is sewn and hangs on the arm; then a jacket's
+// sleeve is laid round the arm and sewn shut. Laid `clear` of the arm's skin by less than the shirt hangs under the
+// arm, the jacket's sleeve starts half through the shirt's, as a garment laid round the body and not round what is worn.
+Case sleeveOverDraped(double clear, double particles) {
+    constexpr double spare = 1.0;
+    Case made{.test = "over", .name = words("a sleeve put on over a draped one, laid %.1f cm off the arm", clear), .particles = particles, .added = "2026-12-23",
+              .says = "A loose shirt sleeve is sewn first and hangs on the arm for two seconds. Then a jacket sleeve is laid round the arm, " + words("%.1f", clear) +
+                      " cm off the skin, and sewn shut. The shirt should end inside the jacket."};
+    Setup setup;
+    setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
+    sleeve(setup, setup.document.add(shirting()), particles, shirtRound(spare), shirtRound(spare) + 1.0, -14, 28);
+    sleeve(setup, setup.document.add(suiting()), particles, jacketRound(spare), armOfSleeves + clear, -12, 24);
+    constexpr int before = 120, steps = 180;
+    Bench bench(setup, made, before + steps);
+    bench.drapeBefore({1}, before);
+    made.asked.push_back({"crossings when the jacket is laid", 0, static_cast<double>(bench.crossings()), 1, "", false, true});
     askSewnOver(made, bench, 2.0 * pi * 2.0, steps);
     return made;
 }
@@ -915,11 +946,12 @@ Case fourApart(double gap, bool mixedParticles, double particles) {
 // begins: every seam is to be shut in the time its gap needs alone, and the cloth to lie in that shape and rest.
 void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<std::function<Vec3(Vec2)>>& shape, int steps = 240) {
     Bench bench(setup, made, steps);
+    const double from = bench.cloth->time();
     double shutAt = steps / 60.0;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) shutAt = steps / 60.0;
-        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time();
+        else if (shutAt == steps / 60.0) shutAt = bench.cloth->time() - from;
     }
     double farthest = 0.0;
     for (uint32_t p = 0; p < shape.size(); ++p)
@@ -1204,6 +1236,7 @@ int main(int argc, char** argv) {
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoSleeves(spare, particles); });
                 for (const bool overSleeve : {false, true}) ask([=] { return armhole(overSleeve, particles); });
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoBodies(spare, particles); });
+                for (const double clear : {3.0, 1.5}) ask([=] { return sleeveOverDraped(clear, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
