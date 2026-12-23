@@ -1303,7 +1303,8 @@ void SelfContact::moveOut(Particles& cloth) {
         // What a hand leads through other cloth is not moved back out while it is held.
         if (!cloth.led.empty() && (cloth.led[one.a] || cloth.led[one.b] || cloth.led[t[0]] || cloth.led[t[1]] || cloth.led[t[2]])) continue;
         const Vec3 facing = normalized(cross(cloth.at[t[1]] - cloth.at[t[0]], cloth.at[t[2]] - cloth.at[t[0]]));
-        if (const int way = cloth.wornOver(one.a, t[0]); way != 0) {
+        const int way = cloth.wornOver(one.a, t[0]);
+        if (way != 0) {
             // Of two garments it is known which is outside: there is one way out, and what else they touch keeps them still.
             for (const uint32_t particle : {one.a, one.b, t[0], t[1], t[2]}) cloth.wrongSide[particle] = 1;
             const Vec3 out = facing * cloth.facesOut[cloth.panelOf[t[0]]];
@@ -1343,7 +1344,7 @@ void SelfContact::moveOut(Particles& cloth) {
             const Vec3 border = cloth.at[t[(k + 1) % 3]] - cloth.at[t[k]];
             out = std::min(out, length(cross(border, point - cloth.at[t[k]])) / std::max(length(border), 1e-9));
         }
-        shorter = shorter * (std::min(1.0, (out / typicalSide_ + justOut) / (outAtATime * eagerness_)) / much);
+        shorter = shorter * (std::min(1.0, (out / typicalSide_ + justOut) / (outAtATime * (way != 0 ? 1.0 : eagerness_))) / much);
         wayOut_[one.a] = wayOut_[one.a] + shorter;
         wayOut_[one.b] = wayOut_[one.b] + shorter;
         for (const uint32_t corner : t) wayOut_[corner] = wayOut_[corner] - shorter;
@@ -1353,9 +1354,10 @@ void SelfContact::moveOut(Particles& cloth) {
         if (cloth.lightness[i] == 0.0) continue;
         const double asked = length(wayOut_[i]);
         if (asked <= 1e-9) continue;
-        // Between two garments the way out is known, not guessed from the crossing alone: that cloth is moved further each time.
+        // Between two garments the way out is known, not guessed from the crossing alone: that cloth is moved further each
+        // time, and does not tire: what holds it there is only cloth drawn tight, as a jacket's is over a shoulder.
         constexpr double whereKnown = 6.0;
-        const double far = !cloth.wrongSide.empty() && cloth.wrongSide[i] != 0 ? whereKnown * most : most;
+        const double far = !cloth.wrongSide.empty() && cloth.wrongSide[i] != 0 ? whereKnown * outAtATime * typicalSide_ : most;
         cloth.at[i] = cloth.at[i] + wayOut_[i] * (far / std::max(asked, 1.0));
         moved_[i] += far;
     }

@@ -25,7 +25,9 @@ other, the one put on later is. From then on:
 - **What is on the wrong side goes back through**, and what it crosses does not hold it. The outer garment is moved. It gets
   no speed from it.
 - **At a crossing of two garments the way out is the outer cloth's own way out**, and is taken six times as fast as where it is
-  guessed.
+  guessed. Where it is guessed, cloth is moved out less and less once no seam is drawn in, as something may hold it there
+  for good. Where it is known it is not (added 23 December 2026): cloth drawn tight over a shoulder came through a
+  little at a time, and stayed.
 - **A garment whose seams have met stays one piece** while another is sewn.
 
 A hand that takes hold of cloth ends the order until cloth is sewn again: it may lead cloth out from under other cloth.

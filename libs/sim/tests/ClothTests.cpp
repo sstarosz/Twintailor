@@ -2281,6 +2281,47 @@ TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from
     }
 }
 
+TEST_CASE("a tight band sewn shut over a loose tube stays over it, and is not drawn through it little by little", "[slow]")
+{
+    constexpr double post = 9.0, tube = 12.3, tight = 8.835, tall = 26.0;
+    const Body body = bodyFrom(tests::limb({0, 70, 0}, {0, 130, 0}, post, post, 48));
+    for (const double apart : {0.95, 1.1}) {
+        Document doc;
+        const auto round = [&](const char* name, double radius, double height, const Fabric& fabric) {
+            const PanelId panel = doc.add(Panel{.name = name, .particleDistance = apart, .fabric = doc.add(fabric)});
+            return std::pair{panel, doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = height})};
+        };
+        const auto shirt = round("tube", tube, tall, Fabric{.name = "shirt", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 4.0});
+        const auto band = round("band", tight, 4.0, Fabric{});
+        for (const auto& [panel, rect] : {shirt, band}) doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Placement start(2);
+        for (uint32_t panel = 0; panel < 2; ++panel)
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double off = panel == 0 ? tube : tube + 1.0, angle = at.x / off;
+                start[panel].push_back({off * std::sin(angle), 100.0 + at.y, off * std::cos(angle)});
+            }
+        Cloth cloth(mesh, start);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+            if (mesh.panels[0].points[i].y > tall / 2.0 - 0.01) cloth.pin(0, i);  // the tube hangs by its top
+        run(cloth, body, 4.0);
+        REQUIRE(cloth.sound());
+        // Seen from the post, straight out from each particle of the band: whether there is cloth of the tube.
+        const auto under = std::ranges::count_if(cloth.positions()[1], [&](Vec3 at) {
+            const Vec3 out = normalized(Vec3{at.x, 0, at.z});
+            return std::ranges::any_of(mesh.panels[0].triangles, [&](const auto& t) {
+                const Vec3 a = cloth.positions()[0][t[0]] - at, b = cloth.positions()[0][t[1]] - at, c = cloth.positions()[0][t[2]] - at;
+                const double ab = dot(out, cross(a, b)), bc = dot(out, cross(b, c)), ca = dot(out, cross(c, a));
+                const bool met = (ab > 0 && bc > 0 && ca > 0) || (ab < 0 && bc < 0 && ca < 0);
+                return met && dot(a * bc + b * ca + c * ab, out) / (ab + bc + ca) > 0.0;
+            });
+        });
+        const auto all = std::ssize(cloth.positions()[1]);
+        std::printf("      %.2f cm between particles: %td of the band's %td particles lie under the tube\n", apart, under, all);
+        EXPECT((under * 4 < all), "the band lies over the tube, but for a fold here and there");
+    }
+}
+
 TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs with its pleats folded from the band to the hem")
 {
     Document doc;
