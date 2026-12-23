@@ -2,6 +2,7 @@
 
 **Date:** 19 December 2026, with the owner
 **Issues/PRs:** #498
+**Changed by:** [0139](0139-the-bends-of-a-panel-are-slowed-together.md): slowed together, every third sub-step
 
 ## Context
 

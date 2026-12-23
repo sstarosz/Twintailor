@@ -25,6 +25,7 @@
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
+- **Damping works with fine particles too**: cloth stops swinging as soon at 1 and 0.5 cm between particles as at 2 cm.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.

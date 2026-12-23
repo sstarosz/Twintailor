@@ -333,6 +333,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
             while (at < things.size() && of(things[at]) == piece) ++at;
             return at;
         };
+        panels_.push_back(static_cast<uint32_t>(pieces_.size()));
         for (uint32_t n = 0; n < ofPiece.size(); ++n) {
             std::ranges::sort(particles[n]);
             particles[n].erase(std::ranges::unique(particles[n]).begin(), particles[n].end());
@@ -354,6 +355,16 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     cloth_.speed.assign(cloth_.at.size(), Vec3{});
     for (std::size_t p = 0; p < mesh.panels.size() && p < given.speed.size(); ++p)
         if (firstOf_[p] != none && given.speed[p].size() == positions_[p].size()) std::ranges::copy(given.speed[p], cloth_.speed.begin() + firstOf_[p]);
+    // A panel perfectly flat and still would stand on its edge for ever, with nothing to say to which side it falls,
+    // and no cloth is. So a loose one put down starts with a stir far too small to see, a tenth of a millimetre a second. The
+    // seams of a sewn one stir it.
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        if (firstOf_[p] == none || (p < given.put.size() && given.put[p] != Put::Arranged)) continue;
+        if (std::ranges::any_of(mesh.stitches, [&](const Stitch& stitch) { return stitch.panelA == p || stitch.panelB == p; })) continue;
+        constexpr double stir = 0.01;
+        const auto part = [](std::size_t i, double step) { return stir * (2.0 * std::fmod(static_cast<double>(i + 1) * step, 1.0) - 1.0); };
+        for (std::size_t i = 0; i < positions_[p].size(); ++i) cloth_.speed[firstOf_[p] + i] = {part(i, std::numbers::phi), part(i, std::numbers::sqrt2), part(i, std::numbers::sqrt3)};
+    }
     cloth_.own = cloth_.lightness;
     out_.assign(mesh.panels.size(), 0);
     cloth_.draped.assign(cloth_.at.size(), 0);
@@ -657,6 +668,11 @@ constexpr double leansMore = 2.3;
 // How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
 // along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
 constexpr double bendPart = 0.6;
+constexpr double nothingBeside = 1e-5;  // of how hard a particle is to move: what another has less to do with it than this is left out
+// A bend is slowed by this times its stiffness over its area: on even triangles, cloth bent round a cylinder is then slowed
+// as hard as its fabric's stiffness and damping say.
+constexpr double slowsAs = 9.0 / 8.0;
+constexpr int slowedEvery = 3;         // sub-steps between two times that bending is slowed
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -720,68 +736,128 @@ void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     }
 }
 
-// Gone through from eight places of the cloth in turn: bends side by side share particles, and one after the other
-// each would wait for the last to be worked out.
-void Solver::findSlowed(double h) {
-    constexpr std::size_t places = 8;
-    slowed_.resize(pieces_.size());
-    for (std::size_t piece = 0; piece < pieces_.size(); ++piece) {
-        const std::span<const Bend> bends = std::span<const Bend>(bends_).subspan(startOf(piece).bends, pieces_[piece].ends.bends - startOf(piece).bends);
-        const std::size_t run = (bends.size() + places - 1) / places;
-        slowed_[piece].clear();
-        for (std::size_t n = 0; n < run * places; ++n) {
-            const std::size_t which = n / places + n % places * run;
-            if (which >= bends.size()) continue;
-            const Bend& bend = bends[which];
-            const double slowness = slowness_[cloth_.panelOf[bend.particles[0]]];  // both triangles are of one panel
-            double moved = 0.0;
-            for (std::size_t k = 0; k < 4; ++k) moved += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
-            if (slowness <= 0.0 || moved <= 0.0) continue;
-            const double part = 1.0 / (moved + bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
-            Slowed& slowed = slowed_[piece].emplace_back(Slowed{.particles = bend.particles});
-            for (std::size_t k = 0; k < 4; ++k) {
-                slowed.curve[k] = static_cast<float>(bend.curve[k]);
-                slowed.share[k] = static_cast<float>(part * cloth_.lightness[bend.particles[k]] * bend.curve[k]);
+// Works out, for each panel whose fabric slows it, how it answers to a pull: L of the L Lt that its masses and its bends make,
+// each bend as hard as it pushes back in `seconds` against being changed. That is the same for as long as the same particles
+// are pinned, so it is made anew only when others are.
+void Solver::readySlowing(double seconds) {
+    slowing_.resize(firstOf_.size());
+    for (const uint32_t piece : panels_) {
+        const uint32_t panel = pieces_[piece].panel, first = firstOf_[panel], count = static_cast<uint32_t>(positions_[panel].size());
+        const std::span<const double> own = std::span<const double>(cloth_.own).subspan(first, count);
+        Slowing& slowing = slowing_[panel];
+        if (slowness_[panel] <= 0.0 || out_[panel] != 0 || std::ranges::equal(own, slowing.madeFor)) continue;
+        slowing.madeFor.assign(own.begin(), own.end());
+        slowing.speed.resize(count), slowing.lost.resize(count), slowing.change.resize(count);
+        // One after another along the panel's longer way, so that what a particle has to do with comes soon after it.
+        const std::span<const Vec2> flat = std::span<const Vec2>(cloth_.flat).subspan(first, count);
+        const auto [left, right] = std::ranges::minmax(flat | std::views::transform(&Vec2::x));
+        const auto [bottom, top] = std::ranges::minmax(flat | std::views::transform(&Vec2::y));
+        const bool wide = right - left > top - bottom;
+        slowing.particles.resize(count);
+        std::ranges::iota(slowing.particles, first);
+        std::ranges::stable_sort(slowing.particles, {}, [&](uint32_t i) { return wide ? cloth_.flat[i].x : cloth_.flat[i].y; });
+        std::vector<uint32_t> rowOf(count);
+        for (uint32_t row = 0; row < count; ++row) rowOf[slowing.particles[row] - first] = row;
+
+        std::size_t last = piece;
+        while (last + 1 < pieces_.size() && pieces_[last + 1].panel == panel) ++last;
+        const std::span<const Bend> bends = std::span<const Bend>(bends_).subspan(startOf(piece).bends, pieces_[last].ends.bends - startOf(piece).bends);
+        slowing.bends.clear();
+        std::vector<std::vector<std::pair<uint32_t, double>>> pulls(count), columns(count);  // of each row, by column; of each column, by row
+        for (const Bend& bend : bends) {
+            const double hard = slowness_[panel] * seconds * slowsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) / bend.area;
+            Slowed& slowed = slowing.bends.emplace_back(Slowed{.particles = bend.particles, .hard = static_cast<float>(hard)});
+            for (std::size_t k = 0; k < 4; ++k) slowed.rows[k] = rowOf[bend.particles[k] - first], slowed.curve[k] = static_cast<float>(bend.curve[k]);
+            for (std::size_t one = 0; one < 4; ++one)
+                for (std::size_t other = 0; other < 4; ++other)
+                    if (slowed.rows[other] <= slowed.rows[one] && own[bend.particles[one] - first] > 0.0 && own[bend.particles[other] - first] > 0.0)
+                        pulls[slowed.rows[one]].emplace_back(slowed.rows[other], hard * bend.curve[one] * bend.curve[other]);
+        }
+        std::vector<double> inRow(count, 0.0), overDiagonal(count, 0.0);
+        for (uint32_t row = 0; row < count; ++row) {
+            const double lightness = own[slowing.particles[row] - first], mass = lightness > 0.0 ? 1.0 / lightness : 1.0;
+            uint32_t from = row;
+            for (const auto& [column, pull] : pulls[row]) inRow[column] += pull, from = std::min(from, column);
+            const double tooLittle = nothingBeside * nothingBeside * (inRow[row] + mass);
+            double rest = inRow[row] + mass;
+            for (uint32_t column = from; column < row; ++column) {
+                const double its = std::exchange(inRow[column], 0.0) * overDiagonal[column];
+                if (its * its < tooLittle) continue;
+                for (const auto& [below, value] : columns[column]) inRow[below] -= its * value;
+                columns[column].emplace_back(row, its);
+                rest -= its * its;
             }
+            inRow[row] = 0.0;
+            overDiagonal[row] = 1.0 / std::sqrt(std::max(rest, mass));
+        }
+        slowing.columns.clear();
+        slowing.entries.clear();
+        for (uint32_t column = 0; column < count; ++column) {
+            for (const auto& [row, value] : columns[column]) slowing.entries.push_back({.row = row, .value = static_cast<float>(value)});
+            slowing.columns.push_back({.end = slowing.entries.size(), .overDiagonal = static_cast<float>(overDiagonal[column])});
         }
     }
 }
 
+// A bend pushes back against being changed by its stiffness times slowness_. Slowed one bend after the other, cloth of many
+// particles hardly loses its wide swings: each bend undoes what its neighbours were slowed by. So what the bends of a panel
+// pull at its particles is turned into the speeds they all lose together.
+//
 // It acts on the speed left at the end of a sub-step, which is nothing in cloth at rest, so that how far the
 // cloth sags is its stiffness's alone. Inside the corrections what gravity has just added would be slowed too.
 // Only a bend that grows or goes is slowed: one that turns as a whole keeps its speed, so that a fold standing
-// on the floor still falls over.
-void Solver::slowBending(std::size_t piece) {
-    if (slowed_[piece].empty()) return;
-    const std::span<const uint32_t> of = pieces_[piece].particles;
-    const auto rowOf = [](const Vec3& v) { return Row{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F}; };
-    for (const uint32_t i : of) placeRows_[i] = rowOf(cloth_.at[i]), speedRows_[i] = rowOf(cloth_.speed[i]);
-    Row* const speeds = speedRows_.data();
-    const Row* const places = placeRows_.data();
-    const __m128 least = _mm_set1_ps(1e-18F);
-    struct Wide {  // __m128 in a type of its own: as a template argument GCC warns that its alignment is dropped
-        __m128 lanes;
+// on the floor still falls over. readySlowing()'s numbers know nothing of that, as it changes with the shape of the cloth:
+// the second round puts right what the first makes of it, which would turn a bent piece as a whole.
+void Solver::slowBending(uint32_t panel) {
+    if (slowness_[panel] <= 0.0 || out_[panel] != 0) return;
+    Slowing& slowing = slowing_[panel];
+    Row *const speed = slowing.speed.data(), *const lost = slowing.lost.data(), *const change = slowing.change.data();
+    const auto load = [](const Row& row) { return _mm_loadu_ps(row.data()); };
+    const auto rowOf = [](const Vec3& v) { return _mm_setr_ps(static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F); };
+    const auto dotted = [](__m128 a, __m128 b) {
+        const __m128 each = _mm_mul_ps(a, b), pairs = _mm_add_ps(each, _mm_movehl_ps(each, each));
+        return _mm_cvtss_f32(_mm_add_ss(pairs, _mm_shuffle_ps(pairs, pairs, 1)));
     };
-    const auto dotted = [](__m128 a, __m128 b) {  // in all four
-        const __m128 each = _mm_mul_ps(a, b);
-        const __m128 pairs = _mm_add_ps(each, _mm_shuffle_ps(each, each, _MM_SHUFFLE(2, 3, 0, 1)));
-        return _mm_add_ps(pairs, _mm_shuffle_ps(pairs, pairs, _MM_SHUFFLE(1, 0, 3, 2)));
-    };
-    for (const Slowed& bend : slowed_[piece]) {
-        const __m128 curve = _mm_loadu_ps(bend.curve.data()), share = _mm_loadu_ps(bend.share.data());
-        const std::array<Wide, 4> curves{Wide{_mm_shuffle_ps(curve, curve, 0x00)}, Wide{_mm_shuffle_ps(curve, curve, 0x55)}, Wide{_mm_shuffle_ps(curve, curve, 0xAA)}, Wide{_mm_shuffle_ps(curve, curve, 0xFF)}};
-        const std::array<Wide, 4> shares{Wide{_mm_shuffle_ps(share, share, 0x00)}, Wide{_mm_shuffle_ps(share, share, 0x55)}, Wide{_mm_shuffle_ps(share, share, 0xAA)}, Wide{_mm_shuffle_ps(share, share, 0xFF)}};
-        std::array<Wide, 4> speed{};
-        __m128 rate = _mm_setzero_ps(), off = _mm_setzero_ps();
-        for (std::size_t k = 0; k < 4; ++k) {
-            speed[k].lanes = _mm_loadu_ps(speeds[bend.particles[k]].data());
-            rate = _mm_add_ps(rate, _mm_mul_ps(speed[k].lanes, curves[k].lanes));
-            off = _mm_add_ps(off, _mm_mul_ps(_mm_loadu_ps(places[bend.particles[k]].data()), curves[k].lanes));
+    const std::size_t count = slowing.particles.size();
+    for (std::size_t row = 0; row < count; ++row) _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[slowing.particles[row]])), lost[row] = {};
+    for (int round = 0; round < 2; ++round) {
+        for (std::size_t row = 0; row < count; ++row) {
+            const double lightness = cloth_.lightness[slowing.particles[row]];
+            _mm_storeu_ps(change[row].data(), lightness > 0.0 ? _mm_mul_ps(load(lost[row]), _mm_set1_ps(static_cast<float>(-1.0 / lightness))) : _mm_setzero_ps());
         }
-        const __m128 taken = _mm_mul_ps(off, _mm_div_ps(dotted(rate, off), _mm_add_ps(dotted(off, off), least)));
-        for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(speeds[bend.particles[k]].data(), _mm_sub_ps(speed[k].lanes, _mm_mul_ps(taken, shares[k].lanes)));
+        for (const Slowed& bend : slowing.bends) {
+            const std::array<uint32_t, 4> who = bend.particles, rows = bend.rows;
+            const Vec3 at = cloth_.at[who[0]];
+            const auto summed = [&](__m128 b, __m128 left, __m128 right) {
+                return _mm_add_ps(_mm_add_ps(_mm_mul_ps(b, _mm_set1_ps(bend.curve[1])), _mm_mul_ps(left, _mm_set1_ps(bend.curve[2]))), _mm_mul_ps(right, _mm_set1_ps(bend.curve[3])));
+            };
+            const __m128 off = summed(rowOf(cloth_.at[who[1]] - at), rowOf(cloth_.at[who[2]] - at), rowOf(cloth_.at[who[3]] - at)), moving = load(speed[rows[0]]);
+            const __m128 turning = summed(_mm_sub_ps(load(speed[rows[1]]), moving), _mm_sub_ps(load(speed[rows[2]]), moving), _mm_sub_ps(load(speed[rows[3]]), moving));
+            const __m128 pull = _mm_mul_ps(off, _mm_set1_ps(-bend.hard * dotted(turning, off) / std::max(dotted(off, off), 1e-18F)));
+            for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(change[rows[k]].data(), _mm_add_ps(load(change[rows[k]]), _mm_mul_ps(pull, _mm_set1_ps(bend.curve[k]))));
+        }
+        std::size_t entry = 0;
+        for (std::size_t column = 0; column < count; ++column) {
+            const __m128 pulled = cloth_.lightness[slowing.particles[column]] > 0.0 ? load(change[column]) : _mm_setzero_ps();
+            const __m128 its = _mm_mul_ps(pulled, _mm_set1_ps(slowing.columns[column].overDiagonal));
+            _mm_storeu_ps(change[column].data(), its);
+            for (; entry < slowing.columns[column].end; ++entry) {
+                Row& below = change[slowing.entries[entry].row];
+                _mm_storeu_ps(below.data(), _mm_sub_ps(load(below), _mm_mul_ps(its, _mm_set1_ps(slowing.entries[entry].value))));
+            }
+        }
+        for (std::size_t column = count; column-- > 0;) {
+            const std::size_t begins = column == 0 ? 0 : slowing.columns[column - 1].end;
+            __m128 its = load(change[column]);
+            while (entry > begins) --entry, its = _mm_sub_ps(its, _mm_mul_ps(load(change[slowing.entries[entry].row]), _mm_set1_ps(slowing.entries[entry].value)));
+            its = _mm_mul_ps(its, _mm_set1_ps(slowing.columns[column].overDiagonal));
+            _mm_storeu_ps(change[column].data(), its);
+            if (cloth_.lightness[slowing.particles[column]] == 0.0) continue;
+            _mm_storeu_ps(lost[column].data(), _mm_add_ps(load(lost[column]), its));
+            _mm_storeu_ps(speed[column].data(), _mm_add_ps(load(speed[column]), its));
+        }
     }
-    for (const uint32_t i : of) cloth_.speed[i] = {speedRows_[i][0], speedRows_[i][1], speedRows_[i][2]};
+    for (std::size_t row = 0; row < count; ++row) cloth_.speed[slowing.particles[row]] = cloth_.speed[slowing.particles[row]] + Vec3{lost[row][0], lost[row][1], lost[row][2]};
 }
 
 void Solver::solve(std::span<const Bend> bends) {
@@ -1838,11 +1914,9 @@ Solver::Now Solver::startStep(const Body& body) {
     share(folds_, h * h, true);
     share(seamFolds_, h * h, true);
     share(bends_, h * h);
-    findSlowed(h);
+    readySlowing(slowedEvery * h);
     share(seamBends_, h * h);
     for (Hinge& hinge : hinges_) hinge.give = bendsBetween(hinge.left, hinge.right) / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
-    placeRows_.resize(cloth_.at.size());
-    speedRows_.resize(cloth_.at.size());
     cloth_.pushedApart.resize(cloth_.at.size());
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
@@ -2190,13 +2264,11 @@ void Solver::step(const Body& body) {
             laps.lap(StepPart::Friction);
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
-            if (!sewing()) slowBending(piece);  // cloth being sewn keeps its speed: slowed, its seams would close later
-            laps.lap(StepPart::SlowBending);
         });
-        if (!sewing())
-            onEach(borders_, [&](std::size_t piece, PartTimes& times) {
+        if (!sewing() && (sub + 1) % slowedEvery == 0)  // cloth being sewn keeps its speed: slowed, its seams would close later
+            onEach(panels_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
-                slowBending(piece);
+                slowBending(pieces_[piece].panel);
                 laps.lap(StepPart::SlowBending);
             });
         // Last, so that a seam's two sides end every sub-step at the very same place.
