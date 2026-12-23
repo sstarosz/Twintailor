@@ -19,7 +19,7 @@ enum class Icon {
     Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Dart, Curve, FreeCurve, Line, Mirror, Pleats, Crease, Cut, Split, Sew, SewSeveral,
     Undo, Redo, Play, Pause, Reset, ResetSelected, Body, Mesh, Lengths,
     SpaceOnly, TableOnly, SideBySide, Stacked, Eye, EyeShut, Lock, Plus, Rename, Copy, Instance, Delete, Folder, Twist,
-    Active, Inactive, Solid, SeeThrough, Problem, PanelMode, CornerMode, EdgeMode, SeamMode, Measure, MeasureAlong, Fabric, SetLength, NewFile, OpenFile, SaveFile, FormulaToNumber,
+    Active, Inactive, Freeze, Solid, SeeThrough, Problem, PanelMode, CornerMode, EdgeMode, SeamMode, Measure, MeasureAlong, Fabric, SetLength, NewFile, OpenFile, SaveFile, FormulaToNumber,
 };
 
 // With a grey, faint picture for a button that is switched off.

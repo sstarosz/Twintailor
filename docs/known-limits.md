@@ -666,8 +666,8 @@ label on GitHub.
 - The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the
   jersey's difference between warp and weft, which is an estimate; their friction is an estimate, and Cotton Poplin's thickness and weight are those the
   program has always had, a heavy one.
-- A selected panel is amber in 3D, not its fabric's colour. A fabric has no
-  texture. Picking a colour pauses the cloth, as every change of the pattern does.
+- A frozen or selected panel in 3D does not show its fabric's colour, and the selection shows less on cloth that is amber
+  itself. The panel's row in the Outliner is lit all the same. To look at again when fabrics get better materials. A fabric has no texture. Picking a colour pauses the cloth, as every change of the pattern does.
 - No pins in the window.
 - The simulation's settings hold the ground only: gravity and the collision with
   itself are fixed. Hiding the body in the Outliner also takes it
@@ -689,8 +689,13 @@ label on GitHub.
   the draped ones a little before it settles.
 - Every change pauses the cloth, also one it does not see, such as a new name
   for a panel or a new parameter.
-- A panel cannot be frozen so that it keeps still while cloth rests on it: a
-  deactivated panel is touched by nothing.
+- A frozen panel does not give way: cloth that goes through it when it is
+  frozen stays so until something is sewn. A garment sewn over a frozen one that
+  it starts partly through comes out of it.
+- Two frozen panels are not drawn together by the seam between them, and cloth
+  through cloth between them stays. Unfreeze one of them.
+- A frozen panel cannot be pulled. Moving it on the table or with Move in 3D
+  carries it, as a deactivated one.
 - Moving a draped panel's place carries its drape rigidly. A change of its
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
@@ -711,7 +716,7 @@ label on GitHub.
   with the file, and after an undo or redo to a state where the panel has no
   cloth it starts flat when mended. A wrap changed while the panel has no cloth
   is not bent into the waiting drape.
-- Hiding or deactivating is not an undo step; a panel or seam deleted and
+- Hiding, deactivating or freezing is not an undo step; a panel or seam deleted and
   brought back by undo is shown and active.
   A panel activated again where cloth has moved into it is pushed apart from it
   at once, which can jolt.

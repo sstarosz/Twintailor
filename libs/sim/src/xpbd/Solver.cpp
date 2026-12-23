@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -357,6 +358,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         if (firstOf_[p] != none && given.speed[p].size() == positions_[p].size()) std::ranges::copy(given.speed[p], cloth_.speed.begin() + firstOf_[p]);
     cloth_.own = cloth_.lightness;
     out_.assign(mesh.panels.size(), 0);
+    frozen_.assign(mesh.panels.size(), 0);
     sewAgain();
     cloth_.draped.assign(cloth_.at.size(), 0);
     put_ = given.put;
@@ -527,12 +529,12 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
 
 void Solver::readyContact() {
     if (!behaviour_.collidesWithItself) return;
-    std::vector<char> passedBy(cloth_.at.size(), 0);
-    for (std::size_t i = 0; i < passedBy.size(); ++i) passedBy[i] = out_[cloth_.panelOf[i]];
+    std::vector<char> passedBy(cloth_.at.size(), 0), frozen(cloth_.at.size(), 0);
+    for (std::size_t i = 0; i < passedBy.size(); ++i) passedBy[i] = out_[cloth_.panelOf[i]], frozen[i] = frozen_[cloth_.panelOf[i]];
     std::vector<std::array<uint32_t, 2>> sewn;
     for (const Thread& thread : threads_)
-        if (thread.holds) sewn.push_back({thread.a, thread.b});
-    contact_.lookAmong(cloth_, sewn, passedBy);
+        if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
+    contact_.lookAmong(cloth_, sewn, passedBy, frozen);
 }
 
 void Solver::show() {
@@ -540,26 +542,33 @@ void Solver::show() {
         if (firstOf_[p] != none) std::copy_n(cloth_.at.begin() + firstOf_[p], positions_[p].size(), positions_[p].begin());
 }
 
-void Solver::leaveOut(const std::vector<uint32_t>& panels) {
-    std::vector<char> out(out_.size(), 0);
+void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozenPanels) {
+    std::vector<char> out(out_.size(), 0), frozen(out_.size(), 0);
     for (const uint32_t panel : panels)
         if (panel < out.size()) out[panel] = 1;
-    if (out == out_) return;
-    if (cloth_.held && out[cloth_.panelOf[cloth_.held->particle]]) letGo();
+    for (const uint32_t panel : frozenPanels)
+        if (panel < out.size() && !out[panel]) frozen[panel] = 1;
+    if (out == out_ && frozen == frozen_) return;
+    const double closed = closedAfterAChange();
+    std::vector<char> stood(out_.size(), 0);
+    for (uint32_t panel = 0; panel < stood.size(); ++panel) stood[panel] = standsStill(panel) ? 1 : 0;
+    out_ = std::move(out);
+    frozen_ = std::move(frozen);
+    if (cloth_.held && standsStill(cloth_.panelOf[cloth_.held->particle])) letGo();
     for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
         const uint32_t panel = cloth_.panelOf[i];
-        if (out[panel] == out_[panel]) continue;
-        cloth_.lightness[i] = out[panel] ? 0.0 : cloth_.own[i];
+        if (standsStill(panel) == (stood[panel] != 0)) continue;
+        cloth_.lightness[i] = standsStill(panel) ? 0.0 : cloth_.own[i];
         cloth_.speed[i] = {};
         cloth_.before[i] = cloth_.at[i];
     }
-    out_ = std::move(out);
     bool joined = false;
     for (Thread& thread : threads_) {
-        const bool holds = !out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]];
-        if (holds && !thread.holds) {  // taken back: drawn closed again from where its two sides are
-            thread.left = gapOf(thread);
-            joined = true;
+        const uint32_t a = cloth_.panelOf[thread.a], b = cloth_.panelOf[thread.b];
+        const bool holds = !out_[a] && !out_[b] && !(frozen_[a] && frozen_[b]);
+        if (holds && !thread.holds) {  // it holds again: drawn closed from where its two sides are, if they are apart
+            thread.left = gapOf(thread) > closed ? gapOf(thread) : 0.0;
+            joined = joined || thread.left > 0.0;
         }
         thread.holds = holds;
     }
@@ -567,7 +576,7 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels) {
     findGarments();
     if (joined) sewAgain(), checkTheSeams(closedWithin);
     if (!sewing()) markDraped();
-    measureOpenSeams();  // a seam of a panel left out holds nothing: it is not open any more
+    measureOpenSeams();  // a seam that holds nothing is not open any more
 }
 
 namespace {
@@ -583,7 +592,7 @@ std::optional<uint32_t> Solver::particleAt(uint32_t panel, uint32_t point) const
 
 void Solver::hold(uint32_t panel, uint32_t point, Vec3 to) {
     const std::optional<uint32_t> particle = particleAt(panel, point);
-    if (!particle || out_[panel] || !somewhere(to)) return;
+    if (!particle || standsStill(panel) || !somewhere(to)) return;
     if (cloth_.held && cloth_.held->particle == *particle) {
         cloth_.held->to = to;
         return;
@@ -734,7 +743,7 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     // The hands that hold a piece up for sewing hold it flat too: pulled along by its seams alone, a band folds over on its way
     // to the body, and is then caught folded under the cloth it is sewn to.
-    constexpr double flatInHands = 20.0;  // times as stiff; at 100 a sleeve pushed up an arm goes through itself
+    constexpr double flatInHands = 20.0;  // times as stiff: at 100 a sleeve pushed up an arm goes through itself
     for (Bend& bend : bends) {
         const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(cloth_.panelOf[bend.particles[2]]) ? flatInHands : 1.0);
         double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
@@ -1024,7 +1033,7 @@ void Solver::solve(std::span<const Hinge> hinges) {
 void Solver::liftPlacedPanels(double floor) {
     bool lifted = false;
     for (std::size_t p = 0; p < firstOf_.size(); ++p) {
-        if (put_[p] == Put::No || firstOf_[p] == none || out_[p] != 0) continue;
+        if (put_[p] == Put::No || firstOf_[p] == none || standsStill(static_cast<uint32_t>(p))) continue;
         const std::size_t first = firstOf_[p], end = first + positions_[p].size();
         double lowest = std::numeric_limits<double>::infinity();
         bool free = true;  // none of it is pinned or held
@@ -1134,7 +1143,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
 }
 
-void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy) {
+void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
     // Of each particle, those sewn to it. Sewn cloth takes part like
@@ -1167,7 +1176,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy);
+    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy, frozen);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching) {
@@ -1366,7 +1375,6 @@ void SelfContact::moveOut(Particles& cloth) {
 
 void SelfContact::measureRoom(const Particles& cloth, double touching) {
     const std::size_t count = cloth.at.size();
-    touching_.clear();
     const double mayTouch = touching + nearlyTouching;
     const std::span<const Touch> near = pairs();
     room_.assign(count, searchedWithin_ - 2.0 * mostMoved_);
@@ -1376,9 +1384,14 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         if (tangled_[i] != 0 && cloth.isSewn(i)) room_[i] = std::numeric_limits<double>::infinity();
         else if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, nearestAt_[i] - 2.0 * mostMoved_);
     // Two came nearer by no more than both have moved since the search: only pairs that may touch before the next
-    // measuring by that are measured again, on all the cores, and then gone through in their order.
-    emptied(nearIn_, near.size());
+    // measuring by that are measured again, on all the cores; each stretch keeps its own in their order.
+    tangledPanel_.assign(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1, 0);
+    for (std::size_t i = 0; i < count; ++i)
+        if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
+    nearIn_.resize(std::max(nearIn_.size(), stretchesOf(near.size())));
+    for (Near& found : nearIn_) found.touching.clear(), found.walls.clear(), found.held.clear();
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        Near& found = nearIn_[stretch];
         for (std::size_t n = from; n < to; ++n) {
             if (atLeastApart(n) >= mayTouch) continue;
             const Touch& touch = near[n];
@@ -1405,58 +1418,42 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
                     // Where one lies flat behind the other it is pushed back through; at an edge it slides round.
                     constexpr double liesFlat = 0.3, straightBehind = 0.5;
                     if (dot(normalized(one), normalized(other)) > liesFlat && std::abs(dot(apart, out)) >= straightBehind * nearest.apart)
-                        nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), out * way});
+                        found.touching.push_back({who, nearest.share, apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), out * way});
                     continue;
                 }
             }
-            const double least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (cloth.isSewn(who[0]) || cloth.isSewn(who[3]) ? apartWhileSewn : 0.0);
             // Parts of one panel are not asked to be further apart than they are in its flat pattern.
             const bool onePanel = cloth.panelOf[who[0]] == cloth.panelOf[who[1]] && cloth.panelOf[who[0]] == cloth.panelOf[who[2]] && cloth.panelOf[who[0]] == cloth.panelOf[who[3]];
-            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, onePanel ? std::min(least, asNearAsFlat * nearestOf(touch, flatAt_).apart) : least, std::nullopt});
-        }
-    });
-    tangledPanel_.assign(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1, 0);
-    for (std::size_t i = 0; i < count; ++i)
-        if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
-    walls_.clear();
-    wallsFrom_.assign(count + 1, 0);
-    for (const std::vector<Near>& found : nearIn_)
-        for (const Near& one : found) {
-            const Touch& touch = near[one.pair];
-            if (one.back) {
-                touching_.push_back({touch.who, one.at.share, one.least, one.back});
-                continue;
+            const double inPattern = onePanel ? nearestOf(touch, flatAt_).apart : std::numeric_limits<double>::infinity();
+            const double least = std::min(apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (cloth.isSewn(who[0]) || cloth.isSewn(who[3]) ? apartWhileSewn : 0.0), asNearAsFlat * inPattern);
+            if (nearest.apart < least + nearlyTouching) {
+                const bool inside = nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; });
+                found.touching.push_back({who, nearest.share, least, inside ? std::optional(between(cloth.at, who, nearest.share) * (1.0 / nearest.apart)) : std::nullopt});
             }
-            if (one.at.apart < one.least + nearlyTouching) {
-                const bool inside = one.at.apart > 1e-6 && std::ranges::none_of(one.at.share, [](double share) { return std::abs(share) < 1e-6; });
-                touching_.push_back({touch.who, one.at.share, one.least, inside ? std::optional(between(cloth.at, touch.who, one.at.share) * (1.0 / one.at.apart)) : std::nullopt});
-            }
-            const bool onePanel = cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[1]] && cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[2]] && cloth.panelOf[touch.who[0]] == cloth.panelOf[touch.who[3]];
             // A pair with no way between them gets the room it has, and no wall: touching (not yet apart), of a
             // panel that goes through cloth (which side is which is not known), or near in one panel's pattern
             // (the way between them runs along the cloth, and a wall would keep the cloth from bending).
-            if (one.at.apart < 1e-6 || std::ranges::any_of(touch.who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })
-                || (onePanel && nearestOf(touch, flatAt_).apart < nearInPattern * mayTouch)) {
-                for (const uint32_t particle : touch.who) room_[particle] = std::min(room_[particle], one.at.apart);
+            if (nearest.apart < 1e-6 || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; }) || inPattern < nearInPattern * mayTouch) {
+                found.held.emplace_back(static_cast<uint32_t>(n), nearest.apart);
                 continue;
             }
-            Wall wall{.who = touch.who, .way = {}, .apart = one.at.apart, .beyond = {}, .sides = touch.sides};
+            Wall wall{.who = who, .way = {}, .apart = nearest.apart, .beyond = {}, .sides = sides};
             Vec3 first{}, second{};
-            for (std::size_t k = 0; k < 4; ++k) (one.at.share[k] > 0.0 ? first : second) = (one.at.share[k] > 0.0 ? first : second) + cloth.at[touch.who[k]] * std::abs(one.at.share[k]);
-            wall.way = one.at.apart > 1e-12 ? (first - second) * (1.0 / one.at.apart) : Vec3{};
+            for (std::size_t k = 0; k < 4; ++k) (nearest.share[k] > 0.0 ? first : second) = (nearest.share[k] > 0.0 ? first : second) + cloth.at[who[k]] * std::abs(nearest.share[k]);
+            wall.way = nearest.apart > 1e-12 ? (first - second) * (1.0 / nearest.apart) : Vec3{};
             for (std::size_t k = 0; k < 4; ++k) {
-                const bool ofFirst = k == 0 || (touch.sides && k == 1);
-                wall.beyond[k] = std::max(0.0, ofFirst ? dot(cloth.at[touch.who[k]] - first, wall.way) : dot(second - cloth.at[touch.who[k]], wall.way));
-                ++wallsFrom_[touch.who[k] + 1];
+                const bool ofFirst = k == 0 || (sides && k == 1);
+                wall.beyond[k] = std::max(0.0, ofFirst ? dot(cloth.at[who[k]] - first, wall.way) : dot(second - cloth.at[who[k]], wall.way));
             }
-            walls_.push_back(wall);
+            found.walls.push_back(wall);
         }
-    std::partial_sum(wallsFrom_.begin(), wallsFrom_.end(), wallsFrom_.begin());
-    wallsOf_.resize(wallsFrom_.back());
-    wallsPlaced_.assign(wallsFrom_.begin(), wallsFrom_.end() - 1);
-    for (uint32_t w = 0; w < walls_.size(); ++w)
-        for (uint32_t k = 0; k < 4; ++k) wallsOf_[wallsPlaced_[walls_[w].who[k]]++] = 4 * w + k;
-    firstShare_.resize(walls_.size());
+    });
+    touching_.clear();
+    for (const Near& found : nearIn_) {
+        std::ranges::copy(found.touching, std::back_inserter(touching_));
+        for (const auto& [pair, apart] : found.held)
+            for (const uint32_t particle : near[pair].who) room_[particle] = std::min(room_[particle], apart);
+    }
     for (double& room : room_) room *= partOfTheWay;
     roomFrom_ = cloth.at;
 }
@@ -1500,33 +1497,47 @@ void SelfContact::pushApart(Particles& cloth) const {
 
 // No particle is further from where it was when room was found than its room.
 void SelfContact::keepInRoom(Particles& cloth) {
-    // Of the room between two that may touch, each side may take as much as it would move towards the other.
-    for (std::size_t w = 0; w < walls_.size(); ++w) {
-        const Wall& wall = walls_[w];
-        double first = 0.0, second = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) {
-            const double towards = dot(cloth.at[wall.who[k]] - roomFrom_[wall.who[k]], wall.way);
-            if (k == 0 || (wall.sides && k == 1)) first = std::max(first, -towards);
-            else second = std::max(second, towards);
+    // Of the room between two that may touch, each side may take as much as it would move towards the other. Where both
+    // together would not use it up the wall holds neither back: that is most walls, and they are left aside.
+    spread(nearIn_.size(), [&](std::size_t stretch) {
+        Near& found = nearIn_[stretch];
+        found.reached.clear();
+        for (uint32_t w = 0; w < found.walls.size(); ++w) {
+            const Wall& wall = found.walls[w];
+            double first = 0.0, second = 0.0;
+            for (std::size_t k = 0; k < 4; ++k) {
+                const double towards = dot(cloth.at[wall.who[k]] - roomFrom_[wall.who[k]], wall.way);
+                if (k == 0 || (wall.sides && k == 1)) first = std::max(first, -towards);
+                else second = std::max(second, towards);
+            }
+            // The share of a side that hardly moves beside the other's is lost in the last digits, and it is held back all the same.
+            constexpr double surely = 0.99, hardly = 1e-12;
+            const double less = std::min(first, second), both = first + second;
+            if (both > surely * wallUsed * wall.apart || (less > 0.0 && less < hardly * both)) found.reached.emplace_back(w, first / both);
         }
-        firstShare_[w] = first + second > 0.0 ? first / (first + second) : 0.5;
-    }
+    });
     // Each particle goes along its way only up to the first wall it would reach, and only as far as its room.
+    partOfWay_.resize(cloth.at.size());
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         const Vec3 gone = cloth.at[i] - roomFrom_[i];
         const double squared = dot(gone, gone);
-        double part = squared > room_[i] * room_[i] ? room_[i] / std::sqrt(squared) : 1.0;
-        for (uint32_t n = wallsFrom_[i]; n < wallsFrom_[i + 1]; ++n) {
-            const uint32_t w = wallsOf_[n] / 4, k = wallsOf_[n] % 4;
-            const Wall& wall = walls_[w];
-            const bool ofFirst = k == 0 || (wall.sides && k == 1);
-            const double towards = ofFirst ? -dot(gone, wall.way) : dot(gone, wall.way);
-            if (towards <= 0.0) continue;
-            const double room = (ofFirst ? firstShare_[w] : 1.0 - firstShare_[w]) * wall.apart + wall.beyond[k];
-            if (towards * part > wallUsed * room) part = wallUsed * room / towards;
-        }
-        if (part < 1.0) cloth.at[i] = roomFrom_[i] + gone * part;
+        partOfWay_[i] = squared > room_[i] * room_[i] ? room_[i] / std::sqrt(squared) : 1.0;
     }
+    for (const Near& found : nearIn_)
+        for (const auto& [w, firstShare] : found.reached) {
+            const Wall& wall = found.walls[w];
+            for (std::size_t k = 0; k < 4; ++k) {
+                const uint32_t i = wall.who[k];
+                const Vec3 gone = cloth.at[i] - roomFrom_[i];
+                const bool ofFirst = k == 0 || (wall.sides && k == 1);
+                const double towards = ofFirst ? -dot(gone, wall.way) : dot(gone, wall.way);
+                if (towards <= 0.0) continue;
+                const double room = (ofFirst ? firstShare : 1.0 - firstShare) * wall.apart + wall.beyond[k];
+                if (towards * partOfWay_[i] > wallUsed * room) partOfWay_[i] = wallUsed * room / towards;
+            }
+        }
+    for (std::size_t i = 0; i < cloth.at.size(); ++i)
+        if (partOfWay_[i] < 1.0) cloth.at[i] = roomFrom_[i] + (cloth.at[i] - roomFrom_[i]) * partOfWay_[i];
 }
 
 // Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
@@ -1815,8 +1826,9 @@ void Solver::findGarments() {
         while (garmentOf_[panel] != panel) panel = garmentOf_[panel] = garmentOf_[garmentOf_[panel]];
         return panel;
     };
+    // Also by a seam between two frozen panels, which holds nothing: a frozen garment is still one.
     for (const Thread& thread : threads_)
-        if (thread.holds) garmentOf_[first(cloth_.panelOf[thread.a])] = first(cloth_.panelOf[thread.b]);
+        if (const uint32_t a = cloth_.panelOf[thread.a], b = cloth_.panelOf[thread.b]; !out_[a] && !out_[b]) garmentOf_[first(a)] = first(b);
     for (uint32_t panel = 0; panel < garmentOf_.size(); ++panel) garmentOf_[panel] = first(panel);
 }
 
@@ -2240,7 +2252,7 @@ Solver::Now Solver::startStep(const Body& body) {
         if (cloth_.at[i].y < standing - restingWithin) cloth_.at[i].y = standing;
     }
     for (std::size_t p = 0; p < put_.size(); ++p)
-        if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
+        if (!standsStill(static_cast<uint32_t>(p))) put_[p] = Put::No;  // one that stands still stays as it was put, until it moves
     cloth_.from = cloth_.at;
     const double touching = apartWhenTouching(thickness_, thickness_);
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
@@ -2821,7 +2833,7 @@ void Solver::drawSeamsInAgain(double within) {
 
 void Solver::markDraped() {
     for (std::size_t i = 0; i < cloth_.at.size(); ++i)
-        if (out_[cloth_.panelOf[i]] == 0) cloth_.draped[i] = 1;
+        if (!standsStill(cloth_.panelOf[i])) cloth_.draped[i] = 1;
 }
 
 void Solver::listOpenSeams() {
