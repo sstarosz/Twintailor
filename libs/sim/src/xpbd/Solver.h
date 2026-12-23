@@ -123,6 +123,7 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
+    bool movedOut(uint32_t panel) const { return panel < movedOut_.size() && movedOut_[panel] != 0; }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
@@ -158,6 +159,7 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
+    std::vector<char> movedOut_;                  // of each panel: whether moveOut() has just moved some of it
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
     struct HardToTurn {
         Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
@@ -399,6 +401,7 @@ private:
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
+    void settleMovedOut();
     void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved

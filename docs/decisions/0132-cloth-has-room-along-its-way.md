@@ -28,7 +28,8 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   A tangle, cloth that goes through each other in one place, moves and turns as one piece. Before it lost all speed.
   What holds a tangle only takes speed from it: given the speed of its pushes, layers through each other by a hair beside
   a fold threw each other to and fro. The cloth next to a tangle is slowed with it: what moves the tangle out stretches
-  that cloth, and it sprang back. Loose cloth gets back as a whole what its tangles lost, so it falls and turns on.
+  that cloth, so it also takes its length again before the sub-step begins, or it would spring back with a speed
+  nothing gave it. Loose cloth gets back as a whole what its tangles lost, so it falls and turns on.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
   crease, which brings it back.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m

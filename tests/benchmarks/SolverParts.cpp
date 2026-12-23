@@ -88,7 +88,7 @@ struct SolverParts {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
-            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching, now.untilNext)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); }, Changes::Places, third},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching, now.untilNext)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); s.settleMovedOut(); }, Changes::Places, third},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
             {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.keepsOffSkin(now); }},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
