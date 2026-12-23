@@ -195,8 +195,8 @@ label on GitHub.
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
-- A pleated skirt whose pleats are stitched down seldom goes on trembling beside its waistband: 1 of 40 starts of the Flared
-  pleated skirt sample still moved at 1 cm a second after 12 seconds.
+- A pleated skirt whose pleats are stitched down can, seldom, go on trembling beside its waistband: the Flared pleated skirt
+  sample did in 1 of 80 starts, at 1 cm a second after 12 seconds.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
   2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
   8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
@@ -546,6 +546,8 @@ label on GitHub.
   uniform, and one of the Thigh-high stockings. The planes do not
   free cloth that was caught between the arm and the side.
 - What keeps cloth from cloth has these limits:
+  - Loose cloth that falls fast, as a garment does whose body is taken away, takes up to twice the time of cloth that lies
+    still: what it may meet is looked for as far ahead as it goes.
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
     9 ms on average for the trousers, 18 ms for the T-shirt and trousers and

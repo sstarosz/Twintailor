@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -1510,7 +1511,8 @@ SelfContact::Wall SelfContact::wallBetween(const Particles& cloth, const Touch& 
         return std::array{lowest, highest, down + up};
     };
     Wall wall{.who = who, .way = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart), .apart = nearest.apart, .beyond = {}, .sides = touch.sides};
-    double used = along(wall.way)[2] / wall.apart;
+    std::array<double, 3> its = along(wall.way);
+    double used = its[2] / wall.apart;
     if (used > partOfTheWay) {
         const auto tryAlong = [&](uint32_t face) {
             if (face == none) return;
@@ -1519,16 +1521,16 @@ SelfContact::Wall SelfContact::wallBetween(const Particles& cloth, const Touch& 
             const double size = length(way);
             if (size < 1e-12) return;
             way = way * ((dot(way, wall.way) < 0.0 ? -1.0 : 1.0) / size);
-            const auto [lowest, highest, uses] = along(way);
-            const double apart = lowest - highest;
-            if (apart > 1e-6 && uses < used * apart) used = uses / apart, wall.way = way, wall.apart = apart;
+            const std::array<double, 3> uses = along(way);
+            const double apart = uses[0] - uses[1];
+            if (apart > 1e-6 && uses[2] < used * apart) used = uses[2] / apart, wall.way = way, wall.apart = apart, its = uses;
         };
         if (touch.sides)
             for (const uint32_t side : touch.which)
                 for (const uint32_t face : sideFaces_[side]) tryAlong(face);
         else tryAlong(touch.which[1]);
     }
-    const auto [lowest, highest, uses] = along(wall.way);
+    const auto [lowest, highest, uses] = its;
     for (std::size_t k = 0; k < 4; ++k) {
         const double at = dot(cloth.at[who[k]], wall.way);
         wall.beyond[k] = std::max(0.0, k < second ? at - lowest : highest - at);
@@ -1643,7 +1645,6 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         for (const Near& one : found)
             if (one.at.apart < 1e-6)
                 for (const uint32_t particle : near[one.pair].who) leftToCreases_[cloth.panelOf[particle]] = 1;
-    walls_.clear();
     together_.clear();
     noWalls_.assign(tangledPanel_.size(), 0);
     differ_.assign(tangledPanel_.size(), 0);
@@ -1658,10 +1659,13 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
                 continue;
             }
             const auto itsWall = one.kind == Near::Walled ? wall++ : wall;
-            if (one.besideCrease && leftToCreases_[cloth.panelOf[touch.who[0]]] != 0) continue;
+            if (one.besideCrease && leftToCreases_[cloth.panelOf[touch.who[0]]] != 0) {
+                if (one.kind == Near::Walled) itsWall->apart = std::numeric_limits<double>::infinity();  // it stops nothing
+                continue;
+            }
             if (one.touches) touching_.push_back({touch.who, one.at.share, one.least, one.away, one.besideCrease});
-            if (one.kind == Near::Walled) walls_.push_back(*itsWall);
-            else if (one.kind == Near::AsInPattern) together_.push_back({touch.who, one.at.apart, touch.sides});
+            if (one.kind == Near::Walled) continue;
+            if (one.kind == Near::AsInPattern) together_.push_back({touch.who, one.at.apart, touch.sides});
             else if (one.at.apart < mayTouch + one.towards) {
                 for (const uint32_t particle : touch.who) room_[particle] = std::min(room_[particle], one.at.apart);
                 // The first particle is of the one cloth and the last of the other, whichever way the two meet.
@@ -1922,6 +1926,8 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         for (const uint32_t i : point) gone_[i] = least, cloth.at[i] = roomFrom_[i] + least;
     }
     // However much of its way each goes, most pairs do not use up what is between them: they stop nothing and are left aside.
+    // Where each going all its way uses up nothing, as when two fall together, nothing is stopped at all.
+    std::atomic<bool> anyStops = false;
     emptied(mayStopTogether_, together_.size());
     inStretches(together_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         for (std::size_t n = from; n < to; ++n) {
@@ -1930,27 +1936,39 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
             double first = 0.0, other = 0.0;
             for (std::size_t k = 0; k < 4; ++k) (k < second ? first : other) = std::max(k < second ? first : other, dot(gone_[one.who[k]], gone_[one.who[k]]));
             constexpr double surely = 0.99;  // the last digits are left to the look at it below
-            if (std::sqrt(first) + std::sqrt(other) > surely * wallUsed * one.apart) mayStopTogether_[stretch].push_back(static_cast<uint32_t>(n));
+            if (std::sqrt(first) + std::sqrt(other) <= surely * wallUsed * one.apart) continue;
+            mayStopTogether_[stretch].push_back(static_cast<uint32_t>(n));
+            double apart = 0.0;
+            for (std::size_t k = 0; k < second; ++k)
+                for (std::size_t m = second; m < 4; ++m) {
+                    const Vec3 now = gone_[one.who[k]] - gone_[one.who[m]];
+                    apart = std::max(apart, dot(now, now));
+                }
+            if (std::sqrt(apart) > surely * wallUsed * one.apart) anyStops.store(true, std::memory_order_relaxed);
         }
     });
-    emptied(mayStopWall_, walls_.size());
-    inStretches(walls_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
-        for (std::size_t n = from; n < to; ++n) {
-            const Wall& wall = walls_[n];
+    mayStopWall_.resize(wallsIn_.size());
+    spread(wallsIn_.size(), [&](std::size_t stretch) {
+        mayStopWall_[stretch].clear();
+        for (const Wall& wall : wallsIn_[stretch]) {
             const std::size_t second = wall.sides ? 2 : 1;
-            std::array<double, 2> most{-std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
+            constexpr double least = -std::numeric_limits<double>::infinity();
+            std::array<double, 2> most{least, least}, goes{least, least};
             for (std::size_t k = 0; k < 4; ++k) {
-                const double along = dot(gone_[wall.who[k]], wall.way);
-                double& side = most[k < second ? 0 : 1];
-                side = std::max(side, std::max(k < second ? -along : along, 0.0) - wall.beyond[k]);
+                const double along = dot(gone_[wall.who[k]], wall.way), towards = k < second ? -along : along;
+                double &side = most[k < second ? 0 : 1], &now = goes[k < second ? 0 : 1];
+                side = std::max(side, std::max(towards, 0.0) - wall.beyond[k]);
+                now = std::max(now, towards - wall.beyond[k]);
             }
-            if (most[0] + most[1] > wallUsed * wall.apart) mayStopWall_[stretch].push_back(static_cast<uint32_t>(n));
+            if (most[0] + most[1] <= wallUsed * wall.apart) continue;
+            mayStopWall_[stretch].push_back(&wall);
+            if (goes[0] + goes[1] > wallUsed * wall.apart) anyStops.store(true, std::memory_order_relaxed);
         }
     });
     // The two of a wall share what is between them as far as each would go. One that goes away makes room for one that comes
     // after it, so that cloth goes on together. What is stopped makes less: it is asked again until none is in the way.
     // One that is still in the way after that gets the room it has whatever the other does, which leaves nothing to ask.
-    for (int pass = 0; pass < 2 * passesForWalls; ++pass) {
+    for (int pass = 0; anyStops && pass < 2 * passesForWalls; ++pass) {
         const bool byItself = pass >= passesForWalls;
         bool stopped = false;
         const auto goOnly = [&](uint32_t particle, double part) {
@@ -1979,8 +1997,8 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
                 if (far * part_[particle] > most / 2.0) goOnly(particle, std::max(part, most / (2.0 * far)));
             }
         }
-        for (const uint32_t n : std::views::join(mayStopWall_)) {
-            const Wall& wall = walls_[n];
+        for (const Wall* const one : std::views::join(mayStopWall_)) {
+            const Wall& wall = *one;
             const std::size_t second = wall.sides ? 2 : 1;
             std::array<double, 4> towards{};
             // How far each of the two would go towards the other, and how far it still may, past the nearest one of its side.

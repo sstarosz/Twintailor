@@ -270,7 +270,6 @@ private:
     };
     Wall wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const;
     std::vector<std::vector<Wall>> wallsIn_;  // of the Walled of each stretch of nearIn_, in their order
-    std::vector<Wall> walls_;
     // Two with no wall between them, `apart` where room was found: neither comes nearer the other than that lets it.
     struct Together {
         std::array<uint32_t, 4> who{};
@@ -278,7 +277,8 @@ private:
         bool sides = false;
     };
     std::vector<Together> together_;
-    std::vector<std::vector<uint32_t>> mayStopTogether_, mayStopWall_;  // keepInRoom()'s: those of the two that may stop something just now
+    std::vector<std::vector<uint32_t>> mayStopTogether_;   // keepInRoom()'s: those of the two that may stop something just now
+    std::vector<std::vector<const Wall*>> mayStopWall_;
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;

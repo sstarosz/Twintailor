@@ -1738,7 +1738,7 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
 
 // The two sides of a seam pass each other just before they meet. Cloth that counts as tangled there is no longer kept from
 // the sleeve inside it. At one particle distance the last digit decides whether the two get caught in each other, so many are
-// asked. Of these 8, 4 end clean on the solver this came to, and 7 with it.
+// asked, and one or two may be.
 TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside the other, at nearly any distance between particles", "[slow]")
 {
     constexpr double arm = 5.0, shirtRound = arm + 1.3;
