@@ -34,10 +34,10 @@ How much of what beam theory says a damping takes from a small swing (a hanging 
 
 | Between particles | before | now |
 | --- | ---: | ---: |
-| 2 cm | 0.40 | 0.82 |
-| 1.5 cm | 0.15 | 0.87 |
-| 1 cm | 0.06 | 1.00 |
-| 0.7 cm | 0.02 | 0.97 |
+| 2 cm | 0.40 | 0.70 |
+| 1.5 cm | 0.15 | 0.82 |
+| 1 cm | 0.06 | 0.96 |
+| 0.7 cm | 0.02 | 0.92 |
 
 ## Why
 
