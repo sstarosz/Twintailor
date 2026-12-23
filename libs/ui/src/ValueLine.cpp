@@ -77,7 +77,7 @@ double ValueLine::valueAt(double x) const {
 }
 
 QString ValueLine::said(double value) const {
-    const QString number = QString::fromStdString(formatValue(value, field_.unit()));
+    QString number = QString::fromStdString(formatValue(value, field_.unit()));
     QStringList names;
     for (const Value& each : values_)
         if (each.value == value) names << each.of;
