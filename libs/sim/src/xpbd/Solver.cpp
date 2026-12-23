@@ -734,7 +734,7 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     // The hands that hold a piece up for sewing hold it flat too: pulled along by its seams alone, a band folds over on its way
     // to the body, and is then caught folded under the cloth it is sewn to.
-    constexpr double flatInHands = 100.0;  // times as stiff
+    constexpr double flatInHands = 20.0;  // times as stiff; at 100 a sleeve pushed up an arm goes through itself
     for (Bend& bend : bends) {
         const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(cloth_.panelOf[bend.particles[2]]) ? flatInHands : 1.0);
         double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
