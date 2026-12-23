@@ -69,7 +69,7 @@
   other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
   ![The School uniform's shirt draped and frozen, then its skirt sewn over
   it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
-- **A selected panel in 3D shows whether it is frozen**: its amber is paler over the blue of a frozen one. It was the
+- **A selected panel in 3D shows whether it is frozen**: a frozen one is pale blue, and a pale sand colour when it is selected. It was the
   same amber on both.
   ![A shirt in six colours: plain, frozen, with its front selected, and
   both](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/selected.png?raw=true)

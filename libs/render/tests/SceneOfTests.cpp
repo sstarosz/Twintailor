@@ -58,10 +58,10 @@ struct TwoPanels {
     }
 };
 
-// Whether the panel is amber on both sides, which it is not in `plain`.
+// Whether the panel is lit as selected on both sides, which it is not in `plain`: amber, or the pale sand of a frozen one.
 bool lit(const Scene& scene, const Scene& plain, PanelId panel) {
     const auto of = [&](const Scene& from) -> const Surface& { return *std::ranges::find(from.surfaces, std::optional(panel), &Surface::panel); };
-    const auto amber = [](Colour c) { return c.red > c.green && c.green > c.blue; };
+    const auto amber = [](Colour c) { return c.red > c.green && c.green > 0.7F * c.red && c.blue < 1.1F * c.red; };
     return amber(of(scene).colour) && amber(*of(scene).back) && !amber(of(plain).colour) && !amber(*of(plain).back);
 }
 
@@ -477,7 +477,7 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     const Scene plain = sceneOf(session, {.selected = start.front, .body = false});
     EXPECT((lit(picked, frozen, start.front) && lit(plain, sceneOf(session, {.body = false}), start.front)), "selected, both have the amber over them");
     const auto blueness = [](const Scene& scene) { return scene.surfaces[0].colour.blue - scene.surfaces[0].colour.red; };
-    EXPECT((blueness(picked) > blueness(plain) + 0.1f), "and the frost still shows which one is frozen");
+    EXPECT((blueness(picked) > blueness(plain) + 0.2f), "and it still shows which one is frozen");
 }
 
 TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is selected, not orange")
@@ -496,7 +496,7 @@ TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is
     EXPECT(!alike(sceneOf(session, {})), "red cloth is red");
     EXPECT(alike(sceneOf(session, both)), "selected, it has the amber that grey cloth has");
     for (const PanelId panel : {start.front, start.copy}) session.setPanelFrozen(panel, true);
-    EXPECT(alike(sceneOf(session, {})), "frozen, it has the blue that grey cloth has");
+    EXPECT(alike(sceneOf(session, {})), "frozen, it has the same blue as grey cloth");
     EXPECT(alike(sceneOf(session, both)), "and both, the same again");
 }
 

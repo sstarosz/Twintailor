@@ -737,7 +737,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   it and hangs from its seams. Use it to dress an avatar a garment at a time:
   drape the shirt, freeze it, then sew the skirt over it. The same button or key
   unfreezes it, and it moves again from where it is. A frozen panel is drawn
-  blue in 3D and on the table, whatever its fabric's colour, light on pale cloth and darker on dark, with a snowflake beside its name there. It is not
+  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is not
   an undo step and is saved with the file. A panel is either frozen or
   deactivated: freezing a deactivated one activates it.
 - **See-through body**: View > See-through body, or the button beside the eye
@@ -787,7 +787,7 @@ length. With no edge selected, Measure is the tape for the body (above).
     old one back. The arrow beside **Back** makes it the darker shade again.
     Panels have the front's colour in 3D and on the table, where thin lines are
     drawn darker on a pale cloth, and creases keep their colour. A selected panel is
-    amber in 3D, light on pale cloth and darker on dark, and a frozen one that is selected is a paler, sandy amber.
+    amber in 3D, and a frozen one that is selected is a pale sand colour.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat. In Fitted shirt and trousers the shirt is poplin, the
     trousers denim, and the Thigh-high stockings are jersey.

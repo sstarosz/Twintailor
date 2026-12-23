@@ -53,9 +53,9 @@ constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
-constexpr Colour frostColour{0.5F, 0.75F, 1.0F};  // over the cloth of a frozen panel, as on the table
-constexpr float frost = 0.7F;                       // and how much of it
-constexpr float selection = 0.65F;                 // of the selection's amber over that: with less, it is not seen on dark or brown cloth
+constexpr Colour frozenColour{0.63F, 0.8F, 0.98F};  // a frozen panel, whatever its fabric, as on the table
+constexpr Colour selectedFrozenColour{0.94F, 0.89F, 0.7F};  // that with the selection's amber on it, and brighter
+constexpr float selection = 0.8F;  // how much of the selection's amber is over a panel's cloth
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -81,7 +81,7 @@ constexpr Colour layered(Colour cloth, Colour over, float share) {
     return {mixed(cloth.red, over.red), mixed(cloth.green, over.green), mixed(cloth.blue, over.blue), cloth.alpha};
 }
 
-// The cloth in grey, as light as it is. A layer over it keeps its own hue: blue over red would be purple.
+// The cloth in grey, as light as it is. A layer over it keeps its own hue: amber over red would be orange.
 constexpr Colour greyOf(Colour cloth) {
     const float light = cloth.red * 0.299F + cloth.green * 0.587F + cloth.blue * 0.114F;
     return {light, light, light, cloth.alpha};
@@ -847,16 +847,11 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
             surface.nearestOnly = true;
         }
         const bool frozen = session.panelFrozen(panel.panel);
-        const auto marksOver = [&](Colour cloth) {
-            if (frozen || selected) cloth = greyOf(cloth);
-            if (frozen) cloth = layered(cloth, frostColour, frost);
-            if (selected) cloth = layered(cloth, selectedColour, selection);
-            return cloth;
-        };
-        surface.colour = marksOver(surface.colour);
-        surface.back = behind(surface.colour);  // after the marks, or it would be as grey as they make it
-        if (fabric.back && !marked) {
-            surface.back = marksOver(colourOf(*fabric.back));
+        const auto lit = [selected](Colour cloth) { return selected ? layered(greyOf(cloth), selectedColour, selection) : cloth; };
+        surface.colour = frozen ? (selected ? selectedFrozenColour : frozenColour) : lit(surface.colour);
+        surface.back = behind(surface.colour);
+        if (fabric.back && !marked && !frozen) {
+            surface.back = lit(colourOf(*fabric.back));
             surface.back->alpha = surface.colour.alpha;
         }
         surface.panel = panel.panel;
