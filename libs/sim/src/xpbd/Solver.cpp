@@ -1989,6 +1989,7 @@ void SelfContact::keepGoing(Particles& cloth, double keep) {
     loose_.assign(cloth.heldUp.size(), Loose{});
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
         if (cloth.lightness[i] == 0.0 || cloth.pressed[i] > 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) loose_[nearOf_[cloth.panelOf[i]]].held = true;
+    if (std::ranges::none_of(nearOf_, [&](uint32_t group) { return !loose_[group].held; })) return;
     const auto each = [&](auto&& what) {
         for (std::size_t i = 0; i < cloth.at.size(); ++i)
             if (Loose& of = loose_[nearOf_[cloth.panelOf[i]]]; !of.held) what(i, of, 1.0 / cloth.lightness[i]);
