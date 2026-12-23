@@ -668,7 +668,7 @@ constexpr double leansMore = 2.3;
 // How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
 // along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
 constexpr double bendPart = 0.6;
-constexpr double nothingBeside = 1e-4;  // of how hard a particle is to move: what another has less to do with it than this is left out
+constexpr double nothingBeside = 1e-5;  // of how hard a particle is to move: what another has less to do with it than this is left out
 // A bend is slowed by this times its stiffness over its area: on even triangles, cloth bent round a cylinder is then slowed
 // as hard as its fabric's stiffness and damping say.
 constexpr double slowsAs = 9.0 / 8.0;
@@ -826,9 +826,10 @@ void Solver::slowBending(uint32_t panel) {
     };
     const std::size_t count = slowing.particles.size();
     const std::size_t held = cloth_.held && cloth_.panelOf[cloth_.held->particle] == panel ? static_cast<std::size_t>(std::ranges::find(slowing.particles, cloth_.held->particle) - slowing.particles.begin()) : count;
+    const Vec3 middle = cloth_.at[slowing.particles[count / 2]];
     for (std::size_t row = 0; row < count; ++row) {
         const uint32_t particle = slowing.particles[row];
-        _mm_storeu_ps(place[row].data(), rowOf(cloth_.at[particle]));
+        _mm_storeu_ps(place[row].data(), rowOf(cloth_.at[particle] - middle));  // from near by, as a float is coarse far off
         _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[particle]));
         change[row] = {};
     }
