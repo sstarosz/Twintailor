@@ -50,8 +50,9 @@ The tries were made with the bending of pull request 566, whose cloth is softer 
   starts ended with cloth through cloth, with every sub-step 63 of 384, and 46 of 384 without this change.
 - Solved twice over in each sub-step, for the shape that the cloth has now, it ends no better (52 of 384) and costs more.
 - A folded piece that falls freely turns 2.8 degrees a second, 3.0 before this.
-- It costs about as much as before: a step of 7.2 for 7.4 ms with a panel of 1,045 particles at 2 cm, and 51 for 44 on one of
-  3,991 at 1 cm (Linux in the cloud, 4 cores).
+- It costs more than before: a step is 5 % longer in the School uniform and in the Fitted shirt and trousers, 9 % in the T-shirt
+  and trousers and 11 % in the Pleated skirt (Windows). For one large panel it takes about as long as the old damping; in a
+  garment it no longer runs along with each strip's other work.
 - The old damping moved flat cloth out of its plane by itself. With the softer bending, that alone made the loose fronts
   of the Shared base sample fall down: they start perfectly flat and upright, and without it they stood for 2 seconds
   and more, with no damping at all too. Started 0.001 mm uneven, they fell in 0.7 s before and after alike. No cloth is
