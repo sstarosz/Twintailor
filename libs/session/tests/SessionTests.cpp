@@ -1357,6 +1357,70 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     EXPECT((session.hiddenPanels().empty() && session.inactivePanels().empty()), "another document starts with all shown and active");
 }
 
+// #211
+TEST_CASE("a frozen panel stands still with other cloth resting on it, through an edit and undo; it is either frozen or deactivated")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 25});
+    const PanelId lower = doc.add(Panel{.name = "lower"}), upper = doc.add(Panel{.name = "upper"});
+    doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+    doc.add(upper, Rect{.width = width, .height = 25_cm});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {60, 60, 60}, .tilt = 90});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {60, 65, 60}, .tilt = 90});
+    Session session(doc, Threading::OneStepPerAdvance);
+    session.update();
+    const auto at = [&](PanelId panel) {
+        const sim::ClothMesh& mesh = session.shownMesh();
+        return session.shownPositions()[static_cast<std::size_t>(mesh.find(panel) - mesh.panels.data())];
+    };
+    const auto lies = [&] { return std::ranges::all_of(at(upper), [&](const Vec3& p) { return p.y > 60.0 && p.y < 60.5; }); };
+    const std::vector<Vec3> stood = at(lower);
+    std::uint64_t version = session.sceneVersion();
+    session.setPanelFrozen(lower, true);
+    EXPECT((session.panelFrozen(lower) && session.panelActive(lower) && session.sceneVersion() > version), "frozen is something to draw again");
+    EXPECT(session.unsaved(), "and to save");
+    session.simulate(true);
+    frames(session, 90);
+    EXPECT((at(lower) == stood && lies()), "the other has come down on it, and it has not moved");
+    session.preview(session.begin(), PullCloth{lower, 0, {60, 120, 60}});
+    EXPECT(!session.pulling(), "it cannot be pulled");
+
+    REQUIRE(tests::change(session, [&](Document& changed) { changed.set(width, Expr(20)); }));
+    session.simulate(true);
+    frames(session, 60);
+    EXPECT((at(lower) == stood && lies()), "nor after an edit of the pattern");
+    REQUIRE(session.undo());
+    session.simulate(true);
+    frames(session, 60);
+    EXPECT((session.panelFrozen(lower) && at(lower) == stood && lies()), "nor after undo");
+
+    REQUIRE(tests::change(session, [&](Document& changed) { changed.arrange(lower, Arrangement{.placed = true, .at = {60, 60, 70}, .tilt = 90}); }));
+    session.simulate(true);
+    frames(session, 20);
+    EXPECT((std::ranges::equal(at(lower), stood, [](const Vec3& now, const Vec3& before) { return length(now - before - Vec3{0, 0, 10}) < 0.01; })),
+           "carried in 3D, it goes along and stays there");
+    REQUIRE(session.undo());
+    REQUIRE(session.undo());
+
+    Session again(Document{}, Threading::OneStepPerAdvance);
+    again.open(session.document(), session.state());
+    EXPECT((again.panelFrozen(lower) && !again.panelFrozen(upper) && !again.unsaved()), "a file keeps it");
+
+    session.setPanelActive(lower, false);
+    EXPECT((!session.panelActive(lower) && !session.panelFrozen(lower)), "deactivated, it is no longer frozen");
+    session.setPanelFrozen(lower, true);
+    EXPECT((session.panelActive(lower) && session.panelFrozen(lower)), "frozen, it is no longer deactivated");
+    session.setPanelFrozen(lower, false);
+    session.simulate(true);
+    frames(session, 20);
+    EXPECT(at(lower).front().y < stood.front().y - 5.0, "unfrozen, it falls");
+
+    session.setPanelFrozen(lower, true);
+    REQUIRE(tests::change(session, [&](Document& changed) { changed.remove(lower); }));
+    session.update();
+    EXPECT(session.frozenPanels().empty(), "a panel that is gone is forgotten");
+}
+
 TEST_CASE("a seam is hidden and shown again, and forgotten when it is gone")
 {
     Skirt start;
@@ -1443,7 +1507,7 @@ TEST_CASE("opening another document ends the cloth and the history")
     EXPECT((!session.clothShown() && !session.editor().canUndo() && session.document().panels().empty()), "all of it is gone");
 }
 
-TEST_CASE("the scene a file keeps comes back as it was left: what is frozen and hidden, the body's looks and the cloth")
+TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated and hidden, the body's looks and the cloth")
 {
     Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
@@ -1459,7 +1523,7 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is frozen and 
     session.update();
     const SceneState left = session.state();
     REQUIRE(left.drape.has_value());
-    EXPECT((left.frozen == std::vector<PanelId>{two.other} && left.hidden == std::vector<PanelId>{two.start.panel} &&
+    EXPECT((left.inactive == std::vector<PanelId>{two.other} && left.hidden == std::vector<PanelId>{two.start.panel} &&
             left.hiddenSeams == std::vector<SeamId>{two.seam} && left.bodyHidden && left.bodySeeThrough && left.drape->panels.size() == 2),
            "all of it is in the state");
 
@@ -1477,7 +1541,7 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is frozen and 
                "and stays there, as saved");
         EXPECT((!again.panelActive(two.other) && !again.panelShown(two.start.panel) && !again.seamShown(two.seam) && !again.bodyPresent() &&
                 again.bodySeeThrough()),
-               "frozen, hidden and shown as it was left");
+               "deactivated, hidden and shown as it was left");
         EXPECT((again.state() == left), "and it would be saved the same");
     }
 

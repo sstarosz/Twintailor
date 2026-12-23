@@ -31,6 +31,7 @@ struct Drape {
     bool sewing = false;
     std::vector<std::uint32_t> draped{};  // the mesh's panels whose cloth was draped
     std::vector<PanelId> inactive;      // the panels that took no part in it
+    std::vector<PanelId> frozen{};      // and those that stood still in it
 };
 
 class Drapes {

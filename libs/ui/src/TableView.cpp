@@ -41,6 +41,7 @@
 #include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
+#include "Icons.h"
 
 namespace twintailor::ui {
 
@@ -300,7 +301,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines, const std::vector<PanelId>& inactive) {
+                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines, const std::vector<PanelId>& inactive, const std::vector<PanelId>& frozen) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -342,6 +343,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
             d.axes.emplace_back(axis.start, axis.end);
         d.instance = doc.instanceOf(result.panel).has_value();
         d.active = !std::ranges::contains(inactive, result.panel);
+        d.frozen = std::ranges::contains(frozen, result.panel);
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
@@ -2982,7 +2984,10 @@ void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
 
 } // namespace
 
-QColor TableView::clothOf(const Drawn& d) { return fadedIfOff(QColor(d.cloth.red, d.cloth.green, d.cloth.blue), d.active); }
+QColor TableView::clothOf(const Drawn& d) {
+    const QColor cloth(d.cloth.red, d.cloth.green, d.cloth.blue);
+    return fadedIfOff(d.frozen ? theme::frozen : cloth, d.active);
+}
 
 void TableView::paintFloor(QPainter& painter) {
     const qreal ratio = devicePixelRatioF();
@@ -3195,7 +3200,13 @@ void TableView::paintEvent(QPaintEvent*) {
             const QPointF at = toScreen({b->min.x, b->min.y}) + QPointF(4, 18);
             const QString name = QString::fromStdString(d.name);
             p.drawText(at, name);
-            nameBoxes_.emplace_back(QFontMetricsF(font).boundingRect(name).translated(at).adjusted(-2, -2, 2, 2), d.panel);
+            QRectF box = QFontMetricsF(font).boundingRect(name).translated(at).adjusted(-2, -2, 2, 2);
+            if (d.frozen) {
+                const QRectF flake(box.right() + 3, box.center().y() - 8, 16, 16);
+                icon(Icon::Freeze, theme::frozen).paint(&p, flake.toRect());
+                box = box.united(flake);
+            }
+            nameBoxes_.emplace_back(box, d.panel);
         }
     }
 
