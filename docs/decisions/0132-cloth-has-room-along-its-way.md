@@ -36,6 +36,12 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   has it as a corner, whatever their last digits say, and the point is stopped as far as its first particle is. Before, cloth
   over a folded seam and at the last sewn point of a T-shirt's side was moved out of nothing, or drawn to and fro, and came to
   rest late or never.
+- A particle that leaves its room to the side is put back there the shortest way, and keeps its way along. Pulled back to where
+  it started, cloth that fell fast was stopped in the air by a hair.
+- Loose cloth gets back, as a whole, what it was stopped by of itself. Each particle is kept in its room as if something
+  outside held it, so two panels sewn with a fold and falling freely pushed themselves round, by up to 288 degrees a second.
+  Now it is 4 at most, at 41 particle distances from 1.6 to 2.4 cm (21 before this decision). Cloth that hangs from a pin or a
+  hand, or lies on something, gets nothing back: it has given it to them.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
   a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
 - The particle a hand holds has room along the hand's way. Counted as one that stands still, it fell behind any hand faster

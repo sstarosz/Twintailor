@@ -575,8 +575,8 @@ label on GitHub.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
     the collar can turn up. Reset the cloth, move the collar a little and press Play again.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
-  - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: with 1 cm between
-    particles a curtain pushed into another so stays through it.
+  - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: a curtain pushed into
+    another so in 4 of 12 trials with 1 to 2 cm between particles, at one to twenty places, and a sheet drawn over itself in 3.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
