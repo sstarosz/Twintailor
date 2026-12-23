@@ -277,6 +277,34 @@ TEST_CASE("cloth stopped in its room goes on with the cloth beside it, and stays
     EXPECT((std::abs(aside - still) < 0.05 && std::abs(back - still) < 0.05), "what moves another way does not let it go further");
 }
 
+TEST_CASE("near cloth is not searched for each time room is measured, also while cloth held up is drawn to its seams")
+{
+    // One of two sheets moves aside, and is looked at every so often.
+    const auto searches = [](bool heldUp) {
+        TwoSheets sheets;
+        Particles& cloth = sheets.cloth;
+        constexpr double seconds = 3.0 / 60.0 / 60.0;
+        const Vec3 speed{200, 0, 0};
+        cloth.heldUp[1] = heldUp ? 1 : 0;
+        for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = cloth.panelOf[i] == 1 ? speed : Vec3{};
+        int count = 0;
+        for (int time = 0; time < 12; ++time) {
+            if (sheets.contact.isOld(cloth, touching, seconds)) {
+                ++count;
+                sheets.contact.enclose(cloth);
+                sheets.contact.find(cloth, touching + 0.55);
+                sheets.contact.list(cloth, touching + 0.55);
+            }
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.at[i] = cloth.at[i] + cloth.speed[i] * seconds;
+        }
+        return count;
+    };
+    const int loose = searches(false), held = searches(true);
+    std::printf("      in 12 times, near cloth was searched for %d times, and %d while it is held up\n", loose, held);
+    EXPECT((loose <= 4), "for loose cloth one search is good for three times");
+    EXPECT((held <= 4), "and for cloth that is drawn to its seams");
+}
+
 TEST_CASE("cloth that leaves its room by a hair to the side keeps its way")
 {
     // A sheet falls fast beside another that hangs, along it and not towards it.

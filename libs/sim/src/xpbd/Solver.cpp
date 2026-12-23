@@ -1098,7 +1098,7 @@ constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
 constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
 constexpr double wallUsed = 0.9;        // of its share of the way to a wall: two that come towards each other still do not meet
-constexpr double goodForTimes = 2.0;    // a search looks as far ahead of cloth as it goes until its room is measured so many times
+constexpr double goodForTimes = 3.0;    // a search looks as far round cloth as it goes, beside the rest, until its room is measured so many times more
 constexpr double notFolded = 2.0;       // times how near two parts of one panel are: nearer than that in its pattern, no fold lies between them
 constexpr int passesForWalls = 8;       // at most: what one stops may stop another, and that the next; and as many again in which none makes room
 constexpr double nearInPattern = 2.0;  // times how near two may touch: parts of one panel nearer in its pattern have no wall
@@ -1317,10 +1317,16 @@ void SelfContact::goOnTogether(const Particles& cloth, std::span<const char> whi
     }
 }
 
-// What moves fast is looked round further, so that the search is good for as long.
+// What moves fast is looked round further, so that the search is good for as long: as far as it may go until its room is
+// measured again, and then as far as it goes beside the rest, however it is held. Cloth held up for its seams gets no room
+// along its way, but is drawn to them as fast as any. Cloth that falls together stays as near each other as it is.
 void SelfContact::enclose(const Particles& cloth) {
-    further_.resize(cloth.at.size());
-    for (std::size_t i = 0; i < further_.size(); ++i) further_[i] = goodForTimes * farAhead_[i];
+    const std::size_t count = cloth.at.size();
+    Vec3 together{};
+    for (const Vec3& speed : cloth.speed) together = together + speed;
+    together = together * (1.0 / static_cast<double>(std::max<std::size_t>(count, 1)));
+    further_.resize(count);
+    for (std::size_t i = 0; i < count; ++i) further_[i] = farAhead_[i] + goodForTimes * seconds_ * length(cloth.speed[i] - together);
     if (nearby_) nearby_->enclose(cloth.at, further_);
 }
 
