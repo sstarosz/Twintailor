@@ -124,8 +124,11 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    bool viewportEvent(QEvent* event) override;  // follows the pointer, to light the button under it
+    void drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
+    QModelIndex buttonAt(QPoint at) const;  // the cell of the row's button there; not valid where there is none
     static std::optional<PanelId> panelOf(const QTreeWidgetItem* item);
     static std::optional<FabricId> fabricOf(const QTreeWidgetItem* item);
     static std::optional<SeamId> seamOf(const QTreeWidgetItem* item);
@@ -146,6 +149,7 @@ private:
     std::vector<PanelId> hidden_, inactive_, frozen_;
     std::vector<SeamId> hiddenSeams_;
     std::vector<MeasurementId> hiddenMeasurements_;
+    std::optional<QPoint> pointer_;  // in the viewport; none: it is elsewhere
     bool onButton_ = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown

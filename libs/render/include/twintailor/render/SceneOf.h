@@ -1,8 +1,8 @@
 #pragma once
 // What the 3D view shows of a session: the body, the cloth (draped, or the
 // panels where they are arranged), the floor, and the mesh's triangles when
-// asked. Colours keep their meaning: every selected panel amber, and, when
-// instances are marked, an instance violet. A panel's front (the side the
+// asked. Colours keep their meaning: every selected panel is outlined in amber
+// and keeps the colour of its cloth, and, when instances are marked, an instance is violet. A panel's front (the side the
 // table shows) has that colour; its back is a darker, cooler shade of it.
 // A crease that is held and turned is drawn round, not as a sharp line: a
 // fold of thick cloth has a round nose, and the light turns from one side to
@@ -64,7 +64,7 @@ namespace twintailor::render {
 
 struct SceneOptions {
     std::optional<PanelId> selected{};
-    std::vector<PanelId> others{};  // the panels selected with it: amber as it is
+    std::vector<PanelId> others{};  // the panels selected with it: outlined as it is
     bool body = true;   // the body shown
     bool floorGrid = true;  // the floor's grid drawn
     bool mesh = false;  // the cloth's triangles drawn over it

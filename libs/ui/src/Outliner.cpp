@@ -4,6 +4,9 @@
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QStyle>
+#include <QStyleOptionViewItem>
 
 #include <algorithm>
 
@@ -49,6 +52,7 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     header()->setSectionResizeMode(0, QHeaderView::Stretch);
     for (int column = 1; column < columnCount(); ++column) header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
     setRootIsDecorated(true);
+    viewport()->setMouseTracking(true);
     setIndentation(14);
     setFrameShape(QFrame::NoFrame);
     simulation_ = new QTreeWidgetItem(this, {"Simulation"});
@@ -294,6 +298,39 @@ void Outliner::mouseMoveEvent(QMouseEvent* event) {
 
 void Outliner::mouseReleaseEvent(QMouseEvent* event) {
     if (!std::exchange(onButton_, false)) QTreeWidget::mouseReleaseEvent(event);
+}
+
+QModelIndex Outliner::buttonAt(QPoint at) const {
+    const QModelIndex cell = indexAt(at);
+    return cell.column() >= eyeColumn && !itemFromIndex(cell)->icon(cell.column()).isNull() ? cell : QModelIndex();
+}
+
+bool Outliner::viewportEvent(QEvent* event) {
+    if (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave) {
+        const QModelIndex before = pointer_ ? buttonAt(*pointer_) : QModelIndex();
+        if (event->type() == QEvent::Leave) pointer_.reset();
+        else pointer_ = static_cast<const QMouseEvent*>(event)->position().toPoint();
+        if (before != (pointer_ ? buttonAt(*pointer_) : QModelIndex())) viewport()->update();
+    }
+    return QTreeWidget::viewportEvent(event);
+}
+
+void Outliner::drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    QTreeWidget::drawRow(painter, option, index);
+    const QModelIndex button = pointer_ ? buttonAt(*pointer_) : QModelIndex();
+    if (!button.isValid() || button.siblingAtColumn(0) != index.siblingAtColumn(0)) return;
+    QStyleOptionViewItem cell;
+    initViewItemOption(&cell);
+    cell.rect = visualRect(button);
+    cell.features |= QStyleOptionViewItem::HasDecoration;
+    const QRect picture = style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &cell, this);
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(theme::hoveredButtonEdge);
+    painter->setBrush(theme::hoveredButton);
+    painter->drawRoundedRect(picture.toRectF().adjusted(-2.5, -0.5, 2.5, 0.5), 4.0, 4.0);
+    itemFromIndex(button)->icon(button.column()).paint(painter, picture);
+    painter->restore();
 }
 
 void Outliner::showState(QTreeWidgetItem* item) {

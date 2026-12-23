@@ -41,6 +41,7 @@ inline const QColor field{20, 21, 23};
 inline const QColor table{23, 24, 27};
 inline const QColor edge{58, 61, 68};  // around a field
 inline const QColor hovered{62, 66, 74};  // what a click would take, under the pointer: a button, a menu, a tab, a row
+inline const QColor hoveredButton{table}, hoveredButtonEdge{quiet};  // the button of a row under the pointer
 inline const QColor hoveredBand{50, 53, 59};  // a layer's bar under the pointer, quieter than its buttons
 
 // What goes with amber: behind what is selected, its words, and what the pointer would take hold of.

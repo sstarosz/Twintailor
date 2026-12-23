@@ -2010,7 +2010,7 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     EXPECT((std::abs(middle.red - corner.red) + std::abs(middle.green - corner.green) + std::abs(middle.blue - corner.blue) > 0.1f),
            "something is drawn in the middle: the body, framed when the view first shows");
 
-    // Selecting a panel colours it amber in the picture somewhere.
+    // Selecting a panel outlines it in amber in the picture.
     const auto amberPixels = [&] {
         int count = 0;
         const render::Picture* now = w.window.space()->picture();
@@ -2024,7 +2024,7 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     const int before = amberPixels();
     w.window.select(w.panel("front"));
     w.window.tick();
-    EXPECT((amberPixels() > before + 20), "the selected panel is drawn amber");
+    EXPECT((amberPixels() > before + 20), "the selected panel is outlined in amber");
 }
 
 TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames everything", "[qt]")
@@ -2578,6 +2578,33 @@ TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them,
     EXPECT(!session.panelFrozen(plain), "and another click unfreezes it");
 }
 
+TEST_CASE("the button of an Outliner's row under the pointer is lit, and no other", "[qt]")
+{
+    Table w;
+    Outliner& outliner = *w.window.outliner();
+    QTreeWidgetItem* row = nullptr;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
+        if ((*it)->text(0) == "plain") row = *it;
+    REQUIRE(row != nullptr);
+    const auto middle = [&](int column) {
+        return QPointF(outliner.columnViewportPosition(column) + outliner.columnWidth(column) / 2.0, outliner.visualItemRect(row).center().y());
+    };
+    const auto lookOf = [&](int column) {
+        return outliner.viewport()->grab(QRect(outliner.columnViewportPosition(column), outliner.visualItemRect(row).top(), outliner.columnWidth(column), outliner.visualItemRect(row).height()))
+            .toImage();
+    };
+    const std::array buttons{Outliner::eyeColumn, Outliner::activeColumn, Outliner::freezeColumn};
+    send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
+    std::vector<QImage> plain;
+    for (const int column : buttons) plain.push_back(lookOf(column));
+    for (const int over : buttons) {
+        send(outliner.viewport(), QEvent::MouseMove, middle(over), Qt::NoButton, Qt::NoButton, {});
+        for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT((lookOf(buttons[i]) == plain[i]) == (buttons[i] != over), "the one under the pointer looks different, the others do not");
+    }
+    send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
+    for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT(lookOf(buttons[i]) == plain[i], "and none does once the pointer is off them");
+}
+
 // #207
 TEST_CASE("a length label on the table keeps clear of the panels' names: the right front of the T-shirt and trousers, selected and fitted", "[qt]")
 {
@@ -2953,6 +2980,8 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
         return count;
     };
 
+    w.window.select(std::nullopt);
+    w.window.tick();
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "no seam is lit before one is chosen");
     clickSeam(1);
     EXPECT((w.window.selectedSeams() == std::vector<SeamId>{listed[1]} && !w.window.selected()), "the seam is selected instead of the panel");
@@ -2968,7 +2997,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     outliner.choose(w.panel("front"));
     w.window.tick();
     EXPECT((w.window.selectedSeams().empty() && w.window.selected() == w.panel("front")), "a panel's row lets the seam go");
-    EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit");
+    EXPECT((amberLines() == 1 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit: the one amber line is the panel's outline");
 
     clickSeam(0);
     EXPECT(w.window.selectedSeams() == std::vector<SeamId>{listed[0]}, "another seam");
@@ -3043,7 +3072,7 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     EXPECT(w.window.selected() == front, "and leaves the selection too");
 }
 
-TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
+TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
           "does the same to them all (#334)",
           "[qt]")
 {
@@ -3077,10 +3106,14 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
         send(outliner.viewport(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
         w.window.tick();
     };
-    const auto colourOf = [&](PanelId panel) {
-        for (const render::Surface& surface : space.scene()->surfaces)
-            if (surface.panel == panel) return std::array{surface.colour.red, surface.colour.green, surface.colour.blue};
-        FAIL("the panel is not drawn in 3D");
+    // Whether the 3D view has an amber line along the panel's cloth.
+    const auto outlined = [&](PanelId panel) {
+        const std::vector<Vec3>& cloth = worked.shownPositions()[static_cast<std::size_t>(worked.shownMesh().find(panel) - worked.shownMesh().panels.data())];
+        return std::ranges::any_of(space.scene()->lines, [&](const render::Lines& lines) {
+            return lines.colour.red == 1.0f && lines.colour.blue < 0.5f && std::ranges::any_of(lines.points, [&](const render::Point& point) {
+                       return std::ranges::any_of(cloth, [&](const Vec3& at) { return length(at - Vec3{point.x, point.y, point.z}) < 0.01; });
+                   });
+        });
     };
 
     // Selected on the table: shown by the other two.
@@ -3088,12 +3121,12 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
     click(table, table->toScreen(w.middle(b)), Qt::ControlModifier);
     w.window.tick();
     EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b}), "two panels selected on the table are two lit rows in the Outliner");
-    EXPECT((colourOf(a) == colourOf(b) && colourOf(a) != colourOf(c)), "and both are amber in 3D");
+    EXPECT((outlined(a) && outlined(b) && !outlined(c)), "and both are outlined in 3D");
 
     // Picked in the Outliner.
     press(2, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Ctrl-click on a row adds its panel; it is the one shown");
-    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && colourOf(c) == colourOf(a)), "three lit rows, three amber panels");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && outlined(a) && outlined(b) && outlined(c)), "three lit rows, three outlined panels");
     press(0, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{b, c} && outliner.panelsLit() == std::vector<PanelId>{b, c}), "Ctrl-click on a lit row takes its panel out");
     press(0, {});
@@ -3129,7 +3162,7 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
     };
     in3d(a, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{a, c} && w.window.selected() == a), "Ctrl-click on a panel in 3D adds it; it is the one shown");
-    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && colourOf(a) == colourOf(c) && colourOf(a) != colourOf(b)), "lit in the Outliner and amber in 3D");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && outlined(a) && outlined(c) && !outlined(b)), "lit in the Outliner and outlined in 3D");
     in3d(d, Qt::ShiftModifier);
     EXPECT((selected() == std::vector<PanelId>{a, c, d}), "Shift-click adds one, as Ctrl-click does");
     in3d(a, Qt::ControlModifier);
@@ -3217,7 +3250,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     const auto seamLines = [&] {
         int count = 0;
         for (const render::Lines& lines : w.window.space()->scene()->lines) count += lines.lift > 0.0f;
-        return count;
+        return count - 1;  // the outline of the selected panel
     };
     const int all = seamLines();
     REQUIRE(all == 2 * static_cast<int>(listed.size()));

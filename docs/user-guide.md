@@ -702,8 +702,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   neckline, a sleeve's cap, a slanted edge or round a circle or a ring, is bent
   about one radius, from its widest part.
 - **Front and back**: a panel's front is the side the table shows, drawn in
-  the panel's colour; its back is a darker, cooler shade of it (grey cloth,
-  the amber selection and violet instances alike). A panel that has not been
+  the panel's colour; its back is a darker, cooler shade of it (grey cloth
+  and violet instances alike). A panel that has not been
   turned in space has its front towards +z, where the body faces.
 - **Instances in violet**: in 3D an instance looks like other cloth. View >
   Instances in violet draws instances violet, as the table always does. The
@@ -786,8 +786,8 @@ length. With no edge selected, Measure is the tape for the body (above).
     through the colours. OK keeps the new one, one undo step; Cancel brings the
     old one back. The arrow beside **Back** makes it the darker shade again.
     Panels have the front's colour in 3D and on the table, where thin lines are
-    drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
-    colour again when nothing is selected.
+    drawn darker on a pale cloth, and creases keep their colour. A selected panel keeps its colour in 3D,
+    with an amber line round it.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat. In Fitted shirt and trousers the shirt is poplin, the
     trousers denim, and the Thigh-high stockings are jersey.
@@ -944,8 +944,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
-  gizmo stands at the middle of the group. Every selected panel is amber in
-  the 3D view and has a lit row in the Outliner, and panels are picked there
+  gizmo stands at the middle of the group. Every selected panel has an amber line
+  round it in the 3D view, keeps its own colour there, and has a lit row in the Outliner, and panels are picked there
   too: Shift- or Ctrl-click on a panel in 3D adds it or takes it out, Ctrl-click
   on a row of the Outliner does the same, and Shift-click on a row adds every
   row from the current one to it.

@@ -69,6 +69,11 @@
   other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
   ![The School uniform's shirt draped and frozen, then its skirt sewn over
   it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
+- **A selected panel keeps its colour in 3D**, with an amber line round it, so that you see its fabric and whether it is
+  frozen. It was all amber.
+  ![The selected front of a frozen shirt, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/selected.png?raw=true)
+- **The Outliner's buttons light up under the pointer**: the eye, the switch and the snowflake.
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 

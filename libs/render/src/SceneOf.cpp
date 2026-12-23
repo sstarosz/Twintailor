@@ -39,6 +39,7 @@ constexpr Colour sewingThreadColour{1.0F, 0.89F, 0.59F};
 constexpr int sewingThreads = 16;  // pieces between the threads of a seam being sewn: few enough that a cross reads
 
 constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
+constexpr float selectedPanelWidth = 3.0F;                       // the outline of a selected panel
 constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
 constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
 constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
@@ -80,7 +81,7 @@ constexpr Colour frosted(Colour cloth) {
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
-// shows at a glance and what it is (selected, an instance) still does.
+// shows at a glance and what it is (its fabric, an instance) still does.
 constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green * 0.61F, front.blue * 0.77F, front.alpha}; }
 
 // The particles along a shown panel's edge, where the cloth has them now, with how far along the edge each lies,
@@ -802,6 +803,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
+    Lines outlines{.points = {}, .colour = selectedColour, .width = selectedPanelWidth * static_cast<float>(options.pixel), .lift = seamLift};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     // What the steps watch, if it is of the cloth shown now.
     const session::ClothNews& news = session.cloth();
@@ -831,8 +833,8 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         Surface surface;
         // A panel taken out of the document is still in the mesh until that is made again.
         const Fabric fabric = doc.contains(panel.panel) ? doc.get(doc.fabricOf(panel.panel)) : Fabric{};
-        const bool marked = selected || (instance && options.markInstances);
-        surface.colour = selected ? selectedColour : marked ? instanceColour : colourOf(fabric.front);
+        const bool marked = instance && options.markInstances;
+        surface.colour = marked ? instanceColour : colourOf(fabric.front);
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.
         if (!session.panelActive(panel.panel)) {
             surface.colour.alpha = inactiveAlpha;
@@ -843,13 +845,17 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
             surface.back = colourOf(*fabric.back);
             surface.back->alpha = surface.colour.alpha;
         }
-        if (session.panelFrozen(panel.panel) && !marked) {
+        if (session.panelFrozen(panel.panel)) {
             surface.colour = frosted(surface.colour);
             surface.back = frosted(*surface.back);
         }
         surface.panel = panel.panel;
-        if (selected)
+        if (selected) {
             for (const Vec3& p : positions[i]) include(scene.chosen, p);
+            for (const sim::EdgeParticles& edge : panel.edges)
+                for (std::size_t k = 1; k < edge.points.size(); ++k)
+                    outlines.points.insert(outlines.points.end(), {pointOf(positions[i][edge.points[k - 1]]), pointOf(positions[i][edge.points[k]])});
+        }
         addSides(surface, panel, positions[i], normals[i]);
         addSheets(surface, panel, positions[i], sewn[i]);
         if (options.mesh)
@@ -860,6 +866,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     }
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
+    if (!outlines.points.empty()) scene.lines.push_back(std::move(outlines));
     addSeams(scene, session, options);
     addPanelLines(scene, session, options);
     if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));
