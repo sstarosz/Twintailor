@@ -356,6 +356,42 @@ int main(int argc, char** argv) {
         shots.save("fabric stretch");
     });
 
+    shots.scene("particle distance", [&] {
+        // Every panel of the T-shirt selected with a box, their cloth mesh drawn, and one distance given to them all.
+        window.openSample(8);
+        shots.settle();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        window.select(std::nullopt);
+        window.shelf()->mesh()->setChecked(true);
+        send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);
+        const QPointF end(table.width() - 3, table.height() - 3);
+        send(&table, QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+        const auto sections = window.attributes()->findChildren<QPushButton*>("sectionHeader");
+        const auto turn = [&] {
+            for (QPushButton* header : sections)
+                if (header->text().endsWith("Particles") || header->text().endsWith("Seams")) header->click();
+        };
+        turn();  // Particles opened, the long list of seams closed
+        shots.save("particle-distance-2-cm");
+        const std::vector<PanelId> chosen = window.selectedPanels();
+        const PanelId shown = *window.selected();
+        // One panel finer and one between, then all of them selected again: the field shows the range.
+        window.select(chosen.front());
+        emit window.attributes()->particleDistanceTyped(chosen.front(), "1");
+        window.select(chosen[1]);
+        emit window.attributes()->particleDistanceTyped(chosen[1], "1.5");
+        window.select(std::nullopt);
+        send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+        shots.save("particle-distance-differs");
+        emit window.attributes()->particleDistanceTyped(shown, "1");
+        shots.save("particle-distance-1-cm");
+        turn();
+        window.shelf()->mesh()->setChecked(false);
+    });
+
     shots.scene("developer", [&] {
         // Two sheets dropped one onto the other, two seconds of cloth, then View > Developer.
         Document doc;

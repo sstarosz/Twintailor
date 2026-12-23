@@ -392,7 +392,8 @@ label on GitHub.
   panel back. In 3D, Delete takes whole panels and Paste has no place on
   the table, so the copies go beside the originals.
 - Several selected panels are selected, moved, turned, scaled evenly, copied,
-  pasted, duplicated and deleted together, but the docks, corners and lengths
+  pasted, duplicated and deleted together, and take a fabric, a grain, a wear
+  order and a particle distance together, but the rest of the docks, corners and lengths
   work on one panel only: the shown one, or the single panel selected. They
   cannot be stretched one way together (the help line says so). In the 3D
   view a gizmo carries the shown panel only. The instance buttons and "Sew as
@@ -525,6 +526,7 @@ label on GitHub.
 - After a panel grows by much (about a third), the new strip of its cloth can
   look jagged, with sides several times too long, until the cloth is played; it
   settles within a second.
+- A particle distance is set for the panels selected, not for the pattern: a panel added later has the default, 2 cm.
 - While a corner is dragged, the 3D view shows the mesh a frame or a few
   behind the outline (more with fine particles).
 - A panel far too large for its particle distance (a mistyped width) has no

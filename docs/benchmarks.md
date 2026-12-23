@@ -48,6 +48,7 @@ no screen, an idle machine):
 | A frame with nothing changing, both views shown | 1 ms | 0.003 ms |
 | A frame while dragging a panel on the table | 8 ms | 1.2-1.4 ms |
 | A frame while dragging a corner, 3D shown, 1 cm particles | 16 ms | 4-6 ms |
+| A frame while dragging the particle distance from 5 to 0.5 cm, 3D shown | 16 ms | not measured on Windows yet |
 | The 3D view orbited (drawn off screen and read back) | 60 ms | 5 ms |
 | A frame that brings new cloth from its own thread, 3D shown (27 November) | 16 ms | 5 ms |
 | A frame with a cloth step in it, 3D shown | 40 ms | 23 ms |

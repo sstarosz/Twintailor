@@ -181,6 +181,9 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
     if (shapes != shapes_) {
         shapes_ = std::move(shapes);
         ++shapesVersion_;
+        ++meshVersion_;
+    } else if (rules.touches == Touches::MeshOnly) {
+        ++meshVersion_;
     }
     content_ = ++lastContent_;
     redo_.clear();
@@ -286,6 +289,7 @@ bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
     from.pop_back();
     shapes_ = std::move(shapes);
     ++shapesVersion_;
+    ++meshVersion_;
     ++version_;
     return true;
 }
@@ -301,6 +305,7 @@ void Editor::replace(Document document) {
     content_ = saved_ = ++lastContent_;
     shapes_ = std::move(shapes);
     ++shapesVersion_;
+    ++meshVersion_;
     ++version_;
 }
 

@@ -484,21 +484,24 @@ void MainWindow::showDeveloper() {
     developer_->showScale(news.watching, sim::topOf(news.watching, news.watched));
 }
 
-// What the selected panel's cloth came to. Worked out again only when a new
-// mesh was made or another panel was chosen, not every frame.
+// What the selected panels' cloth came to. Worked out again only when a new
+// mesh was made or other panels were chosen, not every frame.
 void MainWindow::showMeshCounts() {
-    const std::optional<PanelId> panel = drafting_.selection.panel;
-    if (session_.meshesMade() == countedMesh_ && panel == countedPanel_) return;
+    const session::Drafting::Selection& chosen = drafting_.selection;
+    if (session_.meshesMade() == countedMesh_ && chosen.panel == countedPanel_ && chosen.others == countedOthers_) return;
     countedMesh_ = session_.meshesMade();
-    countedPanel_ = panel;
-    std::optional<AttributeEditor::MeshCounts> counts;
+    countedPanel_ = chosen.panel;
+    countedOthers_ = chosen.others;
+    AttributeEditor::MeshCounts counts;
     const sim::ClothMesh& mesh = *session_.mesh();
-    for (std::size_t i = 0; panel && i < mesh.panels.size(); ++i) {
-        if (!(mesh.panels[i].panel == *panel)) continue;
-        counts = AttributeEditor::MeshCounts{.particles = mesh.panels[i].points.size(), .triangles = mesh.panels[i].triangles.size()};
-        for (const sim::Stitch& stitch : mesh.stitches) counts->stitches += stitch.panelA == i || stitch.panelB == i;
+    for (const sim::PanelMesh& panel : mesh.panels) {
+        if (!chosen.has(panel.panel)) continue;
+        counts.particles += panel.points.size();
+        counts.triangles += panel.triangles.size();
+        ++counts.panels;
     }
-    attributes_->showMesh(counts);
+    for (const sim::Stitch& stitch : mesh.stitches) counts.stitches += chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel);
+    attributes_->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
 }
 
 bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField* field, const QElapsedTimer* since) {
@@ -563,7 +566,7 @@ void MainWindow::refresh() {
     std::optional<AttributeEditor::Settings> settings;
     if (settingChosen_ && std::holds_alternative<Outliner::Simulation>(*settingChosen_)) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent()};
     if (const std::optional<FabricId> fabric = chosenFabric()) settings = doc.get(*fabric);
-    attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
+    attributes_->show(doc, shapes, selected, viewUntil_, seams, settings, drafting_.selection.others);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
     lightPointedLayer();
@@ -1411,22 +1414,22 @@ void MainWindow::connectParts() {
         on(session::DeletePanel{panel});
     });
 
-    connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this](PanelId panel, const QString& text) {
-        onceShown([this, panel, text] {
-            if (!session_.document().contains(panel)) return;
-            ValueField* field = selected() == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
-            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panel, *value}), field);
-        });
-    });
-    connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this](PanelId panel, double value, session::DragPhase phase) {
-        if (!session_.document().contains(panel)) return;
-        dragField(phase, session::SetParticleDistance{panel, Expr(value)});  // the field holds a pull to its limits
-    });
-    // A wear order, the eye or the activation of one of several selected panels is given to them all.
+    // A particle distance, a wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
         const std::vector<PanelId> chosen = drafting_.selection.panels();
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
+    connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this, withIt](PanelId panel, const QString& text) {
+        onceShown([this, panel, text, panels = withIt(panel)] {
+            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
+            ValueField* field = selected() == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
+            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panels, *value}), field);
+        });
+    });
+    connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
+        if (!session_.document().contains(panel)) return;
+        dragField(phase, session::SetParticleDistance{withIt(panel), Expr(value)});  // the field holds a pull to its limits
+    });
     connect(attributes_, &AttributeEditor::panelFabricChosen, this, [this, withIt](PanelId panel, std::optional<FabricId> fabric) {
         if (session_.document().contains(panel)) answer(session_.run(session::SetPanelFabric{withIt(panel), fabric}));
     });

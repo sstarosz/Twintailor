@@ -27,6 +27,7 @@ inline const QColor error{255, 107, 97};
 inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered
 inline const QColor crease{198, 226, 92};  // a line the cloth folds along, a Crease's or a pleat's, and its angle
 inline const QColor clothSpot{26, 64, 242};  // the spot of the cloth pressed last in 3D, as the 3D view's dot
+inline const QColor mixed{255, 240, 77};  // a field for several things whose values differ
 inline const QColor axisX{230, 99, 99};
 inline const QColor axisY{120, 209, 120};
 inline const QColor axisZ{110, 150, 240};
