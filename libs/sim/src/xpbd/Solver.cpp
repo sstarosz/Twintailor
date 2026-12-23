@@ -462,8 +462,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         if (stitch.under == 0.0) lieOnEachOther.emplace_back(std::min(one, other), std::max(one, other));
         // Start to start the two fronts face opposite ways: the seam folds towards the front of its first side,
         // whose triangle the hinge is read from.
-        // A seam with no fold has stitches that turn nothing and hold all: it folds as the cloth pleases.
-        if ((stitch.fold == 0.0 && stitch.hold > 0.0) || stitch.under != 0.0) continue;
+        if (stitch.under != 0.0) continue;
         sewnTo[one].push_back({other, stitch.fold, stitch.hold});
     }
     std::ranges::sort(lieOnEachOther);
@@ -471,6 +470,10 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         const Vec2 from = cloth_.flat[side[0]], to = cloth_.flat[side[1]];
         return std::abs(cross(to - from, cloth_.flat[side[2]] - from)) / std::max(length(to - from), 1e-9);
     };
+    // Where no fold is asked, the cloth bends across the seam as it does beside it. These come after those of the folds
+    // that fade out, which seamFolds_ has a link for.
+    std::vector<Bend> plain;
+    std::vector<SeamFoldEnds> plainEnds;
     for (const auto& [ends, side] : outline) {
         const auto from = sewnTo.find(side[0]), to = sewnTo.find(side[1]);
         if (from == sewnTo.end() || to == sewnTo.end()) continue;
@@ -478,6 +481,15 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
             for (const Folded& sewnEnd : to->second) {
                 const auto other = outline.find(std::minmax(sewnFrom, sewnEnd.to));
                 if (other == outline.end()) continue;
+                const auto bend = [&] {
+                    return bendOf({side[0], side[1], side[2], other->second[2]}, {cloth_.flat[side[0]], cloth_.flat[side[1]], cloth_.flat[side[2]]},
+                                  {cloth_.flat[sewnFrom], cloth_.flat[sewnEnd.to], cloth_.flat[other->second[2]]});
+                };
+                if (fold == 0.0 && hold > 0.0) {
+                    plain.push_back(bend());
+                    plainEnds.push_back({{side[0], sewnFrom, side[1], sewnEnd.to}, 1.0});
+                    continue;
+                }
                 if (const double faded = 1.0 - std::min(std::abs(fold) / CreaseLine::fadesBelow, 1.0); faded > 0.0) {
                     // As far apart as the two far corners are with both triangles flat, the seam's side between them.
                     const auto alongOf = [&](const std::array<uint32_t, 3>& of, uint32_t joint) {
@@ -486,8 +498,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                     };
                     const double along = alongOf(side, side[0]) - alongOf(other->second, sewnFrom), across = standsFrom(side) + standsFrom(other->second);
                     seamFolds_.push_back({side[2], other->second[2], std::sqrt(along * along + across * across)});
-                    seamBends_.push_back(bendOf({side[0], side[1], side[2], other->second[2]}, {cloth_.flat[side[0]], cloth_.flat[side[1]], cloth_.flat[side[2]]},
-                                                {cloth_.flat[sewnFrom], cloth_.flat[sewnEnd.to], cloth_.flat[other->second[2]]}));
+                    seamBends_.push_back(bend());
                     seamFoldEnds_.push_back({{side[0], sewnFrom, side[1], sewnEnd.to}, faded});
                 }
                 if (fold == 0.0 || hold <= 0.0) continue;
@@ -497,6 +508,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[cloth_.panelOf[side[0]]].layerGap), hold, 0.0, sewnFrom, sewnEnd.to});
             }
     }
+    seamBends_.insert(seamBends_.end(), plain.begin(), plain.end());
+    seamFoldEnds_.insert(seamFoldEnds_.end(), plainEnds.begin(), plainEnds.end());
 
     contact_.know(cloth_, std::move(faces));
     readyContact();
@@ -920,17 +933,18 @@ void Solver::solve(std::span<const Link> links) {
 // Resists bending across a seam where the seam's fold has faded out, as far as the seam's two stitches there
 // are shut: wholly within `joinedWithin`, less and less up to twice that.
 void Solver::solveSeamFolds() {
-    for (std::size_t k = 0; k < seamFolds_.size(); ++k) {
-        const Link& link = seamFolds_[k];
+    for (std::size_t k = 0; k < seamBends_.size(); ++k) {
+        const Bend& bend = seamBends_[k];
         const std::array<uint32_t, 4>& ends = seamFoldEnds_[k].sewn;
-        if (out_[cloth_.panelOf[link.a]] || out_[cloth_.panelOf[link.b]]) continue;
+        if (out_[cloth_.panelOf[bend.particles[2]]] || out_[cloth_.panelOf[bend.particles[3]]]) continue;
         const double open = std::max(length(cloth_.at[ends[0]] - cloth_.at[ends[1]]), length(cloth_.at[ends[2]] - cloth_.at[ends[3]]));
         const double shut = std::clamp(2.0 - open / joinedWithin, 0.0, 1.0);
         if (shut <= 0.0) continue;
-        const Bend& bend = seamBends_[k];
         Vec3 off{};
         for (std::size_t n = 0; n < 4; ++n) off = off + cloth_.at[bend.particles[n]] * bend.curve[n];
         for (std::size_t n = 0; n < 4; ++n) cloth_.at[bend.particles[n]] = cloth_.at[bend.particles[n]] - off * (bend.share[n] * shut * seamFoldEnds_[k].faded);
+        if (k >= seamFolds_.size()) continue;
+        const Link& link = seamFolds_[k];
         const Vec3 between = cloth_.at[link.b] - cloth_.at[link.a];
         const double apart = length(between);
         if (apart < 1e-9) continue;

@@ -55,6 +55,8 @@
 - **Cloth is as stiff as its fabric says**: it was up to a third too stiff, and now droops and folds more softly.
 - **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
   thrown to and fro.
+- **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
+  into a ring is a ring.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and
