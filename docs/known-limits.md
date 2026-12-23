@@ -695,6 +695,12 @@ label on GitHub.
   through cloth between them stays. Unfreeze one of them.
 - A frozen panel cannot be pulled. Moving it on the table or with Move in 3D
   carries it, as a deactivated one.
+- A frozen panel keeps its particles, so the edges sewn to it are cut where its
+  own edge is, however fine or long they are: finer cloth beside it stays coarse
+  along the seam, and a much longer edge gets long triangles there. A corner of
+  the other cloth, or a new seam, meets the nearest particle of the frozen edge,
+  up to half the particle distance off. Once it is unfrozen both are cut anew. A
+  frozen panel whose own outline or particle distance is changed is meshed anew.
 - Moving a draped panel's place carries its drape rigidly. A change of its
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
