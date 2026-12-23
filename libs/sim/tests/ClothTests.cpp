@@ -2744,6 +2744,35 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }
 
+TEST_CASE("pleats of thick cloth come to rest on their band, however far apart the particles are", "[slow]")
+{
+    for (const double distance : {1.4, 1.7}) {
+        // As above. The layers beside a crease press on each other, and rubbed they turned the pleats to and fro.
+        Document doc;
+        doc.set(FabricId{}, Fabric{.thickness = 0.3, .stiffnessWarp = 45.0, .stiffnessWeft = 45.0});
+        const PanelId band = doc.add(Panel{.name = "band"});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+        const PanelId strip = doc.add(Panel{.name = "strip"});
+        const OpRef<Rect> rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+        doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
+        doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+        doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data());
+        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 5.0);
+        double fastest = 0.0;
+        for (int step = 0; step < 60; ++step) run(cloth, nothing, 1.0 / 60.0), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      %.1f cm between particles: at most %.2f cm/s in the sixth second\n", distance, fastest);
+        EXPECT(fastest < 1.0, "the pleats hang still");
+        EXPECT(crossings(mesh, cloth.positions()) == 0, "and none goes through itself");
+    }
+}
+
 TEST_CASE("finer cloth takes more sub-steps, in proportion to how many particles there are along a length")
 {
     const auto substepsAt = [](double distance) {

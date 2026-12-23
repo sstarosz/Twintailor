@@ -106,13 +106,11 @@ struct Particles {
 //   contact.findCrossings(cloth);
 //   contact.moveOut(cloth);
 //   contact.measureRoom(cloth, touching);
-//   contact.beforeContact(cloth);                                  // in every one
-//   contact.keepInRoom(cloth);
+//   contact.keepInRoom(cloth);                                     // in every one
 //   contact.pushApart(cloth);
-//   contact.afterContact(cloth);
 //   contact.takeBounce(cloth, h);                                  // once each has its speed
 //   contact.moveTanglesAsOne(cloth);
-//   contact.giveBack(cloth, h);
+//   contact.keepGoing(cloth, keep);
 class SelfContact {
 public:
     // The mesh, by its particles, and which of its sides are creases, the lower particle first.
@@ -134,10 +132,8 @@ public:
     void pushApart(Particles& cloth);
     void takeBounce(Particles& cloth, double h);  // out of its speed, once it has the speed of this sub-step
     void moveTanglesAsOne(Particles& cloth);      // and what goes through each other keeps the speed it has together
-    // Between these two loose cloth is kept from cloth; what that made it lose as a whole, it gets back as speed.
-    void beforeContact(const Particles& cloth);
-    void afterContact(const Particles& cloth);
-    void giveBack(Particles& cloth, double h);
+    // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
+    void keepGoing(Particles& cloth, double keep);
 
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
@@ -217,17 +213,16 @@ private:
     std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
     std::vector<Whole> wholes_;                        // of each such first panel
     std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
-    // giveBack()'s: what cloth near each other lost by being kept from cloth, by weight, and then as speed.
-    struct Lost {
-        Vec3 moving, turn;  // the turn about nothing, and then about its middle
-        Vec3 middle, from;  // where that is, and where it was before this sub-step
+    // keepGoing()'s: cloth near each other.
+    struct Loose {
+        Vec3 middle, from;  // where its middle is, and where that was before this sub-step
+        Vec3 moving, turn;  // what it lost of its speed and of its turn
         HardToTurn hard;
         double heavy = 0.0;
-        bool some = false;
+        bool held = false;
     };
     std::vector<uint32_t> nearOf_;      // of each panel: the first of those that are near each other or sewn together
-    std::vector<Lost> lost_;            // of each such first panel
-    std::vector<Vec3> beforeContact_;   // where each particle was
+    std::vector<Loose> loose_;          // of each such first panel
     void findTangles(const Particles& cloth);
     void measureWholes(const Particles& cloth);
     // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
@@ -253,6 +248,10 @@ private:
         std::array<double, 4> share{};
         double least = 0.0;
         std::optional<Vec3> away;  // from the second to the first; none at a corner or an end, that slides past
+        // Of one panel, on either side of a crease: the fold holds them to each other, and they cannot rub. A crease pressed
+        // flat pulls them together as hard as they are pushed apart, in every sub-step. With friction as strong as that push
+        // a pleat turned to and fro for ever.
+        bool besideCrease = false;
         double pushed = 0.0;       // cm: how far apart they were pushed in this sub-step
     };
     std::vector<Touching> touching_;
@@ -341,7 +340,7 @@ public:
     void countAsSewn();
 
 private:
-    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp: runs each part of a step by itself
+    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp, which runs each part of a step by itself, and ConservationTests.cpp
     struct Link {
         uint32_t a = 0, b = 0;
         double rest = 0.0;

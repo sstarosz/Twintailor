@@ -303,13 +303,12 @@ TEST_CASE("what loose cloth is stopped by is itself: it falls and turns on as a 
         for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.at[i] = cloth.at[i] + falling * h - (i < across * across ? Vec3{} : Vec3{0.02, 0.1 * cloth.flat[i].x, 0});
         takeSpeed();
         const auto [moving, turning] = asAWhole();
-        sheets.contact.beforeContact(cloth);
+        cloth.free = cloth.speed;
         sheets.contact.keepInRoom(cloth);
         sheets.contact.pushApart(cloth);
-        sheets.contact.afterContact(cloth);
         takeSpeed();
         const auto [movingStopped, turningStopped] = asAWhole();
-        sheets.contact.giveBack(cloth, h);
+        sheets.contact.keepGoing(cloth, 1.0);
         const auto [movingOn, turningOn] = asAWhole();
         return std::array{length(movingStopped - moving), length(turningStopped - turning), length(movingOn - moving), length(turningOn - turning)};
     };

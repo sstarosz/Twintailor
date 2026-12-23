@@ -579,6 +579,16 @@ label on GitHub.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
   - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: a curtain pushed into
     another so in 4 of 12 trials with 1 to 2 cm between particles, at one to twenty places, and a sheet drawn over itself in 3.
+  - A crease that shuts fast on a loose sheet can go through it: in 3 of 12 starts, with the sheet 2 mm from its edges
+    ("a crease that shuts on a loose sheet leaves no cloth through cloth" in ConservationTests.cpp, a test known to fail).
+  - Cloth that starts pressed together by a fifth springs out at 5 to 6 m a second in the first step, and can go through
+    itself beside a seam: a sleeve pushed up an arm so in 4 of 48 trials, at 8 to 19 places.
+  - Two sheets drawn together by a seam that starts askew turn by 3 to 5 degrees a second while they are held up for it
+    ("sheets drawn together by their seam do not start to turn", known to fail). Given back their turn as other loose cloth is,
+    they do not turn, but no garment drapes better for it: the School uniform went through itself at 133 places instead of
+    116, the mean of 16 particle distances, which may be chance.
+  - Loose cloth that touches other cloth close to a third piece that hangs from something can lose speed as if the third one
+    held it: in 1 of 20 trials 91 cm a second.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
