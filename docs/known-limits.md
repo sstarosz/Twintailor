@@ -495,6 +495,8 @@ label on GitHub.
   - A garment is over another as a whole. A shirt tucked in at the front and out at the back is not held so.
   - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again there is no
     order, and cloth is moved out of cloth as the crossing itself tells.
+  - The order is not kept with the drape: a project that is opened, and cloth after a change of the pattern that draws no
+    seam in, has none until cloth is sewn again.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed

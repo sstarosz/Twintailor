@@ -209,6 +209,9 @@ struct SolverParts {
         for (const Solver::Thread& thread : s.threads_) put(thread.left);
         for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) put(s.cloth_.beingSewn[p]), put(s.nearlyShut_[p]), put(s.drawnInAt_[p]);
         put(s.time_);
+        put(s.cloth_.worn.size());
+        for (const signed char way : s.cloth_.worn) put(way);
+        for (const double way : s.cloth_.facesOut) put(way);
     }
     static bool read(std::ifstream& in, Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
@@ -216,6 +219,14 @@ struct SolverParts {
         for (Solver::Thread& thread : s.threads_) get(thread.left);
         for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) get(s.cloth_.beingSewn[p]), get(s.nearlyShut_[p]), get(s.drawnInAt_[p]);
         get(s.time_);
+        std::size_t worn = 0;
+        get(worn);
+        const std::size_t panels = s.firstOf_.size();
+        if (worn != 0 && worn != panels * panels) return false;
+        s.cloth_.worn.resize(worn);
+        s.cloth_.facesOut.resize(panels);
+        for (signed char& way : s.cloth_.worn) get(way);
+        for (double& way : s.cloth_.facesOut) get(way);
         s.show();
         return in.good() && in.peek() == std::ifstream::traits_type::eof();
     }
