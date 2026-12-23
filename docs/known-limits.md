@@ -677,6 +677,7 @@ label on GitHub.
   a piece larger than that is brought over in several pulls, and a hand that
   leads far stretches the cloth it holds. The hand cannot push other cloth
   aside. The body still stops the cloth under the hand.
+  Cloth pushed into other cloth at 3 m a second can stay tangled with it after the hand lets go; at 1 m a second it does not.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
   rest. The seams between a reset panel and the others are drawn closed again
   from where the panels are, so a reset panel arranged far from them may pull

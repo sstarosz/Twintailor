@@ -1202,10 +1202,12 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
     // seams does: they pull harder than anything real, and what starts through other cloth needs the time to come out.
     ahead_.resize(count);
     farAhead_.resize(count);
+    stoppedFrom_.resize(count);
     for (std::size_t i = 0; i < count; ++i) {
-        ahead_[i] = cloth.lightness[i] == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0 ? Vec3{} : cloth.speed[i] * seconds;
+        ahead_[i] = cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0 ? Vec3{} : cloth.speed[i] * seconds;
         farAhead_[i] = length(ahead_[i]);
     }
+    goOnWithCloth(cloth, seconds);
     seconds_ = seconds;
     goOnTogether(cloth, noWalls_, std::numeric_limits<double>::infinity());
     moved_.assign(count, 0.0);
@@ -1227,6 +1229,22 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
     return false;
 }
 
+// What its room stopped goes the way it was asked to, as fast as the cloth beside it at most. By the speed it has
+// left it would seem to stand, get no room along its way, and stay behind while the cloth round it is drawn on.
+void SelfContact::goOnWithCloth(const Particles& cloth, double seconds) {
+    if (std::ranges::none_of(stoppedFrom_, [](Vec3 from) { return dot(from, from) > 0.0; })) return;
+    besideGoes_.assign(cloth.at.size(), 0.0);
+    for (const std::array<uint32_t, 3>& t : faces_) {
+        const double fastest = std::max({length(cloth.speed[t[0]]), length(cloth.speed[t[1]]), length(cloth.speed[t[2]])}) * seconds;
+        for (const uint32_t i : t) besideGoes_[i] = std::max(besideGoes_[i], fastest);
+    }
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        const double asked = length(stoppedFrom_[i]), most = std::min(asked, besideGoes_[i]);
+        if (most <= farAhead_[i] || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
+        ahead_[i] = stoppedFrom_[i] * (most / asked), farAhead_[i] = most;
+    }
+}
+
 // Panels that go through cloth have no walls, only a ball round each particle. All that were together at that when room was
 // last measured carry their balls along the same way, as fast as they go in all, so that they fall and are drawn as other
 // cloth is, and against each other move no further than the balls let them.
@@ -1239,8 +1257,9 @@ void SelfContact::goOnTogether(const Particles& cloth, std::span<const char> whi
         if (which[panel] == 0) continue;
         Group& group = groups_[groupOf_[panel]];
         group.least = std::min(group.least, farAhead_[i]);
-        if (cloth.lightness[i] == 0.0 || cloth.heldUp[panel] != 0) group.stands = true;
-        else group.moving = group.moving + cloth.speed[i] * (1.0 / cloth.lightness[i]), group.heavy += 1.0 / cloth.lightness[i];
+        const double lightness = cloth.lightnessOf(i);
+        if (lightness == 0.0 || cloth.heldUp[panel] != 0) group.stands = true;
+        else group.moving = group.moving + cloth.speed[i] * (1.0 / lightness), group.heavy += 1.0 / lightness;
     }
     for (Group& group : groups_) {
         group.moving = group.stands || group.heavy <= 0.0 ? Vec3{} : group.moving * (seconds_ / group.heavy);
@@ -1625,7 +1644,6 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
 }
 
 void SelfContact::pushApart(Particles& cloth) {
-    const auto lightnessOf = [&](uint32_t particle) { return cloth.held && cloth.held->particle == particle ? cloth.held->lightness : cloth.lightness[particle]; };
     for (Touching& one : touching_) {
         const std::array<uint32_t, 4>& who = one.who;
         const std::array<double, 4>& share = one.share;
@@ -1637,7 +1655,7 @@ void SelfContact::pushApart(Particles& cloth) {
         const double apart = one.away ? dot(way, *one.away) : length(way);
         if (apart >= touching || (!one.away && apart < 1e-9)) continue;
         const Vec3 away = one.away ? *one.away : way * (1.0 / apart);
-        const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
+        const std::array<double, 4> light{cloth.lightnessOf(who[0]), cloth.lightnessOf(who[1]), cloth.lightnessOf(who[2]), cloth.lightnessOf(who[3])};
         double whole = 0.0, most = 0.0;
         for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k], most = std::max(most, light[k] * std::abs(share[k]));
         if (whole <= 0.0) continue;
@@ -1850,6 +1868,7 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         gone_[i] = cloth.at[i] - roomFrom_[i];
         const double squared = dot(gone_[i], gone_[i]), room = room_[i];
         part_[i] = 1.0;
+        stoppedFrom_[i] = {};
         if (squared <= room * room) continue;
         // Round the way it goes on, from its start to its end, it has its room to every side.
         const double far = std::sqrt(squared), ahead = dot(gone_[i], ahead_[i]) / far, aside = std::sqrt(std::max(0.0, farAhead_[i] * farAhead_[i] - ahead * ahead));
@@ -1860,6 +1879,7 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
             if (most * ahead > farAhead_[i] * farAhead_[i]) most = ahead + std::sqrt(std::max(0.0, room * room - aside * aside));
         }
         part_[i] = std::min(1.0, most / far);
+        if (part_[i] < 1.0) stoppedFrom_[i] = gone_[i];
     }
     // Particles sewn into one point go only as far as the one that is stopped first. Each stopped by itself, and joined again
     // after, they would pull each other to and fro and never rest.
@@ -2592,6 +2612,7 @@ Solver::Now Solver::startStep(const Body& body) {
         const Vec3 left = cloth_.held->to - cloth_.at[cloth_.held->particle];
         const double far = length(left), most = leadSpeed * stepSeconds;
         cloth_.held->each = left * ((far > most ? most / far : 1.0) / substeps_);
+        cloth_.speed[cloth_.held->particle] = cloth_.held->each * (1.0 / h);
     }
     const double touching = apartWhenTouching(thickness_, thickness_);
     const double untilNext = roomEvery * h;

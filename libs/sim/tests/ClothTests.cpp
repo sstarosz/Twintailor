@@ -94,7 +94,8 @@ TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and 
     const PanelId panel = doc.add(Panel{.name = "cloth"});
     doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 200, 0}, .tilt = 90});
-    for (const double distance : {2.0, 1.0}) {
+    // At 250 cm a second the held particle itself fell behind the hand: it had no room along its way beside the cloth it is of.
+    for (const auto& [distance, speed] : {std::pair{2.0, 150.0}, {1.0, 150.0}, {2.0, 250.0}}) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
         // By the middle of an edge, along the cloth.
@@ -106,20 +107,52 @@ TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and 
             for (const Vec3& p : cloth.positions()[0]) all += p.x;
             return all / static_cast<double>(cloth.positions()[0].size());
         };
-        constexpr double speed = 150.0;
         double stretch = 0.0;
         for (int i = 1; i <= 30; ++i) {
             cloth.hold(0, led, from + Vec3{speed * i / 60.0, 0, 0});
             cloth.step(Body{});
             if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
         }
+        const double behind = from.x + speed * 0.5 - at[led].x;
         cloth.letGo();
         const double before = along();
         cloth.step(Body{});
         const double flies = (along() - before) * 60.0;
         std::printf("      led at %.0f cm/s, particles %.0f cm apart: stretched %.0f%%, and flies on at %.0f cm/s\n", speed, distance, 100.0 * stretch, flies);
+        EXPECT((behind < 0.01), "it is where the hand is");
         EXPECT((stretch < 0.05), "the hand does not stretch it");
         EXPECT((flies > 0.7 * speed), "let go, it goes on about as fast as it was led");
+    }
+}
+
+TEST_CASE("cloth drawn fast over other cloth comes along whole: what its room stopped once is not left behind")
+{
+    // A particle that had used up its room stood still, so it seemed to go nowhere and got no more room: it stayed behind
+    // while the cloth round it was drawn on, and was stretched to several times its length.
+    Document doc;
+    const PanelId under = doc.add(Panel{.name = "under"});
+    doc.add(under, Rect{.width = 130_cm, .height = 24_cm});
+    const PanelId drawn = doc.add(Panel{.name = "drawn"});
+    doc.add(drawn, Rect{.width = 16_cm, .height = 12_cm});
+    doc.arrange(under, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+    doc.arrange(drawn, Arrangement{.placed = true, .at = {-52, 100.15, 0}, .tilt = 90});
+    for (const double distance : {2.0, 2.3}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (uint32_t i = 0; i < cloth.positions()[0].size(); ++i) cloth.pin(0, i);
+        run(cloth, Body{}, 0.5);
+        const std::vector<Vec3>& at = cloth.positions()[1];
+        const auto led = static_cast<uint32_t>(std::ranges::max_element(at, {}, [](Vec3 p) { return p.x - 0.1 * std::abs(p.z); }) - at.begin());
+        const Vec3 from = at[led];
+        double gone = 0.0, stretch = 0.0;
+        for (int i = 1; i <= 25; ++i) {
+            gone += 200.0 / 60.0 * std::min(1.0, (i - 0.5) / 6.0);  // the hand gathers its speed, and keeps 1 cm above the cloth
+            cloth.hold(1, led, from + Vec3{gone, std::min(1.0, i / 5.0), 0});
+            cloth.step(Body{});
+            stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));
+        }
+        std::printf("      particles %.1f cm apart: stretched %.0f%%\n", distance, 100.0 * stretch);
+        EXPECT((stretch < 0.05), "the hand does not stretch it");
     }
 }
 

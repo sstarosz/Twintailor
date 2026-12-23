@@ -86,6 +86,8 @@ struct Particles {
         Vec3 each{};       // how far the hand takes it in each sub-step of this step
     };
     std::optional<Held> held;
+    // What it has when no hand holds it: a hand moves cloth, a pin does not.
+    double lightnessOf(std::size_t particle) const { return held && held->particle == particle ? held->lightness : lightness[particle]; }
     // Garments worn over each other: of each two panels, 1 when the first is worn over the second, -1 when under it, 0 when
     // that is not known or they are one garment. None: no garment is worn over another.
     std::vector<signed char> worn;
@@ -268,6 +270,9 @@ private:
     double seconds_ = 0.0;  // how long it is until room is measured again
     void goOnTogether(const Particles& cloth, std::span<const char> which, double more);
     std::vector<Vec3> roomFrom_;
+    std::vector<Vec3> stoppedFrom_;   // how far it would have gone, of each particle that its room stopped; else nothing
+    std::vector<double> besideGoes_;  // goOnWithCloth()'s: how far the fastest of each particle's triangles goes
+    void goOnWithCloth(const Particles& cloth, double seconds);
     std::vector<Vec3> gone_;     // keepInRoom()'s: how far each particle would go from there,
     std::vector<double> part_;   // and how much of that it may
 };

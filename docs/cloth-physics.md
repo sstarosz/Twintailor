@@ -139,6 +139,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
 | A tight waistband sewn over a loose shirt, and a hand that then pulls the shirt out of it | the shirt hangs over the band and nothing pushes it back under | cloth of one garment through another, 23 December 2026 |
+| A hand that draws a sheet over cloth at 300 cm/s stops at once, holds it for half a second and lets go, with 16 particle distances from 1.6 to 2.35 cm | the sheet swings on and lies on the other; today some end with a corner of what is under the hand through it | the hand, 23 December 2026 |
 
 ## What it does not say
 

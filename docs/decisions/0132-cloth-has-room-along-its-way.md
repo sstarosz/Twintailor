@@ -34,6 +34,11 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   crease, which brings it back.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
   a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
+- The particle a hand holds has room along the hand's way. Counted as one that stands still, it fell behind any hand faster
+  than 1 to 2 m a second, and the finer the cloth, the later.
+- A particle that its room stopped is given room along the way it was asked to go, as far as the cloth beside it goes at
+  most. By the speed left to it, next to none, it would have none, and stay behind for good while the cloth round it is drawn
+  on. Given all it asked for, cloth that rests under strain did not come to rest: the Fitted shirt still moved after 3 seconds.
 
 ## What follows
 
