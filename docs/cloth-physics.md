@@ -8,15 +8,23 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | --- | --- |
 | Two strips sewn with a fold of 45 to 180 degrees, and one sheet with a crease of as much | the angle that was asked for, the same at a seam as at a crease |
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth |
+| Cloth turned over onto itself, as a collar or a rolled up sleeve, but straight: a flap pressed down by a crease; a flap sewn on from behind, its seam pressed over; an edge rolled up twice by two pressed creases; a flap that a hand turns over to the other side | all of it ends on one side and lies flat on the part below, one thickness off it; by a hand it hangs as cloth of its stiffness does. Today the roll jams half open, a flap from behind can go through the piece it is sewn to |
 | Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve that fits closely drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, and never through each other |
 | Cloth sewn over other cloth: a sheet drawn by its seams onto one in its way, so that they meet at 1, 2 and 3 m/s; a jacket's sleeve drawn shut over a shirt's that has 1 mm or 1 cm to spare, both at once; a sleeve sewn to an armhole and shut, on a bare arm and over a sleeve; a jacket's front and back sewn at the sides and the shoulders over a shirt's, all at once, on a post | the seams shut in time, and no cloth is through other cloth afterwards. Today a loose sleeve is caught in the seam over it at 2 cm particles, and a loose shirt's body stays through the jacket's at the corners where side and shoulder seams meet: the straight way between a seam's two edges runs through what is worn under it |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
+| Light cloth of 60 g/m² that carries 60 cm of cloth of 800 g/m², as a lining does a coat | longer by what its own fabric gives for that weight, 0.1 mm on 20 cm: it should look as long as it was cut. Today 5 mm, though cloth that carries its like is right |
 | A strip that sticks out over an edge | it droops as a beam of its stiffness does |
+| Cloth that bends far: a strip of stiffness 60 that hangs down steeply from an edge; two strips of one cloth, along its stiff warp and along its soft weft; a strip of card that stands on its held foot, 8.6, 12.3 and 16 cm high | the line of a thin strip bent by its own weight, worked out without a limit to how far it bends; the shortest strip of card stands, as any does up to 1.986 (stiffness / weight)^⅓ (Greenhill, 1881). Today the steep ones hang 6 to 26 degrees less than they should, mostly more so with 2 cm particles. Tried with stiffness 300 over an edge, a strip 2 cm wide is right and one of 8 cm and more is not |
+| A strip of card that hangs, is bent aside and let go, of a fabric with no damping and with 30 % | it swings 3.3 times a second, as a beam held at one end does under its weight; the damped one swings less than a tenth as wide after 1 s. Today it does so with 2 cm particles, and with 1 cm it still swings a third as wide: its damping hardly works |
+| Sewn cloth bends as one: a strip over an edge with a seam half way; card sewn into a ring, in one strip and in two halves | the same line as a strip in one piece, and a round ring. Today a seam with no fold is a hinge: the sewn-on half hangs straight down from it, a ring has a corner at its seam, and one of two halves folds flat. In soft cotton, or 100 cm round, a ring hardly shows it |
 | A sheet on a ball and on an arm | never under the skin, 3 mm off it, and it stays where it lay |
 | Next milestone: the arm then rises gently | the same, and the sheet rides along |
 | A sheet over a tip of 1, 1.5 and 3 cm, as a shoulder or a breast has | no triangle of the cloth has skin showing through |
+| A sheet that falls on a rod of 1 cm, thinner than its particles are apart | it hangs over the rod, which does not show through. Today it does with 2 cm particles |
+| A sheet hung between two arms 8 mm apart | it is 1 mm thick and cloth keeps 3 mm off each arm, so it hangs still and straight. Today one arm pushes it all the way to the other, and its lower edge swings out by some cm |
+| A cloth on another that a hand pulls over the floor, gently to 50 cm/s and hard to 100 cm/s | pulled gently the two go as one; pulled hard the upper slips back 12 cm, as friction passes on no more, and then goes along as fast as the lower. Today it slips back further, more so with 1 cm particles |
 | Pieces with several seams: a square sewn on four sides, three in a row, a box, a tube sewn to itself and to a ring | all seams shut in the time one needs alone, and the cloth lies in the known shape and rests |
 | Four pieces apart on the floor, all drawn to one middle at once | no hole, and the whole neither moves away nor turns |
 | Four pieces with one middle, and a band across a seam that may fold, with particles and fabrics of one kind or two | no hole and no crossing where the corners meet |
@@ -26,14 +34,39 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A tight band drawn shut over a loose tube on a post, as a waistband over a shirt | the band holds, and is over the tube. Today it goes through the tube whole and ends under it, with no crossing left: so the part of it that is covered is asked too |
 | A sheet sewn by its left edge to its right one, dropped on the floor | the upper half lies on the lower |
 | Fast cloth: sheets that fall 2 m edge on, alone and five side by side; a sheet drawn over a long one at 50, 150 and 300 cm/s | as fast as weight and air let it, and as fast as the hand, hardly longer than it is cut and still on top; it may bend and trail behind the hand. Today a sheet with 2 cm particles falls at most 1.7 m/s, five at 1.2 m/s, and one drawn over cloth at 3 m/s is stretched to many times its length, or lost |
+| A sheet that a hand draws through empty air or over a floor at 100 and 250 cm/s and lets go | its middle goes on from the speed it has as any thrown body does, by weight, air and friction, and the sheet does not stretch or go through itself. Today it loses most of its speed at once, and at 250 cm/s in the air it is stretched to 9 and 20 times its length |
+| Two sheets that start through each other and fall | as fast as one alone. Today they hang in the air |
+| A sheet hung by its four corners, with a patch of finer cloth 20 cm beside it | it hangs as it does alone. Today it lies up to 19 mm elsewhere: the finest cloth of a scene sets how finely all of it is worked out |
 | A sheet at rest on a ball while, a metre away, a seam that cannot shut is given up, or a hand lets go of other cloth | it does not move. Today it jumps by 1.5 to 3 mm when the seam is given up |
 
-Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 6 minutes.
+Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 9 minutes.
+
+### What of the solver they test
+
+Each set-up names the properties of the solver it tests: one alone, or several that have to work together. They stand
+under its title on the page, and "Tests" above the list shows only the set-ups of one.
+
+| Property | What the solver has to get right |
+| --- | --- |
+| weight and air | cloth falls, hangs and flies as its weight and the air's drag say |
+| stretch | it gets longer by what its fabric gives for a pull, along warp, weft and bias, and no more |
+| stiffness | it bends under its weight as its fabric's stiffness says |
+| damping | it stops swinging as soon as its fabric's damping says |
+| friction | it sticks and slides, on a body, the floor and other cloth |
+| fold | a crease or a seam with a fold turns to its angle and keeps it |
+| seam | a seam shuts in time, stays shut, and joins two pieces as if they were one cloth |
+| cloth on itself | one piece never goes through itself |
+| cloth on cloth | pieces lie on each other as thick as they are, never go through each other, and do not hold each other up |
+| cloth on a body | it stays outside the skin, lies on it and is pushed the right way |
+| pulled by a hand | it follows the hand that holds a point, and goes on as it should when it is let go |
+| rest | it comes to rest and stays there, whatever happens elsewhere |
+
+The size of the particles is no property of its own: each set-up runs with two sizes, and the answer should be the same.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `wrinkles`, `fast` or `rest` runs one test):
+After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast` or `rest` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
@@ -58,6 +91,10 @@ line under the time says how thick. So the gap seen between two layers is the ga
 right answer runs through the middle of the cloth. Pieces joined by a seam that is shut are drawn as one cloth, with
 no rim along the seam: a rim there means that the seam is open. A run from before its thickness was kept is drawn as thick as the run beside it.
 
+A set-up stands in the list once, with the average of its two sizes; the buttons "Between particles" beside its title, or
+the key P, swap them. Grouped by particle size, or in the lists of what changed, each size stands alone. Pink lines are
+seams: the two edges that are sewn, and while they are apart, thin lines from each point to the one it is sewn to.
+
 Drag turns the view, the right or the middle button (or Shift) moves it, and the wheel zooms to the pointer. The buttons
 above the view, and keys:
 
@@ -65,6 +102,7 @@ above the view, and keys:
 | --- | --- | --- |
 | Action | F | where it happens in this test: the edge of a pile, the way of the hand, the middle where seams meet |
 | Whole | A | all of the set-up |
+| Seams | S | the seams, or not |
 | Front, Side, Top | 1, 2, 3 | the same place, seen straight on; once more goes back |
 
 The choice stays for the next set-up. What each test frames is `action` in `physics.html`.
@@ -131,13 +169,17 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A sleeve drawn along a sleeve on an arm, the one under it with wrinkles, not smooth | the outer one catches on the wrinkles: it comes along less easily than over a smooth one, and neither goes through the other | the owner, 22 December 2026 |
 | How sharp the folds of a sleeve pushed up an arm are | cloth bends in rounds as wide as its stiffness asks; today it lies crumpled, and no answer asks for that | wrinkles, 22 December 2026 |
 | A strip on the floor, its two ends pushed together by 10 and 20 % | as many folds with 2 cm as with 1 cm particles; today two and one | wrinkles, 22 December 2026 |
-| Wrinkles, whether they are right: a round cloth hung over a smaller disc (the Cusick drape test) | a stiffer fabric has fewer folds and a larger share of the ring in its shadow (the drape coefficient), to be held against values measured in a laboratory, still to be found | the owner, 22 December 2026 |
+| Wrinkles, whether they are right: a round cloth hung over a smaller disc (the Cusick drape test) | a stiffer fabric has fewer folds and a larger share of the ring in its shadow (the drape coefficient), to be held against values measured in a laboratory, still to be found; tried with a cloth of 30 cm on a disc of 18 cm and stiffness 5, today's folds are 3, 5 and 8 with 2, 1 and 0.5 cm particles | the owner, 22 December 2026 |
 | Each of these with 2 cm and with 1 cm particles | as many folds with both | the owner, 22 December 2026 |
 | Clean topology: the mesh of a sewn garment, where three and four panels meet too, as another program reads it | one point where seams meet, no gap, no edge on more than two faces, no face without area, triangles near equal | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
+| A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin; tried, the thick sheet makes no difference today | layering, 22 December 2026 |
 | A collar on a flat round neckline held still in the air: a stand 3 cm high, a leaf folded down over it by 170 degrees, and the neckline's two halves starting 20 cm in front of it and behind | the leaf lies outside the stand, neither through the other; sewn by itself the collar does so, sewn at the same time as the shirt it keeps about 9 places through itself | the uniform's collar, 23 December 2026 |
-| A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
+| A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
+| A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
+| A sheet hung between two arms 4 mm apart | cloth is kept 3 mm off a body, so there is no place that is right by both arms: first say what should happen there | the review of the weak spots, 23 December 2026 |
+| A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
 
 ## What it does not say
 
