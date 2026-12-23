@@ -1625,7 +1625,7 @@ TEST_CASE("cloth at rest does not move when a seam elsewhere is given up") {
     const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 48));
 
     run(cloth, ball, 1.0);
-    EXPECT((cloth.sewing() && cloth.draped() == std::vector<std::uint32_t>{0, 3, 4}), "the two pieces whose seam cannot close are still being sewn, and only they");
+    EXPECT((cloth.sewing() && cloth.draped() == std::vector<std::uint32_t>{3, 4}), "the pair whose seam is shut is draped, while the other is still being sewn");
     while (cloth.sewing()) cloth.step(ball);
     const Placement lay = cloth.positions();
     run(cloth, ball, 1.0);

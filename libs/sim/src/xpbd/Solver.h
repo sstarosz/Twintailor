@@ -516,6 +516,7 @@ private:
     std::vector<uint8_t> nearlyShut_;  // of each panel: each stitch of its garment has been, at one moment, within 2 cm
     std::vector<double> drawnInAt_;    // of each panel: when its garment's last thread was drawn in; below zero while some still are
     struct SeamsOf {
+        bool any = false;     // it has some
         bool drawnIn = true;  // all its threads
         double widest = 0.0;  // cm: its most open stitch
     };

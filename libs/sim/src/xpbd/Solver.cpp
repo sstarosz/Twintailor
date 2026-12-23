@@ -552,7 +552,7 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels) {
     readyContact();
     findGarments();
     if (joined) sewAgain(), checkTheSeams(closedWithin);
-    markDraped();
+    if (!sewing()) markDraped();
     measureOpenSeams();  // a seam of a panel left out holds nothing: it is not open any more
 }
 
@@ -2223,7 +2223,6 @@ void Solver::step(const Body& body) {
     fastest_ = std::sqrt(furthest) / stepSeconds;
     measureOpenSeams();
     checkTheSeams(closedWithin);
-    markDraped();
     show();
     lap(StepPart::Seams);
     lastStep_.pairsLookedAt = contact_.pairs().size();
@@ -2325,6 +2324,7 @@ void Solver::checkTheSeams(double within) {
     for (const Thread& thread : threads_) {
         if (!thread.holds) continue;
         SeamsOf& of = seamsOf_[garmentOf_[cloth_.panelOf[thread.a]]];
+        of.any = true;
         of.drawnIn = of.drawnIn && thread.left == 0.0;
         of.widest = std::max(of.widest, gapOf(thread));
     }
@@ -2337,8 +2337,10 @@ void Solver::checkTheSeams(double within) {
         const bool closed = of.widest <= within;
         if (!closed && time_ - drawnInAt_[panel] < givingUpAfter) continue;
         cloth_.beingSewn[panel] = 0;
+        if (of.any) drape(static_cast<uint32_t>(panel));
         gaveUp = gaveUp || !closed;
     }
+    if (!sewing()) markDraped();
     if (gaveUp) listOpenSeams();
 }
 
@@ -2366,7 +2368,6 @@ void Solver::keepClosedSeams(double within) {
     for (Thread& thread : threads_)
         if (gapOf(thread) <= within) thread.left = 0.0;
     checkTheSeams(std::max(within, closedWithin));
-    markDraped();
 }
 
 void Solver::countAsSewn() {
@@ -2396,7 +2397,7 @@ void Solver::drawSeamsInAgain(double within) {
 
 void Solver::markDraped() {
     for (std::size_t i = 0; i < cloth_.at.size(); ++i)
-        if (out_[cloth_.panelOf[i]] == 0 && !cloth_.isSewn(i)) cloth_.draped[i] = 1;
+        if (out_[cloth_.panelOf[i]] == 0) cloth_.draped[i] = 1;
 }
 
 void Solver::listOpenSeams() {
