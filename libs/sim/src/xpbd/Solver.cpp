@@ -1275,7 +1275,12 @@ void SelfContact::goOnTogether(const Particles& cloth, std::span<const char> whi
 // What moves fast is looked round further, so that the search is good for as long.
 void SelfContact::enclose(const Particles& cloth) {
     further_.resize(cloth.at.size());
-    for (std::size_t i = 0; i < further_.size(); ++i) further_[i] = goodForTimes * farAhead_[i];
+    // And round what does not get on but goes to and fro, as in a tangle, or crept away from where it was at the last search. One
+    // such particle would else ask for the search of the whole cloth again and again.
+    for (std::size_t i = 0; i < further_.size(); ++i) {
+        const double goes = cloth.lightnessOf(i) == 0.0 ? 0.0 : length(cloth.speed[i]) * seconds_;
+        further_[i] = std::max(moved_[i], goodForTimes * std::max(farAhead_[i], goes));
+    }
     if (nearby_) nearby_->enclose(cloth.at, further_);
 }
 

@@ -1696,6 +1696,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
     };
     const auto tube = [](double fold, double opens) {
         Document doc;
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = 8.0, .stiffnessWeft = 8.0});  // how far a fold bends the cloth beside it goes by how stiff that is
         PanelId front = doc.add(Panel{.name = "front"});
         OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
         PanelId back = doc.add(Panel{.name = "back"});
@@ -1736,7 +1737,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
     const Open plain = tube(0.0, 0.0), pressed = tube(-180.0, 0.0), opening = tube(-180.0, 180.0);
     std::printf("      the tube is open at its seams, upper end and lower end: %.1f and %.1f degrees with no fold, %.1f and %.1f folded right back, %.1f and %.1f with a fold that opens\n",
                 plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
-    EXPECT((pressed.upper < plain.upper - 10.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
+    EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
     EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
     EXPECT((plain.upper > 100.0 && plain.lower > 100.0), "with no fold the cloth goes round at the seam, as it does beside it");
 }
