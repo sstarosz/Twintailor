@@ -1,0 +1,29 @@
+# 0130. A bend has its fabric's stiffness
+
+**Date:** 23 December 2026
+**Issues/PRs:** the pull request that adds this file
+
+## Context
+
+Cloth was too stiff: a strip held along its middle drooped 6 to 46 % less than a beam of its fabric's stiffness, at 1 and
+2 cm between particles. The energy of a bend was 3 times its stiffness over its area. That is right for cloth curved as
+much both ways; bent one way, as nearly all cloth is, it came to 8/3 times what the fabric says. A second number, 0.6 of
+each correction, hid a part of it: what it hid changed with the stiffness and the particle distance.
+
+The rating did not show it. Its strip was held at one end, where coarse triangles have only half of the bend they need, so
+it hung too low by as much as the solver held it too high.
+
+## Decision
+
+- A bend's energy is 9/8 of its stiffness over its area. On even triangles, cloth bent round a cylinder then has the energy
+  its stiffness gives it.
+- Each correction is made whole.
+- A side leans 2 times as far to the warp's or the weft's stiffness, not 2.3 (0110): 400 and 200 µN·m then hang as 401 and
+  196, for 418 and 172.
+- The rating and the test hold their strip along its middle, and ask softer fabrics too.
+
+## What follows
+
+- A strip of 500 µN·m, 8 cm on each side, droops 1.91 cm at 1 cm between particles; right is 1.92, and it was 1.47.
+- Soft cloth on coarse particles is still too stiff: 13 to 19 % at 2 cm. Its triangles cannot follow so round a curve.
+- Cloth folded hard goes through itself in a few more places while it moves: two pleats pressed flat, at 2 cm.

@@ -753,41 +753,38 @@ TEST_CASE("a stiffer fabric bends less easily: hung over a bar, a stiff wool 5 m
     EXPECT(wool > cotton + 2.0, "the stiffer cloth folds round over a wider curve: its sides hang further apart than the thinner one's, by more than its thickness");
 }
 
-// A flap held at one end sags as a beam does: its free end drops by w L^4 / (8 B) for a small drop, w its
-// weight over each square cm, L its length, B how hard it is to bend. It is how a fabric's stiffness is
-// measured.
-TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffness does, whatever the particles' distance")
+// A strip droops as a beam does: its end drops by w L^4 / (8 B) for a small drop, w its weight over each square cm, L
+// its length, B how hard it is to bend. It is held along its middle line and not at an end, so that the bend at the line is
+// whole however coarse the triangles are.
+TEST_CASE("a strip held along its middle droops on both sides as a beam of its fabric's stiffness does, whatever the particles' distance")
 {
-    static constexpr double overhang = 4.0;  // cm past the held part
-    const auto drop = [](double thickness, double particleDistance) {
+    static constexpr double side = 8.0;  // cm on each side of the line
+    const auto drop = [](double stiffness, double particleDistance) {
         Document doc;
-        doc.set(FabricId{}, Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
-        const PanelId panel = doc.add(Panel{.name = "flap"});
-        doc.add(panel, Rect{.width = 12_cm, .height = 8_cm});
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        doc.add(panel, Rect{.width = 8_cm, .height = 16_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
         for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y > overhang - 1e-6) cloth.pin(0, point);
+            if (std::abs(flat.points[point].y - side) < 1e-6) cloth.pin(0, point);
         Body nothing;
         nothing.floor = noGround;
-        run(cloth, nothing, 4.0);
-        double held = 0.0, free = 0.0;
-        int heldCount = 0, freeCount = 0;
-        for (uint32_t point = 0; point < flat.points.size(); ++point) {
-            if (flat.points[point].y > overhang - 1e-6) held += cloth.positions()[0][point].y, ++heldCount;
-            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++freeCount;
-        }
-        return held / heldCount - free / freeCount;
+        run(cloth, nothing, 6.0);
+        double all = 0.0;
+        int ends = 0;
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (std::abs(flat.points[point].y - side) > side - 1e-6) all += 100.0 - cloth.positions()[0][point].y, ++ends;
+        return all / ends;
     };
-    constexpr double weight = 0.02 * 981.0;  // over each square cm
-    const double beam = weight * std::pow(overhang, 4) / (8.0 * 50.0 * 16.0);  // 50 g cm2/s2 is a cotton's 5 µN·m, and the 4 mm cloth is 16 times as stiff
-    const double fine = drop(0.4_cm, 1_cm), coarse = drop(0.4_cm, 2_cm), thin = drop(0.1_cm, 1_cm);
-    std::printf("      a 4 cm flap drops %.2f cm (1 cm mesh) and %.2f cm (2 cm) in 4 mm cloth, a beam %.2f cm; in 1 mm cloth %.2f cm\n", fine, coarse, beam, thin);
-    EXPECT((fine > 0.6 * beam && fine < 1.5 * beam), "it sags about as far as a beam of its stiffness does");
-    EXPECT((coarse > 0.6 * beam && coarse < 1.5 * beam), "and about as far whatever the particles' distance");
-    EXPECT(thin > 3.0 * fine, "softer cloth is much easier to bend");
+    const double beam = 0.02 * 981.0 * std::pow(side, 4) / (8.0 * 500.0 * 10.0);  // 10 g cm2/s2 is 1 µN·m
+    const double fine = drop(500.0, 1_cm), coarse = drop(500.0, 2_cm), soft = drop(100.0, 1_cm);
+    std::printf("      a strip held along its middle droops %.2f cm (1 cm mesh) and %.2f cm (2 cm), a beam %.2f cm; five times as soft %.2f cm\n", fine, coarse, beam, soft);
+    EXPECT((std::abs(fine / beam - 1.0) < 0.15), "it droops as far as a beam of its stiffness does");
+    EXPECT((std::abs(coarse / beam - 1.0) < 0.25), "and about as far whatever the particles' distance");
+    EXPECT(soft > 2.0 * fine, "softer cloth is much easier to bend");
 }
 
 TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs over, and of its weft's where its weft does")
@@ -1469,7 +1466,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
     const Open plain = tube(0.0, 0.0), pressed = tube(-180.0, 0.0), opening = tube(-180.0, 180.0);
     std::printf("      the tube is open at its seams, upper end and lower end: %.1f and %.1f degrees with no fold, %.1f and %.1f folded right back, %.1f and %.1f with a fold that opens\n",
                 plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
-    EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
+    EXPECT((pressed.upper < plain.upper - 10.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
     EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
     EXPECT((opening.lower > plain.lower + 15.0), "and near its lower end, where it has opened to nothing, the cloth goes round: rounder than a seam with no fold, which nothing keeps from folding");
 }

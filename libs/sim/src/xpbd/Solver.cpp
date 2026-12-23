@@ -653,10 +653,10 @@ constexpr int mostWaysOut = 32;         // tries to bring a particle from deep i
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
 // How much more a Bend's stiffness leans to the warp's or the weft's than its own way does: cloth curved along its
 // warp is bent at sides that run every way, and those halfway would even the two out.
-constexpr double leansMore = 2.3;
-// How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
-// along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
-constexpr double bendPart = 0.6;
+constexpr double leansMore = 2.0;
+// A Bend's energy is half of this times its stiffness over its area, times the square of its sum. On even triangles, cloth
+// bent round a cylinder then has the energy its fabric's stiffness gives it.
+constexpr double bendsAs = 9.0 / 8.0;
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -710,13 +710,12 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
     return {particles, {c03 + c04, c01 + c02, -c01 - c03, -c02 - c04}, {}, area(left) + area(right) * scale * scale};
 }
 
-// A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
-// that the sum is nothing, which gives by one over that (XPBD's compliance).
+// A constraint that the sum is nothing, which gives by one over what its square is multiplied by (XPBD's compliance).
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
-        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
+        double whole = bend.area / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
-        for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
+        for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
     }
 }
 
@@ -737,7 +736,7 @@ void Solver::findSlowed(double h) {
             double moved = 0.0;
             for (std::size_t k = 0; k < 4; ++k) moved += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
             if (slowness <= 0.0 || moved <= 0.0) continue;
-            const double part = 1.0 / (moved + bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
+            const double part = 1.0 / (moved + bend.area / (bendsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * h * slowness));
             Slowed& slowed = slowed_[piece].emplace_back(Slowed{.particles = bend.particles});
             for (std::size_t k = 0; k < 4; ++k) {
                 slowed.curve[k] = static_cast<float>(bend.curve[k]);

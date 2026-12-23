@@ -13,7 +13,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
-| A strip that sticks out over an edge | it droops as a beam of its stiffness does |
+| A strip held along its middle | it droops on both sides as a beam of its stiffness does |
 | A sheet on a ball and on an arm | never under the skin, 3 mm off it, and it stays where it lay |
 | Next milestone: the arm then rises gently | the same, and the sheet rides along |
 | A sheet over a tip of 1, 1.5 and 3 cm, as a shoulder or a breast has | no triangle of the cloth has skin showing through |
