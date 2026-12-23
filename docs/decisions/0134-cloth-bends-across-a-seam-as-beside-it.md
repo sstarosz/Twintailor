@@ -1,4 +1,4 @@
-# 0131. Cloth bends across a seam as beside it
+# 0134. Cloth bends across a seam as beside it
 
 **Date:** 23 December 2026
 **Issues/PRs:** the pull request that adds this file, #74; changes the last point of [0095](0095-a-seams-fold-opens-and-holds-as-a-creases.md)
