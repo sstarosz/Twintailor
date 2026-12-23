@@ -808,6 +808,9 @@ void Solver::readySlowing(double seconds) {
 // Only a bend that grows or goes is slowed: one that turns as a whole keeps its speed, so that a fold standing
 // on the floor still falls over. readySlowing()'s numbers know nothing of that, as it changes with the shape of the cloth:
 // the second round puts right what the first makes of it, which would turn a bent piece as a whole.
+//
+// Nor do they know of a hand, which holds a particle still that they take for free. What one pull on that particle would do
+// is worked out beside the rest, in the fourth number of each row, and as much of it is taken off as leaves the particle still.
 void Solver::slowBending(uint32_t panel) {
     if (slowness_[panel] <= 0.0 || out_[panel] != 0) return;
     Slowing& slowing = slowing_[panel];
@@ -819,6 +822,7 @@ void Solver::slowBending(uint32_t panel) {
         return _mm_cvtss_f32(_mm_add_ss(pairs, _mm_shuffle_ps(pairs, pairs, 1)));
     };
     const std::size_t count = slowing.particles.size();
+    const std::size_t held = cloth_.held && cloth_.panelOf[cloth_.held->particle] == panel ? static_cast<std::size_t>(std::ranges::find(slowing.particles, cloth_.held->particle) - slowing.particles.begin()) : count;
     for (std::size_t row = 0; row < count; ++row) _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[slowing.particles[row]])), lost[row] = {};
     for (int round = 0; round < 2; ++round) {
         for (std::size_t row = 0; row < count; ++row) {
@@ -838,7 +842,7 @@ void Solver::slowBending(uint32_t panel) {
         }
         std::size_t entry = 0;
         for (std::size_t column = 0; column < count; ++column) {
-            const __m128 pulled = cloth_.lightness[slowing.particles[column]] > 0.0 ? load(change[column]) : _mm_setzero_ps();
+            const __m128 pulled = column == held ? _mm_setr_ps(0.0F, 0.0F, 0.0F, 1.0F) : cloth_.lightness[slowing.particles[column]] > 0.0 ? load(change[column]) : _mm_setzero_ps();
             const __m128 its = _mm_mul_ps(pulled, _mm_set1_ps(slowing.columns[column].overDiagonal));
             _mm_storeu_ps(change[column].data(), its);
             for (; entry < slowing.columns[column].end; ++entry) {
@@ -852,9 +856,14 @@ void Solver::slowBending(uint32_t panel) {
             while (entry > begins) --entry, its = _mm_sub_ps(its, _mm_mul_ps(load(change[slowing.entries[entry].row]), _mm_set1_ps(slowing.entries[entry].value)));
             its = _mm_mul_ps(its, _mm_set1_ps(slowing.columns[column].overDiagonal));
             _mm_storeu_ps(change[column].data(), its);
-            if (cloth_.lightness[slowing.particles[column]] == 0.0) continue;
-            _mm_storeu_ps(lost[column].data(), _mm_add_ps(load(lost[column]), its));
-            _mm_storeu_ps(speed[column].data(), _mm_add_ps(load(speed[column]), its));
+        }
+        const Row atHand = held < count ? change[held] : Row{0.0F, 0.0F, 0.0F, 1.0F};
+        const __m128 back = _mm_setr_ps(atHand[0] / atHand[3], atHand[1] / atHand[3], atHand[2] / atHand[3], 1.0F);
+        for (std::size_t row = 0; row < count; ++row) {
+            if (cloth_.lightness[slowing.particles[row]] == 0.0) continue;
+            const __m128 its = _mm_sub_ps(load(change[row]), _mm_mul_ps(back, _mm_set1_ps(change[row][3])));
+            _mm_storeu_ps(lost[row].data(), _mm_add_ps(load(lost[row]), its));
+            _mm_storeu_ps(speed[row].data(), _mm_add_ps(load(speed[row]), its));
         }
     }
     for (std::size_t row = 0; row < count; ++row) cloth_.speed[slowing.particles[row]] = cloth_.speed[slowing.particles[row]] + Vec3{lost[row][0], lost[row][1], lost[row][2]};

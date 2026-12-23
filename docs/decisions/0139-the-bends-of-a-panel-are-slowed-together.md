@@ -23,6 +23,9 @@ the air alone leaves 0.4 of its swing. It had left:
   little to count is left out of them.
 - It is solved twice over: the factors do not know the shape the cloth has now, and the second time puts right what that
   got wrong.
+- The hand holds a particle that the factors take for free. What a pull on it does is solved beside the rest, and taken off
+  so that it stays still. Left out, stiff cloth shook itself apart in the hand. Factors made anew would cost time and
+  memory each time the hand takes hold.
 - Loose cloth starts with a stir of at most a tenth of a millimetre a second, the same at every run.
 - A bend is slowed as hard as its fabric's stiffness says, not by the 3 times that main's bends push back with. Now that
   the damping does its work, those 3 let a strip of a 30 % damping creep back without swinging past.

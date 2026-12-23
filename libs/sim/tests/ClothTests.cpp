@@ -1050,6 +1050,37 @@ TEST_CASE("a flat panel of soft cloth stood upright on the floor folds down unde
     }
 }
 
+TEST_CASE("stiff cloth with much damping, led by the hand and held, stays whole and comes to hang from it")
+{
+    for (const double distance : {1.0, 1.2, 1.5, 1.8, 2.0, 2.2}) {
+        Document doc;
+        doc.set(FabricId{}, Fabric{.weight = 50.0, .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = 200.0});
+        const PanelId panel = doc.add(Panel{.name = "card"});
+        doc.add(panel, Rect{.width = 16_cm, .height = 24_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const std::vector<Vec2>& flat = mesh.panels[0].points;
+        Placement start(1);
+        for (const Vec2 at : flat) start[0].push_back({at.x, 100.0 + at.y, 0.5 * std::sin(at.y * 0.2)});
+        // Near a corner, so that it swings; led 30 cm aside in half a second, and held there.
+        const auto off = [&](uint32_t point) { return length(flat[point] - Vec2{4.0, 24.0}); };
+        uint32_t held = 0;
+        for (uint32_t point = 0; point < flat.size(); ++point)
+            if (off(point) < off(held)) held = point;
+        Cloth cloth(mesh, start);
+        Body nothing;
+        nothing.floor = noGround;
+        double fastest = 0.0;
+        for (int step = 0; step < 240 && cloth.sound(); ++step) {
+            cloth.hold(0, held, start[0][held] + Vec3{30.0 * std::min(1.0, step / 30.0), 0.0, 10.0});
+            cloth.step(nothing);
+            if (step >= 120) fastest = std::max(fastest, cloth.fastest());
+        }
+        std::printf("      with %.1f cm between particles it swings at most at %.0f cm/s after the hand has stood for 1.5 s\n", distance, fastest);
+        EXPECT(cloth.sound(), "every position is still a number");
+        EXPECT(fastest < 100.0, "it swings from the hand and does not shake");
+    }
+}
+
 TEST_CASE("cloth slides down a slope of the body as freely as its own fabric does")
 {
     // Two squares laid on a steep ball, one on each side, of fabrics that differ in their friction alone.
