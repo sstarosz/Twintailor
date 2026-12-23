@@ -668,7 +668,7 @@ constexpr double leansMore = 2.3;
 // How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
 // along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
 constexpr double bendPart = 0.6;
-constexpr double nothingBeside = 1e-5;  // of how hard a particle is to move: what another has less to do with it than this is left out
+constexpr double nothingBeside = 1e-4;  // of how hard a particle is to move: what another has less to do with it than this is left out
 // A bend is slowed by this times its stiffness over its area: on even triangles, cloth bent round a cylinder is then slowed
 // as hard as its fabric's stiffness and damping say.
 constexpr double slowsAs = 9.0 / 8.0;
@@ -746,7 +746,7 @@ void Solver::readySlowing(double seconds) {
         Slowing& slowing = slowing_[panel];
         if (slowness_[panel] <= 0.0 || out_[panel] != 0 || std::ranges::equal(own, slowing.madeFor)) continue;
         slowing.madeFor.assign(own.begin(), own.end());
-        slowing.speed.resize(count), slowing.change.resize(count);
+        slowing.place.resize(count), slowing.speed.resize(count), slowing.change.resize(count);
         // One after another along the panel's longer way, so that what a particle has to do with comes soon after it.
         const std::span<const Vec2> flat = std::span<const Vec2>(cloth_.flat).subspan(first, count);
         const auto [left, right] = std::ranges::minmax(flat | std::views::transform(&Vec2::x));
@@ -765,7 +765,7 @@ void Solver::readySlowing(double seconds) {
         std::vector<std::vector<std::pair<uint32_t, double>>> pulls(count), columns(count);  // of each row, by column; of each column, by row
         for (const Bend& bend : bends) {
             const double hard = slowness_[panel] * seconds * slowsAs * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) / bend.area;
-            Slowed& slowed = slowing.bends.emplace_back(Slowed{.particles = bend.particles, .hard = static_cast<float>(hard)});
+            Slowed& slowed = slowing.bends.emplace_back(Slowed{.hard = static_cast<float>(hard)});
             for (std::size_t k = 0; k < 4; ++k) slowed.rows[k] = rowOf[bend.particles[k] - first], slowed.curve[k] = static_cast<float>(bend.curve[k]);
             for (std::size_t one = 0; one < 4; ++one)
                 for (std::size_t other = 0; other < 4; ++other)
@@ -813,7 +813,7 @@ void Solver::readySlowing(double seconds) {
 void Solver::slowBending(uint32_t panel) {
     if (slowness_[panel] <= 0.0 || out_[panel] != 0) return;
     Slowing& slowing = slowing_[panel];
-    Row *const speed = slowing.speed.data(), *const change = slowing.change.data();
+    Row *const place = slowing.place.data(), *const speed = slowing.speed.data(), *const change = slowing.change.data();
     const auto load = [](const Row& row) { return _mm_loadu_ps(row.data()); };
     const auto rowOf = [](const Vec3& v) { return _mm_setr_ps(static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F); };
     const auto dotted = [](__m128 a, __m128 b) {
@@ -826,11 +826,15 @@ void Solver::slowBending(uint32_t panel) {
     };
     const std::size_t count = slowing.particles.size();
     const std::size_t held = cloth_.held && cloth_.panelOf[cloth_.held->particle] == panel ? static_cast<std::size_t>(std::ranges::find(slowing.particles, cloth_.held->particle) - slowing.particles.begin()) : count;
-    for (std::size_t row = 0; row < count; ++row) _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[slowing.particles[row]])), change[row] = {};
+    for (std::size_t row = 0; row < count; ++row) {
+        const uint32_t particle = slowing.particles[row];
+        _mm_storeu_ps(place[row].data(), rowOf(cloth_.at[particle]));
+        _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[particle]));
+        change[row] = {};
+    }
     for (const Slowed& bend : slowing.bends) {
-        const std::array<uint32_t, 4> who = bend.particles, rows = bend.rows;
-        const Vec3 at = cloth_.at[who[0]];
-        const __m128 out = crossed(rowOf(cloth_.at[who[1]] - at), rowOf(cloth_.at[who[2]] - cloth_.at[who[3]])), moving = load(speed[rows[0]]);
+        const std::array<uint32_t, 4> rows = bend.rows;
+        const __m128 out = crossed(_mm_sub_ps(load(place[rows[1]]), load(place[rows[0]])), _mm_sub_ps(load(place[rows[2]]), load(place[rows[3]]))), moving = load(speed[rows[0]]);
         const auto its = [&](std::size_t k) { return _mm_mul_ps(_mm_sub_ps(load(speed[rows[k]]), moving), _mm_set1_ps(bend.curve[k])); };
         const __m128 turning = _mm_add_ps(_mm_add_ps(its(1), its(2)), its(3));
         const __m128 pull = _mm_mul_ps(out, _mm_set1_ps(-bend.hard * dotted(turning, out) / std::max(dotted(out, out), 1e-18F)));

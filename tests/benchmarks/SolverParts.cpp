@@ -119,7 +119,7 @@ struct SolverParts {
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
             {"slow bending", [](Solver& s, const Now&) { s.onEach(s.panels_, [&](std::size_t p, auto&) { s.slowBending(s.pieces_[p].panel); }); }, Changes::Speeds,
-             [](const Solver& s, const Now&, int sub) { return !s.sewing() && sub % 3 == 2; }},
+             [](const Solver& s, const Now&, int) { return !s.sewing(); }},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
             {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},
