@@ -83,6 +83,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     start.put.assign(mesh.panels.size(), Put::Arranged);
     std::vector<Waiting> waiting;
     std::vector<std::vector<bool>> sewn;
+    sewn.reserve(mesh.panels.size());
     for (const PanelMesh& panel : mesh.panels) sewn.emplace_back(panel.points.size());
     for (const Stitch& stitch : mesh.stitches) sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     const auto hasCloth = [&](std::size_t panel) { return panel < beforeMesh.panels.size() && panel < before.positions().size() && !before.positions()[panel].empty(); };
