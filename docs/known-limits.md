@@ -494,10 +494,11 @@ label on GitHub.
   - The one laid outside is worn over the other; where they are laid through each other, the one put on later is. Two
     garments laid through each other and both sewn for the first time have no order, and can stay through each other.
   - A garment is over another as a whole. A shirt tucked in at the front and out at the back is not held so.
-  - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again there is no
-    order, and cloth is moved out of cloth as the crossing itself tells.
-  - The order is not kept with the drape: a project that is opened, and cloth after a change of the pattern that draws no
-    seam in, has none until cloth is sewn again.
+  - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again or the
+    pattern changes there is no order, and cloth is moved out of cloth as the crossing itself tells.
+  - The order is not kept with the drape. For a project that is opened, and after a change of the pattern, it is worked out
+    anew from how the cloth hangs. Two garments that by then lie through each other for more than about a fifth of where they
+    lie over each other have none.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed

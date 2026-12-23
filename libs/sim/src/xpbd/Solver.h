@@ -569,6 +569,7 @@ private:
         double widest = 0.0;  // cm: its most open stitch
     };
     std::vector<SeamsOf> seamsOf_;     // of each garment (garmentOf_), as checkTheSeams found them last
+    bool orderKnown_ = false;  // whether this cloth has been asked which garment is worn over which
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
     void findShutGarments();
     std::vector<char> garmentShut_;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm

@@ -2322,6 +2322,51 @@ TEST_CASE("a tight band sewn shut over a loose tube stays over it, and is not dr
     }
 }
 
+TEST_CASE("draped cloth taken up again knows which sleeve is worn over which: the end of the inner one, turned out over the outer, goes back in", "[slow]")
+{
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    Document doc;
+    const auto sleeve = [&](const char* name, double radius) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    };
+    sleeve("shirt", 6.3);
+    sleeve("jacket", 6.5);
+    for (const double apart : {1.8, 2.0, 2.2}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off) {
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), off * std::sin(angle)});
+            }
+        };
+        lay(0, 7.3), lay(1, 9.0);
+        Cloth worn(mesh, start);
+        run(worn, body, 3.0);
+        REQUIRE(!worn.sewing());
+        const auto through = [&](const Placement& at) { return std::ranges::count_if(crossingPairs(mesh, at), [](const auto& pair) { return pair.first.panel != pair.second.panel; }); };
+        EXPECT((through(worn.positions()) == 0), "the one sleeve is worn over the other");
+        // The last 4 cm of the inner sleeve, 2 cm further off the arm than it hangs.
+        Placement at = worn.positions();
+        double end = -1e9;
+        for (const Vec3& spot : at[0]) end = std::max(end, spot.x);
+        for (Vec3& spot : at[0]) {
+            const double off = std::hypot(spot.y - 100.0, spot.z), further = 1.0 + std::clamp(spot.x - (end - 4.0), 0.0, 2.0) / off;
+            spot.y = 100.0 + (spot.y - 100.0) * further, spot.z *= further;
+        }
+        Cloth cloth = Cloth::resumed(mesh, at, worn.time(), true);
+        REQUIRE(!cloth.sewing());
+        const auto turnedOut = through(at);
+        run(cloth, body, 3.0);
+        std::printf("      %.1f cm between particles: the sleeves go through each other at %td places, then at %td\n", apart, turnedOut, through(cloth.positions()));
+        EXPECT((turnedOut > 20), "the end of the inner sleeve is outside the outer");
+        EXPECT((through(cloth.positions()) == 0), "it is back inside");
+    }
+}
+
 TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs with its pleats folded from the band to the hem")
 {
     Document doc;

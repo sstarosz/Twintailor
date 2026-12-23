@@ -591,6 +591,7 @@ void Solver::hold(uint32_t panel, uint32_t point, Vec3 to) {
     letGo();
     cloth_.held = Particles::Held{*particle, cloth_.lightness[*particle], to};
     cloth_.worn.clear();  // a hand may lead cloth to either side of other cloth
+    orderKnown_ = true;
     cloth_.lightness[*particle] = 0.0;  // the hand moves it; the cloth does not
     // The cloth under the hand: what is within the hand's reach of the particle along the cloth, and
     // across its seams.
@@ -2078,14 +2079,19 @@ void Solver::findWhatIsWornOver() {
         for (const auto& [other, off] : nearest) off > 0.0 ? over[mine * panels + other] += 1.0 : over[other * panels + mine] += 1.0;
     }
     std::vector<double> sizes(panels, 0.0);
-    for (const uint32_t panel : cloth_.panelOf) sizes[garmentOf_[panel]] += 1.0;
+    std::vector<char> draped(panels, 0);
+    for (uint32_t i = 0; i < cloth_.at.size(); ++i) {
+        const uint32_t garment = garmentOf_[cloth_.panelOf[i]];
+        sizes[garment] += 1.0;
+        if (cloth_.draped[i] != 0 && out_[cloth_.panelOf[i]] == 0) draped[garment] = 1;
+    }
     for (std::size_t one = 0; one < panels; ++one)
         for (std::size_t other = one + 1; other < panels; ++other) {
             const double above = over[one * panels + other], under = over[other * panels + one], all = above + under;
             if (all <= 0.0) continue;
             const bool enough = all >= enoughForOrder * std::min(sizes[one], sizes[other]);
             int way = enough && above >= sureOfOrder * all ? 1 : enough && under >= sureOfOrder * all ? -1 : 0;
-            if (way == 0) way = static_cast<int>(garments_[other].draped) - static_cast<int>(garments_[one].draped);
+            if (way == 0) way = draped[other] - draped[one];
             worn[one * panels + other] = way, worn[other * panels + one] = -way;
         }
     cloth_.worn.clear();
@@ -2240,7 +2246,8 @@ Solver::Now Solver::startStep(const Body& body) {
     const Now now{.h = h, .field = field, .nearing = nearing, .standing = standing, .touching = touching,
                   // The search looks as far as the cloth can come nearer in a step, within reason.
                   .reach = touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6)};
-    if (sewing() && pulledFor_ == 0.0) {
+    const bool sewingBegins = sewing() && pulledFor_ == 0.0;
+    if (sewingBegins) {
         garmentShut_.assign(garmentOf_.size(), 0);
         shutAfter_.assign(garmentOf_.size(), 0.0);
         for (const Thread& thread : threads_) {
@@ -2262,7 +2269,9 @@ Solver::Now Solver::startStep(const Body& body) {
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
     listWhatTurns();
-    if (sewing() && pulledFor_ == 0.0 && behaviour_.collidesWithItself) findWhatIsWornOver();
+    // Cloth that goes on from a drape need not be sewn again: which of its garments is worn over which is told by the drape.
+    if (behaviour_.collidesWithItself && (sewingBegins || !orderKnown_)) findWhatIsWornOver();
+    orderKnown_ = true;
     if (sewing()) findShutGarments();
     findJoined();
     findWrongSides();
@@ -2763,6 +2772,7 @@ void Solver::sewAgain() {
     nearlyShut_.assign(firstOf_.size(), 0);
     drawnInAt_.assign(firstOf_.size(), -1.0);
     pulledFor_ = 0.0;
+    orderKnown_ = false;
     open_.clear();
 }
 
