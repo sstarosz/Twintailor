@@ -246,6 +246,37 @@ TEST_CASE("particles sewn into one point go as far as the one that is stopped fi
     EXPECT(length((cloth.at[0] - from) - (cloth.at[middle] - over)) < 1e-12, "and so is the other, as far on");
 }
 
+TEST_CASE("cloth stopped in its room goes on with the cloth beside it, and stays where that only trembles")
+{
+    // One particle is pulled along its sheet, further than its room lets it, and has no speed of its own.
+    const auto goes = [](Vec3 beside) {
+        TwoSheets sheets;
+        Particles& cloth = sheets.cloth;
+        const std::size_t pulled = across * across + (across / 2) * across + across / 2;
+        double went = 0.0;
+        for (int time = 0; time < 2; ++time) {
+            constexpr double seconds = 0.01;
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = time == 1 && cloth.panelOf[i] == 1 && i != pulled ? beside : Vec3{};
+            if (sheets.contact.isOld(cloth, touching, seconds)) {
+                sheets.contact.enclose(cloth);
+                sheets.contact.find(cloth, 1.0);
+                sheets.contact.list(cloth, 1.0);
+            }
+            sheets.contact.findCrossings(cloth);
+            sheets.contact.measureRoom(cloth, touching);
+            const double from = cloth.at[pulled].x;
+            cloth.at[pulled].x += 3.0;
+            sheets.contact.keepInRoom(cloth);
+            went = cloth.at[pulled].x - from;
+        }
+        return went;
+    };
+    const double still = goes({}), aside = goes({0, 0, 40}), back = goes({-40, 0, 0}), along = goes({40, 0, 0});
+    std::printf("      pulled along its sheet it goes %.2f cm; where the cloth beside it goes aside %.2f, back %.2f, the same way %.2f\n", still, aside, back, along);
+    EXPECT((still > 0.0 && along > still + 0.2), "drawn on, the cloth takes it along");
+    EXPECT((std::abs(aside - still) < 0.05 && std::abs(back - still) < 0.05), "what moves another way does not let it go further");
+}
+
 TEST_CASE("cloth that leaves its room by a hair to the side keeps its way")
 {
     // A sheet falls fast beside another that hangs, along it and not towards it.
