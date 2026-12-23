@@ -1,6 +1,7 @@
 // Unit tests of Cloth.cpp: the hand, pins, panels left out and pressed pleats.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -2048,6 +2049,63 @@ TEST_CASE("with the first part of a split edge sewn and draped, sewing the secon
         std::printf("      the second part: %.2f cm apart, then %.2f; the first part strays %.2f cm\n", apart, widest(*now), moved);
         EXPECT((!now->sewing() && widest(*now) < joinedWithin && now->openSeams().empty()), "the second part closes");
         EXPECT(moved < 0.5, "the first part stays where it was");
+    }
+}
+
+TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever it was laid, also one narrower than the one worn, whose seam stays shut meanwhile", "[slow]")
+{
+    // The first hangs loose below the arm. The second is laid round the arm nearer than that, so it starts partly inside the first.
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    for (const double round : {6.5, 5.6}) {
+        Document doc;
+        const auto sleeve = [&](const char* name, double radius) {
+            const PanelId panel = doc.add(Panel{.name = name});
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        };
+        sleeve("shirt", 6.3);
+        sleeve("jacket", round);
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off) {
+            start[panel].clear();
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), off * std::sin(angle)});
+            }
+        };
+        lay(0, 7.3), lay(1, 9.0);
+        Cloth shirt(mesh, start);
+        shirt.leaveOut({1});
+        run(shirt, body, 2.0);
+        for (const double clear : {3.0, 1.5}) {
+            start = shirt.positions();
+            lay(1, arm + clear);
+            Cloth cloth = Cloth::resumed(mesh, start, shirt.time(), false, {0});
+            const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel != pair.second.panel; }); };
+            const auto laid = through();
+            std::array<double, 2> open{};  // of each sleeve, its widest stitch now
+            double opened = 0.0;
+            for (int step = 0; step < 180; ++step) {
+                cloth.step(body);
+                open = {};
+                for (const Stitch& s : mesh.stitches) open[s.panelA] = std::max(open[s.panelA], length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+                opened = std::max(opened, open[0]);
+            }
+            const auto roundness = [&](std::size_t panel) {
+                double sum = 0.0;
+                for (const Vec3& at : cloth.positions()[panel]) sum += std::hypot(at.y - 100.0, at.z);
+                return sum / static_cast<double>(cloth.positions()[panel].size());
+            };
+            std::printf("      %.1f cm round, laid %.1f cm off the arm: the sleeves go through each other at %td places, then at %td; the worn seam opened %.2f mm on the way\n", round, clear, laid, through(),
+                        10.0 * opened);
+            EXPECT((laid > 20), "the second sleeve starts partly inside the first");
+            EXPECT((through() == 0), "no cloth of one goes through the other at the end");
+            EXPECT((roundness(1) > roundness(0)), "the second is outside the first");
+            EXPECT((open[1] < 0.01), "its seam is shut");
+            EXPECT((opened < 0.01), "the seam that was shut stays shut while the other is sewn");
+        }
     }
 }
 

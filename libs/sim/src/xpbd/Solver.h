@@ -82,6 +82,13 @@ struct Particles {
         Vec3 to;
     };
     std::optional<Held> held;
+    // Garments worn over each other: of each two panels, 1 when the first is worn over the second, -1 when under it, 0 when
+    // that is not known or they are one garment. None: no garment is worn over another.
+    std::vector<signed char> worn;
+    std::vector<double> facesOut;    // of each panel: 1 when it faces out by its front, -1 by its back
+    std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there
+    std::vector<Vec3> out;           // of each particle: the way out of its cloth, while a garment is worn over another
+    int wornOver(uint32_t one, uint32_t other) const { return worn.empty() ? 0 : worn[panelOf[one] * facesOut.size() + panelOf[other]]; }
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
 };
 
@@ -116,6 +123,7 @@ public:
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
+    std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
 private:
@@ -154,6 +162,7 @@ private:
         uint32_t pair = 0;
         Nearest at;
         double least = 0.0;  // how near the two may come
+        std::optional<Vec3> back;  // they are on each other's wrong side: from the second to the first once they are not
     };
     std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -381,6 +390,10 @@ private:
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
     void findGarments();
+    void findWhatIsWornOver();   // which garment is over which, when sewing begins
+    void findWrongSides();       // which cloth lies on the wrong side of another garment, at the start of a step
+    void markWrongSides();       // and every few sub-steps, which of it is there still
+    void putOnRightSides();      // that cloth moved towards its own side
     void listWhatTurns();  // what keepFromTurning() looks at in this step
     void keepFromTurning();
     struct Turns {
@@ -396,6 +409,38 @@ private:
     };
     std::vector<uint32_t> garmentOf_;  // of each panel
     std::vector<Garment> garments_;
+
+    double howFarInside(Vec3 at, uint32_t garment) const;  // 1 inside the cloth of a garment, 0 outside, between them at its openings
+    void findWaysOut();
+    // Every triangle by the place it is at, to find those near a particle; and the way out of the cloth, at each and at each particle.
+    void sortFaces(double cell);
+    template <class Wanted, class Each> void facesNear(Vec3 at, double within, const Wanted& wanted, const Each& each) const;
+    double cell_ = 1.0;
+    std::vector<std::pair<uint64_t, uint32_t>> facesByPlace_;
+    std::vector<Vec3> outOfFace_;
+    // The triangles of a garment in one such place, seen from afar as one: facesByPlace_ from `first` to `last`.
+    struct Patch {
+        uint64_t place = 0;
+        uint32_t garment = 0, first = 0, last = 0;
+        Vec3 middle, facing;  // as long as twice the area
+        double reach = 0.0;
+    };
+    std::vector<Patch> patches_;
+    // A particle that is on the wrong side of a triangle of another garment, or was when the step began.
+    struct WrongSide {
+        uint32_t particle = 0, face = 0;
+        double way = 0.0;            // 1: it belongs outside the triangle, -1: inside
+        std::optional<Vec3> inside;  // it is inside the other garment, not just behind that triangle: the way out of it from there
+    };
+    // How far the particle is on its own side of that triangle, along the way back to it; none when it is no longer over it.
+    struct OffFace {
+        std::array<double, 3> share{};
+        Vec3 back{};
+        double off = 0.0;
+    };
+    std::optional<OffFace> offFace(const WrongSide& one) const;
+    std::vector<WrongSide> wrongSides_;
+    std::vector<std::vector<WrongSide>> wrongIn_;
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
     std::vector<char> says_;                       // of each thread: whether it says an order just now
@@ -522,6 +567,8 @@ private:
     };
     std::vector<SeamsOf> seamsOf_;     // of each garment (garmentOf_), as checkTheSeams found them last
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
+    void findShutGarments();
+    std::vector<char> garmentShut_;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
     std::vector<OpenSeam> open_;
 };
