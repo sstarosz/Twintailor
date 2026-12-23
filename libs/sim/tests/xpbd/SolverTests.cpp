@@ -162,4 +162,8 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     EXPECT(length(speedAfter({0, -1, 0}, {0, 0, 0})) < 1e-9, "what is held stays where it is");
     EXPECT(length(speedAfter({0, 0, 0}, {30, 0, 0})) < 1e-9, "a push sets nothing going that was at rest");
     EXPECT(length(speedAfter({0, -10, 0}, {0, 40, 0})) < 1e-9, "nor does it throw back what fell");
+    std::ranges::fill(cloth.free, Vec3{});
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = {10.0 * cloth.at[i].z, 0, -10.0 * cloth.at[i].x};
+    sheets.contact.moveTanglesAsOne(cloth);
+    EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
 }

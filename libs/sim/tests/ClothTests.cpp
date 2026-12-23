@@ -2782,3 +2782,34 @@ TEST_CASE("a large panel falls the same every time, however its strips are share
     EXPECT(same, "every drape ends in the same places to the last digit");
     EXPECT(worstStretch(mesh, once) < 0.2, "and nothing comes apart where two strips meet");
 }
+
+TEST_CASE("a band over a seam that is folded back comes to rest, whatever the distance between particles")
+{
+    // The seam under the band is folded so far that its cloth goes through itself by a hair, where the band holds it.
+    for (const double apart : {1.9, 2.0, 2.2}) {
+        Document doc;
+        const PanelId band = doc.add(Panel{.name = "band"}), left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
+        const OpRef<Rect> strip = doc.add(band, Rect{.width = 24_cm, .height = 5_cm});
+        const OpRef<Rect> one = doc.add(left, Rect{.width = 12_cm, .height = 12_cm}), other = doc.add(right, Rect{.width = 12_cm, .height = 12_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 102.5, 0}});
+        doc.arrange(left, Arrangement{.placed = true, .at = {-7.5, 92.5, 0}});
+        doc.arrange(right, Arrangement{.placed = true, .at = {7.5, 92.5, 0}});
+        Seam under = Seam::between({left, one.right()}, {right, other.left()});
+        under.fold = 170.0;
+        doc.add(under);
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.0}, {strip.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({left, one.top()}, false)}});
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.5}, {strip.bottom(), 1.0}, true}}, .b = {SeamStretch::whole({right, other.top()}, false)}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
+            if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
+        Body nothing;
+        nothing.floor = noGround;
+        for (int i = 0; i < 210; ++i) cloth.step(nothing);
+        double fastest = 0.0;
+        for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      %.1f cm between particles: the fastest goes %.2f cm/s\n", apart, fastest);
+        EXPECT(cloth.sound(), "it holds");
+        EXPECT(fastest < 3.0, "it lies still after three and a half seconds");
+    }
+}
