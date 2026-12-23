@@ -227,6 +227,7 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body", "[slow]
     }
     std::ranges::sort(stretched), std::ranges::sort(worst);
     EXPECT((stretched[2] < 20 && worst[2] < 0.4), "nowhere stretched much, but for a few edges at the underarm");
+    EXPECT((worst[4] < 1.0), "and in none of the five is the armhole caught behind the arm");
 }
 
 namespace {
