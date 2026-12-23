@@ -50,6 +50,7 @@ struct TwoSheets {
         cloth.draped.assign(count, 0);
         cloth.heldUp.assign(2, 0);
         cloth.free.resize(count);
+        cloth.beingSewn = {0, 0};
         cloth.pushedApart.resize(count);
         cloth.pushedOut.resize(count);
         cloth.pressed.resize(count);
@@ -58,14 +59,14 @@ struct TwoSheets {
     }
 
     // Moves the upper sheet by `by` and the lower by `lower`, as far as there is room.
-    void move(Vec3 by, Vec3 lower, bool sewing) {
+    void move(Vec3 by, Vec3 lower) {
         if (contact.isOld(cloth, touching, 0.0)) {
             contact.enclose(cloth);
             contact.find(cloth, 1.0);
             contact.list(cloth, 1.0);
         }
-        contact.findCrossings(cloth, sewing);
-        contact.measureRoom(cloth, touching, sewing);
+        contact.findCrossings(cloth);
+        contact.measureRoom(cloth, touching);
         for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.at[i] = cloth.at[i] + (cloth.panelOf[i] == 1 ? by : lower);
         contact.keepInRoom(cloth);
     }
@@ -84,11 +85,13 @@ struct TwoSheets {
 
 TEST_CASE("cloth thrown at cloth stops before it, while seams are drawn shut too")
 {
-    for (const bool sewing : {false, true}) {
+    // Neither being sewn, one or the other, or both.
+    for (const std::vector<uint8_t>& beingSewn : {std::vector<uint8_t>{0, 0}, {0, 1}, {1, 0}, {1, 1}}) {
         TwoSheets one, both;
-        one.move({0, -5, 0}, {}, sewing);
+        one.cloth.beingSewn = both.cloth.beingSewn = beingSewn;
+        one.move({0, -5, 0}, {});
         EXPECT((one.lowestAbove() > 0.0), "one sheet thrown at the other stays on its side");
-        both.move({0, -5, 0}, {0, 3, 0}, sewing);
+        both.move({0, -5, 0}, {0, 3, 0});
         EXPECT((both.lowestAbove() > 0.0), "and so do two thrown at each other");
     }
 }
@@ -98,7 +101,7 @@ TEST_CASE("cloth slides along cloth further than it may go towards it")
     TwoSheets sheets;
     const std::size_t middle = across * across + (across / 2) * across + across / 2;
     const Vec3 from = sheets.cloth.at[middle];
-    sheets.move({1, 0, 0}, {}, false);
+    sheets.move({1, 0, 0}, {});
     EXPECT((sheets.cloth.at[middle].x - from.x > 0.8 * between), "a sheet close above another slides along it");
 }
 
@@ -109,7 +112,7 @@ TEST_CASE("cloth that has room is left where it is, to the last digit")
     std::vector<Vec3> meant = sheets.cloth.at;
     for (std::size_t i = 0; i < meant.size(); ++i)
         if (sheets.cloth.panelOf[i] == 1) meant[i] = meant[i] + by;
-    sheets.move(by, {}, false);
+    sheets.move(by, {});
     EXPECT(std::ranges::equal(sheets.cloth.at, meant, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }), "nothing is rounded on the way");
 }
 
@@ -126,7 +129,7 @@ TEST_CASE("a corner that has next to no share of a contact is not thrown by it")
     }
     cloth.before = cloth.from = cloth.at;
     const Vec3 from = cloth.at[free];
-    sheets.move({}, {}, false);
+    sheets.move({}, {});
     sheets.contact.pushApart(cloth);
     const double went = length(cloth.at[free] - from);
     std::printf("      a corner beside a contact went %.3f cm, the two %.3f cm too near\n", went, 0.2 * touching);
@@ -143,8 +146,8 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     sheets.contact.enclose(cloth);
     sheets.contact.find(cloth, 1.0);
     sheets.contact.list(cloth, 1.0);
-    sheets.contact.findCrossings(cloth, false);
-    sheets.contact.moveOut(cloth, false);
+    sheets.contact.findCrossings(cloth);
+    sheets.contact.moveOut(cloth);
     const std::size_t middle = across * across + (across / 2) * across + across / 2;
     REQUIRE(sheets.contact.tangled(middle));
     REQUIRE(!sheets.contact.tangled(0));

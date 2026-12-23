@@ -644,7 +644,7 @@ label on GitHub.
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %
   gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
   weft it is as measured.
-- Cloth does not stretch while its seams are being sewn, only once they are closed.
+- Cloth does not stretch while the seams of its garment are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
 - Across a seam cloth has one stiffness, halfway between its warp's and its weft's. A real fabric also gets

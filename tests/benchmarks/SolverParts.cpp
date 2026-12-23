@@ -78,19 +78,18 @@ struct SolverParts {
         const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching, now.untilNext); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
         const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_); };
-        const Work hold = [](Solver& s, const Now& now) { s.pullStitches(false, now); };
-        const Work last = [](Solver& s, const Now& now) { s.pullStitches(false, now, s.sewing()); };
-        const auto nearlyShut = [](const Solver& s, const Now&, int) { return s.areSeamsNearlyShut(); };
+        const Work hold = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::Hold, now); };
+        const Work last = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::HoldWhatMet, now); };
         const Work apart = [](Solver& s, const Now&) { s.pushApart(); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
-        const auto planes = [](const Solver& s, const Now& now, int) { return s.keepsOffSkin(now); };
+        const auto planes = [](const Solver&, const Now& now, int) { return now.field != nullptr; };
         return {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
-            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching, now.untilNext)); s.contact_.findCrossings(s.cloth_, s.sewing()); s.contact_.moveOut(s.cloth_, s.sewing()); }, Changes::Places, third},
-            {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching, s.sewing()); }, Changes::Room, third},
-            {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && s.keepsOffSkin(now); }},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching, now.untilNext)); s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_); }, Changes::Places, third},
+            {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching); }, Changes::Room, third},
+            {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver&, const Now& now, int sub) { return sub % 3 == 0 && now.field; }},
             {"move", onStrips([](Solver& s, std::size_t p, const Now& now) { s.moveFreely(p, now); })},
             {"bends", onStrips(flat)},
             {"lengths", onStrips(lengths)},
@@ -100,13 +99,13 @@ struct SolverParts {
             {"folds, borders", onBorders(folds)},
             {"folds of seams", [](Solver& s, const Now&) { s.keepFoldsOfSeams(); }},
             {"stitches: front", [](Solver& s, const Now&) { s.findFront(); }},
-            {"stitches", [](Solver& s, const Now& now) { s.pullStitches(true, now); }},
+            {"stitches", [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::DrawIn, now); }},
             {"layers in order", [](Solver& s, const Now&) { s.keepLayersInOrder(false); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub > 0; }},
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
             {"cloth off cloth", apart},
             {"off the skin", skin, Changes::Places, planes},
-            {"stitches after that", last, Changes::Places, nearlyShut},
+            {"stitches after that", last},
             {"body", body},
             {"lengths again", onStrips(lengths)},
             {"lengths again, borders", onBorders(lengths)},
@@ -114,14 +113,14 @@ struct SolverParts {
             {"stay in room again", stay},
             {"cloth off cloth again", apart},
             {"off the skin again", skin, Changes::Places, planes},
-            {"stitches again after that", last, Changes::Places, nearlyShut},
+            {"stitches again after that", last},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
-            {"bounce", [](Solver& s, const Now& now) { s.contact_.takeBounce(s.cloth_, now.h); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
-            {"tangles as one", [](Solver& s, const Now&) { s.contact_.moveTanglesAsOne(s.cloth_); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
-            {"slow bending", onStrips([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
-            {"slow bending, borders", onBorders([](Solver& s, std::size_t p, const Now&) { s.slowBending(p); }), Changes::Speeds, [](const Solver& s, const Now&, int) { return !s.sewing(); }},
+            {"bounce", [](Solver& s, const Now& now) { s.contact_.takeBounce(s.cloth_, now.h); }, Changes::Speeds},
+            {"tangles as one", [](Solver& s, const Now&) { s.contact_.moveTanglesAsOne(s.cloth_); }, Changes::Speeds},
+            {"slow bending", onStrips([](Solver& s, std::size_t p, const Now&) { if (!s.isSewn(p)) s.slowBending(p); }), Changes::Speeds},
+            {"slow bending, borders", onBorders([](Solver& s, std::size_t p, const Now&) { if (!s.isSewn(p)) s.slowBending(p); }), Changes::Speeds},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
             {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},
@@ -202,13 +201,15 @@ struct SolverParts {
         const auto put = [&](const auto& value) { out.write(reinterpret_cast<const char*>(&value), sizeof value); };
         for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) put(s.cloth_.at[i]), put(s.cloth_.speed[i]), put(s.cloth_.draped[i]);
         for (const Solver::Thread& thread : s.threads_) put(thread.left);
-        put(s.seamsClosed_), put(s.drawnInAt_), put(s.time_);
+        for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) put(s.cloth_.beingSewn[p]), put(s.nearlyShut_[p]), put(s.drawnInAt_[p]);
+        put(s.time_);
     }
     static bool read(std::ifstream& in, Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
         for (std::size_t i = 0; i < s.cloth_.at.size(); ++i) get(s.cloth_.at[i]), get(s.cloth_.speed[i]), get(s.cloth_.draped[i]);
         for (Solver::Thread& thread : s.threads_) get(thread.left);
-        get(s.seamsClosed_), get(s.drawnInAt_), get(s.time_);
+        for (std::size_t p = 0; p < s.drawnInAt_.size(); ++p) get(s.cloth_.beingSewn[p]), get(s.nearlyShut_[p]), get(s.drawnInAt_[p]);
+        get(s.time_);
         s.show();
         return in.good() && in.peek() == std::ifstream::traits_type::eof();
     }

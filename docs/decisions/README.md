@@ -156,3 +156,4 @@ Write "reason not recorded" rather than guessing one.
 | 0128 | [Speed never changes the result](0128-speed-never-changes-the-result.md) | 22 December 2026 |
 | 0129 | [The help line gets nothing new](0129-the-help-line-gets-nothing-new.md) | 22 December 2026 |
 | 0132 | [Cloth has its room along its way, and a touch changes both pieces](0132-cloth-has-room-along-its-way.md) | 22 December 2026 |
+| 0133 | [Each garment is sewn by itself](0133-each-garment-is-sewn-by-itself.md) | 23 December 2026 |
