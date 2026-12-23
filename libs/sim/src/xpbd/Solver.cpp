@@ -2192,6 +2192,9 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         const Thread& thread = threads_[n];
         if (thread.under != 0.0 && thread.holds && gapOf(thread) <= joinedWithin && length(thread.front) >= 0.9) says_[n] = 1;
     }
+    // Less and less from a quarter of the way to the border on, where the one does not lie over the other any more. Pushed
+    // whole up to there and not at all past it, layers that other cloth keeps out of order were thrown to and fro for good.
+    const auto within = [](double in) { return std::min(1.0, 4.0 * in); };
     constexpr double partBack = 0.75;  // of the way back into order at a time: all of it at once, the cloth does not rest
     const auto moved = [&](uint32_t particle, Vec3 by) { cloth_.at[particle] = cloth_.at[particle] + by; };
     constexpr double apartAtLeast = 0.05;  // cm: two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
@@ -2218,7 +2221,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             if (short_ <= -std::min(nearly, sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
         if (!moves || short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
-        const double push = partBack * short_;
+        const double push = partBack * short_ * within(std::min({s, 1.0 - s, t, 1.0 - t}));
         const std::array<double, 4> share{1.0 - s, s, 1.0 - t, t};
         const std::array<uint32_t, 4> who{one.under[0], one.under[1], one.over[0], one.over[1]};
         double all = 0.0;
@@ -2252,7 +2255,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             if (short_ <= -(sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
         if (!moves || short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
-        const double push = partBack * short_;
+        const double push = partBack * short_ * within(std::min({b0, b1, b2}));
         const std::array<double, 3> share{b0, b1, b2};
         double all = cloth_.lightness[one.particle];
         for (std::size_t k = 0; k < 3; ++k) all += share[k] * share[k] * cloth_.lightness[one.face[k]];
