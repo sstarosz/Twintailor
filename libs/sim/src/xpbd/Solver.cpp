@@ -1596,7 +1596,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             bool besideCrease = false;
             for (std::size_t k = 0; onePanel && k < (sides ? 2U : 1U); ++k)
                 for (std::size_t m = sides ? 2U : 1U; m < 4; ++m) besideCrease = besideCrease || length(cloth.flat[who[k]] - cloth.flat[who[m]]) < nextDoor * typicalSide_;
-            Near found{.pair = static_cast<uint32_t>(n), .at = nearest, .least = std::min(least, asNearAsFlat * inPattern), .towards = towards, .besideCrease = besideCrease};
+            Near found{.pair = static_cast<uint32_t>(n), .at = nearest, .least = std::min(least, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
             found.touches = nearest.apart < found.least + nearlyTouching;
             if (found.touches && nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; }))
                 found.away = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart);
