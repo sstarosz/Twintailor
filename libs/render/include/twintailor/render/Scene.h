@@ -70,7 +70,6 @@ struct Surface {
     bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
     std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front
     std::optional<Colour> wire{};            // the sides of its triangles, drawn over it in this colour
-    bool outlined = false;                   // the scene's outline is drawn round what is seen of it
     bool nearestOnly = false;                // of one that lets light through: only its nearest side is blended in
     std::shared_ptr<const Shape> shape{};    // its geometry, in place of the three lists above, which are then empty
 
@@ -114,18 +113,10 @@ struct Marker {
     bool rim = true;      // a pale rim round the middle, which shows on dark and on pale alike
 };
 
-// A line round what is seen of the outlined surfaces, over what is beside them: one line round them all, with none
-// where they meet.
-struct Outline {
-    Colour colour{};
-    float width = 1.0F;  // in picture pixels
-};
-
 struct Scene {
     Colour background{0.094F, 0.106F, 0.133F};
     std::vector<Surface> surfaces;
     std::vector<Lines> lines;
-    Outline outline{};
     std::vector<Label> labels;
     std::vector<Marker> markers;
     std::optional<Bounds3> chosen{};  // around what is selected and lit amber, for a view to frame; none: nothing is

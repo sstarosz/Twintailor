@@ -2010,21 +2010,21 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     EXPECT((std::abs(middle.red - corner.red) + std::abs(middle.green - corner.green) + std::abs(middle.blue - corner.blue) > 0.1f),
            "something is drawn in the middle: the body, framed when the view first shows");
 
-    // Selecting a panel outlines it in amber in the picture.
+    // Selecting a panel lays amber over it in the picture: it turns warmer than anything was.
     const auto amberPixels = [&] {
         int count = 0;
         const render::Picture* now = w.window.space()->picture();
         for (int y = 0; y < now->height; y += 2)
             for (int x = 0; x < now->width; x += 2) {
                 const render::Colour c = now->at(x, y);
-                count += c.red > 0.5f && c.red > c.blue * 2.0f && c.green > c.blue * 1.3f;
+                count += c.red > 0.3f && c.red > c.blue * 1.08f && c.green > c.blue;
             }
         return count;
     };
     const int before = amberPixels();
     w.window.select(w.panel("front"));
     w.window.tick();
-    EXPECT((amberPixels() > before + 20), "the selected panel is outlined in amber");
+    EXPECT((amberPixels() > before + 20), "the selected panel is drawn with amber over it");
 }
 
 TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames everything", "[qt]")
@@ -3070,7 +3070,7 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     EXPECT(w.window.selected() == front, "and leaves the selection too");
 }
 
-TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
+TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
           "does the same to them all (#334)",
           "[qt]")
 {
@@ -3104,8 +3104,10 @@ TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl-
         send(outliner.viewport(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
         w.window.tick();
     };
-    const auto outlined = [&](PanelId panel) {
-        return std::ranges::any_of(space.scene()->surfaces, [&](const render::Surface& surface) { return surface.panel == panel && surface.outlined; });
+    const auto colourOf = [&](PanelId panel) {
+        for (const render::Surface& surface : space.scene()->surfaces)
+            if (surface.panel == panel) return std::array{surface.colour.red, surface.colour.green, surface.colour.blue};
+        FAIL("the panel is not drawn in 3D");
     };
 
     // Selected on the table: shown by the other two.
@@ -3113,12 +3115,12 @@ TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl-
     click(table, table->toScreen(w.middle(b)), Qt::ControlModifier);
     w.window.tick();
     EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b}), "two panels selected on the table are two lit rows in the Outliner");
-    EXPECT((outlined(a) && outlined(b) && !outlined(c)), "and both are outlined in 3D");
+    EXPECT((colourOf(a) == colourOf(b) && colourOf(a) != colourOf(c)), "and both are amber in 3D");
 
     // Picked in the Outliner.
     press(2, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Ctrl-click on a row adds its panel; it is the one shown");
-    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && outlined(a) && outlined(b) && outlined(c)), "three lit rows, three outlined panels");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && colourOf(c) == colourOf(a)), "three lit rows, three amber panels");
     press(0, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{b, c} && outliner.panelsLit() == std::vector<PanelId>{b, c}), "Ctrl-click on a lit row takes its panel out");
     press(0, {});
@@ -3154,7 +3156,7 @@ TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl-
     };
     in3d(a, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{a, c} && w.window.selected() == a), "Ctrl-click on a panel in 3D adds it; it is the one shown");
-    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && outlined(a) && outlined(c) && !outlined(b)), "lit in the Outliner and outlined in 3D");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && colourOf(a) == colourOf(c) && colourOf(a) != colourOf(b)), "lit in the Outliner and amber in 3D");
     in3d(d, Qt::ShiftModifier);
     EXPECT((selected() == std::vector<PanelId>{a, c, d}), "Shift-click adds one, as Ctrl-click does");
     in3d(a, Qt::ControlModifier);

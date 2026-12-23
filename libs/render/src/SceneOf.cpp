@@ -39,7 +39,6 @@ constexpr Colour sewingThreadColour{1.0F, 0.89F, 0.59F};
 constexpr int sewingThreads = 16;  // pieces between the threads of a seam being sewn: few enough that a cross reads
 
 constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
-constexpr float selectedPanelWidth = 3.0F;                       // the outline of a selected panel
 constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
 constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
 constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
@@ -56,6 +55,7 @@ constexpr double clothSpotRadius = 6.6;                      // its dot's, in pi
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr Colour frostColour{0.59F, 0.84F, 1.0F};  // over the cloth of a frozen panel, as on the table
 constexpr float frost = 0.45F;                      // and how much of it
+constexpr float selection = 0.25F;                 // of the selection's amber over that: with more, a frozen panel looks like another
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -75,9 +75,10 @@ constexpr Colour colourOf(FabricColour fabric) {
     return {static_cast<float>(fabric.red) / 255.0F, static_cast<float>(fabric.green) / 255.0F, static_cast<float>(fabric.blue) / 255.0F};
 }
 
-constexpr Colour frosted(Colour cloth) {
-    const auto mixed = [](float own, float ice) { return own + (ice - own) * frost; };
-    return {mixed(cloth.red, frostColour.red), mixed(cloth.green, frostColour.green), mixed(cloth.blue, frostColour.blue), cloth.alpha};
+// A layer of a colour over the cloth, as much of it as `share`.
+constexpr Colour layered(Colour cloth, Colour over, float share) {
+    const auto mixed = [share](float own, float layer) { return own + (layer - own) * share; };
+    return {mixed(cloth.red, over.red), mixed(cloth.green, over.green), mixed(cloth.blue, over.blue), cloth.alpha};
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
@@ -780,7 +781,6 @@ FabricColour backOf(const Fabric& fabric) {
 
 Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
-    scene.outline = {.colour = selectedColour, .width = selectedPanelWidth * static_cast<float>(options.pixel)};
 
     // A body being chosen is shown also while the avatar's is hidden: it is what is looked at.
     const bool shown = options.body || session.previewingBody();
@@ -846,13 +846,14 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
             surface.back->alpha = surface.colour.alpha;
         }
         if (session.panelFrozen(panel.panel)) {
-            surface.colour = frosted(surface.colour);
-            surface.back = frosted(*surface.back);
+            surface.colour = layered(surface.colour, frostColour, frost);
+            surface.back = layered(*surface.back, frostColour, frost);
         }
         surface.panel = panel.panel;
         if (selected) {
             for (const Vec3& p : positions[i]) include(scene.chosen, p);
-            surface.outlined = true;
+            surface.colour = layered(surface.colour, selectedColour, selection);
+            surface.back = layered(*surface.back, selectedColour, selection);
         }
         addSides(surface, panel, positions[i], normals[i]);
         addSheets(surface, panel, positions[i], sewn[i]);

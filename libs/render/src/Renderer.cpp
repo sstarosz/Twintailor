@@ -26,7 +26,7 @@ namespace {
 struct Push {
     Matrix viewProjection;
     Colour colour;
-    std::array<float, 4> toLight{};     // for lines: where the eye is, and how far they are lifted towards it; for the outline: its width
+    std::array<float, 4> toLight{};     // for lines: where the eye is, and how far they are lifted towards it
     Colour back;                        // the colour of a side seen from behind
 };
 
@@ -51,7 +51,6 @@ struct Indexed {
     bool ofBody{};                     // it shows no panel: it hides a line whatever the line's `behind`
     const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
     std::optional<Colour> wire{};
-    bool outlined{};
 };
 // Lines to draw.
 struct Plain {
@@ -65,8 +64,6 @@ struct Sent {
     Buffer vertices, indices;
     std::vector<Indexed> surfaces;
     std::vector<Plain> lines;
-    Outline outline;
-    bool anyOutlined() const { return std::ranges::any_of(surfaces, &Indexed::outlined); }
 };
 
 // A render pass for one kind of picture, and the ways of drawing into it.
@@ -78,7 +75,6 @@ struct Pass {
     vk::raii::Pipeline seeThrough{nullptr};  // surfaces that leave no depth: they hide nothing
     vk::raii::Pipeline depthOnly{nullptr};   // surfaces that leave their depth and no colour
     vk::raii::Pipeline lines{nullptr};
-    vk::raii::Pipeline outline{nullptr};
     vk::raii::Pipeline wires{nullptr};       // the sides of triangles; none where the card cannot draw them so
 };
 
@@ -86,8 +82,7 @@ struct Pass {
 
 struct Renderer::Inside {
     Card card;
-    vk::raii::ShaderModule surfaceVertex{nullptr}, surfaceFragment{nullptr}, lineVertex{nullptr}, lineFragment{nullptr},
-        outlineVertex{nullptr}, outlineFragment{nullptr};
+    vk::raii::ShaderModule surfaceVertex{nullptr}, surfaceFragment{nullptr}, lineVertex{nullptr}, lineFragment{nullptr};
     vk::raii::PipelineLayout layout{nullptr};
     std::vector<Pass> passes;
 
@@ -104,32 +99,6 @@ struct Renderer::Inside {
     };
     std::optional<Offscreen> offscreen;
 
-    // Where the outlined surfaces are seen, drawn before the picture that has the line round them.
-    struct Seen {
-        vk::raii::DescriptorSetLayout reads{nullptr};
-        vk::raii::PipelineLayout layout{nullptr};  // of the line, which reads it
-        vk::raii::DescriptorPool pool{nullptr};
-        vk::raii::DescriptorSet readFrom{nullptr};
-        vk::raii::Sampler sampler{nullptr};
-        vk::raii::RenderPass renderPass{nullptr};
-        vk::raii::Pipeline hides{nullptr};  // what may be in front: its depth alone
-        vk::raii::Pipeline marks{nullptr};
-        vk::Extent2D extent;
-        Image picture, depth;
-        vk::raii::Framebuffer framebuffer{nullptr};
-    } seen;
-    void prepareSeen();
-    void fitSeen(vk::Extent2D extent);  // called with the card idle
-
-    // How a pipeline draws, but for its shaders.
-    struct Way {
-        vk::PrimitiveTopology topology = vk::PrimitiveTopology::eTriangleList;
-        bool leavesDepth = true;
-        vk::ColorComponentFlags writes = vk::FlagTraits<vk::ColorComponentFlagBits>::allFlags;
-        vk::PolygonMode drawnAs = vk::PolygonMode::eFill;
-    };
-    vk::raii::Pipeline pipeline(const vk::raii::RenderPass& into, const vk::raii::PipelineLayout& with, const vk::raii::ShaderModule& vertex,
-                                const vk::raii::ShaderModule& fragment, Way way) const;
     const Pass& passFor(vk::Format format, vk::ImageLayout finalLayout);
     // Where a shape is on the card, putting it there the first time.
     const OnTheCard& onTheCard(const std::shared_ptr<const Shape>& shape);
@@ -149,13 +118,12 @@ namespace {
 #include "shaders/surface.frag.h"
 #include "shaders/line.vert.h"
 #include "shaders/line.frag.h"
-#include "shaders/outline.vert.h"
-#include "shaders/outline.frag.h"
 
 constexpr vk::Format pictureFormat = vk::Format::eR8G8B8A8Unorm;
 constexpr float wireLift = 0.05F;  // cm: less than the cloth keeps off the skin, so that no wire shows through it
 
-constexpr vk::Format seenFormat = vk::Format::eR8Unorm;
+constexpr vk::ColorComponentFlags everyColour = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB |
+                                                vk::ColorComponentFlagBits::eA;
 
 } // namespace
 
@@ -183,81 +151,11 @@ std::expected<std::unique_ptr<Renderer>, std::string> Renderer::create(Options o
     in.surfaceFragment = module(surfaceFragmentCode);
     in.lineVertex = module(lineVertexCode);
     in.lineFragment = module(lineFragmentCode);
-    in.outlineVertex = module(outlineVertexCode);
-    in.outlineFragment = module(outlineFragmentCode);
     const vk::PushConstantRange push(vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, sizeof(Push));
     in.layout = vk::raii::PipelineLayout(in.card.device, vk::PipelineLayoutCreateInfo({}, {}, push));
-    in.prepareSeen();
     return made;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("Vulkan could not start: {}. Update the graphics driver.", problem.what()));
-}
-
-vk::raii::Pipeline Renderer::Inside::pipeline(const vk::raii::RenderPass& into, const vk::raii::PipelineLayout& with, const vk::raii::ShaderModule& vertex,
-                                              const vk::raii::ShaderModule& fragment, Way way) const {
-    const vk::VertexInputBindingDescription binding(0, sizeof(Vertex), vk::VertexInputRate::eVertex);
-    const std::array inputs{vk::VertexInputAttributeDescription(0, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex, position)),
-                            vk::VertexInputAttributeDescription(1, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex, normal))};
-    const vk::PipelineVertexInputStateCreateInfo vertexInput({}, binding, inputs);
-    const vk::PipelineViewportStateCreateInfo viewport({}, 1, nullptr, 1, nullptr);
-    const vk::PipelineMultisampleStateCreateInfo samples({}, vk::SampleCountFlagBits::e1);
-    const vk::PipelineDepthStencilStateCreateInfo depth({}, VK_TRUE, way.leavesDepth ? VK_TRUE : VK_FALSE, vk::CompareOp::eLessOrEqual);
-    const vk::PipelineColorBlendAttachmentState blend(VK_TRUE, vk::BlendFactor::eSrcAlpha, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
-                                                      vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd, way.writes);
-    const vk::PipelineColorBlendStateCreateInfo blending({}, VK_FALSE, vk::LogicOp::eCopy, blend);
-    std::vector<vk::DynamicState> dynamic{vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-    if (way.topology == vk::PrimitiveTopology::eLineList) dynamic.push_back(vk::DynamicState::eLineWidth);
-    const vk::PipelineDynamicStateCreateInfo dynamicState({}, dynamic);
-    const std::array stages{vk::PipelineShaderStageCreateInfo({}, vk::ShaderStageFlagBits::eVertex, *vertex, "main"),
-                            vk::PipelineShaderStageCreateInfo({}, vk::ShaderStageFlagBits::eFragment, *fragment, "main")};
-    const vk::PipelineInputAssemblyStateCreateInfo assembly({}, way.topology);
-    // Cloth has two sides: nothing is culled.
-    const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, way.drawnAs, vk::CullModeFlagBits::eNone,
-                                                          vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0F, 0.0F, 0.0F, 1.0F);
-    return vk::raii::Pipeline(card.device, nullptr,
-                              vk::GraphicsPipelineCreateInfo({}, stages, &vertexInput, &assembly, nullptr, &viewport, &raster, &samples, &depth, &blending,
-                                                             &dynamicState, *with, *into, 0));
-}
-
-void Renderer::Inside::prepareSeen() {
-    const std::array attachments{
-        vk::AttachmentDescription({}, seenFormat, vk::SampleCountFlagBits::e1, vk::AttachmentLoadOp::eClear, vk::AttachmentStoreOp::eStore,
-                                  vk::AttachmentLoadOp::eDontCare, vk::AttachmentStoreOp::eDontCare, vk::ImageLayout::eUndefined,
-                                  vk::ImageLayout::eShaderReadOnlyOptimal),
-        vk::AttachmentDescription({}, card.depthFormat, vk::SampleCountFlagBits::e1, vk::AttachmentLoadOp::eClear, vk::AttachmentStoreOp::eDontCare,
-                                  vk::AttachmentLoadOp::eDontCare, vk::AttachmentStoreOp::eDontCare, vk::ImageLayout::eUndefined,
-                                  vk::ImageLayout::eDepthStencilAttachmentOptimal),
-    };
-    const vk::AttachmentReference colourAt(0, vk::ImageLayout::eColorAttachmentOptimal), depthAt(1, vk::ImageLayout::eDepthStencilAttachmentOptimal);
-    const vk::SubpassDescription subpass({}, vk::PipelineBindPoint::eGraphics, {}, colourAt, {}, &depthAt);
-    // The card is done with the picture before this one when it starts; the line reads what is drawn here.
-    const vk::SubpassDependency readAfter(0, VK_SUBPASS_EXTERNAL, vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::PipelineStageFlagBits::eFragmentShader,
-                                          vk::AccessFlagBits::eColorAttachmentWrite, vk::AccessFlagBits::eShaderRead);
-    seen.renderPass = vk::raii::RenderPass(card.device, vk::RenderPassCreateInfo({}, attachments, subpass, readAfter));
-    seen.hides = pipeline(seen.renderPass, layout, surfaceVertex, surfaceFragment, {.writes = {}});
-    seen.marks = pipeline(seen.renderPass, layout, surfaceVertex, surfaceFragment, {.leavesDepth = false});
-
-    const vk::DescriptorSetLayoutBinding binding(0, vk::DescriptorType::eCombinedImageSampler, 1, vk::ShaderStageFlagBits::eFragment);
-    seen.reads = vk::raii::DescriptorSetLayout(card.device, vk::DescriptorSetLayoutCreateInfo({}, binding));
-    const vk::PushConstantRange push(vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, sizeof(Push));
-    seen.layout = vk::raii::PipelineLayout(card.device, vk::PipelineLayoutCreateInfo({}, *seen.reads, push));
-    const vk::DescriptorPoolSize one(vk::DescriptorType::eCombinedImageSampler, 1);
-    seen.pool = vk::raii::DescriptorPool(card.device, vk::DescriptorPoolCreateInfo(vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet, 1, one));
-    seen.readFrom = std::move(vk::raii::DescriptorSets(card.device, vk::DescriptorSetAllocateInfo(*seen.pool, *seen.reads)).front());
-    constexpr vk::SamplerAddressMode edge = vk::SamplerAddressMode::eClampToEdge;
-    seen.sampler = vk::raii::Sampler(card.device, vk::SamplerCreateInfo({}, vk::Filter::eLinear, vk::Filter::eLinear, vk::SamplerMipmapMode::eNearest, edge, edge, edge));
-}
-
-void Renderer::Inside::fitSeen(vk::Extent2D extent) {
-    if (seen.extent == extent) return;
-    seen.extent = vk::Extent2D();  // none until all of it is there
-    seen.picture = Image(card, extent, seenFormat, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, vk::ImageAspectFlagBits::eColor);
-    seen.depth = Image(card, extent, card.depthFormat, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
-    const std::array views{*seen.picture.view, *seen.depth.view};
-    seen.framebuffer = vk::raii::Framebuffer(card.device, vk::FramebufferCreateInfo({}, *seen.renderPass, views, extent.width, extent.height, 1));
-    const vk::DescriptorImageInfo image(*seen.sampler, *seen.picture.view, vk::ImageLayout::eShaderReadOnlyOptimal);
-    card.device.updateDescriptorSets(vk::WriteDescriptorSet(*seen.readFrom, 0, 0, vk::DescriptorType::eCombinedImageSampler, image), {});
-    seen.extent = extent;
 }
 
 const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLayout) {
@@ -287,12 +185,36 @@ const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLa
                            vk::AccessFlagBits::eColorAttachmentWrite, vk::AccessFlagBits::eTransferRead);
     pass.renderPass = vk::raii::RenderPass(card.device, vk::RenderPassCreateInfo({}, attachments, subpass, order));
 
-    pass.surfaces = pipeline(pass.renderPass, layout, surfaceVertex, surfaceFragment, {});
-    pass.seeThrough = pipeline(pass.renderPass, layout, surfaceVertex, surfaceFragment, {.leavesDepth = false});
-    pass.depthOnly = pipeline(pass.renderPass, layout, surfaceVertex, surfaceFragment, {.writes = {}});
-    pass.lines = pipeline(pass.renderPass, layout, lineVertex, lineFragment, {.topology = vk::PrimitiveTopology::eLineList});
-    pass.outline = pipeline(pass.renderPass, seen.layout, outlineVertex, outlineFragment, {.leavesDepth = false});
-    if (card.drawsWires) pass.wires = pipeline(pass.renderPass, layout, lineVertex, lineFragment, {.drawnAs = vk::PolygonMode::eLine});
+    const vk::VertexInputBindingDescription binding(0, sizeof(Vertex), vk::VertexInputRate::eVertex);
+    const std::array inputs{vk::VertexInputAttributeDescription(0, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex, position)),
+                            vk::VertexInputAttributeDescription(1, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex, normal))};
+    const vk::PipelineVertexInputStateCreateInfo vertexInput({}, binding, inputs);
+    const vk::PipelineViewportStateCreateInfo viewport({}, 1, nullptr, 1, nullptr);
+    const vk::PipelineMultisampleStateCreateInfo samples({}, vk::SampleCountFlagBits::e1);
+    const auto pipeline = [&](vk::PrimitiveTopology topology, const vk::raii::ShaderModule& vertex, const vk::raii::ShaderModule& fragment,
+                              bool leavesDepth = true, vk::ColorComponentFlags writes = everyColour, vk::PolygonMode drawnAs = vk::PolygonMode::eFill) {
+        const vk::PipelineDepthStencilStateCreateInfo depth({}, VK_TRUE, leavesDepth ? VK_TRUE : VK_FALSE, vk::CompareOp::eLessOrEqual);
+        const vk::PipelineColorBlendAttachmentState blend(VK_TRUE, vk::BlendFactor::eSrcAlpha, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+                                                          vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd, writes);
+        const vk::PipelineColorBlendStateCreateInfo blending({}, VK_FALSE, vk::LogicOp::eCopy, blend);
+        std::vector<vk::DynamicState> dynamic{vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+        if (topology == vk::PrimitiveTopology::eLineList) dynamic.push_back(vk::DynamicState::eLineWidth);
+        const vk::PipelineDynamicStateCreateInfo dynamicState({}, dynamic);
+        const std::array stages{vk::PipelineShaderStageCreateInfo({}, vk::ShaderStageFlagBits::eVertex, *vertex, "main"),
+                                vk::PipelineShaderStageCreateInfo({}, vk::ShaderStageFlagBits::eFragment, *fragment, "main")};
+        const vk::PipelineInputAssemblyStateCreateInfo assembly({}, topology);
+        // Cloth has two sides: nothing is culled.
+        const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, drawnAs, vk::CullModeFlagBits::eNone,
+                                                              vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0F, 0.0F, 0.0F, 1.0F);
+        return vk::raii::Pipeline(card.device, nullptr,
+                                  vk::GraphicsPipelineCreateInfo({}, stages, &vertexInput, &assembly, nullptr, &viewport, &raster, &samples, &depth, &blending,
+                                                                 &dynamicState, *layout, *pass.renderPass, 0));
+    };
+    pass.surfaces = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment);
+    pass.seeThrough = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, false);
+    pass.depthOnly = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, true, {});
+    pass.lines = pipeline(vk::PrimitiveTopology::eLineList, lineVertex, lineFragment);
+    if (card.drawsWires) pass.wires = pipeline(vk::PrimitiveTopology::eTriangleList, lineVertex, lineFragment, true, everyColour, vk::PolygonMode::eLine);
     passes.push_back(std::move(pass));
     return passes.back();
 }
@@ -301,6 +223,9 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
                               vk::Extent2D extent) const {
     const std::array clear{vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{background.red, background.green, background.blue, 1.0F})),
                            vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))};
+    commands.beginRenderPass(vk::RenderPassBeginInfo(*pass.renderPass, framebuffer, vk::Rect2D({0, 0}, extent), clear), vk::SubpassContents::eInline);
+    commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
+    commands.setScissor(0, vk::Rect2D({0, 0}, extent));
     const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
     Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
@@ -314,25 +239,6 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
         commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *from.indices.buffer, 0, vk::IndexType::eUint32);
         commands.drawIndexed(d.count, 1, d.first, d.base, 0);
     };
-    const auto begin = [&](const vk::raii::RenderPass& renderPass, vk::Framebuffer into, const std::array<vk::ClearValue, 2>& from) {
-        commands.beginRenderPass(vk::RenderPassBeginInfo(*renderPass, into, vk::Rect2D({0, 0}, extent), from), vk::SubpassContents::eInline);
-        commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
-        commands.setScissor(0, vk::Rect2D({0, 0}, extent));
-    };
-    const bool outlines = scene.anyOutlined();
-    if (outlines) {
-        begin(seen.renderPass, *seen.framebuffer, {vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{})), clear[1]});
-        for (const Indexed& d : scene.surfaces)
-            if (d.colour.alpha >= 1.0F) drawSurface(seen.hides, scene, d);
-        for (Indexed d : scene.surfaces) {
-            if (!d.outlined) continue;
-            d.colour = d.back = {1.0F, 1.0F, 1.0F};
-            d.lit = false;
-            drawSurface(seen.marks, scene, d);
-        }
-        commands.endRenderPass();
-    }
-    begin(pass.renderPass, framebuffer, clear);
     for (const Indexed& d : scene.surfaces)
         if (d.colour.alpha >= 1.0F) drawSurface(pass.surfaces, scene, d);
     if (card.drawsWires)
@@ -368,15 +274,6 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
             drawSurface(pass.depthOnly, scene, d);
             drawSurface(pass.surfaces, scene, d);
         }
-    if (outlines) {
-        commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.outline);
-        commands.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *seen.layout, 0, *seen.readFrom, {});
-        Push forOutline = push;
-        forOutline.colour = scene.outline.colour;
-        forOutline.toLight = {scene.outline.width, 0.0F, 0.0F, 0.0F};
-        commands.pushConstants<Push>(*seen.layout, stages, 0, forOutline);
-        commands.draw(3, 1, 0, 0);
-    }
     const auto startDepthAgain = [&] {
         commands.clearAttachments(vk::ClearAttachment(vk::ImageAspectFlagBits::eDepth, 0, vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))),
                                   vk::ClearRect(vk::Rect2D({0, 0}, extent), 0, 1));
@@ -422,7 +319,6 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
     }
     const Inside::Offscreen& target = *in.offscreen;
     in.send(scene, overlay);
-    if (in.scene.anyOutlined()) in.fitSeen(extent);
     in.card.submit([&](const vk::raii::CommandBuffer& commands) {
         in.record(commands, view, scene->background, pass, *target.framebuffer, extent);
         commands.copyImageToBuffer(*target.colour.image, vk::ImageLayout::eTransferSrcOptimal, *target.readBack.buffer,
@@ -496,13 +392,13 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
         if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
         if (s.shape) {
             into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel,
-                                     &onTheCard(s.shape), s.wire, s.outlined});
+                                     &onTheCard(s.shape), s.wire});
             continue;
         }
         writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
-                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel, nullptr, s.wire, s.outlined});
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel, nullptr, s.wire});
         vertexAt += static_cast<std::uint32_t>(s.points.size());
         indexAt += static_cast<std::uint32_t>(s.triangles.size());
     }
@@ -520,7 +416,6 @@ void Renderer::Inside::send(const std::shared_ptr<const Scene>& shown, std::span
     if (sceneSent.lock() != shown) {
         sceneSent.reset();  // not held until all of it is there
         fill(scene, shown->surfaces, shown->lines);
-        scene.outline = shown->outline;
         sceneSent = shown;
     }
     fill(overlay, front, {});
@@ -613,7 +508,6 @@ std::expected<void, std::string> Swapchain::present(const std::shared_ptr<const 
     // What may fail for want of memory comes before a picture is taken from the window.
     const Pass& pass = r.passFor(in.chain.format, vk::ImageLayout::ePresentSrcKHR);
     r.send(scene, overlay);
-    if (r.scene.anyOutlined()) r.fitSeen(in.chain.extent);
 
     std::uint32_t image = 0;
     try {

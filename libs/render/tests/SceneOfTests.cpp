@@ -58,9 +58,14 @@ struct TwoPanels {
     }
 };
 
-// Whether the panel has the scene's amber line round it.
-bool outlined(const Scene& scene, PanelId panel) {
-    return std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel)->outlined && scene.outline.colour.red == 1.0F && scene.outline.colour.blue < 0.5F;
+// Whether the panel has the selection's amber over the look it has in `plain`, which still shows on both sides.
+bool lit(const Scene& scene, const Scene& plain, PanelId panel) {
+    const auto of = [&](const Scene& from) -> const Surface& { return *std::ranges::find(from.surfaces, std::optional(panel), &Surface::panel); };
+    const auto between = [](Colour now, Colour own) {
+        const auto part = [](float at, float from, float amber) { return at == from || (std::abs(at - from) < 0.5F * std::abs(amber - from) && (at > from) == (amber > from)); };
+        return part(now.red, own.red, 1.0F) && part(now.green, own.green, 0.75F) && part(now.blue, own.blue, 0.27F) && std::abs(now.blue - own.blue) + std::abs(now.red - own.red) > 0.05F;
+    };
+    return between(of(scene).colour, of(plain).colour) && between(*of(scene).back, *of(plain).back);
 }
 
 } // namespace
@@ -85,8 +90,7 @@ TEST_CASE("each panel has its fabric's colours: the back's own, or a darker shad
     const Scene twoSided = sceneOf(session, {});
     EXPECT(near(*cloth(twoSided, start.copy).back, 1.0, 1.0, 1.0), "or the colour it is given");
     const Scene chosen = sceneOf(session, {.selected = start.copy});
-    EXPECT((near(cloth(chosen, start.copy).colour, 0.8, 0.0, 0.2) && near(*cloth(chosen, start.copy).back, 1.0, 1.0, 1.0)), "a selected panel keeps them on both sides");
-    EXPECT((outlined(chosen, start.copy) && !outlined(chosen, start.front) && !outlined(twoSided, start.copy)), "and is outlined in amber, it alone");
+    EXPECT((lit(chosen, twoSided, start.copy) && !lit(chosen, twoSided, start.front)), "a selected panel has a layer of amber over them on both sides, it alone");
 }
 
 TEST_CASE("the scene has the body, every panel and the floor")
@@ -100,15 +104,15 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT((!scene.surfaces[0].shownTriangles().empty() && scene.surfaces[0].shownTriangles().size() == session.bodySurface().triangles.size() * 3),
            "the body first, whole");
     const Surface& front = scene.surfaces[1];
-    EXPECT(outlined(scene, start.front), "the selected panel is outlined in amber");
     EXPECT((scene.surfaces[2].colour.blue > scene.surfaces[2].colour.green + 0.1f), "an instance is violet when instances are marked");
     const Scene unmarked = sceneOf(session, {});
     const Scene one = sceneOf(session, {.selected = start.copy});
     EXPECT((unmarked.surfaces[2].colour.red == unmarked.surfaces[1].colour.red && unmarked.surfaces[2].colour.blue == unmarked.surfaces[1].colour.blue),
            "and otherwise has the colour of other cloth");
-    EXPECT((outlined(one, start.copy) && !outlined(one, start.front)), "selected, it is outlined all the same");
+    EXPECT(lit(scene, unmarked, start.front), "the selected panel has the selection's amber over it");
+    EXPECT((lit(one, unmarked, start.copy) && !lit(one, unmarked, start.front)), "and an instance has it all the same");
     const Scene both = sceneOf(session, {.selected = start.copy, .others = {start.front}});
-    EXPECT((outlined(both, start.copy) && outlined(both, start.front)), "a panel selected with it is outlined too");
+    EXPECT((lit(both, unmarked, start.copy) && lit(both, unmarked, start.front)), "a panel selected with it too");
     bool level = true;
     for (std::size_t k = 0; k < front.particles(); ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
     EXPECT(level, "a panel stands where it is arranged");
@@ -118,7 +122,7 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT((bare.surfaces.size() == 2 && bare.lines.size() == 3), "without the body, and with the mesh's sides as lines");
 }
 
-TEST_CASE("the box of what is chosen is around what is lit in amber: the selected panels and seams")
+TEST_CASE("the box of what is chosen is around what is lit amber: the selected panels and seams")
 {
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
@@ -472,8 +476,11 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     const Scene frozen = sceneOf(session, {.body = false});
     EXPECT((frozen.surfaces[0].colour.alpha == 1.0f && frozen.surfaces[0].colour.blue > before.blue), "a frozen one is solid, and frosted");
     const Scene picked = sceneOf(session, {.selected = start.front, .body = false});
-    EXPECT((picked.surfaces[0].colour.blue == frozen.surfaces[0].colour.blue && picked.surfaces[0].colour.red == frozen.surfaces[0].colour.red && outlined(picked, start.front)),
-           "and stays so while it is selected");
+    session.setPanelFrozen(start.front, false);
+    const Scene plain = sceneOf(session, {.selected = start.front, .body = false});
+    EXPECT((lit(picked, frozen, start.front) && lit(plain, sceneOf(session, {.body = false}), start.front)), "selected, both have the amber over them");
+    const auto blueness = [](const Scene& scene) { return scene.surfaces[0].colour.blue - scene.surfaces[0].colour.red; };
+    EXPECT((blueness(picked) > blueness(plain) + 0.1f), "and the frost still shows which one is frozen");
 }
 
 TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing")
