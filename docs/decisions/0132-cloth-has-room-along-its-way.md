@@ -32,6 +32,10 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   its tangles lost, so it falls and turns on. Cloth that is pinned, or lies on the body or the floor, does not: they took it.
 - Cloth on either side of a crease is near cloth like any other. In a panel that goes through cloth it is left to the
   crease, which brings it back.
+- Particles sewn into one point are one point here too. A side that begins at that point does not go through a triangle that
+  has it as a corner, whatever their last digits say, and the point is stopped as far as its first particle is. Before, cloth
+  over a folded seam and at the last sewn point of a T-shirt's side was moved out of nothing, or drawn to and fro, and came to
+  rest late or never.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
   a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
 - The particle a hand holds has room along the hand's way. Counted as one that stands still, it fell behind any hand faster
@@ -51,7 +55,6 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   pleat stopped that swing by itself.
 - A step takes longer. With 0130 to 0134 together, on the owner's computer over the first 2 seconds: School uniform 159 ms
   for 82, Fitted shirt and trousers 93 for 57, T-shirt and trousers 26 for 12, Pleated skirt 17 for 12.
-- Tried and taken out again: letting the cloth beside a tangle take its length again right after the tangle is moved out.
-  It moved whole panels in every third sub-step. The T-shirt's front and back, through each other in one place under the
-  arm, never came to rest at some particle distances, and the skirt of the school uniform moved on for good. That place
-  under the arm has kept the T-shirt from resting before, so a test looks at it with other particles than the sample's.
+- Tried and taken out again: letting whole panels take their length again right after a tangle is moved out. Nothing else
+  saw that movement, not friction, the skin, the room or the speed. It kept hanging cloth from ever resting, took the swing
+  out of a band unseen, and pulled a shirt that starts across the arm off it by accident.

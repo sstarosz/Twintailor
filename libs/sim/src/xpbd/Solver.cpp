@@ -1282,14 +1282,25 @@ void SelfContact::find(const Particles& cloth, double reach) {
     if (nearby_) nearby_->find(cloth.at, reach);
 }
 
+// Groups are kept as, of each one, another of its group before it, or itself: the first of the group.
+static uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
+    while (of[one] != one) one = of[one] = of[of[one]];
+    return one;
+}
+
 void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), std::numeric_limits<double>::infinity());
     apartAt_.clear();
+    nearOf_.resize(cloth.heldUp.size());
+    std::ranges::iota(nearOf_, uint32_t{0});
+    for (const std::array<uint32_t, 2>& two : sewnPanels_) nearOf_[firstOf(nearOf_, two[0])] = firstOf(nearOf_, two[1]);
     if (nearby_) nearby_->putInOrder();
     for (const Touch& touch : pairs()) {
         apartAt_.push_back(touch.apart);
         for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
+        if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one);
     }
+    for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
     searchedAt_ = cloth.at;
     moved_.assign(cloth.at.size(), 0.0);
     mostMoved_ = 0.0;
@@ -1611,10 +1622,6 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     differ_.assign(tangledPanel_.size(), 0);
     groupOf_.resize(tangledPanel_.size());
     std::ranges::iota(groupOf_, uint32_t{0});
-    const auto groupNow = [&](uint32_t panel) {
-        while (groupOf_[panel] != panel) panel = groupOf_[panel] = groupOf_[groupOf_[panel]];
-        return panel;
-    };
     for (std::size_t stretch = 0; stretch < nearIn_.size(); ++stretch) {
         auto wall = wallsIn_[stretch].begin();
         for (const Near& one : nearIn_[stretch]) {
@@ -1634,14 +1641,14 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
                 const uint32_t first = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]];
                 noWalls_[first] = noWalls_[other] = 1;
                 if (one.towards > 0.0) differ_[first] = differ_[other] = 1;
-                if (first != other) groupOf_[groupNow(other)] = groupNow(first);
+                if (first != other) groupOf_[firstOf(groupOf_, other)] = firstOf(groupOf_, first);
             }
         }
     }
     // Those that did not go the same way yet do from here on.
     for (uint32_t panel = 0; panel < noWalls_.size(); ++panel)
-        if (differ_[panel] != 0) differ_[groupNow(panel)] = 1;
-    for (uint32_t panel = 0; panel < noWalls_.size(); ++panel) groupOf_[panel] = groupNow(panel);
+        if (differ_[panel] != 0) differ_[firstOf(groupOf_, panel)] = 1;
+    for (uint32_t panel = 0; panel < noWalls_.size(); ++panel) groupOf_[panel] = firstOf(groupOf_, panel);
     for (uint32_t panel = 0; panel < noWalls_.size(); ++panel) differ_[panel] = noWalls_[panel] != 0 && differ_[groupOf_[panel]] != 0 ? 1 : 0;
     goOnTogether(cloth, differ_, nearlyTouching);
     for (double& room : room_) room *= partOfTheWay;
@@ -1725,10 +1732,6 @@ Vec3 SelfContact::HardToTurn::turnedBy(Vec3 turn) const {
 void SelfContact::findTangles(const Particles& cloth) {
     ofTangle_.clear();
     if (through_.empty() || std::ranges::find(tangled_, 1) == tangled_.end()) return;
-    const auto firstOf = [](std::vector<uint32_t>& of, uint32_t one) {
-        while (of[one] != one) one = of[one] = of[of[one]];
-        return one;
-    };
     tangleOf_.resize(cloth.at.size());
     std::ranges::iota(tangleOf_, uint32_t{0});
     const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i); };  // cloth being sewn keeps its speed
@@ -1871,20 +1874,20 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
     part_.resize(count);
     for (std::size_t i = 0; i < count; ++i) {
         gone_[i] = cloth.at[i] - roomFrom_[i];
-        const double squared = dot(gone_[i], gone_[i]), room = room_[i];
         part_[i] = 1.0;
         stoppedFrom_[i] = {};
-        if (squared <= room * room) continue;
-        // Round the way it goes on, from its start to its end, it has its room to every side.
-        const double far = std::sqrt(squared), ahead = dot(gone_[i], ahead_[i]) / far, aside = std::sqrt(std::max(0.0, farAhead_[i] * farAhead_[i] - ahead * ahead));
-        double most = room;
-        if (ahead > 0.0) {
-            // Beside that way for as long as it lasts, then round its end.
-            most = aside > 1e-12 ? room * farAhead_[i] / aside : std::numeric_limits<double>::infinity();
-            if (most * ahead > farAhead_[i] * farAhead_[i]) most = ahead + std::sqrt(std::max(0.0, room * room - aside * aside));
-        }
-        part_[i] = std::min(1.0, most / far);
-        if (part_[i] < 1.0) stoppedFrom_[i] = gone_[i];
+        const double room = room_[i];
+        if (dot(gone_[i], gone_[i]) <= room * room) continue;
+        // Round the way it goes on, from its start to its end, it has its room to every side. What goes beyond is put back
+        // there the shortest way, so that it goes on along its way: pulled back to its start, cloth that falls fast would be
+        // stopped in the air by leaving its way by a hair.
+        const double along = farAhead_[i] > 0.0 ? std::clamp(dot(gone_[i], ahead_[i]) / (farAhead_[i] * farAhead_[i]), 0.0, 1.0) : 0.0;
+        const Vec3 on = ahead_[i] * along, aside = gone_[i] - on;
+        const double far = length(aside);
+        if (far <= room) continue;
+        stoppedFrom_[i] = gone_[i];
+        gone_[i] = on + aside * (room / far);
+        cloth.at[i] = roomFrom_[i] + gone_[i];
     }
     // Particles sewn into one point go only as far as the one that is stopped first. Each stopped by itself, and joined again
     // after, they would pull each other to and fro and never rest.
@@ -1896,7 +1899,12 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
             for (const uint32_t i : point) part_[i] = least;
         }
     };
-    goAsOne();
+    // Put back to different places, they go where the one goes that went least.
+    for (std::size_t n = 0, from = 0; n < ends.size(); from = ends[n++]) {
+        const std::span<const uint32_t> point = joined.subspan(from, ends[n] - from);
+        const Vec3 least = gone_[*std::ranges::min_element(point, {}, [&](uint32_t i) { return dot(gone_[i], gone_[i]); })];
+        for (const uint32_t i : point) gone_[i] = least, cloth.at[i] = roomFrom_[i] + least;
+    }
     // The two of a wall share what is between them as far as each would go. One that goes away makes room for one that comes
     // after it, so that cloth goes on together. What is stopped makes less: it is asked again until none is in the way.
     // One that is still in the way after that gets the room it has whatever the other does, which leaves nothing to ask.
@@ -1954,6 +1962,50 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
     }
     for (std::size_t i = 0; i < count; ++i)
         if (part_[i] < 1.0) cloth.at[i] = roomFrom_[i] + gone_[i] * part_[i];
+}
+
+// Cloth is stopped and pushed by the cloth near it, which that would move by as much the other way. A particle stopped by its
+// room, two that rub a little apart, and a seam's point pushed as far as one of its sides, take or give more than that: what
+// all of it comes to for cloth near each other, moving and turning, is what that cloth would have done to itself.
+void SelfContact::beforeContact(const Particles& cloth) { beforeContact_ = cloth.at; }
+
+void SelfContact::afterContact(const Particles& cloth) {
+    lost_.resize(cloth.heldUp.size());
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        const Vec3 less = beforeContact_[i] - cloth.at[i];
+        if (cloth.lightness[i] == 0.0 || dot(less, less) == 0.0) continue;
+        const Vec3 weighed = less * (1.0 / cloth.lightness[i]);
+        Lost& lost = lost_[nearOf_[cloth.panelOf[i]]];
+        lost.moving = lost.moving + weighed, lost.turn = lost.turn + cross(cloth.before[i], weighed), lost.some = true;
+    }
+}
+
+// Loose cloth gets it back, as one piece, so that nothing it does to itself changes how it falls, flies or turns. Cloth that
+// hangs from a pin or a hand, lies on the body or the floor, or is held up for its seams has given it to them. A seam that
+// draws cloth to a hand would else throw it at the hand: what its room stopped of that came from the hand.
+void SelfContact::giveBack(Particles& cloth, double h) {
+    if (std::ranges::none_of(lost_, &Lost::some)) return;
+    const auto each = [&](auto&& what) {
+        for (std::size_t i = 0; i < cloth.at.size(); ++i)
+            if (Lost& lost = lost_[nearOf_[cloth.panelOf[i]]]; lost.some) what(i, lost);
+    };
+    each([&](std::size_t i, Lost& lost) {
+        if (cloth.heldUp[cloth.panelOf[i]] != 0 || cloth.pressed[i] > 0.0 || cloth.lightness[i] == 0.0) lost.some = false;
+        else lost.middle = lost.middle + cloth.at[i] * (1.0 / cloth.lightness[i]), lost.from = lost.from + cloth.before[i] * (1.0 / cloth.lightness[i]), lost.heavy += 1.0 / cloth.lightness[i];
+    });
+    for (Lost& lost : lost_)
+        if (lost.some) lost.middle = lost.middle * (1.0 / lost.heavy), lost.from = lost.from * (1.0 / lost.heavy);
+    each([&](std::size_t i, Lost& lost) {
+        lost.hard.add(cloth.at[i] - lost.middle, 1.0 / cloth.lightness[i]);
+    });
+    // The turn is about where the middle was, as each particle's way is counted from where it was: about where it is now, cloth
+    // that goes fast would turn by being stopped a little to the side.
+    for (Lost& lost : lost_)
+        if (lost.some) lost.turn = lost.hard.turnedBy(lost.turn - cross(lost.from, lost.moving)) * (1.0 / h), lost.moving = lost.moving * (1.0 / (lost.heavy * h));
+    each([&](std::size_t i, Lost& lost) {
+        cloth.speed[i] = cloth.speed[i] + lost.moving + cross(lost.turn, cloth.at[i] - lost.middle);
+    });
+    std::ranges::fill(lost_, Lost{});
 }
 
 // Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
@@ -2947,9 +2999,11 @@ void Solver::step(const Body& body) {
             // pushed off cloth, which is never the way through.
             if (behaviour_.collidesWithItself) {
                 joinPlaces();
+                contact_.beforeContact(cloth_);
                 contact_.keepInRoom(cloth_, joined_, joinedEnds_);
                 lap(StepPart::StayInRoom);
                 pushApart();
+                contact_.afterContact(cloth_);
                 putOnRightSides();
                 lap(StepPart::PushApart);
             }
@@ -2988,7 +3042,7 @@ void Solver::step(const Body& body) {
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
         });
-        if (behaviour_.collidesWithItself) contact_.takeBounce(cloth_, now.h), contact_.moveTanglesAsOne(cloth_);
+        if (behaviour_.collidesWithItself) contact_.takeBounce(cloth_, now.h), contact_.moveTanglesAsOne(cloth_), contact_.giveBack(cloth_, now.h);
         lap(StepPart::Speed);
         for (const std::vector<uint32_t>* some : {&strips_, &borders_})
             onEach(*some, [&](std::size_t piece, PartTimes& times) {

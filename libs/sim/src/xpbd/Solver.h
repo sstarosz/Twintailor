@@ -106,10 +106,13 @@ struct Particles {
 //   contact.findCrossings(cloth);
 //   contact.moveOut(cloth);
 //   contact.measureRoom(cloth, touching);
-//   contact.keepInRoom(cloth);                                     // in every one
+//   contact.beforeContact(cloth);                                  // in every one
+//   contact.keepInRoom(cloth);
 //   contact.pushApart(cloth);
+//   contact.afterContact(cloth);
 //   contact.takeBounce(cloth, h);                                  // once each has its speed
 //   contact.moveTanglesAsOne(cloth);
+//   contact.giveBack(cloth, h);
 class SelfContact {
 public:
     // The mesh, by its particles, and which of its sides are creases, the lower particle first.
@@ -131,6 +134,10 @@ public:
     void pushApart(Particles& cloth);
     void takeBounce(Particles& cloth, double h);  // out of its speed, once it has the speed of this sub-step
     void moveTanglesAsOne(Particles& cloth);      // and what goes through each other keeps the speed it has together
+    // Between these two loose cloth is kept from cloth; what that made it lose as a whole, it gets back as speed.
+    void beforeContact(const Particles& cloth);
+    void afterContact(const Particles& cloth);
+    void giveBack(Particles& cloth, double h);
 
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
@@ -210,6 +217,17 @@ private:
     std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
     std::vector<Whole> wholes_;                        // of each such first panel
     std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
+    // giveBack()'s: what cloth near each other lost by being kept from cloth, by weight, and then as speed.
+    struct Lost {
+        Vec3 moving, turn;  // the turn about nothing, and then about its middle
+        Vec3 middle, from;  // where that is, and where it was before this sub-step
+        HardToTurn hard;
+        double heavy = 0.0;
+        bool some = false;
+    };
+    std::vector<uint32_t> nearOf_;      // of each panel: the first of those that are near each other or sewn together
+    std::vector<Lost> lost_;            // of each such first panel
+    std::vector<Vec3> beforeContact_;   // where each particle was
     void findTangles(const Particles& cloth);
     void measureWholes(const Particles& cloth);
     // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.

@@ -77,10 +77,10 @@ struct SolverParts {
         const OnPiece folds = [](Solver& s, std::size_t p, const Now&) { s.keepFolds(p); };
         const auto old = [](const Solver& s, const Now& now, int sub) { return sub % 3 == 0 && Solver(s).contact_.isOld(s.cloth_, now.touching, now.untilNext); };
         const auto third = [](const Solver&, const Now&, int sub) { return sub % 3 == 0; };
-        const Work stay = [](Solver& s, const Now&) { s.contact_.keepInRoom(s.cloth_, s.joined_, s.joinedEnds_); };
+        const Work stay = [](Solver& s, const Now&) { s.contact_.beforeContact(s.cloth_); s.contact_.keepInRoom(s.cloth_, s.joined_, s.joinedEnds_); };
         const Work hold = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::Hold, now); };
         const Work last = [](Solver& s, const Now& now) { s.pullStitches(Solver::Pull::HoldWhatMet, now); };
-        const Work apart = [](Solver& s, const Now&) { s.pushApart(); };
+        const Work apart = [](Solver& s, const Now&) { s.pushApart(); s.contact_.afterContact(s.cloth_); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
         const auto planes = [](const Solver&, const Now& now, int) { return now.field != nullptr; };
         return {
@@ -119,6 +119,7 @@ struct SolverParts {
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
             {"bounce", [](Solver& s, const Now& now) { s.contact_.takeBounce(s.cloth_, now.h); }, Changes::Speeds},
             {"tangles as one", [](Solver& s, const Now&) { s.contact_.moveTanglesAsOne(s.cloth_); }, Changes::Speeds},
+            {"given back", [](Solver& s, const Now& now) { s.contact_.giveBack(s.cloth_, now.h); }, Changes::Speeds},
             {"slow bending", onStrips([](Solver& s, std::size_t p, const Now&) { if (!s.isSewn(p)) s.slowBending(p); }), Changes::Speeds},
             {"slow bending, borders", onBorders([](Solver& s, std::size_t p, const Now&) { if (!s.isSewn(p)) s.slowBending(p); }), Changes::Speeds},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},

@@ -531,8 +531,9 @@ label on GitHub.
 ## SOL: cloth solver
 
 - A corner of an armhole that starts on the other side of the arm can stay there, its triangles pulled to 2 to 4 times their
-  length: the T-shirt body sample at 7 of 25 distances between particles from 1.6 to 2.4 cm (6 of them before closed seams
-  were one row of points). Let through the arm, it came back and skin showed instead.
+  length: the T-shirt body sample at 22 of 49 distances between particles from 1.6 to 2.4 cm (19 before cloth
+  went at its real speed, which is within chance). A failure that comes back: its cause is cloth held on the skin across a
+  limb, not cloth through cloth. Let through the arm, it came back and skin showed instead.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about

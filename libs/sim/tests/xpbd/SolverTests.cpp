@@ -244,3 +244,84 @@ TEST_CASE("particles sewn into one point go as far as the one that is stopped fi
     EXPECT(length(cloth.at[middle] - over) < between, "the one in the middle is stopped");
     EXPECT(length((cloth.at[0] - from) - (cloth.at[middle] - over)) < 1e-12, "and so is the other, as far on");
 }
+
+TEST_CASE("cloth that leaves its room by a hair to the side keeps its way")
+{
+    // A sheet falls fast beside another that hangs, along it and not towards it.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    constexpr double seconds = 3.0 / 60.0 / 30.0;
+    const Vec3 way{300.0 * seconds, 0, 0};
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.speed[i] = way * (1.0 / seconds);
+    sheets.contact.isOld(cloth, touching, seconds);
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth);
+    sheets.contact.measureRoom(cloth, touching);
+    const std::size_t corner = cloth.at.size() - 1;
+    const Vec3 from = cloth.at[corner];
+    const auto goesTo = [&](Vec3 aside) {
+        for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i] = cloth.before[i] + way + aside;
+        sheets.contact.keepInRoom(cloth);
+        return cloth.at[corner] - from;
+    };
+    double room = 0.0;  // to the side, away from the other sheet
+    while (room < 10.0 && length(goesTo({0, room, 0}) - way - Vec3{0, room, 0}) < 1e-9) room += 0.01;
+    REQUIRE(room < 10.0);
+    const Vec3 gone = goesTo({0, room + 0.001, 0});
+    std::printf("      room to the side %.2f cm: of %.2f cm on its way it went %.2f\n", room, way.x, gone.x);
+    EXPECT(gone.x > 0.99 * way.x, "it is not stopped in the air");
+    EXPECT(gone.y <= room, "and goes no further to the side than its room");
+}
+
+TEST_CASE("what loose cloth is stopped by is itself: it falls and turns on as a whole")
+{
+    // The upper sheet goes into the lower at one end, faster than there is room for, while both fall fast.
+    constexpr double h = 1.0 / 60.0 / 30.0;
+    const Vec3 falling{0, 0, -900};
+    const auto thrown = [&](TwoSheets& sheets) {
+        Particles& cloth = sheets.cloth;
+        std::ranges::fill(cloth.speed, falling);
+        sheets.contact.isOld(cloth, touching, 3.0 * h);
+        sheets.contact.enclose(cloth);
+        sheets.contact.find(cloth, 1.0);
+        sheets.contact.list(cloth, 1.0);
+        sheets.contact.findCrossings(cloth);
+        sheets.contact.measureRoom(cloth, touching);
+        // How the cloth that is free moves as a whole, and how it turns about its middle: by its speeds.
+        const auto asAWhole = [&] {
+            Vec3 middle{}, moving{}, turning{};
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) middle = middle + cloth.at[i], moving = moving + cloth.speed[i];
+            const double part = 1.0 / static_cast<double>(cloth.at.size());
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) turning = turning + cross(cloth.at[i] - middle * part, cloth.speed[i]);
+            return std::array{moving * part, turning * part};
+        };
+        const auto takeSpeed = [&] {
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.speed[i] = (cloth.at[i] - cloth.before[i]) * (1.0 / h);
+        };
+        for (std::size_t i = 0; i < cloth.at.size(); ++i) cloth.at[i] = cloth.at[i] + falling * h - (i < across * across ? Vec3{} : Vec3{0.02, 0.1 * cloth.flat[i].x, 0});
+        takeSpeed();
+        const auto [moving, turning] = asAWhole();
+        sheets.contact.beforeContact(cloth);
+        sheets.contact.keepInRoom(cloth);
+        sheets.contact.pushApart(cloth);
+        sheets.contact.afterContact(cloth);
+        takeSpeed();
+        const auto [movingStopped, turningStopped] = asAWhole();
+        sheets.contact.giveBack(cloth, h);
+        const auto [movingOn, turningOn] = asAWhole();
+        return std::array{length(movingStopped - moving), length(turningStopped - turning), length(movingOn - moving), length(turningOn - turning)};
+    };
+    TwoSheets loose, lying, pinned;
+    const auto [stopped, stoppedTurning, still, stillTurning] = thrown(loose);
+    std::printf("      two loose sheets: %.1f cm a second and %.1f of turn stopped, of which %.3f and %.3f stay lost\n", stopped, stoppedTurning, still, stillTurning);
+    REQUIRE(stopped > 1.0);
+    REQUIRE(stoppedTurning > 1.0);
+    EXPECT(still < 1e-6 * stopped, "together the two sheets go on as fast");
+    EXPECT(stillTurning < 0.02 * stoppedTurning, "and turn as fast");  // by speeds given back after the cloth was moved
+    lying.cloth.pressed[0] = 0.1;
+    EXPECT(thrown(lying)[2] > 1.0, "cloth that lies on something has lost it to that");
+    pinned.cloth.lightness[0] = 0.0;
+    EXPECT(thrown(pinned)[2] > 1.0, "and so has cloth that is pinned");
+}
