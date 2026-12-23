@@ -9,6 +9,8 @@
   hold nothing. A frozen one keeps still too, but other cloth rests on it and hangs from its seams.
 - To the solver a frozen panel is cloth that nothing can move: its particles have no lightness, as those of a
   deactivated panel, but it stays in the search for near cloth and its stitches stay. Nothing else in a step knows of it.
+- A frozen garment is still one garment, though the seams between its frozen panels hold nothing: which is worn over
+  which ([0131](0131-the-cloth-knows-which-garment-is-worn-over-which.md)) is known for it as for any other.
 - How it is saved: `still` and the panel's number. The word `frozen` in a file has meant deactivated since 0.1 and keeps
   meaning that.
 
