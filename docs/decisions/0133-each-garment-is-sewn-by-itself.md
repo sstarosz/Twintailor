@@ -1,4 +1,4 @@
-# 0131. Each garment is sewn by itself
+# 0133. Each garment is sewn by itself
 
 **Date:** 23 December 2026, for the owner to accept
 **Issues/PRs:** #497
