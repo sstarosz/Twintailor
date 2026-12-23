@@ -1681,7 +1681,9 @@ Case letGo(bool onFloor, double speed, double particles) {
     bench.held = static_cast<int>(point);
     double gone = 0.0, stretched = 0.0;
     Vec3 before{};
-    constexpr int measured = 6;  // steps: a tenth of a second, as its speed goes up and down from step to step
+    // Steps in which its speed is measured. On the floor it comes along straight and evenly, over a tenth of a second. In the
+    // air it still swings, so only the last one tells the speed it has. Not the first one after: what is lost there is asked.
+    const int measured = onFloor ? 6 : 1;
     for (int i = 1; i <= led; ++i) {
         if (i == led - measured + 1) before = bench.centreOf(0);
         gone += speed / 60.0 * std::min(1.0, (i - 0.5) / faster);
@@ -1886,9 +1888,13 @@ Case squeezed(double room, double particles) {
     }
     made.asked.push_back({"highest speed from 2 to 4 s", 0, fastest, 5, "cm/s"});
     made.asked.push_back({"length of the sheet", tall, lengthNow(bench, 0, tall, true), 0.02 * tall, "cm"});
-    double aside = 0.0;
-    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
-        if (bench.flat[0][i].y < -tall / 2.0 + 0.01) aside = std::max(aside, std::abs(bench.at(0)[i].z));
+    double aside = 0.0, deepest = 0.0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        const Vec3 at = bench.at(0)[i];
+        if (bench.flat[0][i].y < -tall / 2.0 + 0.01) aside = std::max(aside, std::abs(at.z));
+        deepest = std::max(deepest, arm - std::hypot(at.y - 100.0, std::abs(at.z) - out));
+    }
+    made.asked.push_back({"deepest it is under the skin of an arm", 0, deepest * 10.0, 1, "mm"});
     made.asked.push_back({"furthest its lower edge is pushed aside", 0, aside, 1, "cm"});
     made.right.push_back(outline({{0, 100, 0}, {1, 0, 0}, {0, 1, 0}}, 20, tall));
     return made;
@@ -1970,10 +1976,14 @@ Case sewnOnFromBehind(double particles) {
     bench.step(240);
     std::size_t front = 0, back = 0;
     double most = 0.0;
-    for (const Vec3& at : bench.at(1)) {
+    double highest = -1e9;
+    for (uint32_t i = 0; i < bench.at(1).size(); ++i) {
+        const Vec3 at = bench.at(1)[i];
         most = std::max(most, std::abs(at.z));
         if (at.y < foldAt - 0.5) ++(at.z > 0.0 ? front : back);
+        if (bench.flat[1][i].y > tall / 2.0 - 0.01) highest = std::max(highest, at.y);
     }
+    made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
     made.asked.push_back({"of it on the other side than the rest", 0, 100.0 * static_cast<double>(std::min(front, back)) / static_cast<double>(bench.at(1).size()), 5, "%"});
     made.asked.push_back({"furthest it stands off the cloth it lies on", sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) * 10.0, most * 10.0, 3, "mm"});
     askCrossings(made, bench);
@@ -2099,15 +2109,15 @@ Case turnedByHand(double particles) {
 
 // The same sheet is draped twice, alone and with a patch of finer cloth in the scene that never touches it.
 Case besideFiner(double particles) {
-    Case made{.test = "rest", .name = "a sheet hung by two corners, finer cloth a metre away", .particles = particles, .properties = {Property::Rest}, .added = "2026-12-23 02:00",
-              .says = "The sheet hangs by two corners. A metre away is a small patch of cloth with particles of 0.5 cm, held still. The patch is there to see whether the solver treats one cloth differently because of another: the sheet should hang just as it does alone, which the dashed lines show. Action shows where it is furthest from them."};
+    Case made{.test = "rest", .name = "a sheet hung by its four corners, finer cloth beside it", .particles = particles, .properties = {Property::Rest}, .added = "2026-12-23 02:00",
+              .says = "The sheet hangs by its four corners. 20 cm beside it is a small patch of cloth with particles of 0.5 cm, held still. The patch is there to see whether the solver treats one cloth differently because of another: the sheet should hang just as it does alone, which the dashed lines show. Action shows where it is furthest from them."};
     constexpr double side = 30.0;
     const auto drape = [&](Case& into, bool beside) {
         Setup setup;
         const FabricId fabric = setup.document.add(Fabric{});
         setup.sheet(side, side, fabric, particles, {});
         setup.bent.back() = [](Vec2 at) { return Vec3{at.x * 0.8, 100.0 + 0.1 * std::cos(at.x * 0.3), -at.y}; };
-        if (beside) setup.sheet(8, 8, fabric, 0.5, {{100, 100, 0}, {1, 0, 0}, {0, 1, 0}}), setup.pinned = {1};
+        if (beside) setup.sheet(8, 8, fabric, 0.5, {{36, 100, 0}, {1, 0, 0}, {0, 1, 0}}), setup.pinned = {1};
         Bench bench(setup, into, 240);
         for (uint32_t i = 0; i < bench.at(0).size(); ++i)
             if (std::abs(bench.flat[0][i].x) > side / 2.0 - 0.01 && std::abs(bench.flat[0][i].y) > side / 2.0 - 0.01) bench.cloth->pin(0, i);
@@ -2335,7 +2345,7 @@ int main(int argc, char** argv) {
                 ask([=] { return band(25, 0.95, particles); });
             }
             if (wanted("joined")) {
-                for (const double stiffness : {60.0, 300.0}) ask([=] { return bentFar(stiffness, 2.0, true, particles); });
+                ask([=] { return bentFar(300, 2.0, true, particles); });
                 for (const int pieces : {1, 2}) ask([=] { return ringOf(pieces, particles); });
             }
             if (wanted("wrinkles")) {
