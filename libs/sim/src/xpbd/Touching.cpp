@@ -189,6 +189,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     : faces_(std::move(faces)), sides_(std::move(sides)), leftOut_(leftOut.begin(), leftOut.end()) {
     if (std::ranges::contains(frozen, char{1})) frozen_.assign(frozen.begin(), frozen.end());
     const std::size_t count = pattern.flat.size();
+    touches_.reserve(pairsOfEach * count);
     const auto spot = [&](uint32_t i) { return Vec3{pattern.flat[i].x, pattern.flat[i].y, 1e4 * pattern.sheet[i]}; };  // sheet by sheet
     const auto middles = [&](const auto& things) {
         std::vector<Vec3> made;
@@ -290,6 +291,8 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
 template <class Each> void Nearby::eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, const Each& each) {
     const bool itself = &asking == &asked;
     found_.resize(std::max(found_.size(), stretchesOf(asking.size())));
+    for (std::vector<Touch>& found : found_)
+        if (found.capacity() == 0) found.reserve(pairsOfEach * leftOut_.size() / found_.size() + 1);
     inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         std::vector<Touch>& found = found_[stretch];
         for (auto group = static_cast<uint32_t>(from); group < to; ++group) {

@@ -616,13 +616,14 @@ private:
         std::array<Vec3, 3> foundAt{};  // where its corners were when its planes were found,
         double goodFor = -1.0;          // and how far they may go from there before that is done again
         uint32_t places = 1;            // each of its sides is cut into so many parts, to look at the places between
-        std::vector<Plane> planes{};
+        uint32_t planes = 0;            // how many of nearSkin_ are its, after those of the triangles before it
         double longest = 0.0;           // cm: its longest side in the flat pattern
         bool through = false;           // it goes right through the body
         bool letGo = false;  // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
+    std::vector<std::vector<Plane>> nearSkinNext_;       // where the next are written, before the two change places
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
     std::vector<std::uint8_t> caught_;                   // of each particle: at a triangle that goes right through the body
     struct Led {
@@ -685,6 +686,8 @@ private:
     std::vector<Thread> threads_;
     std::vector<uint32_t> joined_;      // the particles that are one point with others, point after point
     std::vector<uint32_t> joinedEnds_;  // where each point's end in it
+    std::vector<uint32_t> joinedWith_;                          // of each particle, as they are put together: another of its point, or itself
+    std::vector<std::pair<uint32_t, uint32_t>> joinedPairs_;  // the first of each point, and each of its particles
     std::vector<Vec3> joinedAt_;        // where each point was before cloth was pushed off cloth
     double fastest_ = 0.0;           // cm per second: the furthest a particle went over the last step, by that step's time
 
@@ -702,6 +705,7 @@ private:
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
     void findShutGarments();
     std::vector<char> garmentShut_;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm
+    std::vector<char> shutNow_;      // and of each garment whether it is so just now
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
     std::vector<OpenSeam> open_;
 };
