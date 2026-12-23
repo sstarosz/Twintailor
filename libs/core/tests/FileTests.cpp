@@ -216,7 +216,8 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
     const SeamId seam = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
     const MeasurementId waist = doc.add(Measurement{.name = "waist", .spots = {SurfaceSpot{4, 0.25, 0.5}}, .length = 68.0});
-    const SceneState left{.frozen = {back},
+    const SceneState left{.inactive = {back},
+                          .frozen = {front},
                           .hidden = {front, back},
                           .hiddenSeams = {seam},
                           .hiddenMeasurements = {waist},
@@ -254,7 +255,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((problem("drape 1 0 1\ncloth 1 0 0 1 0\nd 0 0 nan 0 0\n").line == 5), "a place that is not a number");
     EXPECT((problem("cloth 1 0 0 0 0\n").line == 3), "cloth with no drape before it");
     EXPECT((problem("d 0 0 0 0 0\n").line == 3 && problem("f 0 0 0\n").line == 3), "or particles and triangles with no cloth");
-    EXPECT((problem("frozen 9\n").line == 3 && problem("hidden 9\n").line == 3 && problem("hiddenseam 9\n").line == 3 && problem("hiddenmeasure 9\n").line == 3),
+    EXPECT((problem("frozen 9\n").line == 3 && problem("still 9\n").line == 3 && problem("hidden 9\n").line == 3 && problem("hiddenseam 9\n").line == 3 && problem("hiddenmeasure 9\n").line == 3),
            "a panel, a seam or a measurement that is not in the file");
     EXPECT((problem("body upsidedown\n").line == 3), "a way of showing the body that is not known");
 }
@@ -861,8 +862,8 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT((doc.avatar() != nullptr), "and the avatar");
 
     const SceneState left = scene(piecesText).state;
-    EXPECT((left.frozen == std::vector<PanelId>{twin} && left.hidden == std::vector<PanelId>{ring} && left.hiddenSeams == std::vector<SeamId>{SeamId{30}}),
-           "what was frozen and hidden");
+    EXPECT((left.inactive == std::vector<PanelId>{twin} && left.hidden == std::vector<PanelId>{ring} && left.hiddenSeams == std::vector<SeamId>{SeamId{30}}),
+           "what was deactivated and hidden");
     EXPECT((left.bodyHidden && left.bodySeeThrough), "the body's looks");
     REQUIRE((left.drape && left.drape->panels.size() == 2));
     EXPECT((left.drape->time == 1.5 && left.drape->sewing), "the drape's time, still sewing");
@@ -1047,7 +1048,7 @@ TEST_CASE("a file is written to the letter")
     doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj",
                                                         .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
                                                         .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
-    const SceneState state{.frozen = {twin},
+    const SceneState state{.inactive = {twin},
                            .hidden = {rest},
                            .hiddenSeams = {seam},
                            .bodyHidden = true,

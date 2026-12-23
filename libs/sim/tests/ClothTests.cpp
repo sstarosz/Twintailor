@@ -184,6 +184,72 @@ TEST_CASE("a panel left out stays where it is and nothing touches it; taken back
     EXPECT((cloth.sound() && cloth.positions()[0][0].y < 4.0), "taken back, it falls too");
 }
 
+// #211
+TEST_CASE("cloth dropped on a frozen panel stays on it, and the frozen panel does not move")
+{
+    for (const double distance : {1.0, 2.0}) {
+        Document doc;
+        const PanelId lower = doc.add(Panel{.name = "lower"});
+        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+        const PanelId upper = doc.add(Panel{.name = "upper"});
+        doc.add(upper, Rect{.width = 25_cm, .height = 25_cm});
+        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 90});
+        doc.arrange(upper, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const Placement start = arranged(doc, mesh);
+        Cloth cloth(mesh, start);
+        cloth.leaveOut({}, {0});
+        cloth.hold(0, 0, {0, 80, 0});
+        EXPECT(!cloth.holding(), "a frozen panel cannot be taken hold of");
+        run(cloth, Body{}, 3.0);
+        EXPECT((cloth.positions()[0] == start[0]), "the frozen panel has not moved at all");
+        double lowest = 1e9, highest = 0.0;
+        for (const Vec3& p : cloth.positions()[1]) lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+        const double lies = start[0][0].y + apartWhenTouching(mesh.panels[0].thickness, mesh.panels[1].thickness);
+        EXPECT((lowest > lies - 0.05 && highest < lies + 0.05), "the other lies on it, as far off it as the two are thick");
+        EXPECT(cloth.fastest() < 0.5, "and rests");
+
+        cloth.leaveOut({}, {});
+        run(cloth, Body{}, 3.0);
+        EXPECT((cloth.sound() && cloth.positions()[0][0].y < 4.0 && cloth.positions()[1][0].y < 4.0), "let go, it falls, and the other with it");
+    }
+}
+
+TEST_CASE("cloth sewn to a frozen panel is drawn to it and hangs from it; two frozen panels are not sewn, and one that was sewn stays so when let go")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(left, Arrangement{.placed = true, .at = {-15, 150, 0}});
+    doc.arrange(right, Arrangement{.placed = true, .at = {15, 150, 0}});
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement start = arranged(doc, mesh);
+    const auto widest = [&](const Cloth& cloth) {
+        double most = 0.0;
+        for (const Stitch& s : mesh.stitches) most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        return most;
+    };
+    Cloth cloth(mesh, start);
+    cloth.leaveOut({}, {0, 1});
+    run(cloth, Body{}, 0.1);
+    EXPECT((cloth.positions() == start && !cloth.sewing()), "both frozen, neither moves and there is nothing to sew");
+    cloth.leaveOut({}, {0});
+    EXPECT(cloth.sewing(), "one let go, the open seam is drawn in");
+    run(cloth, Body{}, 3.0);
+    EXPECT((cloth.positions()[0] == start[0]), "the frozen panel has not moved");
+    EXPECT((!cloth.sewing() && widest(cloth) < 0.1), "the other has come to it and hangs from it");
+
+    cloth.leaveOut({}, {0, 1});
+    cloth.leaveOut({}, {0});
+    EXPECT(!cloth.sewing(), "frozen and let go, the shut seam is not sewn again");
+    cloth.leaveOut({}, {});
+    run(cloth, Body{}, 0.2);
+    EXPECT((cloth.positions()[0][0].y < start[0][0].y - 5.0 && widest(cloth) < 0.1), "let go, both fall as one");
+}
+
 TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when it is taken back")
 {
     Document doc;
@@ -2426,6 +2492,65 @@ TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever i
             EXPECT((open[1] < 0.01), "its seam is shut");
             EXPECT((opened < 0.01), "the seam that was shut stays shut while the other is sewn");
         }
+    }
+}
+
+TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn round the arm ends over it, or under it if it was laid under it, and the frozen one does not move", "[slow]")
+{
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    // The first is draped alone, or not, and frozen. The second is laid partly through it, and is then the outer one, or
+    // nearly all inside it.
+    struct Case {
+        double first, second;  // cm: how far round each is, over 2 pi
+        double laid, aside;    // cm: how far round and how far aside of the arm's middle the second is laid
+        bool over;
+    };
+    for (const Case one : {Case{6.3, 6.5, 6.5, 0.0, true}, Case{6.3, 6.5, 8.0, 0.0, true}, Case{7.0, 5.7, 5.8, 1.4, false}}) {
+        Document doc;
+        const auto sleeve = [&](double radius) {
+            std::array<PanelId, 2> halves;
+            std::array<OpRef<Rect>, 2> rects;
+            for (std::size_t k = 0; k < 2; ++k) {
+                halves[k] = doc.add(Panel{.name = "half"});
+                rects[k] = doc.add(halves[k], Rect{.width = std::numbers::pi * radius, .height = 24_cm});
+            }
+            for (std::size_t k = 0; k < 2; ++k) doc.add(Seam::between({halves[k], rects[k].right()}, {halves[1 - k], rects[1 - k].left()}));
+        };
+        sleeve(one.first), sleeve(one.second);
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Placement start(4);
+        const auto lay = [&](std::size_t panel, double wide, double off, double aside) {
+            start[panel].clear();
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / wide + (panel % 2 == 0 ? 0.0 : std::numbers::pi);
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), aside + off * std::sin(angle)});
+            }
+        };
+        for (const std::size_t half : {0U, 1U}) lay(half, one.first, one.first, 0.0), lay(half + 2, one.second, one.laid, one.aside);
+        Cloth first(mesh, start);
+        first.leaveOut({2, 3});
+        if (one.over) run(first, body, 2.0);
+        const Placement draped = first.positions();
+        for (const std::size_t half : {0U, 1U}) start[half] = draped[half];
+        Cloth cloth = Cloth::resumed(mesh, start, first.time(), false, {0, 1});
+        cloth.leaveOut({}, {0, 1});
+        const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel / 2 != pair.second.panel / 2; }); };
+        const auto laid = through();
+        run(cloth, body, 3.0);
+        double open = 0.0;
+        for (const Stitch& s : mesh.stitches)
+            if (s.panelA >= 2) open = std::max(open, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        std::array<double, 2> roundness{};
+        for (std::size_t p = 0; p < 4; ++p)
+            for (const Vec3& at : cloth.positions()[p]) roundness[p / 2] += std::hypot(at.y - 100.0, at.z) / static_cast<double>(2 * cloth.positions()[p].size());
+        std::printf("      laid %.1f cm from the middle, through the frozen one at %td places, then at %td; %.2f cm from the middle, the frozen one %.2f; open %.2f mm\n", one.laid, laid, through(), roundness[1],
+                    roundness[0], 10.0 * open);
+        EXPECT((cloth.sound() && laid > 20), "the second starts partly through the first");
+        EXPECT((cloth.positions()[0] == draped[0] && cloth.positions()[1] == draped[1]), "the frozen one has not moved");
+        EXPECT((through() == 0), "no cloth of one goes through the other at the end");
+        EXPECT((roundness[1] > roundness[0]) == one.over, "the second is on its side of it");
+        EXPECT((!cloth.sewing() && open < 0.05), "and its seams are shut");
     }
 }
 

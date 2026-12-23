@@ -52,12 +52,13 @@ struct InPattern {
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
-// or particles that are neighbours in the pattern) is passed by, and so is what has a particle that is `leftOut`.
+// or particles that are neighbours in the pattern) is passed by, and so is what has a particle that is `leftOut`, and
+// a pair whose particles are all `frozen`: neither of the two moves.
 // That does not change as the cloth moves, so it is worked out once.
 class Nearby {
 public:
     Nearby() = default;
-    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut);
+    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen = {});
     // Every pair nearer than `reach`: particles with triangles, particle by particle, then sides with sides, side by side,
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
     // over one another ended up through each other more often. The list is good until the next search.
@@ -100,6 +101,7 @@ private:
     std::vector<char> leftOut_;
     std::vector<std::vector<uint32_t>> bySeam_;  // of each particle, in order; empty where nothing is sewn
     std::vector<double> further_;  // of each particle, as enclose() was told
+    std::vector<char> frozen_;  // empty when none is
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
     std::vector<std::vector<Touch>> found_;  // by each stretch of the search

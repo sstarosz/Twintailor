@@ -2011,21 +2011,21 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     EXPECT((std::abs(middle.red - corner.red) + std::abs(middle.green - corner.green) + std::abs(middle.blue - corner.blue) > 0.1f),
            "something is drawn in the middle: the body, framed when the view first shows");
 
-    // Selecting a panel colours it amber in the picture somewhere.
+    // Selecting a panel lays amber over it in the picture: it turns warmer than anything was.
     const auto amberPixels = [&] {
         int count = 0;
         const render::Picture* now = w.window.space()->picture();
         for (int y = 0; y < now->height; y += 2)
             for (int x = 0; x < now->width; x += 2) {
                 const render::Colour c = now->at(x, y);
-                count += c.red > 0.5f && c.red > c.blue * 2.0f && c.green > c.blue * 1.3f;
+                count += c.red > 0.3f && c.red > c.blue * 1.08f && c.green > c.blue;
             }
         return count;
     };
     const int before = amberPixels();
     w.window.select(w.panel("front"));
     w.window.tick();
-    EXPECT((amberPixels() > before + 20), "the selected panel is drawn amber");
+    EXPECT((amberPixels() > before + 20), "the selected panel is drawn with amber over it");
 }
 
 TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames everything", "[qt]")
@@ -2526,6 +2526,84 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
     w.table()->setFocus();
     QTest::keyClick(w.table(), Qt::Key_H, Qt::ShiftModifier);
     EXPECT((session.panelActive(plain) && session.panelActive(driven)), "and Shift+H again activates them");
+}
+
+// #211
+TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them, and the table draws them frosted", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain"), driven = w.panel("driven");
+    const session::Session& session = w.window.session();
+    w.table()->fit();
+    const auto select = [&](std::vector<PanelId> panels) {
+        emit w.table()->gestured(session::SelectPanels{std::move(panels), session::Pick::Replace});
+        w.window.tick();
+    };
+    const auto justInside = [&] {
+        select({});
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(8, -8);
+        return picture.pixel((at * picture.devicePixelRatio()).toPoint());
+    };
+    const QRgb cloth = justInside();
+    select({plain, driven});
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_F, Qt::ShiftModifier);
+    EXPECT((session.panelFrozen(plain) && session.panelFrozen(driven)), "Shift+F freezes both selected panels");
+    EXPECT((justInside() != cloth), "the table draws them frosted");
+    select({plain, driven});
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_F, Qt::ShiftModifier);
+    EXPECT((!session.panelFrozen(plain) && !session.panelFrozen(driven) && justInside() == cloth), "and Shift+F again unfreezes them");
+
+    Outliner& outliner = *w.window.outliner();
+    QTreeWidgetItem* row = nullptr;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
+        if ((*it)->text(0) == "plain") row = *it;
+    REQUIRE(row != nullptr);
+    const QPointF flake(outliner.columnViewportPosition(Outliner::freezeColumn) + outliner.columnWidth(Outliner::freezeColumn) / 2.0, outliner.visualItemRect(row).center().y());
+    REQUIRE(outliner.viewport()->rect().contains(flake.toPoint()));
+    const auto click = [&] {
+        send(outliner.viewport(), QEvent::MouseButtonPress, flake, Qt::LeftButton, Qt::LeftButton, {});
+        send(outliner.viewport(), QEvent::MouseButtonRelease, flake, Qt::LeftButton, Qt::NoButton, {});
+        w.window.tick();
+    };
+    click();
+    EXPECT((session.panelFrozen(plain) && !session.panelFrozen(driven)), "a click on a row's snowflake freezes that panel");
+    EXPECT(row->toolTip(Outliner::freezeColumn).startsWith("Frozen."), "the snowflake says so");
+    click();
+    EXPECT(!session.panelFrozen(plain), "and another click unfreezes it");
+}
+
+TEST_CASE("the button of an Outliner's row under the pointer is lit, and no other", "[qt]")
+{
+    Table w;
+    Outliner& outliner = *w.window.outliner();
+    QTreeWidgetItem* row = nullptr;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
+        if ((*it)->text(0) == "plain") row = *it;
+    REQUIRE(row != nullptr);
+    const auto middle = [&](int column) {
+        return QPointF(outliner.columnViewportPosition(column) + outliner.columnWidth(column) / 2.0, outliner.visualItemRect(row).center().y());
+    };
+    const auto lookOf = [&](int column) {
+        return outliner.viewport()->grab(QRect(outliner.columnViewportPosition(column), outliner.visualItemRect(row).top(), outliner.columnWidth(column), outliner.visualItemRect(row).height()))
+            .toImage();
+    };
+    const std::array buttons{Outliner::eyeColumn, Outliner::activeColumn, Outliner::freezeColumn};
+    send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
+    std::vector<QImage> plain;
+    for (const int column : buttons) plain.push_back(lookOf(column));
+    for (const int over : buttons) {
+        send(outliner.viewport(), QEvent::MouseMove, middle(over), Qt::NoButton, Qt::NoButton, {});
+        for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT((lookOf(buttons[i]) == plain[i]) == (buttons[i] != over), "the one under the pointer looks different, the others do not");
+    }
+    send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
+    for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT(lookOf(buttons[i]) == plain[i], "and none does once the pointer is off them");
 }
 
 // #207

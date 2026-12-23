@@ -32,4 +32,4 @@ the flat panels: it is arranged, simulated and corrected in stages.
 
 "The cloth always follows from the document alone" (see
 [0013](0013-the-drape-is-carried.md)). Keeping drapes for undo costs memory.
-There is no freeze yet ([known limits](../known-limits.md)).
+A panel can be frozen since 23 December 2026 ([0135](0135-a-frozen-panel-keeps-still-and-is-touched.md)).

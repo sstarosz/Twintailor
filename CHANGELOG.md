@@ -82,6 +82,15 @@
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
   pulled the paused cloth too.
+- **Freeze a panel**: the snowflake on its row in the Outliner, or Shift+F for the selected panels. It keeps still while
+  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it.
+  ![The School uniform's shirt draped and frozen, then its skirt sewn over
+  it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
+- **A selected panel in 3D shows whether it is frozen**: a frozen one is pale blue, and a pale sand colour when it is selected. It was the
+  same amber on both.
+  ![A shirt in six colours: plain, frozen, with its front selected, and
+  both](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/selected.png?raw=true)
+- **The Outliner's buttons light up under the pointer**: the eye, the switch and the snowflake.
 - **Particle distance for several panels**: select panels and set Particles > Distance once: all of them take it, in one
   undo step. While the number is pulled the window stays smooth: the cloth is made again when the number stands still.
   Where the panels differ, the field shows the range and a line of dots: click a dot to give its number to all, or pull

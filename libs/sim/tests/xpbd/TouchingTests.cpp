@@ -139,6 +139,20 @@ TEST_CASE("the search finds just the pairs that trying every pair finds")
     EXPECT((creased.found(0.7).size() > cloth.found(0.7).size()), "beside its crease more may touch than in cloth without one");
 }
 
+TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
+{
+    const Crumpled cloth(22);
+    std::vector<char> frozen(cloth.at.size(), 0);
+    std::fill_n(frozen.begin(), frozen.size() / 2, char{1});
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}}, cloth.leftOut, frozen);
+    const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
+    const std::vector<Touch> all = cloth.foundInTurn(1.5);
+    std::vector<Touch> expected = all;
+    std::erase_if(expected, [&](const Touch& touch) { return std::ranges::all_of(touch.who, [&](uint32_t i) { return frozen[i] != 0; }); });
+    EXPECT((!expected.empty() && expected.size() < all.size()), "some pairs are frozen on both sides, some are not");
+    EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "those that are, and no others");
+}
+
 TEST_CASE("the search lists what it finds in the same order each time")
 {
     const Crumpled cloth(22);
