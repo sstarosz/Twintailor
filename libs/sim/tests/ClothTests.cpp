@@ -721,7 +721,7 @@ TEST_CASE("cloth hangs still between two parts of the body, however narrow the g
     }
 }
 
-TEST_CASE("cloth that starts inside the body comes out of it at once and does not leap off it")
+TEST_CASE("cloth that starts inside the body comes out of it in half a second and does not leap off it")
 {
     const BodySurface ball = tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32);
     const Body body = bodyFrom(ball);
@@ -735,13 +735,41 @@ TEST_CASE("cloth that starts inside the body comes out of it at once and does no
         double nearest = 1e9, highest = 0.0;
         for (int step = 0; step < 120; ++step) {
             cloth.step(body);
-            for (const Vec3& p : cloth.positions()[0]) nearest = std::min(nearest, distanceTo(body, p)), highest = std::max(highest, p.y);
+            for (const Vec3& p : cloth.positions()[0]) {
+                if (step >= 30) nearest = std::min(nearest, distanceTo(body, p));
+                highest = std::max(highest, p.y);
+            }
         }
-        std::printf("      %.0f cm inside: never nearer than %.2f cm, never higher than %.2f cm over the ball\n", depth, nearest, highest - 115.0);
-        EXPECT(nearest > 0.2, "outside from the first step on");
+        std::printf("      %.0f cm inside: after half a second never nearer than %.2f cm, never higher than %.2f cm over the ball\n", depth, nearest, highest - 115.0);
+        EXPECT(nearest > 0.2, "outside, and it stays outside");
         EXPECT(highest < 116.0, "it stays on the ball");
         EXPECT(cloth.fastest() < 5.0, "and rests there");
     }
+}
+
+TEST_CASE("two sheets that start inside the body, one on the other, come out of it without going through each other")
+{
+    // Put outside one particle at a time before the first step, the lower one ended through the upper one in half of the runs.
+    const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32)), arm = bodyFrom(tests::limb({-20, 107, 0}, {20, 107, 0}, 8, 8, 48));
+    for (const Body* body : {&ball, &arm})
+        for (const double particles : {1.7, 1.9, 2.1, 2.3}) {
+            Document doc;
+            for (const double depth : {6.0, 5.0}) {
+                const PanelId panel = doc.add(Panel{.name = "cloth"});
+                doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+                doc.arrange(panel, Arrangement{.placed = true, .at = {0, 115.0 - depth, 0}, .tilt = 90});
+            }
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+            Cloth cloth(mesh, arranged(doc, mesh));
+            run(cloth, *body, 2.0);
+            double nearest = 1e9;
+            for (const std::vector<Vec3>& panel : cloth.positions())
+                for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(*body, p));
+            const std::size_t through = crossings(mesh, cloth.positions());
+            std::printf("      %s, particles %.1f cm apart: %zu places through each other, nearest to the body %.2f cm\n", body == &ball ? "ball" : "arm", particles, through, nearest);
+            EXPECT(through == 0, "neither goes through the other");
+            EXPECT(nearest > 0.2, "both are outside");
+        }
 }
 
 TEST_CASE("cloth pinned just under the skin is not pulled long beside its pins")

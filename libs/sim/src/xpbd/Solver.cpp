@@ -396,6 +396,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     for (Thread& thread : threads_) thread.left = gapOf(thread);
     measureFromEdge();
     led_.assign(cloth_.at.size(), {});
+    comesOut_.assign(cloth_.at.size(), 0);
     // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
     // layers with the triangles round its first, two triangles from it, and the sides at the one with the
     // sides at the other.
@@ -653,6 +654,7 @@ constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place 
 constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double ledWhenPulled = 1.2;    // times as long as in the pattern: a side this long through the body leads one of its ends through it
 constexpr double ledAtATime = 0.05;       // cm, in each pass
+constexpr double comesOutBy = 0.006;      // cm, in each pass: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
 constexpr double nearlyBeside = 1.0;     // cm: what is led is there once it is no further than this behind what leads it
 constexpr int ledAtOnce = 100;           // times that planes are looked for: led longer than this, it is led by the wrong one, and by another next time
 constexpr int ledForAtMost = 900;        // times in all, 1.5 seconds: what is not through then stays, as a cuff on a thumb does, and comes to rest
@@ -1462,6 +1464,14 @@ void SelfContact::keepInRoom(Particles& cloth) {
     }
 }
 
+// Cloth that was put inside the body comes out of it a little in each pass, so that its lengths, the cloth on it and its
+// friction follow. It gains no speed from that, and nothing takes it further in.
+void Solver::bringOut(uint32_t i, Vec3 outward, double by) {
+    const double in = std::max(0.0, dot(cloth_.before[i] - cloth_.at[i], outward));
+    cloth_.at[i] = cloth_.at[i] + outward * (in + by), cloth_.before[i] = cloth_.before[i] + outward * by;
+    contact_.takeAlong(i, outward * (in + by));
+}
+
 // Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
 void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing) {
     // What is pushed out is also held back sideways, by friction, after the sub-step's corrections (Solver::step).
@@ -1495,6 +1505,11 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
             const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
             if (!clear) {
                 const Contact contact = field->contact(cloth_.at[i]);
+                if (contact.distance >= least) comesOut_[i] = 0;
+                if (comesOut_[i] != 0) {
+                    bringOut(i, contact.outward, std::min(least - contact.distance, comesOutBy));
+                    continue;
+                }
                 if (contact.distance < least) pushOut(contact.outward, least - contact.distance, true);
             }
         }
@@ -1627,6 +1642,7 @@ void Solver::findCaught() {
             if (!one.letGo) continue;
             for (std::size_t k = 0; k < 3; ++k) caught_[one.who[k]] = 1, lead(one.who[k], one.who[(k + 1) % 3], one.longest);
         }
+    for (std::size_t i = 0; i < comesOut_.size(); ++i) caught_[i] |= comesOut_[i];
     for (uint32_t i = 0; i < led_.size(); ++i) {
         Led& one = led_[i];
         if (one.by == none) continue;
@@ -1868,44 +1884,6 @@ double Solver::offSkinAt(const DistanceField& field, Vec3 at) const {
     return std::max(0.0, (fromBody() + there.distance) / 2.0);
 }
 
-// Puts the cloth of panels arranged in the body, or carried into it, outside. Each particle goes out by its own shortest
-// way, which stretches the cloth: let go like that, it would snap back and leap off the body. So its lengths are put right
-// first, on the skin. Not of cloth that is being sewn, which the seams draw to its place: put right, it lay in folds through
-// itself behind the armpit, and stayed so.
-void Solver::bringOutOfBody(const DistanceField& field) {
-    constexpr int mostTimes = 400;
-    constexpr double hardlyMoves = 0.002;  // cm
-    if (std::ranges::all_of(put_, [](Put put) { return put == Put::No; })) return;
-    std::vector<char> sewn(put_.size(), 0);  // of each panel
-    if (sewing())
-        for (const Thread& thread : threads_) sewn[cloth_.panelOf[thread.a]] = sewn[cloth_.panelOf[thread.b]] = 1;
-    std::vector<char> out(put_.size(), 0);  // of each panel that is not being sewn: whether some of it was inside
-    for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
-        const uint32_t panel = cloth_.panelOf[i];
-        if (put_[panel] != Put::No) led_[i] = {};
-        if (put_[panel] == Put::No || cloth_.lightness[i] == 0.0 || field.contact(cloth_.at[i]).distance >= fromBody() - restingWithin) continue;
-        putOutside(field, cloth_.at[i], fromBody());
-        if (sewn[panel] == 0) out[panel] = 1;
-    }
-    if (std::ranges::find(out, 1) == out.end()) return;
-    std::vector<Vec3> was;
-    for (int time = 0; time < mostTimes; ++time) {
-        was = cloth_.at;
-        for (const std::vector<uint32_t>* some : {&strips_, &borders_})
-            onEach(*some, [&](std::size_t piece, PartTimes&) {
-                if (out[pieces_[piece].panel] != 0) keepShape(piece);
-            });
-        double most = 0.0;
-        for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
-            if (out[cloth_.panelOf[i]] == 0 || cloth_.lightness[i] == 0.0) continue;
-            const Contact contact = field.contact(cloth_.at[i]);
-            if (contact.distance < fromBody()) cloth_.at[i] = cloth_.at[i] + contact.outward * (fromBody() - contact.distance);
-            most = std::max(most, length(cloth_.at[i] - was[i]));
-        }
-        if (most < hardlyMoves) return;
-    }
-}
-
 Solver::Now Solver::startStep(const Body& body) {
     lastStep_ = StepTimes{.particles = cloth_.at.size(), .substeps = substeps_};
     offCloth_.assign(cloth_.at.size(), 0.0F);
@@ -1940,12 +1918,17 @@ Solver::Now Solver::startStep(const Body& body) {
     share(weaves_, h * h);
     // What was carried into the body, or is under the floor, was put there. It
     // is put outside now, before speed is measured, so that it gains none.
-    if (field) bringOutOfBody(*field);
     for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
         if (cloth_.lightness[i] == 0.0) continue;
         if (field) {
-            const double away = field->contact(cloth_.at[i]).distance;
+            const Put put = put_[cloth_.panelOf[i]];
+            double away = field->contact(cloth_.at[i]).distance;
+            if (away < fromBody() - restingWithin && put == Put::Carried) {
+                putOutside(*field, cloth_.at[i], fromBody());
+                away = field->contact(cloth_.at[i]).distance;
+            }
             if (away < reach) clearance_[i] = away;
+            if (put != Put::No) comesOut_[i] = away < fromBody() - restingWithin ? 1 : 0, led_[i] = {};
             offSkin_[i] = away < fromBody() ? offSkinAt(*field, cloth_.at[i]) : fromBody();
         }
         if (cloth_.at[i].y < standing - restingWithin) cloth_.at[i].y = standing;

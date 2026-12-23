@@ -320,7 +320,6 @@ private:
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
     };
-    void bringOutOfBody(const DistanceField& field);
     Now startStep(const Body& body);
     bool isHeldUp(uint32_t panel) const;
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
@@ -338,6 +337,7 @@ private:
     // How far the cloth keeps from the floor and from the body:
     // Behaviour::fromBody, or half its thickness if that is more.
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
+    void bringOut(uint32_t i, Vec3 outward, double by);
     double offSkinAt(const DistanceField& field, Vec3 at) const;
     // How stiff the cloth is, in g cm2/s2, bent so that the way from one particle to the other curves: its
     // panel's fabric's along that way, and across a seam what two fabrics in a row are together.
@@ -459,6 +459,7 @@ private:
     };
     std::vector<Led> led_;           // of each particle
     std::vector<double> fromEdge_;   // of each particle
+    std::vector<std::uint8_t> comesOut_;  // of each particle: it was put inside the body and is on its way out
     std::vector<double> offSkin_;    // of each particle: how far it keeps off the body in this step
     std::vector<double> clearance_;  // of each particle: how far the body was when this step began, if within reach
     // Of each panel's fabric, in g cm2/s2: halfway between its warp's and its weft's, how much more its warp's
