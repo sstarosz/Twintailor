@@ -1402,7 +1402,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     for (std::size_t i = 0; i < count; ++i)
         if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
     nearIn_.resize(2 * threadsToUse());
-    for (Near& found : nearIn_) found.touching.clear(), found.walls.clear(), found.held.clear();
+    for (Near& found : nearIn_) found.touching.clear(), found.walls.clear(), found.held.clear(), found.reached.clear();
     for (std::size_t stretch = 0; stretch < stretchesOf(near.size()); ++stretch) {
         constexpr std::size_t room = 1024;  // from the start, for each of the lists; they grow with more
         Near& found = nearIn_[stretch];
@@ -1517,7 +1517,9 @@ void SelfContact::pushApart(Particles& cloth) const {
 void SelfContact::keepInRoom(Particles& cloth) {
     // Of the room between two that may touch, each side may take as much as it would move towards the other. Where both
     // together would not use it up the wall holds neither back: that is most walls, and they are left aside.
-    spread(nearIn_.size(), [&](std::size_t stretch) {
+    std::size_t lists = nearIn_.size();
+    while (lists > 0 && nearIn_[lists - 1].walls.empty()) --lists;
+    spread(lists, [&](std::size_t stretch) {
         Near& found = nearIn_[stretch];
         found.reached.clear();
         for (uint32_t w = 0; w < found.walls.size(); ++w) {
@@ -1533,7 +1535,7 @@ void SelfContact::keepInRoom(Particles& cloth) {
             const double less = std::min(first, second), both = first + second;
             if (both > surely * wallUsed * wall.apart || (less > 0.0 && less < hardly * both)) found.reached.emplace_back(w, first / both);
         }
-    });
+    }, WhenBusy::WorkAlone);
     // Each particle goes along its way only up to the first wall it would reach, and only as far as its room.
     partOfWay_.resize(cloth.at.size());
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {

@@ -3,6 +3,7 @@
 // failure is running out of memory, made on purpose: this program has its own
 // operator new, so these tests are a program of their own.
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -512,4 +513,27 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     const long asks = askedByAll - before;
     std::printf("      in 60 steps the cloth asked for memory %ld times\n", asks);
     EXPECT((asks < 6), "less than once in ten steps");
+}
+
+TEST_CASE("two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step")
+{
+    const Square square(60);
+    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    sim::Placement start(1);
+    for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
+    std::array<sim::Cloth, 2> cloths{sim::Cloth(mesh, start), sim::Cloth(mesh, start)};
+    const auto bothGo = [&](int steps) {
+        const auto go = [&, steps](sim::Cloth& cloth) {
+            const sim::Body nothing;
+            for (int step = 0; step < steps; ++step) cloth.step(nothing);
+        };
+        const std::jthread other([&] { go(cloths[1]); });
+        go(cloths[0]);
+    };
+    bothGo(10);
+    const long before = askedByAll;
+    bothGo(30);
+    const long asks = askedByAll - before;
+    std::printf("      in 30 steps two cloths side by side asked for memory %ld times\n", asks);
+    EXPECT((asks < 30), "less than once in a step, the start of this test's own thread with them");
 }
