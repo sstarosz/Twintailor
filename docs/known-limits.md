@@ -365,8 +365,7 @@ label on GitHub.
   button: add it to the band's length by hand.
 - A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
   along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
-  a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
-  nothing keeps it from folding to a ridge (#74). A seam sewn start to start, whose two
+  a line's end opens over each piece anew. A seam sewn start to start, whose two
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
@@ -490,10 +489,16 @@ label on GitHub.
   shirt's front alone, the front moves away when a sleeve is moved towards it, before Play too. Give the whole garment
   one order.
 - The sleeves of the Fitted shirt samples start a little inside the arms, and the first step pushes them out.
-- A wear order (Worn > Order) only puts cloth in order where it starts. While
-  it drapes, cloth is kept from cloth the same way whatever its order, so a
-  jacket pulled hard against a shirt can still go through it, and the shirt
-  is not kept inside the jacket.
+- A wear order (Worn > Order) only puts cloth in order where it starts. Which garment is over which while it drapes the
+  cloth works out for itself, when it begins to be sewn ([decision 0131](decisions/0131-the-cloth-knows-which-garment-is-worn-over-which.md)):
+  - The one laid outside is worn over the other; where they are laid through each other, the one put on later is. Two
+    garments laid through each other and both sewn for the first time have no order, and can stay through each other.
+  - A garment is over another as a whole. A shirt tucked in at the front and out at the back is not held so.
+  - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again there is no
+    order, and cloth is moved out of cloth as the crossing itself tells.
+  - The order is not kept with the drape: a project that is opened, and cloth after a change of the pattern that draws no
+    seam in, has none until cloth is sewn again.
+  - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
   over the panel: so the panel is bent a little at the start (a front moved
@@ -537,8 +542,7 @@ label on GitHub.
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
   ten triangles do at the thumbs, inside the cuffs, of each of the Fitted shirt, the Fitted shirt and trousers and the School
-  uniform, and one of the Thigh-high stockings. In the School uniform the planes push the shirt
-  through the jacket over it at the sleeves, more than before they started so early. The planes do not
+  uniform, and one of the Thigh-high stockings. The planes do not
   free cloth that was caught between the arm and the side.
 - What keeps cloth from cloth has these limits:
   - While a garment is sewn a step can take longer than the screen's 60 a second
@@ -585,9 +589,8 @@ label on GitHub.
     over each other go through each other on the arms and the back, where the
     body pushes the inner one out
     ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
-  - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings: at the
-    collar, and where the inner one is pressed between the body and the outer one, as the shirt at the back of the
-    right elbow. A pull by hand brings it back under.
+  - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings, at the armholes and the
+    shoulders, where the inner one is pressed between the body and the outer one. A pull by hand brings it back under.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
@@ -627,8 +630,8 @@ label on GitHub.
   in, and stretched cloth springs back.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
-- Cloth does not resist folding across a seam as it does inside a panel, and a
-  pressed seam is shaded round like any other fold.
+- Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
+  is shaded round like any other fold.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
   a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
@@ -649,7 +652,7 @@ label on GitHub.
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %
   gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
   weft it is as measured.
-- Cloth does not stretch while its seams are being sewn, only once they are closed.
+- Cloth does not stretch while the seams of its garment are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
 - Across a seam cloth has one stiffness, halfway between its warp's and its weft's. A real fabric also gets
