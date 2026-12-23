@@ -57,12 +57,13 @@ test("the page has the answers before the films, and first the films of what bec
     assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
     assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
 });
-test("the page has the day a set-up was added and what it says with the answers, to sort by before a film is open", () => {
+test("the page has the day a set-up was added and what it says and tests with the answers, to sort by before a film is open", () => {
     const mine = run("mine", [answer(80)]);
-    Object.assign(mine.cases[0], {added: "2026-12-22", says: "It should stop."});
+    Object.assign(mine.cases[0], {added: "2026-12-22", says: "It should stop.", properties: ["friction"]});
     const made = pageOf([mine]), film = made.indexOf('<script type="text/plain"');
     assert.match(made.slice(0, film), /"added":"2026-12-22","says":"It should stop\."/);
-    assert.doesNotMatch(made.slice(film), /"added"|"says"/);
+    assert.match(made.slice(0, film), /"properties":\["friction"\]/);
+    assert.doesNotMatch(made.slice(film), /"added"|"says"|"properties"/);
 });
 
 test("flat cloth is drawn with its faces half a thickness off on both sides, and a rim along its outline alone", () => {
