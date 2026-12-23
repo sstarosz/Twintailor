@@ -21,13 +21,19 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Four pieces apart on the floor, all drawn to one middle at once | no hole, and the whole neither moves away nor turns |
 | Four pieces with one middle, and a band across a seam that may fold, with particles and fabrics of one kind or two | no hole and no crossing where the corners meet |
 | A stretched band round a post, straight and narrowing | it holds or slips as its friction says |
+| Wrinkles: a strip held at its ends 20 % closer together than it is long; a sheet held at its four sides, pulled longer one way and pushed together the other, of two stiffnesses | the strip keeps its length and sags as deep as a thread as long; the sheet folds along the pull, each fold and the hollow beside it 2 √π (stiffness / pull)^¼ √length wide (Cerda and Mahadevan, 2003). Today the softer sheet has 4 folds at 2 cm and 5 at 1 cm, of 6 |
+| More wrinkles: a strip sewn to an edge half and a third as long, as a ruffle; a sleeve on an arm, its ends held 20 % closer together than it is long | the free edge of the ruffle and the sleeve keep their length, the ruffle hangs below its seam, and no fold goes through another. Today the longer ruffle does, and the sleeve with 1 cm particles |
+| A tight band drawn shut over a loose tube on a post, as a waistband over a shirt | the band holds, and is over the tube. Today it goes through the tube whole and ends under it, with no crossing left: so the part of it that is covered is asked too |
+| A sheet sewn by its left edge to its right one, dropped on the floor | the upper half lies on the lower |
+| Fast cloth: sheets that fall 2 m edge on, alone and five side by side; a sheet drawn over a long one at 50, 150 and 300 cm/s | as fast as weight and air let it, and as fast as the hand, hardly longer than it is cut and still on top; it may bend and trail behind the hand. Today a sheet with 2 cm particles falls at most 1.7 m/s, five at 1.2 m/s, and one drawn over cloth at 3 m/s is stretched to many times its length, or lost |
+| A sheet at rest on a ball while, a metre away, a seam that cannot shut is given up, or a hand lets go of other cloth | it does not move. Today it jumps by 1.5 to 3 mm when the seam is given up |
 
 Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 6 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting` or `band` runs one test):
+After a change, beside that run (`--only fold`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `wrinkles`, `fast` or `rest` runs one test):
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
@@ -88,8 +94,10 @@ counts again. Older runs, and the history on GitHub, are grouped by the same lis
 A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
 everywhere, the page says so and leaves the time out of both scores.
 
-The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name, or newest first, by the day a set-up was added (those from before 22 December 2026 have no day and come last). A set-up added since then says under its title, in one line, what happens in it and what should. "Collapse all"
+The All list is grouped by test or by particle size, and sorted as asked: by score, change, time or name, or newest first: then those that were added together stand under one heading, with the day and the time, the newest on top (those from before 22 December 2026 come last). A new set-up gets the time in `added`, the same for all of one pull request. A set-up added since then says under its title, in one line, what happens in it and what should. "Collapse all"
 leaves only the groups with their scores.
+
+Where a place of the cloth stops being a number, the cloth is lost: the film ends there, and every answer of the set-up has 0 points.
 
 Only how a set-up ends counts: crossings while the pieces are being sewn are listed and do not lower
 the points, as they may live for one step of 1/60 s and leave no trace.
@@ -117,22 +125,17 @@ It becomes a set-up when its turn comes, and its line then goes.
 
 | Set up | Right answer | From |
 | --- | --- | --- |
-| A sheet with 2 cm particles pulled over cloth at 50, 150 and 300 cm/s | it goes as fast as it is pulled, at each speed; reported to stop at about 108 cm/s, to be measured | layering, 22 December 2026 |
-| A sheet falls 2 m, flat and on its edge, alone and with others a few mm apart | as fast as its weight and the air let it, and layers together no slower than one; reported to be at most about 3 m/s, and slower in layers, to be measured | layering, 22 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every stitch is within 2 cm, 0.3 to 0.6 s | [known limits](known-limits.md) |
-| Cloth at rest on a body, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
+| Cloth sewn on a body and at rest, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
 | A sleeve drawn along a sleeve on an arm, the one under it with wrinkles, not smooth | the outer one catches on the wrinkles: it comes along less easily than over a smooth one, and neither goes through the other | the owner, 22 December 2026 |
-| Wrinkles, whether cloth makes them: a flat sheet pushed together by 10 %, and a sleeve pushed up an arm | the sheet buckles and keeps its length, the sleeve folds into rings | the owner, 22 December 2026 |
-| Wrinkles, whether they are right: a strip stretched at its two ends | as wide as Cerda and Mahadevan's formula says for its thickness and stretch, to be looked up | the owner, 22 December 2026 |
-| Wrinkles, whether they are right: a round cloth hung over a smaller disc (the Cusick drape test) | a stiffer fabric has fewer folds and a larger share of the ring in its shadow (the drape coefficient) | the owner, 22 December 2026 |
+| How sharp the folds of a sleeve pushed up an arm are | cloth bends in rounds as wide as its stiffness asks; today it lies crumpled, and no answer asks for that | wrinkles, 22 December 2026 |
+| A strip on the floor, its two ends pushed together by 10 and 20 % | as many folds with 2 cm as with 1 cm particles; today two and one | wrinkles, 22 December 2026 |
+| Wrinkles, whether they are right: a round cloth hung over a smaller disc (the Cusick drape test) | a stiffer fabric has fewer folds and a larger share of the ring in its shadow (the drape coefficient), to be held against values measured in a laboratory, still to be found | the owner, 22 December 2026 |
 | Each of these with 2 cm and with 1 cm particles | as many folds with both | the owner, 22 December 2026 |
 | Clean topology: the mesh of a sewn garment, where three and four panels meet too, as another program reads it | one point where seams meet, no gap, no edge on more than two faces, no face without area, triangles near equal | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
-| A strip sewn to an edge half its length, as a ruffle is, and to one a third of it | the seam shuts, and the long side stands in waves that do not go through each other | the owner, 22 December 2026 |
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin | layering, 22 December 2026 |
-| A tight band drawn shut over a loose sheet on a body, as a waistband over a tucked shirt | the band closes, the sheet stays under it, no crossings | the School uniform sample, 22 December 2026 |
-| A sheet sewn by its left edge to its right one, dropped on the floor: a flat loop | two layers that lie apart; today they lie through each other | a test of the solver, 22 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
 | A tight waistband sewn over a loose shirt, and a hand that then pulls the shirt out of it | the shirt hangs over the band and nothing pushes it back under | cloth of one garment through another, 23 December 2026 |
@@ -140,7 +143,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
-- Moving sheets are compared with the solver's own air drag, not with real air.
+- Moving sheets are compared with the solver's own air drag, not with real air. Sheets that fall do so edge on, as real air hardly slows them so.
 - The time of a step is that of the computer it ran on: compare runs of one computer only.
 - Garments and repeated timings are not in it. On GitHub the time of a step is not rated at all, as its computers differ.
 - The history on GitHub is of answers from there. A run of your own machine is compared with another of your own.
