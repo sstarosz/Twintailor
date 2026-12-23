@@ -256,7 +256,7 @@ private:
         std::array<float, 4> curve{};
         float hard = 0.0F;
     };
-    void readySlowing(double seconds);  // between two times that it is slowed
+    void readySlowing(double seconds);  // of a sub-step
     void slowBending(uint32_t panel);  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
@@ -500,8 +500,8 @@ private:
         std::vector<Slowed> bends;
         std::vector<Column> columns;
         std::vector<Entry> entries;
-        // slowBending()'s, of each row: its speed, what it has lost of it so far, and what pulls at it and then changes it.
-        std::vector<Row> speed, lost, change;
+        // slowBending()'s, of each row: its speed, and what pulls at it and then changes it.
+        std::vector<Row> speed, change;
     };
     std::vector<Slowing> slowing_;  // of each panel
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
