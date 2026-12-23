@@ -1544,9 +1544,9 @@ TEST_CASE("cloth that goes through cloth falls with it: what holds the two toget
     const Placement start = arranged(doc, mesh);
     REQUIRE(crossings(mesh, start) > 0);
     Cloth cloth(mesh, start);
-    const auto height = [](const Placement& cloth) {
+    const auto height = [](const Placement& now) {
         double all = 0.0, count = 0.0;
-        for (const std::vector<Vec3>& panel : cloth)
+        for (const std::vector<Vec3>& panel : now)
             for (const Vec3& at : panel) all += at.y, ++count;
         return all / count;
     };

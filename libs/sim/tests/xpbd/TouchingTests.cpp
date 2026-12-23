@@ -160,7 +160,7 @@ TEST_CASE("what is sewn together passes by each other's neighbours")
     std::vector<uint32_t> sewnFirst(cloth.at.size() + 1, 2), sewnTo{further, 0};
     sewnFirst.front() = 0;
     std::fill_n(sewnFirst.begin() + 1, further, 1U);
-    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo}, cloth.leftOut);
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo, {}}, cloth.leftOut);
     const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
     const auto nextTo = [&](uint32_t i, uint32_t to) { return dot(cloth.flat[i] - cloth.flat[to], cloth.flat[i] - cloth.flat[to]) < 1.5 * 1.5; };
     std::vector<Touch> expected = cloth.foundInTurn(1.5);
