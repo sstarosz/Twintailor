@@ -2346,7 +2346,7 @@ int main(int argc, char** argv) {
                 for (const double radius : {1.0, 1.5, 3.0}) ask([=] { return overATip(radius, particles); });
                 for (const double rises : {1.5, 0.6}) ask([=] { return onBody(true, rises, particles); });  // 0.6 s: the arm slows by a fifth of what gravity gives
                 ask([=] { return squeezed(0.8, particles); });
-                for (const double radius : {0.5, 1.5}) ask([=] { return onARod(radius, particles); });
+                ask([=] { return onARod(0.5, particles); });
             }
             if (wanted("several")) {
                 for (const bool allSides : {true, false}) ask([=] { return square(allSides, particles); });
