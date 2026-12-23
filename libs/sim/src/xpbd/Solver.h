@@ -522,11 +522,11 @@ private:
     std::vector<uint32_t> garmentOf_;  // of each panel
     std::vector<Garment> garments_;
 
-    double howFarInside(Vec3 at, uint32_t garment) const;  // 1 inside the cloth of a garment, 0 outside, between them at its openings
+    bool isInsideOf(Vec3 at, uint32_t garment) const;  // whether the cloth of the garment is round the point
     void findWaysOut();
     // Every triangle by the place it is at, to find those near a particle; and the way out of the cloth, at each and at each particle.
     void sortFaces(double cell);
-    template <class Wanted, class Each> void facesNear(Vec3 at, double within, const Wanted& wanted, const Each& each) const;
+    template <class Wanted, class Each> void facesNear(Vec3 at, const double& within, const Wanted& wanted, const Each& each) const;
     double cell_ = 1.0;
     std::vector<std::pair<uint64_t, uint32_t>> facesByPlace_;
     std::vector<Vec3> outOfFace_;
@@ -537,7 +537,9 @@ private:
         Vec3 middle, facing;  // as long as twice the area
         double reach = 0.0;
     };
-    std::vector<Patch> patches_;
+    std::vector<Patch> patches_, wholes_;  // and patches near each other: patchesOfWholes_ from `first` to `last`
+    std::vector<uint32_t> patchesOfWholes_;
+    std::vector<std::pair<uint64_t, uint32_t>> byWhole_;
     // A particle that is on the wrong side of a triangle of another garment, or was when the step began.
     struct WrongSide {
         uint32_t particle = 0, face = 0;
@@ -553,6 +555,7 @@ private:
     std::optional<OffFace> offFace(const WrongSide& one) const;
     std::vector<WrongSide> wrongSides_;
     std::vector<std::vector<WrongSide>> wrongIn_;
+    std::vector<uint32_t> nearestUnder_;  // of each particle: the nearest triangle of the garments worn under its own, at the latest look
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
     std::vector<char> says_;                       // of each thread: whether it says an order just now
