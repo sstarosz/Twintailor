@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -47,16 +48,18 @@ struct TwoSheets {
         cloth.friction.assign(count, 0.3);
         cloth.thickness.assign(count, touching);
         cloth.draped.assign(count, 0);
+        cloth.heldUp.assign(2, 0);
+        cloth.free.resize(count);
         cloth.pushedApart.resize(count);
         cloth.pushedOut.resize(count);
         cloth.pressed.resize(count);
-        contact.know(cloth, faces);
+        contact.know(cloth, faces, {});
         contact.lookAmong(cloth, {}, std::vector<char>(count, 0));
     }
 
     // Moves the upper sheet by `by` and the lower by `lower`, as far as there is room.
     void move(Vec3 by, Vec3 lower, bool sewing) {
-        if (contact.isOld(cloth, touching)) {
+        if (contact.isOld(cloth, touching, 0.0)) {
             contact.enclose(cloth);
             contact.find(cloth, 1.0);
             contact.list(cloth, 1.0);
@@ -108,4 +111,52 @@ TEST_CASE("cloth that has room is left where it is, to the last digit")
         if (sheets.cloth.panelOf[i] == 1) meant[i] = meant[i] + by;
     sheets.move(by, {}, false);
     EXPECT(std::ranges::equal(sheets.cloth.at, meant, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }), "nothing is rounded on the way");
+}
+
+TEST_CASE("a corner that has next to no share of a contact is not thrown by it")
+{
+    // Everything stands still but one corner of the upper sheet. It lies nearer to the lower than they may touch, and a
+    // particle of the lower lies almost under the corner beside the free one.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t free = across * across + (across / 2) * across + across / 2;
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        cloth.lightness[i] = i == free ? 1.0 : 0.0;
+        if (cloth.panelOf[i] == 1) cloth.at[i] = {cloth.flat[i].x - 0.002, 0.8 * touching, cloth.flat[i].y - 0.001};
+    }
+    cloth.before = cloth.from = cloth.at;
+    const Vec3 from = cloth.at[free];
+    sheets.move({}, {}, false);
+    sheets.contact.pushApart(cloth);
+    const double went = length(cloth.at[free] - from);
+    std::printf("      a corner beside a contact went %.3f cm, the two %.3f cm too near\n", went, 0.2 * touching);
+    EXPECT((went > 0.0), "it is pushed off the cloth it is too near to");
+    EXPECT((went < touching), "and no further than the two were too near, or about");
+}
+
+TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what pushes it about")
+{
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i % 2 == 0 ? 0.2 : -0.2;
+    sheets.contact.isOld(cloth, touching, 0.0);
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth, false);
+    sheets.contact.moveOut(cloth, false);
+    const std::size_t middle = across * across + (across / 2) * across + across / 2;
+    REQUIRE(sheets.contact.tangled(middle));
+    REQUIRE(!sheets.contact.tangled(0));
+    cloth.lightness[0] = 0.0;  // the lower sheet is pinned at a corner
+    const auto speedAfter = [&](Vec3 free, Vec3 pushedTo) {
+        std::ranges::fill(cloth.free, free);
+        std::ranges::fill(cloth.speed, pushedTo);
+        sheets.contact.moveTanglesAsOne(cloth);
+        return cloth.speed[middle];
+    };
+    EXPECT(length(speedAfter({0, -50, 0}, {0, -50, 0}) - Vec3{0, -50, 0}) < 1e-9, "what nothing holds goes on falling");
+    EXPECT(length(speedAfter({0, -1, 0}, {0, 0, 0})) < 1e-9, "what is held stays where it is");
+    EXPECT(length(speedAfter({0, 0, 0}, {30, 0, 0})) < 1e-9, "a push sets nothing going that was at rest");
+    EXPECT(length(speedAfter({0, -10, 0}, {0, 40, 0})) < 1e-9, "nor does it throw back what fell");
 }

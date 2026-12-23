@@ -144,9 +144,8 @@ label on GitHub.
 - A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
   layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
   asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
-- Pleats folded 180 degrees lie flat and hardly show, and cloth lying on cloth so does not always come to rest: two
-  knife pleats go on moving at 3 cm/s with particles 1.5 cm apart, and rest at 1 and 2 cm. And a step of the Pleated skirt takes about three times as long. The
-  pleated samples fold theirs 140 and 145 degrees.
+- Pleats folded 180 degrees lie flat and hardly show, and a step of the Pleated skirt takes about three times as long with
+  them. The pleated samples fold theirs 140 and 145 degrees.
 
 ### Pleats
 
@@ -629,8 +628,6 @@ label on GitHub.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
   a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
-- Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
-  fall slower still.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3

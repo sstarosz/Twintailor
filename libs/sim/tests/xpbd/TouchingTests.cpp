@@ -32,6 +32,7 @@ struct Crumpled {
     std::vector<std::array<uint32_t, 3>> faces;
     std::vector<std::array<uint32_t, 2>> sides;
     std::vector<char> leftOut;
+    std::vector<uint32_t> layer;  // of each triangle, if the pattern has a crease
 
     explicit Crumpled(uint32_t across, double flatness = 1.0)
     {
@@ -54,19 +55,32 @@ struct Crumpled {
         sheet.assign(at.size(), 0);
         leftOut.assign(at.size(), 0);
     }
+    // A crease up the pattern at `x`.
+    void creaseAt(double x)
+    {
+        crease = x;
+        for (const std::array<uint32_t, 3>& f : faces) layer.push_back((flat[f[0]].x + flat[f[1]].x + flat[f[2]].x) / 3.0 < x ? 0 : 1);
+    }
+    double crease = std::numeric_limits<double>::infinity();
     [[nodiscard]] std::vector<Touch> found(double reach) const 
     {
-        Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}}, leftOut);
+        Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}, layer}, leftOut);
         const std::span<const Touch> near = nearby.within(at, reach);
         return {near.begin(), near.end()};
     }
     [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const
     {
         const auto apart = [&](std::initializer_list<uint32_t> ones, std::initializer_list<uint32_t> others) {
+            // Beside a crease two that lie on either side of it are no neighbours, though near in the pattern.
+            const auto on = [&](double side) {
+                const auto in = [&](uint32_t i) { return side * (flat[i].x - crease) >= 0.0; };
+                return std::ranges::all_of(ones, in) && std::ranges::all_of(others, in);
+            };
+            const bool oneLayer = on(-1.0) || on(1.0);
             for (const uint32_t a : ones)
                 for (const uint32_t b : others) {
                     const Vec2 way = flat[a] - flat[b];
-                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || dot(way, way) < 1.5 * 1.5) return false;
+                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || (oneLayer && dot(way, way) < 1.5 * 1.5)) return false;
                 }
             return true;
         };
@@ -118,6 +132,11 @@ TEST_CASE("the search finds just the pairs that trying every pair finds")
     expectAll(partly, 0.7, "cloth with particles left out");
 
     expectAll(Crumpled(16, 0.0), 0.7, "cloth pressed into a thin ring");
+
+    Crumpled creased = cloth;
+    creased.creaseAt(9.0);
+    expectAll(creased, 0.7, "cloth with a crease");
+    EXPECT((creased.found(0.7).size() > cloth.found(0.7).size()), "beside its crease more may touch than in cloth without one");
 }
 
 TEST_CASE("the search lists what it finds in the same order each time")

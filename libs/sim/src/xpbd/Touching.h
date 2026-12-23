@@ -46,6 +46,9 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
+    // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
+    // beside the crease between them, so they are neighbours there only where they have a particle in common. Empty: no creases.
+    std::span<const uint32_t> layer;
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
@@ -59,8 +62,9 @@ public:
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
     // over one another ended up through each other more often. The list is good until the next search.
     std::span<const Touch> within(std::span<const Vec3> at, double reach);
-    // The same in its three parts, one after the other, each to be timed by itself.
-    void enclose(std::span<const Vec3> at);
+    // The same in its three parts, one after the other, each to be timed by itself. `further`: of each particle, how much
+    // further away than `reach` what it may touch is looked for, for one that moves fast; none if it is empty.
+    void enclose(std::span<const Vec3> at, std::span<const double> further = {});
     void find(std::span<const Vec3> at, double reach);
     void putInOrder();
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
@@ -95,6 +99,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
     std::vector<std::vector<uint32_t>> bySeam_;  // of each particle, in order; empty where nothing is sewn
+    std::vector<double> further_;  // of each particle, as enclose() was told
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
     std::vector<std::vector<Touch>> found_;  // by each stretch of the search

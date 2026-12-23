@@ -85,6 +85,43 @@ TEST_CASE("a held particle is led by the hand and the cloth follows it")
     EXPECT((!cloth.holding()), "a particle that is not there is not held");
 }
 
+TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and the cloth flies on when it is let go")
+{
+    // The held particle was at its place for the step within its first few sub-steps, at 3 m a second, and stood still for
+    // the rest: sixty times a second the cloth was jerked along, and it was drawn through the cloth it lay on.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 200, 0}, .tilt = 90});
+    for (const double distance : {2.0, 1.0}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        // By the middle of an edge, along the cloth.
+        const std::vector<Vec3>& at = cloth.positions()[0];
+        const auto led = static_cast<uint32_t>(std::ranges::max_element(at, {}, [](Vec3 p) { return p.x - 0.1 * std::abs(p.z); }) - at.begin());
+        const Vec3 from = at[led];
+        const auto along = [&] {
+            double all = 0.0;
+            for (const Vec3& p : cloth.positions()[0]) all += p.x;
+            return all / static_cast<double>(cloth.positions()[0].size());
+        };
+        constexpr double speed = 150.0;
+        double stretch = 0.0;
+        for (int i = 1; i <= 30; ++i) {
+            cloth.hold(0, led, from + Vec3{speed * i / 60.0, 0, 0});
+            cloth.step(Body{});
+            if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+        }
+        cloth.letGo();
+        const double before = along();
+        cloth.step(Body{});
+        const double flies = (along() - before) * 60.0;
+        std::printf("      led at %.0f cm/s, particles %.0f cm apart: stretched %.0f%%, and flies on at %.0f cm/s\n", speed, distance, 100.0 * stretch, flies);
+        EXPECT((stretch < 0.05), "the hand does not stretch it");
+        EXPECT((flies > 0.7 * speed), "let go, it goes on about as fast as it was led");
+    }
+}
+
 TEST_CASE("a panel left out stays where it is and nothing touches it; taken back, it carries on")
 {
     // Two sheets lying flat in the air, one above the other.
@@ -487,28 +524,44 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats fo
     EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
 }
 
-TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
-{
-    // The panel of the test above, at 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step), each fold two particle
-    // distances wide. Particles beside a crease, and the edges of two folds that meet, were kept a particle distance
-    // apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5 to 7 cm/s for good.
-    for (const double distance : {2.0, 1.5, 1.0}) {
+// The panel of the test above, each fold two particle distances wide, its creases pressed by `angle` degrees and its pleats
+// `further` apart than those, as cm at particles 1.5 cm apart. It hangs from its upper edge, folded or still flat.
+struct NarrowPleats {
+    ClothMesh mesh;
+    Cloth cloth;
+
+    static NarrowPleats of(double distance, double angle, double further = 0.0, bool fromFlat = false)
+    {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const double scale = distance / 1.5;
-        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(24.0 * scale), .height = 20_cm});
-        const auto fold = [&](double at, double angle) {
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr((24.0 + further) * scale), .height = 20_cm});
+        const auto fold = [&](double at, double turned) {
             const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
-            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+            doc.add(panel, Crease{.line = line.line(), .angle = turned});
         };
-        fold(6.0 * scale, -140.0);
-        fold(9.0 * scale, 140.0);
-        fold(15.0 * scale, 140.0);
-        fold(18.0 * scale, -140.0);
+        fold(6.0 * scale, -angle);
+        fold(9.0 * scale, angle);
+        fold((15.0 + further) * scale, angle);
+        fold((18.0 + further) * scale, -angle);
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
-        Cloth cloth(mesh, arranged(doc, mesh));
+        ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Placement start = arranged(doc, mesh);
+        if (fromFlat)
+            for (std::size_t i = 0; i < start[0].size(); ++i) start[0][i] = {mesh.panels[0].points[i].x, 100.0 + mesh.panels[0].points[i].y, 0.0};
+        Cloth cloth(mesh, start);
         for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        return {std::move(mesh), std::move(cloth)};
+    }
+};
+
+TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
+{
+    // At 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step). Particles beside a crease, and the edges of two folds that meet,
+    // were kept a particle distance apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5
+    // to 7 cm/s for good.
+    for (const double distance : {2.0, 1.5, 1.0}) {
+        auto [mesh, cloth] = NarrowPleats::of(distance, 140.0);
         run(cloth, Body{}, 4.0);
         double fastest = 0.0;
         while (cloth.time() < 6.0) {
@@ -520,6 +573,40 @@ TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance
         EXPECT((fastest < 1.0), "from 4 to 6 s no particle goes faster than 1 cm/s");
         EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth goes through cloth");
     }
+}
+
+TEST_CASE("pleats pressed flat hang without going through themselves, however far apart they are")
+{
+    // Where a layer hung from its pins touched the pinned edge of the next, one corner beside them was thrown up to 24 cm in
+    // one correction: the cloth went through itself in hundreds of places, and in one case of three broke down altogether.
+    for (const double distance : {2.0, 1.5})
+        for (const double further : {1.5, 2.5, 4.0}) {
+            auto [mesh, cloth] = NarrowPleats::of(distance, 180.0, further);
+            std::size_t most = 0;
+            double fastest = 0.0;
+            while (cloth.time() < 3.0) {
+                cloth.step(Body{});
+                most = std::max(most, crossings(mesh, cloth.positions()));
+                fastest = std::max(fastest, cloth.fastest());
+            }
+            std::printf("      pleats pressed flat at %.1f cm, %.1f cm further apart: at most %zu triangles through each other, fastest %.0f cm/s\n", distance, further, most, fastest);
+            EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
+            EXPECT((most == 0), "no cloth goes through cloth at any time");
+        }
+}
+
+TEST_CASE("pleats that fold from flat never go through themselves beside their creases")
+{
+    // The two layers beside a crease were taken for neighbours in the mesh, and nothing kept them from each other.
+    auto [mesh, cloth] = NarrowPleats::of(2.0, 180.0, 0.0, true);
+    std::size_t most = 0;
+    while (cloth.time() < 6.0) {
+        cloth.step(Body{});
+        most = std::max(most, crossings(mesh, cloth.positions()));
+    }
+    std::printf("      pleats folded from flat: at most %zu triangles through each other\n", most);
+    EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
+    EXPECT((most == 0), "no cloth goes through cloth at any time");
 }
 
 //----------------------------------------------------------------------------
@@ -1325,12 +1412,12 @@ TEST_CASE("the cloth under a hand is led through other cloth, and what lies on c
 
 TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction say, and lies still where the slope is less steep than its friction")
 {
-    for (const double slope : {17.0, 22.0}) {
+    for (const double slope : {17.0, 22.0, 40.0}) {  // at 40 it reaches 3 m a second
         constexpr double friction = 0.35;
         Document doc;
         const FabricId fabric = doc.add(Fabric{.name = "sheet", .friction = friction});
         const PanelId under = doc.add(Panel{.name = "under", .fabric = fabric});
-        doc.add(under, Rect{.width = 24_cm, .height = 60_cm});
+        doc.add(under, Rect{.width = 24_cm, .height = 300_cm});
         const PanelId over = doc.add(Panel{.name = "over", .fabric = fabric});
         doc.add(over, Rect{.width = 14_cm, .height = 14_cm});
         doc.arrange(under, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
@@ -1384,6 +1471,57 @@ TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside th
     const std::size_t through = crossings(mesh, cloth.positions());
     std::printf("      a sleeve drawn shut over another: %zu crossings\n", through);
     EXPECT((!cloth.sewing() && through < 10), "both are shut, and next to no cloth goes through cloth");
+}
+
+TEST_CASE("cloth falls as fast as its weight and the air let it, alone and with other cloth close to it")
+{
+    for (const int sheets : {1, 3}) {
+        Document doc;
+        const FabricId fabric = doc.add(Fabric{});
+        for (int i = 0; i < sheets; ++i) {
+            const PanelId sheet = doc.add(Panel{.name = "sheet", .fabric = fabric});
+            doc.add(sheet, Rect{.width = 14_cm, .height = 14_cm});
+            doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 400.0 + 0.5 * i, 0}, .tilt = 90});
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const Placement start = arranged(doc, mesh);
+        Cloth cloth(mesh, start);
+        run(cloth, Body{}, 0.75);
+        const double drag = Behaviour{}.airDrag, seconds = 0.75;
+        const double right = 981.0 / drag * (seconds - (1.0 - std::exp(-drag * seconds)) / drag);
+        for (int i = 0; i < sheets; ++i) {
+            const double fallen = start[i].front().y - cloth.positions()[i].front().y;
+            std::printf("      sheet %d of %d fell %.1f cm in %.2f s, %.1f is right\n", i + 1, sheets, fallen, seconds, right);
+            EXPECT((std::abs(fallen - right) < 0.03 * right), "as far as anything falls in that time");
+        }
+        EXPECT((crossings(mesh, cloth.positions()) == 0), "and none goes through another");
+    }
+}
+
+TEST_CASE("cloth that goes through cloth falls with it: what holds the two together does not hold them up")
+{
+    Document doc;
+    for (const double tilt : {90.0, 0.0}) {
+        const PanelId sheet = doc.add(Panel{.name = "sheet"});
+        doc.add(sheet, Rect{.width = 14_cm, .height = 14_cm});
+        doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 400, tilt > 0.0 ? 0.7 : 0.0}, .tilt = tilt});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement start = arranged(doc, mesh);
+    REQUIRE(crossings(mesh, start) > 0);
+    Cloth cloth(mesh, start);
+    const auto height = [](const Placement& cloth) {
+        double all = 0.0, count = 0.0;
+        for (const std::vector<Vec3>& panel : cloth)
+            for (const Vec3& at : panel) all += at.y, ++count;
+        return all / count;
+    };
+    run(cloth, Body{}, 0.5);
+    const double drag = Behaviour{}.airDrag, seconds = 0.5;
+    const double right = 981.0 / drag * (seconds - (1.0 - std::exp(-drag * seconds)) / drag);
+    const double fallen = height(start) - height(cloth.positions());
+    std::printf("      two sheets through each other fell %.1f cm in %.2f s, %.1f is right\n", fallen, seconds, right);
+    EXPECT((std::abs(fallen - right) < 0.05 * right), "as far as anything falls in that time");
 }
 
 TEST_CASE("cloth that goes through cloth is moved back out of it")
