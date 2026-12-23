@@ -1960,6 +1960,11 @@ Solver::Now Solver::startStep(const Body& body) {
             if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
         }
     }
+    // Pieces held up for their seams are pushed out of the body at once, not by and by as loose cloth: coming out while the
+    // seams close, pleats folded through each other twice as often.
+    if (sewing())
+        for (std::size_t i = 0; i < comesOut_.size(); ++i)
+            if (comesOut_[i] != 0 && isHeldUp(cloth_.panelOf[i])) comesOut_[i] = 0;
     lap(StepPart::Start);
     return now;
 }
