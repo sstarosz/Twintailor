@@ -1078,7 +1078,6 @@ constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
 constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
 constexpr double wallUsed = 0.9;        // of its share of the way to a wall: two that come towards each other still do not meet
-constexpr double creeps = 0.3;          // cm: so much further round cloth that crept from where it was the search looks at most
 constexpr double goodForTimes = 2.0;    // a search looks as far ahead of cloth as it goes until its room is measured so many times
 constexpr double notFolded = 2.0;       // times how near two parts of one panel are: nearer than that in its pattern, no fold lies between them
 constexpr int passesForWalls = 8;       // at most: what one stops may stop another, and that the next; and as many again in which none makes room
@@ -1277,12 +1276,7 @@ void SelfContact::goOnTogether(const Particles& cloth, std::span<const char> whi
 // What moves fast is looked round further, so that the search is good for as long.
 void SelfContact::enclose(const Particles& cloth) {
     further_.resize(cloth.at.size());
-    // And round what does not get on but goes to and fro, as in a tangle, or crept away from where it was at the last search. One
-    // such particle would else ask for the search of the whole cloth again and again.
-    for (std::size_t i = 0; i < further_.size(); ++i) {
-        const double goes = cloth.lightnessOf(i) == 0.0 ? 0.0 : length(cloth.speed[i]) * seconds_;
-        further_[i] = std::max(std::min(moved_[i], creeps), goodForTimes * std::max(farAhead_[i], goes));
-    }
+    for (std::size_t i = 0; i < further_.size(); ++i) further_[i] = goodForTimes * farAhead_[i];
     if (nearby_) nearby_->enclose(cloth.at, further_);
 }
 
