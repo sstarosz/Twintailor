@@ -185,8 +185,9 @@ template <class Each> void Nearby::Groups::eachMet(const std::array<float, 3>& f
     if (!boxes.empty()) down(down, levels.size() - 2, 0);
 }
 
-Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut)
+Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen)
     : faces_(std::move(faces)), sides_(std::move(sides)), leftOut_(leftOut.begin(), leftOut.end()) {
+    if (std::ranges::contains(frozen, char{1})) frozen_.assign(frozen.begin(), frozen.end());
     const std::size_t count = pattern.flat.size();
     const auto spot = [&](uint32_t i) { return Vec3{pattern.flat[i].x, pattern.flat[i].y, 1e4 * pattern.sheet[i]}; };  // sheet by sheet
     const auto middles = [&](const auto& things) {
@@ -341,6 +342,7 @@ void Nearby::find(std::span<const Vec3> at, double reach) {
     for (const std::array<uint32_t, 2>& side : sides_) all += length(at[side[1]] - at[side[0]]);
     const double perCm = 1.0 / std::max(reach, all / static_cast<double>(sides_.size()));
     const auto take = [&](Touch touch, std::vector<Touch>& found) {
+        if (!frozen_.empty() && std::ranges::all_of(touch.who, [&](uint32_t i) { return frozen_[i] != 0; })) return;
         touch.apart = nearestOf(touch, at).apart;
         if (!(touch.apart < reach)) return;
         const std::array<uint32_t, 4>& who = touch.who;

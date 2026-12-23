@@ -53,6 +53,10 @@ constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
 constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
+// A panel that is frozen, selected or both, whatever its fabric: bright, as the light on the cloth darkens them.
+constexpr Colour frozenColour{0.72F, 0.89F, 1.0F};  // as on the table
+constexpr Colour selectedPanelColour{1.0F, 0.83F, 0.3F};
+constexpr Colour selectedFrozenColour{1.0F, 0.95F, 0.68F};
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
@@ -73,7 +77,7 @@ constexpr Colour colourOf(FabricColour fabric) {
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
-// shows at a glance and what it is (selected, an instance) still does.
+// shows at a glance and what it is (its fabric, an instance) still does.
 constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green * 0.61F, front.blue * 0.77F, front.alpha}; }
 
 // The particles along a shown panel's edge, where the cloth has them now, with how far along the edge each lies,
@@ -824,15 +828,21 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         Surface surface;
         // A panel taken out of the document is still in the mesh until that is made again.
         const Fabric fabric = doc.contains(panel.panel) ? doc.get(doc.fabricOf(panel.panel)) : Fabric{};
-        const bool marked = selected || (instance && options.markInstances);
-        surface.colour = selected ? selectedColour : marked ? instanceColour : colourOf(fabric.front);
+        const bool marked = instance && options.markInstances;
+        surface.colour = marked ? instanceColour : colourOf(fabric.front);
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.
         if (!session.panelActive(panel.panel)) {
             surface.colour.alpha = inactiveAlpha;
             surface.nearestOnly = true;
         }
+        const bool frozen = session.panelFrozen(panel.panel);
+        if (frozen || selected) {
+            const float alpha = surface.colour.alpha;
+            surface.colour = !selected ? frozenColour : frozen ? selectedFrozenColour : selectedPanelColour;
+            surface.colour.alpha = alpha;
+        }
         surface.back = behind(surface.colour);
-        if (fabric.back && !marked) {
+        if (fabric.back && !marked && !frozen && !selected) {
             surface.back = colourOf(*fabric.back);
             surface.back->alpha = surface.colour.alpha;
         }

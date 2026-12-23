@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QToolButton>
+#include <QTreeWidgetItemIterator>
 #include <QWheelEvent>
 #include <algorithm>
 #include <array>
@@ -354,6 +355,51 @@ int main(int argc, char** argv) {
         window.findChild<QAction*>("tableGrain")->trigger();
         window.chooseSetting(doc.fabrics().back());
         shots.save("fabric stretch");
+    });
+
+    shots.scene("freeze", [&] {
+        // The school uniform a garment at a time: the shirt draped alone and frozen, then the skirt sewn over it. No jacket.
+        window.openSample(14);
+        shots.settle();
+        const Document& doc = window.session().document();
+        const auto shown = [&](PanelId panel, bool on) {
+            emit window.outliner()->panelActiveChanged(panel, on);
+            emit window.outliner()->panelShownChanged(panel, on);
+        };
+        const auto of = [&](PanelId panel, const char* garment) { return doc.get(panel).name.contains(garment); };
+        std::vector<PanelId> shirt, skirt;
+        for (const PanelId panel : doc.panels()) {
+            if (!of(panel, "jacket")) (of(panel, "skirt") || of(panel, "waistband") ? skirt : shirt).push_back(panel);
+            shown(panel, std::ranges::contains(shirt, panel));
+        }
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        const auto playUntil = [&](double time) {
+            window.shelf()->simulate()->setChecked(true);
+            for (int i = 0; i < 2000 && window.session().cloth().time < time; ++i) window.tick();
+            window.shelf()->simulate()->setChecked(false);
+        };
+        playUntil(4.0);
+        window.space()->frame();
+        for (const PanelId panel : shirt) emit window.outliner()->panelFrozenChanged(panel, true);
+        window.select(shirt.front());
+        shots.settle();
+        QKeyEvent f(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+        QApplication::sendEvent(&table, &f);
+        window.select(std::nullopt);
+        shots.save("freeze-1-shirt-frozen");
+        window.select(shirt.front());
+        shots.save("freeze-selected");
+        Outliner& rows = *window.outliner();
+        for (QTreeWidgetItemIterator row(&rows); *row; ++row)
+            if ((*row)->text(0) == "skirt front") {
+                const QPointF flake(rows.columnViewportPosition(Outliner::freezeColumn) + 10.0, rows.visualItemRect(*row).center().y());
+                send(rows.viewport(), QEvent::MouseMove, flake, Qt::NoButton, Qt::NoButton);
+            }
+        shots.save("freeze-hover");
+        window.select(std::nullopt);
+        for (const PanelId panel : skirt) shown(panel, true);
+        playUntil(8.0);
+        shots.save("freeze-2-skirt-over-it");
     });
 
     shots.scene("particle distance", [&] {

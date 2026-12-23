@@ -1,6 +1,6 @@
 #pragma once
 // A document as text, for saving and opening files, with how the scene was
-// left: the draped cloth and what was hidden or frozen. Everything the
+// left: the draped cloth and what was hidden, deactivated or frozen. Everything the
 // document and the scene hold is written, and reading gives back equal ones:
 // the same ids, formulas, references, seams and avatar. The file stands on its
 // own: it names no other file.

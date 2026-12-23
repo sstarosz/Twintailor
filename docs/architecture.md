@@ -176,8 +176,8 @@ there is now is `xpbd::Solver`.
   the disk, then put in its place (`writeFile`). Its last line is `end`, and a
   file without it is not opened
   ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)).
-- **How the scene is left is saved, but is not the document.** Hidden and
-  deactivated panels, hidden seams, the body hidden or see-through and the
+- **How the scene is left is saved, but is not the document.** Hidden,
+  deactivated and frozen panels, hidden seams, the body hidden or see-through and the
   drape are `SceneState` (`core/SceneState.h`): saved in the file beside the
   pattern, never an undo step, and a change of it counts as unsaved (the
   title's "*"), as a change of the document does.

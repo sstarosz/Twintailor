@@ -1,4 +1,4 @@
-# 0142. Cloth with an arm right through it is led off the arm
+# 0144. Cloth with an arm right through it is led off the arm
 
 **Date:** 23 December 2026, for the owner to accept
 **Issues/PRs:** none

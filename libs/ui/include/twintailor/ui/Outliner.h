@@ -13,9 +13,9 @@
 // marked, and every selected panel's. Ctrl-click on a panel's row adds it to
 // the selected panels or takes it out; Shift-click adds every row from the
 // current one to it.
-// A panel's row has two buttons, also in its menu: an eye, to hide it in 3D,
-// and one to deactivate it (take it out of the simulation). A base only panel
-// has neither. A seam's row has an eye that hides its lines in 3D, and the eye
+// A panel's row has three buttons, also in its menu: an eye, to hide it in 3D,
+// one to deactivate it (take it out of the simulation), and one to freeze it. A base only panel
+// has none. A seam's row has an eye that hides its lines in 3D, and the eye
 // on "Seams" does so for all of them. A measurement's row and "Measurements"
 // have the same eyes, for the tapes on the body. A click on a button leaves the selection
 // as it was.
@@ -66,13 +66,13 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<PanelId>& others, const Body& body, const std::vector<SeamId>& chosen = {},
               std::optional<Setting> setting = std::nullopt);
     void showBody(const Body& body);  // the body's row alone
-    // Which panels are hidden in 3D and which are deactivated: their rows say so.
-    void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive);
+    // Which panels are hidden in 3D, which are deactivated and which are frozen: their rows say so.
+    void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive, const std::vector<PanelId>& frozen);
     void showSeamStates(const std::vector<SeamId>& hidden);  // which seams have no lines in 3D
     void showMeasurementStates(const std::vector<MeasurementId>& hidden);  // which measurements have no tape in 3D
     // The columns of the buttons: the eye (the body's and the panels') and activation,
     // which on the body's row is where it is made see-through.
-    static constexpr int eyeColumn = 2, activeColumn = 3, seeThroughColumn = activeColumn;
+    static constexpr int eyeColumn = 2, activeColumn = 3, seeThroughColumn = activeColumn, freezeColumn = 4;
     QString bodyShown() const;        // the words on its row
 
     // For tests and the window: the panels in the order shown.
@@ -114,6 +114,7 @@ signals:
     void bodySeeThroughChanged(bool seeThrough);
     void panelShownChanged(twintailor::PanelId panel, bool shown);
     void panelActiveChanged(twintailor::PanelId panel, bool active);
+    void panelFrozenChanged(twintailor::PanelId panel, bool frozen);
     void seamShownChanged(twintailor::SeamId seam, bool shown);
     void measurementShownChanged(twintailor::MeasurementId measurement, bool shown);
 
@@ -123,8 +124,11 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    bool viewportEvent(QEvent* event) override;  // follows the pointer, to light the button under it
+    void drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
+    QModelIndex buttonAt(QPoint at) const;  // the cell of the row's button there; not valid where there is none
     static std::optional<PanelId> panelOf(const QTreeWidgetItem* item);
     static std::optional<FabricId> fabricOf(const QTreeWidgetItem* item);
     static std::optional<SeamId> seamOf(const QTreeWidgetItem* item);
@@ -142,9 +146,10 @@ private:
     void showMeasurementRows();    // the measurements' eyes, and the one on "Measurements"
     void toggleAllMeasurements();  // the eye on "Measurements", as the one on "Seams"
 
-    std::vector<PanelId> hidden_, inactive_;
+    std::vector<PanelId> hidden_, inactive_, frozen_;
     std::vector<SeamId> hiddenSeams_;
     std::vector<MeasurementId> hiddenMeasurements_;
+    std::optional<QPoint> pointer_;  // in the viewport; none: it is elsewhere
     bool onButton_ = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown

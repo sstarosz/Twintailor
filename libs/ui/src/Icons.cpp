@@ -210,6 +210,17 @@ void draw(Icon which, Pen& d) {
         d.line({3, 12}, {21, 12});
         for (const double x : {7.0, 12.0, 17.0}) d.line({x - 2, 7}, {x + 2, 17});
         break;
+    case Icon::Freeze:  // a snowflake: three bars across each other, each with a barb at both ends
+        for (const double angle : {0.0, 60.0, 120.0}) {
+            p.save();
+            p.translate(12, 12);
+            p.rotate(angle);
+            d.line({0, -9.5}, {0, 9.5});
+            d.lines({{-3, -8.5}, {0, -5.5}, {3, -8.5}});
+            d.lines({{-3, 8.5}, {0, 5.5}, {3, 8.5}});
+            p.restore();
+        }
+        break;
     case Icon::Inactive: p.drawEllipse(QPointF(12, 12), 8, 8); d.line({6.5, 17.5}, {17.5, 6.5}); break;
     case Icon::Solid:  // the body filled in
         d.dot({12, 5}, 3);

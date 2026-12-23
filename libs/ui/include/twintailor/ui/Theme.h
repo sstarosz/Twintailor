@@ -34,6 +34,7 @@ inline const QColor axisZ{110, 150, 240};
 
 inline const QColor text{230, 231, 234};
 inline const QColor quiet{154, 158, 167};  // labels and units: still 4.5:1 on the panels
+inline const QColor frozen{184, 227, 255};  // a panel that is frozen: its switch, and its cloth, as in 3D
 inline const QColor switchedOff{98, 102, 110};  // a row whose panel is hidden or deactivated, and its switch
 inline const QColor panel{32, 34, 38};
 inline const QColor header{43, 45, 50};
@@ -41,6 +42,7 @@ inline const QColor field{20, 21, 23};
 inline const QColor table{23, 24, 27};
 inline const QColor edge{58, 61, 68};  // around a field
 inline const QColor hovered{62, 66, 74};  // what a click would take, under the pointer: a button, a menu, a tab, a row
+inline const QColor hoveredButton{table}, hoveredButtonEdge{quiet};  // the button of a row under the pointer
 inline const QColor hoveredBand{50, 53, 59};  // a layer's bar under the pointer, quieter than its buttons
 
 // What goes with amber: behind what is selected, its words, and what the pointer would take hold of.

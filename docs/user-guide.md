@@ -667,7 +667,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   the whole panel hangs where its pieces did; switch it on again and the
   pieces hang where the whole did, with their pleats folded as before.
 - **A change pauses the cloth**: any change on the table, in 3D or in a dock,
-  undo and redo, deactivating or activating a panel and hiding or showing the
+  undo and redo, deactivating, activating or freezing a panel and hiding or showing the
   body stop a playing cloth, a drag as soon as it begins. The help line says
   so; press Space to play it again. What does not pause it: the camera,
   selecting, what is only looked at (hiding a panel or a seam, a see-through
@@ -704,8 +704,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   neckline, a sleeve's cap, a slanted edge or round a circle or a ring, is bent
   about one radius, from its widest part.
 - **Front and back**: a panel's front is the side the table shows, drawn in
-  the panel's colour; its back is a darker, cooler shade of it (grey cloth,
-  the amber selection and violet instances alike). A panel that has not been
+  the panel's colour; its back is a darker, cooler shade of it (grey cloth
+  and violet instances alike). A panel that has not been
   turned in space has its front towards +z, where the body faces.
 - **Instances in violet**: in 3D an instance looks like other cloth. View >
   Instances in violet draws instances violet, as the table always does. The
@@ -734,6 +734,14 @@ length. With no edge selected, Measure is the tape for the body (above).
   all of them are hidden, shows them again. Shift+H deactivates the selected
   panels, and activates them again when all of them are deactivated. The table
   draws a deactivated panel faded.
+- **Freeze a panel**: the snowflake on a panel's row in the Outliner, or Shift+F
+  for the selected panels. A frozen panel keeps still, and other cloth rests on
+  it and hangs from its seams. Use it to dress an avatar a garment at a time:
+  drape the shirt, freeze it, then sew the skirt over it. The same button or key
+  unfreezes it, and it moves again from where it is. A frozen panel is drawn
+  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is not
+  an undo step and is saved with the file. A panel is either frozen or
+  deactivated: freezing a deactivated one activates it.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
@@ -796,8 +804,8 @@ length. With no edge selected, Measure is the tape for the body (above).
     through the colours. OK keeps the new one, one undo step; Cancel brings the
     old one back. The arrow beside **Back** makes it the darker shade again.
     Panels have the front's colour in 3D and on the table, where thin lines are
-    drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
-    colour again when nothing is selected.
+    drawn darker on a pale cloth, and creases keep their colour. A selected panel is
+    amber in 3D, and a frozen one that is selected is a pale sand colour.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat. In Fitted shirt and trousers the shirt is poplin, the
     trousers denim, and the Thigh-high stockings are jersey.
@@ -954,8 +962,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
-  gizmo stands at the middle of the group. Every selected panel is amber in
-  the 3D view and has a lit row in the Outliner, and panels are picked there
+  gizmo stands at the middle of the group. Every selected panel is amber
+  in the 3D view and has a lit row in the Outliner, and panels are picked there
   too: Shift- or Ctrl-click on a panel in 3D adds it or takes it out, Ctrl-click
   on a row of the Outliner does the same, and Shift-click on a row adds every
   row from the current one to it.
@@ -981,7 +989,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   the whole scene, so it opens the same on another computer: the pattern, where
   its panels stand, the avatar itself (its points and triangles, not a path to
   the OBJ file, and how that file was read), and the scene as you left it: the
-  draped cloth, particle by particle, the panels deactivated, the panels and
+  draped cloth, particle by particle, the panels deactivated and frozen, the panels and
   seams hidden, and the body hidden or see-through. An opened file stands still, as it was saved; Play
   carries on from there. A new pattern, or a file saved without an avatar,
   takes the body that is shown. With the shipped avatar a file is about 650 kB,
@@ -996,7 +1004,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   file differs from what you see, and closing the window, New, Open and a
   sample ask first (Save, Don't Save, Cancel). Whatever the file holds counts,
   the cloth too: playing or pulling it shows "*". Undone, or put back, counts
-  as saved. Hiding, deactivating and the body's looks are not undo steps. Not
+  as saved. Hiding, deactivating, freezing and the body's looks are not undo steps. Not
   in the file, so no "*": the selection, the tool, the cameras and which views
   are shown. Save first takes what is typed in a field, as a click anywhere
   else does, and writes the new file beside the old one and puts it on the disk
@@ -1007,8 +1015,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **After a crash**: while there are unsaved changes, a recovery copy is
   written after every change (on Windows in
   `%LOCALAPPDATA%\Twintailor\recovery`); your file changes only when you save.
-  A change here is a finished drag or typed value, undo and redo, hiding or
-  deactivating, and the cloth as it comes to rest: hanging still while it
+  A change here is a finished drag or typed value, undo and redo, hiding,
+  deactivating or freezing, and the cloth as it comes to rest: hanging still while it
   plays, Pause (a change pauses it), the end of a pull, Reset. While the cloth
   moves or is pulled nothing of its motion is copied, nor the undo step Play
   makes, so after a crash the cloth is as it was before Play; it is copied

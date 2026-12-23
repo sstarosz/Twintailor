@@ -1,4 +1,4 @@
-# 0141. Cloth rests in a narrow gap of the body, and comes out of the body calmly
+# 0143. Cloth rests in a narrow gap of the body, and comes out of the body calmly
 
 **Date:** 23 December 2026, for the owner to accept
 **Issues/PRs:** none
