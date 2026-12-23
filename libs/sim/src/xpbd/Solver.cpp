@@ -2133,6 +2133,7 @@ void Solver::findWrongSides() {
     constexpr std::size_t atOnce = 128;
     const std::size_t pieces = (cloth_.at.size() + atOnce - 1) / atOnce;
     wrongIn_.resize(pieces);
+    for (std::vector<WrongSide>& found : wrongIn_) found.reserve(atOnce);
     spread(pieces, [&](std::size_t piece) {
         std::vector<WrongSide>& found = wrongIn_[piece];
         found.clear();
@@ -2178,7 +2179,7 @@ void Solver::findWrongSides() {
             if (depth < 0.0) found.push_back(deepest);
         }
     }, WhenBusy::WorkAlone);
-    for (const std::vector<WrongSide>& some : wrongIn_) wrongSides_.insert(wrongSides_.end(), some.begin(), some.end());
+    putTogether(wrongIn_, wrongSides_);
 }
 
 void Solver::markWrongSides() {
@@ -2317,11 +2318,11 @@ void Solver::holdBack(std::span<const uint32_t> of) {
 // A garment whose seams have met is whole, also while another is sewn: drawn in again, they would open, and that one's cloth
 // would go through the gap.
 void Solver::findShutGarments() {
-    std::vector<char> shut(garmentOf_.size(), 1);
+    shutNow_.assign(garmentOf_.size(), 1);
     for (const Thread& thread : threads_)
-        if (thread.holds && (thread.left > 0.0 || gapOf(thread) > nearlyShutWithin)) shut[garmentOf_[cloth_.panelOf[thread.a]]] = 0;
-    for (std::size_t one = 0; one < shut.size(); ++one)
-        if (shut[one] != 0) garmentShut_[one] = 1;
+        if (thread.holds && (thread.left > 0.0 || gapOf(thread) > nearlyShutWithin)) shutNow_[garmentOf_[cloth_.panelOf[thread.a]]] = 0;
+    for (std::size_t one = 0; one < shutNow_.size(); ++one)
+        if (shutNow_[one] != 0) garmentShut_[one] = 1;
 }
 
 // Pieces sewn to each other are held up, as by hands, until the threads between them are drawn in: let go before,

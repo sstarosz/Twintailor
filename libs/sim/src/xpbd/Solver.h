@@ -571,6 +571,7 @@ private:
     double pulledFor_ = 0.0;   // seconds the seams have been pulled since sewing began, or began again
     void findShutGarments();
     std::vector<char> garmentShut_;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm
+    std::vector<char> shutNow_;      // and of each garment whether it is so just now
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
     std::vector<OpenSeam> open_;
 };
