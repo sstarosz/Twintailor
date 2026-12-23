@@ -2980,8 +2980,6 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
         return count;
     };
 
-    w.window.select(std::nullopt);
-    w.window.tick();
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "no seam is lit before one is chosen");
     clickSeam(1);
     EXPECT((w.window.selectedSeams() == std::vector<SeamId>{listed[1]} && !w.window.selected()), "the seam is selected instead of the panel");
@@ -2997,7 +2995,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     outliner.choose(w.panel("front"));
     w.window.tick();
     EXPECT((w.window.selectedSeams().empty() && w.window.selected() == w.panel("front")), "a panel's row lets the seam go");
-    EXPECT((amberLines() == 1 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit: the one amber line is the panel's outline");
+    EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit");
 
     clickSeam(0);
     EXPECT(w.window.selectedSeams() == std::vector<SeamId>{listed[0]}, "another seam");
@@ -3106,14 +3104,8 @@ TEST_CASE("every selected panel is lit in the Outliner and outlined in 3D; Ctrl-
         send(outliner.viewport(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
         w.window.tick();
     };
-    // Whether the 3D view has an amber line along the panel's cloth.
     const auto outlined = [&](PanelId panel) {
-        const std::vector<Vec3>& cloth = worked.shownPositions()[static_cast<std::size_t>(worked.shownMesh().find(panel) - worked.shownMesh().panels.data())];
-        return std::ranges::any_of(space.scene()->lines, [&](const render::Lines& lines) {
-            return lines.colour.red == 1.0f && lines.colour.blue < 0.5f && std::ranges::any_of(lines.points, [&](const render::Point& point) {
-                       return std::ranges::any_of(cloth, [&](const Vec3& at) { return length(at - Vec3{point.x, point.y, point.z}) < 0.01; });
-                   });
-        });
+        return std::ranges::any_of(space.scene()->surfaces, [&](const render::Surface& surface) { return surface.panel == panel && surface.outlined; });
     };
 
     // Selected on the table: shown by the other two.
@@ -3250,7 +3242,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     const auto seamLines = [&] {
         int count = 0;
         for (const render::Lines& lines : w.window.space()->scene()->lines) count += lines.lift > 0.0f;
-        return count - 1;  // the outline of the selected panel
+        return count;
     };
     const int all = seamLines();
     REQUIRE(all == 2 * static_cast<int>(listed.size()));

@@ -780,6 +780,7 @@ FabricColour backOf(const Fabric& fabric) {
 
 Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
+    scene.outline = {.colour = selectedColour, .width = selectedPanelWidth * static_cast<float>(options.pixel)};
 
     // A body being chosen is shown also while the avatar's is hidden: it is what is looked at.
     const bool shown = options.body || session.previewingBody();
@@ -803,7 +804,6 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
-    Lines outlines{.points = {}, .colour = selectedColour, .width = selectedPanelWidth * static_cast<float>(options.pixel), .lift = seamLift};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     // What the steps watch, if it is of the cloth shown now.
     const session::ClothNews& news = session.cloth();
@@ -852,9 +852,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         if (selected) {
             for (const Vec3& p : positions[i]) include(scene.chosen, p);
-            for (const sim::EdgeParticles& edge : panel.edges)
-                for (std::size_t k = 1; k < edge.points.size(); ++k)
-                    outlines.points.insert(outlines.points.end(), {pointOf(positions[i][edge.points[k - 1]]), pointOf(positions[i][edge.points[k]])});
+            surface.outlined = true;
         }
         addSides(surface, panel, positions[i], normals[i]);
         addSheets(surface, panel, positions[i], sewn[i]);
@@ -866,7 +864,6 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     }
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
-    if (!outlines.points.empty()) scene.lines.push_back(std::move(outlines));
     addSeams(scene, session, options);
     addPanelLines(scene, session, options);
     if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));

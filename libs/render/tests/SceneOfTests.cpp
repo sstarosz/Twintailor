@@ -58,16 +58,9 @@ struct TwoPanels {
     }
 };
 
-// Whether the panel has the selection's amber line along its cloth.
+// Whether the panel has the scene's amber line round it.
 bool outlined(const Scene& scene, PanelId panel) {
-    const Surface& cloth = *std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel);
-    return std::ranges::any_of(scene.lines, [&](const Lines& lines) {
-        if (lines.colour.red != 1.0F || lines.colour.blue > 0.5F) return false;
-        for (const Point& point : lines.points)
-            for (std::size_t k = 0; k < cloth.particles(); ++k)
-                if (const Point at = middleOf(cloth, k); std::hypot(at.x - point.x, at.y - point.y, at.z - point.z) < 0.01F) return true;
-        return false;
-    });
+    return std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel)->outlined && scene.outline.colour.red == 1.0F && scene.outline.colour.blue < 0.5F;
 }
 
 } // namespace

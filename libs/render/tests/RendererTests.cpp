@@ -258,6 +258,55 @@ TEST_CASE("a wider line covers more of the picture, where the card draws wider l
     EXPECT(rows(5.0f) >= 4, "five wide");
 }
 
+TEST_CASE("outlined surfaces have one line round what is seen of them, beside it, and keep their own colour")
+{
+    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
+    const Colour amber{1.0f, 0.75f, 0.25f}, blue{0.0f, 0.0f, 1.0f}, green{0.0f, 1.0f, 0.0f};
+    const View view = facing(200, 160);
+    // Two squares beside each other with a hair's gap between them, and a third in front of a corner of the right one.
+    const auto flat = [](float left, float right, float bottom, float top, float z, Colour colour) {
+        Surface surface = square(1.0f, z, colour);
+        const float middle = surface.points[0].y + 0.5f * (surface.points[2].y - surface.points[0].y);
+        surface.points = {{left, middle + bottom, z}, {right, middle + bottom, z}, {right, middle + top, z}, {left, middle + top, z}};
+        surface.lit = false;
+        return surface;
+    };
+    Scene scene;
+    scene.outline = {.colour = amber, .width = 4.0f};
+    scene.surfaces = {flat(-40.0f, -0.8f, -30.0f, 30.0f, 0.0f, blue), flat(0.8f, 40.0f, -30.0f, 30.0f, 0.0f, blue), flat(15.0f, 60.0f, 0.0f, 50.0f, 10.0f, green)};
+    const auto plain = draw(scene, view);
+    scene.surfaces[0].outlined = scene.surfaces[1].outlined = true;
+    const auto drawn = draw(scene, view);
+    REQUIRE((plain && drawn));
+    // Every pixel that changed became amber, and all of them are a line's width from the blue that is seen.
+    int line = 0, wrong = 0, far = 0;
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 200; ++x) {
+            const Colour now = drawn->at(x, y);
+            if (near(now, plain->at(x, y))) continue;
+            ++line;
+            wrong += near(plain->at(x, y), blue);
+            bool beside = false;
+            for (int v = std::max(y - 5, 0); v <= std::min(y + 5, 159); ++v)
+                for (int u = std::max(x - 5, 0); u <= std::min(x + 5, 199); ++u) beside = beside || near(plain->at(u, v), blue);
+            far += !beside;
+        }
+    EXPECT(line > 300, "there is a line");
+    EXPECT(wrong == 0, "no pixel of the surfaces themselves changes colour");
+    EXPECT(far == 0, "and what is hidden behind another surface has no line and no fill over it");
+    int gap = 0, between = 0, over = 0;
+    for (int y = 0; y < 160; ++y)
+        for (int x = 3; x < 197; ++x) {
+            const bool inGap = !near(plain->at(x, y), blue) && near(plain->at(x - 3, y), blue) && near(plain->at(x + 3, y), blue);
+            gap += inGap;
+            between += inGap && near(drawn->at(x, y), amber);
+            over += near(plain->at(x, y), green) && near(drawn->at(x, y), amber);
+        }
+    EXPECT(gap > 20, "the gap is seen");
+    EXPECT(between == 0, "and has no line");
+    EXPECT(over > 20, "the line runs along the edge of what hides them");
+}
+
 TEST_CASE("a surface that lets light through shows what is behind it, whatever order they are given in")
 {
     if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
