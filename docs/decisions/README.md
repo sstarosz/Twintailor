@@ -155,3 +155,4 @@ Write "reason not recorded" rather than guessing one.
 | 0127 | [A cloth keeps its sub-steps from first to last](0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md) | 22 December 2026 |
 | 0128 | [Speed never changes the result](0128-speed-never-changes-the-result.md) | 22 December 2026 |
 | 0129 | [The help line gets nothing new](0129-the-help-line-gets-nothing-new.md) | 22 December 2026 |
+| 0131 | [Cloth bends across a seam as beside it](0131-cloth-bends-across-a-seam-as-beside-it.md) | 23 December 2026 |

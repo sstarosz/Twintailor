@@ -51,6 +51,8 @@
   a fifth less: only cloth that moved is looked through for cloth that went through it. A garment with a
   finer collar takes half the time once it is sewn: the collar's extra sub-steps are kept only while it is
   sewn on.
+- **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
+  into a ring is a ring.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
   says, so denim falls in other folds one way than the other.
   ![A round cloth over a plate in wool and denim, before and

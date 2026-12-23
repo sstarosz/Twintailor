@@ -896,7 +896,7 @@ void sewnTogether(const Setup& setup, Case& made, double gap, const std::vector<
     double farthest = 0.0;
     for (uint32_t p = 0; p < shape.size(); ++p)
         for (uint32_t i = 0; i < bench.at(p).size(); ++i) farthest = std::max(farthest, length(bench.at(p)[i] - shape[p](bench.flat[p][i])));
-    made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
+    if (!shape.empty()) made.asked.push_back({"farthest from its right place", 0, farthest, 1, "cm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
     askCrossings(made, bench);
@@ -958,7 +958,7 @@ Case row(double particles) {
 // A box: four walls round a base that is held, each sewn to it and to both its neighbours. The walls start turned half
 // way, or lie flat: then nothing but the fold of the base's seams says to which side they go.
 Case box(bool standing, bool turned, bool flat, double particles) {
-    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + (turned ? ", fold 90" : ", no fold") + (flat ? ", from flat" : ", from half way"), .particles = particles};
+    Case made{.test = "several", .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + (turned ? ", every edge folded 90" : ", no fold") + (flat ? ", from flat" : ", from half way"), .particles = particles};
     constexpr double side = 12.0, tall = 6.0, gap = 2.0;
     const Vec3 y{0, standing ? 1.0 : -1.0, 0}, base{0, 100, 0};
     Setup setup;
@@ -977,12 +977,17 @@ Case box(bool standing, bool turned, bool flat, double particles) {
         walls[i] = setup.sheet(side, tall, fabric, particles, {base + outward * (side / 2.0 + gap) + leaning * (tall / 2.0), along, leaning}, &rects[i]);
         const Laid ends{base + outward * (side / 2.0) + y * (tall / 2.0), along, y};
         shape.push_back(flatAt(ends));
-        made.right.push_back(outline(ends, side, tall));
+        if (turned) made.right.push_back(outline(ends, side, tall));  // with no fold its walls bulge, and its shape is not known
         Seam seam = Seam::between({held, i == 0 ? floor.top() : i == 1 ? floor.right() : i == 2 ? floor.bottom() : floor.left()}, {walls[i], rects[i].bottom()});
         if (turned) seam.fold = standing ? 90.0 : -90.0;
         setup.document.add(seam);
     }
-    for (int i = 0; i < 4; ++i) setup.document.add(Seam::between({walls[i], rects[i].right()}, {walls[(i + 1) % 4], rects[(i + 1) % 4].left()}));
+    for (int i = 0; i < 4; ++i) {
+        Seam corner = Seam::between({walls[i], rects[i].right()}, {walls[(i + 1) % 4], rects[(i + 1) % 4].left()});
+        if (turned) corner.fold = standing ? 90.0 : -90.0;
+        setup.document.add(corner);
+    }
+    if (!turned) shape.clear();
     // The upper corners of two walls are farthest apart.
     sewnTogether(setup, made, std::sqrt(2.0) * (gap + tall), shape);
     return made;
