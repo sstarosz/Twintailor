@@ -1138,6 +1138,11 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
         return particle;
     };
     for (const auto& [a, b] : sewn) group[groupOf(a)] = groupOf(b);
+    sewnPanels_.clear();
+    for (const auto& [a, b] : sewn)
+        if (cloth.panelOf[a] != cloth.panelOf[b]) sewnPanels_.push_back({cloth.panelOf[a], cloth.panelOf[b]});
+    std::ranges::sort(sewnPanels_);
+    sewnPanels_.erase(std::ranges::unique(sewnPanels_).begin(), sewnPanels_.end());
     std::vector<uint32_t> byGroup(count);
     std::ranges::iota(byGroup, uint32_t{0});
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
@@ -1599,9 +1604,53 @@ void SelfContact::takeBounce(Particles& cloth, double h) {
     }
 }
 
+void SelfContact::HardToTurn::add(Vec3 from, double mass) {
+    const double all = dot(from, from);
+    x = x + (Vec3{all, 0.0, 0.0} - from * from.x) * mass, y = y + (Vec3{0.0, all, 0.0} - from * from.y) * mass, z = z + (Vec3{0.0, 0.0, all} - from * from.z) * mass;
+}
+
+Vec3 SelfContact::HardToTurn::turnedBy(Vec3 turn) const {
+    const double solves = dot(x, cross(y, z)), size = x.x + y.y + z.z;
+    if (solves <= 1e-9 * size * size * size) return {};  // all in one line: it does not turn
+    return (cross(y, z) * turn.x + cross(z, x) * turn.y + cross(x, y) * turn.z) * (1.0 / solves);
+}
+
+// The panels that hang together, by their seams or because they go through each other, and how each such whole moves.
+void SelfContact::findWholes(const Particles& cloth) {
+    wholeOf_.resize(cloth.heldUp.size());
+    std::ranges::iota(wholeOf_, uint32_t{0});
+    const auto firstOf = [&](uint32_t panel) {
+        while (wholeOf_[panel] != panel) panel = wholeOf_[panel] = wholeOf_[wholeOf_[panel]];
+        return panel;
+    };
+    for (const std::array<uint32_t, 2>& two : sewnPanels_) wholeOf_[firstOf(two[0])] = firstOf(two[1]);
+    for (const Through& one : through_) wholeOf_[firstOf(cloth.panelOf[one.a])] = firstOf(cloth.panelOf[faces_[one.face][0]]);
+    for (uint32_t panel = 0; panel < wholeOf_.size(); ++panel) wholeOf_[panel] = firstOf(panel);
+    wholes_.assign(wholeOf_.size(), Whole{});
+    for (uint32_t i = 0; i < cloth.at.size(); ++i) {
+        Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
+        if (cloth.lightness[i] == 0.0) {
+            whole.pinned = whole.pinned || !cloth.held || cloth.held->particle != i;
+            continue;
+        }
+        const double mass = 1.0 / cloth.lightness[i];
+        whole.middle = whole.middle + cloth.at[i] * mass, whole.moving = whole.moving + cloth.speed[i] * mass, whole.heavy += mass;
+    }
+    for (Whole& whole : wholes_)
+        if (whole.heavy > 0.0) whole.middle = whole.middle * (1.0 / whole.heavy), whole.moving = whole.moving * (1.0 / whole.heavy);
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
+        if (cloth.lightness[i] > 0.0 && !whole.pinned) whole.hard.add(cloth.at[i] - whole.middle, 1.0 / cloth.lightness[i]);
+    }
+}
+
 // Cloth that goes through cloth is pushed about by what holds it there, and keeps none of that as speed: each tangle, all
 // that goes through each other in one place, moves and turns as one piece, as fast as its particles do together. So it
-// falls and is carried with the cloth it is part of. One with a particle that stands still stands still.
+// falls and is carried with the cloth it is part of. But what holds it only takes speed from it: of what lies between the
+// speed it had and the one it was pushed to, it gets the slowest, seen from the cloth that hangs together with it. Given
+// the speed of its pushes, layers that go through each other by a hair beside a fold threw each other to and fro for good.
+// Loose cloth gets back, as one piece, what its tangles lost, so that it falls, flies and turns on; cloth that hangs from a pin
+// has lost it to the pin. A tangle with a particle that stands still stands still.
 void SelfContact::moveTanglesAsOne(Particles& cloth) {
     if (std::ranges::find(tangled_, 1) == tangled_.end()) return;
     tangleOf_.resize(cloth.at.size());
@@ -1626,24 +1675,38 @@ void SelfContact::moveTanglesAsOne(Particles& cloth) {
             return;
         }
         const double mass = 1.0 / cloth.lightness[i];
-        it.middle = it.middle + cloth.at[i] * mass, it.moving = it.moving + cloth.speed[i] * mass, it.heavy += mass;
+        it.middle = it.middle + cloth.at[i] * mass, it.moving = it.moving + cloth.speed[i] * mass, it.free = it.free + cloth.free[i] * mass, it.heavy += mass;
     });
     for (Tangle& it : tangles_)
-        if (it.heavy > 0.0) it.middle = it.middle * (1.0 / it.heavy), it.moving = it.moving * (1.0 / it.heavy);
+        if (it.heavy > 0.0) it.middle = it.middle * (1.0 / it.heavy), it.moving = it.moving * (1.0 / it.heavy), it.free = it.free * (1.0 / it.heavy);
     each([&](uint32_t i, Tangle& it) {
         if (it.stands) return;
         const double mass = 1.0 / cloth.lightness[i];
         const Vec3 from = cloth.at[i] - it.middle;
         it.turn = it.turn + cross(from, cloth.speed[i] - it.moving) * mass;
-        const double all = dot(from, from);
-        it.x = it.x + (Vec3{all, 0.0, 0.0} - from * from.x) * mass, it.y = it.y + (Vec3{0.0, all, 0.0} - from * from.y) * mass, it.z = it.z + (Vec3{0.0, 0.0, all} - from * from.z) * mass;
+        it.hard.add(from, mass);
     });
+    findWholes(cloth);
+    for (uint32_t first = 0; first < tangles_.size(); ++first) {
+        Tangle& it = tangles_[first];
+        if (it.heavy <= 0.0) continue;
+        Whole& whole = wholes_[wholeOf_[cloth.panelOf[first]]];
+        const Vec3 seenFrom = whole.pinned ? Vec3{} : whole.moving, pushedTo = it.moving, changed = pushedTo - it.free;
+        const double much = dot(changed, changed);
+        if (much > 0.0) it.moving = it.free + changed * std::clamp(-dot(it.free - seenFrom, changed) / much, 0.0, 1.0);
+        if (whole.pinned) continue;
+        const Vec3 lost = (pushedTo - it.moving) * it.heavy;
+        whole.back = whole.back + lost * (1.0 / whole.heavy), whole.turnBack = whole.turnBack + cross(it.middle - whole.middle, lost);
+    }
+    for (Whole& whole : wholes_) whole.turnBack = whole.hard.turnedBy(whole.turnBack);
     for (Tangle& it : tangles_) {
-        const double solves = dot(it.x, cross(it.y, it.z)), size = it.x.x + it.y.y + it.z.z;
-        if (it.stands || solves < 1e-9 * size * size * size) it.turn = {};  // all in one line: it does not turn
-        else it.turn = (cross(it.y, it.z) * it.turn.x + cross(it.z, it.x) * it.turn.y + cross(it.x, it.y) * it.turn.z) * (1.0 / solves);
+        it.turn = it.stands ? Vec3{} : it.hard.turnedBy(it.turn);
     }
     each([&](uint32_t i, const Tangle& it) { cloth.speed[i] = it.stands ? Vec3{} : it.moving + cross(it.turn, cloth.at[i] - it.middle); });
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        const Whole& whole = wholes_[wholeOf_[cloth.panelOf[i]]];
+        if (cloth.lightness[i] > 0.0 && !whole.pinned) cloth.speed[i] = cloth.speed[i] + whole.back + cross(whole.turnBack, cloth.at[i] - whole.middle);
+    }
 }
 
 // Each particle goes along its way only as far as its room, and only up to the walls it would reach.
@@ -2121,6 +2184,7 @@ Solver::Now Solver::startStep(const Body& body) {
     for (Hinge& hinge : hinges_) hinge.give = bendsBetween(hinge.left, hinge.right) / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     placeRows_.resize(cloth_.at.size());
     speedRows_.resize(cloth_.at.size());
+    cloth_.free.resize(cloth_.at.size());
     cloth_.pushedApart.resize(cloth_.at.size());
     cloth_.pushedOut.resize(cloth_.at.size());
     cloth_.pressed.resize(cloth_.at.size());
@@ -2172,6 +2236,7 @@ void Solver::moveFreely(std::size_t piece, const Now& now) {
         }
         if (cloth_.lightness[i] == 0.0) continue;
         cloth_.speed[i].y -= falls;
+        cloth_.free[i] = cloth_.speed[i];
         cloth_.at[i] = cloth_.at[i] + cloth_.speed[i] * now.h;
     }
 }

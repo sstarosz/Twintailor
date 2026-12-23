@@ -72,6 +72,7 @@ struct Particles {
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in
     std::vector<uint8_t> heldUp;     // of each panel: one: it is, just now
+    std::vector<Vec3> free;          // the speed it began this sub-step with, before anything held it
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -158,15 +159,32 @@ private:
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
+    struct HardToTurn {
+        Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
+        void add(Vec3 from, double mass);
+        Vec3 turnedBy(Vec3 turn) const;  // how fast it turns with so much turn in it
+    };
     struct Tangle {
         Vec3 middle, moving;    // its middle, and how fast that goes
+        Vec3 free;              // and would go, if nothing had held it
         Vec3 turn;              // how fast it turns, about which way
-        Vec3 x, y, z;           // how hard it is to turn, row by row
+        HardToTurn hard;
         double heavy = 0.0;
         bool stands = false;    // a particle of it stands still
     };
     std::vector<uint32_t> tangleOf_;  // of each particle, one before it in its tangle, or itself: the first
     std::vector<Tangle> tangles_;     // of each such first particle
+    struct Whole {
+        Vec3 middle, moving;  // its middle, and how fast that goes
+        Vec3 back, turnBack;  // the speed and the turn it gets back of what its tangles lost
+        HardToTurn hard;
+        double heavy = 0.0;
+        bool pinned = false;  // it hangs from a particle that stands still
+    };
+    std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
+    std::vector<Whole> wholes_;                        // of each such first panel
+    std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
+    void findWholes(const Particles& cloth);
     // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
     struct Near {
         uint32_t pair = 0;
