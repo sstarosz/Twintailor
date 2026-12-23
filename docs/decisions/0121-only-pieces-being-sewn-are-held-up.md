@@ -13,10 +13,9 @@ loses its force while seams close, and why one has to wait for it.
 
 - Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
   drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
-- They are held flat meanwhile, twenty times as stiff against bending as their fabric (added 23 December 2026). Moved
-  by its seams alone, a waistband folded over on its way to the body, and the skirt it is sewn to then slid up over it.
-- But not in a garment that has a folded seam, as a shirt with a collar: there the seam has to turn the cloth, and the
-  collar held flat stood 4 cm off the neck.
+- Meanwhile their bending is slowed as by a damping of 1 second, a fabric's is up to 0.16 (added 23 December 2026): the hands let a
+  piece bend, but not flap. Jerked along by its seams alone, a waistband folded over on its way to the body, and the
+  skirt it is sewn to then slid up over it.
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
 - All other cloth has its weight from the first moment.
 
@@ -25,9 +24,10 @@ loses its force while seams close, and why one has to wait for it.
 Full weight for everything from the first moment. Pieces fall 20 cm and more before their seams are shut: the T-shirt
 of the T-shirt and trousers sample ended round the hips, and the trousers lay crumpled at the feet.
 
-Held a hundred times as stiff: a sleeve pushed up an arm then went through itself at 11 of 15 particle distances. Held in
-the shape a piece is arranged in, not flat: the same. Only narrow pieces held flat: a waistband folded over all the same,
-as the skirt beside it did not keep still.
+Held stiffer instead of slower, twenty times as stiff as the fabric: the waistband stood too, but cloth that has to gather
+could not. A ruffle three times as long as its seam went through itself at half as many places again, a sheet rolled into
+a loop did so too, and a collar stood 4 cm off the neck. A hundred times as stiff, a sleeve pushed up an arm went through
+itself at 11 of 15 particle distances.
 
 ## What we gave up
 

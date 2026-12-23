@@ -753,13 +753,8 @@ Solver::Bend Solver::bendOf(const std::array<uint32_t, 4>& particles, const std:
 // A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
 // that the sum is nothing, which gives by one over that (XPBD's compliance).
 void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
-    // The hands that hold a piece up for sewing hold it flat too: pulled along by its seams alone, a band folds over on its way
-    // to the body, and is then caught folded under the cloth it is sewn to.
-    constexpr double flatInHands = 20.0;  // times as stiff: at 100 a sleeve pushed up an arm goes through itself
     for (Bend& bend : bends) {
-        const uint32_t panel = cloth_.panelOf[bend.particles[2]];
-        const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(panel) && turnedBySeams_[garmentOf_[panel]] == 0 ? flatInHands : 1.0);
-        double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
+        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
     }
@@ -769,8 +764,12 @@ void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
 // each would wait for the last to be worked out.
 void Solver::findSlowed(double h) {
     constexpr std::size_t places = 8;
+    // The hands that hold a piece up for sewing let it bend, but not flap: jerked along by its seams alone, a band folds over on
+    // its way to the body, and is then caught folded under the cloth it is sewn to. Held stiff, it could not gather either.
+    constexpr double inHands = 1.0;  // seconds
     slowed_.resize(pieces_.size());
     for (std::size_t piece = 0; piece < pieces_.size(); ++piece) {
+        const double slowness = std::max(slowness_[pieces_[piece].panel], isHeldUp(pieces_[piece].panel) ? inHands : 0.0);
         const std::span<const Bend> bends = std::span<const Bend>(bends_).subspan(startOf(piece).bends, pieces_[piece].ends.bends - startOf(piece).bends);
         const std::size_t run = (bends.size() + places - 1) / places;
         slowed_[piece].clear();
@@ -778,7 +777,6 @@ void Solver::findSlowed(double h) {
             const std::size_t which = n / places + n % places * run;
             if (which >= bends.size()) continue;
             const Bend& bend = bends[which];
-            const double slowness = slowness_[cloth_.panelOf[bend.particles[0]]];  // both triangles are of one panel
             double moved = 0.0;
             for (std::size_t k = 0; k < 4; ++k) moved += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
             if (slowness <= 0.0 || moved <= 0.0) continue;
@@ -797,7 +795,8 @@ void Solver::findSlowed(double h) {
 // Only a bend that grows or goes is slowed: one that turns as a whole keeps its speed, so that a fold standing
 // on the floor still falls over.
 void Solver::slowBending(std::size_t piece) {
-    if (slowed_[piece].empty()) return;
+    // Cloth being sewn keeps its speed once it is let go: slowed, its seams would close later.
+    if (slowed_[piece].empty() || (isSewn(piece) && !isHeldUp(pieces_[piece].panel))) return;
     const std::span<const uint32_t> of = pieces_[piece].particles;
     const auto rowOf = [](const Vec3& v) { return Row{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F}; };
     for (const uint32_t i : of) placeRows_[i] = rowOf(cloth_.at[i]), speedRows_[i] = rowOf(cloth_.speed[i]);
@@ -2408,9 +2407,6 @@ Solver::Now Solver::startStep(const Body& body) {
             double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
             if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
         }
-        turnedBySeams_.assign(garmentOf_.size(), 0);
-        for (const Hinge& hinge : hinges_)
-            if (hinge.sewnA != none) turnedBySeams_[garmentOf_[cloth_.panelOf[hinge.a]]] = 1;
     }
     share(folds_, h * h, true);
     share(seamFolds_, h * h, true);
@@ -2785,12 +2781,12 @@ void Solver::step(const Body& body) {
             laps.lap(StepPart::Friction);
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
-            if (!isSewn(piece)) slowBending(piece);  // cloth being sewn keeps its speed: slowed, its seams would close later
+            slowBending(piece);
             laps.lap(StepPart::SlowBending);
         });
         onEach(borders_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
-            if (!isSewn(piece)) slowBending(piece);
+            slowBending(piece);
             laps.lap(StepPart::SlowBending);
         });
         // Last, so that a seam's two sides end every sub-step at the very same place.

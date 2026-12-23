@@ -589,7 +589,6 @@ private:
     std::vector<char> garmentShut_;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm
     std::vector<char> shutNow_;      // and of each garment whether it is so just now
     std::vector<double> shutAfter_;  // of each garment (garmentOf_): seconds of pulling until its seams are shut
-    std::vector<char> turnedBySeams_;  // of each garment: one of its seams is folded, as a collar's: its pieces have to turn, and are not held flat
     std::vector<OpenSeam> open_;
 };
 
