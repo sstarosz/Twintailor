@@ -416,9 +416,11 @@ void DistanceField::measureGaps(const BodySurface& surface, std::span<const uint
     inGaps_.resize(gapCells_.size());
     spread(gapCells_.size(), [&](std::size_t at) {
         const std::array<Place*, 8> of = placesOf(gapCells_[at]);
-        const auto first = std::ranges::find_if(of, [](const Place* place) { return place != nullptr; });
+        const Place* first = nullptr;
+        for (const Place* const place : of)
+            if (!first) first = place;
         for (std::size_t k = 0; k < 8; ++k) {
-            const std::size_t other = of[k] && swapped(**first, *of[k]) ? 1 : 0;
+            const std::size_t other = of[k] && swapped(*first, *of[k]) ? 1 : 0;
             for (std::size_t side = 0; side < 2; ++side) inGaps_[at][side][k] = of[k] ? static_cast<float>(of[k]->skins[side ^ other]) : distance_[cornerOf(gapCells_[at], k)];
         }
     });
