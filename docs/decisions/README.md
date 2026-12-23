@@ -155,8 +155,9 @@ Write "reason not recorded" rather than guessing one.
 | 0127 | [A cloth keeps its sub-steps from first to last](0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md) | 22 December 2026 |
 | 0128 | [Speed never changes the result](0128-speed-never-changes-the-result.md) | 22 December 2026 |
 | 0129 | [The help line gets nothing new](0129-the-help-line-gets-nothing-new.md) | 22 December 2026 |
-| 0130 | [A bend has its fabric's stiffness](0130-a-bend-has-its-fabric-s-stiffness.md) | 23 December 2026 |
+| 0130 | [One field for several values](0130-one-field-for-several-values.md) | 23 December 2026 |
 | 0131 | [The cloth knows which garment is worn over which](0131-the-cloth-knows-which-garment-is-worn-over-which.md) | 23 December 2026 |
 | 0132 | [Cloth has its room along its way, and a touch changes both pieces](0132-cloth-has-room-along-its-way.md) | 22 December 2026 |
 | 0133 | [Each garment is sewn by itself](0133-each-garment-is-sewn-by-itself.md) | 23 December 2026 |
 | 0134 | [Cloth bends across a seam as beside it](0134-cloth-bends-across-a-seam-as-beside-it.md) | 23 December 2026 |
+| 0142 | [A bend has its fabric's stiffness](0142-a-bend-has-its-fabric-s-stiffness.md) | 23 December 2026 |

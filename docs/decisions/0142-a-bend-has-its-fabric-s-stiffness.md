@@ -1,4 +1,4 @@
-# 0130. A bend has its fabric's stiffness
+# 0142. A bend has its fabric's stiffness
 
 **Date:** 23 December 2026
 **Issues/PRs:** the pull request that adds this file

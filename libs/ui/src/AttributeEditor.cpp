@@ -39,6 +39,7 @@
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
+#include "twintailor/ui/ValueLine.h"
 #include "Icons.h"
 #include "Lists.h"
 #include "NameField.h"
@@ -191,6 +192,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     grain_->setDragStep(1.0);
     grain_->setLimits(Limits::between(-180.0, 180.0));
     ofPanel->addWidget(grain_, 1, 1);
+    grainLine_ = new ValueLine(*grain_, panelFabricSection_->content());
+    ofPanel->addWidget(grainLine_, 2, 1);
     ofPanel->setColumnStretch(1, 1);
     connect(grain_, &ValueField::typed, this, [this](const QString& text) {
         if (panel_) emit grainTyped(*panel_, text);
@@ -213,6 +216,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     wearOrder_->setDragStep(0.05);
     wearOrder_->setLimits(Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)));
     worn->addWidget(wearOrder_, 0, 1);
+    wearOrderLine_ = new ValueLine(*wearOrder_, wornSection_->content());
+    worn->addWidget(wearOrderLine_, 1, 1);
     worn->setColumnStretch(1, 1);
     connect(wearOrder_, &ValueField::typed, this, [this](const QString& text) {
         if (panel_) emit wearOrderTyped(*panel_, text);
@@ -231,10 +236,12 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     particles->addWidget(quietLabel("Distance", particlesSection_->content()), 0, 0);
     distance_ = new ValueField(Unit::Length, particlesSection_->content());
     distance_->setObjectName("particleDistance");
-    distance_->setToolTip("Roughly how far apart this panel's cloth particles are. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
+    distance_->setToolTip("Roughly how far apart this panel's cloth particles are, and those of every other selected panel. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
     distance_->setDragStep(0.05);
     distance_->setLimits(Limits::between(finestParticleDistance, coarsestParticleDistance));
     particles->addWidget(distance_, 0, 1);
+    distanceLine_ = new ValueLine(*distance_, particlesSection_->content());
+    particles->addWidget(distanceLine_, 1, 1);
     particles->setColumnStretch(1, 1);
     connect(distance_, &ValueField::typed, this, [this](const QString& text) {
         if (panel_) emit particleDistanceTyped(*panel_, text);
@@ -244,9 +251,10 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     });
     meshCounts_ = quietLabel({}, particlesSection_->content());
     meshCounts_->setObjectName("meshCounts");
+    meshCounts_->setToolTip("The cloth of the selected panels. Select several (Ctrl-click, or a box round them) and the distance is given to them all, in one undo step.");
     // Cut off at the dock's edge: long counts do not widen the editor, which would move what is in it.
     meshCounts_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    particles->addWidget(meshCounts_, 1, 0, 1, 2);
+    particles->addWidget(meshCounts_, 2, 0, 1, 2);
     particlesSection_->setOpen(false);
     column->addWidget(particlesSection_);
 
@@ -395,7 +403,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 AttributeEditor::~AttributeEditor() = default;
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
-                           const std::vector<SeamId>& seams, const std::optional<Settings>& settings) {
+                           const std::vector<SeamId>& seams, const std::optional<Settings>& settings, const std::vector<PanelId>& others) {
     if (panel && !doc.contains(*panel)) panel.reset();
     if (panel != panel_) {
         // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
@@ -435,7 +443,15 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own
     rebuildLayers(doc, shapes);
     showPanelFabric(doc, *panel);
-    grain_->show(doc.grainOf(*panel));
+    const auto each = [&](auto&& valueOf) {
+        std::vector<ValueLine::Value> values;
+        const auto add = [&](PanelId of) { values.push_back({.value = valueOf(of), .of = QString::fromStdString(doc.get(of).name)}); };
+        add(*panel);
+        for (const PanelId other : others)
+            if (doc.contains(other)) add(other);
+        return values;
+    };
+    grainLine_->showValues(each([&](PanelId of) { return doc.grainOf(of); }));
 
     const Arrangement& in = p.arrangement;
     const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
@@ -444,9 +460,9 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     for (std::size_t i = 0; i < table_.size(); ++i) table_[i]->show(table[i]);
     // A base for instances is not cut from cloth: it has no particles.
     wornSection_->setVisible(!p.construction);
-    wearOrder_->show(static_cast<double>(p.wearOrder));
+    wearOrderLine_->showValues(each([&](PanelId of) { return static_cast<double>(doc.get(of).wearOrder); }));
     particlesSection_->setVisible(!p.construction);
-    distance_->show(p.particleDistance.value_or(defaultParticleDistance));
+    distanceLine_->showValues(each([&](PanelId of) { return doc.get(of).particleDistance.value_or(defaultParticleDistance); }));
 
     rebuildSeams(doc, shapes, *panel);
 }
@@ -502,7 +518,13 @@ void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
 }
 
 void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {
-    meshCounts_->setText(counts ? QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches) : QString());
+    if (!counts) {
+        meshCounts_->clear();
+        return;
+    }
+    QString said;
+    if (counts->panels > 1) said = QString("%1 panels · ").arg(counts->panels);
+    meshCounts_->setText(said + QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches));
 }
 
 QString AttributeEditor::meshShown() const { return meshCounts_->text(); }
