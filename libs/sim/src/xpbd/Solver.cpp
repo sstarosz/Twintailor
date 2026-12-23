@@ -756,7 +756,8 @@ void Solver::share(std::vector<Bend>& bends, double stepSquared) const {
     // to the body, and is then caught folded under the cloth it is sewn to.
     constexpr double flatInHands = 20.0;  // times as stiff: at 100 a sleeve pushed up an arm goes through itself
     for (Bend& bend : bends) {
-        const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(cloth_.panelOf[bend.particles[2]]) ? flatInHands : 1.0);
+        const uint32_t panel = cloth_.panelOf[bend.particles[2]];
+        const double stiffness = stiffnessBetween(bend.particles[2], bend.particles[3]) * (isHeldUp(panel) && turnedBySeams_[garmentOf_[panel]] == 0 ? flatInHands : 1.0);
         double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[bend.particles[k]] * bend.curve[k] * bend.curve[k];
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * cloth_.lightness[bend.particles[k]] * bend.curve[k] / whole : 0.0;
@@ -2373,6 +2374,9 @@ Solver::Now Solver::startStep(const Body& body) {
             double& shut = shutAfter_[garmentOf_[cloth_.panelOf[thread.a]]];
             if (thread.holds) shut = std::max(shut, std::sqrt(2.0 * thread.left / seamPull));
         }
+        turnedBySeams_.assign(garmentOf_.size(), 0);
+        for (const Hinge& hinge : hinges_)
+            if (hinge.sewnA != none) turnedBySeams_[garmentOf_[cloth_.panelOf[hinge.a]]] = 1;
     }
     share(folds_, h * h, true);
     share(seamFolds_, h * h, true);
