@@ -93,7 +93,7 @@ struct SetParticleDistance {
     Expr distance;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::MeshOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

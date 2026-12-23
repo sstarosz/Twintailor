@@ -330,7 +330,9 @@ The budgets and the measured times are in
 [`benchmarks.md`](benchmarks.md).
 
 - **Never work something out every frame that has not changed.** `Session`
-  makes the mesh again only when `Editor::shapesVersion()` moves, and a 3D
+  makes the mesh again only when `Editor::meshVersion()` moves, and while a drag
+  changes only how the outlines are meshed (`Touches::MeshOnly`), only when it
+  stands still or is let go; and a 3D
   view redraws only when `Session::sceneVersion()` or its camera changed.
   Anything new that a 3D view shows must bump `sceneVersion_` when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a
