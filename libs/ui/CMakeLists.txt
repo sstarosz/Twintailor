@@ -39,6 +39,7 @@ twintailor_library(ui
         src/TableView.cpp
         src/Theme.cpp
         src/ValueField.cpp
+        src/ValueLine.cpp
         src/Version.cpp
         # Headers with Q_OBJECT: moc does not look for them in include/ by itself.
         include/twintailor/ui/AttributeEditor.h
@@ -59,6 +60,7 @@ twintailor_library(ui
         include/twintailor/ui/SpaceView.h
         include/twintailor/ui/TableView.h
         include/twintailor/ui/ValueField.h
+        include/twintailor/ui/ValueLine.h
     DEPENDS twintailor::core twintailor::sim twintailor::session twintailor::render Qt6::Widgets)
 set_target_properties(twintailor_ui PROPERTIES AUTOMOC ON)
 twintailor_clang_tidy(twintailor_ui)

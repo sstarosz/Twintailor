@@ -24,8 +24,9 @@ enum class IfItBreaks {
 // What a change touches. Moving a panel on the table or in space changes no
 // outline, so the outlines are not evaluated again. A change to the measurements
 // (putting on another avatar, measuring again) changes an outline only if a
-// formula uses a measurement that is now another length or is gone.
-enum class Touches { Shapes, PlacementOnly, Measurements };
+// formula uses a measurement that is now another length or is gone. A particle
+// distance makes another mesh of the same outlines.
+enum class Touches { Shapes, PlacementOnly, Measurements, MeshOnly };
 
 // Which way a panel grows when a change reshapes it.
 enum class Grows {
