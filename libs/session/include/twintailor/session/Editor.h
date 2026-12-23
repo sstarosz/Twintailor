@@ -53,6 +53,8 @@ public:
     std::shared_ptr<const Result> sharedShapes() const { return shapes_; }
     // Goes up whenever the outlines are evaluated again.
     std::uint64_t shapesVersion() const { return shapesVersion_; }
+    // Goes up with shapesVersion(), and when the same outlines are to be meshed otherwise (Touches::MeshOnly).
+    std::uint64_t meshVersion() const { return meshVersion_; }
     // Goes up with every change, undo and redo.
     std::uint64_t version() const { return version_; }
     // Which state of the history the document is in: a new number for every
@@ -187,6 +189,7 @@ private:
     Open* openOf(Edit edit) { return open_ && open_->edit == edit ? &*open_ : nullptr; }
     std::uint64_t lastEdit_ = 0;
     std::uint64_t shapesVersion_ = 1;
+    std::uint64_t meshVersion_ = 1;
     std::uint64_t version_ = 1;
     std::uint64_t step_ = 1, lastStep_ = 1;
     // Which document this is: a new number for every change, in an edit or not,

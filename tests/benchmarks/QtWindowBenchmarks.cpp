@@ -600,6 +600,39 @@ int main(int argc, char** argv) {
             report.record("frame while dragging a corner, 3D shown, 1 cm particles", 16.0, sum / watched);
             std::printf("(%llu meshes made during the drag of %d frames)\n", static_cast<unsigned long long>(meshesDuringDrag), watched + 3);
             report.expect(meshesDuringDrag >= 5, "the mesh follows the corner while it is dragged");
+
+            // ---- Dragging the particle distance over its whole range, from 5 cm to 0.5 cm ----
+            // The best frame would hide the ones that bring a new mesh: the average again, and the slowest.
+            const std::uint64_t meshesBeforeDistance = window.session().meshesMade();
+            const int moves = 90;
+            double all = 0.0, slowest = 0.0;
+            emit window.attributes()->particleDistanceDragged(front, coarsestParticleDistance, session::DragPhase::Begin);
+            for (int i = 1; i <= moves; ++i) {
+                const double distance = coarsestParticleDistance - (coarsestParticleDistance - finestParticleDistance) * i / moves;
+                const double one = perf::bestMilliseconds(
+                    [&] {
+                        emit window.attributes()->particleDistanceDragged(front, distance, session::DragPhase::Continue);
+                        frame(window);
+                    },
+                    1);
+                all += one;
+                slowest = std::max(slowest, one);
+                std::this_thread::sleep_for(std::chrono::milliseconds(12));
+            }
+            const std::uint64_t meshesOfTheDrag = window.session().meshesMade() - meshesBeforeDistance;
+            emit window.attributes()->particleDistanceDragged(front, finestParticleDistance, session::DragPhase::End);
+            const auto finest = [&] {
+                const auto& panels = window.session().mesh()->panels;
+                return std::ranges::any_of(panels, [&](const sim::PanelMesh& panel) { return panel.panel == front && panel.particleDistance == finestParticleDistance; });
+            };
+            for (int i = 0; i < 1000 && !finest(); ++i) {
+                frame(window);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            report.record("frame while dragging the particle distance from 5 to 0.5 cm, 3D shown", 16.0, all / moves);
+            std::printf("(%llu meshes made during the drag of %d moves; the slowest frame took %.1f ms)\n", static_cast<unsigned long long>(meshesOfTheDrag), moves, slowest);
+            report.expect(meshesOfTheDrag <= 3, "the cloth is not meshed at every move of the distance");
+            report.expect(finest(), "it is meshed when the distance is let go");
             emit window.attributes()->particleDistanceTyped(front, "2");
             window.setThreading(session::Threading::OneStepPerAdvance);
             for (int i = 0; i < 3; ++i) frame(window);

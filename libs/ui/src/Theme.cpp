@@ -34,6 +34,7 @@ void apply(QApplication& app) {
         QToolBar#shelfRow QToolButton:checked { background: %2; border: 1px solid %3; }
         QLineEdit { border: 1px solid %4; border-radius: 3px; padding: 1px 6px; }
         QLineEdit[formula="true"] { color: %5; border-color: #1f635e; }
+        QLineEdit[mixed="true"] { border-color: %10; }
         QLineEdit[refused="true"] { border-color: %6; }
         QPushButton#sectionHeader { text-align: left; background: #26282c; border: 0; border-top: 1px solid #1a1b1e; padding: 4px 8px; font-weight: 600; }
         QStatusBar { background: #121315; }
@@ -49,7 +50,8 @@ void apply(QApplication& app) {
         QTabBar::tab:hover:!selected { background: %7; color: %9; }
         QTreeView::item:hover:!selected { background: %7; }
     )")
-                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name(), quiet.name(), text.name()));
+                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name(), quiet.name(), text.name())
+                          .arg(mixed.name()));
 }
 
 QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }

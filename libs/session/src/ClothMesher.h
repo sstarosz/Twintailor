@@ -9,7 +9,9 @@
 // With Threading::OwnThread a mesh is made in the background: the last one made
 // is held until the next is done. It never names a panel the document no longer
 // has: if the next cannot be made, the one before goes on without that panel.
+// While a particle distance is dragged none is begun until it stands still.
 
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -50,8 +52,10 @@ public:
 
     // Why a mesh could not be made, the one time it could not.
     std::optional<std::string> takeProblem();
-    // Whether no mesh could be made of these outlines (Editor::shapesVersion).
-    bool failed(std::uint64_t shapes) const { return failed_ == shapes; }
+    // Whether no mesh could be made of this state (Editor::meshVersion).
+    bool failed(std::uint64_t version) const { return failed_ == version; }
+    // Whether the mesh is still of an earlier state than this one.
+    bool behind(std::uint64_t version) const { return meshed_.version != version; }
 
     const std::shared_ptr<const sim::ClothMesh>& mesh() const { return mesh_; }
     std::uint64_t made() const { return made_; }  // how many meshes have been made
@@ -59,22 +63,31 @@ public:
     const std::vector<Placed>& places() const { return places_; }  // where the panels stood as it was arranged
 
 private:
+    // What a mesh is made from (Editor::meshVersion, Editor::shapesVersion).
+    struct Of {
+        std::uint64_t version = 0;
+        std::uint64_t shapes = 0;
+    };
+    static Of stateOf(const Editor& editor);
     bool takeIfMade(const Document& doc, bool wait);
-    void couldNotMake(std::uint64_t shapes, const char* why);  // for takeProblem() and failed()
+    void couldNotMake(Of state, const char* why);  // for takeProblem() and failed()
+    bool stillDragged(const Editor& editor);
 
     std::shared_ptr<const sim::ClothMesh> mesh_ = std::make_shared<const sim::ClothMesh>();
-    std::uint64_t meshedShapes_ = 0;
+    Of meshed_;
     std::uint64_t made_ = 0;
     sim::Placement arranged_;
     std::vector<Placed> places_;
     // A mesh being made in the background, and what it is made from.
     struct Making {
         std::future<std::shared_ptr<const sim::ClothMesh>> mesh;
-        std::uint64_t shapes = 0;
+        Of of;
     };
     Making making_;
+    std::uint64_t seen_ = 0;  // the newest state seen, and since when
+    std::chrono::steady_clock::time_point seenAt_;
     Threading threading_;
-    std::optional<std::uint64_t> failed_;  // the outlines no mesh could be made of
+    std::optional<std::uint64_t> failed_;  // the state no mesh could be made of
     std::optional<std::string> problem_;
 };
 

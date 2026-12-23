@@ -53,8 +53,8 @@ std::vector<Placed> placesOf(const Document& doc, const sim::ClothMesh& mesh) {
 
 } // namespace
 
-// A mesh is made again only when the outlines were evaluated again. Where a
-// panel is, on the table or in space, does not change its mesh. In the
+// A mesh is made again only when the outlines were evaluated again or are to be
+// meshed otherwise. Where a panel is, on the table or in space, does not change its mesh. In the
 // background a mesh takes 8 to 50 ms to make, which a frame cannot wait for
 // while a corner is dragged: the last one made is shown until the next is done,
 // and the next is always made from the newest outlines.
@@ -70,31 +70,45 @@ bool ClothMesher::remesh(const Editor& editor, bool now) {
             try {
                 make(editor);
             } catch (const std::exception& problem) {
-                couldNotMake(editor.shapesVersion(), problem.what());
+                couldNotMake(stateOf(editor), problem.what());
                 mesh_ = std::make_shared<const sim::ClothMesh>(withoutTheGone(*mesh_, doc));
                 ++made_;
             }
             changed = true;
         }
     }
-    if (!making_.mesh.valid() && meshedShapes_ != editor.shapesVersion()) {
+    if (!making_.mesh.valid() && behind(editor.meshVersion()) && (wait || !stillDragged(editor))) {
         // The work has its own copies; nothing is shared with it but the outlines, which never change.
-        making_.shapes = editor.shapesVersion();
+        making_.of = stateOf(editor);
         try {
             making_.mesh = std::async(wait ? std::launch::deferred : std::launch::async, [copy = doc, shapes = editor.sharedShapes()] {
                 return std::make_shared<const sim::ClothMesh>(sim::meshOf(copy, *shapes));
             });
         } catch (const std::exception& problem) {  // no memory for the copy, or no thread
-            couldNotMake(making_.shapes, problem.what());
+            couldNotMake(making_.of, problem.what());
         }
         changed |= takeIfMade(doc, wait);
     }
     return changed;
 }
 
+ClothMesher::Of ClothMesher::stateOf(const Editor& editor) { return {.version = editor.meshVersion(), .shapes = editor.shapesVersion()}; }
+
+// Whether a drag is under way that leaves the outlines as they are and has not stood still for a moment: the
+// 3D view has nothing to follow then, and a mesh of each number it passes would be thrown away.
+bool ClothMesher::stillDragged(const Editor& editor) {
+    constexpr std::chrono::milliseconds aMoment{200};
+    const auto now = std::chrono::steady_clock::now();
+    if (seen_ != editor.meshVersion()) {
+        seen_ = editor.meshVersion();
+        seenAt_ = now;
+    }
+    return editor.unfinished() && meshed_.shapes == editor.shapesVersion() && now - seenAt_ < aMoment;
+}
+
 void ClothMesher::make(const Editor& editor) {
     mesh_ = std::make_shared<const sim::ClothMesh>(sim::meshOf(editor.document(), editor.shapes()));
-    meshedShapes_ = editor.shapesVersion();
+    meshed_ = stateOf(editor);
     failed_.reset();
     ++made_;
 }
@@ -106,21 +120,21 @@ bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
     try {
         made = making_.mesh.get();
     } catch (const std::exception& problem) {
-        couldNotMake(making_.shapes, problem.what());
+        couldNotMake(making_.of, problem.what());
         return false;
     }
     // Made before a panel was taken away: of no use; the next one is made at once.
     if (!fits(*made, doc)) return false;
     mesh_ = std::move(made);
-    meshedShapes_ = making_.shapes;
+    meshed_ = making_.of;
     ++made_;
     return true;
 }
 
-// Not tried again until the outlines change: each try could take as long, and fail the same.
-void ClothMesher::couldNotMake(std::uint64_t shapes, const char* why) {
-    meshedShapes_ = shapes;
-    failed_ = shapes;
+// Not tried again until the document changes: each try could take as long, and fail the same.
+void ClothMesher::couldNotMake(Of state, const char* why) {
+    meshed_ = state;
+    failed_ = state.version;
     problem_ = std::format("The cloth mesh could not be made ({}), so the one before is shown. Undo the last change, or save your work and start Twintailor again.", why);
 }
 
@@ -136,7 +150,7 @@ void ClothMesher::forget() {
     if (making_.mesh.valid()) making_.mesh.wait();
     making_ = {};
     mesh_ = std::make_shared<const sim::ClothMesh>();
-    meshedShapes_ = 0;
+    meshed_ = {};
     arranged_.clear();
     places_.clear();
     failed_.reset();
