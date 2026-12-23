@@ -1553,7 +1553,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             bool besideCrease = false;
             for (std::size_t k = 0; onePanel && k < (sides ? 2U : 1U); ++k)
                 for (std::size_t m = sides ? 2U : 1U; m < 4; ++m) besideCrease = besideCrease || length(cloth.flat[who[k]] - cloth.flat[who[m]]) < nextDoor * typicalSide_;
-            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, std::min(least, asNearAsFlat * inPattern), asInPattern, besideCrease});
+            nearIn_[stretch].push_back({static_cast<uint32_t>(n), nearest, std::min(least, asNearAsFlat * inPattern), asInPattern, besideCrease, std::nullopt});
         }
     });
     tangledPanel_.assign(cloth.panelOf.empty() ? 0 : *std::ranges::max_element(cloth.panelOf) + 1, 0);
