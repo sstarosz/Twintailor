@@ -10,7 +10,7 @@
 //   auto copy = readRecovery(folder);                 // what a run that stopped left there
 //
 // A change is a command, a finished drag or typing, undo and redo, and what
-// else a file would hold: what is hidden and frozen, the body's looks, and the
+// else a file would hold: what is hidden, deactivated and frozen, the body's looks, and the
 // cloth once it comes to rest. While the cloth runs or is pulled, only a
 // change of the document writes a copy, with the cloth as it hangs then; the
 // rest waits until it stops.

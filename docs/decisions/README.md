@@ -159,3 +159,4 @@ Write "reason not recorded" rather than guessing one.
 | 0131 | [The cloth knows which garment is worn over which](0131-the-cloth-knows-which-garment-is-worn-over-which.md) | 23 December 2026 |
 | 0133 | [Each garment is sewn by itself](0133-each-garment-is-sewn-by-itself.md) | 23 December 2026 |
 | 0134 | [Cloth bends across a seam as beside it](0134-cloth-bends-across-a-seam-as-beside-it.md) | 23 December 2026 |
+| 0135 | [A frozen panel keeps still and is touched](0135-a-frozen-panel-keeps-still-and-is-touched.md) | 23 December 2026 |

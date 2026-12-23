@@ -58,6 +58,13 @@ struct TwoPanels {
     }
 };
 
+// Whether the panel is lit as selected on both sides, which it is not in `plain`: amber, or the pale sand of a frozen one.
+bool lit(const Scene& scene, const Scene& plain, PanelId panel) {
+    const auto of = [&](const Scene& from) -> const Surface& { return *std::ranges::find(from.surfaces, std::optional(panel), &Surface::panel); };
+    const auto amber = [](Colour c) { return c.red > c.green && c.green > 0.7F * c.red && c.blue < 1.1F * c.red; };
+    return amber(of(scene).colour) && amber(*of(scene).back) && !amber(of(plain).colour) && !amber(*of(plain).back);
+}
+
 } // namespace
 
 TEST_CASE("each panel has its fabric's colours: the back's own, or a darker shade of the front")
@@ -80,7 +87,7 @@ TEST_CASE("each panel has its fabric's colours: the back's own, or a darker shad
     const Scene twoSided = sceneOf(session, {});
     EXPECT(near(*cloth(twoSided, start.copy).back, 1.0, 1.0, 1.0), "or the colour it is given");
     const Scene chosen = sceneOf(session, {.selected = start.copy});
-    EXPECT(cloth(chosen, start.copy).back->blue < 0.5, "a selected panel is amber on both sides");
+    EXPECT((lit(chosen, twoSided, start.copy) && !lit(chosen, twoSided, start.front)), "a selected panel has a layer of amber over them on both sides, it alone");
 }
 
 TEST_CASE("the scene has the body, every panel and the floor")
@@ -94,16 +101,15 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT((!scene.surfaces[0].shownTriangles().empty() && scene.surfaces[0].shownTriangles().size() == session.bodySurface().triangles.size() * 3),
            "the body first, whole");
     const Surface& front = scene.surfaces[1];
-    EXPECT((front.colour.red == 1.0f && front.colour.blue < 0.5f), "the selected panel is amber");
     EXPECT((scene.surfaces[2].colour.blue > scene.surfaces[2].colour.green + 0.1f), "an instance is violet when instances are marked");
     const Scene unmarked = sceneOf(session, {});
     const Scene one = sceneOf(session, {.selected = start.copy});
     EXPECT((unmarked.surfaces[2].colour.red == unmarked.surfaces[1].colour.red && unmarked.surfaces[2].colour.blue == unmarked.surfaces[1].colour.blue),
            "and otherwise has the colour of other cloth");
-    EXPECT((one.surfaces[2].colour.red == 1.0f && one.surfaces[2].colour.blue < 0.5f), "selected, it is amber all the same");
+    EXPECT(lit(scene, unmarked, start.front), "the selected panel has the selection's amber over it");
+    EXPECT((lit(one, unmarked, start.copy) && !lit(one, unmarked, start.front)), "and an instance has it all the same");
     const Scene both = sceneOf(session, {.selected = start.copy, .others = {start.front}});
-    EXPECT((both.surfaces[1].colour.red == 1.0f && both.surfaces[1].colour.blue < 0.5f && both.surfaces[2].colour.red == 1.0f && both.surfaces[2].colour.blue < 0.5f),
-           "a panel selected with it is amber too");
+    EXPECT((lit(both, unmarked, start.copy) && lit(both, unmarked, start.front)), "a panel selected with it too");
     bool level = true;
     for (std::size_t k = 0; k < front.particles(); ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
     EXPECT(level, "a panel stands where it is arranged");
@@ -461,6 +467,37 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+
+    const Colour before = faded.surfaces[0].colour;
+    session.setPanelFrozen(start.front, true);
+    const Scene frozen = sceneOf(session, {.body = false});
+    EXPECT((frozen.surfaces[0].colour.alpha == 1.0f && frozen.surfaces[0].colour.blue > before.blue), "a frozen one is solid, and frosted");
+    const Scene picked = sceneOf(session, {.selected = start.front, .body = false});
+    session.setPanelFrozen(start.front, false);
+    const Scene plain = sceneOf(session, {.selected = start.front, .body = false});
+    EXPECT((lit(picked, frozen, start.front) && lit(plain, sceneOf(session, {.body = false}), start.front)), "selected, both have the amber over them");
+    const auto blueness = [](const Scene& scene) { return scene.surfaces[0].colour.blue - scene.surfaces[0].colour.red; };
+    EXPECT((blueness(picked) > blueness(plain) + 0.2f), "and it still shows which one is frozen");
+}
+
+TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is selected, not orange")
+{
+    TwoPanels start;
+    start.doc.setFabric(start.copy, start.doc.add(Fabric{.name = "Red", .front = {204, 0, 51}}));
+    start.doc.setFabric(start.front, start.doc.add(Fabric{.name = "Grey", .front = {67, 67, 67}}));  // as light as the red is
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const auto alike = [&](const Scene& scene) {
+        const auto colour = [&](PanelId panel) { return std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel)->colour; };
+        const Colour red = colour(start.copy), grey = colour(start.front);
+        return std::abs(red.red - grey.red) < 0.01F && std::abs(red.green - grey.green) < 0.01F && std::abs(red.blue - grey.blue) < 0.01F;
+    };
+    const SceneOptions both{.selected = start.copy, .others = {start.front}};
+    EXPECT(!alike(sceneOf(session, {})), "red cloth is red");
+    EXPECT(alike(sceneOf(session, both)), "selected, it has the amber that grey cloth has");
+    for (const PanelId panel : {start.front, start.copy}) session.setPanelFrozen(panel, true);
+    EXPECT(alike(sceneOf(session, {})), "frozen, it has the same blue as grey cloth");
+    EXPECT(alike(sceneOf(session, both)), "and both, the same again");
 }
 
 TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing")

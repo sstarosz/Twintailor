@@ -64,7 +64,7 @@ struct Particles {
     std::vector<Vec3> at, speed;
     std::vector<Vec3> before;        // where it was when this sub-step began
     std::vector<Vec3> from;          // and when this step began
-    std::vector<double> lightness;   // one over its mass; zero when it stands still: pinned, held or left out
+    std::vector<double> lightness;   // one over its mass; zero when it stands still: pinned, held, frozen or left out
     std::vector<double> own;         // its lightness while it takes part and is not held
     std::vector<double> friction;    // its fabric's
     std::vector<double> thickness;   // its fabric's
@@ -105,7 +105,7 @@ class SelfContact {
 public:
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
-    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy);
+    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {});
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     bool isOld(const Particles& cloth, double touching);
@@ -203,7 +203,7 @@ public:
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
     bool holding() const { return cloth_.held.has_value(); }
-    void leaveOut(const std::vector<uint32_t>& panels);
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen);
 
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
@@ -292,7 +292,7 @@ private:
         uint32_t a = 0, b = 0;
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
-        bool holds = true;  // false while a panel it sews is left out
+        bool holds = true;  // false while a panel it sews is left out, or both are frozen
         bool joined = false;  // its two particles have met and are one point
         // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
         // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
@@ -379,6 +379,7 @@ private:
     void keepToPlanes();                      // no part of a triangle is under one of its planes
     void keepOffSkin(std::size_t piece);
 
+    bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
     void readyContact();  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void show();  // positions_ from at_
 
@@ -480,6 +481,7 @@ private:
     // Per panel.
     std::vector<uint32_t> firstOf_;  // its first particle, or none
     std::vector<char> out_;          // whether it is left out
+    std::vector<char> frozen_;       // whether it stands still, with other cloth resting on it
     std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
 
