@@ -45,6 +45,11 @@ A shirt much wider than the jacket's sleeve over it is gathered inside. It crump
 A step takes longer where garments are worn over each other: over the first 3 s of the School uniform 84 ms for 65 on four
 cores in the cloud, most of it the search for what is on the wrong side. On the owner's computer it is not measured yet.
 
+That search was then made cheaper with the same results to the last digit: it looks first at the triangle that was nearest
+the step before, sees cloth far off as one piece where that cannot change the answer, and shares the particles out in small
+lots. In the cloud it takes 8 ms a step of the School uniform for 19, and the whole step 88 for 101. On the owner's computer
+the search was part of 20 ms a step; the cheaper one is not measured there yet.
+
 A garment sewn over none, and cloth that is one garment, moves as before, but for its seams: they stay joined while another
 is sewn.
 
