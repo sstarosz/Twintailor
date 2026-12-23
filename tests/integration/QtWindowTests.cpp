@@ -4546,6 +4546,46 @@ TEST_CASE("a wear order typed in the Attribute Editor is given to every selected
     EXPECT((w.doc().get(plain).wearOrder == 0 && w.doc().get(driven).wearOrder == 0), "one undo gives both back");
 }
 
+// #24
+TEST_CASE("a particle distance typed or dragged is given to every selected panel in one undo step, and the counts are of them all", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    auto* editor = w.window.attributes();
+    const auto of = [&](PanelId panel) { return w.doc().get(panel).particleDistance; };
+    click(table, table->toScreen(w.middle(plain)));
+    w.window.tick();
+    EXPECT((!editor->meshShown().contains("panels")), "of one panel, the counts are its own");
+    type(editor->particleDistance(), "3");
+    REQUIRE(of(plain) == 3.0);
+
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    REQUIRE(w.window.selectedPanels().size() == 2);
+    w.window.tick();
+    EXPECT((editor->meshShown().startsWith("2 panels, 2 to 3 cm")), "two are counted together, and it says that their distances differ");
+    REQUIRE(editor->particleDistance()->text() == "2");
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(editor->particleDistance(), &enter);
+    EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "Enter on the number shown gives it to the other panel too");
+    w.window.tick();
+    EXPECT((editor->meshShown().startsWith("2 panels, all 2 cm")), "and then they are alike");
+    const auto step = w.window.session().editor().step();
+    QApplication::sendEvent(editor->particleDistance(), &enter);
+    EXPECT((w.window.session().editor().step() == step), "Enter again changes nothing and is no undo step");
+
+    type(editor->particleDistance(), "1");
+    EXPECT((of(plain) == 1.0 && of(driven) == 1.0), "a number typed is given to both");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "one undo gives both back");
+
+    dragField(*editor->particleDistance(), 3000.0);
+    EXPECT((of(plain) == coarsestParticleDistance && of(driven) == coarsestParticleDistance), "a pull goes for both, to the limit");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "and is one undo step");
+}
+
 TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches", "[qt]")
 {
     Table w;

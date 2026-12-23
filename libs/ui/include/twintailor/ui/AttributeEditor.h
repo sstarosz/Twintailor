@@ -77,11 +77,12 @@ public:
     QPushButton* frontColour() const { return front_; }  // hidden as a fabric's numbers are
     QPushButton* backColour() const { return back_; }
     QComboBox* panelFabric() const { return panelFabric_; }  // first "none chosen", then the document's fabrics
-    // How many particles, triangles and stitches the selected panel's cloth
-    // has now; none while it has no mesh. The mesh follows the shape a few
+    // How many particles, triangles and stitches the cloth of the selected panels
+    // has now, and their particle distances; none while they have no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
     struct MeshCounts {
-        std::size_t particles = 0, triangles = 0, stitches = 0;
+        std::size_t particles = 0, triangles = 0, stitches = 0, panels = 0;
+        double finest = 0.0, coarsest = 0.0;
         friend bool operator==(const MeshCounts&, const MeshCounts&) = default;
     };
     void showMesh(std::optional<MeshCounts> counts);
@@ -145,7 +146,7 @@ signals:
     // The same fields dragged: the number, in the field's unit, and where in one drag it is.
     void fieldDragged(twintailor::OpId layer, twintailor::FieldId field, double value, twintailor::session::DragPhase phase);
     void placeDragged(twintailor::session::PanelField place, double value, twintailor::session::DragPhase phase);
-    // The panel's particle distance, typed or dragged.
+    // The panel's particle distance, typed or dragged: the window gives it to every selected panel.
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     // The panel's wear order, typed or dragged: the window gives it to every selected panel.
@@ -243,6 +244,7 @@ private:
     ValueField* wearOrder_;
     ValueField* distance_;
     QLabel* meshCounts_;
+    bool distancesDiffer_ = false;  // among the selected panels, as last counted
     Section* seamsSection_;
     QVBoxLayout* seamRows_;
     std::vector<SeamId> seams_;

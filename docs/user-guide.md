@@ -749,6 +749,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   out where no seam holds it there. Cloth lying on cloth is held by friction and
   comes to rest, and a hand that pulls cloth against other cloth is stopped by
   it. What it cannot do yet is in the [known limits](known-limits.md#sol-cloth-solver).
+- **How fine the cloth is**: **Particles > Distance** in the Attribute Editor
+  says how far apart a panel's particles are, 0.5 to 5 cm; 2 cm if none is set.
+  Smaller is finer and slower. Select several panels, or all of them with a box
+  on the table, and the number is given to them all in one undo step: 3 for a
+  fast look, 1 for a fine drape. Under it stand the counts of the selected
+  panels together, and from which to which distance they go when they differ;
+  Enter on the number shown gives it to them all. While the number is pulled the
+  cloth stays as it was; it is made again when the number stands still or is let
+  go. An instance has a distance of its own and does not follow its source's; a
+  copy starts with that of the panel it was made from.
 - The cloth's particles are spread evenly over each panel, not in rows across
   it: the triangles between them are all about as large, and none of them lies
   the way the panel is cut, so a fold falls where the cloth folds and not along

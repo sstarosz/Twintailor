@@ -354,8 +354,9 @@ private:
     // A layer's edge, corner or line is chosen next by a click on the table.
     void startPicking(OpId layer, ReferenceId reference);
     std::uint64_t shownVersion_ = 0;
-    std::uint64_t countedMesh_ = 0;  // the mesh the attribute editor's counts are of, and whose panel
+    std::uint64_t countedMesh_ = 0;  // the mesh the attribute editor's counts are of, and of which panels
     std::optional<PanelId> countedPanel_;
+    std::vector<PanelId> countedOthers_;
     ViewLayout layout_ = ViewLayout::SideBySide;
     QString path_;
     QString title_;

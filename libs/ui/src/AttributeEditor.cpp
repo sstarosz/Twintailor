@@ -231,7 +231,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     particles->addWidget(quietLabel("Distance", particlesSection_->content()), 0, 0);
     distance_ = new ValueField(Unit::Length, particlesSection_->content());
     distance_->setObjectName("particleDistance");
-    distance_->setToolTip("Roughly how far apart this panel's cloth particles are. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
+    distance_->setToolTip("Roughly how far apart this panel's cloth particles are, and those of every other selected panel. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
     distance_->setDragStep(0.05);
     distance_->setLimits(Limits::between(finestParticleDistance, coarsestParticleDistance));
     particles->addWidget(distance_, 0, 1);
@@ -239,11 +239,16 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     connect(distance_, &ValueField::typed, this, [this](const QString& text) {
         if (panel_) emit particleDistanceTyped(*panel_, text);
     });
+    // Enter on the number shown says nothing new of this panel, but of the others selected with it.
+    connect(distance_, &QLineEdit::returnPressed, this, [this] {
+        if (panel_ && distancesDiffer_ && distance_->asShown()) emit particleDistanceTyped(*panel_, distance_->text());
+    });
     connect(distance_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
         if (panel_) emit particleDistanceDragged(*panel_, value, phase);
     });
     meshCounts_ = quietLabel({}, particlesSection_->content());
     meshCounts_->setObjectName("meshCounts");
+    meshCounts_->setToolTip("The cloth of the selected panels. Select several (Ctrl-click, or a box round them) and the distance is given to them all, in one undo step.");
     // Cut off at the dock's edge: long counts do not widen the editor, which would move what is in it.
     meshCounts_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     particles->addWidget(meshCounts_, 1, 0, 1, 2);
@@ -502,7 +507,16 @@ void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
 }
 
 void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {
-    meshCounts_->setText(counts ? QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches) : QString());
+    distancesDiffer_ = counts && counts->finest != counts->coarsest;
+    if (!counts) {
+        meshCounts_->clear();
+        return;
+    }
+    QString said;
+    if (counts->panels > 1) said = QString("%1 panels, ").arg(counts->panels);
+    if (distancesDiffer_) said += QString("%1 to %2 · ").arg(fieldText(counts->finest, Unit::Length), QString::fromStdString(formatValue(counts->coarsest, Unit::Length)));
+    else if (counts->panels > 1) said += QString("all %1 · ").arg(QString::fromStdString(formatValue(counts->finest, Unit::Length)));
+    meshCounts_->setText(said + QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches));
 }
 
 QString AttributeEditor::meshShown() const { return meshCounts_->text(); }

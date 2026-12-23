@@ -62,7 +62,7 @@ TEST_CASE("a particle distance dragged is meshed when it stands still or is let 
 
     const Edit drag = editor.begin();
     for (int move = 1; move <= 30; ++move) {
-        REQUIRE(editor.preview(drag, SetParticleDistance{panel, Expr(2.0 - 0.05 * move)}));
+        REQUIRE(editor.preview(drag, SetParticleDistance{{panel}, Expr(2.0 - 0.05 * move)}));
         mesher.remesh(editor, false);
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -71,7 +71,7 @@ TEST_CASE("a particle distance dragged is meshed when it stands still or is let 
     untilMade(2);
     EXPECT((mesher.made() == 2 && distance() == 0.5 && editor.editing(drag)), "held still it is meshed, though the drag is not over");
 
-    REQUIRE(editor.preview(drag, SetParticleDistance{panel, Expr(1.0)}));
+    REQUIRE(editor.preview(drag, SetParticleDistance{{panel}, Expr(1.0)}));
     editor.commit(drag);
     mesher.remesh(editor, false);
     mesher.remesh(editor, true);  // waits for the one begun

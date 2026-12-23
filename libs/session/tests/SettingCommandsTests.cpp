@@ -61,12 +61,28 @@ TEST_CASE("a panel is made a base for instances, and given a particle distance w
     Editor editor(start.doc);
     REQUIRE(editor.run(SetConstruction{start.panel, true}));
     EXPECT((editor.document().get(start.panel).construction), "a base");
-    REQUIRE(editor.run(SetParticleDistance{start.panel, 1.5_cm}));
+    REQUIRE(editor.run(SetParticleDistance{{start.panel}, 1.5_cm}));
     EXPECT((editor.document().get(start.panel).particleDistance == 1.5), "finer");
-    const auto fine = editor.run(SetParticleDistance{start.panel, 0.1_cm});
+    const auto fine = editor.run(SetParticleDistance{{start.panel}, 0.1_cm});
     EXPECT((!fine && fine.error().find("Between") == 0), "too fine");
     const Param wide = start.doc.add(Parameter{.name = "wide", .value = 2.0});
-    EXPECT((!editor.run(SetParticleDistance{start.panel, wide}) && editor.document().get(start.panel).particleDistance == 1.5), "a formula is not taken");
+    EXPECT((!editor.run(SetParticleDistance{{start.panel}, wide}) && editor.document().get(start.panel).particleDistance == 1.5), "a formula is not taken");
+}
+
+// #24
+TEST_CASE("panels are given a particle distance together, in one undo step, and no outline is worked out again")
+{
+    Box start;
+    const PanelId sleeve = start.doc.add(Panel{.name = "sleeve", .particleDistance = 3.0});
+    const PanelId other = start.doc.add(Panel{.name = "other"});
+    Editor editor(start.doc);
+    const std::uint64_t outlines = editor.shapesVersion(), mesh = editor.meshVersion();
+    const auto of = [&](PanelId panel) { return editor.document().get(panel).particleDistance; };
+    REQUIRE(editor.run(SetParticleDistance{{start.panel, sleeve}, 1_cm}));
+    EXPECT((of(start.panel) == 1.0 && of(sleeve) == 1.0 && !of(other)), "both are finer, the panel not named is as it was");
+    EXPECT((editor.shapesVersion() == outlines && editor.meshVersion() > mesh), "another mesh of the same outlines");
+    EXPECT((!editor.run(SetParticleDistance{{start.panel, sleeve}, 9_cm}) && of(start.panel) == 1.0 && of(sleeve) == 1.0), "one out of range changes none of them");
+    EXPECT((editor.undo() && !of(start.panel) && of(sleeve) == 3.0 && !editor.canUndo()), "one undo gives each its own back");
 }
 
 // #331

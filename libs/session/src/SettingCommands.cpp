@@ -97,7 +97,7 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
     const std::optional<double> cm = asNumber(distance);
     if (!cm || *cm < finestParticleDistance || *cm > coarsestParticleDistance)
         return std::unexpected("Between " + formatValue(finestParticleDistance, Unit::Length) + " and " + formatValue(coarsestParticleDistance, Unit::Length) + ".");
-    doc.setParticleDistance(panel, *cm);
+    for (const PanelId panel : panels) doc.setParticleDistance(panel, *cm);
     return Nothing{};
 }
 

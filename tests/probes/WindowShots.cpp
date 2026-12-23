@@ -356,6 +356,30 @@ int main(int argc, char** argv) {
         shots.save("fabric stretch");
     });
 
+    shots.scene("particle distance", [&] {
+        // Every panel of the T-shirt selected with a box, their cloth mesh drawn, and one distance given to them all.
+        window.openSample(8);
+        shots.settle();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        window.select(std::nullopt);
+        window.shelf()->mesh()->setChecked(true);
+        send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);
+        const QPointF end(table.width() - 3, table.height() - 3);
+        send(&table, QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+        const auto sections = window.attributes()->findChildren<QPushButton*>("sectionHeader");
+        const auto turn = [&] {
+            for (QPushButton* header : sections)
+                if (header->text().endsWith("Particles") || header->text().endsWith("Seams")) header->click();
+        };
+        turn();  // Particles opened, the long list of seams closed
+        shots.save("particle-distance-2-cm");
+        emit window.attributes()->particleDistanceTyped(*window.selected(), "1");
+        shots.save("particle-distance-1-cm");
+        turn();
+        window.shelf()->mesh()->setChecked(false);
+    });
+
     shots.scene("developer", [&] {
         // Two sheets dropped one onto the other, two seconds of cloth, then View > Developer.
         Document doc;

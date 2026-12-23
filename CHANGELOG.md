@@ -63,6 +63,10 @@
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
   pulled the paused cloth too.
+- **Particle distance for several panels**: select panels and set Particles > Distance once: all of them take it, in one
+  undo step. While the number is pulled the window stays smooth: the cloth is made again when the number stands still.
+  ![The four panels of a T-shirt set from 2 cm to 1 cm in one
+  step](https://github.com/sstarosz/Twintailor/blob/pictures/particle-distance/several-panels.png?raw=true)
 - **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
   list with it. The cloth falls as it did by "Triangles".
 
