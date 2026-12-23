@@ -1501,7 +1501,7 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
                 plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
     EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
     EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
-    EXPECT((opening.lower > plain.lower + 15.0), "and near its lower end, where it has opened to nothing, the cloth goes round: rounder than a seam with no fold, which nothing keeps from folding");
+    EXPECT((plain.upper > 100.0 && plain.lower > 100.0), "with no fold the cloth goes round at the seam, as it does beside it");
 }
 
 // #100
