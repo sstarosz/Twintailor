@@ -1,19 +1,16 @@
 #pragma once
 
-#include <QFrame>
 #include <array>
-#include <optional>
 
-#include "twintailor/session/Drafting.h"
+#include "twintailor/ui/Card.h"
 
-class QLabel;
 class QToolButton;
 
 namespace twintailor::ui {
 
 class ValueField;
 
-class PointCard : public QFrame {
+class PointCard : public CardFor<session::Outcome::PointField> {
     Q_OBJECT
 public:
     explicit PointCard(QWidget* parent = nullptr);
@@ -32,56 +29,32 @@ public:
     };
     // Shows the card for this point, its place selected for typing.
     void open(const session::Outcome::PointField& what, const Shown& shown);
-    // Shows the point's numbers as the document has them, without saying they were typed or chosen:
+    // While it is open, shows the point's numbers as the document has them, without saying they were typed or chosen:
     // after a drag of the point under the card, or a choice that was refused.
     void showNumbers(const Shown& shown);
     // A place brought to where a point can be: not on a corner of its edge and not past one, but a
     // millimetre (or a thousandth of the edge) inside it at the least.
     double placeWithin(double value) const;
-    // Closes it without a word to anyone: the window did it.
-    void dismiss();
-    // As Enter: closes it and says kept, unless a problem is showing. Nothing happens if it is not open.
-    void keep();
-    // A click elsewhere: closes it and says kept, whatever is typed. The pattern has the point as it was
-    // last taken. Nothing happens if it is not open.
-    void leave();
-    // As Escape: closes it and says cancelled.
-    void cancel();
-    // Says what is wrong with what was typed or chosen, under the fields; empty: nothing is.
-    void showProblem(const QString& problem);
-    QString problem() const;
-    // The point being set, while the card is open.
-    const std::optional<session::Outcome::PointField>& what() const { return what_; }
     // The field the place is typed in: one in cm, one a share, whichever the measure shows.
     ValueField* placeField() const;
     ValueField* moveXField() const { return moveX_; }
     ValueField* moveYField() const { return moveY_; }
     QToolButton* measureButton(AddPoint::Measured measured) const { return measures_[static_cast<std::size_t>(measured)]; }
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
-    void edited(twintailor::FieldId field, const QString& text);  // every change of a number's text
     void measureChosen(twintailor::AddPoint::Measured measured);
-    void kept();       // Enter or apply with no problem showing, or a click elsewhere
-    void cancelled();  // Escape or cancel
 
 protected:
-    // The wheel stays on the card, as clicks do: the table zoomed under it would move what is being set.
-    void wheelEvent(QWheelEvent* event) override;
+    double stopped(const ValueField& field, double value) const override;
 
 private:
     void showOtherMeasure();
 
-    std::optional<session::Outcome::PointField> what_;
-    QLabel* caption_ = nullptr;
     ValueField* inCm_ = nullptr;     // the place, when it is measured from an end
     ValueField* asShare_ = nullptr;  // the place, when it is a share of the edge
     std::array<QToolButton*, 3> measures_{};  // in AddPoint::Measured's order
     ValueField* moveX_ = nullptr;
     ValueField* moveY_ = nullptr;
-    QToolButton* apply_ = nullptr;
-    QToolButton* cancel_ = nullptr;
-    QLabel* problem_ = nullptr;
     double edgeLength_ = 0.0;  // of the point's edge, in cm; 0: not known
 };
 

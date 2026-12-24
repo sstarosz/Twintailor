@@ -5,6 +5,7 @@
 class QLineEdit;
 class QPainter;
 #include <array>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -190,6 +191,8 @@ public:
     // elsewhere on the table keeps the pleats.
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
+    // The cards that set something drawn on the table.
+    std::array<Card*, 6> cards() const { return {pleatsCard_, dartCard_, creaseCard_, shapeCard_, pointCard_, cornerCard_}; }
     // A point that is double-clicked is asked for its place on its edge, in a card (see PointCard) whose
     // arrows point to the edge's two corners on the screen. The card stays beside where the point was when
     // it opened, so that it does not move under the pointer as the point does. The window answers the
@@ -532,11 +535,9 @@ private:
         // of their images; a point), on the table as it was when the card opened. The card covers none of it.
         std::vector<Bounds> clearOf{};
     };
-    std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
+    std::map<Card*, CardPlace> cardPlaces_;  // where what a card sets was when it opened; the pleats' card follows their edge
     CornerCard* cornerCard_ = nullptr;
-    std::optional<CardPlace> cornerCardPlace_;  // where the corner was when its card opened
     DartCard* dartCard_ = nullptr;
-    std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
     ShapeCard* shapeCard_ = nullptr;
     // The Cut tool's line, clicked, while the piece that stays is chosen with the next click; and the side the
@@ -547,8 +548,6 @@ private:
         std::optional<Cut::Side> keep{};
     };
     std::optional<Cutting> cutting_;
-    std::optional<CardPlace> shapeCardPlace_;  // by the shape as it was drawn
-    std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
@@ -574,11 +573,6 @@ private:
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
-    void placePointCard();   // beside where the point was when its card opened, away from its panel
-    void placeCornerCard();  // beside where the corner was when its card opened, away from its panel
-    void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
-    void placeShapeCard();   // where the shape's card opened
-    void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
     // The side of the line being cut that the pointer is on, inside the panel; none off it.
     std::optional<Cut::Side> sideOfCut(QPointF screen) const;
     void paintCutAway(QPainter& painter) const;  // the line being cut, and the cloth that would go shaded
@@ -590,6 +584,8 @@ private:
     // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
     // border would push the card back over any of it, the card goes on the first other side of the first
     // (right, left, below, above) where it covers none.
+    void openBeside(Card& card, CardPlace place);
+    void placeCard(Card& card, const CardPlace& place);
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf = {});
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;

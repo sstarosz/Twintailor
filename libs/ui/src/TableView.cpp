@@ -244,14 +244,14 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     setFocusPolicy(Qt::ClickFocus);
     // The bar a length is typed in, by the edge's label. It is made at once and only shown when it is wanted.
     card_ = new LengthCard(this);
-    connect(card_, &LengthCard::edited, this, [this](const QString& text) {
+    connect(card_, &LengthCard::edited, this, [this](FieldId, const QString& text) {
         if (typing_) emit lengthEdited(typing_->operation, typing_->field, text);
     });
-    connect(card_, &LengthCard::committed, this, [this](const QString& text) {
+    connect(card_, &LengthCard::kept, this, [this] {
         const std::optional<session::Outcome::LengthField> was = typing_;
         typing_.reset();
         update();
-        if (was) emit lengthCommitted(was->operation, was->field, text);
+        if (was) emit lengthCommitted(was->operation, was->field, card_->field()->text());
     });
     connect(card_, &LengthCard::cancelled, this, [this] {
         typing_.reset();
@@ -260,24 +260,16 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     });
     nameCard_ = new NameCard(this);
     pleatsCard_ = new PleatsCard(this);
-    // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
-    connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
-    connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
     dartCard_ = new DartCard(this);
-    connect(dartCard_, &DartCard::kept, this, qOverload<>(&TableView::update));
-    connect(dartCard_, &DartCard::cancelled, this, qOverload<>(&TableView::update));
     creaseCard_ = new CreaseCard(this);
-    connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
-    connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
     shapeCard_ = new ShapeCard(this);
-    connect(shapeCard_, &ShapeCard::kept, this, qOverload<>(&TableView::update));
-    connect(shapeCard_, &ShapeCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
-    connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
-    connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
     cornerCard_ = new CornerCard(this);
-    connect(cornerCard_, &CornerCard::kept, this, qOverload<>(&TableView::update));
-    connect(cornerCard_, &CornerCard::cancelled, this, qOverload<>(&TableView::update));
+    for (const Card* card : cards()) {
+        // The card goes as what it sets is kept or taken back: what is under it is the pattern as it is now.
+        connect(card, &Card::kept, this, qOverload<>(&TableView::update));
+        connect(card, &Card::cancelled, this, qOverload<>(&TableView::update));
+    }
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -460,12 +452,7 @@ void TableView::showClothSpot(std::optional<session::ClothSpot> spot) {
 
 void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
-    pleatsCard_->leave();  // and the pleats as they are
-    pointCard_->leave();   // and a point where it is
-    cornerCard_->leave();  // and a corner
-    dartCard_->leave();    // and a dart as it is
-    creaseCard_->leave();  // and a crease
-    shapeCard_->leave();   // and a shape just drawn
+    for (Card* card : cards()) card->leave();  // and what a card sets as it is
     cutting_.reset();      // and nothing is cut
     pasting_ = false;
     drag_.reset();
@@ -926,10 +913,9 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         card_->cancel();  // a click elsewhere leaves it, and does what it was going to do
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
-    pleatsCard_->leave();  // the same for pleats being set: they stay as they are
-    dartCard_->leave();    // and for a dart
-    creaseCard_->leave();  // and for a crease
-    shapeCard_->leave();   // and for a shape just drawn
+    // The same for what a card sets, but for a point that is pressed: it is dragged under its card.
+    for (Card* card : cards())
+        if (card != pointCard_ || !onThePointBeingSet(event->position())) card->leave();
     if (cutting_) {
         // The click that chooses the piece that stays; off the panel it cuts nothing.
         const Cutting cutting = *cutting_;
@@ -940,8 +926,6 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         update();
         return;
     }
-    if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
-    cornerCard_->leave();  // and a corner being placed
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -2401,6 +2385,16 @@ QString arrowFor(QPointF way) {
 
 } // namespace
 
+void TableView::openBeside(Card& card, CardPlace place) {
+    placeCard(card, place);
+    cardPlaces_.insert_or_assign(&card, std::move(place));
+    update();
+}
+
+void TableView::placeCard(Card& card, const CardPlace& place) {
+    if (card.isOpen() && card.isVisible()) placeBeside(card, toScreen(place.by), place.outward, place.clearOf);
+}
+
 void TableView::openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown) {
     if (const Drawn* d = drawnOf(what.edge.panel); d && d->pattern.contains(what.edge.edge)) {
         const Edge& edge = d->pattern.edge(what.edge.edge);
@@ -2440,34 +2434,27 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
         }
     }
     // By the point as it is now, on the side away from the panel; where it is gone, by the pointer.
-    pointCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
-        pointCardPlace_->by = d->pattern.position(corner);
+        place.by = d->pattern.position(corner);
         for (const Edge& edge : d->pattern.edges)
-            if (d->pattern.vertices[edge.end].name == corner) pointCardPlace_->outward = stepAway(*this, d->pattern, edge);
-        pointCardPlace_->clearOf.push_back(Bounds{pointCardPlace_->by, pointCardPlace_->by});  // the card does not cover the point
+            if (d->pattern.vertices[edge.end].name == corner) place.outward = stepAway(*this, d->pattern, edge);
+        place.clearOf.push_back(Bounds{place.by, place.by});  // the card does not cover the point
     }
     pointCard_->open(what, shown);
-    placePointCard();
-    update();
+    openBeside(*pointCard_, std::move(place));
 }
 
 void TableView::openCorner(const session::Outcome::CornerField& what) {
     // By the corner, on the side away from the panel, as the point's card is.
-    cornerCardPlace_ = CardPlace{what.at, QPointF(0, -1)};
+    CardPlace place{what.at, QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.corner)) {
         for (const Edge& edge : d->pattern.edges)
-            if (d->pattern.vertices[edge.end].name == what.corner) cornerCardPlace_->outward = stepAway(*this, d->pattern, edge);
+            if (d->pattern.vertices[edge.end].name == what.corner) place.outward = stepAway(*this, d->pattern, edge);
     }
-    cornerCardPlace_->clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
+    place.clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
     cornerCard_->open(what, fieldText(what.at.x, Unit::Length), fieldText(what.at.y, Unit::Length));
-    placeCornerCard();
-    update();
-}
-
-void TableView::placeCornerCard() {
-    if (!cornerCard_->what() || !cornerCard_->isVisible() || !cornerCardPlace_) return;
-    placeBeside(*cornerCard_, toScreen(cornerCardPlace_->by), cornerCardPlace_->outward, cornerCardPlace_->clearOf);
+    openBeside(*cornerCard_, std::move(place));
 }
 
 void TableView::showPointMeasure(std::optional<PointMeasure> measure) {
@@ -2495,7 +2482,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         // Inside the panel, where the edges' own lengths are not written.
         const QPointF way = along / far;
         QPointF in(-way.y(), way.x());
-        if (pointCardPlace_ && QPointF::dotProduct(in, pointCardPlace_->outward) > 0.0) in = -in;
+        if (const auto placed = cardPlaces_.find(pointCard_); placed != cardPlaces_.end() && QPointF::dotProduct(in, placed->second.outward) > 0.0) in = -in;
         const QPointF a = from + in * 12.0, b = place + in * 12.0;
         p.setPen(QPen(measure, 1.5));
         p.drawLine(a, b);
@@ -2519,61 +2506,49 @@ void TableView::paintPointMeasure(QPainter& p) const {
     p.drawEllipse(point, 9.0, 9.0);
 }
 
-void TableView::placePointCard() {
-    if (!pointCard_->what() || !pointCard_->isVisible() || !pointCardPlace_) return;
-    placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward, pointCardPlace_->clearOf);
-}
-
 void TableView::openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown) {
     // By the middle of the dart's opening as it is now, on the side away from its tip; where it is gone, by the pointer.
-    dartCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.layer.start()) && d->pattern.contains(what.layer.end()) && d->pattern.contains(what.layer.tip())) {
-        dartCardPlace_->by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
-        const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(what.layer.tip()));
-        if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) dartCardPlace_->outward = out / far;
+        place.by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
+        const QPointF out = toScreen(place.by) - toScreen(d->pattern.position(what.layer.tip()));
+        if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) place.outward = out / far;
         // The card covers no part of the dart, of the panel's other darts or of their images on a mirrored panel.
         const auto boxOf = [](Vec2 start, Vec2 tip, Vec2 end, Vec2 tail) { return *bounds(std::array{start, tip, end, tail}); };
         const Vec2 tip = d->pattern.position(what.layer.tip());
-        dartCardPlace_->clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), tip, d->pattern.position(what.layer.end()), d->pattern.contains(what.layer.tail()) ? d->pattern.position(what.layer.tail()) : tip));
-        for (const Drawn::DrawnDart& dart : d->darts) dartCardPlace_->clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
+        place.clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), tip, d->pattern.position(what.layer.end()), d->pattern.contains(what.layer.tail()) ? d->pattern.position(what.layer.tail()) : tip));
+        for (const Drawn::DrawnDart& dart : d->darts) place.clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
     }
     dartCard_->open(what, shown);
-    placeDartCard();
-    update();
-}
-
-void TableView::placeDartCard() {
-    if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
-    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward, dartCardPlace_->clearOf);
+    openBeside(*dartCard_, std::move(place));
 }
 
 void TableView::openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown) {
     // By the middle of the line as it is now, beside it, covering none of it; where it is gone, by the pointer.
-    creaseCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     const Drawn* d = drawnOf(what.line.panel);
     if (const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, what.line.line) : std::vector<Vec2>{}; along.size() >= 2) {
         const QPolygonF onTheScreen = onScreen(along);
         const AlongLine middle = placeAlong(onTheScreen, 0.5);
-        creaseCardPlace_->by = toTable(middle.at);
-        creaseCardPlace_->outward = lineSideways(middle.ahead);
-        creaseCardPlace_->clearOf.push_back(*bounds(along));
+        place.by = toTable(middle.at);
+        place.outward = lineSideways(middle.ahead);
+        place.clearOf.push_back(*bounds(along));
     }
     creaseCard_->open(what, shown);
-    placeCreaseCard();
-    update();
+    openBeside(*creaseCard_, std::move(place));
 }
 
 void TableView::openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown) {
-    shapeCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, 1)};
+    CardPlace place{toTable(pointer_), QPointF(0, 1)};
     if (const Drawn* d = drawnOf(what.panel)) {
         if (const std::optional<Bounds> box = bounds(d->pattern)) {
-            shapeCardPlace_->by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
-            shapeCardPlace_->outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
-            shapeCardPlace_->clearOf.push_back(*box);
+            place.by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
+            place.outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
+            place.clearOf.push_back(*box);
         }
     }
     shapeCard_->open(what, shown);
-    placeShapeCard();
+    openBeside(*shapeCard_, std::move(place));
 }
 
 void TableView::paintShapeMeasure(QPainter& p) const {
@@ -2635,16 +2610,6 @@ std::optional<QPointF> TableView::placeOf(const std::variant<PanelEdge, session:
             }
         },
         about);
-}
-
-void TableView::placeShapeCard() {
-    if (!shapeCard_->what() || !shapeCard_->isVisible() || !shapeCardPlace_) return;
-    placeBeside(*shapeCard_, toScreen(shapeCardPlace_->by), shapeCardPlace_->outward, shapeCardPlace_->clearOf);
-}
-
-void TableView::placeCreaseCard() {
-    if (!creaseCard_->what() || !creaseCard_->isVisible() || !creaseCardPlace_) return;
-    placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
 }
 
 std::optional<Cut::Side> TableView::sideOfCut(QPointF screen) const {
@@ -3418,11 +3383,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeEditor();  // the labels have their places now
     placeNameCard();
     placePleatsCard();
-    placePointCard();
-    placeCornerCard();
-    placeDartCard();
-    placeCreaseCard();
-    placeShapeCard();
+    for (const auto& [card, place] : cardPlaces_) placeCard(*card, place);
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 

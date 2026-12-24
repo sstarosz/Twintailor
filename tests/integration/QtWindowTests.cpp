@@ -203,11 +203,16 @@ void type(QLineEdit* field, const QString& text) {
     emit field->editingFinished();
 }
 
+void pressEnter(QWidget* field) {
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(field, &enter);
+}
+
 // Types into the box that opens on the table over an edge's length, and presses Enter.
 void typeOnTable(TableView* table, const QString& text) {
     REQUIRE(table->lengthEditor() != nullptr);
     type(table->lengthEditor(), text);
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
 }
 
 // A frame, and the layouts it asked for done, one pass of events after another.
@@ -1683,7 +1688,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     chooseScope(0);
     typeLive("-5");
     EXPECT((!bar()->problem().isEmpty() && std::abs(shape().length(rect.bottom()) - 30.0) < 1e-9), "a length that cannot be is said on the bar, and the shape is as it was");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     EXPECT((table->lengthEditor() != nullptr), "Enter does not close it while that is so");
     typeLive("no length");
     EXPECT((!bar()->problem().isEmpty()), "a text that is no length is said too");
@@ -1695,7 +1700,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     EXPECT((bar()->problem().isEmpty()), "and the words go when it works");
 
     // Enter keeps it, as one undo step with the length that was made.
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     EXPECT((table->lengthEditor() == nullptr && layers() == 2 && std::abs(shape().length(rect.bottom()) - 22.0) < 1e-9), "Enter keeps what was typed");
     w.window.shelf()->undo()->trigger();
     EXPECT((layers() == 1 && std::abs(shape().length(rect.bottom()) - 30.0) < 1e-9), "one undo takes the length and its layer back");
@@ -1731,7 +1736,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     }
     EXPECT((table->lengthEditor() != nullptr && w.window.selectedPanels() == std::vector<PanelId>{plain}), "a click on the bar keeps the bar open and the panel chosen");
     typeLive("25");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     doubleClickBottom();
     typeLive("26");
     EXPECT_NEAR((shape().length(rect.bottom())), (26.0), "typed");
@@ -1808,7 +1813,7 @@ TEST_CASE("an anchor chosen on an edge that has its own length is part of the ed
     scope->setCurrentIndex(0);
     emit scope->activated(0);
     table->lengthEditor()->setText("22");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     REQUIRE((layers() == 2 && table->lengthEditor() == nullptr));
 
     // Opened again, the double-click changes nothing: the anchor is the first change of this edit.

@@ -33,6 +33,7 @@ namespace twintailor::ui {
 
 class AttributeEditor;
 class AvatarDialog;
+class Card;
 class DeveloperPanel;
 class ParametersPanel;
 class SpaceView;
@@ -226,21 +227,18 @@ private:
     // (Drafting::typingIn), so that Escape takes all of it back and Enter keeps it.
     void previewLength(OpId layer, FieldId id, const QString& text);
     void cancelLength();
+    void takeBackTyping(bool keepChosen = true);  // what is typed on the table, all of its edit
     // What the bar says as it opens, and what keeping one end or the middle does to the edge.
     QString lengthStatus(const session::Outcome::LengthField& what) const;
     QString endsSaid(SetLength::Keeping keeping) const;
     Unit unitOf(OpId layer, FieldId id) const;  // what a field of a layer measures
-    // Pleats set on their card, in the edit they were added in: a number as it is typed, and a kind.
-    void setPleats(FieldId id, const QString& text);
+    // A number of the layer a card sets, as it is typed, and what else the cards choose.
+    void setOnCard(Card& card, OpId layer, FieldId id, const QString& text);
     void setPleatKind(Pleats::Kind kind);
-    void setPoint(FieldId id, const QString& text);
-    void setDart(FieldId id, const QString& text);
     void setDartLegs(Dart::Legs legs);
-    void setCrease(FieldId id, const QString& text);
-    void setShape(FieldId id, const QString& text);
     void setPointMeasure(AddPoint::Measured measured);
     // A corner moved to where its card says on the table, in the typing edit.
-    void setCorner(const QString& x, const QString& y);
+    void setCorner();
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
     void closeTypingIfOver();

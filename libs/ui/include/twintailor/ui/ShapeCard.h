@@ -1,21 +1,17 @@
 #pragma once
 
-#include <QFrame>
-#include <optional>
 #include <vector>
 
-#include "twintailor/core/Fields.h"
-#include "twintailor/session/Drafting.h"
+#include "twintailor/ui/Card.h"
 
 class QHBoxLayout;
-class QLabel;
 class QToolButton;
 
 namespace twintailor::ui {
 
 class ValueField;
 
-class ShapeCard : public QFrame {
+class ShapeCard : public CardFor<session::Outcome::ShapeField> {
     Q_OBJECT
 public:
     explicit ShapeCard(QWidget* parent = nullptr);
@@ -41,19 +37,6 @@ public:
     void open(const session::Outcome::ShapeField& what, const Shown& shown);
     // Shows the numbers again, without saying they were typed: after the radius, diameter or circumference was chosen.
     void showNumbers(const Shown& shown);
-    // Closes it without a word to anyone: the window did it.
-    void dismiss();
-    // As Enter: closes it and says kept, unless a problem is showing. Nothing happens if it is not open.
-    void keep();
-    // A click elsewhere: closes it and says kept, whatever is typed. Nothing happens if it is not open.
-    void leave();
-    // As Escape: closes it and says cancelled.
-    void cancel();
-    // Says what is wrong with what was typed, under the fields; empty: nothing is.
-    void showProblem(const QString& problem);
-    QString problem() const;
-    // The shape being set, while the card is open.
-    const std::optional<session::Outcome::ShapeField>& what() const { return what_; }
     // What the circle's first number is: its radius, diameter or circumference.
     session::RoundSize roundSize() const { return size_; }
     // Whether the shape is a circle, whose size can be typed three ways.
@@ -61,44 +44,24 @@ public:
     // Whether the shape was drawn just before the card opened, and Escape takes it back.
     bool isJustDrawn() const { return justDrawn_; }
     // The field of the shape's number at this place in the layer's order.
-    ValueField* numberField(std::size_t place) const { return fields_.at(place); }
-    std::size_t numbers() const { return fields_.size(); }
+    ValueField* numberField(std::size_t place) const { return entries_.at(place).field; }
+    std::size_t numbers() const { return entries_.size(); }
     QToolButton* radiusButton() const { return radius_; }
     QToolButton* diameterButton() const { return diameterButton_; }
     QToolButton* circumferenceButton() const { return circumferenceButton_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
-    void edited(twintailor::FieldId field, const QString& text);  // every change of a number's text
     void sizeChosen(twintailor::session::RoundSize size);  // the radius is to be typed as this
-    void kept();       // Enter or apply with no problem showing, or a click elsewhere
-    void cancelled();  // Escape or cancel
-
-protected:
-    // The wheel stays on the card, as clicks do: the table zoomed under it would move what is being set.
-    void wheelEvent(QWheelEvent* event) override;
 
 private:
-    void put(const Shown& shown);
-    // The number after `from` (or before it, `back`) that shows, its text selected for typing.
-    void moveFocus(const ValueField* from, bool back);
-
-    std::optional<session::Outcome::ShapeField> what_;
-    QLabel* caption_ = nullptr;
     QHBoxLayout* row_ = nullptr;          // the numbers, made for each shape as it opens, and a circle's sizes
-    std::vector<QFrame*> frames_;
-    std::vector<QLabel*> words_;
-    std::vector<ValueField*> fields_;
-    std::vector<FieldId> ids_;            // the layer's field each number sets
     QToolButton* radius_ = nullptr;
     QToolButton* diameterButton_ = nullptr;
     QToolButton* circumferenceButton_ = nullptr;
     session::RoundSize size_ = session::RoundSize::Radius;
     bool justDrawn_ = true;
     bool round_ = false;
-    QToolButton* apply_ = nullptr;
-    QToolButton* cancel_ = nullptr;
-    QLabel* problem_ = nullptr;
 };
 
 } // namespace twintailor::ui
