@@ -82,7 +82,6 @@ struct Round {
     float before = 0.0F;    // microseconds
     float whole = 0.0F;     // as it took, on however many cores
     uint32_t pieces = 0;
-    friend bool operator==(const Round&, const Round&) = default;
 };
 // Some steps, timed piece by piece. The last round is what came after the last call, and has no pieces.
 struct Timed {
