@@ -15,7 +15,7 @@ const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, u
 const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
 
 test("the same run twice is safe", () => {
-    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)])), /Safe[\s\S]*\| A fold, at a seam and at a crease \| 80 \| 80 \| = \|/);
+    assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)])), /Safe[\s\S]*\| Keeps a fold \| 80 \| 80 \| = \|/);
 });
 test("a set-up that ends 10 points lower is to be investigated, and is named with what became worse", () => {
     const said = compare(run("main", [answer(80)], [answer(90)]), run("mine", [answer(60)], [answer(90)]), "https://page");
@@ -23,6 +23,29 @@ test("a set-up that ends 10 points lower is to be investigated, and is named wit
     assert.match(said, /set-up 0, 2 cm \| 80 → 60 \| angle: 80\.0 degrees → 60\.0 degrees \(right: 90\.0 degrees\)/);
     assert.match(said, /\(https:\/\/page\)/);
     assert.doesNotMatch(said, /set-up 1,/);
+});
+test("a set-up that ends by chance at one size says so beside its fall", () => {
+    const belt = points => ({name: "main", cases: [{test: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 2, ms: 1, asked: [answer(points)]}]});
+    assert.match(compare(belt(80), belt(35)), /at 25 cm\/s, 2 cm 🎲 \(\d+ to \d+\) \| 80 → 35[\s\S]*says nothing by itself/);
+    assert.match(compare(belt(80), belt(35)), /Have a look at 1 set-up\n/);
+    assert.match(compare(belt(80), belt(10)), /Investigate 1 set-up\n/);
+    assert.doesNotMatch(compare(run("main", [answer(80)]), run("mine", [answer(60)])), /🎲/);
+});
+test("set-ups that end by chance are judged by their average over many sizes", () => {
+    const at = points => ({name: "main", cases: points.map((p, i) => ({test: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 1.9 + i / 50, ms: 1, asked: [answer(p)]}))});
+    const one = points => ({name: "main", cases: [{...at([points]).cases[0], particles: 2}]});
+    const before = at([20, 80, 30, 70, 50, 40, 60, 50]);
+    assert.match(compare(one(80), one(10), "", before, at([80, 20, 70, 30, 40, 50, 50, 60])), /Have a look at 1 set-up\n[\s\S]*None is clearly better or worse/);
+    assert.match(compare(one(50), one(50), "", before, at([5, 50, 10, 45, 25, 15, 35, 25])), /Investigate 1 set-up\n[\s\S]*\| 50 → 26 \| ▼ 24 \|/);
+});
+test("a check that is passed does not hide a wrong answer, and one that is failed counts", () => {
+    const still = points => answer(points, {what: "speed of the fastest particle at the end"});
+    assert.match(compare(run("main", [answer(20), still(100)]), run("mine", [answer(100), still(25)])), /\| Keeps a fold \| 20 \| 50 \| ▲ 30 \|/);
+});
+test("every group weighs the same in the score of all set-ups", () => {
+    const made = run("main", [answer(100)], [answer(100)], [answer(100)], [answer(40)]);
+    made.cases[3].test = "wrinkles";
+    assert.match(compare(made, made), /\*\*All set-ups\*\* \| \*\*70\*\*/);
 });
 test("a set-up whose cloth is lost says so in words", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(0, {got: -999})])), /angle: 80\.0 degrees → the cloth is lost \(right: 90\.0 degrees\)/);
@@ -41,7 +64,7 @@ test("set-ups that main does not have are counted and named, with their score at
     Object.assign(mine.cases[2], {name: "set-up 1", particles: 1});
     const said = compare(run("main", [answer(80)]), mine);
     assert.match(said, /Safe, 2 set-ups added\n/);
-    assert.match(said, /\| Added \| Score \|\n\| --- \| --- \|\n\| A fold, at a seam and at a crease: set-up 1 \| 2 cm: 10, 1 cm: 60 \|\n/);
+    assert.match(said, /\| Added \| Score \|\n\| --- \| --- \|\n\| Keeps a fold: set-up 1 \| 2 cm: 10, 1 cm: 60 \|\n/);
     assert.doesNotMatch(said, /taken away|renamed|<details>/i);
 });
 test("set-ups that only main has are named as taken away", () => {
@@ -66,7 +89,7 @@ test("a set-up for the next milestone has a score of its own, and moves neither 
     };
     const said = compare(withArm("main", 60), withArm("mine", 10));
     assert.match(said, /Safe/);
-    assert.match(said, /\| Cloth on a body \| 80 \| 80 \| = \|/);
+    assert.match(said, /\| Lies on a body \| 80 \| 80 \| = \|/);
     assert.match(said, /\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
     assert.match(said, /\| Next milestone, not in All \| 60 \| 10 \| ▼ 50 \|/);
 });
@@ -77,6 +100,13 @@ test("the page has the answers before the films, and first the films of what bec
     assert.ok(made.indexOf('"film":"film-1-1"') < films[0].index);
     assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
     assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
+});
+test("a set-up is grouped by what it asks of the cloth, and a test no group names has a group of its own", () => {
+    const named = (test, name) => ({test, name, particles: 2, ms: 1, frames: [[1, 2, 3]], asked: [answer(80)]}), of = cases => ({name: "main", cases});
+    const some = [named("band", "straight post, a band"), named("slope", "17 degrees"), named("body", "three sheets hung between two arms"), named("body", "a sheet hung over a ball"), named("tangled", "two sleeves"), named("brand new", "a thing")];
+    const said = compare(of(some), of(some));
+    for (const [group] of [["Sticks and slides"], ["Layers stay apart"], ["Lies on a body"], ["Comes out of a tangle"]]) assert.match(said, new RegExp(`\\| ${group} \\| 80 \\| 80 \\| = \\|`));
+    assert.match(compare(of(some), of([...some, named("brand new", "another")])), /\| brand new: another \| 2 cm: 80 \|/);
 });
 test("the page has the day a set-up was added and what it says and tests with the answers, to sort by before a film is open", () => {
     const mine = run("mine", [answer(80)]);

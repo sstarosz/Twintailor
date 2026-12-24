@@ -2,9 +2,12 @@
 // It reads the run.json that twintailor_cloth_physics writes, and needs Node.js alone.
 //
 //   node rating.mjs page [main/run.json] mine/run.json > page.html
-//   node rating.mjs compare main/run.json mine/run.json [link to the page] > comment.md
+//   node rating.mjs compare main/run.json mine/run.json [link to the page] [main/sizes.json mine/sizes.json] > comment.md
+//   node rating.mjs answers sizes/run.json > sizes.json
 //   node rating.mjs keep mine/run.json ratings --commit 8968bd1... --date 2026-12-22T09:33:39Z --title "Cloth has its weight (#542)"
 //
+// `answers` keeps the answers alone, of a run of the set-ups that end by chance at many sizes (--chance --sizes): `compare`
+// takes two of them, and judges those set-ups by their averages.
 // `page` makes the page the program makes, a fifth of the size: the answers first, and after them the film of each
 // set-up, packed, those that became worse before the others. `keep` puts the run's answers, without its film, into the folder as runs/<date>-<commit>.json, and makes README.md
 // and trend.svg anew from all that are there: when the score changes, the whole history is scored by the new one.
@@ -17,8 +20,8 @@ import {gzipSync} from "node:zlib";
 // The page's own rules for a score and for what is worse.
 const page = readFileSync(new URL("physics.html", import.meta.url), "utf8");
 const rules = page.match(/<script id="score">([\s\S]*?)<\/script>/)[1];
-const {mean, ends, noticed, investigated, twin, about, later} =
-    new Function(rules + "; return {mean, ends, noticed, investigated, twin, about, later};")();
+const {mean, ends, noticed, investigated, twin, later, groups, groupOf, titleOf, overall, byChance, lower, nothingLower} =
+    new Function(rules + "; return {mean, ends, noticed, investigated, twin, later, groups, groupOf, titleOf, overall, byChance, lower, nothingLower};")();
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const setUps = n => n === 1 ? "1 set-up" : `${n} set-ups`;
@@ -27,20 +30,32 @@ const number = (value, unit) => value === -999 ? "the cloth is lost" : (Math.abs
 // Text of a commit or a branch is shown as it is, and makes no table, link or mention of its own.
 const plain = text => text.replace(/[\\`*_[\]<>|@&~]/g, c => `&#${c.charCodeAt(0)};`).replace(/\s+/g, " ");
 
-// What has a score: all set-ups of now, each test of them, and those for the next milestone, which are in no other.
-const all = "all", next = "next", scored = [all, ...Object.keys(about), next];
-const titled = part => part === all ? "All set-ups" : part === next ? "Next milestone, not in All" : about[part][0];
-const within = (part, c) => part === next ? later(c) : !later(c) && (part === all || c.test === part);
+// What has a score: all set-ups of now, each group of them, and those for the next milestone, which are in no other.
+const all = "all", next = "next", scored = [all, ...groups.map(([id]) => id), next];
+const titled = part => part === all ? "All set-ups" : part === next ? "Next milestone, not in All" : titleOf(part);
+const within = (part, c) => part === next ? later(c) : !later(c) && (part === all || groupOf(c) === part);
 
 // The average of a part: of the set-ups that `other` has too, so that a new one moves no average.
 function score(run, part, other = run) {
     const cases = run.cases.filter(c => within(part, c) && twin(other, c));
-    return cases.length ? Math.round(mean(cases.map(ends))) : null;
+    return cases.length ? Math.round(part === all ? overall(cases) : mean(cases.map(ends))) : null;
 }
 
 // The answers of a set-up that became better (way 1) or worse (way -1), each beside the earlier one.
 const moved = (was, c, way) => c.asked.map((a, q) => ({a, before: twin(was, c)?.asked[q]}))
     .filter(({a, before}) => before && !a.onTheWay && (a.points - before.points) * way >= noticed);
+
+// The averages of the set-ups that end by chance over the sizes both runs have, by test and name. `clear` is -1 or 1 where
+// the average fell or rose by 10 points or more, and by more than twice the error that is left in it.
+function averages(was, now) {
+    const pairs = now.cases.flatMap(c => twin(was, c) ? [{c, before: ends(twin(was, c)), after: ends(c)}] : []);
+    return new Map([...Map.groupBy(pairs, ({c}) => `${c.test} ${c.name}`)].filter(([, some]) => some.length > 3).map(([key, some]) => {
+        const by = some.map(({before, after}) => after - before), middle = mean(by);
+        const error = Math.sqrt(mean(by.map(d => (d - middle) ** 2)) / (by.length - 1));
+        const clear = Math.abs(middle) >= investigated && Math.abs(middle) > 2 * error ? Math.sign(middle) : 0;
+        return [key, {c: some[0].c, before: mean(some.map(p => p.before)), after: mean(some.map(p => p.after)), sizes: some.length, clear}];
+    }));
+}
 
 export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
@@ -58,41 +73,48 @@ export function pageOf(runs) {
 // The set-ups one run has and the other has not, a line for each name with its score at each size of particles.
 // More than ten lines are folded away, so that they do not push out what became worse.
 function listed(cases, heading) {
-    const byName = Map.groupBy(cases, c => `${about[c.test][0]}: ${c.name}${later(c) ? " (next milestone)" : ""}`);
+    const byName = Map.groupBy(cases, c => `${titleOf(groupOf(c))}: ${c.name}${later(c) ? " (next milestone)" : ""}`);
     const table = [`| ${heading} | Score |`, "| --- | --- |",
         ...[...byName].map(([name, sizes]) => `| ${name} | ${sizes.map(c => `${c.particles} cm: ${ends(c).toFixed(0)}`).join(", ")} |`)];
     return byName.size > 10 ? ["", `<details><summary>${heading}: ${setUps(cases.length)}</summary>`, "", ...table, "", "</details>"] : ["", ...table];
 }
 
 // What a run says beside an earlier one, as the page's Summary does, without the time.
-export function compare(was, now, link) {
+export function compare(was, now, link, wasSizes, nowSizes) {
     const lost = c => moved(was, c, -1);
     const fell = c => ends(twin(was, c)) - ends(c);
     const cases = now.cases.filter(c => !later(c));
+    const many = wasSizes && nowSizes ? averages(wasSizes, nowSizes) : new Map(), clear = [...many.values()].filter(m => m.clear);
+    const averaged = c => many.get(`${c.test} ${c.name}`);
     const worse = cases.filter(c => lost(c).length).sort((x, y) => fell(y) - fell(x));
-    const bad = worse.filter(c => fell(c) >= investigated);
+    const bad = worse.filter(c => !averaged(c) && lower(was, c)), fallen = clear.filter(m => m.clear < 0), toFind = bad.length + fallen.length;
     const better = cases.filter(c => moved(was, c, 1).length).length;
     const [verdict, why] =
-        bad.length ? [`❗ Investigate ${setUps(bad.length)}`, `The score of how it ends fell by ${investigated} points or more.`]
-        : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, `Slightly worse, none by ${investigated} points or more.`]
+        toFind ? [`❗ Investigate ${setUps(toFind)}`, `The score of how it ends fell by ${investigated} points or more.`]
+        : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, nothingLower]
         : ["✅ Safe", "No set-up ends worse than before."];
     const added = now.cases.filter(c => !twin(was, c)), gone = was.cases.filter(c => !twin(now, c));
     const counts = [added.length && `${setUps(added.length)} added`, gone.length && `${setUps(gone.length)} taken away`].filter(Boolean);
     const text = [`### Cloth physics: ${[verdict, ...counts].join(", ")}`, "", `${why} ${setUps(better)} ended better in an answer or more.`, ""];
     if (counts.length) text.push(`**${counts.join(", ")}**, listed below. They count in no score of the first table${added.length && gone.length ? "; a renamed set-up is in both lists" : ""}.`, "");
     if (link) text.push(`**[Open the comparison](${link})**: each set-up plays beside main's.`, "");
-    text.push(`| Test | ${plain(was.name)} | ${plain(now.name)} | Change |`, "| --- | ---: | ---: | ---: |");
-    for (const part of [...Object.keys(about), all, next]) {
+    text.push(`| Group | ${plain(was.name)} | ${plain(now.name)} | Change |`, "| --- | ---: | ---: | ---: |");
+    for (const part of [...scored.slice(1, -1), all, next]) {
         const before = score(was, part, now), after = score(now, part, was);
         if (before === null || after === null) continue;
         const cells = [titled(part), before, after, change(after - before)];
         text.push(`| ${cells.map(c => part === all ? `**${c}**` : c).join(" | ")} |`);
     }
-    const shown = worse.slice(0, 10);
+    const shown = [...bad, ...worse.filter(c => !bad.includes(c))].slice(0, 10);
     if (shown.length) text.push("", "| Open these first | Score | What became worse |", "| --- | ---: | --- |");
     for (const c of shown)
-        text.push(`| ${about[c.test][0]}: ${c.name}, ${c.particles} cm | ${ends(twin(was, c)).toFixed(0)} → ${ends(c).toFixed(0)} | ` +
+        text.push(`| ${titleOf(groupOf(c))}: ${c.name}, ${c.particles} cm${byChance(c) && !averaged(c) ? ` 🎲 (${byChance(c)[2]} to ${byChance(c)[3]})` : averaged(c) ? " 🎲" : ""} | ${ends(twin(was, c)).toFixed(0)} → ${ends(c).toFixed(0)} | ` +
             lost(c).map(({a, before}) => `${a.what}: ${number(before.got, a.unit)} → ${number(a.got, a.unit)} (right: ${number(a.right, a.unit)})`).join("<br>") + " |");
+    if (many.size) {
+        text.push("", `🎲 **${setUps(many.size)}** end by chance at one size of particles, so they are judged by their average over ${Math.max(...[...many.values()].map(m => m.sizes))} sizes near 2 cm. ${clear.length ? "Clearly changed:" : "None is clearly better or worse."}`);
+        if (clear.length) text.push("", "| Ends by chance | Average | Change |", "| --- | ---: | ---: |",
+            ...clear.map(m => `| ${titleOf(groupOf(m.c))}: ${m.c.name} | ${m.before.toFixed(0)} → ${m.after.toFixed(0)} | ${change(Math.round(m.after - m.before))} |`));
+    } else if (shown.some(byChance)) text.push("", "🎲 ends by chance at one size of particles: in brackets its points at 16 sizes near 2 cm. A change within them says nothing by itself.");
     if (worse.length > shown.length) text.push("", `${worse.length - shown.length} more are in the comparison.`);
     if (added.length) text.push(...listed(added, "Added"));
     if (gone.length) text.push(...listed(gone, "Taken away"));
@@ -115,9 +137,9 @@ export function history(runs, repository) {
     };
     return [
         "# How the cloth solver does on physics, over time", "",
-        "Each merge to `main` is rated on small set-ups with a known right answer. 100 is right; 50 is as far off as is hard to accept.",
+        "Each merge to `main` is rated on small set-ups with a known right answer. 100 is right; 50 is as far off as is hard to accept. In All every group weighs the same (Score 3.0).",
         `What is asked, and how it is scored: [the cloth's physics](${repository}/blob/main/docs/cloth-physics.md).`, "",
-        "![Score of each test at each merge; the numbers are in the table below](trend.svg)", "",
+        "![Score of each group at each merge; the numbers are in the table below](trend.svg)", "",
         "▲ and ▼ are the points won and lost since the merge before, over the set-ups both have. The time of a step is not counted.", "",
         `| Merged | Change | ${scored.map(part => part === all ? "All" : titled(part)).join(" | ")} |`, `| --- | --- |${" ---: |".repeat(scored.length)}`,
         ...newest.map(row), "",
@@ -144,9 +166,11 @@ export function trend(runs) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif"><rect width="${w}" height="${h}" rx="8" fill="#fcfcfb"/>${charts.join("")}<text x="16" y="${h - 12}" fill="#52514e" font-size="12">Score, 0 to 100. ${span}</text></svg>\n`;
 }
 
+const answersOf = ({name, cases}) => ({name, cases: cases.map(({test, name, particles, asked}) => ({test, name, particles, asked}))});
+
 // Puts a run into the folder and makes its page anew. A commit that is rated again takes the place of its first rating.
 export function keep(run, folder, {commit, date, title}, repository) {
-    const cases = run.cases.map(({test, name, particles, asked}) => ({test, name, particles, asked}));
+    const {cases} = answersOf(run);
     mkdirSync(join(folder, "runs"), {recursive: true});
     const when = new Date(date).toISOString();
     writeFileSync(join(folder, "runs", `${when.slice(0, 19).replaceAll(":", "")}-${commit.slice(0, 7)}.json`), JSON.stringify({commit, date: when, title, cases}) + "\n");
@@ -159,11 +183,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [what, one, other, ...rest] = process.argv.slice(2);
     const named = name => rest[rest.indexOf(name) + 1];
     if (what === "page" && one) process.stdout.write(pageOf([one, other].filter(Boolean).map(read)));
-    else if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0]));
+    else if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0], ...rest.slice(1, 3).map(read)));
+    else if (what === "answers" && one) process.stdout.write(JSON.stringify(answersOf(read(one))));
     else if (what === "keep" && ["--commit", "--date", "--title"].every(n => rest.includes(n)))
         keep(read(one), other, {commit: named("--commit"), date: named("--date"), title: named("--title")}, `https://github.com/${process.env.GITHUB_REPOSITORY ?? "sstarosz/Twintailor"}`);
     else {
-        console.error("Say page [earlier run.json] <run.json>, compare <earlier run.json> <run.json> [link], or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
+        console.error("Say page [earlier run.json] <run.json>, compare <earlier run.json> <run.json> [link] [earlier sizes.json] [sizes.json], answers <run.json>, or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
         process.exit(2);
     }
 }

@@ -93,6 +93,9 @@ jobs:
           beside=()
           [ ! -f main-run/run.json ] || beside=(--beside main-run)
           out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
+          # The set-ups that end by chance at one size, at 16 sizes: their averages are compared.
+          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --chance --sizes 1.9,1.913,1.927,1.94,1.953,1.967,1.98,1.993,2.007,2.02,2.033,2.047,2.06,2.073,2.087,2.1 --out sizes --at-once "$NUMBER_OF_PROCESSORS"
+          node tests/probes/rating.mjs answers sizes/run.json > rated/sizes.json
           node tests/probes/rating.mjs page $([ ! -f main-run/run.json ] || echo main-run/run.json) rated/run.json > cloth-physics.html
 
       # Not zipped, so that the link opens the page in the browser.
@@ -109,7 +112,7 @@ jobs:
           PAGE: ${{ steps.page.outputs.artifact-url }}
         run: |
           if [ -f main-run/run.json ]; then
-            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" > rated/said.md
+            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" $([ ! -f main-run/sizes.json ] || echo main-run/sizes.json rated/sizes.json) > rated/said.md
           else
             printf '### Cloth physics: rated, with nothing to compare\n\nMain has no rating yet: run the workflow "Cloth physics" on main first. [Open the page](%s)\n' "$PAGE" > rated/said.md
           fi
@@ -121,6 +124,7 @@ jobs:
           name: physics-run
           path: |
             rated/run.json
+            rated/sizes.json
             rated/said.md
           if-no-files-found: error
 
