@@ -2083,12 +2083,12 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
 // something outside held it, two rub a little apart, a seam's point is pushed as far as one of its sides, and any correction
 // turns cloth a little: it is made where the particles are by then, and counts as speed from where they were. So loose cloth,
 // the panels that are near each other or sewn together, gets back as one piece what it lost of the speed and the turn it began
-// the sub-step with, and loses what it got. Cloth that hangs from a pin or a hand, lies on the body or the floor, or is held up
-// for its seams has given it to them. A seam that draws cloth to a hand would else throw it at the hand.
+// the sub-step with, and loses what it got. Cloth that hangs from a pin or a hand, or lies on the body
+// or the floor, has given it to them.
 void SelfContact::keepGoing(Particles& cloth, double keep) {
     loose_.assign(cloth.heldUp.size(), Loose{});
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
-        if (cloth.lightness[i] == 0.0 || cloth.pressed[i] > 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) loose_[nearOf_[cloth.panelOf[i]]].held = true;
+        if (cloth.lightness[i] == 0.0 || cloth.pressed[i] > 0.0) loose_[nearOf_[cloth.panelOf[i]]].held = true;
     if (std::ranges::none_of(nearOf_, [&](uint32_t group) { return !loose_[group].held; })) return;
     const auto each = [&](auto&& what) {
         for (std::size_t i = 0; i < cloth.at.size(); ++i)

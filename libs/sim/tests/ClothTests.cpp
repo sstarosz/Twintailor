@@ -1829,6 +1829,46 @@ TEST_CASE("cloth falls as fast as its weight and the air let it, alone and with 
     }
 }
 
+TEST_CASE("pieces that only their seams draw together stay where they are as a whole: sewing pushes them nowhere")
+{
+    // Two sheets whose seam folds almost right back, and a band across both. Their two sides meet at speed while the threads
+    // are drawn in, and nothing else touches them.
+    double furthest = 0.0;
+    for (const double particles : {1.8, 1.9, 2.0, 2.2}) {
+        Document doc;
+        const PanelId band = doc.add(Panel{.name = "band"}), left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
+        const OpRef<Rect> strip = doc.add(band, Rect{.width = 24_cm, .height = 5_cm}), one = doc.add(left, Rect{.width = 12_cm, .height = 12_cm}), other = doc.add(right, Rect{.width = 12_cm, .height = 12_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 402.5, 0}});
+        doc.arrange(left, Arrangement{.placed = true, .at = {-7.5, 392.5, 0}});
+        doc.arrange(right, Arrangement{.placed = true, .at = {7.5, 392.5, 0}});
+        Seam between = Seam::between({left, one.right()}, {right, other.left()});
+        between.fold = 170.0;
+        doc.add(between);
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.0}, {strip.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({left, one.top()}, false)}});
+        doc.add(Seam{.a = {{band, {strip.bottom(), 0.5}, {strip.bottom(), 1.0}, true}}, .b = {SeamStretch::whole({right, other.top()}, false)}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        const Placement start = arranged(doc, mesh);
+        // The middle of the cloth's weight: each triangle's own middle counts as much as the triangle is large.
+        const auto middle = [&mesh](const Placement& now) {
+            Vec3 all;
+            double weight = 0.0;
+            for (std::size_t p = 0; p < now.size(); ++p)
+                for (const auto& [a, b, c] : mesh.panels[p].triangles) {
+                    const std::vector<Vec2>& flat = mesh.panels[p].points;
+                    const double area = std::abs((flat[b].x - flat[a].x) * (flat[c].y - flat[a].y) - (flat[c].x - flat[a].x) * (flat[b].y - flat[a].y)) / 2.0;
+                    all = all + (now[p][a] + now[p][b] + now[p][c]) * (area / 3.0), weight += area;
+                }
+            return all * (1.0 / weight);
+        };
+        Cloth cloth(mesh, start);
+        run(cloth, Body{}, 0.8);
+        const Vec3 moved = middle(cloth.positions()) - middle(start);
+        std::printf("      %.1f cm particles: %.2f cm sideways in 0.8 s\n", particles, std::hypot(moved.x, moved.z));
+        furthest = std::max(furthest, std::hypot(moved.x, moved.z));
+    }
+    EXPECT(furthest < 0.2, "they fall, and drift nowhere");
+}
+
 TEST_CASE("cloth that goes through cloth falls with it: what holds the two together does not hold them up")
 {
     Document doc;
