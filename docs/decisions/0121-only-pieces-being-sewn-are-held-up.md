@@ -13,9 +13,10 @@ loses its force while seams close, and why one has to wait for it.
 
 - Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
   drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
-- Meanwhile their bending is slowed as by a damping of 1 second, a fabric's is up to 0.16 (added 23 December 2026): the hands let a
-  piece bend, but not flap. Jerked along by its seams alone, a waistband folded over on its way to the body, and the
-  skirt it is sewn to then slid up over it.
+- Meanwhile their bending is slowed as by a damping of 1 second, where a fabric has 0.16 at most (added 24 December
+  2026): the hands let a piece bend, but not flap. Jerked along by its seams alone, a waistband folded over on its way
+  to the body, and the skirt it is sewn to then slid up over it. A piece that its seam gathers, as a ruffle, is not
+  slowed: it has to fold as fast as the seam draws it in.
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
 - All other cloth has its weight from the first moment.
 

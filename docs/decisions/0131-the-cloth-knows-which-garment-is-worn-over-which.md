@@ -28,7 +28,8 @@ asked the same at its first step. From then on:
 - **At a crossing of two garments the way out is the outer cloth's own way out**, and is taken six times as fast as where it is
   guessed. Where it is guessed, cloth is moved out less and less once no seam is drawn in, as something may hold it there
   for good. Where it is known it is not (added 23 December 2026): cloth drawn tight over a shoulder came through a
-  little at a time, and stayed.
+  little at a time, and stayed. Against cloth that stands still, as a frozen piece, it is moved out less and less all the
+  same: a pin on the other side may hold it there for good, and it shook at 100 cm a second and more.
 - **A garment whose seams have met stays one piece** while another is sewn.
 
 A hand that takes hold of cloth ends the order until cloth is sewn again or the pattern changes: it may lead cloth out from under other cloth.

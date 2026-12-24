@@ -86,7 +86,7 @@ struct Particles {
     // that is not known or they are one garment. None: no garment is worn over another.
     std::vector<signed char> worn;
     std::vector<double> facesOut;    // of each panel: 1 when it faces out by its front, -1 by its back
-    std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there
+    std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there; 2: where both can give
     std::vector<Vec3> out;           // of each particle: the way out of its cloth, while a garment is worn over another
     int wornOver(uint32_t one, uint32_t other) const { return worn.empty() ? 0 : worn[panelOf[one] * facesOut.size() + panelOf[other]]; }
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
@@ -332,6 +332,7 @@ private:
     };
     Now startStep(const Body& body);
     bool isHeldUp(uint32_t panel) const;
+    bool isHeldStill(uint32_t panel) const;  // held up, and not let flap
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
@@ -525,6 +526,7 @@ private:
     };
     std::vector<Stiffness> stiffness_;
     std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
+    std::vector<char> gathered_;     // of each panel: a seam draws it together, as a ruffle
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;

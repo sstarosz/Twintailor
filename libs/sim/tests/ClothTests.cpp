@@ -2591,6 +2591,58 @@ TEST_CASE("draped cloth taken up again knows which sleeve is worn over which: th
     }
 }
 
+TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there: nothing can give, and it is not pushed for good", "[slow]")
+{
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    Document doc;
+    const auto sleeve = [&](const char* name, double radius) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    };
+    sleeve("shirt", 6.3);
+    sleeve("jacket", 6.5);
+    for (const double apart : {1.8, 1.9}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off) {
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), off * std::sin(angle)});
+            }
+        };
+        lay(0, 7.3), lay(1, 9.0);
+        Cloth worn(mesh, start);
+        run(worn, body, 3.0);
+        REQUIRE(!worn.sewing());
+        // Half a ring at the middle of the inner sleeve, 2 cm further off the arm than it hangs: outside the outer one.
+        Placement at = worn.positions();
+        double middle = 0.0;
+        for (const Vec3& spot : at[0]) middle += spot.x / static_cast<double>(at[0].size());
+        std::vector<uint32_t> pinned;
+        for (uint32_t i = 0; i < at[0].size(); ++i) {
+            Vec3& spot = at[0][i];
+            if (std::abs(spot.x - middle) >= 1.2 || spot.y <= 100.0) continue;
+            const double further = 1.0 + 2.0 / std::hypot(spot.y - 100.0, spot.z);
+            spot.y = 100.0 + (spot.y - 100.0) * further, spot.z *= further;
+            pinned.push_back(i);
+        }
+        REQUIRE(!pinned.empty());
+        Cloth cloth = Cloth::resumed(mesh, at, worn.time(), true);
+        cloth.leaveOut({}, {1});
+        for (const uint32_t i : pinned) cloth.pin(0, i);
+        run(cloth, body, 8.0);
+        double fastest = 0.0;
+        for (int step = 0; step < 60; ++step) {
+            cloth.step(body);
+            fastest = std::max(fastest, cloth.fastest());
+        }
+        std::printf("      %.1f cm between particles: the fastest moves at %.2f cm/s in the ninth second\n", apart, fastest);
+        EXPECT((cloth.sound() && fastest < 15.0), "it does not shake: pushed without end it went at more than 100 cm/s");
+    }
+}
+
 TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn round the arm ends over it, or under it if it was laid under it, and the frozen one does not move", "[slow]")
 {
     constexpr double arm = 5.0;
