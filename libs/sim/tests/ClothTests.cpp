@@ -2702,6 +2702,43 @@ TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever i
     }
 }
 
+TEST_CASE("a sleeve sewn round a worn one, that was laid partly inside it, comes clear of it within a second and a half, at nearly any distance between particles", "[slow]")
+{
+    // Which of the two is outside is told by the drape, but what the outer one does to itself while it slips out is not.
+    constexpr double arm = 5.0, worn = 6.3, over = 6.5;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    int clean = 0;
+    constexpr int trials = 12;
+    for (int trial = 0; trial < trials; ++trial) {
+        Document doc;
+        const auto sleeve = [&](const char* name, double round, double tall, double thickness, double weight) {
+            const PanelId panel = doc.add(Panel{.name = name, .fabric = doc.add(Fabric{.name = name, .thickness = thickness, .weight = weight})});
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * round, .height = tall});
+            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        };
+        sleeve("worn", worn, 28, 0.03, 120), sleeve("over", over, 24, 0.1, 210);
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.7 + 0.06 * trial});
+        Placement start = arranged(doc, mesh);
+        for (std::size_t panel = 0; panel < 2; ++panel) {
+            const double round = panel == 0 ? worn : over, laid = panel == 0 ? worn + 1.0 : arm + 1.5, half = panel == 0 ? 14.0 : 12.0;
+            for (std::size_t point = 0; point < start[panel].size(); ++point) {
+                const Vec2 at = mesh.panels[panel].points[point];
+                const double angle = (at.x - std::numbers::pi * round) / laid;
+                start[panel][point] = {at.y - half, 100.0 + laid * std::cos(angle), laid * std::sin(angle)};
+            }
+        }
+        Cloth first(mesh, start);
+        first.leaveOut({1});
+        run(first, body, 2.0);
+        Cloth cloth = Cloth::resumed(mesh, first.positions(), first.time(), false, {0});
+        run(cloth, body, 1.5);
+        REQUIRE(cloth.sound());
+        clean += crossings(mesh, cloth.positions()) == 0 ? 1 : 0;
+    }
+    std::printf("      a sleeve sewn round a worn one: clear of it and of itself in %d of %d\n", clean, trials);
+    EXPECT(clean >= 10, "the sleeve ends over the worn one, and not crumpled through itself or through it");
+}
+
 TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn round the arm ends over it, or under it if it was laid under it, and the frozen one does not move", "[slow]")
 {
     constexpr double arm = 5.0;

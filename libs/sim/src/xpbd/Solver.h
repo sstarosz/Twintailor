@@ -39,8 +39,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -92,7 +92,7 @@ struct Particles {
     // that is not known or they are one garment. None: no garment is worn over another.
     std::vector<signed char> worn;
     std::vector<double> facesOut;    // of each panel: 1 when it faces out by its front, -1 by its back
-    std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there
+    std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there; 2: where both can give
     std::vector<Vec3> out;           // of each particle: the way out of its cloth, while a garment is worn over another
     int wornOver(uint32_t one, uint32_t other) const { return worn.empty() ? 0 : worn[panelOf[one] * facesOut.size() + panelOf[other]]; }
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
@@ -138,7 +138,7 @@ public:
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
-    void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
+    void tryAgain() { eagerness_ = 1.0, fewest_ = notCounted; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
@@ -168,6 +168,8 @@ private:
     std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
+    static constexpr std::size_t notCounted = std::numeric_limits<std::size_t>::max();
+    std::size_t fewest_ = notCounted;             // crossings whose way out is guessed that were left since then, at the least
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     struct Through {
         uint32_t a, b, face;  // the side a-b goes through the triangle

@@ -46,7 +46,15 @@ The present one stays until the new one is better; then it goes.
     triangle, the side is moved one way and the triangle the other, the way that shortens the line along
     which the two cross. Such cloth is neither held back from nor pushed off what it crosses. What does
     not come out, because a seam holds it there pulled tight, is moved less and less and then left, so
-    that the cloth comes to rest. Tried and dropped: taking the speed from tangled cloth while seams
+    that the cloth comes to rest. Only a move that does not leave fewer crossings than ever counts, and
+    then for 1% (added 24 December 2026, before that every move counted, for 0.2%): the same move that leads a
+    lifted sheet out holds a crumpled sleeve through itself. Sewn over a draped sleeve, one came clear only as the
+    moves faded, after up to 4 seconds, now after 1 at most (48 particle distances). Without any such move it came
+    clear too, but a sheet drawn over cloth by hand then stayed through it at 5 of 6 distances. Cloth that is
+    pressed through again each time it is out counts as well, and strength lost comes back only by and by: a cuff
+    shook at 10 cm a second when it came back at once. While a hand holds cloth it is 0.2% as before: a sheet that
+    swings from the hand goes through itself and out again, and at 1% was still through itself when let go in 12 of
+    144 trials, at 0.2% in none. Tried and dropped: taking the speed from tangled cloth while seams
     close (the trousers' seam then closed round the wrong side of the ankle), and letting the cloth
     around a crossing through as well (more crossings, none fewer).
 - **A first try that was dropped:** placing each particle in turn where its weight, the lengths, the

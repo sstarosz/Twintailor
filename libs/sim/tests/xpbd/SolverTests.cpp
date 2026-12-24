@@ -170,6 +170,35 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
 }
 
+TEST_CASE("cloth that is pressed through cloth again each time it is out is left alone in the end")
+{
+    // One particle of the upper sheet is through the lower one every second time, and else all of it lies clear.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t pressed = across * across + across + 1;
+    const std::vector<Vec3> start = cloth.at;
+    const auto movedOut = [&](std::size_t through) {
+        cloth.at = start;
+        for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i == through ? -0.1 : 0.2;
+        if (sheets.contact.isOld(cloth, touching, 0.0)) {
+            sheets.contact.enclose(cloth);
+            sheets.contact.find(cloth, 1.0);
+            sheets.contact.list(cloth, 1.0);
+        }
+        sheets.contact.findCrossings(cloth);
+        const std::vector<Vec3> from = cloth.at;
+        sheets.contact.moveOut(cloth);
+        return through < from.size() ? length(cloth.at[through] - from[through]) : 0.0;
+    };
+    const std::size_t none = cloth.at.size();
+    const double first = movedOut(pressed);
+    for (int time = 0; time < 1500; ++time) movedOut(none), movedOut(pressed);
+    const double last = movedOut(pressed);
+    std::printf("      through the first time it is moved out by %.4f cm, after 1500 times by %.4f\n", first, last);
+    EXPECT(first > 0.0, "cloth through cloth is moved out");
+    EXPECT(last < 0.2 * first, "and less and less as it is pressed through again, so that it can rest");
+}
+
 TEST_CASE("a tangle gets no speed from what pushes it, and the cloth beside it keeps its own, so that it can give way")
 {
     // Only one particle of the upper sheet, in the middle, is through the lower one.
