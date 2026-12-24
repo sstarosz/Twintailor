@@ -33,6 +33,9 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Wrinkles: a strip held at its ends 20 % closer together than it is long; a sheet held at its four sides, pulled longer one way and pushed together the other, of two stiffnesses | the strip keeps its length and sags as deep as a thread as long; the sheet folds along the pull, each fold and the hollow beside it 2 √π (stiffness / pull)^¼ √length wide (Cerda and Mahadevan, 2003), and as high as the 5 % it is pushed together make a wave of that width. Today the softer sheet has 4 folds at 2 cm and 5 at 1 cm, of 6 |
 | More wrinkles: a strip sewn to an edge half and a third as long, as a ruffle; a sleeve on an arm, its ends held 20 % closer together than it is long | the free edge of the ruffle and the sleeve keep their length, the ruffle hangs below its seam, and no fold goes through another. Today the longer ruffle does, and the sleeve with 1 cm particles |
 | A tight band drawn shut over a loose tube on a post, as a waistband over a shirt | the band holds, and is over the tube. Today it goes through the tube whole and ends under it, with no crossing left: so the part of it that is covered is asked too |
+| Next milestone: a belt sewn shut over a hanging tube 1.15, 1.3 and 1.5 times as wide, as over a loose dress, on a post that widens downwards | the belt ends over the tube all the way round, and the tube lies in folds under it. Today the tube comes through the belt. A belt that has gone through whole crosses nothing: so one question counts crossings, belt under the tube and belt off its place, and it alone gives points. Not a test of friction: without any it scores as with it. At 1.5 times main has 6 points of 100, so that one can only show a gain |
+| Next milestone: a tube and its lining, 1.3 and 1.4 times as wide as the band that both are sewn to, by one edge | the lining stays inside through all the folds. Today the two are through each other right under the band. Not a test of friction either |
+| Next milestone: a narrow band, folded over the upper edge of a tube by a fold of 180 degrees in their seam, while both are drawn tight round a post; its particles half as far apart as the tube's | the band lies flat on the outside of the tube. One question counts crossings and what of the band is not on the outside, and it alone gives points. Today it goes through it, as much as with no contact between cloth at all: near a seam the solver does not look for contact, and cloth that already goes through is let loose while it is sewn |
 | A sheet sewn by its left edge to its right one, dropped on the floor | the upper half lies on the lower |
 | Fast cloth: sheets that fall 2 m edge on, alone and five side by side; a sheet drawn over a long one at 50, 150 and 300 cm/s | as fast as weight and air let it, and as fast as the hand, hardly longer than it is cut and still on top; it may bend and trail behind the hand. Today a sheet with 2 cm particles falls at most 1.7 m/s, five at 1.2 m/s, and one drawn over cloth at 3 m/s is stretched to many times its length, or lost |
 | A sheet that a hand draws through empty air or over a floor at 100 and 250 cm/s and lets go | its middle goes on from the speed it has as any thrown body does, by weight, air and friction, and the sheet does not stretch or go through itself. Today it loses most of its speed at once, and at 250 cm/s in the air it is stretched to 9 and 20 times its length |
@@ -131,7 +134,7 @@ So a score of 2.0 is compared with 2.0 only: choose the same one for both.
 
 Set-ups that ask for what the program does not do yet have a group and a score of their own, "Next milestone". They
 run and are shown as all others, and count in no other score and not in what Summary says. Today it holds the arm that
-rises, as no body moves yet.
+rises, as no body moves yet, a belt over loose cloth, a lining sewn to the same edge of a band as its skirt, and a narrow band folded onto the tube it is sewn to.
 
 The list `next` in `physics.html` puts a set-up there, by its test and a part of its name. Take its line out and it
 counts again. Older runs, and the history on GitHub, are grouped by the same list.
@@ -195,6 +198,11 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
 | A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0143) | the review of the weak spots, 23 December 2026 |
 | A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
+| A facing sewn to a neckline that goes over the shoulders, with a fold of 180 degrees | it lies flat on the inside all round; today a corner at one shoulder comes through the front. Round a hole in a level sheet it lies right | common garments, 24 December 2026 |
+| A placket: a strip and the shirt's other front sewn to one edge of the front, on a chest | the strip lies over the front below it; today it goes partly through. On a hanging sheet and on a ball it lies right | common garments, 24 December 2026 |
+| A tube that is wide at one side only, with a belt sewn shut over it | the belt lies outside, and the wide side lies in folds that do not go through each other | common garments, 24 December 2026 |
+| A strip sewn along the edge of one of two sheets that are sewn together over a ball, starting on the other sheet, its particles half as far apart as the sheet's | it lies flat on the other sheet. As a placket on a shirt it goes through, and with particles as far apart as the shirt's at half of 12 sizes | common garments, 24 December 2026 |
+| A flat panel sewn into a closed end, as the toe of a sock or a mitten | it goes round the end; not to be asked before a panel can start bent two ways | common garments, 24 December 2026 |
 
 ## What it does not say
 
