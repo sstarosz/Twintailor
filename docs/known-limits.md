@@ -500,7 +500,7 @@ label on GitHub.
     anew from how the cloth hangs. Two garments that by then lie through each other for more than about a fifth of where they
     lie over each other have none. An end turned back on purpose, as a cuff, can be drawn in under the other
     in part.
-  - Cloth pinned right through a frozen piece can keep moving there, at a few cm a second.
+  - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
