@@ -30,15 +30,9 @@
 // each triangle by the most of its three particles, against the top that
 // sim::topOf gives.
 //
-//   render::Scene scene = render::sceneOf(session, {.selected = panel});
-//
 // The body is the same from picture to picture, and may have millions of
 // triangles: a view that asks again and again keeps a BodyShape, and the body
 // is made into a Shape once.
-//
-//   render::BodyShape body;                                     // beside the view
-//   scene = render::sceneOf(session, {}, &body);
-//   box = render::extentOf(session, &body);
 
 #include <array>
 #include <cstdint>

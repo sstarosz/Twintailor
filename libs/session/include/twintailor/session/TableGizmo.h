@@ -9,10 +9,6 @@
 // It stands at the middle of the panel's box and is as big on the screen at
 // any zoom. Everything is in table cm; `cmPerPixel` says how big one screen
 // pixel is. The 3D view's gizmos (render/Gizmo) take the same modes.
-//
-//   const session::TableGizmo gizmo{.mode = GizmoMode::Rotate, .centre = pivot, .angle = panel.angle, .cmPerPixel = 1.0 / scale};
-//   if (const std::optional<session::TableHandle> held = session::handleAt(gizmo, pressed))
-//       double degrees = session::turnBy(gizmo, pressed, now);
 
 #include <array>
 #include <optional>

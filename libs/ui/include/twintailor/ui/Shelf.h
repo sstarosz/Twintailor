@@ -10,10 +10,6 @@
 //     middle.
 // The shelf only reports: the main window decides what a tool or a button does.
 // The window places the two bars with QMainWindow::addToolBar.
-//
-//   connect(shelf, &Shelf::toolChosen, [&](Tool tool) { ... });
-//   shelf->action(Tool::Point)->trigger();
-//   window.addToolBar(Qt::LeftToolBarArea, shelf->toolbox());
 
 #include <QWidget>
 

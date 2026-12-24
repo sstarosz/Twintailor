@@ -14,9 +14,6 @@
 // no panel, it shows those seams' cards alone; with the simulation or a
 // fabric chosen and neither, its settings. Everything typed, clicked or pointed
 // at is only reported.
-//
-//   editor->show(doc, shapes, panel, viewedStep);
-//   connect(editor, &AttributeEditor::fieldTyped, ...);
 
 #include <QPointer>
 #include <QScrollArea>

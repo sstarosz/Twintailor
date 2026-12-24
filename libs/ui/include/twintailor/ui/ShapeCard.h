@@ -8,13 +8,6 @@
 // sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once, so that the table
 // shows the shape as it is typed.
-//
-//   auto* card = new ShapeCard(table);
-//   connect(card, &ShapeCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
-//   connect(card, &ShapeCard::sizeChosen, [&](session::RoundSize size) { ...; card->showNumbers(shown); });
-//   connect(card, &ShapeCard::kept, [&] { ... });
-//   connect(card, &ShapeCard::cancelled, [&] { ... });
-//   card->open(what, {.caption = "Rectangle", .numbers = {{FieldId{0}, "width", "30", Unit::Length, Limits::moreThan(0.0)}, ...}});
 
 #include <QFrame>
 #include <optional>

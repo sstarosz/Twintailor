@@ -6,10 +6,6 @@
 // in use is kept by session::Drafting, with the selection. Each tool and each
 // selection mode has its name and a hint for the help line here, so that both
 // views and the shelf say the same words.
-//
-//   drafting.tool = session::Tool::Rotate;
-//   say(std::format("{}: {}", session::nameOf(tool), session::hintFor(tool)));
-//   if (const std::optional<session::GizmoMode> mode = session::gizmoOf(drafting.tool)) showGizmo(*mode);
 
 #include <optional>
 
@@ -138,8 +134,6 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // still: Move carries the selected panel, drape and all, and anything else, with
 // Select (Q) too, is only a click.
 // With the Measure tools a drag does nothing: their clicks are for the body.
-//
-//   if (clothDrag(tool, draped, playing, hit == selected) == ClothDrag::Carry) ...
 enum class ClothDrag { Nothing, Carry, Pull };
 constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
     if (measuring(tool)) return ClothDrag::Nothing;

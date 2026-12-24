@@ -4,14 +4,6 @@
 // motion. It knows nothing of windows: a window shows what it holds and
 // hands it what the user did. The window and the tests both use it.
 //
-//   Session session(std::move(doc));
-//   session.run(SetField{.field = waist, .value = 80_cm});  // a command (Commands.h), one undo step
-//   session.undo();
-//   session.simulate(true);
-//   ...each frame:
-//   session.update();
-//   draw(session.shownMesh(), session.shownPositions(), session.bodySurface());
-//
 // The document is changed by commands run here, and in no other way: the
 // editor that holds it is handed out for reading.
 //

@@ -5,19 +5,10 @@
 // document: one that cannot be done changes nothing. A command run by itself is
 // one undo step:
 //
-//   auto made = session.run(DuplicatePanels{.panels = {front}, .how = Follow::MirroredInstance});
-//   if (!made) say(made.error());
-//   else select(made->panels);
-//
 // What takes several commands, or follows the mouse, is done in an edit: all of
 // it is one undo step, kept or taken back whole. In an edit, `run` adds a
 // command to it, and `preview` shows a command in place of the preview before
 // it, so a command that follows the mouse says how far the mouse has come in all:
-//
-//   const Edit edit = session.begin();
-//   session.preview(edit, MoveCorners{.panel = front, .corners = {corner}, .by = {1, 0}});
-//   session.preview(edit, MoveCorners{.panel = front, .corners = {corner}, .by = {3, 0}});  // 3 cm in all
-//   session.commit(edit);  // it stays; or session.cancel(edit): as if it never was
 //
 // One edit is open at a time. A command run by itself, undo, redo or another
 // begin ends it first, and what it made stays. A call with an edit that is over

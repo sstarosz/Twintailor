@@ -3,10 +3,6 @@
 // and what each starts as. Shared by both windows: a shape for an empty
 // panel, then changes to it. One that needs an edge, corner or line says
 // which to choose next on the table.
-//
-//   for (const session::Offered& offer : session::offersFor(doc, panel)) menu.add(offer.name, offer.hint);
-//   const auto added = session.run(session::AddLayer{panel, session::Offer::Curve});
-//   if (added && added->toChoose) startPicking(added->operation, *added->toChoose);
 
 #include <optional>
 #include <vector>

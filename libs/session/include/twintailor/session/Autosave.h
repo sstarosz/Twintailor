@@ -3,12 +3,6 @@
 // folder of its own, so that a crash loses little. The pattern's own file is
 // never touched.
 //
-//   Autosave autosave(folder);                        // UTF-8, there already, used by no one else
-//   autosave.update(session, seconds, title, path);   // each frame
-//   autosave.forget();                                // saved, or thrown away
-//   ...
-//   auto copy = readRecovery(folder);                 // what a run that stopped left there
-//
 // A change is a command, a finished drag or typing, undo and redo, and what
 // else a file would hold: what is hidden, deactivated and frozen, the body's looks, and the
 // cloth once it comes to rest. While the cloth runs or is pulled, only a

@@ -55,10 +55,6 @@
 // the pointer, and Ctrl+D duplicates it beside the original. The keys work
 // while the table has the focus (a click on it gives it). It only reports
 // what the user did: the window hands each gesture to session::Drafting.
-//
-//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode(), drafting.selection.edges,
-//               drafting.selection.lines);
-//   connect(table, &TableView::gestured, [&](const session::Gesture& g) { ... });
 
 #include <QImage>
 #include <QWidget>

@@ -1,7 +1,5 @@
 #pragma once
 // An edit, and what a command says of how it may change the document (Commands.h).
-//
-//   static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
 
 #include <cstdint>
 

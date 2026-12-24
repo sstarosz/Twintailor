@@ -1,8 +1,6 @@
 #pragma once
 // The window's icons, drawn in code on a 24-unit grid (no image files), in
 // the colour asked for. The shapes are the mockup's.
-//
-//   QAction* point = shelf->addAction(icon(Icon::Point), "Point");
 
 #include <QColor>
 #include <QIcon>

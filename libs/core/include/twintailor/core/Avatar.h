@@ -1,8 +1,6 @@
 #pragma once
 // The body a garment is made on, and how its file was read. The document
 // holds it (Document::setAvatar).
-//
-//   doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj", .surface = {.points = points, .triangles = triangles}}));
 
 #include <array>
 #include <cstddef>

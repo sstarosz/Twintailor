@@ -1,11 +1,6 @@
 #pragma once
 // The vector maths every library shares: points and directions in the plane
 // and in space, and angles.
-//
-//   Vec2 corner = turned(Vec2{10_cm, 0_cm}, 90_deg);
-//   Vec3 side = normalized(cross(forward, up));
-//   double heading = degrees(angleOf(corner));
-//   std::optional<Bounds> box = bounds(points);   // box->middle()
 
 #include <algorithm>
 #include <cmath>

@@ -3,11 +3,6 @@
 // can be undone and redone, and so that a change which would break something
 // that works now is refused instead of made.
 //
-//   Editor editor(std::move(doc));
-//   auto done = editor.run(SetField{.field = waist, .value = 80_cm});
-//   if (!done) show(done.error());   // why it was refused, in words
-//   editor.undo();
-//
 // A change is made as a command, by itself or in an edit (Commands.h). A
 // Session holds the editor of the document that is open and hands it out for
 // reading: there, commands are run by the session.

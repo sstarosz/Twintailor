@@ -1,9 +1,5 @@
 #pragma once
 // Private to the library: the box a parameter, a measurement or a layer is named in.
-//
-//   auto* name = new NameField(this);
-//   name->showName(QString::fromStdString(doc.get(parameter).name));
-//   connect(name, &QLineEdit::editingFinished, ...);  // typed, if isModified()
 
 #include <QFocusEvent>
 #include <QKeyEvent>

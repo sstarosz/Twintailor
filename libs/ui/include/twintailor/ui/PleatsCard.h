@@ -11,13 +11,6 @@
 // and pull sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once,
 // so that the table shows the pleats as they are set.
-//
-//   auto* card = new PleatsCard(table);
-//   connect(card, &PleatsCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
-//   connect(card, &PleatsCard::kindChosen, [&](Pleats::Kind kind) { ... });
-//   connect(card, &PleatsCard::kept, [&] { ... });
-//   connect(card, &PleatsCard::cancelled, [&] { ... });
-//   card->open(what, {.count = "8", .depth = "2 cm", .hipDown = "0 cm", .hipWidth = "33 cm", .kind = Pleats::Kind::TowardsEnd});
 
 #include <QFrame>
 #include <array>

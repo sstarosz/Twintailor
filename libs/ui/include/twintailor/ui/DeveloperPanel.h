@@ -8,10 +8,6 @@
 // It only shows what session::FrameTimes keeps.
 // Below the table, what to colour the cloth by in 3D (sim::Watched) is chosen,
 // and reported; its scale is shown beside it, from cool to hot.
-//
-//   developer->showTimes(frameTimes, cloth);  // a few times a second, while it is shown
-//   developer->showScale(news.watching, sim::topOf(news.watching, news.watched));
-//   connect(developer, &DeveloperPanel::watchChosen, ...);
 
 #include <QWidget>
 #include <array>

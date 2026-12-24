@@ -1,10 +1,5 @@
 #pragma once
 // The lists (QComboBox) of the docks and the table, as this window wants them.
-//
-//   auto* list = new QComboBox(card);
-//   list->addItems(entries);
-//   takeWheelOnlyWithFocus(*list);   // scrolling past it changes nothing
-//   fitItsPlace(*list);              // after its entries: no wider than the room it has
 
 class QComboBox;
 

@@ -11,13 +11,6 @@
 // and pull sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once,
 // so that the table shows the point as it is set.
-//
-//   auto* card = new PointCard(table);
-//   connect(card, &PointCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
-//   connect(card, &PointCard::measureChosen, [&](AddPoint::Measured measured) { ...; card->showNumbers(shown); });
-//   connect(card, &PointCard::kept, [&] { ... });
-//   connect(card, &PointCard::cancelled, [&] { ... });
-//   card->open(what, {.place = "8.3 cm", .measured = AddPoint::Measured::FromStart, .moveX = "0 cm", .moveY = "0 cm"});
 
 #include <QFrame>
 #include <array>

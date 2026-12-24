@@ -1,7 +1,5 @@
 #pragma once
 // Internal: a number from its text, the same whatever the system's language is.
-//
-//   std::optional<double> width = readNumber<double>("12.5");
 
 #include <charconv>
 #include <optional>

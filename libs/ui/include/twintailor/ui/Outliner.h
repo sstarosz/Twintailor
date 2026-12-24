@@ -21,9 +21,6 @@
 // as it was.
 // The plus on "Fabrics", also in its menu, offers the ready fabrics. A fabric's
 // row says how many panels are cut from it, and is renamed, copied and deleted as a panel's is.
-//
-//   outliner->show(doc, shapes, selected, others, {.name = "avatarV1.obj"});
-//   connect(outliner, &Outliner::panelChosen, ...);
 
 #include <QTreeWidget>
 #include <optional>

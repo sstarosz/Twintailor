@@ -7,12 +7,6 @@
 // sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once, so that the
 // table shows the corner as it is typed.
-//
-//   auto* card = new CornerCard(table);
-//   connect(card, &CornerCard::edited, [&](QString x, QString y) { ...; card->showProblem(why); });
-//   connect(card, &CornerCard::kept, [&] { ... });
-//   connect(card, &CornerCard::cancelled, [&] { ... });
-//   card->open(what, "12 cm", "40 cm");
 
 #include <QFrame>
 #include <optional>

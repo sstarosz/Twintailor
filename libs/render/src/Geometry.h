@@ -1,9 +1,5 @@
 #pragma once
 // Geometry that drawing, picking and the gizmo share.
-//
-//   const Axes screen = axesAlong(view.forward);
-//   std::optional<Vec3> there = onPlane(rayThrough(view, at), held, view.forward);
-//   if (insideConvex(at, corners)) ...
 
 #include <cmath>
 #include <optional>

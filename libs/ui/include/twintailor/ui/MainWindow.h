@@ -11,10 +11,6 @@
 // so that every change can be undone and one that would break the pattern
 // is refused, with why in the help line. What is typed in a field is taken
 // before a click anywhere else does anything.
-//
-//   MainWindow window;
-//   window.openSample(5);
-//   window.show();
 
 #include <QElapsedTimer>
 #include <QMainWindow>

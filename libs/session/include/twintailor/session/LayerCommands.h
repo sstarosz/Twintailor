@@ -1,7 +1,5 @@
 #pragma once
 // Commands on a panel's layers (Commands.h).
-//
-//   session.run(SwitchLayer{layer, false});
 
 #include <cstddef>
 #include <expected>

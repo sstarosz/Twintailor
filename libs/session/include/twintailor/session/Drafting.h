@@ -7,10 +7,6 @@
 // drag is one edit (Session::begin), committed as it ends. It also keeps the
 // tool in use, the selection mode, what is selected and the drags in progress.
 //
-//   Drafting drafting;
-//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, {2.0, 0.0}, DragPhase::Begin});
-//   if (!done.notice.empty()) say(done.notice);
-//
 // On a symmetric panel (mirrors applied last), what is done on a mirrored side
 // is done on the drawn side, the mirrored way.
 

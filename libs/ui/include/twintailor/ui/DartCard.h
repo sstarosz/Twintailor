@@ -9,13 +9,6 @@
 // and pull sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once,
 // so that the table shows the dart as it is set.
-//
-//   auto* card = new DartCard(table);
-//   connect(card, &DartCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
-//   connect(card, &DartCard::legsChosen, [&](Dart::Legs legs) { ...; card->showLegs(legs); });
-//   connect(card, &DartCard::kept, [&] { ... });
-//   connect(card, &DartCard::cancelled, [&] { ... });
-//   card->open(what, {.width = "2 cm", .height = "10 cm", .depth = "0 cm", .bow = "0.3 cm", .legs = Dart::Legs::Straight});
 
 #include <QFrame>
 #include <array>

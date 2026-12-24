@@ -2,9 +2,6 @@
 // Private to the library: where a gizmo's parts are as a view sees it, which
 // taking hold of them and drawing them (both in Gizmo.cpp) share, so that what is
 // drawn is what is taken hold of.
-//
-//   if (const std::optional<Seen> seen = seenFrom(gizmo, view))
-//       const Ring ring = ringOf(gizmo, *seen, axes[0], gizmoRingPixels * seen->perPixel, true);
 
 #include <array>
 #include <optional>

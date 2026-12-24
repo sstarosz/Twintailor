@@ -1,9 +1,6 @@
 #pragma once
 // A saved text damaged in many ways, for tests of reading it: cut short at
 // every few characters, and with one word at a time changed for another.
-//
-//   forEachDamaged(text, [](const std::string& damaged) { ... });
-//   forEachDamaged(text, [](const std::string& damaged) { ... }, 5);  // every fifth of them
 
 #include <algorithm>
 #include <cstddef>

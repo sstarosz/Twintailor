@@ -3,12 +3,6 @@
 // on a thread of its own; the interface hands it changes and picks up where
 // every particle is, whenever there is news.
 //
-//   Simulation simulation;
-//   simulation.start(mesh, arranged, body);
-//   simulation.run(true);
-//   ...each frame:
-//   if (simulation.fetch(news)) draw(*news.mesh, news.positions);
-//
 // Every function here is for the thread that owns the Simulation. With
 // Threading::OneStepPerAdvance nothing runs in the background: advance()
 // takes one step, so the motion repeats exactly, frame for frame. Tests use that.

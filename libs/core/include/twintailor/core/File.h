@@ -5,12 +5,6 @@
 // the same ids, formulas, references, seams and avatar. The file stands on its
 // own: it names no other file.
 //
-//   std::string text = toText(doc);
-//   auto read = fromText(text);          // a SavedScene, or what is wrong and on which line
-//
-//   save(doc, "skirt.twintail", state);  // empty on success, else why not
-//   auto opened = open("skirt.twintail");
-//
 // The format is one thing per line; its first line carries a version number, and
 // its last says that the file is whole: one that lost its end is not opened.
 // Paths are UTF-8, whatever the system's own code page is.

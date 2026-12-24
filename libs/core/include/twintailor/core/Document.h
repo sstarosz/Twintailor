@@ -2,12 +2,6 @@
 // The document: everything the user authors, and nothing computed.
 // Geometry is produced from it by evaluate() (see Evaluate.h).
 //
-//   Document doc;
-//   Param       waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
-//   PanelId     band  = doc.add(Panel{.name = "waistband"});
-//   OpRef<Rect> rect  = doc.add(band, Rect{.width = waist, .height = 4_cm});
-//   doc.set(waist, 80_cm);
-//
 // You describe a thing with a plain struct (Parameter, Panel, Rect) and get
 // back a handle (Param, PanelId, OpRef<Rect>). Every change goes through one
 // of the verbs below; reading gives const access only. A Document is a

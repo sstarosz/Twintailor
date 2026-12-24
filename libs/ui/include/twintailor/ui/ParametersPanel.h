@@ -6,9 +6,6 @@
 // new body says so and has a button for that. A formula uses a measurement by
 // its name, as it uses a parameter. '+' asks whether a new parameter is a length
 // or a share. Typing and clicking are only reported.
-//
-//   parameters->show(doc, shapes);
-//   connect(parameters, &ParametersPanel::valueTyped, ...);
 
 #include <QWidget>
 #include <optional>

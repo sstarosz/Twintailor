@@ -6,10 +6,6 @@
 // label is written at the one of its places nearest the eye, beside it, and not at all where its
 // surface turns away from the eye or the place is behind it. Only digits, the point and "cm" have
 // a shape; any other character is left blank. A marker is a round dot, with a pale rim unless it says not.
-//
-//   std::vector<render::Surface> overlay;
-//   render::addLabels(overlay, scene.labels, view, pixelScale);
-//   render::addMarkers(overlay, scene.markers, view, pixelScale);
 
 #include <vector>
 

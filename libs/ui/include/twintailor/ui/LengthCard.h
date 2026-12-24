@@ -10,13 +10,6 @@
 // Which end stays put is not here: it is chosen on the edge itself (TableView).
 // It only reports; whoever owns the document decides. While it is open every
 // edit is reported at once, so that the table can show the result as it is typed.
-//
-//   auto* card = new LengthCard(table);
-//   connect(card, &LengthCard::edited, [&](QString text) { ...; card->showProblem(why); });
-//   connect(card, &LengthCard::committed, [&](QString text) { ... });
-//   connect(card, &LengthCard::cancelled, [&] { ... });
-//   connect(card, &LengthCard::scopeChosen, [&](bool thisEdgeOnly) { ... });
-//   card->open(what, "30 cm");
 
 #include <QFrame>
 #include <optional>

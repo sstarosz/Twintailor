@@ -26,10 +26,6 @@
 // to the screen. Where it does not (the off-screen platform the tests use),
 // the same picture is drawn off screen and painted. Without Vulkan at all,
 // the view says why.
-//
-//   space->show(session, drafting.tool, {.selected = panel, .mesh = true});  // each frame; draws only what changed
-//   connect(space, &SpaceView::gestured, [&](const session::Gesture& g) { ... });
-//   space->showTime(seconds, sewing);
 
 #include <QWidget>
 #include <cstdint>

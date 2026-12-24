@@ -1,7 +1,5 @@
 #pragma once
 // Private to the library: whether something has a seam already.
-//
-//   if (sewn(doc, panel)) grow away from its seams;
 
 #include "twintailor/core/Ids.h"
 

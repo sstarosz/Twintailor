@@ -21,15 +21,6 @@
 // point has in the flat pattern. It is turned as the panel is arranged, is
 // drawn in front of everything in flat colours, without light and shade, and
 // is the same size on the screen at any distance.
-//
-//   std::optional<render::Gizmo> gizmo = render::gizmoOf(session, panel);
-//   gizmo->mode = session::GizmoMode::Rotate;
-//   gizmo->pixel = devicePixelRatio;
-//   const render::View view = camera.view(size);
-//   std::optional<render::GizmoHandle> held = render::handleAt(*gizmo, view, pressed);
-//   std::optional<render::Turn> turn = render::turnBy(*gizmo, *held, view, pressed, now, 0.5);
-//   std::vector<render::Surface> overlay;  // drawn in front of everything
-//   render::addGizmo(overlay, *gizmo, view, held);
 
 #include <optional>
 #include <vector>

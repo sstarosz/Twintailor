@@ -1,7 +1,5 @@
 #pragma once
 // Private to the library: giving a panel an offered operation (the AddLayer command).
-//
-//   const Added added = addOffered(doc, panel, Offer::Curve);
 
 #include "twintailor/core/Ids.h"
 

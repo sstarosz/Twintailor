@@ -1,10 +1,6 @@
 #pragma once
 // What may be dragged on the table. Anything driven by a formula is locked:
 // it is changed through its formula, not by dragging.
-//
-//   if (std::string why = cornerLock(doc, shapes, panel, corner); !why.empty()) say(why);
-//   const std::vector<std::string> locks = cornerLocks(doc, shapes, panel);  // one for each corner drawn
-//   if (std::optional<std::string> why = bulgeLock(doc, panel, edge)) ...  // the edge has a bulge to drag
 
 #include <optional>
 #include <string>

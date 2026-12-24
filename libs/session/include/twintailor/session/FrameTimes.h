@@ -7,13 +7,6 @@
 // is slower than, as the benchmarks judge a drag (tests/benchmarks/Perf.h).
 // The window measures; this only keeps the count, and says how often the
 // window should tick on its screen.
-//
-//   times.shown(FrameTimes::View::Table, clock.nsecsElapsed() / 1e6);
-//   times.took(FrameTimes::Work::Tick, milliseconds);
-//   times.stepped(news.steps, news.step, news.cloth);
-//   times.forget();  // to time a new case from nothing
-//   label->setText(QString::fromStdString(times.text(cloth)));
-//   timer->setInterval(FrameTimes::tickMilliseconds(screen->refreshRate()));
 
 #include <array>
 #include <cstddef>

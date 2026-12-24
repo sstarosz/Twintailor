@@ -6,9 +6,6 @@
 // amber = selected, orange = a seam whose edges differ in length,
 // a plain deep blue dot = the spot of the cloth pressed last in 3D.
 // The teal is #39C5BB: formulas are what the program is about.
-//
-//   theme::apply(app);
-//   painter.setPen(theme::seam);
 
 #include <QColor>
 #include <QString>

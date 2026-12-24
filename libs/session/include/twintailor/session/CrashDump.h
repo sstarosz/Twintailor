@@ -3,9 +3,6 @@
 // writes a minidump: opened in Visual Studio with the release's debug symbols,
 // it shows where the program was. Windows only; elsewhere these do nothing.
 //
-//   catchCrashes();                          // once, as the program starts
-//   writeCrashDumpTo(crashDumpIn(run));      // UTF-8; empty: write none
-//
 // Both are for the whole process: Windows hands whoever catches a crash nothing
 // of the caller's, so where the dump goes is kept here.
 

@@ -1,10 +1,6 @@
 #pragma once
 // Commands on the measurements of the body (Commands.h): each is measured as it
 // is made or changed, and the length is kept in the document.
-//
-//   const auto made = session.run(AddMeasurement{.spots = {spot}, .lie = TapeLie::Level});
-//   const auto leg = session.run(AddMeasurement{.spots = {hip, knee}, .lie = TapeLie::Along});
-//   if (made) say(session.document().get(made->measurement).length);
 
 #include <expected>
 #include <string>

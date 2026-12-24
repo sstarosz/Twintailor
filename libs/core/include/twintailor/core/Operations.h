@@ -45,9 +45,6 @@ struct Rect {
 // origin. A whole circle (sweep = 360_deg) is one closed edge with a single
 // corner at its lowest point. A slice has the arc and two straight sides
 // meeting at the centre, and hangs downward like a ring sector.
-//
-//   Circle{.radius = 20_cm}
-//   Circle{.radius = 20_cm, .sweep = 90_deg}
 struct Circle {
     Expr radius;
     Expr sweep = 360.0;  // greater than 0, at most 360_deg
@@ -68,8 +65,6 @@ struct Circle {
 
 // Starting operation: a piece of a ring, as used for a circle skirt. You give
 // the length of the inner edge (the waist) and the app works out the radius.
-//
-//   RingSector{.innerLength = waist, .sweep = 360_deg * fullness, .depth = skirtLength}
 //
 // The ring's centre is at the panel's origin and the sector hangs downward,
 // symmetric about the vertical axis. A full circle (sweep = 360_deg) is the
@@ -101,8 +96,6 @@ struct RingSector {
 // Edges and corners keep the names they have in the source, so
 // sourceRect.top() also names the top edge here. An exact copy takes no new
 // layers of its own: it stays as its source is (decision 0104).
-//
-//   Instance{.source = leftSleeve, .mirrored = true}
 struct Instance {
     PanelId source;
     bool mirrored = false;  // flipped left-to-right
@@ -114,8 +107,6 @@ struct Instance {
 };
 
 // Bends a straight edge into a circular arc. The edge keeps its name.
-//
-//   Curve{.edge = rect.top(), .bulge = 5_cm}
 struct Curve {
     EdgeRef edge;
     Expr bulge;  // height of the arc above the straight edge; positive bulges outward, negative inward
@@ -138,8 +129,6 @@ struct Offset {
 //
 // "Start" and "end" follow the outline counter-clockwise: a rectangle's top
 // edge starts at its top-right corner and ends at its top-left.
-//
-//   Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}}
 struct Bezier {
     EdgeRef edge;
     Offset startHandle{};
@@ -152,8 +141,6 @@ struct Bezier {
 
 // Draws an internal line from a corner, at an angle, to the far side of the
 // outline. It changes nothing by itself; a Cut can follow it.
-//
-//   Line{.from = rect.bottomLeft(), .angle = 25_deg}
 struct Line {
     CornerRef from;
     Expr angle;  // counter-clockwise from the panel's horizontal axis
@@ -183,9 +170,6 @@ struct EdgePoint {
 // from the start to the end: an arc when that is the middle, else a free curve that leans
 // to one end. A Cut along a curved line leaves a curved edge. Like Line, it changes nothing by itself; a Cut can follow it
 // when both ends are on the outline.
-//
-//   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
-//   doc.add(front, LineBetween{.from = dart.end(), .to = body.topLeft()});
 struct LineBetween {
     CornerRef from{};
     Offset fromOffset{};
@@ -208,8 +192,6 @@ struct LineBetween {
 // shortens keep their names; edges on the discarded side no longer exist.
 // When the line enters and leaves through the same edge and both ends of
 // that edge are kept, the second piece is cut.farPart(edge).
-//
-//   Cut{.along = hemLine.line(), .keep = Cut::Side::Left}
 struct Cut {
     // Which side to keep, looking along the line from its start.
     enum class Side : uint8_t { Left, Right };
@@ -235,8 +217,6 @@ struct Cut {
 // plus an offcut of it is a split: two panels that share the cut line and
 // follow it when it changes. Edges keep the names they have in the source.
 // While that cut is switched off there is no piece: its panel is empty.
-//
-//   Offcut{.of = hem}      // hem is the OpRef<Cut> in the other panel
 struct Offcut {
     OpRef<Cut> of;
 
@@ -250,13 +230,8 @@ struct Offcut {
 // corners between its pieces; everything else exists twice: the original keeps
 // its name, the copy is mirror.image(name).
 //
-//   Mirror{.across = half.left()}
-//
 // A panel may have several: a quarter is mirrored across one side, then across
 // the other, whose two halves are one side by then.
-//
-//   OpRef<Mirror> first = doc.add(panel, Mirror{.across = quarter.left()});
-//   doc.add(panel, Mirror{.across = quarter.bottom()});
 //
 // By default a mirror is applied last, after every other operation of its
 // panel wherever it stands in the list. So you keep working on the half you
@@ -276,8 +251,6 @@ struct Mirror {
 // Moves one corner by an offset. Because it stores an offset, not a
 // position, it keeps working when the outline underneath changes. A free
 // curve's handle at that corner moves with it.
-//
-//   AdjustPoint{.corner = rect.topLeft(), .dx = 0_cm, .dy = -3_cm}
 struct AdjustPoint {
     CornerRef corner;
     Expr dx{};
@@ -296,9 +269,6 @@ struct AdjustPoint {
 // Where on the edge is `at.along`, read as `measured` says: a share of the edge
 // (0 its start, 1 its end), which the point keeps when the edge changes, or cm
 // from the edge's start or from its end, which it keeps when the edge grows.
-//
-//   OpRef<AddPoint> shoulder = doc.add(front, AddPoint{.at = {body.top(), 0.3}, .offset = {0_cm, -4_cm}});
-//   doc.add(front, AddPoint{.at = {body.top(), neckWidth / 2}, .measured = AddPoint::Measured::FromStart});
 struct AddPoint {
     EdgePoint at;
     enum class Measured : uint8_t { Share, FromStart, FromEnd };
@@ -320,8 +290,6 @@ struct AddPoint {
 // changing the last one if it is there; otherwise it scales a Rect, a Circle or
 // a RingSector's own lengths when they are plain numbers, and only else adds a
 // Scale. A Scale layer on top of a shape is therefore something you add by hand.
-//
-//   Scale{.x = 1.1, .y = 1.0}   // a tenth wider, as tall
 //
 // An arc stretched more one way than the other stays a circular arc between
 // its moved ends, turning through the same angle; a whole circle can only be
@@ -349,9 +317,6 @@ struct Scale {
 // outline counter-clockwise as for Bezier: Middle moves both corners by the
 // same amount, Start keeps the start corner, End the end corner. A half panel
 // that is mirrored across one of its edges keeps the corner on the mirror.
-//
-//   SetLength{.edge = rect.top(), .length = waist / 2}
-//   SetLength{.edge = half.top(), .length = 12_cm, .keeping = SetLength::Keeping::End}
 struct SetLength {
     enum class Keeping : uint8_t { Middle, Start, End };
 
@@ -370,8 +335,6 @@ struct SetLength {
 // edges): they move along the line until it is `length` long, and the edges that meet there
 // follow, so a side bends at the knee. For a curved line it is the distance between the ends.
 // `keeping` is as for SetLength, with the line's start and end for the edge's.
-//
-//   SetLineLength{.line = knee.line(), .length = knee_width}
 struct SetLineLength {
     LineRef line;
     Expr length;
@@ -414,13 +377,6 @@ struct SetLineLength {
 // fold turns is the pleat's. Each fold is a line with a name, counted from the
 // edge's start, a box pleat as two pleats: a Crease on it presses that fold its
 // own way, whatever the layer says for the others.
-//
-//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
-//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
-//   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
-//   doc.add(flared, Pleats{.edge = ring.inner(), .count = 12, .depth = 2_cm});
-//   OpRef<Pleats> soft = doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .opens = 60_deg});
-//   doc.add(skirt, Crease{.line = soft.fold(3), .angle = 90_deg});  // the third pleat's visible fold, a right angle
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box, InvertedBox };
 
@@ -455,15 +411,9 @@ struct Pleats {
 // On a fold of a Pleats layer it replaces what that layer says for the fold: the pleat keeps the way
 // it turns, so only the angle's size counts, and it opens from the pleated edge to the side across.
 //
-//   OpRef<LineBetween> roll = doc.add(lapel, LineBetween{.from = lapel.topButton(), .to = lapel.neckPoint()});
-//   doc.add(lapel, Crease{.line = roll.line(), .angle = 160_deg});
-//   doc.add(cuff, Crease{.line = middle.line(), .angle = 180_deg, .hold = 0.5});
-//
 // `opens` is how many degrees less the cloth turns at the line's lower end on the panel than at its
 // upper end, evenly between: a pleat pressed shut at the waist and opening towards the hem. A negative
 // one turns it further at the lower end. On a level line the left end counts as the upper.
-//
-//   doc.add(skirt, Crease{.line = fold.line(), .angle = 180_deg, .opens = 80_deg});  // 100 degrees at the hem
 struct Crease {
     LineRef line{};
     Expr angle = 180_deg;
@@ -494,11 +444,6 @@ struct Crease {
 // each side of the widest place; `depth` takes the tip further and `tail` the tail, each alone. With `lean` the dart is turned about the middle of
 // its widest place, so many degrees from square to the edge towards the edge's end: its four legs stay
 // two equal pairs. A dart into an edge does not lean: its legs would not be the same length.
-//
-//   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .height = 12_cm});
-//   doc.add(Seam::between(back, dart.firstLeg(), back, dart.secondLeg()));
-//   doc.add(front, Dart{.at = {body.top(), 0.5}, .measured = AddPoint::Measured::Share, .legs = Dart::Legs::Convex});
-//   OpRef<Dart> waist = doc.add(back, Dart{.at = {body.bottom(), 10_cm}, .height = 26_cm, .depth = 1_cm, .fromEdge = 24_cm, .tail = -1_cm});
 struct Dart {
     enum class Legs : uint8_t { Straight, Concave, Convex };
 

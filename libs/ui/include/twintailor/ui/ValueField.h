@@ -19,12 +19,6 @@
 // in the field's unit, from its beginning to its end. As in Maya, once the number
 // moves the pointer is hidden and held still, so a drag has no screen's edge; on
 // release it shows again where it was pressed.
-//
-//   auto* width = new ValueField(Unit::Length);
-//   width->show(rect.width, doc, shapes);
-//   connect(width, &ValueField::typed, [&](QString text) { ... width->refuse(why); });
-//   connect(width, &ValueField::dragged, [&](double value, session::DragPhase phase) { ... });
-//   distance->show(2.0);  // a number only: no document is needed
 
 #include <QLineEdit>
 #include <QStringList>

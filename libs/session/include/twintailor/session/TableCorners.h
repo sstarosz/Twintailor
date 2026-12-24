@@ -1,8 +1,5 @@
 #pragma once
 // The corners as they lie on the table, and which of them a click or a box takes.
-//
-//   const std::vector<TableCorner> corners = tableCorners(doc, shapes);
-//   if (const std::optional<TableCorner> one = cornerAt(corners, pointer, reach)) drafting.handle(session, SelectCorners{{{one->panel, one->corner}}, Pick::Replace});
 
 #include <optional>
 #include <span>

@@ -6,11 +6,6 @@
 // unit. It only reports; whoever opened it reads the file, shows the body and
 // changes the document. It does not hold the window: that is for its opener, so
 // that the 3D view can still be turned.
-//
-//   auto* dialog = new AvatarDialog(sim::sizeOf(file), sim::guessImport(file), window);
-//   connect(dialog, &AvatarDialog::changed, [&](const AvatarImport& chosen) { show(sim::standing(file, chosen)); });
-//   connect(dialog, &QDialog::accepted, [&] { wear(sim::standing(file, dialog->choice())); });
-//   dialog->show();
 
 #include <QDialog>
 

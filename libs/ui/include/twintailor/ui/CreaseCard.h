@@ -9,13 +9,6 @@
 // one and pull sideways (Shift: faster, Alt: finer).
 // It only reports; whoever owns the document decides. Every change is reported at once, so that the
 // table and the cloth show the crease as it is set.
-//
-//   auto* card = new CreaseCard(table);
-//   connect(card, &CreaseCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
-//   connect(card, &CreaseCard::kept, [&] { ... });
-//   connect(card, &CreaseCard::cancelled, [&] { ... });
-//   connect(card, &CreaseCard::removed, [&](OpId crease) { ... });
-//   card->open(what, {.angle = "180°", .hold = "1", .opens = "0°"});
 
 #include <QFrame>
 #include <optional>
