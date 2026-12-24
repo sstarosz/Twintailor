@@ -771,7 +771,7 @@ label on GitHub.
 
 - On Linux the window is drawn with the system's font, which is wider than Windows': numbers and cards take
   more room. In a window 1700 pixels wide a dart's card is a few pixels wider than the table and is cut at
-  its edge; the test of the cards fails there for that. Under Wayland a few pixels at the edge of the
+  its edge; the test of the cards fails there for that, and CI, whose font is as wide as Arial, does not show it. Under Wayland a few pixels at the edge of the
   window's icon have a false colour. There is no
   package for Linux: the program is built from the source ([building](building.md#on-linux)).
 - A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
