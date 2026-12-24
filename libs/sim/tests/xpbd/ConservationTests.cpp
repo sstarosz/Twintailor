@@ -271,8 +271,7 @@ TEST_CASE("a sheet that spins in the air spins on")
     EXPECT(std::abs(lost) < 0.02, "no air slows it");
 }
 
-// Known not to hold (docs/known-limits.md): 3 and 5 degrees a second. The tag is to go when it is cured.
-TEST_CASE("sheets drawn together by their seam do not start to turn", "[!mayfail]")
+TEST_CASE("sheets drawn together by their seam do not start to turn")
 {
     const double particles = GENERATE(2.0, 1.0);
     ClothMesh mesh;

@@ -198,7 +198,7 @@ label on GitHub.
 - A pleated skirt whose pleats are stitched down can, seldom, go on trembling beside its waistband: the Flared pleated skirt
   sample did in 1 of 80 starts, at 1 cm a second after 12 seconds.
 - Where a cuff closes round the wrist one particle at its seam can go on jumping by a quarter of a millimetre: the
-  body's nearest side changes under it. The Fitted shirt and trousers sample does so in 3 of 24 trials.
+  body's nearest side changes under it. The Fitted shirt and trousers sample does so in 1 of 24 trials.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
   2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
   8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
@@ -539,8 +539,8 @@ label on GitHub.
 ## SOL: cloth solver
 
 - Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. A hung sheet with an
-  arm of 4 to 8 cm through it still stays caught in 6 of 108 runs, its triangles pulled long, and with an arm of 3 cm in half of
-  them. An arm through the middle of a panel is led to the nearest edge too.
+  arm of 6 to 9 cm through it did so in all of 270 runs. With an arm of 5 cm it stays caught in nearly all of them, and with one of
+  3 cm in half, its triangles pulled long. An arm through the middle of a panel is led to the nearest edge too.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
@@ -592,10 +592,6 @@ label on GitHub.
     ("a crease that shuts on a loose sheet leaves no cloth through cloth" in ConservationTests.cpp, a test known to fail).
   - Cloth that starts pressed together by a fifth springs out at 5 to 6 m a second in the first step, and can go through
     itself beside a seam: a sleeve pushed up an arm so in 4 of 48 trials, at 8 to 19 places.
-  - Two sheets drawn together by a seam that starts askew turn by 3 to 5 degrees a second while they are held up for it
-    ("sheets drawn together by their seam do not start to turn", known to fail). Given back their turn as other loose cloth is,
-    they do not turn, but no garment drapes better for it: the School uniform went through itself at 133 places instead of
-    116, the mean of 16 particle distances, which may be chance.
   - Loose cloth that touches other cloth close to a third piece that hangs from something can lose speed as if the third one
     held it: in 1 of 20 trials 91 cm a second.
   - After a hand has led cloth through cloth and let go while it was half

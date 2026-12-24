@@ -71,6 +71,8 @@
 - **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
   thrown to and fro.
 - **Pleats sewn into a band hang still**: thick or tightly folded pleats went on moving at several cm a second.
+- **Knife pleats of fine cloth hang still**: at one start of six a whole pleat went to and fro for good.
+- **Pieces sewn in the air stay where they are**: while a seam drew them together they drifted sideways and turned.
 - **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
   into a ring is a ring.
 - **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
