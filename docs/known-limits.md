@@ -577,9 +577,11 @@ label on GitHub.
     pleated skirt ended with 5 to 160 crossings in such trials.
   - While seams are drawn shut cloth is held back from cloth
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
-    through other cloth, and not close to a seam, so it can still go through then. A particle and what it
-    is sewn to pass each other by, and so do a particle's neighbours in its
-    panel: a fold sharper than the mesh can go through itself there.
+    through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
+    beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
+    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
+    through itself at its folds, also where the crease is a gentle one.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
@@ -839,6 +841,8 @@ label on GitHub.
   skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
 - Cloth goes into the narrow gap between the arm and the side now, where before it was pushed down out of it. A sleeve and
   the front beside it lie close there, and go through each other in some 8 places more on the School uniform's jacket.
+- Three layers in a gap of 5 mm between two parts of the body, where they just fit, go through each other and shake: the
+  rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.

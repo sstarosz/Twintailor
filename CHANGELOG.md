@@ -114,6 +114,8 @@
   flared skirt was left torn and tangled.
   ![Three skirts made wider while draped, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
+  a tangle grew from there.
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
