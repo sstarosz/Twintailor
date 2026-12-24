@@ -2352,6 +2352,74 @@ Case besideFiner(double particles) {
     return made;
 }
 
+// Bent round an upright middle line, `radius` off it, the front outwards.
+std::function<Vec3(Vec2)> roundPost(double radius, double level) {
+    return [=](Vec2 at) { return Vec3{radius * std::sin(at.x / radius), level + at.y, radius * std::cos(at.x / radius)}; };
+}
+Vec3 awayFromPost(Vec3 place) { return normalized(Vec3{place.x, 0, place.z}); }
+
+// Pins the upper edge of a panel, `tall` high.
+void holdTop(Bench& bench, uint32_t panel, double tall) {
+    for (uint32_t i = 0; i < bench.at(panel).size(); ++i)
+        if (bench.flat[panel][i].y > tall / 2.0 - 0.01) bench.cloth->pin(panel, i);
+}
+
+// A belt is put on over a loose dress that is worn already: it draws in all that the dress is wider than it.
+Case beltOver(double times, double particles) {
+    Case made{.test = "over", .name = words("a belt sewn shut over a hanging tube %.2f times as wide", times), .particles = particles, .properties = {Property::OnCloth, Property::OnItself, Property::OnBody, Property::Seam}, .added = "2026-12-24 02:30",
+              .says = "A tube of cloth hangs round a post, held at its top. After a second a belt is sewn shut round it. The tube is " + words("%.2f", times) + " times as wide as the belt. The belt should end over the tube all the way round, and the tube should lie in folds under it."};
+    constexpr double post = 10.0, height = 4.0, tall = 40.0, level = 100.0, belt = post + 0.5;
+    const double tube = belt * times, start = tube + 1.5;
+    Setup setup;
+    setup.body = tests::limb({0, 60, 0}, {0, 140, 0}, post, post, 48);
+    OpRef<Rect> dress, waist;
+    const PanelId a = setup.sheet(2.0 * pi * tube, tall, setup.document.add(shirting()), particles, {}, &dress);
+    setup.bent.back() = roundPost(tube, level);
+    const PanelId b = setup.sheet(2.0 * pi * belt, height, setup.document.add(Fabric{}), particles, {}, &waist);
+    setup.bent.back() = roundPost(start, level);
+    setup.document.add(Seam::between({a, dress.right()}, {a, dress.left()}));
+    setup.document.add(Seam::between({b, waist.right()}, {b, waist.left()}));
+    constexpr int before = 60, steps = 240;
+    Bench bench(setup, made, before + steps);
+    holdTop(bench, 0, tall);
+    bench.drapeBefore({1}, before);
+    holdTop(bench, 0, tall);
+    askSewnOver(made, bench, 2.0 * pi * (start - belt), steps);
+    askCovered(made, bench, "part of the belt that is under the tube", {1}, {0}, awayFromPost);
+    askAtRest(made, bench);
+    return made;
+}
+
+// A skirt and its lining are sewn to the same edge of a waistband, both wider than it: which one lies inside is settled
+// where they start, and has to stay so through the folds the seam draws them into.
+Case linedBand(double times, double particles) {
+    Case made{.test = "over", .name = words("a tube and its lining, %.1f times as wide as the band both are sewn to", times), .particles = particles, .properties = {Property::OnCloth, Property::OnItself, Property::Seam}, .added = "2026-12-24 02:30",
+              .says = "Two tubes of cloth, one inside the other, are sewn to one edge of a held ring, as a skirt and its lining to a waistband. The outer one is " + words("%.1f", times) + " times as wide as the ring, the inner one 1 cm nearer to the middle all round. The inner one should stay inside."};
+    constexpr double ring = 10.5, height = 4.0, tall = 30.0, level = 120.0, gap = 1.0;
+    const double outer = ring * times, inner = outer - 1.0;
+    Setup setup;
+    const FabricId fabric = setup.document.add(suiting()), thin = setup.document.add(shirting());
+    OpRef<Rect> band, lining, skirt;
+    const PanelId a = setup.sheet(2.0 * pi * ring, height, fabric, particles, {}, &band);
+    setup.bent.back() = roundPost(ring, level + height / 2.0);
+    const PanelId b = setup.sheet(2.0 * pi * inner, tall, thin, particles, {}, &lining);
+    setup.bent.back() = roundPost(inner, level - gap - tall / 2.0);
+    const PanelId c = setup.sheet(2.0 * pi * outer, tall, fabric, particles, {}, &skirt);
+    setup.bent.back() = roundPost(outer, level - gap - tall / 2.0);
+    setup.pinned = {0};
+    setup.document.add(Seam::between({a, band.right()}, {a, band.left()}));
+    setup.document.add(Seam::between({b, lining.right()}, {b, lining.left()}));
+    setup.document.add(Seam::between({c, skirt.right()}, {c, skirt.left()}));
+    setup.document.add(Seam::between({a, band.bottom()}, {b, lining.top()}));
+    setup.document.add(Seam::between({a, band.bottom()}, {c, skirt.top()}));
+    constexpr int steps = 240;
+    Bench bench(setup, made, steps);
+    askSewnOver(made, bench, gap + 2.0 * pi * (outer - ring) / 4.0, steps);
+    askCovered(made, bench, "part of the outer tube that is under the lining", {2}, {1}, awayFromPost);
+    askAtRest(made, bench);
+    return made;
+}
+
 // Runs the set-ups, so many at once: whoever has finished one takes the next, so that a long one keeps no other waiting.
 // The answers come in the order of the set-ups and do not depend on how many run at once; the time of a step does.
 std::vector<Case> run(const std::vector<std::function<Case()>>& setups, unsigned atOnce) {
@@ -2489,6 +2557,8 @@ int main(int argc, char** argv) {
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoBodies(spare, particles); });
                 for (const double clear : {3.0, 1.5}) ask([=] { return sleeveOverDraped(clear, particles); });
                 for (const double spare : {1.0, 3.0}) ask([=] { return bandOver(spare, particles); });
+                for (const double times : {1.15, 1.3, 1.5}) ask([=] { return beltOver(times, particles); });
+                for (const double times : {1.2, 1.4}) ask([=] { return linedBand(times, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
