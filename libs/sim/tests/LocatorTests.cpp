@@ -42,6 +42,20 @@ TEST_CASE("a spot on a mesh is found in the triangle it lies in, and takes a sha
     }
 }
 
+TEST_CASE("a spot on a mesh's own point has exactly that point's value")
+{
+    PanelMesh mesh;
+    mesh.points = {{0.1, 0.7}, {10.3, 0.9}, {9.7, 10.1}, {0.3, 9.9}, {5.3, 4.7}};
+    mesh.triangles = {{0, 1, 4}, {1, 2, 4}, {2, 3, 4}, {3, 0, 4}};
+    const std::vector<Vec3> at{{0.1, 100.3, 7.7}, {10.7, 99.1, 3.3}, {9.1, 110.9, 1.7}, {0.9, 109.3, 5.9}, {5.1, 104.9, 9.3}};
+    const Locator locator(mesh);
+    for (std::size_t i = 0; i < mesh.points.size(); ++i) {
+        const Locator::Found found = locator.find(mesh.points[i]);
+        EXPECT((std::ranges::count(found.weight, 1.0) == 1 && std::ranges::count(found.weight, 0.0) == 2), "no other point has a share, however small");
+        EXPECT((found.blend(at.data()) == at[i]), "so the value is the same, not only near it");
+    }
+}
+
 TEST_CASE("a spot off the mesh goes by the nearest triangle, carried on beyond its side")
 {
     const PanelMesh mesh = square();
