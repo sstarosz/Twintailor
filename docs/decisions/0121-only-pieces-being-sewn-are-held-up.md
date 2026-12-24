@@ -17,7 +17,7 @@ loses its force while seams close, and why one has to wait for it.
   December 2026): narrow pieces, up to 8 cm wide, and what is sewn under a garment that has one. The hands let a
   piece bend, but not flap. Jerked along by their seams alone, a waistband and the loose shirt under it tipped the band over,
   and the skirt sewn to the band then slid up over it: the band was folded at 148 of 1280 places, now at 30. With the shirt alone
-  kept calm, the School uniform's band still folded at 3 of 15 particle distances, with both at none of 24. All other cloth is
+  kept calm, the School uniform's band still folded at 3 of 15 particle distances, with both at 1 of 47. All other cloth is
   not slowed: a jacket's body and sleeve then went through each other at the armhole at 56 places, not 32 (mean of 40), and the
   walls of a box of card at 22 places on their way, not 6 (mean of 24). Nor is a piece that its seam gathers, as a ruffle, or
   folds: it has to turn as fast as the seam draws it in.
