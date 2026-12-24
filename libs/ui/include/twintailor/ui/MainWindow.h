@@ -136,8 +136,6 @@ public:
     void setTicking(bool running);
     // How often that timer calls it, for tests.
     int tickMilliseconds() const;
-    // The cloth on its own thread (the default) or stepped by the frames, as tests and benchmarks need.
-    void setThreading(session::Threading threading);
 
     const session::Session& session() const { return session_; }
     // The parts, for tests.
