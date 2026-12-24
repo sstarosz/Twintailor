@@ -208,6 +208,8 @@ public:
         return std::ranges::any_of(cloth_.beingSewn, [](uint8_t one) { return one != 0; });
     }
     std::vector<uint32_t> draped() const;
+    bool isLeftOut(std::size_t panel) const { return out_[panel] != 0; }
+    bool isFrozen(std::size_t panel) const { return frozen_[panel] != 0; }
     const std::vector<OpenSeam>& openSeams() const { return open_; }
     bool sound() const;
     int substeps() const { return substeps_; }

@@ -2970,7 +2970,7 @@ void Solver::keepClosedSeams(double within) {
 void Solver::countAsSewn() {
     for (Thread& thread : threads_) thread.left = 0.0;
     std::ranges::fill(cloth_.beingSewn, uint8_t{0});
-    markDraped();
+    if (std::ranges::none_of(cloth_.draped, [](uint8_t one) { return one != 0; })) markDraped();  // it was not told which
     listOpenSeams();  // sewn as far as it got: what is open was given up on
 }
 

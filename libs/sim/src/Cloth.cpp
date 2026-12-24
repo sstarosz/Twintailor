@@ -191,6 +191,15 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     }
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.solver_->behaviour()));
     cloth.waiting_ = std::move(waiting);
+    // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
+    std::vector<uint32_t> out, frozen;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) - beforeMesh.panels.begin());
+        if (old >= before.positions().size()) continue;
+        if (before.solver_->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
+        else if (before.solver_->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
+    }
+    cloth.solver_->leaveOut(out, frozen);
     cloth.solver_->keepClosedSeams(before.solver_->closedAfterAChange());
     return cloth;
 }

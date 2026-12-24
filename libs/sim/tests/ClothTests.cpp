@@ -2593,7 +2593,9 @@ TEST_CASE("draped cloth taken up again knows which sleeve is worn over which: th
 
 TEST_CASE("a sleeve switched on over one that hangs already is worn over it, also when it is laid through it with its edges together", "[slow]")
 {
-    // One piece is draped, and the next put on over it. Laid as wide as it is, the second has next to nothing to be sewn.
+    // One piece is draped, and the next put on over it: at once, or after the project was closed and opened, or after the
+    // pattern changed. Laid as wide as it is, the second has next to nothing to be sewn.
+    enum class Before { Nothing, Opened, Changed };
     constexpr double arm = 5.0, around = 6.5;
     const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
     Document doc;
@@ -2605,7 +2607,7 @@ TEST_CASE("a sleeve switched on over one that hangs already is worn over it, als
     sleeve("shirt", 6.3);
     sleeve("jacket", around);
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    for (const double wider : {-0.04, 0.0, 0.04}) {
+    for (const auto& [wider, before] : {std::pair{-0.04, Before::Nothing}, {0.0, Before::Nothing}, {0.04, Before::Nothing}, {-0.04, Before::Opened}, {0.04, Before::Opened}, {-0.04, Before::Changed}, {0.04, Before::Changed}}) {
         Placement start(2);
         const auto lay = [&](uint32_t panel, double off) {
             for (const Vec2 at : mesh.panels[panel].points) {
@@ -2617,11 +2619,20 @@ TEST_CASE("a sleeve switched on over one that hangs already is worn over it, als
         Cloth cloth(mesh, start);
         cloth.leaveOut({1});
         run(cloth, body, 2.0);
+        if (before == Before::Opened) {
+            cloth = Cloth::resumed(mesh, cloth.positions(), cloth.time(), true, cloth.draped());
+            cloth.leaveOut({1});
+        } else if (before == Before::Changed) {
+            const ClothMesh again = mesh;  // of the changed pattern, here the same
+            cloth = Cloth::continued(again, start, cloth, mesh);
+            cloth.leaveOut({1});
+        }
+        EXPECT((!cloth.sewing() && cloth.draped() == std::vector<uint32_t>{0}), "only the first has hung");
         const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel != pair.second.panel; }); };
         const auto laid = through();
         cloth.leaveOut({});
         run(cloth, body, 3.0);
-        std::printf("      laid %.2f cm off the arm: the sleeves go through each other at %td places, then at %td\n", around + wider - arm, laid, through());
+        std::printf("      laid %.2f cm off the arm, %s: the sleeves go through each other at %td places, then at %td\n", around + wider - arm, before == Before::Nothing ? "at once" : before == Before::Opened ? "opened again" : "the pattern changed", laid, through());
         EXPECT((laid > 20), "the second sleeve is laid through the first");
         EXPECT((cloth.sound() && !cloth.sewing() && through() == 0), "no cloth of one goes through the other at the end");
     }
