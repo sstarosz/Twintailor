@@ -2783,17 +2783,18 @@ bool Solver::isHeldUp(uint32_t panel) const {
     return cloth_.beingSewn[panel] != 0 && !isDraped(panel) && pulledFor_ < shutAfter_[garmentOf_[panel]];
 }
 
-// Which panels lie under another garment that is being sewn.
+// Which panels lie under a garment that is being sewn and has a narrow piece, as a skirt its waistband.
 void Solver::findCovered() {
     const std::size_t panels = firstOf_.size();
     covered_.assign(panels, 0);
     if (cloth_.worn.empty() || !sewing()) return;
     for (std::size_t panel = 0; panel < panels; ++panel)
         for (std::size_t other = 0; other < panels && covered_[panel] == 0; ++other)
-            if (cloth_.beingSewn[other] != 0 && cloth_.worn[panel * panels + other] < 0) covered_[panel] = 1;
+            if (narrow_[other] != 0 && cloth_.beingSewn[other] != 0 && cloth_.worn[panel * panels + other] < 0) covered_[panel] = 1;
 }
 
-// Only what is sewn under another garment, and a narrow piece, which its seam can tip over whole: slowed as well, a jacket's body and sleeve folded through each other at the armhole.
+// Only a narrow piece, which its seam can tip over whole, and what is sewn under it and could push it over: slowed as well, a
+// jacket's body and sleeve folded through each other at the armhole.
 // But a piece that its seam gathers or folds has to turn, and fast: slowed, the walls of a box went through each other on their way.
 bool Solver::isHeldStill(uint32_t panel) const { return (covered_[panel] != 0 || narrow_[panel] != 0) && hasToTurn_[panel] == 0 && isHeldUp(panel); }
 
