@@ -3210,3 +3210,36 @@ TEST_CASE("a large panel falls the same every time, however its strips are share
     EXPECT(same, "every drape ends in the same places to the last digit");
     EXPECT(worstStretch(mesh, once) < 0.2, "and nothing comes apart where two strips meet");
 }
+
+TEST_CASE("a lining sewn to the same edge as its skirt stays inside it, both wider than the band that gathers them", "[slow]")
+{
+    // The seam draws both into folds. Let loose wherever a few places were through, the lining came out through the skirt all round.
+    constexpr double ring = 10.5, level = 120.0, tall = 30.0;
+    std::size_t through = 0;
+    for (const double apart : {1.9, 2.0, 2.1}) {
+        Document doc;
+        std::array<PanelId, 3> panels;
+        std::array<OpRef<Rect>, 3> rects;
+        constexpr std::array radius{ring, 1.4 * ring - 1.0, 1.4 * ring}, height{4.0, tall, tall}, middle{level + 2.0, level - tall / 2.0 - 1.0, level - tall / 2.0 - 1.0};  // the band, the lining, the skirt
+        for (std::size_t k = 0; k < 3; ++k) {
+            panels[k] = doc.add(Panel{.name = "tube"});
+            rects[k] = doc.add(panels[k], Rect{.width = 2.0 * std::numbers::pi * radius[k], .height = height[k]});
+            doc.add(Seam::between({panels[k], rects[k].right()}, {panels[k], rects[k].left()}));
+        }
+        for (const std::size_t k : {1U, 2U}) doc.add(Seam::between({panels[0], rects[0].bottom()}, {panels[k], rects[k].top()}));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        std::vector<std::vector<Vec3>> start(3);
+        for (std::size_t k = 0; k < 3; ++k)
+            for (const Vec2 at : mesh.panels[k].points) start[k].push_back({radius[k] * std::sin(at.x / radius[k]), middle[k] + at.y - height[k] / 2.0, radius[k] * std::cos(at.x / radius[k])});
+        Cloth cloth(mesh, start);
+        REQUIRE(crossings(mesh, cloth.positions()) == 0);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 4.0);
+        REQUIRE((cloth.sound() && !cloth.sewing()));
+        through += crossings(mesh, cloth.positions());
+    }
+    std::printf("      the lining goes through the skirt at %zu places in all\n", through);
+    EXPECT(through < 60, "few places at any particle distance");
+}
