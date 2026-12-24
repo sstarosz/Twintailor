@@ -138,6 +138,8 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
+    double eagerness() const { return eagerness_; }
+    void setEagerness(double eagerness) { eagerness_ = eagerness; }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
@@ -245,6 +247,8 @@ public:
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
+    double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
+    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 

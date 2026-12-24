@@ -30,12 +30,14 @@ struct DrapedPanel {
     // seams are closing. One that has not, as it was deactivated, is sewn when it
     // is activated. Files of version 0.2 say it only while seams were closing.
     bool draped = false;
+    std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 
 struct SavedDrape {
     double time = 0.0;    // seconds of cloth time
     bool sewing = false;  // its seams were still closing
+    double eagerness = 1.0;  // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
     std::vector<DrapedPanel> panels;
     friend bool operator==(const SavedDrape&, const SavedDrape&) = default;
 };

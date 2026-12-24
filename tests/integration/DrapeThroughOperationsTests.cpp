@@ -26,6 +26,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/File.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
@@ -92,10 +93,16 @@ struct Hanging {
         static const SceneState hung = Hanging(Shaping{}).session.state();
         open(hung);
     }
-    explicit Hanging(Shaping shaping) : skirt(shaping) {
+    Hanging(Shaping shaping, double seconds) : skirt(shaping) {
         open({});
-        play(6.0);
+        play(seconds);
         draped = shapeOf(session);
+    }
+    explicit Hanging(const SavedScene& saved) {
+        skirt.doc = saved.document;
+        open(saved.state);
+    }
+    explicit Hanging(Shaping shaping) : Hanging(shaping, 6.0) {
         REQUIRE(sim::testing::crossings(*draped.mesh, draped.at) == 0);
     }
 
@@ -254,6 +261,34 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
 // The layers of new pleats go through each other here and there as they come to rest, at 56 to 130 places in one skirt
 // and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
 // They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
+// The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
+// ones (they slip without their speed) and loose ones that go through themselves (they jump when that is pushed out at
+// full strength again).
+TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo", "[slow]")
+{
+    double opened = 0.0, redone = 0.0;
+    int still = 0;
+    for (const double fullness : {1.0, 1.2, 2.2})
+        for (const double length : {24.0, 30.0, 36.0}) {
+            Hanging in(Shaping{.length = length, .fullness = fullness}, 6.0);
+            const std::variant<SavedScene, FileError> file = fromText(toText(in.skirt.doc, in.session.state()));
+            REQUIRE(std::holds_alternative<SavedScene>(file));
+            Hanging again(std::get<SavedScene>(file));
+            Hanging back(Shaping{.length = length, .fullness = fullness}, 6.0);
+            REQUIRE((back.session.undo() && back.session.redo()));
+            back.session.update();
+            for (Hanging* each : {&in, &again, &back}) each->play(2.0);
+            if (furthest(in.draped, shapeOf(in.session)) > 0.05) continue;
+            ++still;
+            opened += furthest(in.draped, shapeOf(again.session));
+            redone += furthest(in.draped, shapeOf(back.session));
+        }
+    REQUIRE(still >= 4);
+    std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still, opened / still, redone / still);
+    CHECK(opened / still < 0.1);
+    CHECK(redone / still < 0.1);
+}
+
 TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one", "[slow]")
 {
     std::size_t through = 0, skirts = 0;

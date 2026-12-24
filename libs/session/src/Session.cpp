@@ -212,10 +212,11 @@ void Session::followBody() {
 // A cloth handed to the thread is the cloth there is from that moment, before the thread has told of
 // it: a state of the history left in between keeps it, and a file holds it.
 void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing,
-                         std::vector<std::uint32_t> draped) {
+                         std::vector<std::uint32_t> draped, sim::Going going) {
     ClothNews& cloth = state_->cloth;
     cloth.mesh = std::move(mesh);
     cloth.positions = std::move(positions);
+    cloth.going = std::move(going);
     cloth.time = time;
     cloth.sewing = sewing;
     cloth.draped = std::move(draped);
@@ -309,14 +310,14 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     state_->shownStep = editor_.step();
     std::shared_ptr<const sim::ClothMesh> mesh = cloth.mesh;
     const double time = cloth.time;
-    state_->drapes.keep(editor_, state_->shownStep, Drape{mesh, positions, time, true, draped, state_->scene.inactive, state_->scene.frozen});
+    state_->drapes.keep(editor_, state_->shownStep, Drape{mesh, positions, {}, time, true, draped, state_->scene.inactive, state_->scene.frozen});
 
     state_->held.reset();
     state_->pull.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
     state_->simulation->restore(mesh, positions, time, true, draped);
     state_->clothPlaced = state_->mesher.places();
-    holdAsTold(std::move(mesh), std::move(positions), time, true, std::move(draped));
+    holdAsTold(std::move(mesh), std::move(positions), time, true, std::move(draped), {});
     return true;
 }
 
@@ -326,6 +327,7 @@ void Session::dropCloth() {
     state_->simulation->stop();
     state_->cloth.mesh.reset();  // a cloth started next must not be taken for this one
     state_->cloth.positions.clear();
+    state_->cloth.going = {};
     state_->cloth.open.clear();
     state_->simulating = false;
     state_->clothMoved = false;
@@ -380,7 +382,7 @@ void Session::letGoAfterThePull() {
 void Session::keepDrape() {
     if (!clothShown()) return;
     const ClothNews& cloth = state_->cloth;
-    state_->drapes.keep(editor_, state_->shownStep, Drape{cloth.mesh, cloth.positions, cloth.time, cloth.sewing, cloth.draped, state_->scene.inactive, state_->scene.frozen});
+    state_->drapes.keep(editor_, state_->shownStep, Drape{cloth.mesh, cloth.positions, cloth.going, cloth.time, cloth.sewing, cloth.draped, state_->scene.inactive, state_->scene.frozen});
 }
 
 void Session::followShapes(bool now) {
@@ -436,13 +438,13 @@ void Session::followShapes(bool now) {
         const bool sewing = drapeBack->sewing || !std::ranges::is_permutation(state_->scene.inactive, drapeBack->inactive) ||
                             !std::ranges::all_of(drapeBack->frozen, [&](PanelId panel) { return panelFrozen(panel); });
         if (simulation.exists()) {
-            simulation.restore(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, drapeBack->draped);
+            simulation.restore(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, drapeBack->draped, drapeBack->going);
         } else {  // a Reset or another body ended the cloth
-            simulation.resume(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, state_->bodyForCloth(), drapeBack->draped);
+            simulation.resume(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, state_->bodyForCloth(), drapeBack->draped, drapeBack->going);
             state_->bodyInUse = state_->bodyNow();
         }
         state_->clothPlaced = placed;  // placed as it was then
-        holdAsTold(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, sewing, std::move(drapeBack->draped));
+        holdAsTold(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, sewing, std::move(drapeBack->draped), std::move(drapeBack->going));
     }
 
     // The cloth follows the pattern: when the mesh has changed it is carried
@@ -682,7 +684,7 @@ SceneState Session::state() const {
     eraseGone(state.hiddenMeasurements, document());
     if (!clothShown()) return state;
     const ClothNews& cloth = state_->cloth;
-    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .panels = {}};
+    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .panels = {}};
     const std::vector<sim::PanelMesh>& panels = cloth.mesh->panels;
     for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
         const sim::PanelMesh& panel = panels[p];
@@ -690,6 +692,7 @@ SceneState Session::state() const {
         if (panel.triangles.empty() || at.size() != panel.points.size() || !document().contains(panel.panel)) continue;
         const bool draped = std::ranges::contains(cloth.draped, static_cast<std::uint32_t>(p));
         drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = at, .triangles = panel.triangles, .draped = draped});
+        if (p < cloth.going.speeds.size() && cloth.going.speeds[p].size() == at.size()) drape.panels.back().speed = cloth.going.speeds[p];
     }
     if (!drape.panels.empty()) state.drape = std::move(drape);
     return state;
@@ -703,6 +706,7 @@ void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
     sim::ClothMesh then;
     sim::Placement thenAt;
+    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness};
     for (const DrapedPanel& draped : drape.panels) {
         if (draped.triangles.empty() || draped.at.size() != draped.flat.size()) continue;
         sim::PanelMesh panel;
@@ -713,6 +717,7 @@ void Session::hang(const SavedDrape& drape) {
         if (document().contains(draped.panel)) panel.particleDistance = document().get(draped.panel).particleDistance.value_or(defaultParticleDistance);
         then.panels.push_back(std::move(panel));
         thenAt.push_back(draped.at);
+        thenGoing.speeds.push_back(draped.speed);
     }
     mesher.make(editor_, {.panels = state_->scene.frozen, .before = std::make_shared<const sim::ClothMesh>(then)});
     mesher.arrange(document(), true);
@@ -721,6 +726,7 @@ void Session::hang(const SavedDrape& drape) {
 
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());
+    sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness};
     std::vector<std::size_t> otherwise;  // panels meshed differently now
     std::vector<std::uint32_t> draped;   // panels whose cloth has hung
     // Files of earlier versions say it only while seams were closing: closed, what took part had hung.
@@ -734,19 +740,25 @@ void Session::hang(const SavedDrape& drape) {
         const bool same = was->triangles == now.triangles && std::ranges::equal(was->points, now.points, [](const Vec2& a, const Vec2& b) {
                               return std::abs(a.x - b.x) < 1e-9 && std::abs(a.y - b.y) < 1e-9;
                           });
-        if (same) positions[p] = thenAt[static_cast<std::size_t>(was - then.panels.begin())];
+        const auto old = static_cast<std::size_t>(was - then.panels.begin());
+        if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old];
         else otherwise.push_back(p);
     }
     if (!otherwise.empty()) {
-        const sim::Cloth old = sim::Cloth::resumed(then, thenAt, drape.time, true);
+        const sim::Cloth old = sim::Cloth::resumed(then, thenAt, drape.time, true, thenGoing);
         const sim::Cloth carried = sim::Cloth::continued(*mesh, mesher.arranged(), old, then);
-        for (std::size_t p : otherwise) positions[p] = carried.positions()[p];
+        sim::Going carriedGoing;
+        carried.going(carriedGoing);
+        for (std::size_t p : otherwise) {
+            positions[p] = carried.positions()[p];
+            going.speeds[p] = std::move(carriedGoing.speeds[p]);
+        }
     }
 
-    state_->simulation->resume(mesh, positions, drape.time, drape.sewing, state_->bodyForCloth(), draped);
+    state_->simulation->resume(mesh, positions, drape.time, drape.sewing, state_->bodyForCloth(), draped, going);
     state_->bodyInUse = state_->bodyNow();
     state_->clothPlaced = mesher.places();
-    holdAsTold(mesh, std::move(positions), drape.time, drape.sewing, std::move(draped));
+    holdAsTold(mesh, std::move(positions), drape.time, drape.sewing, std::move(draped), std::move(going));
 }
 
 bool Session::clothAsSaved() const {

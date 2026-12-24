@@ -133,6 +133,8 @@
   flared skirt was left torn and tangled.
   ![Three skirts made wider while draped, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **A project opens with its cloth as it hung**: played on, a draped garment stays where it was, also after undo and redo.
+  Before, a tight skirt slipped and a loose one could jump. Project files are about a fifth larger.
 - **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
   a tangle grew from there.
 
