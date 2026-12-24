@@ -1030,7 +1030,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     // Then particles along each edge: a particle at each cut, and the pieces between spread evenly.
     for (const auto& [side, cuts, pieces, kept] : divisions) {
         const Edge& edge = *side.edge;
-        EdgeParticles along{edge.name, {cornerPoint[edge.start]}};
+        EdgeParticles along{edge.name, {cornerPoint[edge.start]}, edge.name, pattern.vertices[edge.start].name, pattern.vertices[edge.end].name};
         for (std::size_t k = 0; k < pieces.size(); ++k) {
             std::vector<Vec2> points = spreadAlong(pieces.size() == 1 ? side.line : sliceOf(side.line, cuts[k], cuts[k + 1]), pieces[k]);
             if (k + 1 < pieces.size()) points.push_back(kept.empty() ? pointAlong(side.line, cuts[k + 1]) : kept[k + 1]);
@@ -1305,6 +1305,9 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, const MeshSet
         const PanelResult& result = shapes.panels[meshed[k]];
         panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)), doc.grainOf(result.panel), anchorOf(doc.get(result.panel).arrangement, result.pattern));
         panels[k].whole = doc.wholeOf(result.panel);
+        // A mirror makes another edge, its image; what else an edge passes through divides it.
+        for (EdgeParticles& edge : panels[k].edges)
+            std::erase_if(edge.whole.via, [&](OpId by) { return doc.contains(by) && !std::holds_alternative<Mirror>(doc.get(by)); });
     });
     cloth.panels = std::move(panels);
 

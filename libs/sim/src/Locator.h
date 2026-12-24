@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -21,9 +22,12 @@ public:
         std::array<double, 3> weight{1.0, 0.0, 0.0};
         bool inside = false;  // in a triangle of the mesh, not beyond the nearest
         // A value at the spot, from the values at the mesh's points.
-        constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
+        template <class Value> constexpr Value blend(const Value* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
     };
     Found find(Vec2 spot) const;
+    // Of a mesh folded flat, its layers over one another: the triangle over the spot that lies highest, by the height
+    // of each point of the mesh; not `inside` where there is none.
+    Found highest(Vec2 spot, std::span<const double> height) const;
 
     // A spot off the mesh is as far beyond the outline as `inside` is within it: value = 2 outline - inside, so
     // that cloth goes on there with its folds. One flat triangle carried on would turn away from its neighbours.
