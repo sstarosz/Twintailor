@@ -2364,29 +2364,42 @@ void holdTop(Bench& bench, uint32_t panel, double tall) {
         if (bench.flat[panel][i].y > tall / 2.0 - 0.01) bench.cloth->pin(panel, i);
 }
 
-// A belt is put on over a loose dress that is worn already: it draws in all that the dress is wider than it.
+// A belt of two halves is put on over a loose dress that is worn already: it draws in all that the dress is wider than it.
+// The post widens downwards as hips do, so a belt that has come loose slides down no further than to where it fits.
 Case beltOver(double times, double particles) {
     Case made{.test = "over", .name = words("a belt sewn shut over a hanging tube %.2f times as wide", times), .particles = particles, .properties = {Property::OnCloth, Property::OnItself, Property::OnBody, Property::Seam}, .added = "2026-12-24 02:30",
-              .says = "A tube of cloth hangs round a post, held at its top. After a second a belt is sewn shut round it. The tube is " + words("%.2f", times) + " times as wide as the belt. The belt should end over the tube all the way round, and the tube should lie in folds under it."};
-    constexpr double post = 10.0, height = 4.0, tall = 40.0, level = 100.0, belt = post + 0.5;
+              .says = "A tube of cloth hangs round a post that widens downwards, held at its top. After a second the two halves of a belt are sewn shut round it. The tube is " + words("%.2f", times) + " times as wide as the belt. The belt should end over the tube all the way round, and the tube should lie in folds under it."};
+    constexpr double post = 10.0, widens = 0.1, height = 4.0, tall = 26.0, level = 100.0, belt = post + 0.5;
     const double tube = belt * times, start = tube + 1.5;
     Setup setup;
-    setup.body = tests::limb({0, 60, 0}, {0, 140, 0}, post, post, 48);
-    OpRef<Rect> dress, waist;
+    setup.body = tests::limb({0, level - 40, 0}, {0, level + 40, 0}, post + 40 * widens, post - 40 * widens, 48);
+    OpRef<Rect> dress, front, back;
     const PanelId a = setup.sheet(2.0 * pi * tube, tall, setup.document.add(shirting()), particles, {}, &dress);
     setup.bent.back() = roundPost(tube, level);
-    const PanelId b = setup.sheet(2.0 * pi * belt, height, setup.document.add(Fabric{}), particles, {}, &waist);
+    const FabricId strap = setup.document.add(Fabric{});
+    const PanelId b = setup.sheet(pi * belt, height, strap, particles, {}, &front);
     setup.bent.back() = roundPost(start, level);
+    const PanelId c = setup.sheet(pi * belt, height, strap, particles, {}, &back);
+    setup.bent.back() = [behind = roundPost(start, level)](Vec2 at) { const Vec3 before = behind(at); return Vec3{-before.x, before.y, -before.z}; };
     setup.document.add(Seam::between({a, dress.right()}, {a, dress.left()}));
-    setup.document.add(Seam::between({b, waist.right()}, {b, waist.left()}));
+    setup.document.add(Seam::between({b, front.right()}, {c, back.left()}));
+    setup.document.add(Seam::between({c, back.right()}, {b, front.left()}));
     constexpr int before = 60, steps = 240;
     Bench bench(setup, made, before + steps);
     holdTop(bench, 0, tall);
-    bench.drapeBefore({1}, before);
+    bench.drapeBefore({1, 2}, before);
     holdTop(bench, 0, tall);
-    askSewnOver(made, bench, 2.0 * pi * (start - belt), steps);
-    askCovered(made, bench, "part of the belt that is under the tube", {1}, {0}, awayFromPost);
+    askSewnOver(made, bench, pi * (start - belt), steps);
     askAtRest(made, bench);
+    // All that is worth nothing to a belt that fell through the tube: it is shut and at rest, and crosses nothing. So one
+    // question counts all that can be wrong, and it alone gives points. A belt that is gone whole, under the tube or off its
+    // place, is worse than any that is stuck half through: it counts as a thousand places.
+    for (Asked& each : made.asked) each.onTheWay = true;
+    double gone = 0.0;
+    for (const uint32_t p : {1U, 2U})
+        for (const Vec3& place : bench.at(p)) gone += std::abs(place.y - level) > height / 2.0 + (belt - post) / widens || coveredBy(bench, 0, place, awayFromPost(place)) ? 1.0 : 0.0;
+    const double wrong = static_cast<double>(bench.crossings()) + 1000.0 * gone / static_cast<double>(bench.at(1).size() + bench.at(2).size());
+    made.asked.push_back({"places where cloth goes through cloth, or the belt lies under the tube or has left its place", 0, wrong, 20, ""});
     return made;
 }
 
@@ -2415,8 +2428,11 @@ Case linedBand(double times, double particles) {
     constexpr int steps = 240;
     Bench bench(setup, made, steps);
     askSewnOver(made, bench, gap + 2.0 * pi * (outer - ring) / 4.0, steps);
-    askCovered(made, bench, "part of the outer tube that is under the lining", {2}, {1}, awayFromPost);
     askAtRest(made, bench);
+    // Seams that shut and cloth that comes to rest are worth nothing to a lining that is through the skirt: shown alone.
+    for (Asked& each : made.asked) each.onTheWay = true;
+    made.asked.push_back({"places where cloth goes through cloth at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    askCovered(made, bench, "part of the outer tube that is under the lining", {2}, {1}, awayFromPost);
     return made;
 }
 
@@ -2558,7 +2574,7 @@ int main(int argc, char** argv) {
                 for (const double clear : {3.0, 1.5}) ask([=] { return sleeveOverDraped(clear, particles); });
                 for (const double spare : {1.0, 3.0}) ask([=] { return bandOver(spare, particles); });
                 for (const double times : {1.15, 1.3, 1.5}) ask([=] { return beltOver(times, particles); });
-                for (const double times : {1.2, 1.4}) ask([=] { return linedBand(times, particles); });
+                for (const double times : {1.3, 1.4}) ask([=] { return linedBand(times, particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
