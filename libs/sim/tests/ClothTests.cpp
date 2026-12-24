@@ -1263,6 +1263,137 @@ TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fab
     EXPECT((std::abs(some.sags - loose.sags) < 0.02 * loose.sags && std::abs(much.sags - loose.sags) < 0.02 * loose.sags), "and all sag as far");
 }
 
+TEST_CASE("a hanging strip loses its swing as fast as its fabric's damping says")
+{
+    // 12 cm of card held at its top and let swing a little. By beam theory it swings 3.29 times a second, and a damping of
+    // 10 % takes 2.37 a second from the logarithm of its swing: the damping's time times what the bending has of the swing's
+    // stiffness, over twice its mass. What the air takes is measured with no damping and left out.
+    const auto dies = [](double particleDistance, double damping) {
+        constexpr double tall = 12.0, aside = 0.3;
+        Document doc;
+        doc.set(FabricId{}, Fabric{.weight = 200.0, .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = damping});
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        doc.add(panel, Rect{.width = 6_cm, .height = 16_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
+        const std::vector<Vec2>& flat = mesh.panels[0].points;
+        Placement bent(1);
+        for (const Vec2 at : flat) {
+            const double part = std::max(0.0, 1.0 - at.y / tall);  // bent aside as a beam is by its own weight
+            bent[0].push_back({at.x, 100.0 + at.y, aside * part * part * (6.0 - 4.0 * part + part * part) / 3.0});
+        }
+        Cloth cloth(mesh, bent);
+        for (uint32_t point = 0; point < flat.size(); ++point)
+            if (flat[point].y > tall - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        // The widest it swings in one swing, and in the one two swings later.
+        const auto widestInOne = [&] {
+            double widest = 0.0;
+            for (int step = 0; step < 18; ++step) {
+                cloth.step(nothing);
+                for (uint32_t point = 0; point < flat.size(); ++point)
+                    if (flat[point].y < 1e-6) widest = std::max(widest, std::abs(cloth.positions()[0][point].z));
+            }
+            return widest;
+        };
+        const double first = widestInOne();
+        widestInOne();
+        return std::log(first / widestInOne()) / 0.6;
+    };
+    for (const double distance : {1.5, 1.0, 0.7}) {
+        const double takes = dies(distance, 10.0) - dies(distance, 0.0);
+        std::printf("      with %.1f cm between particles the damping takes %.2f a second (right: 2.37)\n", distance, takes);
+        EXPECT((takes > 0.7 * 2.37 && takes < 1.3 * 2.37), "what its fabric says, within a third");
+    }
+}
+
+TEST_CASE("a fabric's damping stills a strip of card as soon, whatever the particles' distance")
+{
+    // What is left of its swing after 1 s, of 1. The air alone leaves 0.4.
+    const auto left = [](double particleDistance) {
+        constexpr double tall = 12.0, aside = 3.0;
+        Document doc;
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = 30.0});
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        doc.add(panel, Rect{.width = 6_cm, .height = 16_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
+        const std::vector<Vec2>& flat = mesh.panels[0].points;
+        Placement bent(1);
+        for (const Vec2 at : flat) {
+            const double part = std::max(0.0, 1.0 - at.y / tall);  // bent aside as a beam is by its own weight
+            bent[0].push_back({at.x, 100.0 + at.y, aside * part * part * (6.0 - 4.0 * part + part * part) / 3.0});
+        }
+        Cloth cloth(mesh, bent);
+        for (uint32_t point = 0; point < flat.size(); ++point)
+            if (flat[point].y > tall - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 1.0);
+        double widest = 0.0;
+        for (int step = 0; step < 30; ++step) {
+            cloth.step(nothing);
+            for (uint32_t point = 0; point < flat.size(); ++point)
+                if (flat[point].y < 1e-6) widest = std::max(widest, std::abs(cloth.positions()[0][point].z));
+        }
+        return widest / aside;
+    };
+    for (const double distance : {2.0, 1.0, 0.5}) {
+        const double swing = left(distance);
+        std::printf("      with %.1f cm between particles %.3f of its swing is left after 1 s\n", distance, swing);
+        EXPECT(swing < 0.05, "it hangs nearly still after a second");
+    }
+}
+
+TEST_CASE("a flat panel of soft cloth stood upright on the floor folds down under its own weight")
+{
+    for (const double distance : {2.0, 1.0}) {
+        Document doc;
+        doc.set(FabricId{}, Fabric{.stiffnessWarp = 5.0, .stiffnessWeft = 5.0, .damping = 30.0});
+        const PanelId panel = doc.add(Panel{.name = "stood"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 40_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Placement upright(1);
+        for (const Vec2 at : mesh.panels[0].points) upright[0].push_back({at.x, at.y + 0.3, 0.0});
+        Cloth cloth(mesh, upright);
+        run(cloth, Body{}, 1.0);
+        double highest = 0.0;
+        for (const Vec3& at : cloth.positions()[0]) highest = std::max(highest, at.y);
+        std::printf("      with %.0f cm between particles its top is at %.1f cm after 1 s, of 40\n", distance, highest);
+        EXPECT(highest < 20.0, "nothing holds soft cloth upright");
+    }
+}
+
+TEST_CASE("stiff cloth with much damping, led by the hand and held, stays whole and comes to hang from it")
+{
+    for (const double distance : {1.0, 1.2, 1.5, 1.8, 2.0, 2.2}) {
+        Document doc;
+        doc.set(FabricId{}, Fabric{.weight = 50.0, .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = 200.0});
+        const PanelId panel = doc.add(Panel{.name = "card"});
+        doc.add(panel, Rect{.width = 16_cm, .height = 24_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const std::vector<Vec2>& flat = mesh.panels[0].points;
+        Placement start(1);
+        for (const Vec2 at : flat) start[0].push_back({at.x, 100.0 + at.y, 0.5 * std::sin(at.y * 0.2)});
+        // Near a corner, so that it swings; led 30 cm aside in half a second, and held there.
+        const auto off = [&](uint32_t point) { return length(flat[point] - Vec2{4.0, 24.0}); };
+        uint32_t held = 0;
+        for (uint32_t point = 0; point < flat.size(); ++point)
+            if (off(point) < off(held)) held = point;
+        Cloth cloth(mesh, start);
+        Body nothing;
+        nothing.floor = noGround;
+        double fastest = 0.0;
+        for (int step = 0; step < 240 && cloth.sound(); ++step) {
+            cloth.hold(0, held, start[0][held] + Vec3{30.0 * std::min(1.0, step / 30.0), 0.0, 10.0});
+            cloth.step(nothing);
+            if (step >= 120) fastest = std::max(fastest, cloth.fastest());
+        }
+        std::printf("      with %.1f cm between particles it swings at most at %.0f cm/s after the hand has stood for 1.5 s\n", distance, fastest);
+        EXPECT(cloth.sound(), "every position is still a number");
+        EXPECT(fastest < 100.0, "it swings from the hand and does not shake");
+    }
+}
+
 TEST_CASE("cloth slides down a slope of the body as freely as its own fabric does")
 {
     // Two squares laid on a steep ball, one on each side, of fabrics that differ in their friction alone.

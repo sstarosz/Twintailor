@@ -259,14 +259,15 @@ private:
         std::array<double, 4> share{};
         double area = 0.0;
     };
-    // A Bend whose fabric slows it as it bends (Fabric::damping), kept small: it is gone through in every
-    // sub-step. `share` is how much of the speed it bends with each particle loses.
+    // A Bend whose fabric slows it as it bends (Fabric::damping): how hard, and which rows of its panel's
+    // Slowing its particles are.
     struct Slowed {
-        std::array<uint32_t, 4> particles{};
-        std::array<float, 4> curve{}, share{};
+        std::array<uint32_t, 4> rows{};
+        std::array<float, 4> curve{};
+        float hard = 0.0F;
     };
-    void findSlowed(double h);  // those of bends_, at the start of every step
-    void slowBending(std::size_t piece);  // takes from the cloth's speed what the friction of its threads does as it bends
+    void readySlowing(double seconds);  // of a sub-step
+    void slowBending(uint32_t panel);  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
     // flat pattern.
@@ -546,12 +547,31 @@ private:
     };
     std::vector<Piece> pieces_;
     std::vector<uint32_t> strips_, borders_;  // which of them are which
+    std::vector<uint32_t> panels_;            // the first of each panel
     Ends startOf(std::size_t piece) const { return piece == 0 ? Ends{} : pieces_[piece - 1].ends; }
     void keepShape(std::size_t piece);
     std::vector<Bend> bends_;    // the same sides as folds_
-    std::vector<std::vector<Slowed>> slowed_;  // of each piece
-    using Row = std::array<float, 4>;        // a place or a speed, and a zero
-    std::vector<Row> placeRows_, speedRows_;  // slowBending's, kept so that it makes no new ones in every sub-step
+    using Row = std::array<float, 4>;  // a place or a speed, and a zero
+    // How a panel's particles answer together to what pulls at them, as its bends slow each other: a row and a column for
+    // each, of a triangle of numbers that holds only those that count.
+    struct Slowing {
+        struct Entry {
+            uint32_t row = 0;
+            float value = 0.0F;
+        };
+        struct Column {
+            std::size_t end = 0;  // of its entries, after those of the column before
+            float overDiagonal = 0.0F;
+        };
+        std::vector<double> madeFor;      // each particle's lightness then
+        std::vector<uint32_t> particles;  // of each row
+        std::vector<Slowed> bends;
+        std::vector<Column> columns;
+        std::vector<Entry> entries;
+        // slowBending()'s, of each row: its place, its speed, and what pulls at it and then changes it.
+        std::vector<Row> place, speed, change;
+    };
+    std::vector<Slowing> slowing_;  // of each panel
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
     // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the
     // triangle on either side, kept apart as folds_ keeps those inside a panel, and the two triangles, kept

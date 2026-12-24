@@ -120,13 +120,12 @@ struct SolverParts {
             {"stitches again after that", last},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
-            {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) {
-                 s.takeSpeed(p, now);
-                 if (!s.isSewn(p)) s.slowBending(p);
-             }), Changes::Speeds},
-            {"speed, borders", onBorders([](Solver& s, std::size_t p, const Now&) {
-                 if (!s.isSewn(p)) s.slowBending(p);
-             }), Changes::Speeds},
+            {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
+            {"slow bending", [](Solver& s, const Now&) {
+                 s.onEach(s.panels_, [&](std::size_t p, auto&) {
+                     if (!s.isSewn(p)) s.slowBending(s.pieces_[p].panel);
+                 });
+             }, Changes::Speeds},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
             {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},
