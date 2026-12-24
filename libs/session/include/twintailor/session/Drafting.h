@@ -1,12 +1,4 @@
 #pragma once
-// What a person does on the table and in the 3D view, and what it changes in
-// the document: the rules every window shares. A view only reports a gesture
-// (a corner dragged, an edge clicked with the Point tool, a panel turned by
-// the gizmo in 3D); Drafting decides, and runs commands in the session, so that
-// every change can be undone and one that would break the pattern is refused. A
-// drag is one edit (Session::begin), committed as it ends. It also keeps the
-// tool in use, the selection mode, what is selected and the drags in progress.
-//
 // On a symmetric panel (mirrors applied last), what is done on a mirrored side
 // is done on the drawn side, the mirrored way.
 

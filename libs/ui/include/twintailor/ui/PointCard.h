@@ -1,16 +1,4 @@
 #pragma once
-// The card that opens on the table by a point on an edge (a Point layer's corner) that is double-clicked:
-// how far along the edge it is, a number with its unit, and how that is measured: in cm from
-// one corner of the edge or from the other, each an arrow towards that corner as the screen
-// shows it, or as a share of the edge. Under it, how far the point is moved from that place.
-// Enter or apply keeps it; Escape or cancel takes the changes back, and a click elsewhere keeps
-// it. A place pulled or typed past a corner of the edge stops a millimetre before it. A number that
-// cannot be used is said on a line under it, and Enter waits until there is none. The point can be
-// dragged on the table while the card is open: the card stays and shows where it is.
-// The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
-// and pull sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once,
-// so that the table shows the point as it is set.
 
 #include <QFrame>
 #include <array>

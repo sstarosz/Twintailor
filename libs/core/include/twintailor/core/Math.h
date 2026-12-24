@@ -1,6 +1,4 @@
 #pragma once
-// The vector maths every library shares: points and directions in the plane
-// and in space, and angles.
 
 #include <algorithm>
 #include <cmath>

@@ -1,15 +1,4 @@
 #pragma once
-// The bar that opens on the table to type an edge's length: a caption naming
-// the edge, the number with its unit, before it the parameter's name where the
-// length is a parameter alone ("hem =", which is what is typed), where the shape also has a setting for the
-// edge (a rectangle's width) a list that says which of the two is typed ("Edge
-// only", "Shape's width"), and apply and cancel. A problem with what is typed is
-// said on a line under it, and Enter waits until there is none.
-// The number is a ValueField, as in the Attribute Editor: type it, or press on it and pull sideways to
-// make it more or less (Shift: faster, Alt: finer).
-// Which end stays put is not here: it is chosen on the edge itself (TableView).
-// It only reports; whoever owns the document decides. While it is open every
-// edit is reported at once, so that the table can show the result as it is typed.
 
 #include <QFrame>
 #include <optional>

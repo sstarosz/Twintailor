@@ -1,12 +1,4 @@
 #pragma once
-// The card that opens on the table by a corner of a shape that is double-clicked: where the corner is
-// on the table, x and y, each a number with its unit. Typed, the corner goes there. Enter or apply
-// keeps it; Escape or cancel takes the changes back, and a click elsewhere keeps it. A number that
-// cannot be used is said on a line under them, and Enter waits until there is none.
-// The numbers are ValueFields, as in the Attribute Editor: type them, or press on one and pull
-// sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once, so that the
-// table shows the corner as it is typed.
 
 #include <QFrame>
 #include <optional>

@@ -1,6 +1,4 @@
 #pragma once
-// Private to the library: what a drag of corners and handles comes to, which
-// the commands and Drafting share.
 
 #include <expected>
 #include <optional>

@@ -1,5 +1,4 @@
 #pragma once
-// Commands that draw and cut (Commands.h).
 
 #include <expected>
 #include <optional>

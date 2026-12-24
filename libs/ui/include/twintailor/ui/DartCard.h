@@ -1,14 +1,4 @@
 #pragma once
-// The card that opens on the table by a dart the Dart tool has just put in an edge, or one whose
-// corner is double-clicked: how wide it is at the edge and how high, each a number with its unit, how
-// much further its tip goes than the height puts it (and its tail, inside the panel), and
-// whether its legs are straight, concave or convex, with how far a curved leg bows. Enter or apply
-// keeps it; Escape or cancel takes the changes back, and a click elsewhere keeps it. A number
-// that cannot be used is said on a line under it, and Enter waits until there is none.
-// The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
-// and pull sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once,
-// so that the table shows the dart as it is set.
 
 #include <QFrame>
 #include <array>

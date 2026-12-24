@@ -1,5 +1,4 @@
 #pragma once
-// Private to the library: names for new panels and parameters that no other has.
 
 #include <algorithm>
 #include <concepts>

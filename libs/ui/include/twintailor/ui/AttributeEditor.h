@@ -1,19 +1,4 @@
 #pragma once
-// The selected panel, as Maya's Attribute Editor: where it is in space and
-// on the table, its seams, and at the bottom its operations as layers (newest
-// on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. A seam's card is closed, one line as a layer's
-// bar, and a click there opens it to fold the cloth at the seam. The eye
-// switches a layer off, dragging a name moves it, the pencil names it (its kind
-// then stands small beside the name), the bin removes it,
-// Alt+click on a name shows the panel as it was
-// at that step (Escape shows all steps again). A seam that is broken or left
-// open says so in red in few words, a layer with a problem has a red name and
-// a warning sign, and the card's tooltip says why: no card changes its height,
-// so the eye of a layer stays where it is on screen. With seams selected and
-// no panel, it shows those seams' cards alone; with the simulation or a
-// fabric chosen and neither, its settings. Everything typed, clicked or pointed
-// at is only reported.
 
 #include <QPointer>
 #include <QScrollArea>

@@ -1,6 +1,5 @@
 #pragma once
-// Commands on the cloth (Commands.h): they change no document, and only a
-// Session runs them.
+// These change no document, and only a Session runs them.
 
 #include <cstdint>
 #include <string_view>

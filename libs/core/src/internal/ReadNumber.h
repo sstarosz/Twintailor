@@ -1,5 +1,4 @@
 #pragma once
-// Internal: a number from its text, the same whatever the system's language is.
 
 #include <charconv>
 #include <optional>

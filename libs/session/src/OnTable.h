@@ -1,6 +1,4 @@
 #pragma once
-// Private to the library: a panel's edge where the table has it, and whether a
-// box on the table reaches a line.
 
 #include <span>
 #include <vector>

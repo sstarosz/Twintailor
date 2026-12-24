@@ -1,5 +1,4 @@
 #pragma once
-// Geometry that drawing, picking and the gizmo share.
 
 #include <cmath>
 #include <optional>

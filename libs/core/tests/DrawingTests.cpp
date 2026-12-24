@@ -1,5 +1,3 @@
-// Unit tests of Drawing.cpp: outlines turned into points to draw and hit-test.
-
 #include <cmath>
 #include <vector>
 

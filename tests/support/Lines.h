@@ -1,5 +1,4 @@
 #pragma once
-// For tests: a line drawn between two places on edges, as the Line tool does it.
 
 #include <optional>
 

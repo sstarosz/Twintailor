@@ -1,26 +1,4 @@
 #pragma once
-// The gizmo on the selected panel in the 3D view, as Maya draws them, and
-// what dragging its handles does. x is red, y green, z blue; the handle held
-// or under the mouse is amber.
-//
-//   W, Move: an arrow along each axis moves the panel along it, a square
-//      between two arrows moves it in their plane, and the square in the
-//      middle moves it across the view.
-//   E, Rotate: a ring about each axis turns the panel about it, and the
-//      outer ring turns it about the line of sight. Between the rings, on the
-//      faint disc, it turns freely, as a ball: across the screen about the
-//      screen's up, up and down about its side. As in Maya, a ring shows
-//      (and is taken hold of) only where it is not behind the gizmo: seen
-//      edge on a little more than its front half, facing the eye all of it.
-//   R, Scale: a handle along the panel's own x and y stretches it, the
-//      square between them and the cube in the middle scale it evenly. Its
-//      own z is drawn grey: a panel is flat, it has no thickness to scale.
-//
-// It stands at the point the panel's arrangement places (its x, y and z in
-// space), or, while there is cloth, on the panel's cloth at the spot that
-// point has in the flat pattern. It is turned as the panel is arranged, is
-// drawn in front of everything in flat colours, without light and shade, and
-// is the same size on the screen at any distance.
 
 #include <optional>
 #include <vector>

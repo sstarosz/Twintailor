@@ -1,5 +1,3 @@
-// Unit tests of Pattern.cpp: looking up edges, corners and lines of an outline by name.
-
 #include <stdexcept>
 
 #include <catch2/catch_test_macros.hpp>

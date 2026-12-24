@@ -1,5 +1,3 @@
-// Unit tests of Labels.cpp: words and dots written on the body in the 3D view.
-
 #include <algorithm>
 #include <cmath>
 

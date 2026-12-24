@@ -1,6 +1,4 @@
 #pragma once
-// Commands on the measurements of the body (Commands.h): each is measured as it
-// is made or changed, and the length is kept in the document.
 
 #include <expected>
 #include <string>

@@ -1,5 +1,4 @@
 #pragma once
-// Commands on the corners of panels (Commands.h).
 
 #include <expected>
 #include <string>

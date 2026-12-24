@@ -1,5 +1,3 @@
-// Unit tests of Samples.cpp: what every sample holds, so that it can be worked on.
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

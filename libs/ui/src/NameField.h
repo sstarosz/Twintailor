@@ -1,5 +1,4 @@
 #pragma once
-// Private to the library: the box a parameter, a measurement or a layer is named in.
 
 #include <QFocusEvent>
 #include <QKeyEvent>

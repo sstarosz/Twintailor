@@ -1,16 +1,4 @@
 #pragma once
-// The card that opens on the table by an edge the Pleats tool has just pleated: how
-// many pleats and how deep, each a number with its unit, and which way they turn: an
-// arrow for knife pleats laid each way along the edge as the screen shows it, and box
-// pleats. Under them, for a skirt, how far down the hip line is and how wide the panel
-// is there: 0 cm down is none; how far down they are stitched; and how every fold is pressed: its angle
-// at the edge, how firmly it is held, and how far it opens towards the other side. Enter or apply keeps them; Escape or cancel takes the pleats back, and a
-// click elsewhere keeps them. A number or a kind that cannot be used is said on a line
-// under it, and Enter waits until there is none.
-// The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
-// and pull sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once,
-// so that the table shows the pleats as they are set.
 
 #include <QFrame>
 #include <array>

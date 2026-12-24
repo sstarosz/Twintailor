@@ -1,7 +1,4 @@
 #pragma once
-// Private to the library: where a gizmo's parts are as a view sees it, which
-// taking hold of them and drawing them (both in Gizmo.cpp) share, so that what is
-// drawn is what is taken hold of.
 
 #include <array>
 #include <optional>

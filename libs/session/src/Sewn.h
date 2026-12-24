@@ -1,5 +1,4 @@
 #pragma once
-// Private to the library: whether something has a seam already.
 
 #include "twintailor/core/Ids.h"
 

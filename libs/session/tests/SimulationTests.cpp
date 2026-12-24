@@ -1,5 +1,3 @@
-// Unit tests of Simulation.cpp: the cloth stepped on request, and on its own thread.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>

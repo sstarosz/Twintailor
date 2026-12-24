@@ -1,6 +1,4 @@
 #pragma once
-// The edges as they lie on the table, and the lines inside the panels, and which of them a click or a box
-// takes.
 
 #include <optional>
 #include <span>

@@ -1,6 +1,4 @@
 #pragma once
-// An operation seen without knowing its type: its label and its formula
-// fields in order. This is what the window's operation list is built from.
 
 #include <cstddef>
 #include <string>

@@ -1,7 +1,4 @@
 #pragma once
-// Formulas as text, for the places where a person types or reads one: the
-// window's fields, and later files. The rest of the core never uses text.
-//
 // Syntax: numbers (optionally followed by cm, mm, deg, ° or %, which makes a
 // fraction: 50 % is 0.5), parameter names,
 // + - * /, parentheses, pi, and min(a, b), max(a, b), abs(a), clamp(v, lo, hi).

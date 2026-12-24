@@ -1,6 +1,4 @@
 #pragma once
-// Private to the library: the cloth as it was when each state of the history was
-// left, so that undo and redo bring it back.
 
 #include <cstddef>
 #include <cstdint>

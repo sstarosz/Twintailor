@@ -1,5 +1,4 @@
 #pragma once
-// What the gizmo's tests look at: one gizmo, and a camera that sees it aslant.
 
 #include "twintailor/render/Gizmo.h"
 

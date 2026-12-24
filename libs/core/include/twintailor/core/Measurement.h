@@ -1,8 +1,4 @@
 #pragma once
-// A length measured on the body and kept: how far round it is at a spot of its
-// surface, or how far it is along the skin through some spots. The document
-// holds it (Document::add), so that it is saved, undone and measured again on
-// a body of the same shape.
 
 #include <cstddef>
 #include <cstdint>

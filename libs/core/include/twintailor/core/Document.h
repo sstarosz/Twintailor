@@ -1,12 +1,4 @@
 #pragma once
-// The document: everything the user authors, and nothing computed.
-// Geometry is produced from it by evaluate() (see Evaluate.h).
-//
-// You describe a thing with a plain struct (Parameter, Panel, Rect) and get
-// back a handle (Param, PanelId, OpRef<Rect>). Every change goes through one
-// of the verbs below; reading gives const access only. A Document is a
-// value: copying it gives an independent snapshot (this is how undo works).
-//
 // Verbs throw std::out_of_range when given a handle the document doesn't
 // hold. They never compute geometry.
 

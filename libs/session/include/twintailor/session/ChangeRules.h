@@ -1,5 +1,4 @@
 #pragma once
-// An edit, and what a command says of how it may change the document (Commands.h).
 
 #include <cstdint>
 

@@ -1,14 +1,4 @@
 #pragma once
-// The card that opens on the table by a crease: one the Crease tool has just made or clicked, or one
-// whose line, or a pleat's fold, is double-clicked. How far the cloth is turned at the line, how firmly
-// it is held there, and how much less it is turned at the line's lower end, each a number with its unit.
-// Enter or apply keeps it; Escape or cancel takes the changes back, and a crease the click made with
-// them; a click elsewhere keeps it. Delete takes the crease away: a pleat's fold is pressed as its
-// Pleats layer says again. A number that cannot be used is said on a line under it, and Enter waits
-// until there is none. The numbers are ValueFields, as in the Attribute Editor: type them, or press on
-// one and pull sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once, so that the
-// table and the cloth show the crease as it is set.
 
 #include <QFrame>
 #include <optional>

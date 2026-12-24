@@ -1,5 +1,4 @@
 #pragma once
-// Private to the library: what sets an edge's length, so that it can be typed.
 
 #include <optional>
 #include <vector>

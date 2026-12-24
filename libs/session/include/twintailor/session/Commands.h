@@ -1,19 +1,4 @@
 #pragma once
-// What can be done to the work, each as a plain struct that holds all it
-// needs: no selection, no tool, no drag in progress. A Session runs them (its
-// Editor does the work on the document). A command is made on a copy of the
-// document: one that cannot be done changes nothing. A command run by itself is
-// one undo step:
-//
-// What takes several commands, or follows the mouse, is done in an edit: all of
-// it is one undo step, kept or taken back whole. In an edit, `run` adds a
-// command to it, and `preview` shows a command in place of the preview before
-// it, so a command that follows the mouse says how far the mouse has come in all:
-//
-// One edit is open at a time. A command run by itself, undo, redo or another
-// begin ends it first, and what it made stays. A call with an edit that is over
-// changes nothing.
-//
 // A new command is a struct in the header of its kind, with its name for the log
 // (logName), what it hands back (Done), how it may change the document (rules)
 // and what it does (apply), and a place in DocumentCommand below.

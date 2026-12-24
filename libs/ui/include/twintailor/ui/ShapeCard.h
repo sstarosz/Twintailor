@@ -1,13 +1,4 @@
 #pragma once
-// The card that opens on the table by a shape just drawn with the Rectangle, Circle or Ring tool, and again
-// on a double-click inside it: every number of its starting layer, each with its unit, in the layer's order
-// (a rectangle's width and height; a circle's radius, diameter or circumference, and its sweep; a ring's
-// inner length, sweep and depth). Tab moves to the next number. Enter or apply keeps the shape; Escape or
-// cancel takes it back, panel and all, or, opened again, leaves it as it was; a click elsewhere keeps it. A number that cannot be used is said on a line under it, and Enter waits until there
-// is none. The numbers are ValueFields, as in the Attribute Editor: type them, or press on one and pull
-// sideways (Shift: faster, Alt: finer).
-// It only reports; whoever owns the document decides. Every change is reported at once, so that the table
-// shows the shape as it is typed.
 
 #include <QFrame>
 #include <optional>

@@ -1,38 +1,4 @@
 #pragma once
-// What the 3D view shows of a session: the body, the cloth (draped, or the
-// panels where they are arranged), the floor, and the mesh's triangles when
-// asked. Colours keep their meaning: a frozen panel is pale blue, a
-// selected one amber, one that is both a pale sand, and, when instances are marked, an instance is violet. A panel's front (the side the
-// table shows) has that colour; its back is a darker, cooler shade of it.
-// A crease that is held and turned is drawn round, not as a sharp line: a
-// fold of thick cloth has a round nose, and the light turns from one side to
-// the other in a narrow band along it. A seam that is still open is lined in blue
-// along both its edges, with a thin line from each particle to the one it is
-// sewn to, where the cloth has them now. A closed seam has no lines, and both
-// its sides are shaded as one cloth, with the same normals; the selected seam
-// is lined in amber, wider, open or closed. One the cloth could not close
-// (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. A seam
-// being sewn on the table (SceneOptions::sewing) is lined in blue along its
-// first side and green along its second, with threads from places on the one
-// to where they will meet the other: a twisted one's threads cross. The hip
-// line of pleats is drawn on the cloth of its selected panel, in the table's
-// teal, and so are the lines drawn inside
-// that panel, in grey. The spot of the cloth pressed last
-// (SceneOptions::clothSpot) has a blue dot where the cloth has it now, seen
-// from either side; the table has one on the same spot of the flat panel. The
-// measurements' tapes lie round the body in green when asked for, and the one
-// pointed at in amber. A
-// hidden panel is left out, with its side of every seam; a deactivated one is
-// seen through and a frozen one is blue. The body can be see-through too, to show cloth inside it. A
-// body being chosen (Session::previewBody) is drawn in the avatar's place.
-// While the cloth's steps watch something (Session::setClothWatched, View >
-// Developer), the cloth is coloured by it instead, from cool to hot (`heat`):
-// each triangle by the most of its three particles, against the top that
-// sim::topOf gives.
-//
-// The body is the same from picture to picture, and may have millions of
-// triangles: a view that asks again and again keeps a BodyShape, and the body
-// is made into a Shape once.
 
 #include <array>
 #include <cstdint>

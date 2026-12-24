@@ -1,6 +1,4 @@
 #pragma once
-// Document in, geometry out. Recomputes everything on every call:
-// no cache, no dirty flags, no threads.
 
 #include <algorithm>
 #include <cmath>

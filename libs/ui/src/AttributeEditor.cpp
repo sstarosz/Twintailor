@@ -1,6 +1,3 @@
-// The editor put together, with the panel's numbers: its place, and how fine its
-// cloth is. Its layers, its seams and the dragging of a layer follow.
-
 #include "twintailor/ui/AttributeEditor.h"
 
 #include <QApplication>

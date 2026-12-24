@@ -1,5 +1,4 @@
 #pragma once
-// The lists (QComboBox) of the docks and the table, as this window wants them.
 
 class QComboBox;
 

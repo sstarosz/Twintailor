@@ -1,14 +1,5 @@
 #pragma once
-// The gizmo on the selected panel on the table, as Maya has them, and what
-// dragging its handles does. Q selects only and shows none, and so does W:
-// on the table the panel itself is dragged, and Shift holds it to an axis.
-// E turns: a ring (blue, as z, the table's upright axis) about the middle of
-// the panel's box; R scales: a handle along the panel's own x and y, and the
-// square between them (blue, as in Maya) and the one in the middle scale evenly.
-//
-// It stands at the middle of the panel's box and is as big on the screen at
-// any zoom. Everything is in table cm; `cmPerPixel` says how big one screen
-// pixel is. The 3D view's gizmos (render/Gizmo) take the same modes.
+// In table cm.
 
 #include <array>
 #include <optional>

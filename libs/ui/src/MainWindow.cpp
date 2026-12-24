@@ -1,8 +1,3 @@
-// The window put together, and what it shows: frame by frame, after a change,
-// and as gestures, tools and the selection change. Then what its parts report,
-// the menus, typed values, files, avatars and recovery copies, each under a
-// comment of its own.
-
 #include "twintailor/ui/MainWindow.h"
 
 #include <QAction>

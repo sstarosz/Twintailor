@@ -1,16 +1,4 @@
 #pragma once
-// The Qt window of 0.1.1, laid out as Maya is: the action row (undo, play,
-// reset) and the shelf across the top, the toolbox (Select, Move, Rotate,
-// Scale, the view layouts) at the left edge, docks that fold, float and stack
-// as tabs (Outliner and Parameters on the left; Attribute Editor on the
-// right), the 3D view on the left of the middle and the table on the right,
-// and a help line at the bottom.
-//
-// It owns the session. The docks and views only report what the user did;
-// what that changes in the document is decided here, through the session,
-// so that every change can be undone and one that would break the pattern
-// is refused, with why in the help line. What is typed in a field is taken
-// before a click anywhere else does anything.
 
 #include <QElapsedTimer>
 #include <QMainWindow>
@@ -272,7 +260,7 @@ private:
     void lightPointedLayer();  // the table lights what the layer pointed at in the Attribute Editor does
     Outliner::Body bodyNow() const;
     void showMeshCounts();
-    // What a gesture on the table changes: decided by the rules both windows share.
+    // What a gesture on the table changes.
     void on(const session::Gesture& gesture);
     // Delete, copy, paste and duplicate typed in the 3D view; false for any other key.
     bool editInSpace(QKeyCombination pressed);

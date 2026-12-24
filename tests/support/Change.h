@@ -1,6 +1,4 @@
 #pragma once
-// Any change at all to a session's document, for a test that needs one no
-// command makes. The program has no such way: it runs commands.
 
 #include <expected>
 #include <functional>

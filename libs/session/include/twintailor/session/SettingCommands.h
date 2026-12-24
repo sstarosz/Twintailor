@@ -1,6 +1,4 @@
 #pragma once
-// Commands that set what the work holds: parameters, a layer's fields, a panel's
-// settings and numbers of its place, the fabrics and the avatar (Commands.h).
 
 #include <expected>
 #include <memory>

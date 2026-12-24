@@ -1,5 +1,4 @@
 #pragma once
-// Commands that move, turn and scale panels, on the table and in space (Commands.h).
 
 #include <expected>
 #include <optional>

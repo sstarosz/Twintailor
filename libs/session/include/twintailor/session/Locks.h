@@ -1,6 +1,4 @@
 #pragma once
-// What may be dragged on the table. Anything driven by a formula is locked:
-// it is changed through its formula, not by dragging.
 
 #include <optional>
 #include <string>

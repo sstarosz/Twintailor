@@ -1,5 +1,4 @@
 #pragma once
-// The corners as they lie on the table, and which of them a click or a box takes.
 
 #include <optional>
 #include <span>

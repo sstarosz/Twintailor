@@ -1,5 +1,4 @@
 #pragma once
-// Commands on the length an edge is given of its own (Commands.h).
 
 #include <expected>
 #include <string>

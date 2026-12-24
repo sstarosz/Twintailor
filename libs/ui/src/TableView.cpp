@@ -1,7 +1,3 @@
-// What the table shows and how it is looked at: the panels placed on it, the
-// fit, the grid's step, what is where, and the keys. Then the mouse, the
-// drawing tools, choosing a reference, typing a length and painting.
-
 #include "twintailor/ui/TableView.h"
 
 #include <QElapsedTimer>

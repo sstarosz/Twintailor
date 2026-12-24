@@ -1,5 +1,4 @@
 #pragma once
-// Commands that add panels like others and remove panels (Commands.h).
 
 #include <cstddef>
 #include <expected>

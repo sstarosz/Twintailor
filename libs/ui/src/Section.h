@@ -1,5 +1,4 @@
 #pragma once
-// A part of a dock that folds away under its header, as Maya's frames do.
 
 #include <QWidget>
 

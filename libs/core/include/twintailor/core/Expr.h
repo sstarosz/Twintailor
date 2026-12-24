@@ -1,9 +1,4 @@
 #pragma once
-// A numeric field: a number, a parameter, a measurement, or a formula over them.
-//
-// An Expr is an immutable value that refers to parameters and measurements by
-// handle, so there are no names to mistype and renaming one breaks nothing.
-// How it is stored is private to the core.
 
 #include <memory>
 #include <optional>

@@ -1,5 +1,4 @@
 #pragma once
-// Commands on a panel's layers (Commands.h).
 
 #include <cstddef>
 #include <expected>

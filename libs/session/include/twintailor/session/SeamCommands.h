@@ -1,5 +1,4 @@
 #pragma once
-// Commands that sew (Commands.h).
 
 #include <cstddef>
 #include <expected>

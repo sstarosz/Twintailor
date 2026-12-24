@@ -1,7 +1,4 @@
 #pragma once
-// The seams as they lie on the table: their sewn parts, the links between the
-// places that meet, the stitch lines between the places sewn together, and
-// which of them a click or a box takes.
 
 #include <functional>
 #include <optional>

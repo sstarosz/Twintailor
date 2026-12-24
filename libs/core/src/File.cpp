@@ -1,5 +1,3 @@
-// A document and its scene: written as text, read back, and put on the disk.
-
 #include "twintailor/core/File.h"
 
 #ifdef _WIN32

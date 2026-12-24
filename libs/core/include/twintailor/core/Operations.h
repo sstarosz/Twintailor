@@ -1,12 +1,4 @@
 #pragma once
-// The operation types. One struct per type; each declares the edges and
-// corners it creates and a Names struct that turns them into accessors.
-//
-// Starting operations create a panel's outline and must come first:
-//   Rect, Circle, RingSector, Instance
-// Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease
-// Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <cmath>
 #include <concepts>

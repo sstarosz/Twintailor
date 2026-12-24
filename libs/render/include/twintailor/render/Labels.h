@@ -1,11 +1,4 @@
 #pragma once
-// The words and dots of a scene (render/Scene, Label and Marker) as surfaces to draw in front
-// of it. The words are the numbers and the unit of a tape's length, lettered in strokes of
-// their own with round ends, flat to the screen, as big on the screen near and far, with a soft
-// dark outline so that they read on cloth, body and background alike; no plate behind them. A
-// label is written at the one of its places nearest the eye, beside it, and not at all where its
-// surface turns away from the eye or the place is behind it. Only digits, the point and "cm" have
-// a shape; any other character is left blank. A marker is a round dot, with a pale rim unless it says not.
 
 #include <vector>
 

@@ -1,7 +1,4 @@
 #pragma once
-// Which build of the program this is, for Help > About and `twintailor
-// --version`, so that a report can say what was run: the version in
-// CMakeLists.txt and the commit it was built from ("unknown" without Git).
 
 class QString;
 

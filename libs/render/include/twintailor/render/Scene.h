@@ -1,9 +1,4 @@
 #pragma once
-// What the 3D view shows, as plain data: lit surfaces of triangles, and lines.
-// How it is seen is a View (render/Camera), and what is drawn in front of it,
-// as the gizmo is, is a list of surfaces handed over beside it. It knows nothing
-// of Vulkan or windows: the Renderer draws it, tests read it, and
-// render/Picking finds what is under the mouse in it.
 
 #include <algorithm>
 #include <cstdint>

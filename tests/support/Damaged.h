@@ -1,6 +1,4 @@
 #pragma once
-// A saved text damaged in many ways, for tests of reading it: cut short at
-// every few characters, and with one word at a time changed for another.
 
 #include <algorithm>
 #include <cstddef>

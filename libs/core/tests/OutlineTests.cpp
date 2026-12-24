@@ -1,5 +1,3 @@
-// Unit tests of Outline.cpp: the geometry of cutting, lines and mirrors, through evaluate().
-
 #include <cmath>
 #include <cstddef>
 #include <vector>

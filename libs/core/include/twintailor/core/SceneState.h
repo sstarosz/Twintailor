@@ -1,7 +1,4 @@
 #pragma once
-// How the scene was left: the draped cloth, and what was hidden, deactivated or frozen. It
-// is saved in the file beside the pattern (File.h), but is no part of the
-// document.
 
 #include <array>
 #include <cstdint>

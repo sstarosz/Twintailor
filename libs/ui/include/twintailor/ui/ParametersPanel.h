@@ -1,11 +1,4 @@
 #pragma once
-// The document's parameters: a name, how many fields use it, and a value with its unit each, a
-// formula in teal, a button to duplicate one and a bin to remove it, and a
-// parameter's problem in red under it. Below them the measurements of the body, if any: a name, how far
-// round, how the tape lies and a bin each; one that is to be placed again on a
-// new body says so and has a button for that. A formula uses a measurement by
-// its name, as it uses a parameter. '+' asks whether a new parameter is a length
-// or a share. Typing and clicking are only reported.
 
 #include <QWidget>
 #include <optional>

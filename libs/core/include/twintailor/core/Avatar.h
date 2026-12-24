@@ -1,6 +1,4 @@
 #pragma once
-// The body a garment is made on, and how its file was read. The document
-// holds it (Document::setAvatar).
 
 #include <array>
 #include <cstddef>

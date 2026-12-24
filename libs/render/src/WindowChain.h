@@ -1,6 +1,4 @@
 #pragma once
-// A window's swapchain: the pictures the window is shown. It is made anew when
-// the window asks for another size, or when the card says it no longer fits.
 
 #include <vector>
 

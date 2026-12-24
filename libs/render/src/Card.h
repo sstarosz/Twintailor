@@ -1,7 +1,5 @@
 #pragma once
-// The graphics card as the renderer uses it: Vulkan started, one card chosen,
-// one queue, and one list of commands at a time; and what lives in the card's
-// memory. What fails throws, as Vulkan-Hpp does.
+// What fails throws, as Vulkan-Hpp does.
 
 #include <cstdint>
 #include <expected>

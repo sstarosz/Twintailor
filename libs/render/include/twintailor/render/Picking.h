@@ -1,8 +1,4 @@
 #pragma once
-// What is under a place in the 3D view's picture: the panel or the spot of
-// cloth the ray through it meets (the body in front hides what is behind it),
-// and how a spot held there moves with the mouse across the view. In picture
-// pixels, so it is tested without a window.
 
 #include <array>
 #include <cstdint>

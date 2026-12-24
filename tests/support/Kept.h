@@ -1,6 +1,4 @@
 #pragma once
-// What the programs that compare two versions of the solver keep in a folder from one to the other: plain values and lists as
-// they are in memory, and where a cloth's particles are.
 
 #include <algorithm>
 #include <cmath>

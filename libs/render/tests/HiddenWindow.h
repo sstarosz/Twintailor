@@ -1,6 +1,4 @@
 #pragma once
-// A window that is never shown, and Vulkan's surface on it, for the tests that
-// draw into a window. Windows only.
 
 #include "Card.h"
 

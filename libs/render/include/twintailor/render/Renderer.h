@@ -1,15 +1,9 @@
 #pragma once
-// Draws a Scene with Vulkan (through Vulkan-Hpp), either into a picture that
-// is read back (tests, thumbnails) or into a window's swapchain. Vulkan is
-// loaded when the program runs, so nothing needs linking; on a machine with
-// no Vulkan, create() says why and the window shows that instead.
+// Vulkan is loaded when the program runs, so nothing needs linking. Nothing here
+// throws: problems come back as words.
 //
 // A scene is handed to the graphics card once, and stays there while it is the
-// one drawn: a picture that differs only in how it is seen, or in what is in
-// front of it, costs no more than that. So a scene is not changed once it has
-// been drawn; what has changed is another scene.
-//
-// Nothing here throws: problems come back as words.
+// one drawn, so it is not changed once it has been drawn.
 
 #include <cstdint>
 #include <expected>

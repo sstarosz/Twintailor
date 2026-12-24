@@ -1,11 +1,6 @@
 #pragma once
-// The small dialog that is open while an avatar is chosen: the file's unit, how
-// large to make the body (a scale, or the height it comes to), and the file's
-// up axis and facing, filled in with a guess. The unit is how the file is read;
-// a scale or a height typed makes the body larger or smaller and leaves the
-// unit. It only reports; whoever opened it reads the file, shows the body and
-// changes the document. It does not hold the window: that is for its opener, so
-// that the 3D view can still be turned.
+// The unit is how the file is read; a scale or a height typed makes the body larger or smaller and leaves the
+// unit. Not modal, so that the 3D view can still be turned.
 
 #include <QDialog>
 
