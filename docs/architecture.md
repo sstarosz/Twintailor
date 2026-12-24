@@ -345,7 +345,7 @@ The budgets and the measured times are in
   changes only how the outlines are meshed (`Touches::MeshOnly`), only when it
   stands still or is let go; and a 3D
   view redraws only when `Session::sceneVersion()` or its camera changed.
-  Anything new that a 3D view shows must bump `sceneVersion_` when it changes.
+  Anything new that a 3D view shows must make it go up when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a
   `render::Scene` when what it shows changed and does not change it after it is
   drawn; the camera and the gizmo are handed over beside it
