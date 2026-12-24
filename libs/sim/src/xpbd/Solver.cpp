@@ -539,7 +539,10 @@ void Solver::readyContact() {
     std::vector<std::array<uint32_t, 2>> sewn;
     for (const Thread& thread : threads_)
         if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
-    contact_.lookAmong(cloth_, sewn, passedBy, frozen);
+    std::vector<std::array<uint32_t, 2>> creased;
+    for (const Hinge& hinge : hinges_)
+        if (!hinge.beside) creased.push_back({hinge.a, hinge.b});
+    contact_.lookAmong(cloth_, sewn, passedBy, frozen, creased);
 }
 
 void Solver::show() {
@@ -1170,7 +1173,8 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     facing_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size());
 }
 
-void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
+void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen,
+                            const std::vector<std::array<uint32_t, 2>>& creased) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
     // Of each particle, those sewn to it. Sewn cloth takes part like
@@ -1203,8 +1207,9 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
-    // no pattern says how near the two may come.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true}, passedBy, frozen);
+    // no pattern says how near the two may come. So are those across a pressed crease, which itself says how its two sides
+    // lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them.
+    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased}, passedBy, frozen);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching) {

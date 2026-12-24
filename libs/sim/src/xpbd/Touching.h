@@ -50,6 +50,7 @@ struct InPattern {
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
     bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
+    std::span<const std::array<uint32_t, 2>> creased{};  // the sides that lie on a pressed crease: neighbours on either side of one are passed by
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,

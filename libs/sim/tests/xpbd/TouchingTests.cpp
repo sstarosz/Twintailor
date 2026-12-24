@@ -148,6 +148,36 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
     EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
 }
 
+TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not")
+{
+    const Crumpled cloth(22);
+    // A crease along a line of particles across the sheet: every side whose two ends lie on it.
+    const double line = cloth.flat[cloth.flat.size() / 2].x;
+    std::vector<std::array<uint32_t, 2>> creased;
+    for (const std::array<uint32_t, 2>& side : cloth.sides)
+        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back(side);
+    REQUIRE(creased.size() > 5);
+    const auto neighbours = [&](const std::vector<std::array<uint32_t, 2>>& creases) {
+        Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true, creases}, cloth.leftOut);
+        const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
+        std::vector<Touch> only{found.begin(), found.end()};
+        std::erase_if(only, [](const Touch& touch) { return !touch.neighbours; });
+        return sorted(only);
+    };
+    // Between their middles lies the line.
+    const auto across = [&](const Touch& touch) {
+        const std::size_t firsts = touch.sides ? 2 : 1;
+        double one = 0.0, other = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) (k < firsts ? one : other) += (cloth.flat[touch.who[k]].x - line) / static_cast<double>(k < firsts ? firsts : 4 - firsts);
+        return one * other <= 0.0;
+    };
+    const std::vector<Touch> all = neighbours({});
+    std::vector<Touch> expected = all;
+    std::erase_if(expected, across);
+    EXPECT((!expected.empty() && expected.size() < all.size()), "some neighbours lie across the crease, some do not");
+    EXPECT((neighbours(creased) == expected), "those across it are passed by, and no others");
+}
+
 TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
 {
     const Crumpled cloth(22);

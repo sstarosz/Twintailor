@@ -16,6 +16,12 @@ namespace twintailor::sim::xpbd {
 
 namespace {
 
+// Whether the way from `a` to `b` goes over the one from `c` to `d`.
+bool crosses(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
+    const auto side = [](Vec2 from, Vec2 to, Vec2 of) { return (to.x - from.x) * (of.y - from.y) - (to.y - from.y) * (of.x - from.x); };
+    return side(c, d, a) * side(c, d, b) <= 0.0 && side(a, b, c) * side(a, b, d) <= 0.0;
+}
+
 // The nearest point of a triangle to a point, as shares of its corners.
 std::array<double, 3> nearestOnTriangle(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
     const Vec3 ab = b - a, ac = c - a, ap = p - a;
@@ -279,6 +285,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
         std::vector<std::vector<Neighbour>> made(asking.size());
         inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t) {
             std::vector<uint32_t> near, passed, left;
+            std::vector<std::array<Vec2, 2>> creases;  // near what asks
             const auto gather = [&](const std::vector<std::vector<uint32_t>>& next, std::size_t n, std::vector<uint32_t>& into) {
                 into.clear();
                 for (const uint32_t corner : asking[n])
@@ -291,8 +298,17 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 left.clear();
                 std::ranges::set_difference(near, passed, std::back_inserter(left));
                 const Vec2 middle = laidFlat(asking[n]) * (static_cast<double>(asked.front().size()) / static_cast<double>(asking[n].size()));
-                for (const uint32_t other : left)
-                    if (const Vec2 way = laidFlat(asked[other]) - middle; !itself || other > n) made[n].push_back({other, static_cast<float>(dot(way, way))});
+                const double corners = static_cast<double>(asked.front().size()), reach = 4.0 * pattern.neighbours;
+                const Vec2 here = middle * (1.0 / corners);
+                creases.clear();
+                for (const auto& [a, b] : pattern.creased)
+                    if (const Vec2 off = pattern.flat[a] - here; pattern.sheet[a] == pattern.sheet[asking[n].front()] && dot(off, off) < reach * reach) creases.push_back({pattern.flat[a], pattern.flat[b]});
+                for (const uint32_t other : left) {
+                    if (itself && other <= n) continue;
+                    const Vec2 there = laidFlat(asked[other]), way = there - middle;
+                    if (std::ranges::none_of(creases, [&](const std::array<Vec2, 2>& crease) { return crosses(here, there * (1.0 / corners), crease[0], crease[1]); }))
+                        made[n].push_back({other, static_cast<float>(dot(way, way))});
+                }
             }
         });
         Neighbours all;
