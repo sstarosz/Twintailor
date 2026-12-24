@@ -362,11 +362,6 @@ void MainWindow::showSpace() {
                   .clothSpot = choosing ? std::nullopt : drafting_.clothSpot});
 }
 
-void MainWindow::setThreading(session::Threading threading) {
-    session_.setThreading(threading);
-    shelf_->simulate()->setChecked(false);
-}
-
 Outliner::Body MainWindow::bodyNow() const {
     const std::shared_ptr<const Avatar>& avatar = session_.document().avatar();
     return {.name = avatar ? QString::fromStdString(avatar->name) : QString(),

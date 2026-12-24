@@ -27,6 +27,8 @@
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
+- **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
+  drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
@@ -35,6 +37,8 @@
 - **Cloth rests in narrow places of the avatar**, as in the armpits: it was pushed to and fro there for ever. A thin limb no
   longer shows through cloth that was arranged far from it.
 - **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
+- **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
+  one Play to the next, as the cores of the computer happened to share the work.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,

@@ -26,6 +26,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -306,10 +307,31 @@ void phases(MainWindow& window, perf::Report& report, const std::string& of) {
     }
 }
 
+// Whether the cloth and its meshes have a thread of their own is chosen as a window is made. So another window takes the
+// place of `window`, with the same document, size and layout. Not one beside it: two windows slow each other's drawing.
+void makeAgain(std::optional<MainWindow>& window, session::Threading threading) {
+    Document document = window->session().document();
+    const QSize size = window->size();
+    ViewLayout shown = ViewLayout::SideBySide;
+    for (const ViewLayout layout : {ViewLayout::TableOnly, ViewLayout::SideBySide})
+        if (window->shelf()->layout(layout)->isChecked()) shown = layout;
+    window.emplace(threading);
+    window->setTicking(false);
+    window->resize(size);
+    window->open(std::move(document), "the same again");
+    window->shelf()->layout(shown)->trigger();
+    window->show();
+    for (int i = 0; i < 1000 && (window->session().mesh()->panels.empty() || !window->session().bodyReady()); ++i) {
+        frame(*window);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 // The same things on a 4K picture (3840 x 2160 pixels: the owner's display).
 // The off-screen platform has a device pixel ratio of 1, so the size is set in
 // pixels, which costs the picture the same.
-void atFourK(MainWindow& window, perf::Report& report) {
+void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
+    MainWindow& window = *made;
     std::printf("-- 4K (3840 x 2160) --\n");
     window.resize(3840, 2160);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
@@ -335,7 +357,7 @@ void atFourK(MainWindow& window, perf::Report& report) {
         report.frames("4K: frames while the 3D view is orbited, the body see-through (read back)", 120.0, orbited(-4));
         window.showBodySeeThrough(false);
     }
-    window.setThreading(session::Threading::OwnThread);
+    makeAgain(made, session::Threading::OwnThread);
     const auto panelRun = [&] { return Run{panelDragged(window, report, "4K"), {}}; };
     const auto cornerRun = [&](const std::string& what) {
         return bestOf(2, [&] {
@@ -390,7 +412,7 @@ void atFourK(MainWindow& window, perf::Report& report) {
         window.shelf()->action(before)->trigger();
         frame(window);
     }
-    window.setThreading(session::Threading::OneStepPerAdvance);
+    makeAgain(made, session::Threading::OneStepPerAdvance);
     window.resize(1600, 900);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
     for (int i = 0; i < 3; ++i) frame(window);
@@ -409,7 +431,8 @@ void trousers(MainWindow& window, perf::Report& report) {
 
 // A T-shirt body (the sample) as the owner works on it: a panel carried in 3D
 // with the move gizmo, and a parameter dragged.
-void tshirt(MainWindow& window, perf::Report& report) {
+void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
+    MainWindow& window = *made;
     std::printf("-- a T-shirt, as it is worked on --\n");
     Document shirt = session::samples()[5].build();
     session::layOutOnTheTable(shirt);
@@ -459,7 +482,8 @@ void tshirt(MainWindow& window, perf::Report& report) {
     }
 
     // ---- A length parameter dragged: every dock, both views and the mesh follow ----
-    window.setThreading(session::Threading::OwnThread);
+    makeAgain(made, session::Threading::OwnThread);
+    window.select(panel);
     const Document& doc = window.session().document();
     for (const Param parameter : doc.parameters()) {
         if (doc.get(parameter).unit != Unit::Length) continue;
@@ -488,7 +512,7 @@ void tshirt(MainWindow& window, perf::Report& report) {
         reportHalves(report, "parameter dragged", changed.halves, 8.0);
         break;
     }
-    window.setThreading(session::Threading::OneStepPerAdvance);
+    makeAgain(made, session::Threading::OneStepPerAdvance);
 }
 
 } // namespace
@@ -501,7 +525,8 @@ int main(int argc, char** argv) {
     QApplication app(qtArguments, argv);
     theme::apply(app);
     {
-        MainWindow window(session::Threading::OneStepPerAdvance);
+        std::optional<MainWindow> made;
+        MainWindow& window = made.emplace(session::Threading::OneStepPerAdvance);
         window.setTicking(false);  // the frames are run here, one at a time
         window.resize(1600, 900);
         window.open(skirt(), "skirt");
@@ -570,11 +595,13 @@ int main(int argc, char** argv) {
         // frame in three is what a lag feels like.
         {
             window.shelf()->layout(ViewLayout::SideBySide)->trigger();  // the 3D view shown, as one works
-            window.setThreading(session::Threading::OwnThread);
+            makeAgain(made, session::Threading::OwnThread);
+            table = window.table();
+            const std::uint64_t meshesBefore = window.session().meshesMade();
             window.select(front);
             frame(window);
             emit window.attributes()->particleDistanceTyped(front, "1");
-            for (int i = 0; i < 200 && window.session().meshesMade() == meshesBeforeDrag; ++i) {
+            for (int i = 0; i < 200 && window.session().meshesMade() == meshesBefore; ++i) {
                 frame(window);
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
@@ -583,9 +610,10 @@ int main(int argc, char** argv) {
             mouse(table, QEvent::MouseButtonPress, corner, Qt::LeftButton);
             const std::uint64_t meshesAtGrab = window.session().meshesMade();
             double sum = 0.0;
+            const double aMove = 2.47 * table->scale();  // in cm, so that the cloth below is as large whatever the zoom
             const int watched = 40;
             for (int i = 0; i < watched + 3; ++i) {
-                corner += QPointF(3, -3);
+                corner += QPointF(aMove, -aMove);
                 const double one = perf::bestMilliseconds(
                     [&] {
                         mouse(table, QEvent::MouseMove, corner, Qt::LeftButton);
@@ -634,7 +662,8 @@ int main(int argc, char** argv) {
             report.expect(meshesOfTheDrag <= 3, "the cloth is not meshed at every move of the distance");
             report.expect(finest(), "it is meshed when the distance is let go");
             emit window.attributes()->particleDistanceTyped(front, "2");
-            window.setThreading(session::Threading::OneStepPerAdvance);
+            makeAgain(made, session::Threading::OneStepPerAdvance);
+            window.select(front);
             for (int i = 0; i < 3; ++i) frame(window);
         }
 
@@ -646,7 +675,7 @@ int main(int argc, char** argv) {
         window.shelf()->simulate()->setChecked(false);
 
         // ---- The cloth on its own thread: the frame only picks up the news ----
-        window.setThreading(session::Threading::OwnThread);
+        makeAgain(made, session::Threading::OwnThread);
         window.shelf()->simulate()->setChecked(true);
         for (int i = 0; i < 3; ++i) frame(window);
         clothOnItsOwnThread(window, report);
@@ -654,11 +683,11 @@ int main(int argc, char** argv) {
 
         // What follows is what the owner feels: the slow frames, not the best
         // ones; a 4K picture; moving a panel in 3D; changing a parameter.
-        window.setThreading(session::Threading::OneStepPerAdvance);
+        makeAgain(made, session::Threading::OneStepPerAdvance);
         for (int i = 0; i < 3; ++i) frame(window);
         phases(window, report, "skirt");
-        atFourK(window, report);
-        tshirt(window, report);
+        atFourK(made, report);
+        tshirt(made, report);
         trousers(window, report);
         onADetailedAvatar(window, report);
     }
