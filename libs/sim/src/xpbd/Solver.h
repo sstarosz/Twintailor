@@ -30,7 +30,7 @@
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
-// What a stitch holds, and a particle's neighbours in its panel, are passed by.
+// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, are passed by.
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 

@@ -1200,9 +1200,10 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
                 if (m != n) sewnTo[next++] = byGroup[m];
         }
     }
-    // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
-    // it: the mesh holds them apart, and they are passed by.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy, frozen);
+    // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
+    // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
+    // no pattern says how near the two may come.
+    nearby_.emplace(faces_, sides_, InPattern{.flat = cloth.flat, .sheet = cloth.panelOf, .sewnFirst = sewnFirst, .sewnTo = sewnTo, .whileFlat = nextDoor * typicalSide_, .besideSeam = nextDoor * typicalSide_}, passedBy, frozen);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching) {

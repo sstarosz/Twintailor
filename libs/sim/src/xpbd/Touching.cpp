@@ -188,6 +188,7 @@ template <class Each> void Nearby::Groups::eachMet(const std::array<float, 3>& f
 Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen)
     : faces_(std::move(faces)), sides_(std::move(sides)), leftOut_(leftOut.begin(), leftOut.end()) {
     if (std::ranges::contains(frozen, char{1})) frozen_.assign(frozen.begin(), frozen.end());
+    if (pattern.whileFlat > 0.0) flat_.assign(pattern.flat.begin(), pattern.flat.end()), sheet_.assign(pattern.sheet.begin(), pattern.sheet.end()), whileFlat_ = pattern.whileFlat;
     const std::size_t count = pattern.flat.size();
     touches_.reserve(pairsOfEach * count);
     const auto spot = [&](uint32_t i) { return Vec3{pattern.flat[i].x, pattern.flat[i].y, 1e4 * pattern.sheet[i]}; };  // sheet by sheet
@@ -208,28 +209,28 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     bySide_.gather(middles(sides_));
 
     // The particles next to each in the mesh: those near it in its sheet's pattern, and those of what it is sewn to.
-    std::vector<std::vector<uint32_t>> nextTo(count);
+    std::vector<std::vector<uint32_t>> nextTo(count), besideSeam(count);  // besideSeam: as far as InPattern says
+    const double within = std::max(pattern.neighbours, pattern.besideSeam);
     std::vector<uint32_t> across(count);
     std::ranges::iota(across, uint32_t{0});
     std::ranges::sort(across, {}, [&](uint32_t i) { return std::pair{pattern.sheet[i], pattern.flat[i].x}; });
     for (std::size_t n = 0; n < count; ++n) {
         const uint32_t a = across[n];
-        nextTo[a].push_back(a);
+        nextTo[a].push_back(a), besideSeam[a].push_back(a);
         for (std::size_t m = n + 1; m < count; ++m) {
             const uint32_t b = across[m];
             const Vec2 apart = pattern.flat[b] - pattern.flat[a];
-            if (pattern.sheet[a] != pattern.sheet[b] || apart.x >= pattern.neighbours) break;
-            if (dot(apart, apart) >= pattern.neighbours * pattern.neighbours) continue;
-            nextTo[a].push_back(b);
-            nextTo[b].push_back(a);
+            if (pattern.sheet[a] != pattern.sheet[b] || apart.x >= within) break;
+            if (dot(apart, apart) < pattern.neighbours * pattern.neighbours) nextTo[a].push_back(b), nextTo[b].push_back(a);
+            if (dot(apart, apart) < within * within) besideSeam[a].push_back(b), besideSeam[b].push_back(a);
         }
     }
     if (!pattern.sewnFirst.empty()) {
         const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
         std::vector<std::vector<uint32_t>> all = nextTo;
         for (uint32_t i = 0; i < count; ++i) {
-            for (const uint32_t other : sewnTo(i)) all[i].insert(all[i].end(), nextTo[other].begin(), nextTo[other].end());
-            for (const uint32_t other : nextTo[i]) {
+            for (const uint32_t other : sewnTo(i)) all[i].insert(all[i].end(), besideSeam[other].begin(), besideSeam[other].end());
+            for (const uint32_t other : besideSeam[i]) {
                 const std::span<const uint32_t> sewn = sewnTo(other);
                 all[i].insert(all[i].end(), sewn.begin(), sewn.end());
             }
@@ -337,6 +338,22 @@ void Nearby::enclose(std::span<const Vec3> at) {
     bySide_.enclose([&](uint32_t s) { return boxRound(sides_[s]); });
 }
 
+// Whether the two are neighbours, and as far apart as in the pattern or nearly: then the sheet is not folded between
+// them, and they are in no danger of each other. `squared` is the square of the way between the middles, twice that of two
+// sides and three times that of a particle and a triangle.
+bool Nearby::flatBetween(const Touch& touch, double squared) const {
+    constexpr double nearly = 0.8;
+    const std::array<uint32_t, 4>& who = touch.who;
+    if (sheet_[who[0]] != sheet_[who[3]]) return false;
+    const std::array<Vec2, 4> of{flat_[who[0]], flat_[who[1]], flat_[who[2]], flat_[who[3]]};
+    const Vec2 way = touch.sides ? of[2] + of[3] - of[0] - of[1] : of[1] + of[2] + of[3] - of[0] * 3.0;
+    if (squared < nearly * nearly * dot(way, way)) return false;
+    for (std::size_t one = 0; one < (touch.sides ? 2U : 1U); ++one)
+        for (std::size_t other = touch.sides ? 2U : 1U; other < 4; ++other)
+            if (const Vec2 apart = of[one] - of[other]; dot(apart, apart) < whileFlat_ * whileFlat_) return true;
+    return false;
+}
+
 void Nearby::find(std::span<const Vec3> at, double reach) {
     for (std::vector<Touch>& found : found_) found.clear();
     if (faces_.empty() || sides_.empty() || reach <= 0.0) return;
@@ -346,9 +363,18 @@ void Nearby::find(std::span<const Vec3> at, double reach) {
     const double perCm = 1.0 / std::max(reach, all / static_cast<double>(sides_.size()));
     const auto take = [&](Touch touch, std::vector<Touch>& found) {
         if (!frozen_.empty() && std::ranges::all_of(touch.who, [&](uint32_t i) { return frozen_[i] != 0; })) return;
+        const std::array<uint32_t, 4>& who = touch.who;
+        // Most of what is met lies further apart. Along the way from the middle of the one to the middle of the other that is
+        // told in less time than the nearest places take, and never of what is nearer.
+        const std::array<Vec3, 4> of{at[who[0]], at[who[1]], at[who[2]], at[who[3]]};
+        const Vec3 way = touch.sides ? of[2] + of[3] - of[0] - of[1] : of[1] + of[2] + of[3] - of[0] * 3.0;
+        if (whileFlat_ > 0.0 && flatBetween(touch, dot(way, way))) return;
+        const std::array<double, 4> there{dot(of[0], way), dot(of[1], way), dot(of[2], way), dot(of[3], way)};
+        const double between = touch.sides ? std::min(there[2], there[3]) - std::max(there[0], there[1]) : std::min({there[1], there[2], there[3]}) - there[0];
+        constexpr double surely = 1.0 + 1e-9;
+        if (between > 0.0 && between * between > surely * reach * reach * dot(way, way)) return;
         touch.apart = nearestOf(touch, at).apart;
         if (!(touch.apart < reach)) return;
-        const std::array<uint32_t, 4>& who = touch.who;
         const Vec3 one = (touch.sides ? lowest(at[who[0]], at[who[1]]) : at[who[0]]) - Vec3{reach, reach, reach};
         const Vec3 other = touch.sides ? lowest(at[who[2]], at[who[3]]) : lowest(lowest(at[who[1]], at[who[2]]), at[who[3]]);
         const Vec3 corner = highest(one, other) * perCm;

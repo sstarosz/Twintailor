@@ -48,6 +48,8 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
+    double whileFlat = 0.0;   // particles of one sheet nearer than this are neighbours as long as the sheet lies flat between them
+    double besideSeam = 0.0;  // particles nearer than this to what one is sewn to are its neighbours; `neighbours`, if that is more
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
@@ -90,11 +92,15 @@ private:
         std::vector<uint32_t> first;  // of each place in the groups that ask
         std::vector<Passed> passed;
     };
+    bool flatBetween(const Touch& touch, double squared) const;
     template <class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, const Each& each);
 
     std::vector<std::array<uint32_t, 3>> faces_;
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
+    std::vector<Vec2> flat_;  // InPattern's, where `whileFlat` asks for them
+    std::vector<uint32_t> sheet_;
+    double whileFlat_ = 0.0;
     std::vector<char> frozen_;  // empty when none is
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
