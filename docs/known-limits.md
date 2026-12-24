@@ -600,6 +600,8 @@ label on GitHub.
     ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
   - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings, at the armholes and the
     shoulders, where the inner one is pressed between the body and the outer one. A pull by hand brings it back under.
+    In the School uniform the shirt comes through the jacket somewhere in about two drapes in three. That was one in three
+    while its collar was cut from soft cloth; why a stiffer collar makes it more often is not known.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
