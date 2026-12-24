@@ -232,23 +232,21 @@ private:
     };
     std::vector<uint32_t> nearOf_;      // of each panel: the first of those that are near each other or sewn together
     std::vector<Loose> loose_;          // of each such first panel
+    std::vector<std::vector<std::array<uint32_t, 2>>> nearPanels_;  // list()'s: which come near each other in each stretch of the pairs
     void findTangles(const Particles& cloth);
     void measureWholes(const Particles& cloth);
-    // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
+    // measureRoom()'s, kept so that it makes no new ones each time: the pairs that get no wall, or lie beside a crease, of each stretch.
     struct Near {
         const Touch* pair = nullptr;
-        Nearest at;
-        double least = 0.0;  // how near the two may come
-        double towards = 0.0;      // how much nearer they come by going on as they do, if they get no wall
-        std::optional<Vec3> away;  // from the second to the first, or on each other's wrong side once they are not
+        double apart = 0.0;
+        double towards = 0.0;  // how much nearer they come by going on as they do, if they get no wall
         enum Kind : uint8_t {
             Walled,
             AsInPattern,  // both of one panel, with no fold between them
             NoSide,       // which side is which is not known
-            WrongSide,    // they are on each other's wrong side
         } kind = Walled;
-        bool touches = false;
         bool besideCrease = false;  // both beside one crease, on either side of it
+        uint32_t wall = 0;          // of the Walled: which of wallsIn_ is theirs
     };
     std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -263,7 +261,7 @@ private:
         bool besideCrease = false;
         double pushed = 0.0;       // cm: how far apart they were pushed in this sub-step
     };
-    std::vector<Touching> touching_;
+    std::vector<std::vector<Touching>> touchingIn_;  // what each stretch of the pairs finds
     std::vector<Vec3> ahead_;                     // how far each particle goes, and which way, before room is found again
     std::vector<double> farAhead_;                // how far that is
     std::vector<double> further_;                 // how much further round each the search looked
@@ -278,15 +276,16 @@ private:
         std::array<double, 4> beyond{};
         bool sides = false;
     };
-    std::vector<double> goneFar_;  // how far each particle has gone since room was measured
+    std::vector<double> goneSquared_;  // of each particle, the square of how far it has gone since room was measured
     // Across each triangle where room is measured, and how long that is: many pairs ask it of the same triangle.
     struct Across {
         Vec3 way;
         double size = 0.0;
     };
-    std::vector<Across> acrossFace_;
+    std::vector<Across> acrossFace_;  // of every triangle, or empty where few are asked for
+    Across acrossOf(const Particles& cloth, std::size_t face) const;
     Wall wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const;
-    std::vector<std::vector<Wall>> wallsIn_;  // of the Walled of each stretch of nearIn_, in their order
+    std::vector<std::vector<Wall>> wallsIn_;  // what each stretch of the pairs finds
     // Two with no wall between them, `apart` where room was found: neither comes nearer the other than that lets it.
     struct Together {
         std::array<uint32_t, 4> who{};
@@ -321,12 +320,11 @@ private:
     double seconds_ = 0.0;  // how long it is until room is measured again
     void goOnTogether(const Particles& cloth, std::span<const char> which, double more);
     std::vector<Vec3> roomFrom_;
-    std::vector<Vec3> stoppedFrom_;   // how far it would have gone, of each particle that its room stopped; else nothing
-    struct Beside {
-        Vec3 speeds{};      // of the other corners of a particle's triangles, added up
-        double many = 0.0;  // how many they are
+    struct Stopped {
+        uint32_t particle;
+        Vec3 from;  // how far it would have gone
     };
-    std::vector<Beside> besideGoes_;  // goOnWithCloth()'s, of each particle
+    std::vector<std::vector<Stopped>> stoppedIn_;  // keepInRoom()'s: those that their room stopped, of each stretch of the particles
     void goOnWithCloth(const Particles& cloth, double seconds);
     std::vector<Vec3> gone_;     // keepInRoom()'s: how far each particle would go from there,
     std::vector<double> part_;   // and how much of that it may
