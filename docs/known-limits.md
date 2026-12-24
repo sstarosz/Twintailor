@@ -197,6 +197,8 @@ label on GitHub.
   box can end up through the next along its whole length.
 - A pleated skirt whose pleats are stitched down can, seldom, go on trembling beside its waistband: the Flared pleated skirt
   sample did in 1 of 80 starts, at 1 cm a second after 12 seconds.
+- Where a cuff closes round the wrist one particle at its seam can go on jumping by a quarter of a millimetre: the
+  body's nearest side changes under it. The Fitted shirt and trousers sample does so in 3 of 24 trials.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
   2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
   8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
