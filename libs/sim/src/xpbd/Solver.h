@@ -135,8 +135,8 @@ public:
     // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
     void keepGoing(Particles& cloth, double keep);
 
-    void letGoOf(std::size_t particle) {  // until its room is measured again it is stopped only by the cloth near it
-        if (particle < room_.size()) room_[particle] = std::numeric_limits<double>::infinity();
+    void letGoOf(std::size_t particle) {  // until its room is measured again, unless another panel is near it
+        if (particle < room_.size() && besideAnother_[particle] == 0) room_[particle] = std::numeric_limits<double>::infinity();
     }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
@@ -170,6 +170,7 @@ private:
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
     std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
+    std::vector<char> besideAnother_;             // of each particle: whether the search found another panel near cloth it is part of
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     static constexpr std::size_t notCounted = std::numeric_limits<std::size_t>::max();
     std::size_t fewest_ = notCounted;             // crossings whose way out is guessed that were left since then, at the least

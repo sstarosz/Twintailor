@@ -1355,6 +1355,7 @@ uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
 
 void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), std::numeric_limits<double>::infinity());
+    besideAnother_.assign(cloth.at.size(), 0);
     apartAt_.clear();
     nearOf_.resize(cloth.heldUp.size());
     std::ranges::iota(nearOf_, uint32_t{0});
@@ -1363,7 +1364,10 @@ void SelfContact::list(const Particles& cloth, double reach) {
     for (const Touch& touch : pairs()) {
         apartAt_.push_back(touch.apart);
         for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
-        if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one);
+        if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) {
+            nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one);
+            for (const uint32_t particle : touch.who) besideAnother_[particle] = 1;
+        }
     }
     for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
     searchedAt_ = cloth.at;
@@ -2309,8 +2313,9 @@ void Solver::findCaught() {
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) one.by = none, one.now = 0;
     }
-    // What the search did not list is far, and there is not much room up to where it looked. Cloth that its lengths draw out of
-    // the body goes further than that at a time: held back, it stayed on the far side of an arm, twice as long as it was cut.
+    // Cloth that its lengths draw out of the body has to get past the middle of an arm at once, or the skin puts it back: held
+    // to its room, it stayed on the far side, twice as long as it was cut. Beside another panel it is held all the same: let
+    // go there, a sleeve in a sleeve went to and fro through the other for good.
     if (behaviour_.collidesWithItself)
         for (std::size_t i = 0; i < caught_.size(); ++i)
             if (caught_[i] != 0) contact_.letGoOf(i);
