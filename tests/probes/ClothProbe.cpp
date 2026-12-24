@@ -334,7 +334,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
 // How the cloth is at one moment.
 struct Look {
     std::size_t crossings = 0;
-    std::size_t lapped = 0;     // those that `crossings` passes over, where a seam holds one layer under another
+    std::size_t lapped = 0;     // and those where a seam holds one layer under another, that `crossings` passes over
     std::size_t inBody = 0;     // particles inside the body
     std::size_t skin = 0;       // triangles of cloth the skin shows through
     double deepest = 1e9;       // the nearest a particle is to the body's surface, cm; negative inside
@@ -401,7 +401,7 @@ Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body
     if (countCrossings) {
         const Clock::time_point start = Clock::now();
         look.crossings = sim::testing::crossings(mesh, at);
-        look.lapped = sim::testing::crossingPairs(mesh, at, sim::testing::OnePlace::EdgeToEdge).size() - look.crossings;
+        look.lapped = sim::testing::crossingPairs(mesh, at, sim::testing::CrossingAt::Lap).size();
         if (skin) look.skin = sim::testing::skinThrough(mesh, at, *skin);
         look.lookedFor = millisecondsSince(start);
     }
