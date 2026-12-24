@@ -232,9 +232,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels: a stand (`collar` long, `collar_stand` high, its ends `collar_stand_curve` higher
   than its middle, so that its top is shorter than the neckline) sewn round the neckline, its two
   ends sewn to each other at the centre front as a buttoned collar's are, and a leaf
-  sewn to the stand's top and turned down over it by that seam's fold of 170°, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
+  sewn to the stand's top and turned down over it by that seam's fold of 95°, from where it rolls down by itself, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
   its points. The leaf's sewn edge is curved, `collar_curve` deep at the back, so that its free edge is longer
-  than the stand and it can lie down on the shoulders; with 0 it is cut straight and bunches up. Both have particles 1 cm apart, finer than the body's.
+  than the stand and it can lie down on the shoulders; with 0 it is cut straight and bunches up. Both have particles 1 cm apart, finer than the body's, and are cut from a fabric of
+  their own, Interlined Poplin: a shirt's cloth with interlining fused to it, many times stiffer.
   The Fitted shirt and trousers sample wears it over the Trousers sample's: its hem is wider, to go round them.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
