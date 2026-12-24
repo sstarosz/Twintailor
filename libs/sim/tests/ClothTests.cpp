@@ -17,6 +17,7 @@
 #include "Expect.h"
 #include "Helpers.h"
 #include "Limb.h"
+#include "Locator.h"
 #include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
@@ -2644,6 +2645,50 @@ TEST_CASE("a draped tube of a front and a back made wider keeps its seams shut: 
     }
 }
 
+// #596
+TEST_CASE("a line across the front of a draped tube leaves the cloth where it hangs")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> one = doc.add(front, Rect{.width = 30_cm, .height = 30_cm}), other = doc.add(back, Rect{.width = 30_cm, .height = 30_cm});
+    doc.add(Seam::between({front, one.left()}, {back, other.right()}));
+    doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 50, 9}, .wrap = 150});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 50, -9}, .turn = 180, .wrap = 150});
+    const Body cone = bodyFrom(tests::limb({0, 80, 0}, {0, 20, 0}, 3, 16, 48));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc));
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, cone, 4.0);
+    REQUIRE(!cloth.sewing());
+
+    // A line as it is drawn: a point on each side seam, and a seam over a side passes the new point.
+    const Document before = doc;
+    const LineOnEdges low = lineOnEdges(doc, front, {one.left(), 0.8}, {one.right(), 0.2});
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        for (SeamStretch& stretch : seam.a) {
+            const OpRef<AddPoint> point = stretch.from.edge == one.left() ? low.first : low.second;
+            (stretch.forwards ? stretch.to : stretch.from).edge = point.after(stretch.from.edge);
+        }
+        doc.set(id, seam);
+    }
+    const ClothMesh changed = meshOf(doc, evaluate(doc));
+    REQUIRE(changed.stitches.size() == mesh.stitches.size());
+    Cloth carried = Cloth::continued(changed, arranged(doc, changed), cloth, mesh);
+    const auto furthest = [&](const Cloth& now) {
+        const Locator in(changed.panels[0]);
+        double off = 0.0;
+        for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(in.find(mesh.panels[0].points[i]).blend(now.positions()[0].data()) - cloth.positions()[0][i]));
+        return off;
+    };
+    const double atOnce = furthest(carried);
+    run(carried, cone, 2.0);
+    const double later = furthest(carried);
+    std::printf("      a line across a draped tube: the cloth moves %.2f cm at once, %.2f cm after 2 s\n", atOnce, later);
+    EXPECT((atOnce < 0.1), "at once nothing moves that can be seen");
+    EXPECT((later < 1.0 && crossings(changed, carried.positions()) == 0), "and nothing much as it comes to rest again");
+}
+
 // #208
 TEST_CASE("a skirt of a front and a back that hangs in folds over a cone gets fuller, and then longer, with no cloth through cloth")
 {
@@ -3681,4 +3726,37 @@ TEST_CASE("a large panel falls the same every time, however its strips are share
     }
     EXPECT(same, "every drape ends in the same places to the last digit");
     EXPECT(worstStretch(mesh, once) < 0.2, "and nothing comes apart where two strips meet");
+}
+
+TEST_CASE("a lining sewn to the same edge as its skirt stays inside it, both wider than the band that gathers them", "[slow]")
+{
+    // The seam draws both into folds. Let loose wherever a few places were through, the lining came out through the skirt all round.
+    constexpr double ring = 10.5, level = 120.0, tall = 30.0;
+    std::size_t through = 0;
+    for (const double apart : {1.9, 2.0, 2.1}) {
+        Document doc;
+        std::array<PanelId, 3> panels;
+        std::array<OpRef<Rect>, 3> rects;
+        constexpr std::array radius{ring, 1.4 * ring - 1.0, 1.4 * ring}, height{4.0, tall, tall}, middle{level + 2.0, level - tall / 2.0 - 1.0, level - tall / 2.0 - 1.0};  // the band, the lining, the skirt
+        for (std::size_t k = 0; k < 3; ++k) {
+            panels[k] = doc.add(Panel{.name = "tube"});
+            rects[k] = doc.add(panels[k], Rect{.width = 2.0 * std::numbers::pi * radius[k], .height = height[k]});
+            doc.add(Seam::between({panels[k], rects[k].right()}, {panels[k], rects[k].left()}));
+        }
+        for (const std::size_t k : {1U, 2U}) doc.add(Seam::between({panels[0], rects[0].bottom()}, {panels[k], rects[k].top()}));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        std::vector<std::vector<Vec3>> start(3);
+        for (std::size_t k = 0; k < 3; ++k)
+            for (const Vec2 at : mesh.panels[k].points) start[k].push_back({radius[k] * std::sin(at.x / radius[k]), middle[k] + at.y - height[k] / 2.0, radius[k] * std::cos(at.x / radius[k])});
+        Cloth cloth(mesh, start);
+        REQUIRE(crossings(mesh, cloth.positions()) == 0);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 4.0);
+        REQUIRE((cloth.sound() && !cloth.sewing()));
+        through += crossings(mesh, cloth.positions());
+    }
+    std::printf("      the lining goes through the skirt at %zu places in all\n", through);
+    EXPECT(through < 60, "few places at any particle distance");
 }
