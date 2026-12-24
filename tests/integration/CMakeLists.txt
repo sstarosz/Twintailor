@@ -56,6 +56,14 @@ target_include_directories(twintailor_damaged_file_tests PRIVATE ${PROJECT_SOURC
 twintailor_warnings(twintailor_damaged_file_tests)
 catch_discover_tests(twintailor_damaged_file_tests TEST_PREFIX "damaged files: " PROPERTIES LABELS integration-slow)
 
+# The scenes in tests/scenes, opened and played. Labelled "integration".
+add_executable(twintailor_scene_tests SceneTests.cpp)
+target_link_libraries(twintailor_scene_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
+target_include_directories(twintailor_scene_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
+target_compile_definitions(twintailor_scene_tests PRIVATE TWINTAILOR_SCENES_DIR="${PROJECT_SOURCE_DIR}/tests/scenes")
+twintailor_warnings(twintailor_scene_tests)
+catch_discover_tests(twintailor_scene_tests TEST_PREFIX "scenes: " PROPERTIES LABELS integration)
+
 # Work on other threads that fails. Its own program: it brings its own
 # operator new, which runs out of memory when a test says so. Labelled "integration".
 add_executable(twintailor_failure_tests FailureTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)

@@ -952,6 +952,19 @@ TEST_CASE("a saved file cut short between two lines is not opened, and says that
     EXPECT((said(whole + "panel 5 \"more\" 0 0 0 0\n").find("after the end") != std::string::npos), "nothing comes after the end");
 }
 
+TEST_CASE("a file whose lines were given the ends of Windows opens as it was")
+{
+    for (const char* kept : {trousersText, piecesText, bandText, endedBandText}) {
+        std::string windows;
+        for (const char* c = kept; *c; ++c) windows += *c == '\n' ? std::string("\r\n") : std::string(1, *c);
+        const std::variant<SavedScene, FileError> opened = fromText(windows);
+        if (const FileError* problem = std::get_if<FileError>(&opened)) FAIL("line " << problem->line << ": " << problem->message);
+        const SavedScene& read = std::get<SavedScene>(opened);
+        const SavedScene asKept = scene(kept);
+        CHECK(toText(read.document, read.state) == toText(asKept.document, asKept.state));
+    }
+}
+
 TEST_CASE("a file of a version this program does not know says that it is newer")
 {
     const std::variant<SavedScene, FileError> opened = fromText("twintailor 6\nend\n");
