@@ -35,6 +35,10 @@ the drape: in the file, for undo, and when the pattern changes. From then on:
   once moving the cloth out has not helped for up to a second: only one of the two can give, and a pin on the other side
   may hold that one there for good. Pushed out by any rule of the order it shook at some particle distances, at 100 cm a
   second and more. Until then the order holds: a sleeve sewn round a frozen one, laid partly through it, comes out.
+- **Two garments beside each other have no order** (added 24 December 2026). Where the near sides of two garments face each other,
+  neither is inside the other. A tube sewn above one that lay on an arm was taken to be worn over it, by its far side, and the
+  lower one was pulled into it, right through its cloth. With more than 0.4 times as many particles that face the other's near
+  side as lie over it, there is no order: 0.6 or more in that case, 0.15 at most in the samples.
 - **A garment whose seams have met stays one piece** while another is sewn.
 
 A hand that takes hold of cloth ends the order until cloth is sewn again or the pattern changes: it may lead cloth out from under other cloth.

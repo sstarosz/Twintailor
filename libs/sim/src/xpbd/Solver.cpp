@@ -2171,6 +2171,7 @@ constexpr double looksForOrder = 12.0;   // cm: how far apart two garments may b
 constexpr double surelyBehind = 1.5;      // cm: less deep, cloth that faces more to the side is looked at too
 constexpr double facesAsMuch = 0.5;      // two pieces of cloth that face the same way as much as this lie over each other
 constexpr double sureOfOrder = 0.8;      // of what lies over each other of two garments: so much says which is over
+constexpr double besideFrom = 0.4;       // of as many as lie over each other: with more that face each other, two garments lie beside each other, and none is worn over the other
 constexpr double enoughForOrder = 0.05;  // of the particles of the smaller of two garments: with fewer over each other, none is over the other
 constexpr double besideStill = 0.2;      // of a triangle: a particle that slid no further beside it is still brought back over it
 constexpr double backAtATime = 0.15;     // cm, in roomEvery of 30 sub-steps
@@ -2392,12 +2393,14 @@ void Solver::findWhatIsWornOver() {
     });
     struct NearestOf {
         uint32_t garment = 0;
+        bool facesBack = false;  // it faces the other way than the particle's cloth
         double off = 0.0;
         std::pair<uint64_t, uint32_t> place;  // of two as near the first by its place, in cells of looksForOrder
     };
     const auto inCells = [](Vec3 at) { return std::array{cellAt(at.x, looksForOrder), cellAt(at.y, looksForOrder), cellAt(at.z, looksForOrder)}; };
     constexpr std::size_t atOnce = 256;
     std::vector<std::vector<std::pair<uint32_t, uint32_t>>> overIn(cloth_.at.size() / atOnce + 1);  // of two garments, the first is over the second
+    std::vector<std::vector<std::pair<uint32_t, uint32_t>>> besideIn(overIn.size());  // and of two whose near sides face each other
     spread(overIn.size(), [&](std::size_t piece) {
         std::vector<NearestOf> nearest;
         for (std::size_t i = piece * atOnce; i < std::min(cloth_.at.size(), (piece + 1) * atOnce); ++i) {
@@ -2410,7 +2413,8 @@ void Solver::findWhatIsWornOver() {
                 for (uint32_t n = patch.first; n < patch.last; ++n) {
                     const uint32_t f = facesByPlace_[n].second;
                     const std::array<uint32_t, 3>& t = faces[f];
-                    if (dot(outOfFace_[f], out) < facesAsMuch) continue;
+                    const double same = dot(outOfFace_[f], out);
+                    if (std::abs(same) < facesAsMuch) continue;
                     const double far = std::abs(dot(at - cloth_.at[t[0]], outOfFace_[f]));
                     if (far > (was ? std::abs(was->off) : looksForOrder)) continue;
                     const std::optional<OverFace> on = overFace(at, {cloth_.at[t[0]], cloth_.at[t[1]], cloth_.at[t[2]]}, outOfFace_[f], 0.05);
@@ -2418,8 +2422,8 @@ void Solver::findWhatIsWornOver() {
                     const std::array<long long, 3> there = inCells((cloth_.at[t[0]] + cloth_.at[t[1]] + cloth_.at[t[2]]) * (1.0 / 3.0));
                     if (std::abs(there[0] - cell[0]) > 1 || std::abs(there[1] - cell[1]) > 1 || std::abs(there[2] - cell[2]) > 1) continue;
                     const std::pair place{placeOf(there[0], there[1], there[2]), f};
-                    if (!was) was = &nearest.emplace_back(patch.garment, on->off, place);
-                    else if (std::abs(on->off) < std::abs(was->off) || (std::abs(on->off) == std::abs(was->off) && place < was->place)) was->off = on->off, was->place = place;
+                    if (!was) was = &nearest.emplace_back(patch.garment, same < 0.0, on->off, place);
+                    else if (std::abs(on->off) < std::abs(was->off) || (std::abs(on->off) == std::abs(was->off) && place < was->place)) was->off = on->off, was->place = place, was->facesBack = same < 0.0;
                 }
             };
             for (const Patch& whole : wholes_) {
@@ -2433,7 +2437,7 @@ void Solver::findWhatIsWornOver() {
                 for (uint32_t which = whole.first; which < whole.last; ++which) {
                     const uint32_t p = patchesOfWholes_[which];
                     const Patch& patch = patches_[p];
-                    if (dot(leans[p].out, out) < leans[p].least - 1e-9) continue;
+                    if (std::abs(dot(leans[p].out, out)) < leans[p].least - 1e-9) continue;
                     const double within = was ? std::abs(was->off) : looksForOrder;
                     const Vec3 to = at - patch.middle;
                     const double over = dot(to, leans[p].out), squared = dot(to, to), reach = beside * patch.reach + 1e-6;
@@ -2442,12 +2446,15 @@ void Solver::findWhatIsWornOver() {
                     look(patch, was);
                 }
             }
-            for (const NearestOf& one : nearest) overIn[piece].push_back(one.off > 0.0 ? std::pair{mine, one.garment} : std::pair{one.garment, mine});
+            for (const NearestOf& one : nearest) (one.facesBack ? besideIn : overIn)[piece].push_back(one.off > 0.0 ? std::pair{mine, one.garment} : std::pair{one.garment, mine});
         }
     });
     std::vector<double> over(panels * panels, 0.0);  // of each two garments: how many particles of the first lie outside the second
     for (const auto& found : overIn)
         for (const auto& [one, other] : found) over[one * panels + other] += 1.0;
+    std::vector<double> beside(panels * panels, 0.0);
+    for (const auto& found : besideIn)
+        for (const auto& [one, other] : found) beside[one * panels + other] += 1.0, beside[other * panels + one] += 1.0;
     std::vector<double> sizes(panels, 0.0);
     std::vector<char> draped(panels, 0);
     for (uint32_t i = 0; i < cloth_.at.size(); ++i) {
@@ -2458,7 +2465,7 @@ void Solver::findWhatIsWornOver() {
     for (std::size_t one = 0; one < panels; ++one)
         for (std::size_t other = one + 1; other < panels; ++other) {
             const double above = over[one * panels + other], under = over[other * panels + one], all = above + under;
-            if (all <= 0.0) continue;
+            if (all <= 0.0 || beside[one * panels + other] > besideFrom * all) continue;
             const bool enough = all >= enoughForOrder * std::min(sizes[one], sizes[other]);
             int way = enough && above >= sureOfOrder * all ? 1 : enough && under >= sureOfOrder * all ? -1 : 0;
             if (way == 0) way = draped[other] - draped[one];

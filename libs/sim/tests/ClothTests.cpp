@@ -2821,6 +2821,36 @@ TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there
     }
 }
 
+TEST_CASE("a tube sewn above one that lies on an arm is not worn over it: it comes to lie on it, and neither goes through the other", "[slow]")
+{
+    // Neither is round the arm. The upper one's lower side faces the other's upper side; only its far side faces the same way.
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, 5, 5, 48));
+    Document doc;
+    for (const double radius : {6.3, 6.5}) {
+        const PanelId panel = doc.add(Panel{.name = "tube"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    }
+    for (const double apart : {1.7, 1.8, 1.9, 2.0, 2.1}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Placement start(2);
+        for (uint32_t panel : {0U, 1U})
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double radius = panel == 0 ? 7.3 : 6.6, angle = at.x / radius;
+                start[panel].push_back({at.y - 12.0, 113.0 + radius * std::cos(angle), radius * std::sin(angle)});
+            }
+        Cloth cloth(mesh, start);
+        cloth.leaveOut({1});
+        run(cloth, body, 3.0);
+        cloth.leaveOut({});
+        REQUIRE(crossings(mesh, cloth.positions()) == 0);
+        run(cloth, body, 4.0);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      %.1f cm between particles: %zu places through cloth after 4 s\n", apart, through);
+        CHECK((cloth.sound() && !cloth.sewing() && through <= 2));
+    }
+}
+
 TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, comes out of it after its seam has met", "[slow]")
 {
     constexpr double arm = 5.0;
