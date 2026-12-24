@@ -304,6 +304,28 @@ TEST_CASE("a tangle gets no speed from what pushes it, and the cloth beside it k
     EXPECT(length(cloth.speed[middle + 2] - Vec3{0, 40, 0}) < 1e-9, "cloth two sides from the tangle goes on as fast as it did");
 }
 
+TEST_CASE("cloth crumpled through the triangles beside its own is seen to go through itself")
+{
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y += 50.0;  // the second one is out of the way
+    // One particle is pushed through the triangle that is next to its own: they have a corner in common, but no side.
+    const std::size_t pushed = (across / 2) * across + across / 2 - 1, over = pushed + 1;
+    cloth.at[over].y += 0.5;
+    for (const std::size_t beside : {pushed - 1, pushed - across, pushed - across + 1, pushed + across - 1}) cloth.at[beside].y += 1.0;  // these sides pass above it
+    cloth.at[pushed] = {cloth.at[over].x + 0.5, 0.3, cloth.at[over].z + 0.25};
+    cloth.before = cloth.from = cloth.at;
+    EXPECT(sheets.contact.isOld(cloth, touching, 0.0), "nothing was searched for yet");
+    sheets.contact.enclose(cloth);
+    sheets.contact.find(cloth, 1.0);
+    sheets.contact.list(cloth, 1.0);
+    sheets.contact.findCrossings(cloth);
+    sheets.contact.moveOut(cloth);
+    EXPECT(sheets.contact.tangled(pushed), "the particle that was pushed through is tangled");
+    EXPECT(!sheets.contact.tangled(0), "and a corner far from it is not");
+    EXPECT(!sheets.contact.tangled(across * across), "nor the other sheet");
+}
+
 TEST_CASE("cloth sewn together at a point does not go through itself there")
 {
     // The upper sheet is sewn to the lower at one point, and rises from it to every side, turned a little.

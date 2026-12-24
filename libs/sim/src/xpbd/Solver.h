@@ -159,6 +159,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
+    std::vector<std::array<uint32_t, 2>> nextTo_;  // each side with each triangle beside its own in the mesh, which the search passes by
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::optional<Nearby> nearby_;                // the search for what is near what; none until lookAmong()

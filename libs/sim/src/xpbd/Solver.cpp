@@ -1252,6 +1252,23 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, layer_}, passedBy, frozen);
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
+    // The mesh holds them apart, but not from being crumpled through each other. Of cloth on either side of a crease the search
+    // lists them itself.
+    nextTo_.clear();
+    std::vector<uint32_t> beside;
+    for (uint32_t side = 0; side < sides_.size(); ++side) {
+        const auto [a, b] = sides_[side];
+        if (passedBy[a] != 0 || (!frozen.empty() && frozen[a] != 0)) continue;
+        beside.clear();
+        for (const uint32_t end : {a, b})
+            for (const uint32_t around : facesAt_.at(end))
+                for (const uint32_t corner : faces_[around])
+                    for (const uint32_t face : facesAt_.at(corner))
+                        if (layer_[face] == layer_[sideFaces_[side][0]] && std::ranges::none_of(faces_[face], [&](uint32_t one) { return one == a || one == b; })) beside.push_back(face);
+        std::ranges::sort(beside);
+        beside.erase(std::ranges::unique(beside).begin(), beside.end());
+        for (const uint32_t face : beside) nextTo_.push_back({side, face});
+    }
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching, double seconds) {
@@ -1515,6 +1532,12 @@ void SelfContact::findCrossings(const Particles& cloth) {
         }, WhenBusy::WorkAlone);
     }
     putTogether(throughIn_, through_);
+    emptied(throughIn_, nextTo_.size());
+    inStretches(nextTo_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        for (const auto& [side, face] : std::span(nextTo_).subspan(from, to - from))
+            if (const auto [a, b] = sides_[side]; lookAtSide_[side] != 0 && goesThrough(cloth, a, b, face) && !closing(a, b, face)) throughIn_[stretch].push_back({a, b, face});
+    });
+    for (const std::vector<Through>& found : throughIn_) through_.insert(through_.end(), found.begin(), found.end());
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
     std::ranges::sort(through_, {}, key);
     through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
