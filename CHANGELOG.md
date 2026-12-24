@@ -51,6 +51,8 @@
   a slope of 35 degrees it slid 8 cm in a second instead of 90.
 - **The collar of the shirt samples is cut as a collar is**: its stand is curved and as long as the neckline, where it was a
   straight strip 1 cm too long. In the School uniform it goes through itself about half as much.
+- **The collar of the shirt samples rolls over smoothly**: it is cut from interlined cloth, many times stiffer than the
+  shirt's, as a real one is. It was crumpled under its fold all the way round the neck.
 - **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
   middle of the body. It could land flat in front of the body.
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes

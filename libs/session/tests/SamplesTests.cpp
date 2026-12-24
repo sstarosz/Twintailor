@@ -752,6 +752,27 @@ TEST_CASE("the fitted shirt sample has a collar: a curved stand as long as the n
     EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, topOfTheStand(42.0), "with no curve the leaf is straight: as wide as the stand's top from point to point");
 }
 
+TEST_CASE("the collar of the samples' shirts is cut from cloth many times stiffer than the shirt, as thick and of the same colour: a collar has interlining in it")
+{
+    for (const std::string sampleName : {"12. Fitted shirt", "14. Fitted shirt and trousers", "15. School uniform"}) {
+        const auto sample = std::ranges::find_if(session::samples(), [&](const session::Sample& candidate) { return candidate.name == sampleName; });
+        REQUIRE(sample != session::samples().end());
+        const Document doc = sample->build();
+        const auto fabricOf = [&](const std::string& name) -> const Fabric& {
+            for (const PanelId panel : doc.panels())
+                if (doc.get(panel).name == name) return doc.get(doc.fabricOf(panel));
+            FAIL("no panel is named " + name);
+            return doc.get(FabricId{});
+        };
+        const Fabric& shirt = fabricOf("front");
+        for (const char* name : {"collar stand", "collar"}) {
+            const Fabric& collar = fabricOf(name);
+            EXPECT((collar.stiffnessWarp > 20.0 * shirt.stiffnessWarp && collar.stiffnessWeft > 20.0 * shirt.stiffnessWeft), "it is many times stiffer both ways");
+            EXPECT((collar.thickness == shirt.thickness && collar.front == shirt.front), "and looks as the shirt does");
+        }
+    }
+}
+
 TEST_CASE("the school uniform sample is three garments of three fabrics, each of its own thickness: the fitted shirt, a flared pleated skirt with its band in two halves, and a cropped jacket whose sleeves are eased into its armholes")
 {
     const auto uniform = std::ranges::find_if(session::samples(), [](const session::Sample& sample) { return std::string(sample.name).contains("School uniform"); });
