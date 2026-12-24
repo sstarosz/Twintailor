@@ -80,7 +80,7 @@ constexpr const StepGroup* groupOf(StepPart part) {
 // What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
 enum class Watched : std::uint8_t {
     Nothing,
-    PairsLookedAt,    // how many pairs of cloth near cloth the latest search put it in: where the search is slow
+    PairsLookedAt,    // how many of the pairs of cloth near cloth that the latest search listed it is in: where the search is slow
     PushedOffCloth,   // cm: how far cloth pushed it off cloth, over the step's sub-steps
     PushedOutOfBody,  // cm: how far the body and the floor pushed it out, over the step's sub-steps
     Stretch,          // how much longer than cut its most stretched side of a triangle is: 0.1 is 10 %
@@ -97,7 +97,7 @@ struct StepTimes {
     std::array<double, stepParts> milliseconds{};  // by StepPart
     std::size_t particles = 0;
     int substeps = 0;
-    std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search found: a particle and a triangle, or two sides
+    std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search listed (of fine cloth, those that may soon touch): a particle and a triangle, or two sides
     std::size_t tangled = 0;        // particles in cloth that goes through cloth
     double of(StepPart part) const { return milliseconds[static_cast<std::size_t>(part)]; }
     double of(const StepGroup& group) const;  // all of its parts

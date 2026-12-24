@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <random>
+#include <set>
 #include <span>
 #include <string>
 #include <tuple>
@@ -145,6 +147,76 @@ TEST_CASE("the search lists what it finds in the same order each time")
                                        : touch.which[0] == touch.who[0] && cloth.faces[touch.which[1]] == std::array{touch.who[1], touch.who[2], touch.who[3]};
         REQUIRE(right);
     }
+}
+
+TEST_CASE("a search that lists only what is close tells of the rest when asked")
+{
+    constexpr double reach = 1.6, close = 0.9, near = 0.6, piercing = 0.3;
+    const Crumpled cloth(22);
+    std::vector<char> frozen(cloth.at.size(), 0);
+    std::fill_n(frozen.begin(), frozen.size() / 4, char{1});
+    const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}};
+    Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen), some(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen);
+    const std::span<const Touch> all = whole.within(cloth.at, reach);
+    some.enclose(cloth.at);
+    some.find(cloth.at, reach, close, piercing);
+    some.putInOrder();
+
+    std::vector<Touch> expected;
+    std::ranges::copy_if(all, std::back_inserter(expected), [&](const Touch& touch) { return touch.apart < close; });
+    EXPECT((!expected.empty() && expected.size() < all.size() / 2), "most of what the search reaches is not close");
+    EXPECT((std::ranges::equal(some.all(), expected)), "what is close is listed, in the same order");
+
+    // Most of it moves a little, some of it far.
+    std::mt19937 random(3);
+    const auto part = [&] { return static_cast<double>(random() % 10000) / 10000.0; };
+    std::vector<double> moved(cloth.at.size());
+    std::vector<Vec3> now = cloth.at;
+    for (std::size_t i = 0; i < moved.size(); ++i) {
+        moved[i] = (i % 9 == 0 ? 1.5 : 0.15) * part();
+        now[i] = now[i] + normalized(Vec3{part() - 0.5, part() - 0.5, part() - 0.5}) * moved[i];
+    }
+    expected.clear();
+    std::ranges::copy_if(all, std::back_inserter(expected), [&](const Touch& touch) {
+        const auto most = [&](std::size_t from, std::size_t to) { return *std::max_element(touch.who.begin() + static_cast<std::ptrdiff_t>(from), touch.who.begin() + static_cast<std::ptrdiff_t>(to), [&](uint32_t a, uint32_t b) { return moved[a] < moved[b]; }); };
+        const std::size_t first = touch.sides ? 2 : 1;
+        return touch.apart >= close && touch.apart - moved[most(0, first)] - moved[most(first, 4)] < near;
+    });
+    EXPECT((!expected.empty()), "some of the rest may have come near");
+    EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, near), expected)), "and is found, in the same order");
+
+    std::vector<double> nearest(cloth.at.size(), reach);
+    for (const Touch& touch : all)
+        for (const uint32_t i : touch.who) nearest[i] = std::min(nearest[i], touch.apart);
+    for (uint32_t i = 0; i < cloth.at.size(); ++i) REQUIRE((some.nearestTo(i, cloth.at) == nearest[i]));
+
+    const auto goesThrough = [&](uint32_t side, uint32_t face) {
+        const Vec3 a = now[cloth.sides[side][0]], b = now[cloth.sides[side][1]], p = now[cloth.faces[face][0]], q = now[cloth.faces[face][1]], r = now[cloth.faces[face][2]];
+        const auto turn = [](Vec3 one, Vec3 two, Vec3 three, Vec3 from) { return dot(cross(two - one, three - one), from - one) > 0.0; };
+        const bool round = turn(a, b, p, q);
+        return turn(p, q, r, a) != turn(p, q, r, b) && turn(a, b, q, r) == round && turn(a, b, r, p) == round;
+    };
+    std::set<std::pair<uint32_t, uint32_t>> may;
+    for (const auto& lists : {some.mayPierce(), some.movedMayPierce(moved, piercing / 2.0)})
+        for (const std::vector<Nearby::Pierce>& list : lists)
+            for (const auto& [side, face] : list) may.emplace(side, face);
+    std::set<std::pair<uint32_t, uint32_t>> pairs;
+    for (const Touch& touch : all)
+        if (touch.sides) pairs.emplace(touch.which[0], touch.which[1]);
+    std::size_t through = 0;
+    for (uint32_t side = 0; side < cloth.sides.size(); ++side)
+        for (uint32_t face = 0; face < cloth.faces.size(); ++face) {
+            const auto isPair = [&](uint32_t other) { return pairs.contains({std::min(side, other), std::max(side, other)}); };
+            bool any = false;
+            for (const uint32_t other : some.sidesOf(face)) {
+                REQUIRE((some.isPair(cloth.at, side, other) == isPair(other)));
+                any = any || isPair(other);
+            }
+            if (!any || !goesThrough(side, face)) continue;
+            ++through;
+            REQUIRE(may.contains({side, face}));
+        }
+    EXPECT((through > 0), "cloth goes through cloth after it moved, and each place is among those that may");
 }
 
 TEST_CASE("what is sewn together passes by each other's neighbours")

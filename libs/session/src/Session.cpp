@@ -368,16 +368,6 @@ void Session::letGoAfterThePull() {
     release();
 }
 
-void Session::setThreading(Threading threading) {
-    dropCloth();
-    state_->mesher.setThreading(threading);
-    state_->simulation = std::make_unique<Simulation>(threading);
-    state_->prepared = false;
-    state_->simulation->leaveOut(state_->scene.inactive, state_->scene.frozen);
-    state_->simulation->setWatched(state_->clothWatched);
-    state_->cloth = {};
-}
-
 void Session::keepDrape() {
     if (!clothShown()) return;
     const ClothNews& cloth = state_->cloth;
