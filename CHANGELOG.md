@@ -25,10 +25,14 @@
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
+- **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
+  Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **Large pieces of cloth move about twice as fast**: the parts of a panel that lie side by side now also lie side by side in
   the computer's memory.
+- **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
+  drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
@@ -37,6 +41,8 @@
 - **Cloth rests in narrow places of the avatar**, as in the armpits: it was pushed to and fro there for ever. A thin limb no
   longer shows through cloth that was arranged far from it.
 - **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
+- **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
+  one Play to the next, as the cores of the computer happened to share the work.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
@@ -55,6 +61,9 @@
   straight strip 1 cm too long. In the School uniform it goes through itself about half as much.
 - **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
   middle of the body. It could land flat in front of the body.
+- **Fine cloth steps faster**: the school uniform with particles 0.5 cm apart takes about a sixth of the time a step and a
+  third of the memory, and the first step after Play about half. Only the cloth that may touch soon is listed, and further cloth
+  is asked for when it matters. Cloth at the usual 2 cm takes as long as before. All of it falls the same.
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
   less than half the time. A step takes about half as long as in 0.2.0, and the cloth falls the same. A
   later change takes another fifth to a third off a step while a garment is sewn. Large panels are
@@ -105,6 +114,8 @@
   flared skirt was left torn and tangled.
   ![Three skirts made wider while draped, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
+  a tangle grew from there.
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

@@ -55,6 +55,15 @@ export function pageOf(runs) {
         .replace(/<\/html>\s*$/, () => films.map(f => `<script type="text/plain" id="${f.id}">${f.packed}</script>\n`).join("") + "</html>\n");
 }
 
+// The set-ups one run has and the other has not, a line for each name with its score at each size of particles.
+// More than ten lines are folded away, so that they do not push out what became worse.
+function listed(cases, heading) {
+    const byName = Map.groupBy(cases, c => `${about[c.test][0]}: ${c.name}${later(c) ? " (next milestone)" : ""}`);
+    const table = [`| ${heading} | Score |`, "| --- | --- |",
+        ...[...byName].map(([name, sizes]) => `| ${name} | ${sizes.map(c => `${c.particles} cm: ${ends(c).toFixed(0)}`).join(", ")} |`)];
+    return byName.size > 10 ? ["", `<details><summary>${heading}: ${setUps(cases.length)}</summary>`, "", ...table, "", "</details>"] : ["", ...table];
+}
+
 // What a run says beside an earlier one, as the page's Summary does, without the time.
 export function compare(was, now, link) {
     const lost = c => moved(was, c, -1);
@@ -67,7 +76,10 @@ export function compare(was, now, link) {
         bad.length ? [`❗ Investigate ${setUps(bad.length)}`, `The score of how it ends fell by ${investigated} points or more.`]
         : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, `Slightly worse, none by ${investigated} points or more.`]
         : ["✅ Safe", "No set-up ends worse than before."];
-    const text = [`### Cloth physics: ${verdict}`, "", `${why} ${setUps(better)} ended better in an answer or more.`, ""];
+    const added = now.cases.filter(c => !twin(was, c)), gone = was.cases.filter(c => !twin(now, c));
+    const counts = [added.length && `${setUps(added.length)} added`, gone.length && `${setUps(gone.length)} taken away`].filter(Boolean);
+    const text = [`### Cloth physics: ${[verdict, ...counts].join(", ")}`, "", `${why} ${setUps(better)} ended better in an answer or more.`, ""];
+    if (counts.length) text.push(`**${counts.join(", ")}**, listed below. They count in no score of the first table${added.length && gone.length ? "; a renamed set-up is in both lists" : ""}.`, "");
     if (link) text.push(`**[Open the comparison](${link})**: each set-up plays beside main's.`, "");
     text.push(`| Test | ${plain(was.name)} | ${plain(now.name)} | Change |`, "| --- | ---: | ---: | ---: |");
     for (const part of [...Object.keys(about), all, next]) {
@@ -82,6 +94,8 @@ export function compare(was, now, link) {
         text.push(`| ${about[c.test][0]}: ${c.name}, ${c.particles} cm | ${ends(twin(was, c)).toFixed(0)} → ${ends(c).toFixed(0)} | ` +
             lost(c).map(({a, before}) => `${a.what}: ${number(before.got, a.unit)} → ${number(a.got, a.unit)} (right: ${number(a.right, a.unit)})`).join("<br>") + " |");
     if (worse.length > shown.length) text.push("", `${worse.length - shown.length} more are in the comparison.`);
+    if (added.length) text.push(...listed(added, "Added"));
+    if (gone.length) text.push(...listed(gone, "Taken away"));
     text.push("", "This informs and blocks nothing. The time of a step is not rated on GitHub: its computers differ.", "");
     return text.join("\n");
 }

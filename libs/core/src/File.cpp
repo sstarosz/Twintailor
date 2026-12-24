@@ -435,7 +435,7 @@ private:
         return static_cast<uint32_t>(value);
     }
     void skipSpaces() {
-        while (at_ < line_.size() && (line_[at_] == ' ' || line_[at_] == '\t' || line_[at_] == '\r')) ++at_;
+        while (at_ < line_.size() && (line_[at_] == ' ' || line_[at_] == '\t')) ++at_;
     }
     std::string_view line_;
     std::size_t at_ = 0;
@@ -556,7 +556,8 @@ public:
     std::variant<SavedScene, FileError> read(std::string_view text) {
         while (!text.empty()) {
             const std::size_t end = text.find('\n');
-            const std::string_view line = text.substr(0, end);
+            std::string_view line = text.substr(0, end);
+            if (line.ends_with('\r')) line.remove_suffix(1);  // git and editors on Windows may change the line ends
             text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
             ++lineNumber_;
             try {

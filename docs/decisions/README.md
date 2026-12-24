@@ -162,4 +162,6 @@ Write "reason not recorded" rather than guessing one.
 | 0135 | [A frozen panel keeps still and is touched](0135-a-frozen-panel-keeps-still-and-is-touched.md) | 23 December 2026 |
 | 0143 | [Cloth rests in a narrow gap of the body, and comes out of the body calmly](0143-cloth-in-a-narrow-gap-and-out-of-the-body.md) | 23 December 2026 |
 | 0144 | [Cloth with an arm right through it is led off the arm](0144-cloth-with-an-arm-through-it-is-led-off.md) | 23 December 2026 |
+| 0150 | [Neighbours in a panel are passed by only while the cloth is flat between them](0150-neighbours-are-passed-by-while-flat.md) | 24 December 2026 |
 | 0153 | [The particles of a panel are numbered along it](0153-the-particles-of-a-panel-are-numbered-along-it.md) | 24 December 2026 |
+| 0158 | [Scenes to open are kept in the repository and played by a test](0158-scenes-to-open-are-kept-as-tests.md) | 24 December 2026 |
