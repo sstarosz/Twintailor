@@ -559,8 +559,9 @@ label on GitHub.
     After four seconds at particles 2 cm apart the T-shirt sample keeps 71
     crossings, most of them because its sleeves start through its body, the T-shirt and
     trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
-  - The pleated skirt sample ends with no crossings, but a few small
-    places still show a pleat's inner layer just under the band, or cloth
+  - The pleated skirt sample ends with no crossings but 102 at its lapped seams, where its top comes up to 2 mm through the
+    waistband, and the School uniform with 78. Strips pleated and sewn to a band
+    in the air have 0 to 4. A few small places show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread

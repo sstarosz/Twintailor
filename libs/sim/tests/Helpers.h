@@ -69,10 +69,16 @@ struct TriangleOf {
     std::size_t triangle = 0;
 };
 
+// Which stitches make their two particles one place of the cloth.
+enum class OnePlace {
+    AnyStitch,   // also one that holds a layer under another, as a skirt's top under its waistband
+    EdgeToEdge,  // only where the two edges meet
+};
+
 // The pairs of the cloth's triangles that pass through each other, a side of one through the other: none when no
 // cloth has gone through cloth. Triangles that share a corner, or have corners sewn together, are passed over:
 // they meet there.
-inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now) {
+inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now, OnePlace sewn = OnePlace::AnyStitch) {
     // Each corner as one place of the cloth: points sewn together are one.
     std::map<std::pair<std::size_t, uint32_t>, std::pair<std::size_t, uint32_t>> joined;
     const auto placeOf = [&](std::pair<std::size_t, uint32_t> point) {
@@ -80,6 +86,7 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         return point;
     };
     for (const Stitch& stitch : mesh.stitches) {
+        if (sewn == OnePlace::EdgeToEdge && (stitch.under != 0.0 || stitch.lap != 0.0)) continue;
         const auto a = placeOf({stitch.panelA, stitch.pointA}), b = placeOf({stitch.panelB, stitch.pointB});
         if (a != b) joined[a] = b;
     }
