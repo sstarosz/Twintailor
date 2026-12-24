@@ -195,6 +195,10 @@ These are goals. Where the program falls short of them is in
   description, and a new feature has one in `CHANGELOG.md`
   ([pictures](docs/pull-requests-and-follow-ups.md#pull-requests-pictures-of-what-the-window-shows)).
   One that adds set-ups to the physics rating has labelled pictures of them.
+- A pull request whose effect needs a special pattern to be seen brings one
+  ready to open: a sample that shows it, else a scene in `tests/scenes/`, which
+  a test opens and plays from then on
+  ([scenes](docs/pull-requests-and-follow-ups.md#pull-requests-a-scene-to-open)).
 - Each pull request also gets its program built in the
   `NonDestructiveClothCad-issues` worktree (the pull request's commit checked
   out there) and copied to `out\pr-<number>\`, so that the owner can try it
