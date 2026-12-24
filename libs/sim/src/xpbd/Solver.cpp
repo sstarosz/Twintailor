@@ -1153,6 +1153,7 @@ constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keep
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double movesLittle = 0.15;     // cm: the search lists what matters to cloth that moves no more than this until the next one
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
+constexpr double oneSeamFrom = 10.0;    // cm: how far a seam joins two panels to a third for it to draw them together as a lining and its skirt, and not where they only meet, at a side seam or in a pleat
 constexpr double wedgeEnds = 2.2;       // of a typical side: from the far corner of a fold's triangle to that of the other, laid flat, where they are large
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
@@ -1259,6 +1260,9 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     std::ranges::iota(byGroup, uint32_t{0});
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
     std::ranges::sort(byGroup, {}, [&](uint32_t i) { return group[i]; });
+    panels_ = count == 0 ? 0 : *std::ranges::max_element(cloth.panelOf) + 1;
+    inOneSeam_.assign(panels_ * panels_, InOneSeam::No);
+    seamsBegin_ = true;
     std::vector<uint32_t> sewnFirst(count + 1, 0), sewnTo;
     for (std::size_t from = 0, to = 0; from < count; from = to) {
         while (to < count && group[byGroup[to]] == group[byGroup[from]]) ++to;
@@ -1274,6 +1278,23 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
                 if (m != n) sewnTo[next++] = byGroup[m];
         }
     }
+    // How far, along the sides of each panel, each other one is sewn to it together with a third.
+    std::vector<double> alongWithAThird(panels_ * panels_, 0.0);
+    std::vector<uint32_t> others;
+    for (const std::array<uint32_t, 2>& side : sides_) {
+        const auto sewnAt = [&](uint32_t particle) { return std::span(sewnTo).subspan(sewnFirst[particle], sewnFirst[particle + 1] - sewnFirst[particle]); };
+        const uint32_t its = cloth.panelOf[side[0]];
+        others.clear();
+        for (const uint32_t i : sewnAt(side[0])) {
+            const uint32_t panel = cloth.panelOf[i];
+            if (panel != its && std::ranges::find(others, panel) == others.end() && std::ranges::any_of(sewnAt(side[1]), [&](uint32_t j) { return cloth.panelOf[j] == panel; })) others.push_back(panel);
+        }
+        if (others.size() < 2) continue;
+        for (const uint32_t other : others) alongWithAThird[its * panels_ + other] += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
+    }
+    for (uint32_t one = 0; one < panels_; ++one)
+        for (uint32_t other = 0; other < panels_; ++other)
+            if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
     // no pattern says how near the two may come. So are those across a pressed crease, which itself says how its two sides
@@ -1385,6 +1406,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
     if (!lookThrough) return;
     tangled_.assign(count, 0);
     through_.clear();
+    const bool began = std::exchange(seamsBegin_, false);
     if (!nearby_) return;
     facing_.resize(faces_.size());
     inStretches(faces_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
@@ -1436,6 +1458,16 @@ void SelfContact::findCrossings(const Particles& cloth) {
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
     std::ranges::sort(through_, {}, key);
     through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
+    if (!began) return;
+    for (const Through& one : through_) {
+        const uint32_t its = cloth.panelOf[one.a], theirs = cloth.panelOf[faces_[one.face][0]];
+        if (inOneSeam_[its * panels_ + theirs] != InOneSeam::No) inOneSeam_[its * panels_ + theirs] = inOneSeam_[theirs * panels_ + its] = InOneSeam::Crossed;
+    }
+}
+
+void SelfContact::sewAnew() {
+    std::ranges::replace(inOneSeam_, InOneSeam::Crossed, InOneSeam::Clear);
+    seamsBegin_ = true;
 }
 
 void SelfContact::moveOut(Particles& cloth) {
@@ -1560,8 +1592,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
             // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
-            // known from how near the two are. It is moved out as untangle() finds.
-            if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) return;
+            // known from how near the two are. It is moved out as untangle() finds. But two pieces that a seam draws to a third
+            // and that lay clear of each other when it began: let loose at a few places they would go on through each other there.
+            const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
+            const bool drawnToOne = its != theirs && cloth.isSewn(who[0]) && inOneSeam_[its * panels_ + theirs] == InOneSeam::Clear;
+            if (!drawnToOne && (tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) return;
             // Of two garments worn over each other the one on the wrong side is brought back through the other.
             const int way = cloth.wornOver(who[0], who[3]);
             if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) return;
@@ -3192,6 +3227,7 @@ void Solver::sewAgain() {
     pulledFor_ = 0.0;
     orderKnown_ = false;
     open_.clear();
+    contact_.sewAnew();
 }
 
 // How open sewing left the stitches, after cloth that had its seams sewn, and a little more, for a stitch carried to

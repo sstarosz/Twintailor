@@ -33,6 +33,8 @@
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A waistband stays up while it is sewn**: it could fold over on its way to the body and lie caught under the skirt.
+- **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
+  now in few.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
   drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
