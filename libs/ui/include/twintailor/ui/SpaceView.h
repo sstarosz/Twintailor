@@ -159,6 +159,7 @@ private:
         Vec3 by;               // the last move reported
         render::Turn turn;          // the last turn reported
         session::Factors scale;     // the last scale reported
+        bool started = false;       // the drag has been reported to begin
     };
     std::optional<Carrying> carrying_;
     // What such a drag reports: all of it so far, as the gizmo's mode has it.
@@ -167,10 +168,10 @@ private:
     struct Pulling {
         render::ClothHit held;
         Vec3 to;  // where the hand was last reported
+        bool started = false;
     };
     std::optional<Pulling> pulling_;
-    bool pullingStarted_ = false;
-    bool carryingStarted_ = false;  // the drag of the gizmo has been reported to begin
+    void letGo();
     std::optional<render::GizmoHandle> hovered_;
 };
 
