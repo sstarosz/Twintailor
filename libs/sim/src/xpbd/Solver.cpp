@@ -1205,7 +1205,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
     // Room for cloth as it is once folded up, asked for now and not while it moves.
     const std::size_t count = cloth.flat.size();
-    touching_.reserve(count), asked_.reserve(count);
+    asked_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
     facing_.reserve(faces_.size()), acrossFace_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size()), goneSquared_.reserve(count);
     together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count);
@@ -1681,7 +1681,6 @@ SelfContact::Wall SelfContact::wallBetween(const Particles& cloth, const Touch& 
 
 void SelfContact::measureRoom(const Particles& cloth, double touching) {
     const std::size_t count = cloth.at.size();
-    touching_.clear();
     const double mayTouch = touching + nearlyTouching;
     constexpr double still = 1e-6;  // cm in a sub-step: what is left of the way to the hand's place is the last digits
     const bool handRests = cloth.held && dot(cloth.held->each, cloth.held->each) < still * still;
@@ -1732,6 +1731,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         for (std::size_t f = from; f < to; ++f) acrossFace_[f] = acrossOf(cloth, f);
     });
     emptied(nearIn_, near.size());
+    emptied(touchingIn_, near.size());
     emptied(wallsIn_, near.size());
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         const auto look = [&](const Touch& touch) {
@@ -1767,7 +1767,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
                     // Where one lies flat behind the other it is pushed back through; at an edge it slides round.
                     constexpr double liesFlat = 0.3, straightBehind = 0.5;
                     if (nearest.apart < mayTouch && dot(normalized(one), normalized(other)) > liesFlat && std::abs(dot(apart, out)) >= straightBehind * nearest.apart)
-                        nearIn_[stretch].push_back({.pair = &touch, .at = nearest, .least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), .away = out * way, .kind = Near::WrongSide});
+                        touchingIn_[stretch].push_back({who, nearest.share, apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), out * way});
                     return;
                 }
             }
@@ -1784,10 +1784,12 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             // Folded shut they lie a wedge apart, and so do neighbours at any other fold: as wide as a layer where the fold's
             // triangles end and nothing at its line (turnOf). Asked for more, the fold and this would push them to and fro for good.
             const double inWedge = besideCrease || touch.neighbours ? std::min(1.0, length(between(flatAt_, who, nearest.share)) / (wedgeEnds * typicalSide_)) : 1.0;
-            Near found{.pair = &touch, .at = nearest, .least = std::min(least * inWedge, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
-            found.touches = nearest.apart < found.least + nearlyTouching;
-            if (found.touches && nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; }))
-                found.away = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart);
+            const double itsLeast = std::min(least * inWedge, asNearAsFlat * inPattern);
+            if (nearest.apart < itsLeast + nearlyTouching) {
+                const bool inside = nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; });
+                touchingIn_[stretch].push_back({who, nearest.share, itsLeast, inside ? std::optional(between(cloth.at, who, nearest.share) * (1.0 / nearest.apart)) : std::nullopt, besideCrease});
+            }
+            Near found{.pair = &touch, .apart = nearest.apart, .towards = towards, .besideCrease = besideCrease};
             // A pair with no way between them gets no wall: touching (not yet apart), of a panel that goes through cloth
             // (which side is which is not known), or near in one panel's pattern (the way between them runs along the
             // cloth, and a wall would keep the cloth from bending). They go on together, and less against each other.
@@ -1797,7 +1799,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             else {
                 found.wall = static_cast<uint32_t>(wallsIn_[stretch].size());
                 wallsIn_[stretch].push_back(wallBetween(cloth, touch, nearest));
-                if (!found.touches && !besideCrease) return;  // most: there is no more to do for it than its wall
+                if (!besideCrease) return;  // there is no more to do for it than its wall
             }
             nearIn_[stretch].push_back(found);
         };
@@ -1816,8 +1818,12 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     leftToCreases_ = tangledPanel_;
     for (const std::vector<Near>& found : nearIn_)
         for (const Near& one : found)
-            if (one.at.apart < 1e-6)
+            if (one.apart < 1e-6)
                 for (const uint32_t particle : one.pair->who) leftToCreases_[cloth.panelOf[particle]] = 1;
+    if (std::ranges::find(leftToCreases_, 1) != leftToCreases_.end())
+        spread(touchingIn_.size(), [&](std::size_t stretch) {
+            std::erase_if(touchingIn_[stretch], [&](const Touching& one) { return one.besideCrease && leftToCreases_[cloth.panelOf[one.who[0]]] != 0; });
+        }, WhenBusy::WorkAlone);
     together_.clear();
     noWalls_.assign(tangledPanel_.size(), 0);
     differ_.assign(tangledPanel_.size(), 0);
@@ -1826,21 +1832,16 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     for (std::size_t stretch = 0; stretch < nearIn_.size(); ++stretch) {
         for (const Near& one : nearIn_[stretch]) {
             const Touch& touch = *one.pair;
-            if (one.kind == Near::WrongSide) {
-                touching_.push_back({touch.who, one.at.share, one.least, one.away});
-                continue;
-            }
             if (one.besideCrease && leftToCreases_[cloth.panelOf[touch.who[0]]] != 0) {
                 if (one.kind == Near::Walled) wallsIn_[stretch][one.wall].apart = std::numeric_limits<double>::infinity();  // it stops nothing
                 continue;
             }
-            if (one.touches) touching_.push_back({touch.who, one.at.share, one.least, one.away, one.besideCrease});
             if (one.kind == Near::Walled) continue;
-            if (one.kind == Near::AsInPattern) together_.push_back({touch.who, one.at.apart, touch.sides});
-            else if (one.at.apart < mayTouch + one.towards) {
+            if (one.kind == Near::AsInPattern) together_.push_back({touch.who, one.apart, touch.sides});
+            else if (one.apart < mayTouch + one.towards) {
                 for (const uint32_t particle : touch.who) {
-                    if (one.at.apart <= room_[particle]) room_[particle] = one.at.apart, atLeastRoom_[particle] = 0;
-                    else roomFoundWith_[particle].most = std::min(roomFoundWith_[particle].most, one.at.apart);
+                    if (one.apart <= room_[particle]) room_[particle] = one.apart, atLeastRoom_[particle] = 0;
+                    else roomFoundWith_[particle].most = std::min(roomFoundWith_[particle].most, one.apart);
                 }
                 // The first particle is of the one cloth and the last of the other, whichever way the two meet.
                 const uint32_t first = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]];
@@ -1879,7 +1880,7 @@ void SelfContact::workOutRoom(const Wanted& wanted) {
 }
 
 void SelfContact::pushApart(Particles& cloth) {
-    for (Touching& one : touching_) {
+    for (Touching& one : std::views::join(touchingIn_)) {
         const std::array<uint32_t, 4>& who = one.who;
         const std::array<double, 4>& share = one.share;
         const double touching = one.least;
@@ -1923,7 +1924,7 @@ void SelfContact::pushApart(Particles& cloth) {
 // or a fold holds them together, they would else push each other to and fro for good, and the cloth would never rest.
 // What one loses the other gets, so that cloth which falls or is carried goes on doing so.
 void SelfContact::takeBounce(Particles& cloth, double h) {
-    for (Touching& one : touching_) {
+    for (Touching& one : std::views::join(touchingIn_)) {
         const double push = std::exchange(one.pushed, 0.0) / h;
         if (push <= 0.0) continue;
         if (std::ranges::all_of(one.who, [&](uint32_t i) { return cloth.isSewn(i); })) continue;

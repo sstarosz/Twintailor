@@ -235,20 +235,16 @@ private:
     std::vector<std::vector<std::array<uint32_t, 2>>> nearPanels_;  // list()'s: which come near each other in each stretch of the pairs
     void findTangles(const Particles& cloth);
     void measureWholes(const Particles& cloth);
-    // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
+    // measureRoom()'s, kept so that it makes no new ones each time: the pairs that get no wall, or lie beside a crease, of each stretch.
     struct Near {
         const Touch* pair = nullptr;
-        Nearest at;
-        double least = 0.0;  // how near the two may come
-        double towards = 0.0;      // how much nearer they come by going on as they do, if they get no wall
-        std::optional<Vec3> away;  // from the second to the first, or on each other's wrong side once they are not
+        double apart = 0.0;
+        double towards = 0.0;  // how much nearer they come by going on as they do, if they get no wall
         enum Kind : uint8_t {
             Walled,
             AsInPattern,  // both of one panel, with no fold between them
             NoSide,       // which side is which is not known
-            WrongSide,    // they are on each other's wrong side
         } kind = Walled;
-        bool touches = false;
         bool besideCrease = false;  // both beside one crease, on either side of it
         uint32_t wall = 0;          // of the Walled: which of wallsIn_ is theirs
     };
@@ -265,7 +261,7 @@ private:
         bool besideCrease = false;
         double pushed = 0.0;       // cm: how far apart they were pushed in this sub-step
     };
-    std::vector<Touching> touching_;
+    std::vector<std::vector<Touching>> touchingIn_;  // what each stretch of the pairs finds
     std::vector<Vec3> ahead_;                     // how far each particle goes, and which way, before room is found again
     std::vector<double> farAhead_;                // how far that is
     std::vector<double> further_;                 // how much further round each the search looked
