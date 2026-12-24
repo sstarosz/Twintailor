@@ -701,6 +701,7 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     const ClothMesh partCloth = meshOf(inside, evaluate(inside), {.particleDistance = 2_cm});
     EXPECT((!partCloth.panels[0].creases.empty() && !partCloth.panels[0].creases[0].across), "a line that ends inside is not across the panel");
     double wide = 0.0, narrow = 1e9;
-    for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
+    const Placement laid = arranged(inside, partCloth);
+    for (const Vec3& p : laid[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
 }
