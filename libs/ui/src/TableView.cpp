@@ -3551,7 +3551,7 @@ void TableView::paintSeamFolds(QPainter& p) const {
     }
 }
 
-void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) const {
+void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) {
     longerSides_.clear();
     p.setPen(theme::uneven);
     for (std::size_t which = 0; which < seams_.size(); ++which) {

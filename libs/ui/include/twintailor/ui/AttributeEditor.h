@@ -97,7 +97,6 @@ public:
 signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
-    // How the cloth's steps are worked out, picked from the list.
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
     // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
@@ -122,10 +121,9 @@ signals:
     // The same fields dragged: the number, in the field's unit, and where in one drag it is.
     void fieldDragged(twintailor::OpId layer, twintailor::FieldId field, double value, twintailor::session::DragPhase phase);
     void placeDragged(twintailor::session::PanelField place, double value, twintailor::session::DragPhase phase);
-    // The panel's particle distance, typed or dragged: the window gives it to every selected panel.
+    // A panel's number, typed or dragged: the window gives it to every selected panel.
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
-    // The panel's wear order, typed or dragged: the window gives it to every selected panel.
     void grainTyped(twintailor::PanelId panel, QString text);
     void grainDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     void wearOrderTyped(twintailor::PanelId panel, QString text);

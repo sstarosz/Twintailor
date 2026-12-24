@@ -186,39 +186,22 @@ public:
     void showNameProblem(const QString& problem);
     QLineEdit* nameEditor() const;
     NameCard* nameCard() const { return nameCard_; }
-    // Pleats just added are asked for their numbers and kind, in a card by their edge (see PleatsCard), whose
-    // arrows point the ways the edge runs on the screen. The window answers the card's signals; a click
-    // elsewhere on the table keeps the pleats.
+    // The cards that set something drawn on the table. Each opens beside it and stays there while it changes; the
+    // window answers their signals, and a click elsewhere on the table keeps what was set.
+    std::array<Card*, 6> cards() const { return {pleatsCard_, dartCard_, creaseCard_, shapeCard_, pointCard_, cornerCard_}; }
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
-    // The cards that set something drawn on the table.
-    std::array<Card*, 6> cards() const { return {pleatsCard_, dartCard_, creaseCard_, shapeCard_, pointCard_, cornerCard_}; }
-    // A point that is double-clicked is asked for its place on its edge, in a card (see PointCard) whose
-    // arrows point to the edge's two corners on the screen. The card stays beside where the point was when
-    // it opened, so that it does not move under the pointer as the point does. The window answers the
-    // card's signals; a click elsewhere on the table keeps what was set.
-    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
-    PointCard* pointCard() const { return pointCard_; }
-    // Any other corner that is double-clicked is asked where it is to be on the table, x and y, in a card
-    // (see CornerCard) beside where it was when the card opened. The window answers the card's signals; a
-    // click elsewhere on the table keeps what was typed.
-    void openCorner(const session::Outcome::CornerField& what);
-    CornerCard* cornerCard() const { return cornerCard_; }
-    // A dart just added, or one whose corner is double-clicked, is asked for its numbers and its kind of
-    // legs, in a card (see DartCard) beside its opening, which stays where it opened. The window answers
-    // the card's signals; a click elsewhere on the table keeps the dart.
     void openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown);
     DartCard* dartCard() const { return dartCard_; }
-    // A crease the Crease tool has just made or clicked, or one whose line or pleat's fold is double-clicked in
-    // the edge mode, is asked for its numbers in a card (see CreaseCard) beside the middle of its line, which
-    // stays where it opened. The window answers the card's signals; a click elsewhere on the table keeps it.
     void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
     CreaseCard* creaseCard() const { return creaseCard_; }
-    // A shape just drawn with the Rectangle, Circle or Ring tool is asked for its numbers in a card (see
-    // ShapeCard) under it, or over it where it `hangsDown` from where it was placed (a ring), so that it grows
-    // away from the card. The card stays where it opened while the shape changes. The window answers its edits.
+    // Under the shape, or over it where it `hangsDown` from where it was placed (a ring), so that it grows away from it.
     void openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown);
     ShapeCard* shapeCard() const { return shapeCard_; }
+    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
+    PointCard* pointCard() const { return pointCard_; }
+    void openCorner(const session::Outcome::CornerField& what);
+    CornerCard* cornerCard() const { return cornerCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -482,9 +465,9 @@ private:
     void turnGrain(GrainHeld& held, QPointF to, bool snapping);
     void paintGrain(QPainter& p) const;
     bool allSeamsShown_ = false;
-    mutable std::vector<std::pair<SeamId, QString>> longerSides_;
-    void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;
-    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }  // `full`: whether each seam is drawn in full
+    std::vector<std::pair<SeamId, QString>> longerSides_;
+    void paintLongerSides(QPainter& p, const std::vector<bool>& full);
+    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }
     bool drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
@@ -579,7 +562,6 @@ private:
     // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
-    // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     // Puts a card beside `anchor` on the screen, on the `outward` side, inside the view. Every card on the table
     // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
     // border would push the card back over any of it, the card goes on the first other side of the first
