@@ -2506,9 +2506,12 @@ Case sleeveLetGo(double particles) {
 // A set-up once more, and how much of its film is another one than the first time: to the last digit, at any moment.
 void askAgain(Case& made, const std::function<Case()>& setup) {
     const Case again = setup();
-    double farthest = made.film.size() == again.film.size() ? 0.0 : std::numeric_limits<double>::infinity();
-    for (std::size_t f = 0; f < std::min(made.film.size(), again.film.size()); ++f)
-        for (std::size_t i = 0; i < made.film[f].points.size(); ++i) farthest = std::max(farthest, length(made.film[f].points[i] - again.film[f].points[i]));
+    double farthest = 0.0;
+    const auto compare = [&](const Moment& one, const Moment& other) {
+        for (std::size_t i = 0; i < one.points.size(); ++i) farthest = std::max(farthest, length(one.points[i] - other.points[i]));
+    };
+    for (std::size_t f = 0; f < std::min(made.film.size(), again.film.size()); ++f) compare(made.film[f], again.film[f]);
+    compare(made.film.back(), again.film.back());  // a film has more pictures where the cloth moves more
     made.asked.push_back({"furthest a place is from where it was the first time, at any moment", 0, farthest * 10.0, 0.001, "mm"});
 }
 
