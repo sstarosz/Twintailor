@@ -49,6 +49,9 @@ Tried, and not kept:
 - In the physics rating cloth that is folded sharply goes through itself less. Mean number of crossings at the end, 20 particle
   distances each: a ruffle three times as long as its seam 7 (before 49), one twice as long 3 (4), a box with
   folded corners 2 (4). Two pressed knife pleats are as before (3).
+- Cloth pressed with creases gains less or nothing, whatever the crease's angle (a second check, particle distances at which it goes through
+  itself: before, creases looked at too, as decided): two knife pleats 4, 0, 3; six creases under a heavy sheet 8, 0, 8; a light sheet with a few
+  creases of 40 degrees dropped in a heap 23, 0, 7 of 24. Not tried: to pass by only across creases that are folded nearly shut.
 - A narrow band of finer particles, folded up over the end of a tube on a post, goes through the tube at 2 of 24 distances
   (before 24).
 - Pressed pleats come to rest as before.
