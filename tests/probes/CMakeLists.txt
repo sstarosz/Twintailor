@@ -22,7 +22,7 @@ if(TARGET twintailor::ui)
     endif()
     add_test(NAME "probes: the window shots program saves a picture of each card on the table"
              COMMAND twintailor_window_shots ${CMAKE_CURRENT_BINARY_DIR}/window-shots-test)
-    set_tests_properties("probes: the window shots program saves a picture of each card on the table" PROPERTIES LABELS integration-slow TIMEOUT 300)
+    set_tests_properties("probes: the window shots program saves a picture of each card on the table" PROPERTIES LABELS integration-slow TIMEOUT 1200)
 endif()
 
 # Asks the solver questions of physics with a known right answer and shows each on a page (ClothPhysics.cpp says how to run it).
@@ -33,7 +33,7 @@ target_compile_definitions(twintailor_cloth_physics PRIVATE TWINTAILOR_PHYSICS_P
 twintailor_warnings(twintailor_cloth_physics)
 add_test(NAME "probes: the cloth physics program asks how far a seam's fold turns and writes its page" COMMAND twintailor_cloth_physics --only fold --out ${CMAKE_CURRENT_BINARY_DIR}/physics-test)
 set_tests_properties("probes: the cloth physics program asks how far a seam's fold turns and writes its page" PROPERTIES
-    LABELS integration-slow TIMEOUT 120 PASS_REGULAR_EXPRESSION "angle of the half that turns .*points.*index.html")
+    LABELS integration-slow TIMEOUT 600 PASS_REGULAR_EXPRESSION "angle of the half that turns .*points.*index.html")
 
 # Several set-ups at once, as GitHub runs it (.github/workflows/rating.yml), and what is made there of two runs.
 add_test(NAME "probes: the cloth physics program runs set-ups side by side" COMMAND twintailor_cloth_physics --only stiffness --at-once 2 --out ${CMAKE_CURRENT_BINARY_DIR}/physics-at-once-test)

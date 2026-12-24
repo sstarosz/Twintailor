@@ -7193,7 +7193,7 @@ TEST_CASE("a length is dragged from the number typed, whatever sign the system w
         std::string was = std::setlocale(LC_ALL, nullptr);
         ~Locale() { std::setlocale(LC_ALL, was.c_str()); }
     } restored;
-    if (!std::setlocale(LC_ALL, "de-DE")) SKIP("This machine has no German locale.");
+    if (!std::setlocale(LC_ALL, "de-DE") && !std::setlocale(LC_ALL, "de_DE.UTF-8")) SKIP("This machine has no German locale.");
     ValueField field(Unit::Length);
     field.setDragWhileTyping(true);
     field.resize(100, 24);
