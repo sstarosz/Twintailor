@@ -52,7 +52,7 @@ Tried, and not kept:
 - A narrow band of finer particles, folded up over the end of a tube on a post, goes through the tube at 2 of 24 distances
   (before 24).
 - Pressed pleats come to rest as before.
-- Smooth garments take as long a step as before (T-shirt, T-shirt and trousers). Cloth that is all folds has more near it to look at: the Pleated skirt
-  takes 24 to 27 ms a step (before 22), the Flared pleated skirt 36 ms (29 to 34).
+- Step time (Linux, 4 cores): the T-shirt 22 ms (before 20), the Fitted shirt 39 to 47 ms (38 to 45), with trousers 130 to 133 ms while it is sewn
+  (105 to 128). The two pleated skirts take as long as before.
 - Neighbours that lie flat when near cloth is searched for are not in the list, and nothing keeps them apart until the next search. That comes at the latest
   when two particles may have come 0.3 cm nearer to each other. By that, particles 0.7 cm apart and more should not fold shut unseen; finer cloth that moves fast could.
