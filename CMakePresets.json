@@ -252,6 +252,24 @@
             }
         },
         {
+            "name": "x64-linux-gcc-ci",
+            "displayName": "Unit and integration tests, no benchmarks (Release, as CI runs them)",
+            "configurePreset": "x64-linux-gcc",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8,
+                "timeout": 600
+            },
+            "filter": {
+                "exclude": {
+                    "label": "benchmark"
+                }
+            }
+        },
+        {
             "name": "x64-linux-gcc-quick",
             "displayName": "While working: unit and integration tests without the slow ones (Release)",
             "configurePreset": "x64-linux-gcc",

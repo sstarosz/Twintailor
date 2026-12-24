@@ -46,7 +46,8 @@ something out with another compiler.
 
 Everything builds with GCC and with Clang, the window too, and the tests run
 without a display. Built and tested on Fedora 45 with GCC 16.2, Clang 23.1 and
-its Qt 6.12; other versions are not tried. The window and its 3D view
+its Qt 6.12, and on Ubuntu 26.04 with GCC 15.2, Clang 21.1 (built only) and its
+Qt 6.10, as [CI](#continuous-integration) does; other versions are not tried. The window and its 3D view
 were opened under Wayland and X11 (KDE). Fedora's packages, after a full update, without which
 the desktop can be left with parts that do not fit each other:
 
@@ -67,7 +68,7 @@ vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
 `x64-linux-clang` is the same with Clang. The benchmarks' limits and baselines
 are those of MSVC on the owner's PC: on another machine compare a branch with
 `main`, not with them. There is no package to hand out and no clang-tidy preset
-for Linux, and CI does not build it.
+for Linux.
 
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own, that
@@ -126,14 +127,27 @@ To run the same tests locally:
 
     ctest --preset x64-win-msvc2026-ci
 
+`.github/workflows/linux.yml` does the same on Ubuntu 26.04, in jobs of its own
+beside the Windows ones: GCC builds everything and runs the tests, half of them on
+each of two runners (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything.
+A release does not wait for it. It tells whether the program works on Linux;
+Windows stays the measure. It differs from Windows' run in this:
+
+- The renderer's tests run, drawn by the processor (Mesa's lavapipe).
+- The window's tests see one font, Liberation Sans, which is as wide as Arial. With
+  the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
+  ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.
+- clang-tidy does not run ([#561](https://github.com/sstarosz/Twintailor/issues/561)).
+
 The Vulkan SDK is named by its number and each action by its commit, with the
 version in a comment, so that a commit is built the same way on another day.
 To take a newer one, change both together; the test "release: the workflows
 name exact tools" refuses a floating name. Not fixed: GitHub's runner images
-(with MSVC, CMake, Ninja and vcpkg) and the Python that fetches Qt.
+(with MSVC, GCC, Clang, CMake, Ninja and vcpkg), the Python that fetches Qt, and
+Ubuntu's packages (Qt, Vulkan and the font of the Linux jobs).
 
-The runner has no graphics card, so the renderer's tests are skipped there,
-and the benchmarks are not run there (shared machines are too noisy for
+Windows' runner has no graphics card, so the renderer's tests are skipped there,
+and the benchmarks are run on neither (shared machines are too noisy for
 their limits): run them on your own machine when `sim`, `session` or the
 drawing changed.
 

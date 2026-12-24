@@ -735,6 +735,8 @@ label on GitHub.
   that part of the copy is drawn to what is left of it: in the Trousers sample, a split right back tangles the left leg.
 - The piece that a split across pleats takes off below the pleated edge has no pleat lines: its layers go through each
   other where they were folded, at about 50 places in the Pleated skirt sample after it is sewn back.
+- Cloth at rest settles elsewhere when its triangles are listed in another order, as they may be after a line is drawn
+  across a panel: 0.5 to 2.3 cm away in a small draped tube.
 - A drape opened from a file and played moves by up to 2.4 cm before it is at rest again, with nothing changed.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
   places where its sleeves go through its body.
@@ -790,7 +792,7 @@ label on GitHub.
 
 - On Linux the window is drawn with the system's font, which is wider than Windows': numbers and cards take
   more room. In a window 1700 pixels wide a dart's card is a few pixels wider than the table and is cut at
-  its edge; the test of the cards fails there for that. Under Wayland a few pixels at the edge of the
+  its edge; the test of the cards fails there for that, and CI, whose font is as wide as Arial, does not show it. Under Wayland a few pixels at the edge of the
   window's icon have a false colour. There is no
   package for Linux: the program is built from the source ([building](building.md#on-linux)).
 - A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
