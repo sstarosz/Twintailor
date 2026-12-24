@@ -137,6 +137,8 @@ Windows stays the measure. It differs from Windows' run in this:
 - The window's tests see one font, Liberation Sans, which is as wide as Arial. With
   the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
   ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.
+- The runner's GCC builds for newer processors (`-march=x86-64-v3`) and may round a product and a sum at once, which
+  MSVC does not. A result that must be exact, such as a drape brought back by undo, may not depend on it.
 - clang-tidy does not run ([#561](https://github.com/sstarosz/Twintailor/issues/561)).
 
 The Vulkan SDK is named by its number and each action by its commit, with the
