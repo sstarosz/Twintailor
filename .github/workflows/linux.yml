@@ -32,11 +32,17 @@ permissions:
 
 jobs:
   linux-gcc:
-    name: Linux, GCC, Release (${{ matrix.half }} of 2)
+    name: Linux, GCC, Release, ${{ matrix.tests }}
+    # One half names tests and the other is all but those, so that no test can be in neither. Not by number: Catch2
+    # lists its tests in another order each time.
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        include:
+          - tests: avatar and window tests
+            which: --tests-regex
+          - tests: all other tests
+            which: --exclude-regex
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
@@ -93,15 +99,14 @@ jobs:
       - name: Show what sccache kept and what it compiled
         run: ${SCCACHE_PATH} --show-stats
 
-      # Every second test, from the first or from the second: neighbours are alike, so the halves take about as long.
       - name: Test
-        run: ctest --preset x64-linux-gcc-ci -I ${{ matrix.half }},,2 --output-junit "$GITHUB_WORKSPACE/test-results.xml"
+        run: ctest --preset x64-linux-gcc-ci ${{ matrix.which }} "^(avatar|qt):" --output-junit "$GITHUB_WORKSPACE/test-results.xml"
 
       - name: Keep the test results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: test-results-linux-${{ matrix.half }}
+          name: test-results-linux${{ matrix.which }}
           path: ${{ github.workspace }}/test-results.xml
           if-no-files-found: ignore
 
