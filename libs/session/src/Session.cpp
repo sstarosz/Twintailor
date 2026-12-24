@@ -70,9 +70,11 @@ struct Session::State {
     std::unique_ptr<Simulation> simulation;
     ClothNews cloth;
     bool prepared = false;  // the simulation was told to make the cloth ready that Play would start
-    struct Starting {       // what that cloth depends on, beside its mesh and where that is arranged
+    struct Starting {       // what that cloth depends on, beside where its mesh is arranged
+        std::uint64_t mesh = 0;  // ClothMesher::made
         BodyInUse body;
         std::vector<PanelId> inactive{}, frozen{};
+        sim::Watched watched = sim::Watched::Nothing;
         friend bool operator==(const Starting&, const Starting&) = default;
     };
     Starting starting;
@@ -469,8 +471,8 @@ void Session::followShapes(bool now) {
         simulation.setBody(state_->bodyForCloth());
         state_->bodyInUse = bodyNow;
     }
-    State::Starting starting{bodyNow, state_->scene.inactive, state_->scene.frozen};
-    const bool another = remeshed || rearranged || mesher.behind(editor_.meshVersion()) || !bodyReady() || starting != state_->starting;
+    State::Starting starting{mesher.made(), bodyNow, state_->scene.inactive, state_->scene.frozen, state_->clothWatched};
+    const bool another = rearranged || mesher.behind(editor_.meshVersion()) || !bodyReady() || starting != state_->starting;
     if (another) {
         simulation.callOff();
         state_->starting = std::move(starting);
@@ -651,6 +653,7 @@ bool Session::open(Document document, SceneState state) {
         return false;
     }
     dropCloth();
+    state_->simulation->callOff();  // now: making the mesh below wants the cores
     state_->playedAt.reset();
     state_->mesher.forget();
     state_->drapes.clear();

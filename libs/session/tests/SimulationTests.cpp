@@ -184,12 +184,16 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
         const char* what;
         sim::Body body{};
         bool leftOut = false, held = false;
+        bool afterStart = false;
     };
-    for (const Between& between : {Between{"nothing"}, Between{"another floor", floorAbove}, Between{"its panel left out", {}, true}, Between{"a hand", {}, false, true}}) {
+    for (const Between& between : {Between{"nothing"}, Between{"another floor", floorAbove}, Between{"its panel left out", {}, true}, Between{"a hand", {}, false, true},
+                                 Between{"another floor just after the start", floorAbove, false, false, true}, Between{"its panel left out just after the start", {}, true, false, true}}) {
         INFO(between.what);
         const auto handOver = [&](Simulation& simulation) {
-            if (between.leftOut) simulation.leaveOut({sheet});
-            simulation.start(mesh, arranged, between.body);
+            if (between.leftOut && !between.afterStart) simulation.leaveOut({sheet});
+            simulation.start(mesh, arranged, between.afterStart ? sim::Body{} : between.body);
+            if (between.afterStart) simulation.setBody(between.body);
+            if (between.leftOut && between.afterStart) simulation.leaveOut({sheet});
             if (between.held) simulation.hold(0, 0, {0, 150, 0});
         };
         Simulation onRequest(Threading::OneStepPerAdvance);

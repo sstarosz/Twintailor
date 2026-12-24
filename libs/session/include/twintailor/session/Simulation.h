@@ -62,7 +62,7 @@ public:
     // Makes ready, in the background, the cloth that start() would make of these and the first step it would take, so
     // that it moves at once. Nothing with Threading::OneStepPerAdvance, and nothing while there is a cloth.
     void prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
-    // start() will be told something else: what is still being made ready is left, so that nothing waits for it.
+    // start() will be told something else: what is made ready is thrown away, and left if it is not done, so that nothing waits for it.
     void callOff();
     // A new cloth, starting where it is arranged.
     void start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
@@ -114,8 +114,8 @@ public:
 
 private:
     // What is handed to the cloth: its work, and whether it is a follow(), which
-    // one with nothing moved a later follow() can stand in for, or a prepare(), which a later one can.
-    enum class Kind : char { Other, Follow, FollowMoving, Prepare };
+    // one with nothing moved a later follow() can stand in for.
+    enum class Kind : char { Other, Follow, FollowMoving };
     struct Change {
         std::function<void()> work;
         Kind kind = Kind::Other;
@@ -127,6 +127,8 @@ private:
     void carryOut(const Work& work);
     void drop(const char* why);
     void publish();
+    void stepBack();
+    void tell(ClothNews& into, const sim::Cloth& cloth) const;
     void leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh) const;
     bool stepOnce();
     void restIfStill();
@@ -140,19 +142,19 @@ private:
 
     // The cloth's own things: touched only by whoever runs the cloth.
     std::optional<sim::Cloth> cloth_;
-    // A cloth one step on, if it meets this body in it and nothing else happens to it before.
+    // Of a cloth that has taken its first step before it was to: where it started, and what is told of it until that step is due.
     struct Ahead {
-        sim::Cloth cloth;
-        sim::Body body;
-    };
-    struct Ready {
-        std::shared_ptr<const sim::ClothMesh> mesh;
         sim::Placement arranged;
-        sim::Cloth cloth;
-        std::optional<Ahead> ahead;
+        ClothNews told;
     };
-    std::optional<Ready> ready_;  // prepare()'s
-    std::optional<Ahead> ahead_;  // cloth_'s
+    std::optional<Ahead> ahead_;  // of cloth_, until its first step or until something else is to happen to it first
+    struct Ready {                // prepare()'s
+        std::shared_ptr<const sim::ClothMesh> mesh;
+        sim::Body body;
+        sim::Cloth cloth;
+        Ahead ahead;
+    };
+    std::optional<Ready> ready_;
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
     sim::Watched watched_ = sim::Watched::Nothing;
@@ -163,7 +165,7 @@ private:
     };
     std::optional<Held> held_;
     // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
-    void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt);
+    void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt, std::optional<Ahead> ahead = std::nullopt);
     void forget();  // no cloth, no mesh, nothing held
     bool failed_ = false;
     bool resting_ = false;
