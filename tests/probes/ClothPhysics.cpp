@@ -2665,6 +2665,173 @@ Case turnedOver(double particles) {
     return made;
 }
 
+// Cloth that starts through cloth, as a hand, a new pattern or a bad start leaves it. The solver has to see which part is on
+// the wrong side and bring that back. How long that takes is shown. `wrong` says how much of the cloth is on the wrong side at
+// the end: cloth that went through whole crosses nothing.
+void untangle(Case& made, Bench& bench, const std::string& what, const std::function<double()>& wrong) {
+    constexpr int steps = 240;
+    int crossed = 0;  // the last step at which some cloth goes through cloth
+    for (int i = 1; i <= steps; ++i) {
+        bench.step();
+        if (!made.film.back().crossing.empty()) crossed = i;
+    }
+    made.asked.push_back({what, 0, wrong(), 10, "%", true});
+    askCrossings(made, bench);
+    made.asked.push_back({"seconds until no cloth goes through cloth any more, 4 if some still does", 0, crossed / 60.0, 1, "s", true, true});
+}
+
+// How much of the second panel is not in front of the first where it lies over it: `behind` counts what the first covers.
+double partBehind(const Bench& bench) {
+    double behind = 0.0;
+    for (const Vec3& place : bench.at(1)) behind += coveredBy(bench, 0, place, {0, 0, 1}) ? 100.0 : 0.0;
+    return behind / static_cast<double>(bench.at(1).size());
+}
+
+// The two hang from their upper edges, the second in front of the first.
+Bench hungThrough(Setup& setup, Case& made, double wide, double particles, const std::function<Vec3(Vec3)>& bent) {
+    constexpr double side = 24.0, middle = 100.0, apart = 0.8;
+    const FabricId fabric = setup.document.add(Fabric{});
+    setup.sheet(side, side, fabric, particles, {{0, middle, 0}, {1, 0, 0}, {0, 1, 0}});
+    setup.sheet(wide, side, fabric, particles, {});
+    setup.bent.back() = [=](Vec2 at) { return bent({at.x + 0.37, middle + at.y + 0.23, apart}); };  // no particle right in front of another
+    Bench bench(setup, made, 240, 2 * framesShown);
+    for (uint32_t p = 0; p < 2; ++p)
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i)
+            if (bench.flat[p][i].y > side / 2.0 - 0.01) bench.cloth->pin(p, i);
+    return bench;
+}
+
+constexpr const char* tangledSince = "2026-12-24 14:30";
+
+enum class Through { Corner, Middle, LowerPart };
+Case hungCrossed(Through what, double particles) {
+    Case made{.test = "tangled", .name = what == Through::Corner ? "a corner of a hung sheet is through the sheet behind it" : what == Through::Middle ? "the middle of a hung sheet bulges through the sheet behind it" : "the lower part of a hung sheet is through the sheet behind it", .particles = particles, .properties = {Property::OnCloth}, .added = tangledSince,
+              .says = what == Through::LowerPart ? "Two sheets hang from their upper edges. The lower third of the front one starts behind the other, from side to side. It should come back and hang in front."
+                                                 : "Two sheets hang from their upper edges. A part of the front one starts through the other. It should come back and hang in front."};
+    Setup setup;
+    Bench bench = hungThrough(setup, made, what == Through::LowerPart ? 18.0 : 24.0, particles, [=](Vec3 at) {
+        if (what == Through::Middle) return at - Vec3{0, 0, 2.6 * std::exp(-(at.x * at.x + (at.y - 98.0) * (at.y - 98.0)) / 30.0)};
+        // Bent back along a line, level or across the corner.
+        const Vec3 on = what == Through::Corner ? Vec3{12, 98, at.z} : Vec3{0, 96, at.z}, out = what == Through::Corner ? normalized(Vec3{1, -1, 0}) : Vec3{0, -1, 0};
+        const double past = dot(at - on, out);
+        return past <= 0.0 ? at : at + out * (past * (std::cos(0.7) - 1.0)) - Vec3{0, 0, past * std::sin(0.7)};
+    });
+    untangle(made, bench, "part of the front sheet that is behind the other", [&] { return partBehind(bench); });
+    return made;
+}
+
+// Either may end on top: nothing says which one belongs there.
+Case crossedOnTheFloor(double particles) {
+    Case made{.test = "tangled", .name = "two sheets that lie through each other on the floor", .particles = particles, .properties = {Property::OnCloth}, .added = tangledSince,
+              .says = "Two sheets lie on the floor. At the left one is on top, at the right the other. One of them should end on top everywhere, no matter which."};
+    constexpr double wide = 24.0, deep = 18.0, steep = 0.1;
+    Setup setup;
+    setup.ground = true;
+    const FabricId fabric = setup.document.add(Fabric{});
+    for (const double way : {1.0, -1.0}) {
+        setup.sheet(wide, deep, fabric, particles, {});
+        setup.bent.back() = [=](Vec2 at) { return Vec3{at.x + (way < 0.0 ? 0.37 : 0.0), 1.8 + way * steep * at.x, -at.y + (way < 0.0 ? 0.23 : 0.0)}; };
+    }
+    Bench bench(setup, made, 240, 2 * framesShown);
+    untangle(made, bench, "part of a sheet that is not on the side most of it is on", [&] {
+        double over = 0.0, under = 0.0;
+        for (const Vec3& place : bench.at(1)) {
+            if (coveredBy(bench, 0, place, {0, 1, 0})) under += 1.0;
+            else if (coveredBy(bench, 0, place, {0, -1, 0})) over += 1.0;
+        }
+        return 100.0 * std::min(over, under) / std::max(over + under, 1.0);
+    });
+    return made;
+}
+
+Case loopThroughItself(double particles) {
+    Case made{.test = "tangled", .name = "a hung sheet whose lower edge has gone round and through itself", .particles = particles, .properties = {Property::OnItself}, .added = tangledSince,
+              .says = "A sheet hangs from its upper edge. Its lower part goes round in a loop and its last 5 cm stick out through the sheet at the back. They should slip back out and all of it should hang straight."};
+    constexpr double wide = 18.0, tall = 30.0, top = 115.0, straight = 14.0, round = 2.2, turned = 1.6 * pi;
+    Setup setup;
+    setup.sheet(wide, tall, setup.document.add(Fabric{}), particles, {});
+    setup.bent.back() = [=](Vec2 at) {
+        const double down = tall / 2.0 - at.y, angle = std::clamp((down - straight) / round, 0.0, turned), past = std::max(0.0, down - straight - turned * round);
+        return Vec3{at.x, top - std::min(down, straight) - round * std::sin(angle) - past * std::cos(turned), round - round * std::cos(angle) + past * std::sin(turned)};
+    };
+    Bench bench(setup, made, 240, 2 * framesShown);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y > tall / 2.0 - 0.01) bench.cloth->pin(0, i);
+    untangle(made, bench, "how much higher than straight its lower edge hangs, of its length", [&] {
+        double highest = 0.0;
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+            if (bench.flat[0][i].y < -tall / 2.0 + 0.01) highest = std::max(highest, bench.at(0)[i].y - (top - tall));
+        return 100.0 * highest / tall;
+    });
+    made.right.push_back(outline({{0, top - tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, wide, tall));
+    return made;
+}
+
+// The three layers of the pleat lie in their order at the top, and in the opposite one below.
+Case pleatCaught(double particles) {
+    Case made{.test = "tangled", .name = "a pressed pleat whose lower half is caught on the wrong side", .particles = particles, .properties = {Property::OnItself, Property::Fold}, .added = tangledSince,
+              .says = "A sheet with one pressed knife pleat hangs from its upper edge. In its lower half the layers start in the opposite order, so that they go through each other half way down. They should change places and lie as they are pressed."};
+    constexpr double wide = 26.0, tall = 24.0, first = 10.0, second = 16.0, layer = 0.5;
+    Setup setup;
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(wide, tall, setup.document.add(Fabric{}), particles, {}, &rect);
+    for (const auto& [at, angle] : {std::pair{first, -180.0}, {second, 180.0}}) {
+        const OpRef<LineBetween> line = setup.document.add(sheet, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+        setup.document.add(sheet, Crease{.line = line.line(), .angle = angle});
+    }
+    constexpr double pleat = second - first;
+    setup.bent.back() = [=](Vec2 at) {
+        const double along = at.x + wide / 2.0, order = layer * std::clamp((at.y + 2.0) / 5.0, -1.0, 1.0), folded = std::clamp((along - first) / pleat, 0.0, 1.0);
+        return Vec3{along - 2.0 * pleat * folded - 7.0, 100.0 + at.y, -2.0 * order * folded};
+    };
+    Bench bench(setup, made, 240, 2 * framesShown);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y > tall / 2.0 - 0.01) bench.cloth->pin(0, i);
+    untangle(made, bench, "part of the pleat's lower half that is in front of the cloth it belongs behind", [&] {
+        double inFront = 0.0, all = 0.0;
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+            const Vec2 at = bench.flat[0][i];
+            const double along = at.x + wide / 2.0;
+            if (at.y > -2.0 || along < first + 1.0 || along > second - 1.0) continue;
+            const Vec2 over{2.0 * first - along - wide / 2.0, at.y};  // the place it was folded onto
+            const auto there = static_cast<std::size_t>(std::ranges::min_element(bench.flat[0], {}, [&](Vec2 each) { return std::hypot(each.x - over.x, each.y - over.y); }) - bench.flat[0].begin());
+            all += 1.0, inFront += bench.at(0)[i].z > bench.at(0)[there].z ? 1.0 : 0.0;
+        }
+        return 100.0 * inFront / all;
+    });
+    return made;
+}
+
+// Nothing goes through anything when it starts.
+Case hemLaidUp(double particles) {
+    Case made{.test = "tangled", .name = "a tube whose hem is turned up already", .particles = particles, .properties = {Property::OnItself, Property::Fold, Property::Seam}, .added = tangledSince,
+              .says = "A tube hangs from its upper edge. Its lowest 6 cm are turned up on the outside, along a pressed crease, and start there, clear of the tube. The hem should stay outside all the way round."};
+    constexpr double around = 40.0, tall = 30.0, hem = 6.0, middle = 100.0, round = around / (2.0 * pi) + 0.15, clear = 0.35, foldHeight = 0.6;
+    Setup setup;
+    OpRef<Rect> rect;
+    const PanelId tube = setup.sheet(around, tall, setup.document.add(Fabric{}), particles, {}, &rect);
+    setup.bent.back() = [=](Vec2 at) {
+        const double past = std::max(0.0, hem - tall / 2.0 - at.y), out = round + clear * std::min(1.0, past / foldHeight), angle = at.x / around * 2.0 * pi;
+        return Vec3{out * std::sin(angle), middle + at.y + 2.0 * past, out * std::cos(angle)};
+    };
+    const OpRef<LineBetween> line = setup.document.add(tube, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, Expr(hem)}, .to = rect.bottomRight(), .toOffset = {0_cm, Expr(hem)}});
+    setup.document.add(tube, Crease{.line = line.line(), .angle = 180.0});
+    setup.document.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
+    Bench bench(setup, made, 240, 2 * framesShown);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y > tall / 2.0 - 0.01) bench.cloth->pin(0, i);
+    untangle(made, bench, "part of the hem that is inside the tube", [&] {
+        double inside = 0.0, all = 0.0;
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+            if (bench.flat[0][i].y > hem - tall / 2.0 - 1.0) continue;
+            const Vec3 place = bench.at(0)[i], out = normalized(Vec3{place.x, 0, place.z});
+            all += 1.0, inside += coveredBy(bench, 0, place + out * 0.02, out) ? 1.0 : 0.0;
+        }
+        return 100.0 * inside / all;
+    });
+    return made;
+}
+
 // Runs the set-ups, so many at once: whoever has finished one takes the next, so that a long one keeps no other waiting.
 // The answers come in the order of the set-ups and do not depend on how many run at once; the time of a step does.
 std::vector<Case> run(const std::vector<std::function<Case()>>& setups, unsigned atOnce, bool again) {
@@ -2767,7 +2934,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : arg == "--at-once" ? &atOnce : nullptr;
-            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast or rest.");
+            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled or rest.");
             *value = argv[++i];
         }
         if (out.empty()) throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
@@ -2888,6 +3055,13 @@ int main(int argc, char** argv) {
                 for (const bool onFloor : {false, true})
                     for (const double speed : {100.0, 250.0}) ask([=] { return letGo(onFloor, speed, particles); });
                 ask([=] { return tangledFall(particles); });
+            }
+            if (wanted("tangled")) {
+                for (const Through what : {Through::Corner, Through::Middle, Through::LowerPart}) ask([=] { return hungCrossed(what, particles); });
+                ask([=] { return crossedOnTheFloor(particles); });
+                ask([=] { return loopThroughItself(particles); });
+                ask([=] { return pleatCaught(particles); });
+                ask([=] { return hemLaidUp(particles); });
             }
             if (wanted("rest")) {
                 for (const Elsewhere what : {Elsewhere::SeamsGivenUp, Elsewhere::HandLetsGo}) ask([=] { return atRest(what, particles); });

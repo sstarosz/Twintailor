@@ -71,6 +71,7 @@ and the 3D renderer displays the arranged or draped cloth.
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
+| `tests/scenes/` | Project files that show one thing each, to open in the window; `SceneTests` opens and plays them all | |
 | `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
 
 Never make `core` depend on anything, never put drawing in `core`, `sim` or
