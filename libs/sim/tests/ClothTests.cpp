@@ -2689,6 +2689,63 @@ TEST_CASE("a line across the front of a draped tube leaves the cloth where it ha
     EXPECT((later < 1.0 && crossings(changed, carried.positions()) == 0), "and nothing much as it comes to rest again");
 }
 
+TEST_CASE("cloth stretched over a body stays where it rests when it is made again as it is", "[slow]")
+{
+    // As by an edit that changes nothing on it. How hard it squeezed hung on how far near cloth had been looked for while it
+    // still moved, so it slipped along the body once that was looked for again. From one start it may slip by chance.
+    constexpr int starts = 12;
+    double mean = 0.0;
+    for (int start = 0; start < starts; ++start) {
+        Document doc;
+        const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> one = doc.add(front, Rect{.width = 30_cm, .height = 30_cm}), other = doc.add(back, Rect{.width = 30_cm, .height = 30_cm});
+        doc.add(Seam::between({front, one.left()}, {back, other.right()}));
+        doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+        const double level = 50.0 + 0.03 * start;
+        doc.arrange(front, Arrangement{.placed = true, .at = {0, level, 9}, .wrap = 150});
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, level, -9}, .turn = 180, .wrap = 150});
+        const Body cone = bodyFrom(tests::limb({0, 80, 0}, {0, 20, 0}, 3, 16, 48));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc)), again = mesh;
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, cone, 4.0);
+        REQUIRE(!cloth.sewing());
+        Cloth carried = Cloth::continued(again, arranged(doc, again), cloth, mesh);
+        run(carried, cone, 1.0);
+        double off = 0.0;
+        for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+            for (std::size_t i = 0; i < mesh.panels[p].points.size(); ++i) off = std::max(off, length(carried.positions()[p][i] - cloth.positions()[p][i]));
+        mean += off / starts;
+    }
+    std::printf("      cloth made again as it is moves %.3f cm, the mean of %d starts\n", mean, starts);
+    EXPECT(mean < 0.1, "it stays, but for a hair");
+}
+
+TEST_CASE("a tube sewn round a body does not fold through itself where its side seams end", "[slow]")
+{
+    // The search passes by what lies right beside a seam. As the seams met, still fast, cloth there had room to go through the
+    // cloth across the seam, and stayed through it: at 8 of these starts.
+    constexpr int starts = 18;
+    const Body cone = bodyFrom(tests::limb({0, 80, 0}, {0, 20, 0}, 3, 16, 48));
+    int caught = 0;
+    for (int start = 0; start < starts; ++start) {
+        Document doc;
+        const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> one = doc.add(front, Rect{.width = 42_cm, .height = 30_cm}), other = doc.add(back, Rect{.width = 42_cm, .height = 30_cm});
+        doc.add(Seam::between({front, one.left()}, {back, other.right()}));
+        doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+        const double wrap = 150.0 + 0.13 * start;
+        doc.arrange(front, Arrangement{.placed = true, .at = {0, 50, 9}, .wrap = wrap});
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, 50, -9}, .turn = 180, .wrap = wrap});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, cone, 2.0);
+        REQUIRE((cloth.sound() && !cloth.sewing()));
+        caught += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
+    }
+    std::printf("      a tube sewn round a cone goes through itself at %d of %d starts\n", caught, starts);
+    EXPECT(caught <= 2, "at hardly any start");
+}
+
 // #208
 TEST_CASE("a skirt of a front and a back that hangs in folds over a cone gets fuller, and then longer, with no cloth through cloth")
 {

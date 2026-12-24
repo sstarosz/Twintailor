@@ -1724,7 +1724,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     double furthest = 0.0;
     for (const double ahead : farAhead_) furthest = std::max(furthest, ahead);
     const auto roomOf = [&](std::size_t i) {
-        room_[i] = searchedWithin_ + 2.0 * (further_[i] - moved_[i] - farAhead_[i]);
+        // How hard stretched cloth squeezes hangs on its room, so what the search looked further for gives room to the side only
+        // while the particle is as fast: at rest it slipped once the next search looked less far. What lies right beside a seam
+        // is in no pair, and nothing else keeps it from the cloth across the seam: it gets no more than it surely has.
+        const bool unseen = nearby_ && nearby_->isBesideASeam(static_cast<uint32_t>(i)) && cloth.heldUp[cloth.panelOf[i]] == 0;
+        room_[i] = unseen ? mayTouch : searchedWithin_ + 2.0 * std::min(further_[i] - moved_[i] - farAhead_[i], farAhead_[i]);
         // Cloth that goes through cloth is not held by it while its seams are drawn shut: a seam brings it round the other
         // cloth, and held, it would stay behind, stretched. Cloth it does not go through still holds it.
         if (tangled_[i] != 0 && cloth.isSewn(i)) room_[i] = std::numeric_limits<double>::infinity();

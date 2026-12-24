@@ -86,6 +86,7 @@ public:
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
     // Whether the two are sewn to each other, or one to a neighbour of the other in its pattern.
     bool besideBySeam(uint32_t a, uint32_t b) const { return !bySeam_.empty() && std::ranges::binary_search(bySeam_[a], b); }
+    bool isBesideASeam(uint32_t a) const { return !bySeam_.empty() && !bySeam_[a].empty(); }
 
     // The search for cloth that moves little until the next one. Of the pairs nearer than `reach` it lists those nearer than
     // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). Folded neighbours are few, and all listed. And it finds which side of a
