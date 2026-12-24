@@ -24,8 +24,9 @@ enum class WhenBusy : std::uint8_t {
 // Calls call(work, 0) ... call(work, count - 1): what spread() hands its work to.
 void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy);
 
-// Calls work(0) ... work(count - 1), each once, on threads that take the next
-// as they finish one, and returns when all are done. If one throws (out of
+// Calls work(0) ... work(count - 1), each once, and returns when all are done.
+// Each thread has a share of them, the same from call to call, and helps the
+// others once it is through with it. If one throws (out of
 // memory), no more are begun, and the first error comes out here, on the
 // caller's thread: one that left another thread would end the program.
 //

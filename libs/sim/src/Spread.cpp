@@ -1,6 +1,7 @@
 #include "Spread.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <exception>
@@ -12,21 +13,34 @@
 namespace twintailor::sim {
 namespace {
 
-// One call of spread(): its pieces are taken one after another by whoever works on it.
+// One call of spread(). Its pieces are cut into shares, one for each thread, which does its own share first and then what
+// is left of the others'. So a thread gets the same pieces again from one call to the next, and finds what they are about in
+// its core's own memory: taken by whoever came first, the parts of a cloth went from core to core all through a step, and
+// three cores were no faster than one.
 struct Job {
     std::size_t count;
     void (*call)(const void*, std::size_t);
     const void* work;
-    std::atomic<std::size_t> next{0};
+    std::size_t shares = std::clamp<std::size_t>(threadsToUse(), 1, mostShares);
     std::once_flag once{};
     std::exception_ptr failed{};
 
-    void take() {
+    static constexpr std::size_t mostShares = 16;
+    struct alignas(64) Next {  // on a cache line of its own
+        std::atomic<std::size_t> begun{0};  // how many pieces of the share are
+    };
+    std::array<Next, mostShares> next{};
+
+    // `thread` says whose share is done first: 0 is the caller's.
+    void take(std::size_t thread) {
         try {
-            for (std::size_t i = next++; i < count; i = next++) call(work, i);
+            for (std::size_t k = 0; k < shares; ++k) {
+                const std::size_t share = (thread + k) % shares, from = count * share / shares, end = count * (share + 1) / shares;
+                for (std::size_t i = from + next[share].begun++; i < end; i = from + next[share].begun++) call(work, i);
+            }
         } catch (...) {
             std::call_once(once, [&] { failed = std::current_exception(); });
-            next = count;
+            for (Next& one : next) one.begun = count;
         }
     }
 };
@@ -61,7 +75,7 @@ public:
     // else waiting for them would never end.
     Workers() {
         try {
-            for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this] { serve(); });
+            for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this, k] { serve(k); });
         } catch (...) {
             sendAway();
             throw;
@@ -78,7 +92,7 @@ public:
         job_ = &job;
         ++round_;
         round_.notify_all();
-        job.take();
+        job.take(0);
         // A worker says it is at work before it looks for the job, and the job is taken away before who is at work is
         // looked at: one that is late finds no job, and one that found it is waited for.
         job_ = nullptr;
@@ -88,13 +102,13 @@ public:
     }
 
 private:
-    void serve() {
+    void serve(std::size_t thread) {
         for (std::size_t seen = 0; !quit_;) {
             lookFor([&] { return round_ != seen; });
             round_.wait(seen);
             seen = round_;
             ++atWork_;
-            if (Job* const job = job_) job->take();
+            if (Job* const job = job_) job->take(thread);
             if (--atWork_ == 0) atWork_.notify_all();
         }
     }
@@ -122,17 +136,17 @@ CoresAwake::~CoresAwake() { --keptAwake; }
 void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
     Job job{count, call, work};
     if (count <= 1 || threadsToUse() <= 1) {
-        job.take();
+        job.take(0);
     } else {
         static Workers workers;
         if (workers.work(job)) {
             // done
         } else if (whenBusy == WhenBusy::WorkAlone) {
-            job.take();
+            job.take(0);
         } else {
             std::vector<std::jthread> others;
-            for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) others.emplace_back([&] { job.take(); });
-            job.take();
+            for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) others.emplace_back([&job, k] { job.take(k); });
+            job.take(0);
         }  // the others are waited for as they go
     }
     if (job.failed) std::rethrow_exception(job.failed);
