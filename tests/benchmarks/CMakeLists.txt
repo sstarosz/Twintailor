@@ -29,6 +29,19 @@ set_tests_properties("benchmark: the parts of the solver, one after another, are
 add_test(NAME "benchmark: the parts of the solver are a step of it where garments are worn over each other, and those that keep them so ask for no memory" COMMAND twintailor_solver_parts ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-moments 15 --only garments --runs 2)
 set_tests_properties("benchmark: the parts of the solver are a step of it where garments are worn over each other, and those that keep them so ask for no memory" PROPERTIES LABELS integration-slow TIMEOUT 300)
 
+# What a step costs on one core and on more (StepCost.cpp says how to run it). It times the library's spread() from outside:
+# Spread.cpp is compiled in once more, with the function that deals out the work under another name, and the program puts its
+# own in that one's place.
+add_executable(twintailor_step_cost StepCost.cpp ${PROJECT_SOURCE_DIR}/libs/sim/src/Spread.cpp)
+set_source_files_properties(${PROJECT_SOURCE_DIR}/libs/sim/src/Spread.cpp PROPERTIES COMPILE_DEFINITIONS spreadOverWorkers=spreadOverTheLibrarysWorkers)
+target_link_libraries(twintailor_step_cost PRIVATE twintailor::sim twintailor::session)
+target_include_directories(twintailor_step_cost PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/src)
+target_compile_definitions(twintailor_step_cost PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+twintailor_warnings(twintailor_step_cost)
+# It fails if the cloth goes another way on another number of cores, or when the cores' work is done in another order.
+add_test(NAME "benchmark: the cloth goes the same way however many cores work on it, and in whatever order" COMMAND twintailor_step_cost ${CMAKE_CURRENT_BINARY_DIR}/step-cost-test 0 9 --runs 2)
+set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300)
+
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Core)
