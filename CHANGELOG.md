@@ -27,6 +27,8 @@
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
+- **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
+  drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
