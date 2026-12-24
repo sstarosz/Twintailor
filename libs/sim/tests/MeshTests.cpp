@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -948,6 +949,49 @@ TEST_CASE("a seam's fold that opens gives its stitches less and less fold toward
     EXPECT(tapers, "each stitch folds as far as its place along the seam says, towards the back, and holds half as firmly, less under 30 degrees");
     const ClothMesh plain = sewn(0.0, 0.0, 1.0);
     EXPECT((std::ranges::all_of(plain.stitches, [](const Stitch& stitch) { return stitch.fold == 0.0 && stitch.hold == 1.0; })), "a seam with no fold has stitches that turn nothing");
+}
+
+TEST_CASE("the rows of particles beside an edge that a seam folds back run on to the ends of the panel, so that a roll of cloth over the fold can go through it; a seam that folds it by 90 degrees or less lets a panel's particles be")
+{
+    constexpr double wide = 16.0, tall = 4.5;
+    const auto flap = [](double fold, double distance) {
+        Document doc;
+        const PanelId below = doc.add(Panel{.name = "below", .particleDistance = distance});
+        const OpRef<Rect> held = doc.add(below, Rect{.width = wide, .height = 3_cm});
+        const PanelId above = doc.add(Panel{.name = "flap", .particleDistance = distance});
+        const OpRef<Rect> turned = doc.add(above, Rect{.width = wide, .height = tall});
+        Seam seam = Seam::between({below, held.top()}, {above, turned.bottom()});
+        seam.fold = fold;
+        doc.add(seam);
+        return meshOf(doc, evaluate(doc)).panels[1];
+    };
+    // How much of the flap's width has sides of triangles along it, in one line at this height.
+    const auto straightAt = [](const PanelMesh& panel, double height) {
+        std::set<std::pair<uint32_t, uint32_t>> sides;
+        double sum = 0.0;
+        for (const auto& t : panel.triangles)
+            for (std::size_t k = 0; k < 3; ++k) {
+                const auto [a, b] = std::minmax(t[k], t[(k + 1) % 3]);
+                const Vec2 from = panel.points[a], to = panel.points[b];
+                if (std::abs(from.y - height) < 1e-6 && std::abs(to.y - height) < 1e-6 && sides.insert({a, b}).second) sum += std::abs(to.x - from.x);
+            }
+        return sum;
+    };
+    const auto spaceBeside = [](const PanelMesh& panel) {
+        double lowest = tall;
+        for (const Vec2 p : panel.points)
+            if (p.x < 1e-6 && p.y > 1e-6) lowest = std::min(lowest, p.y);
+        return lowest;
+    };
+    for (const double distance : {0.8, 0.95, 1.0, 1.05, 1.1}) {
+        const PanelMesh folded = flap(170.0, distance);
+        const double row = spaceBeside(folded);
+        EXPECT_NEAR(straightAt(folded, row), wide, "the first row runs from side edge to side edge");
+        EXPECT_NEAR(straightAt(folded, 2.0 * row), wide, "and the second");
+    }
+    const PanelMesh plain = flap(0.0, 1.0), square = flap(90.0, 1.0);
+    EXPECT(straightAt(plain, spaceBeside(plain)) < wide - 1.0, "with no fold no row runs through");
+    EXPECT((plain.points == square.points), "and with one of 90 degrees the particles are the same");
 }
 
 TEST_CASE("a panel that keeps its particles has them whatever is done to the panels sewn to it, and is sewn at every one of them")

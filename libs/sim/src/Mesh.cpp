@@ -735,6 +735,9 @@ constexpr double keptFromLines = 0.85;
 constexpr int smoothings = 4;
 // How many rows of even triangles lie along each side of a crease's line.
 constexpr int rowsBesideFolds = 2;
+// How near particles of the rows that run to a line's ends may be to others, as a share of how far apart they are:
+// the last one is moved a quarter of that towards its neighbour, off the edge the line ends at.
+constexpr double rowsKeptApart = 0.73;
 
 // The outline's and the creases' pieces, for how near a place is to them and whether it is inside.
 class Lines {
@@ -748,8 +751,6 @@ public:
             for (std::size_t row = rowOf(std::min(pieces_[i].first.y, pieces_[i].second.y)); row <= rowOf(std::max(pieces_[i].first.y, pieces_[i].second.y)); ++row)
                 rows_[row].push_back(static_cast<uint32_t>(i));
     }
-    // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach, double creaseReach) const {
         return cells_.anyNear(p, std::max(reach, creaseReach), [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < (i < outlinePieces_ ? reach : creaseReach); });
@@ -787,6 +788,62 @@ private:
     std::vector<std::vector<uint32_t>> rows_;  // the outline's pieces by the rows of height `rowHeight_` they cross
 };
 
+// A piece of a line that rows of particles are laid beside, and how far apart they are.
+struct RowsBeside {
+    Vec2 a, b;
+    double apart;
+    bool toTheEnds = false;  // each row runs on to the edges the line meets
+};
+
+// The lines that rows are laid beside, first the ones whose rows go first: where two lines' rows meet, the later
+// ones give way. The rows are as far apart as an even triangle is high. Beside an edge that a seam folds back they are as
+// far apart as the particles on the edges it meets, so that each row runs on to the panel's end: a roll of cloth over
+// the fold moves from row to row, and sticks where a row breaks off.
+std::vector<RowsBeside> linesWithRows(const PanelMesh& mesh, const std::vector<Segment>& creases, const std::vector<PanelEdge>& foldedEdges) {
+    const std::vector<Vec2>& at = mesh.points;
+    const auto evenBeside = [&](uint32_t a, uint32_t b) { return length(at[b] - at[a]) * std::numbers::sqrt3 / 2.0; };
+    // How far the next edge's first particle after the corner is from the line that goes on to `next`: even triangles'
+    // height where that is much more or less, as where the next edge runs on nearly straight.
+    const auto apartAt = [&](const EdgeParticles& edge, uint32_t corner, uint32_t next) {
+        const double even = evenBeside(corner, next);
+        const Vec2 along = at[next] - at[corner];
+        for (const EdgeParticles& other : mesh.edges) {
+            if (&other == &edge || other.points.size() < 3) continue;
+            const bool starts = other.points.front() == corner;
+            if (!starts && other.points.back() != corner) continue;
+            const Vec2 up = at[starts ? other.points[1] : other.points[other.points.size() - 2]] - at[corner];
+            const double apart = std::abs(cross(along, up)) / length(along);
+            if (apart > 0.75 * even && apart < 1.4 * even) return apart;
+        }
+        return even;
+    };
+    const auto isFolded = [&](const EdgeParticles& edge) { return std::ranges::find(foldedEdges, PanelEdge{mesh.panel, edge.edge}) != foldedEdges.end(); };
+
+    std::vector<RowsBeside> lines;
+    for (const EdgeParticles& edge : mesh.edges) {
+        if (!isFolded(edge)) continue;
+        const std::vector<uint32_t>& on = edge.points;
+        const std::size_t pieces = on.size() - 1;
+        const double first = apartAt(edge, on.front(), on[1]), last = apartAt(edge, on.back(), on[pieces - 1]);
+        const auto apart = [&](std::size_t i) { return std::lerp(first, last, (static_cast<double>(i) + 0.5) / static_cast<double>(pieces)); };
+        for (std::size_t i = 0; i < pieces; ++i) lines.push_back({at[on[i]], at[on[i + 1]], apart(i), true});
+    }
+    // The edges that meet a folded one last: their rows lie across the way a roll goes.
+    const auto meetsAFold = [&](const EdgeParticles& edge) {
+        return std::ranges::any_of(mesh.edges, [&](const EdgeParticles& other) {
+            if (&other == &edge || !isFolded(other)) return false;
+            return std::ranges::any_of(std::array{edge.points.front(), edge.points.back()}, [&](uint32_t corner) { return corner == other.points.front() || corner == other.points.back(); });
+        });
+    };
+    for (const bool meets : {false, true})
+        for (const EdgeParticles& edge : mesh.edges) {
+            if (isFolded(edge) || meetsAFold(edge) != meets) continue;
+            for (std::size_t i = 0; i + 1 < edge.points.size(); ++i) lines.push_back({at[edge.points[i]], at[edge.points[i + 1]], evenBeside(edge.points[i], edge.points[i + 1])});
+        }
+    for (const Segment& s : creases) lines.push_back({at[s.a], at[s.b], evenBeside(s.a, s.b)});
+    return lines;
+}
+
 // Particles inside the outline, spread evenly but in no pattern, so that the cloth has no lines it folds
 // along more easily than others. Places to try are scattered at random over squares as wide as
 // `keptApart`, a few in each, and are tried in an order drawn at random too; a place is kept if it is
@@ -794,7 +851,7 @@ private:
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
 // over to a changed pattern keeps its particles there exactly (Cloth::continued).
-std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
+std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, const std::vector<RowsBeside>& withRows, double distance, const Bounds& box, Vec2 anchor) {
     const double apart = keptApart * distance, off = keptOff * distance, offCreases = keptOffCreases * distance, fromLines = std::max(keptFromLines * distance, apart);
     const std::size_t onLines = points.size();  // the outline's and the creases' particles
     constexpr uint64_t triesInASquare = 6;
@@ -826,23 +883,27 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
     Cells near(box, apart / std::numbers::sqrt2);
     for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
-    // First rows along every crease's line, as even triangles: the cloth folds there, and a fold leans as far
+    // First rows along every line, as even triangles: the cloth folds there, and a fold leans as far
     // as the corners beside it stand from the line, so alike all along it lies evenly. Between two lines
     // nearer than a few rows, as between the folds of a pleat, the rows share the space evenly.
-    for (const auto& [a, b] : lines.creasePieces()) {
+    for (const auto& [a, b, rowsApart, toTheEnds] : withRows) {
         const Vec2 along = b - a;
         const double size = length(along);
         if (size < offCreases) continue;  // the short end of a line: its neighbours have rows over it
         const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
-        const double even = size * std::numbers::sqrt3 / 2.0;
         for (const double side : {1.0, -1.0}) {
-            const double space = lines.across(middle, out * side, (2.0 * rowsBesideFolds + 1.0) * even);
-            const int slots = std::max(1, static_cast<int>(std::lround(space / even)));
+            const double space = lines.across(middle, out * side, (2.0 * rowsBesideFolds + 1.0) * rowsApart);
+            const int slots = std::max(1, static_cast<int>(std::lround(space / rowsApart)));
             const double row = space / slots;
             for (int k = 1; k <= std::min(rowsBesideFolds, slots - 1); ++k) {
-                const Vec2 at = (k % 2 == 1 ? middle : a) + out * (side * row * k);
-                if (!lines.inside(at) || lines.within(at, off, offCreases)) continue;
-                if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : std::max(0.9 * row, off)); })) continue;
+                const Vec2 up = out * (side * row * k);
+                const auto free = [&](Vec2 at) { return lines.inside(at) && !lines.within(at, off, offCreases); };
+                Vec2 at = (k % 2 == 1 ? middle : a) + up;
+                // Beside an edge the line meets the middle is too near that edge: a little further along instead.
+                if (toTheEnds && k % 2 == 1 && !free(at)) at = free(a + along * 0.75 + up) ? a + along * 0.75 + up : a + along * 0.25 + up;
+                if (!free(at)) continue;
+                const double fromOutline = toTheEnds ? rowsKeptApart * size : 0.9 * size, fromRows = toTheEnds ? rowsKeptApart * std::min(size, std::max(row, off)) : std::max(0.9 * row, off);
+                if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? fromOutline : fromRows); })) continue;
                 near.add(at, at, static_cast<uint32_t>(points.size()));
                 points.push_back(at);
             }
@@ -965,7 +1026,7 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
     points = std::move(moved);
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const Fabric& fabric, double grain, Vec2 anchor) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const std::vector<PanelEdge>& foldedEdges, const Fabric& fabric, double grain, Vec2 anchor) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
@@ -1128,7 +1189,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     // particles inside are smoothed twice, each time the triangles made again (Delaunay) where they lie
     // then.
     const Lines lines(mesh.points, boundary, folds, box, d);
-    const std::size_t firstFree = spreadInside(mesh.points, lines, d, box, anchor);
+    const std::size_t firstFree = spreadInside(mesh.points, lines, linesWithRows(mesh, folds, foldedEdges), d, box, anchor);
     const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
     try {
         mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
@@ -1300,10 +1361,16 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, const MeshSet
         const PanelResult& result = shapes.panels[i];
         if (doc.contains(result.panel) && !doc.get(result.panel).construction && !result.pattern.edges.empty()) meshed.push_back(i);
     }
+    // The edges of the seams that lay cloth back on itself: less far folded, it does not roll over them.
+    std::vector<PanelEdge> foldedEdges;
+    for (const SeamResult& seam : shapes.seams)
+        if (doc.contains(seam.seam) && std::abs(doc.get(seam.seam).fold) > 90.0)
+            for (const std::vector<SewnPart>* side : {&seam.partsA, &seam.partsB})
+                for (const SewnPart& part : *side) foldedEdges.push_back(part.edge);
     std::vector<PanelMesh> panels(meshed.size());
     spread(meshed.size(), [&](std::size_t k) {
         const PanelResult& result = shapes.panels[meshed[k]];
-        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)), doc.grainOf(result.panel), anchorOf(doc.get(result.panel).arrangement, result.pattern));
+        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, foldedEdges, doc.get(doc.fabricOf(result.panel)), doc.grainOf(result.panel), anchorOf(doc.get(result.panel).arrangement, result.pattern));
         panels[k].whole = doc.wholeOf(result.panel);
     });
     cloth.panels = std::move(panels);

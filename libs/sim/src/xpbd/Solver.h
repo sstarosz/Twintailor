@@ -363,6 +363,7 @@ private:
     void solve(std::span<const Link> links);
     void share(std::vector<Bend>& bends, double stepSquared) const;
     void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
+    void unfold(const Bend& bend);  // the push a sharply folded pair lacks there
     void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).

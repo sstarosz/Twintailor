@@ -133,6 +133,9 @@ label on GitHub.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
   far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+- Cloth folded over at a seam rolls softly when it has at least four rows of particles from the seam to where it is
+  held or lies: a flap of 4.5 cm wants particles of 1.1 cm or less. Coarser, it can stay in a sharp Z under the seam
+  ([decision 0147](decisions/0147-cloth-rolls-over-a-seams-fold.md)).
 - Folds pressed by creases come to rest when each fold is two particle distances wide or more. A narrower
   fold can twitch: a knife pleat of 3 cm folds at 2 cm goes on moving at up to 12 cm/s. A smaller particle
   distance on that panel lets it rest
