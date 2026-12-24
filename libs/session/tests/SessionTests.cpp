@@ -893,6 +893,41 @@ TEST_CASE("a panel of the Fitted shirt and trousers carried to another start mov
     EXPECT(othersMoved(*sleeve) == 0.0, "Reset puts them back where they started");
 }
 
+TEST_CASE("played before the mesh of the last change is there, the cloth waits for it, also when a frozen panel had kept its particles")
+{
+    Pair two;
+    for (const PanelId panel : {two.start.panel, two.other}) two.start.doc.setParticleDistance(panel, 0.6);
+    Session session(two.start.doc, Threading::OwnThread);
+    const auto frame = [&] {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    };
+    // Plays at once, and says whether the cloth was of no other mesh than the pattern gives.
+    const auto playedRight = [&] {
+        const sim::ClothMesh right = sim::meshOf(session.document(), session.editor().shapes());
+        session.simulate(true);
+        for (int i = 0; i < 5000 && !(session.clothShown() && session.cloth().time > 0.0); ++i) {
+            frame();
+            if (!session.clothShown()) continue;
+            for (std::size_t p = 0; p < right.panels.size(); ++p)
+                if (session.cloth().mesh->panels[p].points != right.panels[p].points) return false;
+        }
+        return session.clothShown() && session.cloth().time > 0.0;
+    };
+    for (int i = 0; i < 5000 && !(session.meshesMade() == 1 && session.bodyReady()); ++i) frame();
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.5); }));
+    EXPECT(playedRight(), "just after a change it starts on the mesh of that change");
+
+    session.simulate(false);
+    session.setPanelFrozen(two.start.panel, true);
+    const std::uint64_t made = session.meshesMade();
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.7); }));
+    for (int i = 0; i < 5000 && session.meshesMade() == made; ++i) frame();
+    REQUIRE(session.mesh()->panels[0].points != sim::meshOf(session.document(), session.editor().shapes()).panels[0].points);
+    session.run(ResetCloth{});
+    EXPECT(playedRight(), "and just after a Reset not on the particles that the frozen panel had kept");
+}
+
 TEST_CASE("undone twice before the cloth has told of the first, each state keeps its own drape")
 {
     Skirt start;

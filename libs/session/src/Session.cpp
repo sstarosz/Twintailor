@@ -462,14 +462,16 @@ void Session::followShapes(bool now) {
         simulation.setBody(state_->bodyForCloth());
         state_->bodyInUse = bodyNow;
     }
-    if (simulating() && bodyReady() && !simulation.exists()) {
+    // Not on a mesh that another is about to replace: the drape would hang on how fast the computer makes that one.
+    const bool meshed = !mesher.behind(editor_.meshVersion()) && !mesher.keepsMoreThan(kept);
+    if (simulating() && bodyReady() && !simulation.exists() && meshed) {
         simulation.start(mesher.mesh(), mesher.arranged(), state_->bodyForCloth());
         state_->clothPlaced = placed;
         state_->bodyInUse = bodyNow;
     }
     // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
     constexpr std::chrono::milliseconds aWhile{500};
-    if (remeshed || rearranged || simulation.exists() || mesher.behind(editor_.meshVersion())) {
+    if (remeshed || rearranged || simulation.exists() || !meshed) {
         state_->prepared = false;
         state_->changedAt = std::chrono::steady_clock::now();
     } else if (!state_->prepared && std::chrono::steady_clock::now() - state_->changedAt >= aWhile) {
