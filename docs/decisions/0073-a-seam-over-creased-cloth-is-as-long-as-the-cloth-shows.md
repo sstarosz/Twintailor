@@ -37,3 +37,16 @@ place of what the edge is sewn to (`foldedAway`).
   limits are in [known-limits](../known-limits.md#creases).
 - The layers of a pleat are sewn to the same place of the band, a layer's thickness apart; as with the Pleats
   layer, what lies between them hangs from the fold.
+
+## Added on 24 December 2026: two sides folded alike
+
+The side seam of a trouser leg whose hem is turned up by a crease goes across the crease on both of its sides. Each side
+was cut down to what shows, by the way it is walked: the front's from the hem up, which left the 6 cm that are turned up,
+the back's from the top down, which left the leg above them. The seam then sewed the turned up end of the one to the leg
+of the other, and tore the leg (571 places where cloth went through cloth, stretched by 794 %).
+
+- **Where creases fold both sides of a seam alike, nothing is left out**: the sides lie on each other folded as they do
+  flat, so they are sewn by their whole lengths, the turned up part to the turned up part. Alike is: as many creases,
+  each pair within 0.5 cm along the seam and turned to the same side of the garment.
+- A band, a flat side or a side folded elsewhere is sewn as before, to what shows.
+- Pleats made by the Pleats layer are not looked at: their panels are sewn as before.

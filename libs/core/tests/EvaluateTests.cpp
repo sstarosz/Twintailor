@@ -2254,6 +2254,40 @@ TEST_CASE("creases that fold the cloth right back fold away what they lay over i
     EXPECT((foldedAway(evaluate(doc)[panel], evaluate(doc)[panel].edge(rect.top())).size() == 1), "a crease with no hold is no crease, so one is left");
 }
 
+TEST_CASE("two sides folded alike are sewn by their whole length, as the side seam of a hem that is turned up")
+{
+    // A tube of one panel, its hem turned up by a crease 6 cm from the bottom, right across to both sides.
+    Document doc;
+    const PanelId leg = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(leg, Rect{.width = 40_cm, .height = 30_cm});
+    const LineRef hem = doc.add(leg, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 6_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 6_cm}}).line();
+    const SeamId side = doc.add(Seam::between({leg, rect.left()}, {leg, rect.right()}));
+    const auto wholeLength = [&](SeamId seam) {
+        const SeamResult sewn = evaluate(doc)[seam];
+        return sewn.sewn() && std::abs(sewn.lengthA - 30.0) < 1e-9 && std::abs(sewn.lengthB - 30.0) < 1e-9;
+    };
+    REQUIRE(wholeLength(side));
+    const OpRef<Crease> up = doc.add(leg, Crease{.line = hem, .angle = 180_deg});
+    EXPECT((wholeLength(side)), "the turned up part to the turned up part, the leg to the leg");
+
+    // Another panel beside it, with its own crease.
+    const PanelId other = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> back = doc.add(other, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<LineBetween> low = doc.add(other, LineBetween{.from = back.bottomLeft(), .fromOffset = {0_cm, 6_cm}, .to = back.bottomRight(), .toOffset = {0_cm, 6_cm}});
+    const OpRef<Crease> along = doc.add(other, Crease{.line = low.line(), .angle = 180_deg});
+    doc.remove(side);
+    const SeamId between = doc.add(Seam::between({leg, rect.right()}, {other, back.left()}));
+    EXPECT((wholeLength(between)), "two panels turned up at the same height, to the same side");
+    doc.set(along, &Crease::angle, Expr(-180_deg));
+    EXPECT((!wholeLength(between)), "one turned up outside and one inside do not lie on each other");
+    doc.set(along, &Crease::angle, Expr(180_deg));
+    doc.set(low, &LineBetween::fromOffset, Offset{0_cm, 12_cm});
+    doc.set(low, &LineBetween::toOffset, Offset{0_cm, 12_cm});
+    EXPECT((!wholeLength(between)), "nor do two folded at different heights");
+    doc.set(up, &Crease::hold, Expr(0.0));
+    EXPECT((!wholeLength(between)), "nor a folded side and a flat one");
+}
+
 TEST_CASE("a crease that opens turns the cloth its angle at the line's upper end and that much less at its lower, evenly between")
 {
     Document doc;
