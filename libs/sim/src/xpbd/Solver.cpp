@@ -573,19 +573,22 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uin
         cloth_.speed[i] = {};
         cloth_.before[i] = cloth_.at[i];
     }
+    // What never hung is put on now, and is sewn however near its edges are laid: it may lie through what hangs already.
+    const auto isPutOn = [&](uint32_t panel) { return stood[panel] != 0 && !standsStill(panel) && firstOf_[panel] != none && !isDraped(panel); };
     bool joined = false;
     for (Thread& thread : threads_) {
         const uint32_t a = cloth_.panelOf[thread.a], b = cloth_.panelOf[thread.b];
         const bool holds = !out_[a] && !out_[b] && !(frozen_[a] && frozen_[b]);
         if (holds && !thread.holds) {  // it holds again: drawn closed from where its two sides are, if they are apart
-            thread.left = gapOf(thread) > closed ? gapOf(thread) : 0.0;
+            thread.left = gapOf(thread) > closed || isPutOn(a) || isPutOn(b) ? gapOf(thread) : 0.0;
             joined = joined || thread.left > 0.0;
         }
         thread.holds = holds;
     }
     readyContact();
     findGarments();
-    if (joined) sewAgain(), checkTheSeams(closedWithin);
+    if (std::ranges::any_of(std::views::iota(uint32_t{0}, static_cast<uint32_t>(out_.size())), isPutOn)) sewAgain();  // at least for a step, which finds what it is worn over
+    else if (joined) sewAgain(), checkTheSeams(closedWithin);
     if (!sewing()) markDraped();
     measureOpenSeams();  // a seam that holds nothing is not open any more
 }

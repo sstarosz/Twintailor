@@ -2591,6 +2591,42 @@ TEST_CASE("draped cloth taken up again knows which sleeve is worn over which: th
     }
 }
 
+TEST_CASE("a sleeve switched on over one that hangs already is worn over it, also when it is laid through it with its edges together", "[slow]")
+{
+    // One piece is draped, and the next put on over it. Laid as wide as it is, the second has next to nothing to be sewn.
+    constexpr double arm = 5.0, around = 6.5;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    Document doc;
+    const auto sleeve = [&](const char* name, double radius) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    };
+    sleeve("shirt", 6.3);
+    sleeve("jacket", around);
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    for (const double wider : {-0.04, 0.0, 0.04}) {
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off) {
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle), off * std::sin(angle)});
+            }
+        };
+        lay(0, 7.3), lay(1, around + wider);
+        Cloth cloth(mesh, start);
+        cloth.leaveOut({1});
+        run(cloth, body, 2.0);
+        const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel != pair.second.panel; }); };
+        const auto laid = through();
+        cloth.leaveOut({});
+        run(cloth, body, 3.0);
+        std::printf("      laid %.2f cm off the arm: the sleeves go through each other at %td places, then at %td\n", around + wider - arm, laid, through());
+        EXPECT((laid > 20), "the second sleeve is laid through the first");
+        EXPECT((cloth.sound() && !cloth.sewing() && through() == 0), "no cloth of one goes through the other at the end");
+    }
+}
+
 TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there: nothing can give, and it is not pushed for good", "[slow]")
 {
     constexpr double arm = 5.0;

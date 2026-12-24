@@ -18,7 +18,9 @@ jacket was sewn, and let its cloth through.
 When cloth begins to be sewn, the solver works out for each two garments which is worn over the other. A garment is the
 panels sewn together. The one laid outside where the two lie over each other is over the other; laid partly through each
 other, the one put on later is. Cloth that goes on from a drape without being sewn, as in a project that is opened, is
-asked the same at its first step. From then on:
+asked the same at its first step. A panel that is activated and never hung before is put on: it is sewn, and the order
+asked, also where its edges lie together already (added 24 December 2026; it was taken to be sewn and worn, and stayed
+through what hung there). One that hung before goes on as it was. From then on:
 
 - **Which side a particle is on is known, not remembered.** Once a step each particle near another garment is looked at. Whether
   one of an outer garment is inside the inner one is told by the winding number: how much of all round it the inner

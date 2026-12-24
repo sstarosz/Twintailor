@@ -76,7 +76,8 @@
   waistband, and Export OBJ joins them there. A garment whose seams were held a little open is sewn sooner.
 - **A jacket stays over the shirt**: the cloth knows which garment is worn over which, by where you laid them, and brings
   cloth that is on the wrong side back through. A garment sewn over one that is draped already ends over it, also where it
-  was laid partly inside it. Nor does it come through little by little later, where the jacket is drawn tight.
+  was laid partly inside it. Nor does it come through little by little later, where the jacket is drawn tight. A panel
+  activated over draped cloth is sewn over it too, also where its edges were laid together already.
 - **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
