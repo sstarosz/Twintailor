@@ -3011,7 +3011,7 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     }
 }
 
-void Solver::step(const Body& body) {
+void Solver::step(const Body& body, const std::atomic<bool>* stop) {
     const CoresAwake awake;  // through all the parts of the step
     const Now now = startStep(body);
     // A watch of its own for each panel's part of the work.
@@ -3036,6 +3036,7 @@ void Solver::step(const Body& body) {
     };
     const bool looksForSkin = now.field != nullptr;
     for (int sub = 0; sub < substeps_; ++sub) {
+        if (stop && *stop) return;
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             markWrongSides();
             const bool old = contact_.isOld(cloth_, now.touching);

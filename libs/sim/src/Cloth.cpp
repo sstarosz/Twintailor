@@ -34,7 +34,7 @@ void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { solver_->hold(panel,
 void Cloth::letGo() { solver_->letGo(); }
 bool Cloth::holding() const { return solver_->holding(); }
 void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen) { solver_->leaveOut(panels, frozen); }
-void Cloth::step(const Body& body) { solver_->step(body); }
+void Cloth::step(const Body& body, const std::atomic<bool>* stop) { solver_->step(body, stop); }
 
 const Placement& Cloth::positions() const { return solver_->positions(); }
 double Cloth::time() const { return solver_->time(); }

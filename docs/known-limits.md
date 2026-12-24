@@ -620,6 +620,9 @@ label on GitHub.
   sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
   panel, such as a collar, sets them for the whole cloth: a worn Fitted shirt takes about 24 ms a step, against
   15 with 30 sub-steps ([0127](decisions/0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)).
+- Fine cloth moves at once after Play only if its first step was ready. That is begun half a second after the last change,
+  uses all of the processor's cores, and takes as long as Play took to show anything before: some seconds for a garment at 0.5 cm. Only a cloth that is
+  not there yet is made ready so. One that hangs already, also after a change or in a file just opened, works its next step out after Play.
 - Cloth still gives more than its fabric does: a strip of wool 60 cm long that should hang 0.013 % longer than it was
   cut hangs 0.03 % longer at 60 sub-steps and 0.09 % at 30. Round a waist, pulled much harder, that is a few
   millimetres of the waistband.
@@ -746,6 +749,8 @@ label on GitHub.
   changes, as it does with a new line: a tube stretched by half on a cone climbs 0.5 to 2.7 cm. It does so when only the
   order of its triangles is another. The lengths of cloth are not worked out to the end in a step, and the order decides
   what is left; worked through twelve times as often, the tube moves 0.1 cm by the mean, but a step takes far longer.
+- Cloth at rest settles elsewhere when its triangles are listed in another order, as they may be after a line is drawn
+  across a panel: 0.5 to 2.3 cm away in a small draped tube.
 - A drape opened from a file and played moves by up to 2.4 cm before it is at rest again, with nothing changed.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
   places where its sleeves go through its body.
@@ -801,7 +806,7 @@ label on GitHub.
 
 - On Linux the window is drawn with the system's font, which is wider than Windows': numbers and cards take
   more room. In a window 1700 pixels wide a dart's card is a few pixels wider than the table and is cut at
-  its edge; the test of the cards fails there for that. Under Wayland a few pixels at the edge of the
+  its edge; the test of the cards fails there for that, and CI, whose font is as wide as Arial, does not show it. Under Wayland a few pixels at the edge of the
   window's icon have a false colour. There is no
   package for Linux: the program is built from the source ([building](building.md#on-linux)).
 - A number pulled is followed by holding the hidden pointer still. Over remote desktop, or

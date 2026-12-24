@@ -1,0 +1,146 @@
+# Builds everything on Linux and runs the unit and integration tests, on every
+# pull request and every push to main, beside ci.yml, whose Windows jobs are what
+# a release is made from. A workflow of its own, so that a release (release.yml
+# calls ci.yml) does not wait for Linux.
+#
+# With GCC the tests are run, in two halves on two runners: on one they would
+# take longer than the Windows job. With Clang everything is only built, for
+# its warnings.
+#
+# The renderer's tests run here: Mesa's lavapipe draws with the processor. On
+# Windows' runner, which has no graphics card, they skip themselves.
+#
+# Qt, Vulkan and the font are Ubuntu's packages, so their versions are those of
+# the runner's Ubuntu (Qt 6.10, where Windows has 6.12).
+name: Linux
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+  workflow_dispatch:
+
+# A newer push to the same pull request or branch cancels the run before it.
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux-gcc:
+    name: Linux, GCC, Release, ${{ matrix.tests }}
+    # One half names tests and the other is all but those, so that no test can be in neither. Not by number: Catch2
+    # lists its tests in another order each time.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tests: avatar and window tests
+            which: --tests-regex
+          - tests: all other tests
+            which: --exclude-regex
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
+      SCCACHE_GHA_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Restore vcpkg's built libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      # locales: a test reads numbers as German writes them.
+      - name: Install Qt, Vulkan, a font and German
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qt6-base-dev libvulkan-dev glslang-tools mesa-vulkan-drivers fonts-liberation locales
+          sudo locale-gen de_DE.UTF-8
+
+      # The window's tests measure words. Liberation Sans is as wide as Arial, near to Windows' font; with a wider one
+      # the dart's card does not fit the table (issue 559), which these tests therefore do not see.
+      - name: Let the window's tests find that font only
+        run: |
+          mkdir "$RUNNER_TEMP/fonts"
+          cp /usr/share/fonts/truetype/liberation/LiberationSans-*.ttf "$RUNNER_TEMP/fonts"
+          cat > "$RUNNER_TEMP/fonts.conf" <<END
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig><dir>$RUNNER_TEMP/fonts</dir><cachedir>$RUNNER_TEMP/font-cache</cachedir></fontconfig>
+          END
+          echo "FONTCONFIG_FILE=$RUNNER_TEMP/fonts.conf" >> "$GITHUB_ENV"
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - name: Show the tools in use
+        run: |
+          g++ --version | head -1
+          cmake --version | head -1
+          ninja --version
+          dpkg-query -W qt6-base-dev libvulkan-dev mesa-vulkan-drivers
+          fc-match sans
+
+      # The runner's image has vcpkg; its versions come from builtin-baseline in vcpkg.json.
+      - name: Configure
+        run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build
+        run: cmake --build --preset x64-linux-gcc-release
+
+      - name: Show what sccache kept and what it compiled
+        run: ${SCCACHE_PATH} --show-stats
+
+      - name: Test
+        run: ctest --preset x64-linux-gcc-ci ${{ matrix.which }} "^(avatar|qt):" --output-junit "$GITHUB_WORKSPACE/test-results.xml"
+
+      - name: Keep the test results
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-linux${{ matrix.which }}
+          path: ${{ github.workspace }}/test-results.xml
+          if-no-files-found: ignore
+
+  linux-clang:
+    name: Linux, Clang, builds
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
+      SCCACHE_GHA_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Restore vcpkg's built libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      - name: Install Qt and Vulkan
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qt6-base-dev libvulkan-dev glslang-tools
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      # The runner has several versions of Clang; 21 is Ubuntu's own.
+      - name: Configure
+        run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-clang -DCMAKE_CXX_COMPILER=clang++-21 -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build
+        run: cmake --build --preset x64-linux-clang-release
+
+      - name: Show what sccache kept and what it compiled
+        run: ${SCCACHE_PATH} --show-stats
