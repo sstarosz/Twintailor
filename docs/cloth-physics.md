@@ -200,6 +200,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
 | A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0143) | the review of the weak spots, 23 December 2026 |
 | A strip cut on the bias and pulled 20 % longer | its threads turn and hardly stretch, so it narrows from 10 to 7.5 cm; today to 7.7 and 8.1 cm | weak spots, 23 December 2026 |
+| A light sheet stood on its edge that sinks in a heap under a heavy one, at 24 particle distances from 1.9 to 2.6 cm | no triangle goes through one beside it; a solver test asks this at five distances | cloth in a heap, 24 December 2026 |
 | A facing sewn to a neckline that goes over the shoulders, with a fold of 180 degrees | it lies flat on the inside all round; today a corner at one shoulder comes through the front. Round a hole in a level sheet it lies right | common garments, 24 December 2026 |
 | A placket: a strip and the shirt's other front sewn to one edge of the front, on a chest | the strip lies over the front below it; today it goes partly through. On a hanging sheet and on a ball it lies right | common garments, 24 December 2026 |
 | A tube that is wide at one side only, with a belt sewn shut over it | the belt lies outside, and the wide side lies in folds that do not go through each other | common garments, 24 December 2026 |

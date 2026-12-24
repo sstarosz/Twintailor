@@ -574,9 +574,11 @@ label on GitHub.
     pleated skirt ended with 5 to 160 crossings in such trials.
   - While seams are drawn shut cloth is held back from cloth
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
-    through other cloth, and not close to a seam, so it can still go through then. A particle and what it
-    is sewn to pass each other by, and so do a particle's neighbours in its
-    panel: a fold sharper than the mesh can go through itself there.
+    through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
+    beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
+    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
+    through itself at its folds, also where the crease is a gentle one.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.

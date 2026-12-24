@@ -30,7 +30,7 @@
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
-// What a stitch holds, and a particle's neighbours in its panel, are passed by.
+// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a pressed crease, are passed by.
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
@@ -105,8 +105,10 @@ struct Particles {
 class SelfContact {
 public:
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
-    // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
-    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {});
+    // Which of its particles take part, which are sewn to each other, and the sides on a pressed crease: before the first
+    // search, and when it changes.
+    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
+                   const std::vector<std::array<uint32_t, 2>>& creased = {});
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     bool isOld(const Particles& cloth, double touching);
