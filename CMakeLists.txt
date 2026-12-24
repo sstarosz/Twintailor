@@ -43,6 +43,12 @@ if(MSVC)
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
 endif()
 
+# Each product and each sum is rounded by itself, as MSVC does it. GCC and Clang may round both at once for processors
+# that can, as Ubuntu's GCC does on GitHub, and meshes and drapes then differ from Windows' by more than they need to.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+endif()
+
 include(cmake/Twintailor.cmake)
 if(TWINTAILOR_CLANG_TIDY AND TWINTAILOR_CLANG_ANALYZER)
     message(FATAL_ERROR "Choose one: TWINTAILOR_CLANG_TIDY (the checks) or TWINTAILOR_CLANG_ANALYZER (the static "
