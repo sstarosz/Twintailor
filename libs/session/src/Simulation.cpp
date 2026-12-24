@@ -15,7 +15,7 @@ Simulation::Simulation(Threading threading) : threading_(threading) {
 
 Simulation::~Simulation() {
     if (threading_ != Threading::OwnThread) return;
-    callOff();
+    if (calledOff_) *calledOff_ = true;  // not callOff(), which may ask for memory
     {
         const std::scoped_lock hold(lock_);
         quit_ = true;
