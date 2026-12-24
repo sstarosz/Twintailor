@@ -135,8 +135,8 @@ public:
     // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
     void keepGoing(Particles& cloth, double keep);
 
-    void letGoOf(std::size_t particle) {  // until its room is measured again, unless another panel is near it
-        if (particle < room_.size() && besideAnother_[particle] == 0) room_[particle] = std::numeric_limits<double>::infinity();
+    void letGoOf(std::size_t particle) {  // until its room is measured again, unless another layer of cloth is near it
+        if (particle < room_.size() && besideLayer_[particle] == 0) room_[particle] = std::numeric_limits<double>::infinity();
     }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
@@ -170,7 +170,7 @@ private:
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
     std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
-    std::vector<char> besideAnother_;             // of each particle: whether the search found another panel near cloth it is part of
+    std::vector<char> besideLayer_;               // of each particle: whether the search found another panel, or a fold of its own, near it
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     static constexpr std::size_t notCounted = std::numeric_limits<std::size_t>::max();
     std::size_t fewest_ = notCounted;             // crossings whose way out is guessed that were left since then, at the least
@@ -631,7 +631,7 @@ private:
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::vector<std::vector<Plane>> nearSkinNext_;       // where the next are written, before the two change places
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
-    std::vector<std::uint8_t> caught_;                   // of each particle: at a triangle that goes right through the body
+    std::vector<std::uint8_t> caught_;                   // of each particle: 1 at a triangle that goes right through the body, 2 where that is pulled long
     struct Led {
         uint32_t by = 0xFFFFFFFFU;  // the particle that leads it through the body; none: it is not led
         Vec3 out{};          // and which way is out where that one lies

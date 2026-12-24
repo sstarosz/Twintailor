@@ -1007,6 +1007,34 @@ TEST_CASE("cloth pulled long through an arm goes back as far as its lengths draw
     EXPECT(caught <= 1, "nearly all of the 8 are off the arm");
 }
 
+TEST_CASE("a rolled up sheet with an arm through its wall does not go through its own turns while it comes off the arm", "[slow]")
+{
+    // One and a half turns, a centimetre apart. The arm fills the lower half of the roll and goes through its wall along it.
+    const Body arm = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, 5, 5, 48));
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 30_cm, .height = 50_cm});
+    int tangled = 0;
+    constexpr int trials = 12;
+    for (int trial = 0; trial < trials; ++trial) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.4 + trial / 11.0});
+        double left = mesh.panels[0].points[0].x, low = mesh.panels[0].points[0].y;
+        for (const Vec2& point : mesh.panels[0].points) left = std::min(left, point.x), low = std::min(low, point.y);
+        Placement start(1);
+        for (const Vec2& point : mesh.panels[0].points) {
+            const double up = point.y - low, turned = up / 5.0, round = 4.0 + 0.03 * up;
+            start[0].push_back({point.x - left - 15.0, 105.0 + 0.1 * (trial - 6) + round * std::cos(turned), 0.2 * (trial % 5) + round * std::sin(turned)});
+        }
+        Cloth cloth(mesh, start);
+        run(cloth, arm, 3.0);
+        REQUIRE(cloth.sound());
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      %.2f cm between particles: through itself at %zu places\n", 1.4 + trial / 11.0, through);
+        tangled += through > 20 ? 1 : 0;
+    }
+    EXPECT(tangled <= 1, "nearly none of the 12 is crumpled through itself");
+}
+
 TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")
 {
     Document doc;

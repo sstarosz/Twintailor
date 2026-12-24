@@ -1355,8 +1355,10 @@ uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
 
 void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), std::numeric_limits<double>::infinity());
-    besideAnother_.assign(cloth.at.size(), 0);
+    besideLayer_.assign(cloth.at.size(), 0);
     apartAt_.clear();
+    // In a panel that lies flat no corners of two that are near are further apart than the two and their sides are.
+    constexpr double acrossTwo = 4.0;  // times the typical side: two sides of a triangle, or as many of one pulled long
     nearOf_.resize(cloth.heldUp.size());
     std::ranges::iota(nearOf_, uint32_t{0});
     for (const std::array<uint32_t, 2>& two : sewnPanels_) nearOf_[firstOf(nearOf_, two[0])] = firstOf(nearOf_, two[1]);
@@ -1366,7 +1368,9 @@ void SelfContact::list(const Particles& cloth, double reach) {
         for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
         if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) {
             nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one);
-            for (const uint32_t particle : touch.who) besideAnother_[particle] = 1;
+            for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
+        } else if (length(cloth.flat[touch.who[0]] - cloth.flat[touch.who[3]]) > touch.apart + acrossTwo * typicalSide_) {
+            for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
         }
     }
     for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
@@ -2295,6 +2299,7 @@ void Solver::lead(uint32_t a, uint32_t b, double longest) {
 // A triangle pulled long through the body, as from an armpit's one side to its other, has a corner caught there. Planes
 // under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
 void Solver::findCaught() {
+    constexpr std::uint8_t pulled = 2;  // by a triangle that is pulled long
     caught_.assign(cloth_.at.size(), 0);
     for (std::vector<OverSkin>& of : overSkin_)
         for (OverSkin& one : of) {
@@ -2302,23 +2307,23 @@ void Solver::findCaught() {
             // Until it is out: held again as soon as it is shorter, it would go to and fro, a cuff on a hand for ever.
             one.letGo = one.through && (one.letGo || std::max({length(b - a), length(c - b), length(a - c)}) >= pulledLong * one.longest);
             if (!one.letGo) continue;
-            for (std::size_t k = 0; k < 3; ++k) caught_[one.who[k]] = 1, lead(one.who[k], one.who[(k + 1) % 3], one.longest);
+            for (std::size_t k = 0; k < 3; ++k) caught_[one.who[k]] = pulled, lead(one.who[k], one.who[(k + 1) % 3], one.longest);
         }
-    for (std::size_t i = 0; i < comesOut_.size(); ++i) caught_[i] |= comesOut_[i];
+    for (std::size_t i = 0; i < comesOut_.size(); ++i) caught_[i] = std::max(caught_[i], comesOut_[i]);
     for (uint32_t i = 0; i < led_.size(); ++i) {
         Led& one = led_[i];
         if (one.by == none) continue;
-        caught_[i] = 1;
+        caught_[i] = std::max(caught_[i], std::uint8_t{1});
         const bool there = skin_->contact(cloth_.at[i]).distance > fromBody() / 2.0 && dot(cloth_.at[i] - cloth_.at[one.by], one.out) > -nearlyBeside;
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) one.by = none, one.now = 0;
     }
-    // Cloth that its lengths draw out of the body has to get past the middle of an arm at once, or the skin puts it back: held
-    // to its room, it stayed on the far side, twice as long as it was cut. Beside another panel it is held all the same: let
-    // go there, a sleeve in a sleeve went to and fro through the other for good.
+    // Cloth that is pulled long has to get past the middle of an arm at once, or the skin puts it back: held to its room, it
+    // stayed on the far side, twice as long as it was cut. Beside another layer it is held all the same, and so is cloth that
+    // is only led or brought out: let go, a rolled sheet went through its own turns, and a cuff to and fro through a sleeve.
     if (behaviour_.collidesWithItself)
         for (std::size_t i = 0; i < caught_.size(); ++i)
-            if (caught_[i] != 0) contact_.letGoOf(i);
+            if (caught_[i] == pulled) contact_.letGoOf(i);
     // And a stitch whose sides have not met: held off the skin, they never would.
     for (const Thread& thread : threads_)
         if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
