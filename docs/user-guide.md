@@ -660,7 +660,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   or a copy is worn as its source is. The order is saved with the file.
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. Its seams and creases stay where they hang and the cloth between
-  them gets wider or narrower; a free hem grows downwards. A panel that cannot
+  them gets wider or narrower; a free hem grows downwards. A line, a point or a
+  cut leaves the cloth where it hangs, and new pleats are laid folded on it. A panel that cannot
   be made into cloth for a while (its creases
   cross, say) comes back as it hung when the shape is put right.
   The pieces of a split panel are one cloth to this: switch the cut off and
