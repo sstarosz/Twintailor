@@ -237,7 +237,7 @@ private:
     // fabric does not stretch: 1 cm along the warp and 1 cm along the weft stay that long and square to each
     // other. Where 1 cm of warp now leads is the sides from the first corner to the second and to the third,
     // each times its `warp`, and so for the weft. What gives is one over how hard a triangle is to stretch; the
-    // shares, and the two sums for the bias, are set at the start of every step.
+    // shares, and the four numbers for the bias, are set at the start of every step.
     struct Weave {
         static constexpr std::size_t lanes = 4;
         using Four = std::array<float, lanes>;
@@ -246,7 +246,7 @@ private:
         std::array<Four, 2> warp{}, weft{};
         Four warpGives{}, weftGives{}, biasGives{};
         std::array<Four, 3> warpShare{}, weftShare{}, light{};
-        Four square{}, sheared{};
+        Four gives{}, warpMoves{}, weftMoves{}, sheared{};
     };
     // The two triangles beside a side of the cloth that is no crease, brought back into one plane as they
     // were cut, as hard to bend as the fabric is: the side's two particles and the two far corners. The sum

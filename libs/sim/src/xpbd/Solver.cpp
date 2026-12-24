@@ -841,13 +841,13 @@ void Solver::share(std::vector<Weave>& weaves, double stepSquared) const {
         for (std::size_t lane = 0; lane < Weave::lanes; ++lane) {
             const std::array<double, 3> warp{-weave.warp[0][lane] - weave.warp[1][lane], weave.warp[0][lane], weave.warp[1][lane]};
             const std::array<double, 3> weft{-weave.weft[0][lane] - weave.weft[1][lane], weave.weft[0][lane], weave.weft[1][lane]};
-            double alongWarp = weave.warpGives[lane] * twice, alongWeft = weave.weftGives[lane] * twice, square = weave.biasGives[lane] * twice, sheared = 0.0;
+            double alongWarp = weave.warpGives[lane] * twice, alongWeft = weave.weftGives[lane] * twice, warpMoves = 0.0, weftMoves = 0.0, sheared = 0.0;
             std::array<double, 3> light{};
             for (std::size_t k = 0; k < 3; ++k) {
                 light[k] = cloth_.lightness[weave.particles[k][lane]];
                 alongWarp += light[k] * warp[k] * warp[k];
                 alongWeft += light[k] * weft[k] * weft[k];
-                square += light[k] * (warp[k] * warp[k] + weft[k] * weft[k]);
+                warpMoves += light[k] * warp[k] * warp[k], weftMoves += light[k] * weft[k] * weft[k];
                 sheared += 2.0 * light[k] * warp[k] * weft[k];
             }
             // Pinned at all its corners, a triangle moves none of them, whatever it is divided by.
@@ -856,7 +856,8 @@ void Solver::share(std::vector<Weave>& weaves, double stepSquared) const {
                 weave.warpShare[k][lane] = alongWarp > 0.0 ? static_cast<float>(light[k] * warp[k] / alongWarp) : 0.0F;
                 weave.weftShare[k][lane] = alongWeft > 0.0 ? static_cast<float>(light[k] * weft[k] / alongWeft) : 0.0F;
             }
-            weave.square[lane] = square > 0.0 ? static_cast<float>(square) : 1.0F;
+            weave.gives[lane] = static_cast<float>(std::max(weave.biasGives[lane] * twice, 1e-6));  // never nothing: it is divided by
+            weave.warpMoves[lane] = static_cast<float>(warpMoves), weave.weftMoves[lane] = static_cast<float>(weftMoves);
             weave.sheared[lane] = static_cast<float>(sheared);
         }
 }
@@ -909,7 +910,9 @@ void Solver::solve(std::span<const Weave> weaves) {
         const Vec3x4 warp = toB * four(weave.warp[0]) + toC * four(weave.warp[1]), weft = toB * four(weave.weft[0]) + toC * four(weave.weft[1]);
         const __m128 shear = dot(warp, weft);
         // Far askew the sum comes near nothing, or under it, and the cloth would fly apart.
-        const __m128 square = four(weave.square);
+        // The longer the threads, the further the same push turns them: without their lengths, cloth stretched to twice its
+        // length was sheared back too far, and further each time, until its places were no numbers.
+        const __m128 square = _mm_add_ps(four(weave.gives), _mm_add_ps(_mm_mul_ps(dot(weft, weft), four(weave.warpMoves)), _mm_mul_ps(dot(warp, warp), four(weave.weftMoves))));
         const __m128 by = _mm_div_ps(shear, _mm_max_ps(_mm_add_ps(square, _mm_mul_ps(four(weave.sheared), shear)), _mm_mul_ps(square, _mm_set1_ps(0.5F))));
         const Vec3x4 alongWarp = warp * by, alongWeft = weft * by;
         const Vec3x4 atB = (alongWeft * four(weave.warp[0]) + alongWarp * four(weave.weft[0])), atC = (alongWeft * four(weave.warp[1]) + alongWarp * four(weave.weft[1]));
@@ -1871,7 +1874,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         const Vec3 u0 = cloth_.at[one.under[0]], o0 = cloth_.at[one.over[0]], wholeU = cloth_.at[one.under[1]] - u0, wholeO = cloth_.at[one.over[1]] - o0;
         const Vec3 u = flat(wholeU), o = flat(wholeO), between = flat(u0 - o0);
         const double uu = dot(u, u), oo = dot(o, o), uo = dot(u, o), ub = dot(u, between), ob = dot(o, between), det = uu * oo - uo * uo;
-        if (det < 1e-9 * uu * oo) return false;
+        if (det <= 1e-9 * uu * oo) return false;  // side by side, or one of them has no length seen that way
         const double s = (uo * ob - oo * ub) / det, t = (uu * ob - uo * ub) / det;
         if (s <= -nearly || s >= 1.0 + nearly || t <= -nearly || t >= 1.0 + nearly) return false;
         const double short_ = apartOf(thread) - dot(o0 + wholeO * t - u0 - wholeU * s, up);
