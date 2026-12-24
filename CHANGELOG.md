@@ -35,6 +35,8 @@
 - **Cloth rests in narrow places of the avatar**, as in the armpits: it was pushed to and fro there for ever. A thin limb no
   longer shows through cloth that was arranged far from it.
 - **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
+- **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
+  one Play to the next, as the cores of the computer happened to share the work.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
