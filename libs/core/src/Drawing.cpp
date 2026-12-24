@@ -230,16 +230,43 @@ double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
     return std::copysign(std::clamp(std::abs(pressed.angle) - pressed.opens * share, 0.0, 180.0), pressed.angle);
 }
 
+namespace {
+
+// Whether a point lies on an edge, its ends included, whatever its shape.
+bool liesOn(const Pattern& pattern, const Edge& edge, Vec2 p) {
+    if (length(p - pattern.vertices[edge.start].position) < 1e-5 || length(p - pattern.vertices[edge.end].position) < 1e-5) return true;
+    const std::optional<OutlinePoint> found = nearestOnOutline(pattern, p);
+    return found && found->edge == edge.name && length(found->position - p) < 1e-5;
+}
+
+} // namespace
+
+std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge) {
+    if (edge.seam) return {};
+    const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
+    const bool straight = !edge.arc && !edge.cubic;
+    if (length(b - a) < outline::tolerance && !edge.arc) return {};
+    std::vector<FoldedBack> folds;
+    for (const InternalLine& line : pattern.lines) {
+        if (!line.fold || line.fold->hold <= 0.0 || length(line.end - line.start) < outline::tolerance) continue;
+        const Vec2 way = normalized(line.end - line.start);
+        if (straight && std::abs(dot(way, normalized(b - a))) > acrossAtMost) continue;  // a slanted fold turns the edge off its line
+        for (const Vec2 end : {line.start, line.end}) {
+            // As far as the cloth is turned where the crease meets the edge: open enough there, it lays nothing over itself.
+            const double angle = foldAngleAt(line, end);
+            const double at = liesOn(pattern, edge, end) && std::abs(angle) >= foldedBackFrom ? fractionAlong(pattern, edge, end) : 0.0;
+            if (at > 1e-9 && at < 1.0 - 1e-9) folds.push_back({at, angle});
+        }
+    }
+    std::ranges::sort(folds, {}, &FoldedBack::at);
+    return folds;
+}
+
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     if (edge.seam) return {};
     const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
     if (length(b - a) < outline::tolerance && !edge.arc) return {};
-    // Whether a point lies on this edge, its ends included, whatever its shape.
-    const auto onIt = [&](Vec2 p) {
-        if (length(p - a) < 1e-5 || length(p - b) < 1e-5) return true;
-        const std::optional<OutlinePoint> found = nearestOnOutline(pattern, p);
-        return found && found->edge == edge.name && length(found->position - p) < 1e-5;
-    };
+    const auto onIt = [&](Vec2 p) { return liesOn(pattern, edge, p); };
     const bool straight = !edge.arc && !edge.cubic;
     std::vector<EdgeSpan> spans;
     for (const Pleat& pleat : pattern.pleats) {
@@ -299,17 +326,7 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     // Creases that fold the cloth right back, across the edge, do as pleats do: what they lay over itself
     // is not sewn, and the cloth on either side of it meets one place of what the edge is sewn to.
     std::vector<double> turns;  // where they meet the edge, as fractions of it
-    for (const InternalLine& line : pattern.lines) {
-        if (!line.fold || line.fold->hold <= 0.0 || length(line.end - line.start) < outline::tolerance) continue;
-        const Vec2 way = normalized(line.end - line.start);
-        if (straight && std::abs(dot(way, normalized(b - a))) > acrossAtMost) continue;  // a slanted fold turns the edge off its line
-        for (const Vec2 end : {line.start, line.end}) {
-            // As far as the cloth is turned where the crease meets the edge: open enough there, it lays nothing over itself.
-            const double at = onIt(end) && std::abs(foldAngleAt(line, end)) >= foldedBackFrom ? fractionAlong(pattern, edge, end) : 0.0;
-            if (at > 1e-9 && at < 1.0 - 1e-9) turns.push_back(at);
-        }
-    }
-    std::ranges::sort(turns);
+    for (const FoldedBack& fold : foldedBack(pattern, edge)) turns.push_back(fold.at);
     // Walk along the edge. Past each turn the cloth runs the other way; the stretch from where it first runs
     // back to where it has come as far again is laid over itself.
     double u = 0.0, reached = 0.0, at = 0.0, awayFrom = -1.0;

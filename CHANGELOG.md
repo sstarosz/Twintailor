@@ -25,6 +25,8 @@
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
+- **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
+  Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,

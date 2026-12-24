@@ -1038,3 +1038,21 @@ TEST_CASE("a seam sewn anew to part of an edge that keeps its particles starts a
     EXPECT_NEAR(last, 26.0, 1e-6);
     EXPECT((now.stitches.size() == 9 && now.find(pocket)->along(pocketRect.top())->points.size() == 9), "and the whole of the other edge is sewn between");
 }
+
+TEST_CASE("cloth through the layer it is sewn under is counted where a seam laps, not where two edges meet or layers only touch")
+{
+    // A triangle at the back of another, one corner sewn to it. `behind`: how far the corners not sewn lie behind it.
+    const auto counted = [](double under, double lap, double behind) {
+        ClothMesh mesh;
+        for (int p = 0; p < 2; ++p) mesh.panels.emplace_back().triangles = {{0, 1, 2}};
+        mesh.stitches.push_back({.panelA = 0, .pointA = 0, .panelB = 1, .pointB = 0, .seam = {}, .under = under, .lap = lap});
+        const Placement now{{{0, 0, 0}, {4, 0, 0}, {0, 4, 0}}, {{1, 1, -0.3}, {2, 1, -behind}, {1, 2, -behind}}};
+        REQUIRE(crossings(mesh, now) == 0);
+        return crossingPairs(mesh, now, CrossingAt::Lap).size();
+    };
+    EXPECT(counted(0.3, 0.0, -0.3) == 1, "a layer held under another that comes out through it");
+    EXPECT(counted(0.0, 1.0, -0.3) == 1, "and one that laps under it");
+    EXPECT(counted(0.3, 1.0, 0.3) == 0, "a layer that lies under the other as it should goes through nothing");
+    EXPECT(counted(0.3, 1.0, -0.005) == 0, "one that touches it does not either");
+    EXPECT(counted(0.0, 0.0, -0.3) == 0, "two edges sewn to each other meet there");
+}

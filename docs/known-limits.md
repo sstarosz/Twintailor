@@ -117,6 +117,9 @@ label on GitHub.
   90 degrees, one at a slant, or a crease that has opened past that where it meets the edge (a seam across the
   middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
   A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
+- A seam across a turned up hem is sewn right only if both of its sides have the crease, at heights that differ by less than
+  0.5 cm, and nothing else is folded on one side only (a tuck in the front alone): with one side turned up and the other flat, the turned up part is left out of the seam on one side. While such a
+  seam is being sewn, the Sew tool still gives the length of the part that shows for each side.
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.
 - A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
@@ -562,8 +565,9 @@ label on GitHub.
   - A lining sewn to the same edge as its skirt comes through it at a few places where both are gathered: at 10 when they are 1.4
     times as wide as the band, at 17 when 1.5 times. A narrow piece sewn along the edge of another, as a facing or an elastic, still
     goes through it: beside a seam nothing keeps the two apart.
-  - The pleated skirt sample ends with no crossings, but a few small
-    places still show a pleat's inner layer just under the band, or cloth
+  - The pleated skirt sample ends with no crossings but 93 at its lapped seams, where its top comes through the
+    waistband, mostly by less than 1 mm, and the School uniform with 75. Strips pleated and sewn to a band
+    in the air have none. A few small places show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread

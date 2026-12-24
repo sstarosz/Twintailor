@@ -4,6 +4,7 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <functional>
 #include <new>
 #include <optional>
 #include <ranges>
@@ -74,6 +75,15 @@ Value compute(const ExprNode& n, const Parameter& parameter, const Measured& mea
     }
 }
 
+// What creases fold right back over itself: left out of what a seam sews, or sewn as the cloth lies flat.
+enum class Folds { Away, Flat };
+
+// How far apart (cm) two sides' creases may meet a seam and still be one fold of the garment.
+constexpr double foldsMeetWithin = 0.5;
+
+// partsOf, with a say in what the folds do.
+std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch, Folds folds);
+
 class Evaluator {
 public:
     explicit Evaluator(const Document& doc) : doc_(doc) {
@@ -108,23 +118,29 @@ private:
         const Seam& seam = doc_.get(id);
         SeamResult sewn{.seam = id};
         // Each side's parts, or none when a stretch's edge is gone.
-        const auto partsOfSide = [&](const std::vector<SeamStretch>& side) -> std::optional<std::vector<SewnPart>> {
+        const auto partsOfSide = [&](const std::vector<SeamStretch>& side, Folds folds) -> std::optional<std::vector<SewnPart>> {
             std::vector<SewnPart> parts;
             for (std::size_t i = 0; i < side.size(); ++i) {
                 const Pattern* pattern = shapeOf(side[i].panel);
-                std::vector<SewnPart> own = pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{};
+                std::vector<SewnPart> own = pattern ? walked(*pattern, side[i], folds) : std::vector<SewnPart>{};
                 if (pattern && !pattern->contains(side[i].from.edge) && !pattern->contains(side[i].to.edge) && onWhatAnotherSews(id, side[i].panel, own)) own.clear();
-                std::vector<SewnPart> here = followed(side[i], std::move(own));
+                std::vector<SewnPart> here = followed(side[i], std::move(own), folds);
                 if (here.empty()) return std::nullopt;
                 for (SewnPart& part : here) part.stretch = i;
                 parts.insert(parts.end(), here.begin(), here.end());
             }
             return parts;
         };
-        std::optional<std::vector<SewnPart>> a = partsOfSide(seam.a), b = partsOfSide(seam.b);
+        std::optional<std::vector<SewnPart>> a = partsOfSide(seam.a, Folds::Away), b = partsOfSide(seam.b, Folds::Away);
         if (!a || !b || a->empty() || b->empty()) {
             sewn.problem = "an edge of this seam no longer exists";
             return sewn;
+        }
+        // Two sides folded alike lie on each other flat and folded: the side seam of a trouser leg whose hem is turned up.
+        const auto creased = [&](const SewnPart& part) { return std::ranges::any_of(shapeOf(part.edge.panel)->lines, [](const InternalLine& line) { return line.fold.has_value(); }); };
+        if (std::ranges::any_of(*a, creased) && std::ranges::any_of(*b, creased)) {
+            std::optional<std::vector<SewnPart>> flatA = partsOfSide(seam.a, Folds::Flat), flatB = partsOfSide(seam.b, Folds::Flat);
+            if (flatA && flatB && foldedAlike(*flatA, *flatB)) a = std::move(flatA), b = std::move(flatB);
         }
         // A part sewn to a part of itself.
         const auto overlap = [](const SewnPart& p, const SewnPart& q) {
@@ -160,7 +176,7 @@ private:
     // them. So the seam on a side a split takes whole goes with it to the other piece, the one on an edge a
     // split divides sews both pieces' parts, and with the cut switched off, the panel's whole edge. They are
     // walked as they lie along the edge: the pieces of a panel lie in its flat coordinates.
-    std::vector<SewnPart> followed(const SeamStretch& stretch, std::vector<SewnPart> own) const {
+    std::vector<SewnPart> followed(const SeamStretch& stretch, std::vector<SewnPart> own, Folds folds) const {
         // A whole edge, also one that points divide: from the start of one of its pieces to the end of another.
         const EdgeRef &from = stretch.from.edge, &to = stretch.to.edge;
         const bool wholeEdge = from.op == to.op && from.role == to.role && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
@@ -191,7 +207,7 @@ private:
             if (!pattern || doc_.wholeOf(other) != whole) continue;
             for (const Edge& piece : pattern->edges)
                 if (!piece.seam && pieceOf(piece.name) && !named(other, piece.name))
-                    if (std::vector<SewnPart> parts = partsOf(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards)); !parts.empty())
+                    if (std::vector<SewnPart> parts = walked(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards), folds); !parts.empty())
                         pieces.push_back({pattern->vertices[piece.start].position, pattern->vertices[piece.end].position, std::move(parts)});
         }
         if (pieces.empty()) return own;
@@ -209,6 +225,41 @@ private:
         std::vector<SewnPart> parts;
         for (Piece& piece : pieces) parts.insert(parts.end(), piece.parts.begin(), piece.parts.end());
         return parts;
+    }
+
+    // Whether creases fold the cloth of both sides right back at the same places, to the same side of the garment.
+    bool foldedAlike(const std::vector<SewnPart>& a, const std::vector<SewnPart>& b) const {
+        struct Fold {
+            double at;  // cm from the start of the side
+            bool towardsFront;  // of a panel walked forwards round its outline; a panel walked backwards lies the other way round
+        };
+        const auto lengthOf = [](const std::vector<SewnPart>& side) { return std::ranges::fold_left(side | std::views::transform(&SewnPart::length), 0.0, std::plus<>()); };
+        const auto foldsOf = [&](const std::vector<SewnPart>& side) {
+            std::vector<Fold> folds;
+            double walkedSoFar = 0.0;
+            for (const SewnPart& part : side) {
+                const Pattern& pattern = *shapeOf(part.edge.panel);
+                if (!pattern.pleats.empty()) return std::vector<Fold>{};  // what a pleat lays over itself is not a crease's to unfold
+                std::vector<FoldedBack> here = foldedBack(pattern, pattern.edge(part.edge.edge));
+                if (part.backwards()) std::ranges::reverse(here);
+                for (const FoldedBack& fold : here) {
+                    const double share = (fold.at - part.from) / (part.to - part.from);
+                    if (share > 0.0 && share < 1.0) folds.push_back({walkedSoFar + share * part.length, (fold.angle > 0.0) != part.backwards()});
+                }
+                walkedSoFar += part.length;
+            }
+            return folds;
+        };
+        const std::vector<Fold> foldsA = foldsOf(a), foldsB = foldsOf(b);
+        const double lengthA = lengthOf(a), lengthB = lengthOf(b);
+        // Where one side is eased onto the other, a hem is as far from the seam's one end on both, a tuck perhaps from the
+        // other, or both by share. Which end the seam is drawn from must not matter.
+        const auto meet = [&](double onA, double onB) {
+            const double fromStart = onA - onB, fromEnd = fromStart - (lengthA - lengthB), byShare = (onA / lengthA - onB / lengthB) * std::min(lengthA, lengthB);
+            return std::min({std::abs(fromStart), std::abs(fromEnd), std::abs(byShare)}) < foldsMeetWithin;
+        };
+        // The fronts of a straight seam's sides, walked opposite ways, are one side of the garment.
+        return !foldsA.empty() && std::ranges::equal(foldsA, foldsB, [&](const Fold& p, const Fold& q) { return meet(p.at, q.at) && p.towardsFront != q.towardsFront; });
     }
 
     const Pattern* shapeOf(PanelId panel) const {
@@ -848,7 +899,11 @@ const Pattern& Result::operator[](PanelId panel) const {
     return orThrow(findBy(panels, panel, &PanelResult::panel), "twintailor::Result: unknown panel").pattern;
 }
 
-std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch) {
+std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch) { return walked(pattern, stretch, Folds::Away); }
+
+namespace {
+
+std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch, Folds folds) {
     const auto indexOf = [&](const EdgeRef& edge) { return static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin()); };
     const std::size_t count = pattern.edges.size();
     std::size_t first = indexOf(stretch.from.edge), last = indexOf(stretch.to.edge);
@@ -888,7 +943,7 @@ std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch
         if (edge.seam || roundAHole) return;
         const double edgeLength = pattern.length(edge.name);
         const auto part = [&](double begins, double ends) { return SewnPart{{stretch.panel, edge.name}, begins, ends, std::abs(ends - begins) * edgeLength}; };
-        const std::vector<EdgeSpan> away = foldedAway(pattern, edge);
+        const std::vector<EdgeSpan> away = folds == Folds::Away ? foldedAway(pattern, edge) : std::vector<EdgeSpan>{};
         if (away.empty()) {
             parts.push_back(part(start, end));
             return;
@@ -924,6 +979,8 @@ std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch
         std::erase_if(parts, [](const SewnPart& part) { return part.length <= 1e-9; });
     return parts;
 }
+
+} // namespace
 
 std::optional<double> valueOf(const Expr& expr, const Result& result) {
     const Value value = compute(
