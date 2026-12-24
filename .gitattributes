@@ -1,2 +1,2 @@
-# Project files are read as they were written: git on Windows would give their lines other ends, and they would not open.
+# Project files are read as they were written: git on Windows would give their lines other ends.
 *.twintail -text

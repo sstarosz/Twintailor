@@ -15,7 +15,7 @@ project file or a sample with such a pull request, and that useful files are kep
   It fails when a file does not open, its pattern has errors, a panel gets no mesh, the cloth saved in it does not hang again,
   or the cloth breaks down or is thrown away.
 - A scene holds no avatar.
-- `.gitattributes` keeps git from changing the line ends of project files: with the ends git writes on Windows they do not open.
+- `.gitattributes` keeps git from changing the line ends of project files, so that a scene is the file that was saved.
 
 ## Why
 
