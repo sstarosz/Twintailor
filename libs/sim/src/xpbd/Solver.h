@@ -88,7 +88,15 @@ struct Particles {
     std::vector<double> facesOut;    // of each panel: 1 when it faces out by its front, -1 by its back
     std::vector<char> wrongSide;     // of each particle: whether it is on the wrong side of another garment, or that garment there; 2: where both can give
     std::vector<Vec3> out;           // of each particle: the way out of its cloth, while a garment is worn over another
-    int wornOver(uint32_t one, uint32_t other) const { return worn.empty() ? 0 : worn[panelOf[one] * facesOut.size() + panelOf[other]]; }
+    std::vector<char> still;         // of each panel: whether it is frozen or left out; none: all of them move
+    // Forgotten between worn cloth and cloth that stands still: only one of the two could give, and if something holds that one on
+    // its wrong side, as a pin, it would be pushed out and pulled back for good.
+    int wornOver(uint32_t one, uint32_t other) const {
+        if (worn.empty()) return 0;
+        const uint32_t its = panelOf[one], theirs = panelOf[other];
+        if (!still.empty() && (still[its] != 0 || still[theirs] != 0) && beingSewn[its] == 0 && beingSewn[theirs] == 0) return 0;
+        return worn[its * facesOut.size() + theirs];
+    }
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
 };
 

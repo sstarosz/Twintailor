@@ -2661,7 +2661,7 @@ TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there
     };
     sleeve("shirt", 6.3);
     sleeve("jacket", 6.5);
-    for (const double apart : {1.8, 1.9}) {
+    for (const double apart : {1.6, 1.8, 1.9}) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
         Placement start(2);
         const auto lay = [&](uint32_t panel, double off) {
@@ -2696,7 +2696,7 @@ TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there
             cloth.step(body);
             fastest = std::max(fastest, cloth.fastest());
         }
-        std::printf("      %.1f cm between particles: the fastest moves at %.2f cm/s in the ninth second\n", apart, fastest);
+        std::printf("      %.2f cm between particles: the fastest moves at %.2f cm/s in the ninth second\n", apart, fastest);
         EXPECT((cloth.sound() && fastest < 15.0), "it does not shake: pushed without end it went at more than 100 cm/s");
     }
 }

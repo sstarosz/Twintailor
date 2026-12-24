@@ -566,6 +566,8 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uin
     out_ = std::move(out);
     frozen_ = std::move(frozen);
     if (cloth_.held && standsStill(cloth_.panelOf[cloth_.held->particle])) letGo();
+    cloth_.still.resize(out_.size());
+    for (uint32_t panel = 0; panel < cloth_.still.size(); ++panel) cloth_.still[panel] = standsStill(panel) ? 1 : 0;
     for (std::size_t i = 0; i < cloth_.at.size(); ++i) {
         const uint32_t panel = cloth_.panelOf[i];
         if (standsStill(panel) == (stood[panel] != 0)) continue;
