@@ -625,6 +625,41 @@ TEST_CASE("pleats pressed flat hang without going through themselves, however fa
 //----------------------------------------------------------------------------
 // The cloth falling, hanging and resting.
 
+TEST_CASE("cloth that starts folded sharply back on itself is opened by its stiffness: a flap longer than the room it has, sewn over a held piece, lies in one soft belly", "[slow]")
+{
+    constexpr double wide = 16.0, held = 3.0, tall = 4.5, apart = 0.3, up = (tall - held - apart) / 2.0;
+    for (const double distance : {0.8, 0.95, 1.0, 1.05}) {
+        Document doc;
+        const FabricId cotton = doc.add(Fabric{.weight = 150.0});
+        const PanelId below = doc.add(Panel{.name = "below", .particleDistance = distance, .fabric = cotton});
+        const OpRef<Rect> stand = doc.add(below, Rect{.width = wide, .height = held});
+        const PanelId above = doc.add(Panel{.name = "flap", .particleDistance = distance, .fabric = cotton});
+        const OpRef<Rect> flap = doc.add(above, Rect{.width = wide, .height = tall});
+        Seam seam = Seam::between({below, stand.top()}, {above, flap.bottom()});
+        seam.fold = 170.0;
+        doc.add(seam);
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        // It starts in a Z: up from the seam, straight back down again, and on to the held piece's foot.
+        Placement start(2);
+        for (const Vec2 p : mesh.panels[0].points) start[0].push_back({p.x, 100.0 + p.y, 0.0});
+        for (const Vec2 p : mesh.panels[1].points) {
+            if (p.y < up) start[1].push_back({p.x, 100.0 + held + p.y, 0.0});
+            else if (p.y < up + apart) start[1].push_back({p.x, 100.0 + held + up, p.y - up});
+            else start[1].push_back({p.x, 100.0 + held + up - (p.y - up - apart), apart});
+        }
+        Cloth cloth(mesh, start);
+        for (uint32_t i = 0; i < start[0].size(); ++i) cloth.pin(0, i);
+        for (uint32_t i = 0; i < start[1].size(); ++i)
+            if (mesh.panels[1].points[i].y > tall - 1e-6) cloth.pin(1, i);
+        run(cloth, Body{}, 4.0);
+        // The strip of least energy that starts and ends so stands out 1.58 cm, 1.9 cm under the seam's height.
+        double furthest = 0.0;
+        for (const Vec3& at : cloth.positions()[1]) furthest = std::max(furthest, at.z);
+        EXPECT((furthest > 1.35 && furthest < 1.75), "it stands out as far as a strip of its stiffness does");
+        EXPECT(crossings(mesh, cloth.positions()) == 0, "and goes through nothing");
+    }
+}
+
 TEST_CASE("a band sewn across a seam that folds almost right back comes to rest, whatever the particles' distance: layers through each other by a hair are not thrown apart", "[slow]")
 {
     double worst = 0.0;

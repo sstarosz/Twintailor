@@ -24,6 +24,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -2229,6 +2230,55 @@ Case sewnOnFromBehind(double particles) {
     return made;
 }
 
+// As a collar's leaf over its stand. It starts laid back on itself in a sharp Z, and nothing but its own stiffness opens
+// that. Where it comes to lie is worked out apart from the solver: the strip of least energy, bent and lifted, that is as
+// long, starts as the seam folds it, ends at the stand's foot and stays off the stand. From any start there is one only.
+Case longerThanItsRoom(double particles) {
+    Case made{.test = "turned", .name = "a flap longer than the room it has", .particles = particles, .properties = {Property::Fold, Property::Seam, Property::Stiffness}, .added = "2026-12-24 04:00",
+              .says = "A flap of 9 cm is sewn over the upper edge of a piece 6 cm high, folded over by 170 degrees, and its other edge is held at that piece's foot. It starts crumpled in a sharp Z. Its own stiffness should open it into one soft belly, as dashed, with no sharp bend back towards the piece it lies on."};
+    constexpr double wide = 32.0, held = 6.0, tall = 9.0, apart = 0.6, up = (tall - held - apart) / 2.0, belly = 3.16;
+    Setup setup;
+    const FabricId fabric = setup.document.add(asStiffAs(53.3));
+    OpRef<Rect> stand, flap;
+    const PanelId lower = upright(setup, wide, foldAt - held, foldAt, fabric, particles, &stand);
+    const PanelId upper = upright(setup, wide, foldAt, foldAt + tall, fabric, particles, &flap);
+    setup.bent.back() = [=](Vec2 at) {
+        const double along = at.y + tall / 2.0;
+        if (along < up) return Vec3{at.x, foldAt + along, 0.0};
+        if (along < up + apart) return Vec3{at.x, foldAt + up, along - up};
+        return Vec3{at.x, foldAt + up - (along - up - apart), apart};
+    };
+    Seam seam = Seam::between({lower, stand.top()}, {upper, flap.bottom()});
+    seam.fold = 170.0;
+    setup.document.add(seam);
+    setup.pinned = {0};
+    Bench bench(setup, made, 240);
+    for (uint32_t i = 0; i < bench.at(1).size(); ++i)
+        if (bench.flat[1][i].y > tall / 2.0 - 0.01) bench.cloth->pin(1, i);
+    bench.step(240);
+
+    // Every side two triangles share, by how sharply it is bent the other way than the seam bends the flap, and how much of the width it runs along.
+    const std::vector<Vec3>& at = bench.at(1);
+    const std::vector<Vec2>& flat = bench.mesh.panels[1].points;
+    std::map<std::pair<uint32_t, uint32_t>, uint32_t> across;
+    double bentBack = 0.0, furthest = 0.0;
+    for (const auto& t : bench.mesh.panels[1].triangles)
+        for (std::size_t k = 0; k < 3; ++k) {
+            const uint32_t a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3];
+            across[{a, b}] = c;
+            const auto other = across.find({b, a});
+            if (other == across.end()) continue;
+            const Vec3 side = at[b] - at[a], one = cross(side, at[c] - at[a]), two = cross(at[other->second] - at[a], side);
+            if (std::atan2(dot(cross(two, one), side) / length(side), dot(one, two)) < -pi / 3.0) bentBack += std::abs(flat[b].x - flat[a].x);
+        }
+    for (const Vec3& each : at) furthest = std::max(furthest, each.z);
+    made.asked.push_back({"width it is bent back by more than 60 degrees along, of its own", 0, 100.0 * bentBack / wide, 20, "%"});
+    made.asked.push_back({"how far its belly stands out", belly, furthest, 0.5, "cm"});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
+    return made;
+}
+
 // As a sleeve is rolled up, but straight. The end starts folded over the part below it already, so that only the two
 // together have to turn.
 Case rolledUp(double particles) {
@@ -2271,7 +2321,7 @@ Case turnedByHand(double particles) {
               .says = "No fold is set. The lower part of a sheet is held upright. A hand lays the upper part over the front, lets go, takes its edge again, leads it over to the back at 30 cm/s and lets go. All of it should hang there, bent as the dashed line, which is how cloth of this stiffness and weight hangs."};
     constexpr double wide = 20.0, held = 6.0, tall = 14.0, speed = 30.0, over = 160.0 * pi / 180.0;
     Setup setup;
-    const Fabric cloth = asStiffAs(40.0);
+    const Fabric cloth = asStiffAs(53.3);
     upright(setup, wide, foldAt - held, foldAt + tall, setup.document.add(cloth), particles);
     const auto stepsFor = [&](double turn) { return static_cast<int>(std::lround(turn * tall / speed * 60.0)); };
     Bench bench(setup, made, stepsFor(over) + stepsFor(2.0 * over) + 240, 2 * framesShown);
@@ -2470,6 +2520,7 @@ int main(int argc, char** argv) {
             if (wanted("turned")) {
                 ask([=] { return turnedDown(particles); });
                 ask([=] { return sewnOnFromBehind(particles); });
+                ask([=] { return longerThanItsRoom(particles); });
                 ask([=] { return rolledUp(particles); });
                 ask([=] { return turnedByHand(particles); });
             }

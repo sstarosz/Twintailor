@@ -825,11 +825,36 @@ void Solver::slowBending(std::size_t piece) {
 
 void Solver::solve(std::span<const Bend> bends) {
     Vec3* const at = cloth_.at.data();
+    // How far off the two triangles are from one plane, over their common side, where they are 30 degrees apart, squared.
+    constexpr double sharp = 2.0 - std::numbers::sqrt3;
     for (const Bend& bend : bends) {
         const std::array<uint32_t, 4> who = bend.particles;  // read once: the writes below cannot change it
         const Vec3 off = at[who[0]] * bend.curve[0] + at[who[1]] * bend.curve[1] + at[who[2]] * bend.curve[2] + at[who[3]] * bend.curve[3];
+        const Vec3 side = at[who[1]] - at[who[0]];
+        if (dot(off, off) > sharp * dot(side, side)) unfold(bend);
         for (std::size_t k = 0; k < 4; ++k) at[who[k]] = at[who[k]] - off * bend.share[k];
     }
+}
+
+// The bend above pushes two triangles apart with the sine of the angle between them: right for small angles, but a fold
+// laid right back is hardly pushed at all, and cloth that was folded sharply once stays so. This gives what is missing
+// to a push that grows with the angle itself, turning the two about their common side.
+void Solver::unfold(const Bend& bend) {
+    const std::array<uint32_t, 4>& who = bend.particles;
+    const Vec3 start = cloth_.at[who[0]], left = cloth_.at[who[2]] - start, right = cloth_.at[who[3]] - start;
+    const Vec3 side = cloth_.at[who[1]] - start;
+    const Vec3 leftUp = cross(side, left), rightUp = cross(right, side);
+    const double along = length(side), leftSquared = dot(leftUp, leftUp), rightSquared = dot(rightUp, rightUp);
+    if (along < 1e-9 || leftSquared < 1e-12 || rightSquared < 1e-12) return;
+    const double angle = std::atan2(dot(cross(rightUp, leftUp), side) / along, dot(rightUp, leftUp));
+    const Vec3 turnLeft = leftUp * (along / leftSquared), turnRight = rightUp * (along / rightSquared);
+    const double leftAt = dot(left, side) / (along * along), rightAt = dot(right, side) / (along * along);
+    const std::array<Vec3, 4> turn{turnLeft * (leftAt - 1.0) + turnRight * (rightAt - 1.0), turnLeft * -leftAt + turnRight * -rightAt, turnLeft, turnRight};
+    const double time = stepSeconds / substeps_;
+    double whole = bend.area / (3.0 * std::max(stiffnessBetween(who[2], who[3]), 1e-12) * along * along * time * time);
+    for (std::size_t k = 0; k < 4; ++k) whole += cloth_.lightness[who[k]] * dot(turn[k], turn[k]);
+    const double by = (std::sin(angle) - angle) / whole;
+    for (std::size_t k = 0; k < 4; ++k) cloth_.at[who[k]] = cloth_.at[who[k]] + turn[k] * (by * cloth_.lightness[who[k]]);
 }
 
 // Each triangle is put right twice in a sub-step, and gives each time: twice as compliant, it gives as much
