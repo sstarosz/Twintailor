@@ -62,6 +62,8 @@ public:
     bool failed(std::uint64_t version) const { return failed_ == version; }
     // Whether the mesh is still of an earlier state than this one.
     bool behind(std::uint64_t version) const { return meshed_.version != version; }
+    // Whether the mesh has particles kept for panels that need not keep them any more: another is made then.
+    bool keepsMoreThan(const KeptPanels& kept) const;
 
     const std::shared_ptr<const sim::ClothMesh>& mesh() const { return mesh_; }
     std::uint64_t made() const { return made_; }  // how many meshes have been made

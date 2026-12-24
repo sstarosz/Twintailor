@@ -471,13 +471,15 @@ void Session::followShapes(bool now) {
         simulation.setBody(state_->bodyForCloth());
         state_->bodyInUse = bodyNow;
     }
+    // Not on a mesh that another is about to replace: the drape would hang on how fast the computer makes that one.
+    const bool meshed = !mesher.behind(editor_.meshVersion()) && !mesher.keepsMoreThan(kept);
     State::Starting starting{mesher.made(), bodyNow, state_->scene.inactive, state_->scene.frozen, state_->clothWatched};
-    const bool another = rearranged || mesher.behind(editor_.meshVersion()) || !bodyReady() || starting != state_->starting;
+    const bool another = rearranged || !meshed || !bodyReady() || starting != state_->starting;
     if (another) {
         simulation.callOff();
         state_->starting = std::move(starting);
     }
-    if (simulating() && bodyReady() && !simulation.exists()) {
+    if (simulating() && bodyReady() && !simulation.exists() && meshed) {
         simulation.start(mesher.mesh(), mesher.arranged(), state_->bodyForCloth());
         state_->clothPlaced = placed;
         state_->bodyInUse = bodyNow;

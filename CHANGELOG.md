@@ -29,9 +29,16 @@
   Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
+- **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
+  now in few.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
   drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
+- **A line, a point or a cut on draped cloth leaves the cloth where it hangs**: a line from side to side of a draped skirt threw
+  the cloth beside it up to 51 cm away, and it went through itself. The same for a crease, a point on a sewn edge, and a
+  panel split in two and sewn again.
+- **Pleats folded into draped cloth lie on it, layer on layer**: in a skirt without gathers half as much cloth goes through
+  itself after it as before, in a gathered one somewhat less than before.
 - **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
   avatar between its particles too, as soon as its seams are nearly shut.
   ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
@@ -41,6 +48,8 @@
 - **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
 - **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
   one Play to the next, as the cores of the computer happened to share the work.
+- **The drape no longer hangs on how fast the computer is when you press Play right after a change**: the cloth waits for the mesh of
+  that change. It could take its first steps on the mesh from before, or on the particles that a frozen panel had kept until Reset.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
