@@ -2365,6 +2365,33 @@ TEST_CASE("a skirt of a front and a back that hangs in folds over a cone gets fu
     }
 }
 
+TEST_CASE("a sleeve down an arm made much longer starts with its new cloth stretched little")
+{
+    // Where it lay through itself only what crossed was laid anew, and at these particle distances what lies beside it was
+    // stretched by 700 to 900 %.
+    Body arm = bodyFrom(tests::limb({0, 130, 0}, {25, 90, 0}, 5, 3.5, 48));
+    arm.floor = noGround;
+    for (const double particles : {1.774, 1.809, 2.122, 2.157}) {
+        Document doc;
+        const Param length = doc.add(Parameter{.name = "length", .value = 25_cm});
+        const PanelId sleeve = doc.add(Panel{.name = "sleeve"});
+        const OpRef<Rect> tube = doc.add(sleeve, Rect{.width = 40_cm, .height = length});
+        doc.add(Seam::between({sleeve, tube.right()}, {sleeve, tube.left()}));
+        doc.arrange(sleeve, Arrangement{.placed = true, .at = {6, 112, 6.4}, .wrap = 360});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth hangs(mesh, arranged(doc, mesh));
+        run(hangs, arm, 2.0);
+        doc.set(length, 40_cm);
+        const ClothMesh longer = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth = Cloth::continued(longer, arranged(doc, longer), hangs, mesh);
+        const double stretched = worstStretch(longer, cloth.positions());
+        std::printf("      a sleeve made 15 cm longer, particles %.3f cm apart: stretched %.0f %% at once\n", particles, 100.0 * stretched);
+        EXPECT((stretched < 2.0), "as on a pattern that only goes straight on");
+        run(cloth, arm, 1.0);
+        EXPECT(cloth.sound(), "it does not break down");
+    }
+}
+
 TEST_CASE("a skirt that hangs in folds is made longer from where it hangs, and the new cloth beside its side seams starts through no other", "[slow]")
 {
     // The front and the back hang against each other beside a side seam, closer at the hem than above it. Each gone on by itself,

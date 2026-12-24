@@ -576,6 +576,14 @@ void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesO
     if (!any) return;
     constexpr double sideAcross = 2.0;  // cm: a side that goes through the middle of a triangle is that near its sides
     constexpr int rounds = 8;
+    constexpr int sharedFor = 16;  // times that each takes the mean of the ways round it: so many triangles further it is still felt
+    const auto takeWays = [&] {
+        for (const Thread& thread : threads_) grown[thread.a].all = grown[thread.b].all = grown[thread.a].all + grown[thread.b].all;
+        for (New& one : grown) {
+            if (one.far > 0.0 && length(one.all) > 1e-9) one.way = normalized(one.all);
+            one.all = {};
+        }
+    };
     for (int round = 0; round < rounds; ++round) {
         contact_.enclose(cloth_);
         contact_.find(cloth_, sideAcross, sideAcross);  // all of them
@@ -588,12 +596,17 @@ void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesO
             for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) all = all + grown[i].way;
             for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) grown[i].all = grown[i].all + all;
         }
-        for (const Thread& thread : threads_) grown[thread.a].all = grown[thread.b].all = grown[thread.a].all + grown[thread.b].all;
-        for (std::size_t i = 0; i < grown.size(); ++i) {
-            New& one = grown[i];
-            if (one.far > 0.0 && length(one.all) > 1e-9) one.way = normalized(one.all), cloth_.at[i] = one.from + one.way * one.far;
-            one.all = {};
+        takeWays();
+        // The cloth beside them goes nearly the same way: left where it was, what lies between was stretched to nine times its length.
+        for (int time = 0; time < sharedFor; ++time) {
+            for (const std::array<uint32_t, 3>& t : contact_.faces()) {
+                const Vec3 all = grown[t[0]].way + grown[t[1]].way + grown[t[2]].way;
+                for (const uint32_t i : t) grown[i].all = grown[i].all + all;
+            }
+            takeWays();
         }
+        for (std::size_t i = 0; i < grown.size(); ++i)
+            if (grown[i].far > 0.0) cloth_.at[i] = grown[i].from + grown[i].way * grown[i].far;
     }
     readyContact();
     show();
