@@ -1185,6 +1185,9 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     std::ranges::iota(byGroup, uint32_t{0});
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
     std::ranges::sort(byGroup, {}, [&](uint32_t i) { return group[i]; });
+    panels_ = count == 0 ? 0 : *std::ranges::max_element(cloth.panelOf) + 1;
+    joined_.assign(panels_ * panels_, Joined::No);
+    joinedAnew_ = true;
     std::vector<uint32_t> sewnFirst(count + 1, 0), sewnTo;
     for (std::size_t from = 0, to = 0; from < count; from = to) {
         while (to < count && group[byGroup[to]] == group[byGroup[from]]) ++to;
@@ -1197,7 +1200,10 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
         for (std::size_t n = from; n < to; ++n) {
             uint32_t next = sewnFirst[byGroup[n]];
             for (std::size_t m = from; m < to; ++m)
-                if (m != n) sewnTo[next++] = byGroup[m];
+                if (m != n) {
+                    sewnTo[next++] = byGroup[m];
+                    joined_[cloth.panelOf[byGroup[n]] * panels_ + cloth.panelOf[byGroup[m]]] = Joined::Clear;
+                }
         }
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
@@ -1289,6 +1295,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
     tangled_.assign(count, 0);
     through_.clear();
     const std::span<const Touch> near = pairs();
+    const bool began = std::exchange(joinedAnew_, false);
     if (near.empty()) return;
     emptied(throughIn_, near.size());
     facing_.resize(faces_.size());
@@ -1317,6 +1324,16 @@ void SelfContact::findCrossings(const Particles& cloth) {
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
     std::ranges::sort(through_, {}, key);
     through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
+    if (!began) return;
+    for (const Through& one : through_) {
+        const uint32_t its = cloth.panelOf[one.a], theirs = cloth.panelOf[faces_[one.face][0]];
+        if (joined_[its * panels_ + theirs] != Joined::No) joined_[its * panels_ + theirs] = joined_[theirs * panels_ + its] = Joined::Crossed;
+    }
+}
+
+void SelfContact::sewAnew() {
+    std::ranges::replace(joined_, Joined::Crossed, Joined::Clear);
+    joinedAnew_ = true;
 }
 
 void SelfContact::moveOut(Particles& cloth) {
@@ -1427,8 +1444,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
             // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
-            // known from how near the two are. It is moved out as untangle() finds.
-            if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
+            // known from how near the two are. It is moved out as untangle() finds. But two pieces that a seam draws together
+            // and that lay clear of each other when it began: let loose at a few places they would go on through each other there.
+            const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
+            const bool drawnTogether = its != theirs && cloth.isSewn(who[0]) && joined_[its * panels_ + theirs] == Joined::Clear;
+            if (!drawnTogether && (tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
             // Of two garments worn over each other the one on the wrong side is brought back through the other.
             const int way = cloth.wornOver(who[0], who[3]);
             if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) continue;
@@ -2914,6 +2934,7 @@ void Solver::sewAgain() {
     drawnInAt_.assign(firstOf_.size(), -1.0);
     pulledFor_ = 0.0;
     open_.clear();
+    contact_.sewAnew();
 }
 
 // How open sewing left the stitches, after cloth that had its seams sewn, and a little more, for a stitch carried to

@@ -559,6 +559,9 @@ label on GitHub.
     After four seconds at particles 2 cm apart the T-shirt sample keeps 71
     crossings, most of them because its sleeves start through its body, the T-shirt and
     trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
+  - A lining sewn to the same edge as its skirt comes through it at a few places where both are gathered: at 10 when they are 1.4
+    times as wide as the band, at 17 when 1.5 times. A narrow piece sewn along the edge of another, as a facing or an elastic, still
+    goes through it: beside a seam nothing keeps the two apart.
   - The pleated skirt sample ends with no crossings, but a few small
     places still show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
