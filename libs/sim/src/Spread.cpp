@@ -26,9 +26,11 @@ struct Job {
     std::exception_ptr failed{};
 
     static constexpr std::size_t mostShares = 16;
-    struct alignas(64) Next {  // on a cache line of its own
-        std::atomic<std::size_t> begun{0};  // how many pieces of the share are
+    struct Next {
+        std::atomic<std::size_t> begun{0};                     // how many pieces of the share are
+        std::array<char, 64 - sizeof(std::size_t)> between{};  // so that no two shares count on one cache line
     };
+    static_assert(sizeof(Next) == 64);
     std::array<Next, mostShares> next{};
 
     // `thread` says whose share is done first: 0 is the caller's.
