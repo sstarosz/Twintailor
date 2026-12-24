@@ -15,6 +15,7 @@ Simulation::Simulation(Threading threading) : threading_(threading) {
 
 Simulation::~Simulation() {
     if (threading_ != Threading::OwnThread) return;
+    callOff();
     {
         const std::scoped_lock hold(lock_);
         quit_ = true;
@@ -34,11 +35,12 @@ void Simulation::carryOut(const Work& work) {
 
 void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held) {
     ready_.reset();
+    ahead_.reset();
     cloth_.emplace(std::move(cloth));
     mesh_ = std::move(mesh);
     held_ = held;
     if (held_) cloth_->hold(held_->panel, held_->point, held_->to);
-    leaveThemOut();
+    leaveThemOut(*cloth_, *mesh_);
     failed_ = false;
     problem_.clear();
     publish();
@@ -46,6 +48,7 @@ void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> me
 
 void Simulation::forget() {
     cloth_.reset();
+    ahead_.reset();
     mesh_.reset();
     held_.reset();
 }
@@ -81,18 +84,28 @@ void Simulation::hand(std::function<void()> work, Kind kind) {
     news_.notify_all();
 }
 
-void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged) {
+void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body) {
     if (threading_ == Threading::OneStepPerAdvance) return;
-    hand([this, mesh = std::move(mesh), arranged = std::move(arranged)]() mutable {
+    callOff();
+    calledOff_ = std::make_shared<std::atomic<bool>>(false);
+    hand([this, off = calledOff_, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
         ready_.reset();
-        if (cloth_) return;
+        if (cloth_ || *off) return;
         try {
             sim::Cloth cloth(*mesh, arranged);
             ready_.emplace(std::move(mesh), std::move(arranged), std::move(cloth));
+            Ahead ahead{ready_->cloth, std::move(body)};
+            leaveThemOut(ahead.cloth, *ready_->mesh);
+            ahead.cloth.step(ahead.body, off.get());
+            if (!*off) ready_->ahead = std::move(ahead);
         } catch (const std::exception&) {
-            return;  // start() tells of it, if it comes to that
+            return;  // start() or the first step tells of it, if it comes to that
         }
     }, Kind::Prepare);
+}
+
+void Simulation::callOff() {
+    if (calledOff_) *calledOff_ = true;
 }
 
 void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body) {
@@ -102,13 +115,16 @@ void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placemen
         body_ = std::move(body);
         const bool ready = ready_ && ready_->mesh == mesh && ready_->arranged == arranged;
         sim::Cloth cloth = ready ? std::move(ready_->cloth) : sim::Cloth(*mesh, arranged);
+        std::optional<Ahead> ahead = ready ? std::move(ready_->ahead) : std::nullopt;
         take(std::move(cloth), std::move(mesh));
+        ahead_ = std::move(ahead);
     });
 }
 
 void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
                         std::vector<std::uint32_t> draped) {
     exists_ = true;
+    callOff();
     hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body),
           draped = std::move(draped)]() mutable {
         made_ = asked;
@@ -132,6 +148,7 @@ void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placeme
 void Simulation::hold(std::uint32_t panel, std::uint32_t point, Vec3 to) {
     hand([this, panel, point, to] {
         if (!cloth_) return;
+        ahead_.reset();
         held_ = Held{panel, point, to};
         cloth_->hold(panel, point, to);
     });
@@ -170,25 +187,28 @@ void Simulation::setWatched(sim::Watched watched) {
 
 void Simulation::leaveOut(std::vector<PanelId> panels, std::vector<PanelId> frozen) {
     hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
+        if (panels != leftOut_ || frozen != frozen_) {
+            ahead_.reset();
+            if (ready_) ready_->ahead.reset();
+        }
         leftOut_ = std::move(panels);
         frozen_ = std::move(frozen);
-        if (!cloth_) return;
-        leaveThemOut();
+        if (!cloth_ || !mesh_) return;
+        leaveThemOut(*cloth_, *mesh_);
         if (!cloth_->holding()) held_.reset();
         publish();
     });
 }
 
-// Tells the cloth which of its mesh's panels take no part, and which are frozen.
-void Simulation::leaveThemOut() {
-    if (!cloth_ || !mesh_) return;
-    const auto inMesh = [this](const std::vector<PanelId>& panels) {
+// Tells a cloth which of its mesh's panels take no part, and which are frozen.
+void Simulation::leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh) const {
+    const auto inMesh = [&mesh](const std::vector<PanelId>& panels) {
         std::vector<std::uint32_t> found;
-        for (std::size_t i = 0; i < mesh_->panels.size(); ++i)
-            if (std::ranges::contains(panels, mesh_->panels[i].panel)) found.push_back(static_cast<std::uint32_t>(i));
+        for (std::size_t i = 0; i < mesh.panels.size(); ++i)
+            if (std::ranges::contains(panels, mesh.panels[i].panel)) found.push_back(static_cast<std::uint32_t>(i));
         return found;
     };
-    cloth_->leaveOut(inMesh(leftOut_), inMesh(frozen_));
+    cloth.leaveOut(inMesh(leftOut_), inMesh(frozen_));
 }
 
 void Simulation::run(bool on) {
@@ -276,7 +296,9 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     if (resting_) return true;
     carryOut([this] {
-        cloth_->step(body_);
+        if (ahead_ && ahead_->body == body_) cloth_ = std::move(ahead_->cloth);
+        else cloth_->step(body_);
+        ahead_.reset();
         ++steps_;
         if (!cloth_->sound()) {
             drop("");  // failed, with no error's words

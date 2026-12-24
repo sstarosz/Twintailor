@@ -21,11 +21,11 @@ using namespace twintailor::session;
 
 namespace {
 
-std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30) {
+std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30, double particleDistance = 3) {
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = Expr(width), .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-    return std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
+    return std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = particleDistance}));
 }
 
 double lowest(const sim::Placement& positions) {
@@ -144,7 +144,7 @@ TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where
         for (Vec3& point : panel) point.y += 10.0;
     const auto startedAt = [&](const sim::Placement* ready) {
         Simulation simulation;
-        if (ready) simulation.prepare(mesh, *ready);
+        if (ready) simulation.prepare(mesh, *ready, sim::Body{});
         ClothNews news;
         simulation.waitForChanges();
         EXPECT((!simulation.exists() && !simulation.fetch(news)), "made ready, there is no cloth yet and no news of one");
@@ -156,6 +156,107 @@ TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where
     EXPECT((startedAt(nullptr) == arranged), "not made ready, it starts where it is arranged");
     EXPECT((startedAt(&arranged) == arranged), "made ready, too");
     EXPECT((startedAt(&higher) == arranged), "and where it is arranged now, not where it was made ready for");
+}
+
+namespace {
+
+// Runs until there has been a step; how many milliseconds that took.
+double untilItMoves(Simulation& simulation, ClothNews& news) {
+    const auto began = std::chrono::steady_clock::now();
+    simulation.run(true);
+    while (news.time == 0.0 && std::chrono::steady_clock::now() - began < std::chrono::seconds(60)) {
+        simulation.fetch(news);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+}
+
+} // namespace
+
+TEST_CASE("a cloth made ready goes the same way as one that was not, whatever happened to it in between")
+{
+    Document doc;
+    const auto mesh = aSheet(doc);
+    const sim::Placement arranged = sim::arranged(doc, *mesh);
+    const PanelId sheet = mesh->panels[0].panel;
+    const sim::Body floorAbove{.floor = 105.0};
+    struct Between {
+        const char* what;
+        sim::Body body{};
+        bool leftOut = false, held = false;
+    };
+    for (const Between& between : {Between{"nothing"}, Between{"another floor", floorAbove}, Between{"its panel left out", {}, true}, Between{"a hand", {}, false, true}}) {
+        INFO(between.what);
+        const auto handOver = [&](Simulation& simulation) {
+            if (between.leftOut) simulation.leaveOut({sheet});
+            simulation.start(mesh, arranged, between.body);
+            if (between.held) simulation.hold(0, 0, {0, 150, 0});
+        };
+        Simulation onRequest(Threading::OneStepPerAdvance);
+        handOver(onRequest);
+        onRequest.run(true);
+        std::vector<sim::Placement> right;
+        ClothNews news;
+        for (int step = 0; step < 20; ++step) {
+            onRequest.advance();
+            onRequest.fetch(news);
+            right.push_back(news.positions);
+        }
+
+        Simulation simulation;
+        simulation.prepare(mesh, arranged, sim::Body{});
+        simulation.waitForChanges();
+        handOver(simulation);
+        ClothNews ready;
+        simulation.waitForChanges();
+        REQUIRE(simulation.fetch(ready));
+        // Held, it runs without being told to.
+        EXPECT((between.held || (ready.time == 0.0 && ready.positions == arranged)), "it starts where it is arranged, not a step on");
+        simulation.run(true);
+        int seen = 0;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (ready.time < 19.5 / 60.0 && std::chrono::steady_clock::now() < until) {
+            if (simulation.fetch(ready) && ready.time > 0.0) {
+                const auto step = static_cast<std::size_t>(std::lround(ready.time * 60.0)) - 1;
+                if (step >= right.size()) break;
+                EXPECT((ready.positions == right[step]), "every step is the same to the last digit");
+                ++seen;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        EXPECT((seen > 3), "and steps were looked at");
+    }
+}
+
+TEST_CASE("made ready, a fine cloth moves at once; called off, nothing waits for it")
+{
+    Document doc;
+    const auto mesh = aSheet(doc, 60, 0.4);
+    const sim::Placement arranged = sim::arranged(doc, *mesh);
+    ClothNews news;
+    {
+        Simulation simulation;
+        simulation.prepare(mesh, arranged, sim::Body{});
+        simulation.waitForChanges();
+        simulation.start(mesh, arranged, sim::Body{});
+        const double waited = untilItMoves(simulation, news);
+        std::printf("      %.0f ms from Play to the first step, which takes %.0f ms to work out\n", waited, news.step.whole());
+        EXPECT((waited < news.step.whole() / 2.0), "the first step was there already");
+    }
+    const double step = news.step.whole();
+    const auto began = std::chrono::steady_clock::now();
+    Simulation simulation;
+    simulation.prepare(mesh, arranged, sim::Body{});
+    std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(step / 4.0));  // it is at it
+    simulation.callOff();
+    simulation.waitForChanges();
+    const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    std::printf("      called off, it was left after %.0f ms\n", took);
+    EXPECT((took < step), "it does not go on to the end");
+    news = {};
+    simulation.start(mesh, arranged, sim::Body{});
+    untilItMoves(simulation, news);
+    EXPECT((news.time > 0.0 && !news.failed), "and the cloth still starts");
 }
 
 TEST_CASE("on its own thread, the cloth moves without being asked")

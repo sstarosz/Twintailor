@@ -13,6 +13,7 @@
 // Threading::OneStepPerAdvance nothing runs in the background: advance()
 // takes one step, so the motion repeats exactly, frame for frame. Tests use that.
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -58,9 +59,11 @@ public:
     Simulation(const Simulation&) = delete;
     Simulation& operator=(const Simulation&) = delete;
 
-    // Makes ready, in the background, the cloth that start() would make of these, so that start() need not. Nothing
-    // with Threading::OneStepPerAdvance, and nothing while there is a cloth.
-    void prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged);
+    // Makes ready, in the background, the cloth that start() would make of these and the first step it would take, so
+    // that it moves at once. Nothing with Threading::OneStepPerAdvance, and nothing while there is a cloth.
+    void prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
+    // start() will be told something else: what is still being made ready is left, so that nothing waits for it.
+    void callOff();
     // A new cloth, starting where it is arranged.
     void start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
     // A new cloth that is one draped before, as restore() puts it back: where
@@ -124,7 +127,7 @@ private:
     void carryOut(const Work& work);
     void drop(const char* why);
     void publish();
-    void leaveThemOut();
+    void leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh) const;
     bool stepOnce();
     void restIfStill();
     void wake();
@@ -133,15 +136,23 @@ private:
     const Threading threading_;
     bool exists_ = false;
     std::uint64_t asked_ = 0;  // which cloth was asked for last: counted by start(), resume(), restore() and stop()
+    std::shared_ptr<std::atomic<bool>> calledOff_;  // whether the latest prepare() is
 
     // The cloth's own things: touched only by whoever runs the cloth.
     std::optional<sim::Cloth> cloth_;
+    // A cloth one step on, if it meets this body in it and nothing else happens to it before.
+    struct Ahead {
+        sim::Cloth cloth;
+        sim::Body body;
+    };
     struct Ready {
         std::shared_ptr<const sim::ClothMesh> mesh;
         sim::Placement arranged;
         sim::Cloth cloth;
+        std::optional<Ahead> ahead;
     };
     std::optional<Ready> ready_;  // prepare()'s
+    std::optional<Ahead> ahead_;  // cloth_'s
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
     sim::Watched watched_ = sim::Watched::Nothing;

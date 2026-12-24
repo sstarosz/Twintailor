@@ -608,6 +608,9 @@ label on GitHub.
   sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
   panel, such as a collar, sets them for the whole cloth: a worn Fitted shirt takes about 24 ms a step, against
   15 with 30 sub-steps ([0127](decisions/0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)).
+- Fine cloth moves at once after Play only if its first step was ready. That is begun half a second after the last change,
+  uses all of the processor's cores, and takes as long as Play took to show anything before: some seconds for a garment at 0.5 cm. Only a cloth that is
+  not there yet is made ready so. One that hangs already, also after a change or in a file just opened, works its next step out after Play.
 - Cloth still gives more than its fabric does: a strip of wool 60 cm long that should hang 0.013 % longer than it was
   cut hangs 0.03 % longer at 60 sub-steps and 0.09 % at 30. Round a waist, pulled much harder, that is a few
   millimetres of the waistband.
