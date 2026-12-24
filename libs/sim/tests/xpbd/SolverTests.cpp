@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <numeric>
+#include <random>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -116,6 +117,53 @@ TEST_CASE("cloth that has room is left where it is, to the last digit")
         if (sheets.cloth.panelOf[i] == 1) meant[i] = meant[i] + by;
     sheets.move(by, {});
     EXPECT(std::ranges::equal(sheets.cloth.at, meant, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }), "nothing is rounded on the way");
+}
+
+TEST_CASE("cloth goes the same way, to the last digit, whether all that is near is listed or only what is close")
+{
+    // Two sheets come together from further off than what is close, so that at first nothing is listed; some of it moves far.
+    std::mt19937 random(5);
+    const auto part = [&] { return static_cast<double>(random() % 10000) / 10000.0; };
+    std::size_t emptyThenHeldBack = 0;
+    for (int start = 0; start < 12; ++start) {
+        TwoSheets all, close;
+        constexpr double reach = 1.7;
+        const double lift = 0.9 + 0.05 * start;
+        for (TwoSheets* sheets : {&all, &close})
+            for (std::size_t i = 0; i < sheets->cloth.at.size(); ++i)
+                if (sheets->cloth.panelOf[i] == 1) sheets->cloth.at[i].y += lift;
+        for (int round = 0; round < 60; ++round) {
+            std::vector<Vec3> by(all.cloth.at.size());
+            for (std::size_t i = 0; i < by.size(); ++i) {
+                const double far = random() % 40 == 0 ? 0.4 : 0.03;
+                by[i] = Vec3{part() - 0.5, part() - 0.5, part() - 0.5} * far + Vec3{0.0, all.cloth.panelOf[i] == 1 ? -0.04 : 0.02, 0.0};
+            }
+            for (TwoSheets* sheets : {&all, &close}) {
+                Particles& cloth = sheets->cloth;
+                SelfContact& contact = sheets->contact;
+                constexpr double seconds = 0.003;
+                for (std::size_t i = 0; i < by.size(); ++i) cloth.speed[i] = by[i] * (0.8 / seconds);
+                if (contact.isOld(cloth, touching, seconds)) {
+                    contact.enclose(cloth);
+                    if (sheets == &all) contact.find(cloth, reach);
+                    else contact.find(cloth, reach, touching);
+                    contact.list(cloth, reach);
+                }
+                contact.findCrossings(cloth);
+                contact.moveOut(cloth);
+                contact.measureRoom(cloth, touching);
+                for (std::size_t i = 0; i < by.size(); ++i) cloth.at[i] = cloth.at[i] + by[i];
+                const std::vector<Vec3> meant = cloth.at;
+                contact.keepInRoom(cloth, {}, {});
+                contact.pushApart(cloth);
+                const bool heldBack = !std::ranges::equal(cloth.at, meant, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; });
+                if (sheets == &close && contact.pairs().empty() && heldBack) ++emptyThenHeldBack;
+            }
+            REQUIRE((all.contact.pairs().size() >= close.contact.pairs().size()));
+            REQUIRE(std::ranges::equal(all.cloth.at, close.cloth.at, [](Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }));
+        }
+    }
+    EXPECT((emptyThenHeldBack > 0), "cloth is held back also where nothing was close enough to be listed");
 }
 
 TEST_CASE("a corner that has next to no share of a contact is not thrown by it")

@@ -1102,6 +1102,7 @@ constexpr double nearlyTouching = 0.25; // cm: pairs this much further apart tha
 constexpr double lookedBeyond = 0.55;   // cm: how much further than touching the search for cloth nearby looks, at least
 constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
+constexpr double movesLittle = 0.07;     // cm: the search lists what matters to cloth that moves no more than this until the next one
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double wedgeEnds = 2.2;       // of a typical side: from the far corner of a crease's triangle to that of the other, laid flat, where they are large
 constexpr double lessEager = 0.99;      // how much less cloth that stays through cloth is moved, from one time that did not help to the next
@@ -1142,7 +1143,7 @@ std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * th
 // that none grows while cloth folds up or is pulled over cloth; twice as much each time there are more things than ever before.
 template <class T>
 void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
-    lists.resize(2 * threadsToUse());
+    lists.resize(std::max(lists.size(), 2 * threadsToUse()));
     for (std::vector<T>& list : lists) list.clear();
     const std::size_t stretches = stretchesOf(count), room = std::max<std::size_t>(2048, std::bit_ceil(count / stretches + 1));
     for (std::size_t stretch = 0; stretch < stretches; ++stretch) lists[stretch].reserve(room);
@@ -1197,12 +1198,13 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     for (uint32_t face = 0; face < layer_.size(); ++face) layer_[face] = layerOf(face);
     double all = 0.0;
     for (const std::array<uint32_t, 2>& side : sides_) all += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
+    facesAt_ = AtParticles::of(cloth.flat.size(), faces_);
     flatAt_.reserve(cloth.flat.size());
     for (const Vec2& spot : cloth.flat) flatAt_.push_back({spot.x, spot.y, 0.0});
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
     // Room for cloth as it is once folded up, asked for now and not while it moves.
     const std::size_t count = cloth.flat.size();
-    apartAt_.reserve(pairsOfEach * count), touching_.reserve(count);
+    touching_.reserve(count), asked_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
     facing_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size());
     together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count), besideGoes_.reserve(count);
@@ -1247,7 +1249,9 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
-    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, layer_}, passedBy, frozen);
+    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, layer_}, passedBy, frozen);
+    if (nearby_) made.useListsOf(*nearby_);
+    nearby_ = std::move(made);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching, double seconds) {
@@ -1343,8 +1347,18 @@ void SelfContact::enclose(const Particles& cloth) {
     if (nearby_) nearby_->enclose(cloth.at, further_);
 }
 
-void SelfContact::find(const Particles& cloth, double reach) {
-    if (nearby_) nearby_->find(cloth.at, reach);
+void SelfContact::find(const Particles& cloth, double reach, double touching) {
+    const double mayTouch = touching + nearlyTouching;
+    // The search is made again before anything has moved further than that (isOld()).
+    movesListed_ = std::min(movesLittle, (reach - mayTouch) / 2.0);
+    if (!nearby_) return;
+    // Of cloth with sides as long as the search looks far there are few pairs, and to ask for some later costs more than to list
+    // all. So it does for sides somewhat shorter where much of the cloth is fast: it went further than that since the last search.
+    constexpr double somewhatShorter = 0.6, much = 0.2, far = 0.15;
+    const auto wentFar = static_cast<double>(std::ranges::count_if(moved_, [&](double moved) { return moved > far; }));
+    const bool isFast = wentFar > much * static_cast<double>(moved_.size());
+    if (movesListed_ < movesLittle || typicalSide_ > (isFast ? somewhatShorter * reach : reach)) nearby_->find(cloth.at, reach);
+    else nearby_->find(cloth.at, reach, mayTouch + 2.0 * movesListed_, 2.0 * movesListed_ + 1e-6);
 }
 
 namespace {
@@ -1360,21 +1374,35 @@ uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
 void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), std::numeric_limits<double>::infinity());
     besideLayer_.assign(cloth.at.size(), 0);
-    apartAt_.clear();
     // In a panel that lies flat no corners of two that are near are further apart than the two and their sides are.
     constexpr double acrossTwo = 4.0;  // times the typical side: two sides of a triangle, or as many of one pulled long
     nearOf_.resize(cloth.heldUp.size());
     std::ranges::iota(nearOf_, uint32_t{0});
     for (const std::array<uint32_t, 2>& two : sewnPanels_) nearOf_[firstOf(nearOf_, two[0])] = firstOf(nearOf_, two[1]);
     if (nearby_) nearby_->putInOrder();
-    for (const Touch& touch : pairs()) {
-        apartAt_.push_back(touch.apart);
-        for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
+    const std::span<const Touch> listed = pairs();
+    inStretches(listed.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (const Touch& touch : listed.subspan(from, to - from))
+            for (const uint32_t particle : touch.who) {
+                const std::atomic_ref nearest(nearestAt_[particle]);
+                for (double was = nearest.load(std::memory_order_relaxed); touch.apart < was && !nearest.compare_exchange_weak(was, touch.apart, std::memory_order_relaxed);) {}
+            }
+    });
+    const auto join = [&](uint32_t one, uint32_t other) { nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one); };
+    for (const Touch& touch : listed)
         if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) {
-            nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one);
+            join(one, other);
             for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
         } else if (length(cloth.flat[touch.who[0]] - cloth.flat[touch.who[3]]) > touch.apart + acrossTwo * typicalSide_) {
             for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
+        }
+    if (nearby_ && !nearby_->listsAll()) {
+        for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
+        if (std::ranges::any_of(nearOf_, [&](uint32_t group) { return group != nearOf_[0]; })) {
+            joinedOf_.resize(cloth.at.size());
+            for (std::size_t i = 0; i < cloth.at.size(); ++i) joinedOf_[i] = nearOf_[cloth.panelOf[i]];
+            for (const std::vector<std::array<uint32_t, 2>>& found : nearby_->joined(cloth.at, joinedOf_))
+                for (const auto& [one, other] : found) join(one, other);
         }
     }
     for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
@@ -1385,10 +1413,9 @@ void SelfContact::list(const Particles& cloth, double reach) {
     untangledAt_.clear();  // the pairs it lists anew are looked through
 }
 
-double SelfContact::atLeastApart(std::size_t pair) const {
-    const Touch& touch = pairs()[pair];
+double SelfContact::atLeastApart(const Touch& touch) const {
     const double one = moved_[touch.who[0]], between = moved_[touch.who[1]], other = std::max(moved_[touch.who[2]], moved_[touch.who[3]]);
-    return apartAt_[pair] - (touch.sides ? std::max(one, between) + other : one + std::max(between, other));
+    return touch.apart - (touch.sides ? std::max(one, between) + other : one + std::max(between, other));
 }
 
 // Cloth that goes through cloth is moved back out, a little each time: wherever a side of one triangle goes
@@ -1421,28 +1448,31 @@ void SelfContact::findCrossings(const Particles& cloth) {
     const bool everywhere = untangledAt_.size() != count || room_.size() != count || tangled_.size() != count;
     bool lookThrough = everywhere;
     lookAt_.assign(count, 1);
-    for (std::size_t i = 0; i < count && !everywhere; ++i) {
-        const Vec3 gone = cloth.at[i] - untangledAt_[i];
-        lookAt_[i] = tangled_[i] != 0 || cloth.isSewn(i) || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i] ? 1 : 0;
-        lookThrough = lookThrough || lookAt_[i] != 0;
+    if (!everywhere) {
+        const auto twice = [&](std::size_t i) { return 4.0 * dot(cloth.at[i] - untangledAt_[i], cloth.at[i] - untangledAt_[i]); };
+        workOutRoom([&](std::size_t i) { return tangled_[i] == 0 && !cloth.isSewn(i) && std::isfinite(room_[i]) && twice(i) > room_[i] * room_[i]; });
+        inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+            for (std::size_t i = from; i < to; ++i) lookAt_[i] = tangled_[i] != 0 || cloth.isSewn(i) || !std::isfinite(room_[i]) || twice(i) > room_[i] * room_[i] ? 1 : 0;
+        });
+        lookThrough = std::ranges::contains(lookAt_, char{1});
     }
     lookedThrough_ = lookThrough;
     if (!lookThrough) return;
     tangled_.assign(count, 0);
     through_.clear();
-    const std::span<const Touch> near = pairs();
-    if (near.empty()) return;
-    emptied(throughIn_, near.size());
+    if (!nearby_) return;
     facing_.resize(faces_.size());
     inStretches(faces_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
         for (std::size_t f = from; f < to; ++f) facing_[f] = cross(cloth.at[faces_[f][1]] - cloth.at[faces_[f][0]], cloth.at[faces_[f][2]] - cloth.at[faces_[f][0]]);
     });
     // A side is looked at with the triangles it is a side of, so if any of their particles is.
     lookAtSide_.assign(sides_.size(), everywhere ? 1 : 0);
-    for (std::size_t side = 0; side < sides_.size() && !everywhere; ++side) {
-        for (const uint32_t face : sideFaces_[side])
-            if (face != none && (lookAt_[faces_[face][0]] || lookAt_[faces_[face][1]] || lookAt_[faces_[face][2]])) lookAtSide_[side] = 1;
-    }
+    if (!everywhere)
+        inStretches(sides_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            for (std::size_t side = from; side < to; ++side)
+                for (const uint32_t face : sideFaces_[side])
+                    if (face != none && (lookAt_[faces_[face][0]] || lookAt_[faces_[face][1]] || lookAt_[faces_[face][2]])) lookAtSide_[side] = 1;
+        });
     // While a seam's threads are drawn in its two sides may pass each other before they meet: the stitches bring them back,
     // and cloth that counted as tangled there would no longer be kept from the cloth beside it. Once the threads are in and the
     // cloth is no longer held up for them, what is still through is caught there: pushed off that cloth, it would never get back.
@@ -1450,18 +1480,40 @@ void SelfContact::findCrossings(const Particles& cloth) {
         return (cloth.heldUp[cloth.panelOf[a]] != 0 || cloth.heldUp[cloth.panelOf[b]] != 0) &&
                std::ranges::any_of(faces_[face], [&](uint32_t corner) { return nearby_->besideBySeam(a, corner) || nearby_->besideBySeam(b, corner); });
     };
-    inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
-        std::vector<Through>& found = throughIn_[stretch];
-        for (std::size_t n = from; n < to; ++n) {
-            if (!near[n].sides || (lookAtSide_[near[n].which[0]] == 0 && lookAtSide_[near[n].which[1]] == 0)) continue;
-            // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
-            const std::array<uint32_t, 4>& who = near[n].who;
-            for (const uint32_t face : sideFaces_[near[n].which[1]])
-                if (face != none && goesThrough(cloth, who[0], who[1], face) && !closing(who[0], who[1], face)) found.push_back({who[0], who[1], face});
-            for (const uint32_t face : sideFaces_[near[n].which[0]])
-                if (face != none && goesThrough(cloth, who[2], who[3], face) && !closing(who[2], who[3], face)) found.push_back({who[2], who[3], face});
-        }
-    });
+    if (const std::span<const Touch> near = pairs(); nearby_->listsAll()) {
+        emptied(throughIn_, near.size());
+        inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+            std::vector<Through>& found = throughIn_[stretch];
+            for (std::size_t n = from; n < to; ++n) {
+                if (!near[n].sides || (lookAtSide_[near[n].which[0]] == 0 && lookAtSide_[near[n].which[1]] == 0)) continue;
+                // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
+                const std::array<uint32_t, 4>& who = near[n].who;
+                for (const uint32_t face : sideFaces_[near[n].which[1]])
+                    if (face != none && goesThrough(cloth, who[0], who[1], face) && !closing(who[0], who[1], face)) found.push_back({who[0], who[1], face});
+                for (const uint32_t face : sideFaces_[near[n].which[0]])
+                    if (face != none && goesThrough(cloth, who[2], who[3], face) && !closing(who[2], who[3], face)) found.push_back({who[2], who[3], face});
+            }
+        });
+    } else {
+        // Each side with each triangle it may go through by now. They count where the search has the side and one of the triangle's
+        // as a pair, and one of these two is looked at.
+        const std::span<const std::vector<Nearby::Pierce>> still = nearby_->mayPierce(), moved = nearby_->movedMayPierce(moved_, movesListed_);
+        const std::size_t lists = still.size() + moved.size();
+        emptied(throughIn_, 0);
+        for (std::vector<Through>& found : throughIn_) found.reserve(2048);
+        spread(throughIn_.size(), [&](std::size_t stretch) {
+            std::vector<Through>& found = throughIn_[stretch];
+            for (std::size_t list = stretch; list < lists; list += throughIn_.size())
+                for (const auto& [side, face] : list < still.size() ? still[list] : moved[list - still.size()]) {
+                    const std::array<uint32_t, 3>& around = nearby_->sidesOf(face);
+                    const auto isLookedAt = [&](uint32_t other) { return other != none && (lookAtSide_[side] != 0 || lookAtSide_[other] != 0); };
+                    if (std::ranges::none_of(around, isLookedAt)) continue;
+                    const auto [a, b] = sides_[side];
+                    if (!goesThrough(cloth, a, b, face) || closing(a, b, face)) continue;
+                    if (std::ranges::any_of(around, [&](uint32_t other) { return isLookedAt(other) && nearby_->isPair(searchedAt_, side, other); })) found.push_back({a, b, face});
+                }
+        }, WhenBusy::WorkAlone);
+    }
     putTogether(throughIn_, through_);
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
     std::ranges::sort(through_, {}, key);
@@ -1609,9 +1661,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     const double mayTouch = touching + nearlyTouching;
     constexpr double still = 1e-6;  // cm in a sub-step: what is left of the way to the hand's place is the last digits
     const bool handRests = cloth.held && dot(cloth.held->each, cloth.held->each) < still * still;
-    const std::span<const Touch> near = pairs();
+    const std::span<const Touch> near = pairs(), far = nearby_ ? nearby_->farPairs(searchedAt_, moved_, farAhead_, mayTouch) : std::span<const Touch>{};
     // What the search did not list is no nearer than this to each of the two together.
     room_.resize(count);
+    roomFoundWith_.resize(count);
+    atLeastRoom_.assign(count, 0);
     double furthest = 0.0;
     for (std::size_t i = 0; i < count; ++i) {
         room_[i] = searchedWithin_ + 2.0 * (further_[i] - moved_[i] - farAhead_[i]);
@@ -1621,7 +1675,15 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         // Cloth that goes through cloth is not held by it while its seams are drawn shut: a seam brings it round the other
         // cloth, and held, it would stay behind, stretched. Cloth it does not go through still holds it.
         if (tangled_[i] != 0 && cloth.isSewn(i)) room_[i] = std::numeric_limits<double>::infinity();
-        else if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) room_[i] = std::max(mayTouch, std::min(room_[i], nearestAt_[i] - moved_[i] - mostMoved_ - farAhead_[i] - furthest));
+        else if (tangled_[i] == 0 && (cloth.led.empty() || cloth.led[i] == 0)) {
+            // Of one that is in no listed pair it is only known that it has this room at least; see workOutRoom().
+            const double listed = nearby_ && !nearby_->listsAll() ? nearby_->close() + further_[i] : std::numeric_limits<double>::infinity();
+            roomFoundWith_[i] = {.most = std::max(mayTouch, room_[i]), .moved = moved_[i], .ahead = farAhead_[i]};
+            room_[i] = std::max(mayTouch, std::min(nearestAt_[i], listed) - moved_[i] - mostMoved_ - farAhead_[i] - furthest);
+            atLeastRoom_[i] = listed < nearestAt_[i] && room_[i] < roomFoundWith_[i].most ? 1 : 0;
+            room_[i] = std::min(room_[i], roomFoundWith_[i].most);
+        }
+    leastRoom_ = mayTouch, movedAtRoom_ = mostMoved_, aheadAtRoom_ = furthest;
     // How much nearer the two of a pair can come by going on as they do, if they are stopped together.
     const auto nearerBothGoing = [&](const Touch& touch) {
         const std::size_t second = touch.sides ? 2 : 1;
@@ -1641,29 +1703,28 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     emptied(nearIn_, near.size());
     emptied(wallsIn_, near.size());
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
-        for (std::size_t n = from; n < to; ++n) {
-            const Touch& touch = near[n];
+        const auto look = [&](const Touch& touch) {
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
-            const double atLeast = atLeastApart(n);
-            if (atLeast >= mayTouch + 2.0 * furthest) continue;
+            const double atLeast = atLeastApart(touch);
+            if (atLeast >= mayTouch + 2.0 * furthest) return;
             const double oneGoes = sides ? std::max(farAhead_[who[0]], farAhead_[who[1]]) : farAhead_[who[0]];
             const double otherGoes = sides ? std::max(farAhead_[who[2]], farAhead_[who[3]]) : std::max({farAhead_[who[1]], farAhead_[who[2]], farAhead_[who[3]]});
-            if (atLeast >= mayTouch + oneGoes + otherGoes) continue;
+            if (atLeast >= mayTouch + oneGoes + otherGoes) return;
             // Whichever of them is stopped on its way; of one panel, lying in it as in its pattern, they are stopped together.
             const double towards = nearerBothGoing(touch), nearer = std::max({towards, oneGoes, otherGoes});
-            if (atLeast >= mayTouch + nearer) continue;
+            if (atLeast >= mayTouch + nearer) return;
             // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
             // known from how near the two are. It is moved out as untangle() finds.
-            if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
+            if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) return;
             // Of two garments worn over each other the one on the wrong side is brought back through the other.
             const int way = cloth.wornOver(who[0], who[3]);
-            if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) continue;
+            if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) return;
             // Nor is the cloth under a hand: it is led through other cloth. Through its own piece only while the hand goes: the
             // rest of the piece swings on past a hand that stops, and would swing through what the hand holds.
-            if (!cloth.led.empty() && (!handRests || cloth.panelOf[who[0]] != cloth.panelOf[who[3]]) && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
+            if (!cloth.led.empty() && (!handRests || cloth.panelOf[who[0]] != cloth.panelOf[who[3]]) && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) return;
             const Nearest nearest = nearestOf(touch, cloth.at);
-            if (nearest.apart >= mayTouch + nearer) continue;
+            if (nearest.apart >= mayTouch + nearer) return;
             if (way != 0) {
                 Vec3 one{}, other{};
                 for (std::size_t k = 0; k < 4; ++k) {
@@ -1675,8 +1736,8 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
                     // Where one lies flat behind the other it is pushed back through; at an edge it slides round.
                     constexpr double liesFlat = 0.3, straightBehind = 0.5;
                     if (nearest.apart < mayTouch && dot(normalized(one), normalized(other)) > liesFlat && std::abs(dot(apart, out)) >= straightBehind * nearest.apart)
-                        nearIn_[stretch].push_back({.pair = static_cast<uint32_t>(n), .at = nearest, .least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), .away = out * way, .kind = Near::WrongSide});
-                    continue;
+                        nearIn_[stretch].push_back({.pair = &touch, .at = nearest, .least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]), .away = out * way, .kind = Near::WrongSide});
+                    return;
                 }
             }
             const double least = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (cloth.isSewn(who[0]) || cloth.isSewn(who[3]) ? apartWhileSewn : 0.0);
@@ -1684,7 +1745,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             const bool onePanel = cloth.panelOf[who[0]] == cloth.panelOf[who[1]] && cloth.panelOf[who[0]] == cloth.panelOf[who[2]] && cloth.panelOf[who[0]] == cloth.panelOf[who[3]];
             const double inPattern = onePanel ? nearestOf(touch, flatAt_).apart : std::numeric_limits<double>::infinity();
             const bool asInPattern = inPattern < std::max(nearInPattern * mayTouch, notFolded * nearest.apart);
-            if (asInPattern && nearest.apart >= mayTouch + towards) continue;
+            if (asInPattern && nearest.apart >= mayTouch + towards) return;
             // Neighbours in the pattern that the search lists all the same lie on either side of a crease (InPattern::layer).
             bool besideCrease = false;
             for (std::size_t k = 0; onePanel && k < (sides ? 2U : 1U); ++k)
@@ -1692,7 +1753,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             // Folded shut they lie a wedge apart, as wide as a layer where the crease's triangles end and nothing at its line
             // (turnOf). Asked for more, the fold and this would push them to and fro for good.
             const double inWedge = besideCrease ? std::min(1.0, length(between(flatAt_, who, nearest.share)) / (wedgeEnds * typicalSide_)) : 1.0;
-            Near found{.pair = static_cast<uint32_t>(n), .at = nearest, .least = std::min(least * inWedge, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
+            Near found{.pair = &touch, .at = nearest, .least = std::min(least * inWedge, asNearAsFlat * inPattern), .towards = towards, .away = {}, .besideCrease = besideCrease};
             found.touches = nearest.apart < found.least + nearlyTouching;
             if (found.touches && nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; }))
                 found.away = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart);
@@ -1704,7 +1765,16 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             } else if (asInPattern) found.kind = Near::AsInPattern;
             else wallsIn_[stretch].push_back(wallBetween(cloth, touch, nearest));
             nearIn_[stretch].push_back(found);
+        };
+        // Those that are not listed come in at their places in the order.
+        const auto placeOf = [&](std::size_t n) { return std::ranges::lower_bound(far, near[n], Nearby::isBefore); };
+        auto next = from == 0 ? far.begin() : placeOf(from);
+        const auto last = to == near.size() ? far.end() : placeOf(to);  // all of them where none is listed
+        for (std::size_t n = from; n < to; ++n) {
+            for (; next != last && Nearby::isBefore(*next, near[n]); ++next) look(*next);
+            look(near[n]);
         }
+        for (; next != last; ++next) look(*next);
     });
     // Cloth beside a crease is kept from the layer it is folded on, which is right as long as the panel lies as it was folded.
     // One that goes through cloth, or lies in it with no way between them, is left to its creases: they bring it back.
@@ -1712,7 +1782,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     for (const std::vector<Near>& found : nearIn_)
         for (const Near& one : found)
             if (one.at.apart < 1e-6)
-                for (const uint32_t particle : near[one.pair].who) leftToCreases_[cloth.panelOf[particle]] = 1;
+                for (const uint32_t particle : one.pair->who) leftToCreases_[cloth.panelOf[particle]] = 1;
     together_.clear();
     noWalls_.assign(tangledPanel_.size(), 0);
     differ_.assign(tangledPanel_.size(), 0);
@@ -1721,7 +1791,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     for (std::size_t stretch = 0; stretch < nearIn_.size(); ++stretch) {
         auto wall = wallsIn_[stretch].begin();
         for (const Near& one : nearIn_[stretch]) {
-            const Touch& touch = near[one.pair];
+            const Touch& touch = *one.pair;
             if (one.kind == Near::WrongSide) {
                 touching_.push_back({touch.who, one.at.share, one.least, one.away});
                 continue;
@@ -1735,7 +1805,10 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             if (one.kind == Near::Walled) continue;
             if (one.kind == Near::AsInPattern) together_.push_back({touch.who, one.at.apart, touch.sides});
             else if (one.at.apart < mayTouch + one.towards) {
-                for (const uint32_t particle : touch.who) room_[particle] = std::min(room_[particle], one.at.apart);
+                for (const uint32_t particle : touch.who) {
+                    if (one.at.apart <= room_[particle]) room_[particle] = one.at.apart, atLeastRoom_[particle] = 0;
+                    else roomFoundWith_[particle].most = std::min(roomFoundWith_[particle].most, one.at.apart);
+                }
                 // The first particle is of the one cloth and the last of the other, whichever way the two meet.
                 const uint32_t first = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]];
                 noWalls_[first] = noWalls_[other] = 1;
@@ -1752,6 +1825,24 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     goOnTogether(cloth, differ_, nearlyTouching);
     for (double& room : room_) room *= partOfTheWay;
     roomFrom_ = cloth.at;
+}
+
+template <class Wanted>
+void SelfContact::workOutRoom(const Wanted& wanted) {
+    asked_.clear(), asked_.reserve(room_.size());
+    for (uint32_t i = 0; i < room_.size(); ++i)
+        if (atLeastRoom_[i] != 0 && wanted(i)) asked_.push_back(i);
+    if (asked_.empty()) return;
+    constexpr std::size_t atOnce = 16;
+    spread((asked_.size() + atOnce - 1) / atOnce, [&](std::size_t piece) {
+        for (std::size_t n = piece * atOnce; n < std::min(asked_.size(), (piece + 1) * atOnce); ++n) {
+            const uint32_t i = asked_[n];
+            const RoomFrom& with = roomFoundWith_[i];
+            atLeastRoom_[i] = 0;
+            nearestAt_[i] = nearby_->nearestTo(i, searchedAt_);
+            room_[i] = std::min(with.most, std::max(leastRoom_, nearestAt_[i] - with.moved - movedAtRoom_ - with.ahead - aheadAtRoom_)) * partOfTheWay;
+        }
+    }, WhenBusy::WorkAlone);
 }
 
 void SelfContact::pushApart(Particles& cloth) {
@@ -1962,6 +2053,15 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
     const std::size_t count = cloth.at.size();
     gone_.resize(count);
     part_.resize(count);
+    // How far aside of the way it goes on each has gone.
+    const auto asideOf = [&](std::size_t i, Vec3 gone) {
+        const double along = farAhead_[i] > 0.0 ? std::clamp(dot(gone, ahead_[i]) / (farAhead_[i] * farAhead_[i]), 0.0, 1.0) : 0.0;
+        return length(gone - ahead_[i] * along);
+    };
+    workOutRoom([&](std::size_t i) {
+        const Vec3 gone = cloth.at[i] - roomFrom_[i];
+        return dot(gone, gone) > room_[i] * room_[i] && asideOf(i, gone) > room_[i];
+    });
     inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
         for (std::size_t i = from; i < to; ++i) {
             gone_[i] = cloth.at[i] - roomFrom_[i];
@@ -2612,15 +2712,28 @@ std::optional<OverFace> overFace(Vec3 point, const std::array<Vec3, 3>& t, Vec3 
 } // namespace
 
 void Solver::findWaysOut() {
-    cloth_.out.assign(cloth_.at.size(), {});
-    for (const std::array<uint32_t, 3>& t : contact_.faces()) {
-        const Vec3 out = cross(cloth_.at[t[1]] - cloth_.at[t[0]], cloth_.at[t[2]] - cloth_.at[t[0]]) * cloth_.facesOut[cloth_.panelOf[t[0]]];
-        for (const uint32_t corner : t) cloth_.out[corner] = cloth_.out[corner] + out;
-    }
+    const std::span<const std::array<uint32_t, 3>> faces = contact_.faces();
+    waysOut_.resize(faces.size());
+    inStretches(faces.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t f = from; f < to; ++f) {
+            const std::array<uint32_t, 3>& t = faces[f];
+            waysOut_[f] = cross(cloth_.at[t[1]] - cloth_.at[t[0]], cloth_.at[t[2]] - cloth_.at[t[0]]) * cloth_.facesOut[cloth_.panelOf[t[0]]];
+        }
+    });
+    cloth_.out.resize(cloth_.at.size());
+    inStretches(cloth_.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) {
+            Vec3 out{};
+            for (const uint32_t face : contact_.facesAt(i)) out = out + waysOut_[face];
+            cloth_.out[i] = out;
+        }
+    });
     // The two sides of a shut seam are one cloth, and face one way there.
     for (const Thread& thread : threads_)
         if (thread.holds && thread.under == 0.0 && gapOf(thread) <= closedWithin) cloth_.out[thread.a] = cloth_.out[thread.b] = cloth_.out[thread.a] + cloth_.out[thread.b];
-    for (Vec3& out : cloth_.out) out = normalized(out);
+    inStretches(cloth_.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) cloth_.out[i] = normalized(cloth_.out[i]);
+    });
 }
 
 // Inside is where the solid angle the garment's triangles fill, seen from the point (the winding number), is most of all round.
@@ -2753,39 +2866,104 @@ void Solver::facesNear(Vec3 at, const double& within, const Wanted& wanted, cons
 // partly through it, the one put on later is.
 void Solver::findWhatIsWornOver() {
     const std::size_t panels = firstOf_.size();
+    const std::span<const std::array<uint32_t, 3>> faces = contact_.faces();
     std::vector<int> worn(panels * panels, 0);  // of each two garments
     cloth_.facesOut.assign(panels, 1.0);
     if (skin_) {
         std::vector<double> out(panels, 0.0), looked(panels, 0.0);
-        for (const std::array<uint32_t, 3>& t : contact_.faces()) {
-            const Vec3 a = cloth_.at[t[0]], b = cloth_.at[t[1]], c = cloth_.at[t[2]];
-            const Contact contact = skin_->contact((a + b + c) * (1.0 / 3.0));
-            if (contact.distance > 1e6) continue;
-            out[cloth_.panelOf[t[0]]] += dot(normalized(cross(b - a, c - a)), contact.outward), looked[cloth_.panelOf[t[0]]] += 1.0;
-        }
+        std::vector<std::optional<double>> outward(faces.size());
+        inStretches(faces.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            for (std::size_t f = from; f < to; ++f) {
+                const Vec3 a = cloth_.at[faces[f][0]], b = cloth_.at[faces[f][1]], c = cloth_.at[faces[f][2]];
+                const Contact contact = skin_->contact((a + b + c) * (1.0 / 3.0));
+                if (contact.distance <= 1e6) outward[f] = dot(normalized(cross(b - a, c - a)), contact.outward);
+            }
+        });
+        for (std::size_t f = 0; f < faces.size(); ++f)
+            if (const std::optional<double>& one = outward[f]) out[cloth_.panelOf[faces[f][0]]] += *one, looked[cloth_.panelOf[faces[f][0]]] += 1.0;
         for (std::size_t p = 0; p < panels; ++p)
             if (out[p] < -0.3 * looked[p]) cloth_.facesOut[p] = -1.0;
     }
     findWaysOut();
-    sortFaces(looksForOrder);
-    const std::span<const std::array<uint32_t, 3>> faces = contact_.faces();
+    // Patches so small that most are nearly flat: a particle lies over a triangle of one only where it lies over the patch, or
+    // beside it by as much as its triangles lean from each other.
+    constexpr double smallPatch = 2.0;  // cm
+    sortFaces(smallPatch);
+    struct Lean {
+        Vec3 out;
+        double sine = 1.0, least = -1.0;  // of how far a triangle leans from `out` at most; and a particle whose way out is less along `out` faces another way than all of them
+    };
+    std::vector<Lean> leans(patches_.size());
+    inStretches(patches_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t p = from; p < to; ++p) {
+            const Patch& patch = patches_[p];
+            Lean& lean = leans[p];
+            lean.out = normalized(patch.facing);
+            double cosine = 1.0;
+            for (uint32_t n = patch.first; n < patch.last; ++n) cosine = std::min(cosine, dot(lean.out, outOfFace_[facesByPlace_[n].second]));
+            if (!(cosine > 0.0)) continue;
+            lean.sine = std::sqrt(std::max(0.0, 1.0 - cosine * cosine));
+            lean.least = facesAsMuch * cosine - std::sqrt(1.0 - facesAsMuch * facesAsMuch) * lean.sine;
+        }
+    });
+    struct NearestOf {
+        uint32_t garment = 0;
+        double off = 0.0;
+        std::pair<uint64_t, uint32_t> place;  // of two as near the first by its place, in cells of looksForOrder
+    };
+    const auto inCells = [](Vec3 at) { return std::array{cellAt(at.x, looksForOrder), cellAt(at.y, looksForOrder), cellAt(at.z, looksForOrder)}; };
+    constexpr std::size_t atOnce = 256;
+    std::vector<std::vector<std::pair<uint32_t, uint32_t>>> overIn(cloth_.at.size() / atOnce + 1);  // of two garments, the first is over the second
+    spread(overIn.size(), [&](std::size_t piece) {
+        std::vector<NearestOf> nearest;
+        for (std::size_t i = piece * atOnce; i < std::min(cloth_.at.size(), (piece + 1) * atOnce); ++i) {
+            if (out_[cloth_.panelOf[i]] != 0) continue;
+            const uint32_t mine = garmentOf_[cloth_.panelOf[i]];
+            const Vec3 at = cloth_.at[i], out = cloth_.out[i];
+            const std::array<long long, 3> cell = inCells(at);
+            nearest.clear();
+            const auto look = [&](const Patch& patch, NearestOf*& was) {
+                for (uint32_t n = patch.first; n < patch.last; ++n) {
+                    const uint32_t f = facesByPlace_[n].second;
+                    const std::array<uint32_t, 3>& t = faces[f];
+                    if (dot(outOfFace_[f], out) < facesAsMuch) continue;
+                    const double far = std::abs(dot(at - cloth_.at[t[0]], outOfFace_[f]));
+                    if (far > (was ? std::abs(was->off) : looksForOrder)) continue;
+                    const std::optional<OverFace> on = overFace(at, {cloth_.at[t[0]], cloth_.at[t[1]], cloth_.at[t[2]]}, outOfFace_[f], 0.05);
+                    if (!on) continue;
+                    const std::array<long long, 3> there = inCells((cloth_.at[t[0]] + cloth_.at[t[1]] + cloth_.at[t[2]]) * (1.0 / 3.0));
+                    if (std::abs(there[0] - cell[0]) > 1 || std::abs(there[1] - cell[1]) > 1 || std::abs(there[2] - cell[2]) > 1) continue;
+                    const std::pair place{placeOf(there[0], there[1], there[2]), f};
+                    if (!was) was = &nearest.emplace_back(patch.garment, on->off, place);
+                    else if (std::abs(on->off) < std::abs(was->off) || (std::abs(on->off) == std::abs(was->off) && place < was->place)) was->off = on->off, was->place = place;
+                }
+            };
+            for (const Patch& whole : wholes_) {
+                if (whole.garment == mine) continue;
+                // A particle beside a triangle by up to a twentieth of it still counts as over it.
+                constexpr double beside = 1.3;
+                const Vec3 toWhole = whole.middle - at;
+                if (const double reach = beside * whole.reach + looksForOrder + 1e-6; dot(toWhole, toWhole) > reach * reach) continue;
+                const auto known = std::ranges::find(nearest, whole.garment, &NearestOf::garment);
+                NearestOf* was = known == nearest.end() ? nullptr : &*known;
+                for (uint32_t which = whole.first; which < whole.last; ++which) {
+                    const uint32_t p = patchesOfWholes_[which];
+                    const Patch& patch = patches_[p];
+                    if (dot(leans[p].out, out) < leans[p].least - 1e-9) continue;
+                    const double within = was ? std::abs(was->off) : looksForOrder;
+                    const Vec3 to = at - patch.middle;
+                    const double over = dot(to, leans[p].out), squared = dot(to, to), reach = beside * patch.reach + 1e-6;
+                    if (squared > (reach + within) * (reach + within)) continue;
+                    if (const double sideways = reach + within * leans[p].sine; squared - over * over > sideways * sideways) continue;
+                    look(patch, was);
+                }
+            }
+            for (const NearestOf& one : nearest) overIn[piece].push_back(one.off > 0.0 ? std::pair{mine, one.garment} : std::pair{one.garment, mine});
+        }
+    });
     std::vector<double> over(panels * panels, 0.0);  // of each two garments: how many particles of the first lie outside the second
-    for (uint32_t i = 0; i < cloth_.at.size(); ++i) {
-        const uint32_t mine = garmentOf_[cloth_.panelOf[i]];
-        if (out_[cloth_.panelOf[i]] != 0) continue;
-        std::map<uint32_t, double> nearest;
-        const auto another = [&](uint32_t garment) { return garment != mine; };
-        facesNear(cloth_.at[i], looksForOrder + 1.0, another, [&](uint32_t f) {
-            const std::array<uint32_t, 3>& t = faces[f];
-            const uint32_t other = garmentOf_[cloth_.panelOf[t[0]]];
-            if (dot(outOfFace_[f], cloth_.out[i]) < facesAsMuch) return;
-            const std::optional<OverFace> on = overFace(cloth_.at[i], {cloth_.at[t[0]], cloth_.at[t[1]], cloth_.at[t[2]]}, outOfFace_[f], 0.05);
-            if (!on || std::abs(on->off) > looksForOrder) return;
-            const auto [was, first] = nearest.emplace(other, on->off);
-            if (!first && std::abs(on->off) < std::abs(was->second)) was->second = on->off;
-        });
-        for (const auto& [other, off] : nearest) off > 0.0 ? over[mine * panels + other] += 1.0 : over[other * panels + mine] += 1.0;
-    }
+    for (const auto& found : overIn)
+        for (const auto& [one, other] : found) over[one * panels + other] += 1.0;
     std::vector<double> sizes(panels, 0.0);
     for (const uint32_t panel : cloth_.panelOf) sizes[garmentOf_[panel]] += 1.0;
     for (std::size_t one = 0; one < panels; ++one)
@@ -3263,7 +3441,7 @@ void Solver::step(const Body& body) {
             if (old) contact_.enclose(cloth_);
             lap(StepPart::Boxes);
             if (old) {
-                contact_.find(cloth_, now.reach);
+                contact_.find(cloth_, now.reach, now.touching);
                 lap(StepPart::Search);
                 contact_.list(cloth_, now.reach);
                 lap(StepPart::Order);

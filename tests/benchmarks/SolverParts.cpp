@@ -90,7 +90,7 @@ struct SolverParts {
             {"held up for seams", [](Solver& s, const Now&) { for (uint32_t panel = 0; panel < s.cloth_.heldUp.size(); ++panel) s.cloth_.heldUp[panel] = s.isHeldUp(panel) ? 1 : 0; }, Changes::Nothing, third},
             {"search: is it old", [isOld](Solver& s, const Now& now) { *isOld = s.contact_.isOld(s.cloth_, now.touching, now.untilNext); }, Changes::Nothing, third},
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
-            {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach); }, Changes::Nothing, old},
+            {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach, now.touching); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
             {"untangle", [](Solver& s, const Now&) { s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_); }, Changes::Places, third},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching); }, Changes::Room, third},

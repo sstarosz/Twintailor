@@ -122,7 +122,7 @@ public:
     // It is asked again `seconds` later; until then the cloth goes on as it does.
     bool isOld(const Particles& cloth, double touching, double seconds);
     void enclose(const Particles& cloth);
-    void find(const Particles& cloth, double reach);
+    void find(const Particles& cloth, double reach, double touching = std::numeric_limits<double>::infinity());  // told how near cloth touches, it lists less
     void list(const Particles& cloth, double reach);
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
     void moveOut(Particles& cloth);              // and that moved back out of it
@@ -144,15 +144,18 @@ public:
     void tryAgain() { eagerness_ = 1.0, fewest_ = notCounted; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
+    std::span<const uint32_t> facesAt(std::size_t particle) const { return facesAt_.at(particle); }  // the triangles it is a corner of
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
 private:
     friend struct SolverParts;
-    double atLeastApart(std::size_t pair) const;
+    template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
+    double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
     const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
-    std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;     // how near the two can have come since the search
+    std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;
 
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
+    AtParticles facesAt_;                         // of each particle, those it is a corner of
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
@@ -160,7 +163,7 @@ private:
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::optional<Nearby> nearby_;                // the search for what is near what; none until lookAmong()
     std::vector<double> nearestAt_;               // of each particle: how near other cloth was at the search, or how far it looked
-    std::vector<double> apartAt_;                 // of each pair the search found: how far apart it was
+    double movesListed_ = 0.0;                    // how far cloth may move for the pairs the search listed to be all that matter
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
     std::vector<double> moved_;                   // how far each particle has moved since,
@@ -179,7 +182,7 @@ private:
         uint32_t a, b, face;  // the side a-b goes through the triangle
     };
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
-    std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
+    std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
@@ -232,7 +235,7 @@ private:
     void measureWholes(const Particles& cloth);
     // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds nearly touching.
     struct Near {
-        uint32_t pair = 0;
+        const Touch* pair = nullptr;
         Nearest at;
         double least = 0.0;  // how near the two may come
         double towards = 0.0;      // how much nearer they come by going on as they do, if they get no wall
@@ -285,6 +288,15 @@ private:
     std::vector<Together> together_;
     std::vector<std::vector<uint32_t>> mayStopTogether_;   // keepInRoom()'s: those of the two that may stop something just now
     std::vector<std::vector<const Wall*>> mayStopWall_;
+    // Of each particle, what its room was found with: it is no more than `most`, and the way to the nearest cloth less the rest.
+    struct RoomFrom {
+        double most = 0.0, moved = 0.0, ahead = 0.0;
+    };
+    std::vector<RoomFrom> roomFoundWith_;
+    std::vector<char> atLeastRoom_;      // of each: one while it may have more
+    std::vector<uint32_t> asked_;        // those whose room is worked out just now
+    double leastRoom_ = 0.0, movedAtRoom_ = 0.0, aheadAtRoom_ = 0.0;  // the least there is, and how far the one that moved most had moved, and the fastest goes on
+    std::vector<uint32_t> joinedOf_;     // list()'s, of each particle: the group of its panel
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;
@@ -545,6 +557,7 @@ private:
     double cell_ = 1.0;
     std::vector<std::pair<uint64_t, uint32_t>> facesByPlace_;
     std::vector<Vec3> outOfFace_;
+    std::vector<Vec3> waysOut_;  // of each triangle, as long as twice its area
     // The triangles of a garment in one such place, seen from afar as one: facesByPlace_ from `first` to `last`.
     struct Patch {
         uint64_t place = 0;
