@@ -1037,6 +1037,13 @@ void Solver::solve(std::span<const Hinge> hinges) {
         // back by that already; one held all the way, which does not give, is held back here.
         const double turns = std::abs(wrong * ((whole - hinge.give) / whole)), most = mostTurnPerPass * subSteps / substeps_;
         if (turns > most) by *= most / turns;
+        // Nor does any of the four go further than the outer corner of a side that turns so far. Where all but one stand still
+        // and lie at another angle, that one hardly turns the crease however far it goes: thrown a quarter of its side each
+        // time, and drawn back by its lengths, it shook the whole pleat for good.
+        double furthest = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) furthest = std::max(furthest, light[k] * light[k] * dot(push[k], push[k]));
+        const double reach = std::min(turns, most) / along, reachSquared = reach * reach * std::max(leftSquared, rightSquared);
+        if (furthest * by * by > reachSquared) by = std::copysign(std::sqrt(reachSquared / furthest), by);
         for (std::size_t k = 0; k < 4; ++k) cloth_.at[who[k]] = cloth_.at[who[k]] + push[k] * (by * light[k]);
         if (hinge.sewnA != none) {
             cloth_.at[hinge.sewnA] = cloth_.at[hinge.sewnA] + push[0] * (by * light[0]);
