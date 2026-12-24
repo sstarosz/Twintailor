@@ -1009,6 +1009,30 @@ TEST_CASE("cloth pulled long through an arm goes back as far as its lengths draw
     EXPECT(caught <= 1, "nearly all of the 8 are off the arm");
 }
 
+TEST_CASE("cloth that starts with a thin arm through it comes off it too, whatever the arm's width, its distance from the edge and the particles' distance", "[slow]")
+{
+    // What was led through the arm went no further than what led it: in a thin arm that is inside still. It stayed there, and
+    // came out on one side while the cloth next to it came out on the other. Not round sizes, and many: a few pass by chance.
+    int caught = 0, trials = 0;
+    for (const double radius : {2.04, 2.37, 2.71})
+        for (const double strap : {1.93, 2.56, 3.27, 3.81})
+            for (const double distance : {1.53, 1.94, 2.33}) {
+                Document doc;
+                const PanelId panel = doc.add(Panel{.name = "cloth"});
+                const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 30_cm});
+                doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+                const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+                Cloth cloth(mesh, arranged(doc, mesh));
+                for (const uint32_t i : mesh.panels[0].along(rect.top())->points) cloth.pin(0, i);
+                const double middle = 12.0 - strap - radius;
+                run(cloth, bodyFrom(tests::limb({middle - 1.0, 101, -20}, {middle + 1.0, 101, 20}, radius, radius, 48)), 4.0);
+                caught += worstStretch(mesh, cloth.positions()) > 0.6 ? 1 : 0;
+                ++trials;
+            }
+    std::printf("      a sheet with a thin arm through it stays caught at %d of %d\n", caught, trials);
+    EXPECT(caught <= 2, "it hangs beside the arm");
+}
+
 TEST_CASE("a rolled up sheet with an arm through its wall does not go through its own turns while it comes off the arm", "[slow]")
 {
     // One and a half turns, a centimetre apart. The arm fills the lower half of the roll and goes through its wall along it.

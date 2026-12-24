@@ -744,6 +744,7 @@ constexpr double planeGoodForAtMost = 2.0;  // cm: and at most; far from the bod
 constexpr double facesAlike = 1.5;      // of 3: how far the way out at a place agrees with those at its triangle's corners
 constexpr double pulledLong = 1.5;       // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double ledWhenPulled = 1.2;    // times as long as in the pattern: a side this long through the body leads one of its ends through it
+constexpr double deepInside = 1.0;       // cm: what lies this deep in the body is caught there, however short its sides are: in a thin arm no side is pulled long
 constexpr double ledAtATime = 0.05;       // cm, in each pass
 constexpr double comesOutBy = 0.006;      // cm, in each pass of 30 sub-steps: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
 constexpr double nearlyBeside = 1.0;     // cm: what is led is there once it is no further than this behind what leads it
@@ -2443,7 +2444,10 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
         const bool bodyInReach = field && clearance_[i] < outOfReach;
         if (!bodyInReach && cloth_.at[i].y >= standing) continue;  // nothing within reach
         if (field && led_[i].by != none) {
-            const Vec3 on = led_[i].out * std::clamp(dot(led_[i].to - cloth_.at[i], led_[i].out), 0.0, ledAtATime);
+            // Level with the one that leads it, it may still be inside, in a thin arm above all: it goes on the same way until it
+            // is out. Left there, it came out on whichever side was nearer, and the next one on the other.
+            const double behind = field->contact(cloth_.at[i]).distance < fromBody() ? ledAtATime : dot(led_[i].to - cloth_.at[i], led_[i].out);
+            const Vec3 on = led_[i].out * std::clamp(behind, 0.0, ledAtATime);
             cloth_.at[i] = cloth_.at[i] + on, cloth_.before[i] = cloth_.before[i] + on;  // and gains no speed from it
             contact_.takeAlong(i, on);
             continue;
@@ -2583,11 +2587,12 @@ void Solver::measureFromEdge() {
 // Cloth that starts with an arm right through it has a strap on the arm's far side, between the arm and an edge of the
 // cloth. Its lengths pull it straight at the arm, and the arm's skin puts it back: it would stay so for ever, several times
 // its length. The end of such a side that is nearer to an edge is led through the arm, to where the other end lies, and so
-// each after the one before it. One that stands still is not led, and leads.
+// each after the one before it, also a short side with an end deep inside: that end is held there by those that are not led yet.
+// One that stands still is not led, and leads.
 void Solver::lead(uint32_t a, uint32_t b, double longest) {
-    if (length(cloth_.at[a] - cloth_.at[b]) < ledWhenPulled * longest) return;
     const bool first = cloth_.lightness[b] == 0.0 || (cloth_.lightness[a] > 0.0 && std::pair{fromEdge_[a], a} < std::pair{fromEdge_[b], b});
     const uint32_t led = first ? a : b, by = first ? b : a;
+    if (length(cloth_.at[a] - cloth_.at[b]) < ledWhenPulled * longest && !isDeepInside(led) && !isDeepInside(by)) return;
     Led& one = led_[led];
     if (one.by != none || one.times > ledForAtMost || cloth_.lightness[led] == 0.0) return;
     if (led_[by].by != none) {
@@ -2598,7 +2603,10 @@ void Solver::lead(uint32_t a, uint32_t b, double longest) {
     if (contact.distance > 0.0 && contact.distance < nearlyBeside) one.by = by, one.out = contact.outward;
 }
 
-// A triangle pulled long through the body, as from an armpit's one side to its other, has a corner caught there. Planes
+// Not of cloth that was put inside: that comes out the nearest way.
+bool Solver::isDeepInside(uint32_t i) const { return comesOut_[i] == 0 && skin_->contact(cloth_.at[i]).distance < -deepInside; }
+
+// A triangle pulled long through the body, as from an armpit's one side to its other, or that reaches deep into it, has a corner caught there. Planes
 // under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
 void Solver::findCaught() {
     constexpr std::uint8_t pulled = 2;  // by a triangle that is pulled long
@@ -2607,7 +2615,10 @@ void Solver::findCaught() {
         for (OverSkin& one : of) {
             const Vec3 a = cloth_.at[one.who[0]], b = cloth_.at[one.who[1]], c = cloth_.at[one.who[2]];
             // Until it is out: held again as soon as it is shorter, it would go to and fro, a cuff on a hand for ever.
-            one.letGo = one.through && (one.letGo || std::max({length(b - a), length(c - b), length(a - c)}) >= pulledLong * one.longest);
+            const auto isCaught = [&] {
+                return std::max({length(b - a), length(c - b), length(a - c)}) >= pulledLong * one.longest || std::ranges::any_of(one.who, [&](uint32_t i) { return isDeepInside(i); });
+            };
+            one.letGo = one.through && (one.letGo || isCaught());
             if (!one.letGo) continue;
             for (std::size_t k = 0; k < 3; ++k) caught_[one.who[k]] = pulled, lead(one.who[k], one.who[(k + 1) % 3], one.longest);
         }
