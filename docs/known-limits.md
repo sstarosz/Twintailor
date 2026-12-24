@@ -732,6 +732,8 @@ label on GitHub.
   that part of the copy is drawn to what is left of it: in the Trousers sample, a split right back tangles the left leg.
 - The piece that a split across pleats takes off below the pleated edge has no pleat lines: its layers go through each
   other where they were folded, at about 50 places in the Pleated skirt sample after it is sewn back.
+- Cloth at rest settles elsewhere when its triangles are listed in another order, as they may be after a line is drawn
+  across a panel: 0.5 to 2.3 cm away in a small draped tube.
 - A drape opened from a file and played moves by up to 2.4 cm before it is at rest again, with nothing changed.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
   places where its sleeves go through its body.
