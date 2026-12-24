@@ -1,4 +1,4 @@
-# 0151. The particles of a panel are numbered along it
+# 0153. The particles of a panel are numbered along it
 
 **Date:** 24 December 2026, by Claude, for the owner to confirm: the drape changes by chance
 **Issues/PRs:** #104
