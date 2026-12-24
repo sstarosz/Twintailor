@@ -401,6 +401,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     for (Thread& thread : threads_) thread.left = gapOf(thread);
     measureFromEdge();
     led_.assign(cloth_.at.size(), {});
+    ledNow_.reserve(cloth_.at.size());
     comesOut_.assign(cloth_.at.size(), 0);
     // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
     // layers with the triangles round its first, two triangles from it, and the sides at the one with the
@@ -1582,6 +1583,13 @@ void Solver::bringOut(uint32_t i, Vec3 outward, double by) {
     contact_.takeAlong(i, outward * (in + by));
 }
 
+// Where those that lead lie, before restOnBody() is spread over the cores: read there, a leader that lies in another strip
+// would have been moved already or not, as the cores happen to run, and the same cloth would fall otherwise each time.
+void Solver::lookAtLeaders() {
+    for (const uint32_t i : ledNow_)
+        if (led_[i].by != none) led_[i].to = cloth_.at[led_[i].by];
+}
+
 // Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
 void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing) {
     // What is pushed out is also held back sideways, by friction, after the sub-step's corrections (Solver::step).
@@ -1590,7 +1598,7 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
         const bool bodyInReach = field && clearance_[i] < outOfReach;
         if (!bodyInReach && cloth_.at[i].y >= standing) continue;  // nothing within reach
         if (field && led_[i].by != none) {
-            const Vec3 on = led_[i].out * std::clamp(dot(cloth_.at[led_[i].by] - cloth_.at[i], led_[i].out), 0.0, ledAtATime);
+            const Vec3 on = led_[i].out * std::clamp(dot(led_[i].to - cloth_.at[i], led_[i].out), 0.0, ledAtATime);
             cloth_.at[i] = cloth_.at[i] + on, cloth_.before[i] = cloth_.before[i] + on;  // and gains no speed from it
             contact_.takeAlong(i, on);
             continue;
@@ -1758,9 +1766,11 @@ void Solver::findCaught() {
             for (std::size_t k = 0; k < 3; ++k) caught_[one.who[k]] = 1, lead(one.who[k], one.who[(k + 1) % 3], one.longest);
         }
     for (std::size_t i = 0; i < comesOut_.size(); ++i) caught_[i] |= comesOut_[i];
+    ledNow_.clear();
     for (uint32_t i = 0; i < led_.size(); ++i) {
         Led& one = led_[i];
         if (one.by == none) continue;
+        ledNow_.push_back(i);
         caught_[i] = 1;
         const bool there = skin_->contact(cloth_.at[i]).distance > fromBody() / 2.0 && dot(cloth_.at[i] - cloth_.at[one.by], one.out) > -nearlyBeside;
         ++one.times;
@@ -2744,6 +2754,7 @@ void Solver::step(const Body& body) {
                 lap(StepPart::Stitches);
             }
             if (pass == 1) break;  // the body and the floor come with what ends the sub-step
+            lookAtLeaders();
             onEach(strips_, [&](std::size_t piece, PartTimes& times) {
                 Laps laps{.times = times};
                 restOnBody(pieces_[piece].particles, now.field, now.nearing, now.standing);
@@ -2758,6 +2769,7 @@ void Solver::step(const Body& body) {
                 laps.lap(StepPart::Edges);
             });
         }
+        lookAtLeaders();
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             const std::span<const uint32_t> of = pieces_[piece].particles;

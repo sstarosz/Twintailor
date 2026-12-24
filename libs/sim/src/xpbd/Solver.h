@@ -365,6 +365,7 @@ private:
     void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
     void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
+    void lookAtLeaders();  // where those lie that lead others out of the body: before each restOnBody()
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(std::span<const uint32_t> of, const DistanceField* field, double nearing, double standing);
 
@@ -510,9 +511,11 @@ private:
     struct Led {
         uint32_t by = 0xFFFFFFFFU;  // the particle that leads it through the body; none: it is not led
         Vec3 out{};          // and which way is out where that one lies
+        Vec3 to{};           // where that one lay when last looked at (lookAtLeaders)
         int now = 0, times = 0;  // for how long it is led, this time and in all
     };
     std::vector<Led> led_;           // of each particle
+    std::vector<uint32_t> ledNow_;   // the particles that are led
     std::vector<double> fromEdge_;   // of each particle
     std::vector<std::uint8_t> comesOut_;  // of each particle: it was put inside the body and is on its way out
     std::vector<double> offSkin_;    // of each particle: how far it keeps off the body in this step

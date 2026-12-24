@@ -825,6 +825,36 @@ TEST_CASE("cloth that starts with an arm right through it, near its edge, comes 
     EXPECT(caught <= 2, "nearly all of the 12 are off the arm, and as long as they were cut");
 }
 
+TEST_CASE("cloth that starts with an arm through it falls the same each time, to the last digit")
+{
+    // Large enough to be shared out over the cores, each as they happen to run. With so many tries of three sheets, one
+    // that looks at what another core just moves ends in several ways; on a computer with one or two cores it cannot.
+    struct Hole {
+        double width, radius, strap, higher;
+    };
+    for (const Hole& hole : {Hole{40, 4, 2, 10}, Hole{60, 4, 1, 0}, Hole{40, 4, 2, -10}}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = hole.width, .height = 60_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.7});
+        const double middle = hole.width / 2.0 - hole.strap - hole.radius;  // so that the arm's far side is `strap` from the edge
+        const Body arm = bodyFrom(tests::limb({middle, 100 + hole.higher, -20}, {middle, 100 + hole.higher, 20}, hole.radius, hole.radius, 48));
+        std::vector<Placement> ends;
+        for (int time = 0; time < 6; ++time) {
+            Cloth cloth(mesh, arranged(doc, mesh));
+            for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+            run(cloth, arm, 0.6);
+            const bool known = std::ranges::any_of(ends, [&](const Placement& end) {
+                return std::ranges::equal(end[0], cloth.positions()[0], [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; });
+            });
+            if (!known) ends.push_back(cloth.positions());
+        }
+        INFO("a sheet " << hole.width << " cm wide ended in " << ends.size() << " ways");
+        EXPECT(ends.size() == 1, "the same place for every particle, six times over");
+    }
+}
+
 TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")
 {
     Document doc;
