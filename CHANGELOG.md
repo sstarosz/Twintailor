@@ -35,6 +35,8 @@
 - **A waistband stays up while it is sewn**: it could fold over on its way to the body and lie caught under the skirt.
 - **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
   now in few.
+- **Large pieces of cloth move about twice as fast**: the parts of a panel that lie side by side now also lie side by side in
+  the computer's memory.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
   drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
