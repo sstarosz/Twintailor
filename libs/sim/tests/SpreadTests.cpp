@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <latch>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -25,6 +26,25 @@ TEST_CASE("spread work is done once for each piece, however often it is asked fo
     std::atomic<int> none{0};
     spread(0, [&](std::size_t) { ++none; });
     EXPECT((none == 0), "no pieces, no work");
+}
+
+TEST_CASE("a core gets the same pieces of spread work each time")
+{
+    // One piece for each thread, and none done before all are begun: so each thread has one.
+    const std::size_t threads = threadsToUse();
+    std::vector<std::thread::id> doneBy(threads);
+    bool same = true;
+    for (int round = 0; round < 100; ++round) {
+        std::latch allBegun(static_cast<std::ptrdiff_t>(threads));
+        std::vector<std::thread::id> now(threads);
+        spread(threads, [&](std::size_t i) {
+            now[i] = std::this_thread::get_id();
+            allBegun.arrive_and_wait();
+        });
+        if (round > 0) same = same && now == doneBy;
+        doneBy = now;
+    }
+    EXPECT(same, "what a piece of work is about stays in one core's memory from call to call");
 }
 
 TEST_CASE("an error in a piece of spread work comes out on the caller's thread, and the workers work on")

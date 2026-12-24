@@ -80,7 +80,7 @@
   made ready while you work on the pattern, so it moves sooner after Play. Garments worn over one another take about
   a fifth less: only cloth that moved is looked through for cloth that went through it. A garment with a
   finer collar takes half the time once it is sewn: the collar's extra sub-steps are kept only while it is
-  sewn on.
+  sewn on. Each core keeps its own part of the cloth all through a step, which takes 2 to 30 % off it.
 - **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
   thrown to and fro.
 - **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
