@@ -53,6 +53,8 @@
 - **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
 - **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
   one Play to the next, as the cores of the computer happened to share the work.
+- **The drape no longer hangs on how fast the computer is when you press Play right after a change**: the cloth waits for the mesh of
+  that change. It could take its first steps on the mesh from before, or on the particles that a frozen panel had kept until Reset.
 - **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
   ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
