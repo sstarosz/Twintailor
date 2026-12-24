@@ -2436,6 +2436,58 @@ Case linedBand(double times, double particles) {
     return made;
 }
 
+// A narrow band that starts turned over is drawn to the edge of a wider piece and round a post by its seams at once, as
+// the elastic at the top of a strapless dress. All of it lies near a seam.
+Case turnedOver(double particles) {
+    Case made{.test = "over", .name = "a narrow band folded over the edge of a tube, both drawn tight by their seams", .particles = particles, .properties = {Property::OnCloth, Property::OnItself, Property::OnBody, Property::Seam}, .added = "2026-12-24 04:30",
+              .says = "A tube and a narrow band along its upper edge, both of two halves, are sewn shut round a post, a fifth tighter than it. The band's particles are half as far apart as the tube's. The band starts turned over, clear of the tube, and the seam between the two has a fold of 180 degrees: the band should lie flat on the outside of the tube, and not go through it."};
+    constexpr double post = 10.0, width = 25.0, tall = 22.0, height = 2.0, level = 100.0, round = 2.0 * width / pi, clear = 20.0 - round, leans = 120.0 * pi / 180.0, gap = 0.5;
+    Setup setup;
+    setup.body = tests::limb({0, level - 40, 0}, {0, level + 40, 0}, post, post, 48);
+    const FabricId fabric = setup.document.add(shirting());
+    // Each half is a quarter of a circle, well clear of the post. `out` is how far a place is off it, `up` how far above the seam.
+    const auto half = [&](double panelWide, double panelTall, double apart, bool behind, OpRef<Rect>* rect, const std::function<Vec2(double)>& outAndUp) {
+        const PanelId one = setup.sheet(panelWide, panelTall, fabric, apart, {}, rect);
+        setup.bent.back() = [=](Vec2 at) {
+            const Vec2 off = outAndUp(at.y + panelTall / 2.0);
+            const double angle = at.x / round, z = clear + (round + off.x) * std::cos(angle), x = (round + off.x) * std::sin(angle);
+            return behind ? Vec3{-x, level + off.y, -z} : Vec3{x, level + off.y, z};
+        };
+        return one;
+    };
+    const auto hangs = [=](double fromFoot) { return Vec2{0.0, fromFoot - tall}; };
+    const auto turned = [=](double fromSeam) { return Vec2{fromSeam * std::sin(leans), gap + fromSeam * std::cos(leans)}; };
+    OpRef<Rect> front, back, bandFront, bandBack;
+    const PanelId a = half(width, tall, particles, false, &front, hangs), b = half(width, tall, particles, true, &back, hangs);
+    const PanelId c = half(width, height, particles / 2.0, false, &bandFront, turned), d = half(width, height, particles / 2.0, true, &bandBack, turned);
+    setup.document.add(Seam::between({a, front.right()}, {b, back.left()}));
+    setup.document.add(Seam::between({b, back.right()}, {a, front.left()}));
+    setup.document.add(Seam::between({c, bandFront.right()}, {d, bandBack.left()}));
+    setup.document.add(Seam::between({d, bandBack.right()}, {c, bandFront.left()}));
+    for (Seam folded : {Seam::between({a, front.top()}, {c, bandFront.bottom()}), Seam::between({b, back.top()}, {d, bandBack.bottom()})}) {
+        folded.fold = 180.0;
+        setup.document.add(folded);
+    }
+    constexpr int steps = 180;
+    Bench bench(setup, made, steps);
+    askSewnOver(made, bench, 2.0 * clear + round, steps);
+    askAtRest(made, bench);
+    // Shut, at rest and with no crossing is worth nothing to a band that ended under the tube: these are shown alone. As with
+    // the belt a band that is gone whole counts as a thousand places; asked is its free half, as at the seam it is on neither side.
+    for (Asked& each : made.asked) each.onTheWay = true;
+    double gone = 0.0, asked = 0.0;
+    for (const uint32_t p : {2U, 3U})
+        for (std::size_t i = 0; i < bench.at(p).size(); ++i) {
+            if (bench.flat[p][i].y < 0.0) continue;
+            const Vec3 place = bench.at(p)[i], out = awayFromPost(place);
+            const bool under = coveredBy(bench, 0, place, out) || coveredBy(bench, 1, place, out), over = coveredBy(bench, 0, place, out * -1.0) || coveredBy(bench, 1, place, out * -1.0);
+            asked += 1.0, gone += under || !over ? 1.0 : 0.0;
+        }
+    made.asked.push_back({"part of the band's free half that is not on the outside of the tube", 0, 100.0 * gone / asked, 5, "%", true});
+    made.asked.push_back({"places where cloth goes through cloth, or the band has left the outside of the tube", 0, static_cast<double>(bench.crossings()) + 1000.0 * gone / asked, 20, ""});
+    return made;
+}
+
 // Runs the set-ups, so many at once: whoever has finished one takes the next, so that a long one keeps no other waiting.
 // The answers come in the order of the set-ups and do not depend on how many run at once; the time of a step does.
 std::vector<Case> run(const std::vector<std::function<Case()>>& setups, unsigned atOnce) {
@@ -2575,6 +2627,7 @@ int main(int argc, char** argv) {
                 for (const double spare : {1.0, 3.0}) ask([=] { return bandOver(spare, particles); });
                 for (const double times : {1.15, 1.3, 1.5}) ask([=] { return beltOver(times, particles); });
                 for (const double times : {1.3, 1.4}) ask([=] { return linedBand(times, particles); });
+                ask([=] { return turnedOver(particles); });
             }
             if (wanted("slope"))
                 for (const bool onCloth : {false, true})
