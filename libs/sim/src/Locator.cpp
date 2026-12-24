@@ -50,6 +50,17 @@ Locator::Found Locator::find(Vec2 spot) const {
     return {mesh_.triangles[closest], weights(closest, spot)};
 }
 
+Locator::Found Locator::highest(Vec2 spot, std::span<const double> height) const {
+    Found top;
+    if (cells_.empty()) return top;
+    for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
+        const Found here{mesh_.triangles[t], weights(t, spot), true};
+        if (std::ranges::min(here.weight) < -1e-9) continue;
+        if (!top.inside || here.blend(height.data()) > top.blend(height.data())) top = here;
+    }
+    return top;
+}
+
 Locator::Beyond Locator::beyond(const Found& nearest, Vec2 spot) const {
     Found on{.corners = nearest.corners};
     Vec2 there = spot;

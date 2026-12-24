@@ -720,6 +720,19 @@ label on GitHub.
 - A panel made much wider at once while it is draped has all its new cloth squeezed into the old drape, and some of it
   goes through itself as it springs out: a skirt with 2.6 instead of 1.6 times the cloth in its gathers, or trousers
   twice as wide at the ankle. Up to about 1.3 times the width it comes out nearly as clean as it was.
+- Pleats folded into a panel while it is draped go through each other here and there as they come to rest: in a small plain
+  skirt at about 95 places, where it has about 35 when it is draped anew with its pleats, and in a gathered one at about
+  190, where it has about 120. Half a centimetre of length changes that by half either way. In a skirt gathered a lot, as
+  the Waistband and skirt sample, it is 600 to 1000: Reset the panel there.
+- The side seam of a draped pleated panel bent to a curve leaves some of its pleats through each other: about 170 places
+  in the Pleated skirt sample.
+- A mirror switched off and on again does not bring back how its other half hung: that half starts from the half that is
+  drawn, up to 30 cm from where it was, and settles from there. Undo brings the drape back as it was.
+- Splitting a panel that another panel is a mirrored copy of leaves the copy without the part split off. What was sewn to
+  that part of the copy is drawn to what is left of it: in the Trousers sample, a split right back tangles the left leg.
+- The piece that a split across pleats takes off below the pleated edge has no pleat lines: its layers go through each
+  other where they were folded, at about 50 places in the Pleated skirt sample after it is sewn back.
+- A drape opened from a file and played moves by up to 2.4 cm before it is at rest again, with nothing changed.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
   places where its sleeves go through its body.
 - A draped panel made longer grows on at its free edge without looking what is there: a shirt made longer over

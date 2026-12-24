@@ -47,6 +47,8 @@ struct MeshSettings {
 struct EdgeParticles {
     EdgeRef edge;
     std::vector<uint32_t> points;  // indices into PanelMesh::points
+    EdgeRef whole{};               // the edge it is a part of, where a point, a dart or a cut divides one; else itself
+    CornerRef start{}, end{};      // the corners it runs between
 };
 
 // A crease (Crease) as the flat panel has it: its line from `start` to `end`, the cloth turned `angle`

@@ -94,3 +94,16 @@ TEST_CASE("in a mesh with no cloth no spot is found")
     const PanelMesh none;
     EXPECT(!Locator(none).find({1, 1}).inside, "there is nothing to lie in");
 }
+
+TEST_CASE("where a folded mesh lies in layers, the highest one over a spot is found")
+{
+    PanelMesh mesh = square();
+    // A second square over the right half of the first, 2 cm up.
+    mesh.points.insert(mesh.points.end(), {{5, 0}, {15, 0}, {15, 10}, {5, 10}});
+    mesh.triangles.insert(mesh.triangles.begin() + 1, {{4, 5, 6}, {4, 6, 7}});
+    const std::vector<double> height{0, 0, 0, 0, 2, 2, 2, 2};
+    const Locator locator(mesh);
+    EXPECT((std::abs(locator.highest({7, 4}, height).blend(height.data()) - 2.0) < 1e-9), "over the right half it is the upper one");
+    EXPECT((locator.highest({2, 4}, height).inside && std::abs(locator.highest({2, 4}, height).blend(height.data())) < 1e-9), "over the left half there is only the lower one");
+    EXPECT((!locator.highest({20, 4}, height).inside), "and beside both there is none");
+}
