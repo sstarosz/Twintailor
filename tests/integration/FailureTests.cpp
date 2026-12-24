@@ -537,3 +537,27 @@ TEST_CASE("two cloths worked on at once, so that the workers are busy with the o
     std::printf("      in 30 steps two cloths side by side asked for memory %ld times\n", asks);
     EXPECT((asks < 30), "less than once in a step, the start of this test's own thread with them");
 }
+
+TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for no memory again once a panel was left out and taken back")
+{
+    Document doc;
+    for (const double at : {3.0, -3.0}) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 25_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {at, 20.0 + at, at}, .tilt = 80.0 + at});
+    }
+    const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
+    sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+    const auto asksIn = [&](int steps) {
+        const long before = askedByAll;
+        for (int step = 0; step < steps; ++step) cloth.step(sim::Body{});
+        return askedByAll - before;
+    };
+    asksIn(60);
+    cloth.leaveOut({1});
+    asksIn(5);
+    cloth.leaveOut({});
+    const long first = asksIn(20), later = asksIn(40);
+    std::printf("      taken back, the cloth asked for memory %ld times in 20 steps and %ld times in the next 40\n", first, later);
+    EXPECT((later < 6), "less than once in ten steps");
+}
