@@ -112,6 +112,9 @@ struct Particles {
 //   contact.pushApart(cloth);
 class SelfContact {
 public:
+    struct Through {
+        uint32_t a, b, face;  // the side a-b goes through the triangle
+    };
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {});
@@ -132,6 +135,7 @@ public:
     }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
+    std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
     std::span<const Touch> pairs() const { return nearby_ ? nearby_->all() : std::span<const Touch>{}; }
 
@@ -159,9 +163,6 @@ private:
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
-    struct Through {
-        uint32_t a, b, face;  // the side a-b goes through the triangle
-    };
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
     std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
     std::vector<Through> through_;                // all of it
@@ -394,7 +395,8 @@ private:
     void keepOffSkin(std::size_t piece);
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
-    void readyContact();  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void readyContact();
+    void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void show();  // positions_ from at_
 
     // The seams.

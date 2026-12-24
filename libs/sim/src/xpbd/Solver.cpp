@@ -529,6 +529,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
 
     contact_.know(cloth_, std::move(faces));
     readyContact();
+    layClear(given.goesOnFrom);
     findGarments();
     checkTheSeams(closedWithin);
     // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance: as many
@@ -547,6 +548,51 @@ void Solver::readyContact() {
     for (const Thread& thread : threads_)
         if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
     contact_.lookAmong(cloth_, sewn, passedBy, frozen);
+}
+
+// New cloth past a hem goes on as the drape does there. Of two layers that hang against each other, as beside a seam, one can so
+// start through the other, where they lie closer at the hem than above it. There both go on the same way: as far apart as at the hem.
+void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom) {
+    if (!behaviour_.collidesWithItself) return;
+    struct New {
+        Vec3 from, way;  // where the drape ends, and which way it goes on from there
+        double far = 0.0;
+        Vec3 all{};      // the ways of those it goes through, added up
+    };
+    std::vector<New> grown(cloth_.at.size());
+    bool any = false;
+    for (std::size_t p = 0; p < goesOnFrom.size(); ++p)
+        for (uint32_t i = 0; firstOf_[p] != none && i < goesOnFrom[p].size(); ++i)
+            if (const std::optional<Vec3>& from = goesOnFrom[p][i]) {
+                const Vec3 by = cloth_.at[firstOf_[p] + i] - *from;
+                if (length(by) < 1e-6) continue;
+                grown[firstOf_[p] + i] = {.from = *from, .way = normalized(by), .far = length(by)};
+                any = true;
+            }
+    if (!any) return;
+    constexpr double sideAcross = 2.0;  // cm: a side that goes through the middle of a triangle is that near its sides
+    constexpr int rounds = 8;
+    for (int round = 0; round < rounds; ++round) {
+        contact_.enclose(cloth_);
+        contact_.find(cloth_, sideAcross);
+        contact_.list(cloth_, sideAcross);
+        contact_.findCrossings(cloth_);
+        if (contact_.goThrough().empty()) break;
+        for (const auto& one : contact_.goThrough()) {
+            const std::array<uint32_t, 3>& t = contact_.faces()[one.face];
+            Vec3 all{};
+            for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) all = all + grown[i].way;
+            for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) grown[i].all = grown[i].all + all;
+        }
+        for (const Thread& thread : threads_) grown[thread.a].all = grown[thread.b].all = grown[thread.a].all + grown[thread.b].all;
+        for (std::size_t i = 0; i < grown.size(); ++i) {
+            New& one = grown[i];
+            if (one.far > 0.0 && length(one.all) > 1e-9) one.way = normalized(one.all), cloth_.at[i] = one.from + one.way * one.far;
+            one.all = {};
+        }
+    }
+    readyContact();
+    show();
 }
 
 void Solver::show() {

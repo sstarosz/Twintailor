@@ -2255,6 +2255,42 @@ TEST_CASE("a skirt of a front and a back that hangs in folds over a cone gets fu
     }
 }
 
+TEST_CASE("a skirt that hangs in folds is made longer from where it hangs, and the new cloth beside its side seams starts through no other", "[slow]")
+{
+    // The front and the back hang against each other beside a side seam, closer at the hem than above it. Each gone on by itself,
+    // the two crossed under the hem: at 1 of 8 starts when made 5 cm longer, at 6 of 8 when made 25 cm longer.
+    const Body cone = bodyFrom(tests::limb({0, 95, 0}, {0, 70, 0}, 7, 16, 48));
+    for (const double aside : {0.0, 0.1, 0.25}) {
+        Document doc;
+        const Param length = doc.add(Parameter{.name = "length", .value = 40_cm});
+        const RingSector half{.innerLength = 34_cm, .sweep = 130_deg, .depth = length};
+        const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+        const OpRef<RingSector> one = doc.add(front, half), other = doc.add(back, half);
+        doc.add(Seam::between({front, one.endSide()}, {back, other.startSide()}));
+        doc.add(Seam::between({back, other.endSide()}, {front, one.startSide()}));
+        const double radius = 34.0 / radians(179.0);
+        doc.arrange(front, Arrangement{.placed = true, .at = {aside, 80, radius}, .wrap = 179});
+        doc.arrange(back, Arrangement{.placed = true, .at = {aside, 80, -radius}, .turn = 180, .wrap = 179});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Cloth hangs(mesh, arranged(doc, mesh));
+        run(hangs, cone, 3.0);
+        REQUIRE(!hangs.sewing());
+        REQUIRE(crossings(mesh, hangs.positions()) == 0);
+        for (const double to : {45.0, 65.0}) {
+            doc.set(length, Expr(to));
+            const ClothMesh longer = meshOf(doc, evaluate(doc));
+            Cloth cloth = Cloth::continued(longer, arranged(doc, longer), hangs, mesh);
+            const std::size_t atOnce = crossings(longer, cloth.positions());
+            const double stretched = worstStretch(longer, cloth.positions());
+            run(cloth, cone, 2.0);
+            const std::size_t later = crossings(longer, cloth.positions());
+            std::printf("      laid %.1f cm aside, %.0f cm long: %zu crossings at once, %zu after 2 s; stretched %.0f %% at once\n", aside, to, atOnce, later, 100.0 * stretched);
+            CHECK(atOnce == 0);
+            CHECK((cloth.sound() && !cloth.sewing() && later == 0));
+        }
+    }
+}
+
 TEST_CASE("a change of wrap bends the cloth as it bends the panel, keeping how far it hangs from it")
 {
     Document doc;

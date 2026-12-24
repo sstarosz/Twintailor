@@ -91,6 +91,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     start.at.resize(mesh.panels.size());
     start.speed.resize(mesh.panels.size());
     start.put.assign(mesh.panels.size(), Put::Arranged);
+    start.goesOnFrom.resize(mesh.panels.size());
     std::vector<Waiting> waiting;
     std::vector<std::vector<bool>> sewn;
     sewn.reserve(mesh.panels.size());
@@ -190,7 +191,13 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
             start.at[p][i] = there(fromAt);
             if (fromSpeed) start.speed[p][i] = there(fromSpeed);
-            if (motion == moved.end()) continue;
+            if (motion == moved.end()) {
+                if (beyond && wasDraped) {
+                    start.goesOnFrom[p].resize(panel.points.size());
+                    start.goesOnFrom[p][i] = beyond->outline.blend(fromAt);
+                }
+                continue;
+            }
             if (arrangedBefore.empty()) {
                 start.at[p][i] = motion->motion(start.at[p][i]);
             } else {
