@@ -38,6 +38,11 @@ test("set-ups that end by chance are judged by their average over many sizes", (
     assert.match(compare(one(80), one(10), "", before, at([80, 20, 70, 30, 40, 50, 50, 60])), /Have a look at 1 set-up\n[\s\S]*None is clearly better or worse/);
     assert.match(compare(one(50), one(50), "", before, at([5, 50, 10, 45, 25, 15, 35, 25])), /Investigate 1 set-up\n[\s\S]*\| 50 → 26 \| ▼ 24 \|/);
 });
+test("main without a run at many sizes is said, as nothing is averaged then", () => {
+    const one = run("main", [answer(80)]);
+    assert.match(compare(one, one, "", undefined, one), /averages[^\n]*are not compared: main was not rated at 16 sizes yet/);
+    assert.doesNotMatch(compare(one, one, "", one, one), /not compared/);
+});
 test("a check that is passed does not hide a wrong answer, and one that is failed counts", () => {
     const still = points => answer(points, {what: "speed of the fastest particle at the end"});
     assert.match(compare(run("main", [answer(20), still(100)]), run("mine", [answer(100), still(25)])), /\| Keeps a fold \| 20 \| 50 \| ▲ 30 \|/);
@@ -63,7 +68,7 @@ test("set-ups that main does not have are counted and named, with their score at
     const mine = run("mine", [answer(80)], [answer(10)], [answer(60)]);
     Object.assign(mine.cases[2], {name: "set-up 1", particles: 1});
     const said = compare(run("main", [answer(80)]), mine);
-    assert.match(said, /Safe, 2 set-ups added\n/);
+    assert.match(said, /Safe, 1 set-up added\n/);
     assert.match(said, /\| Added \| Score \|\n\| --- \| --- \|\n\| Keeps a fold: set-up 1 \| 2 cm: 10, 1 cm: 60 \|\n/);
     assert.doesNotMatch(said, /taken away|renamed|<details>/i);
 });

@@ -2,7 +2,7 @@
 // It reads the run.json that twintailor_cloth_physics writes, and needs Node.js alone.
 //
 //   node rating.mjs page [main/run.json] mine/run.json > page.html
-//   node rating.mjs compare main/run.json mine/run.json [link to the page] [main/sizes.json mine/sizes.json] > comment.md
+//   node rating.mjs compare main/run.json mine/run.json [link to the page] [main/sizes.json or none, mine/sizes.json] > comment.md
 //   node rating.mjs answers sizes/run.json > sizes.json
 //   node rating.mjs keep mine/run.json ratings --commit 8968bd1... --date 2026-12-22T09:33:39Z --title "Cloth has its weight (#542)"
 //
@@ -25,6 +25,8 @@ const {mean, ends, noticed, investigated, twin, later, groups, groupOf, titleOf,
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const setUps = n => n === 1 ? "1 set-up" : `${n} set-ups`;
+// How many set-ups these are: one at two sizes of particles is one.
+const apiece = cases => new Set(cases.map(c => `${c.test} ${c.name}`)).size;
 const change = by => by > 0 ? `▲ ${by}` : by < 0 ? `▼ ${-by}` : "=";
 const number = (value, unit) => value === -999 ? "the cloth is lost" : (Math.abs(value) >= 100 || !unit ? value.toFixed(0) : value.toFixed(unit === "s" ? 2 : 1)) + (unit ? ` ${unit}` : "");
 // Text of a commit or a branch is shown as it is, and makes no table, link or mention of its own.
@@ -76,7 +78,7 @@ function listed(cases, heading) {
     const byName = Map.groupBy(cases, c => `${titleOf(groupOf(c))}: ${c.name}${later(c) ? " (next milestone)" : ""}`);
     const table = [`| ${heading} | Score |`, "| --- | --- |",
         ...[...byName].map(([name, sizes]) => `| ${name} | ${sizes.map(c => `${c.particles} cm: ${ends(c).toFixed(0)}`).join(", ")} |`)];
-    return byName.size > 10 ? ["", `<details><summary>${heading}: ${setUps(cases.length)}</summary>`, "", ...table, "", "</details>"] : ["", ...table];
+    return byName.size > 10 ? ["", `<details><summary>${heading}: ${setUps(byName.size)}</summary>`, "", ...table, "", "</details>"] : ["", ...table];
 }
 
 // What a run says beside an earlier one, as the page's Summary does, without the time.
@@ -94,7 +96,7 @@ export function compare(was, now, link, wasSizes, nowSizes) {
         : worse.length ? [`👀 Have a look at ${setUps(worse.length)}`, nothingLower]
         : ["✅ Safe", "No set-up ends worse than before."];
     const added = now.cases.filter(c => !twin(was, c)), gone = was.cases.filter(c => !twin(now, c));
-    const counts = [added.length && `${setUps(added.length)} added`, gone.length && `${setUps(gone.length)} taken away`].filter(Boolean);
+    const counts = [added.length && `${setUps(apiece(added))} added`, gone.length && `${setUps(apiece(gone))} taken away`].filter(Boolean);
     const text = [`### Cloth physics: ${[verdict, ...counts].join(", ")}`, "", `${why} ${setUps(better)} ended better in an answer or more.`, ""];
     if (counts.length) text.push(`**${counts.join(", ")}**, listed below. They count in no score of the first table${added.length && gone.length ? "; a renamed set-up is in both lists" : ""}.`, "");
     if (link) text.push(`**[Open the comparison](${link})**: each set-up plays beside main's.`, "");
@@ -115,6 +117,7 @@ export function compare(was, now, link, wasSizes, nowSizes) {
         if (clear.length) text.push("", "| Ends by chance | Average | Change |", "| --- | ---: | ---: |",
             ...clear.map(m => `| ${titleOf(groupOf(m.c))}: ${m.c.name} | ${m.before.toFixed(0)} → ${m.after.toFixed(0)} | ${change(Math.round(m.after - m.before))} |`));
     } else if (shown.some(byChance)) text.push("", "🎲 ends by chance at one size of particles: in brackets its points at 16 sizes near 2 cm. A change within them says nothing by itself.");
+    if (nowSizes && !wasSizes) text.push("", "🎲 The averages of the set-ups that end by chance are not compared: main was not rated at 16 sizes yet.");
     if (worse.length > shown.length) text.push("", `${worse.length - shown.length} more are in the comparison.`);
     if (added.length) text.push(...listed(added, "Added"));
     if (gone.length) text.push(...listed(gone, "Taken away"));
@@ -183,12 +186,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [what, one, other, ...rest] = process.argv.slice(2);
     const named = name => rest[rest.indexOf(name) + 1];
     if (what === "page" && one) process.stdout.write(pageOf([one, other].filter(Boolean).map(read)));
-    else if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0], ...rest.slice(1, 3).map(read)));
+    else if (what === "compare" && other) process.stdout.write(compare(read(one), read(other), rest[0], ...rest.slice(1, 3).map(file => file === "none" ? undefined : read(file))));
     else if (what === "answers" && one) process.stdout.write(JSON.stringify(answersOf(read(one))));
     else if (what === "keep" && ["--commit", "--date", "--title"].every(n => rest.includes(n)))
         keep(read(one), other, {commit: named("--commit"), date: named("--date"), title: named("--title")}, `https://github.com/${process.env.GITHUB_REPOSITORY ?? "sstarosz/Twintailor"}`);
     else {
-        console.error("Say page [earlier run.json] <run.json>, compare <earlier run.json> <run.json> [link] [earlier sizes.json] [sizes.json], answers <run.json>, or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
+        console.error("Say page [earlier run.json] <run.json>, compare <earlier run.json> <run.json> [link] [earlier sizes.json or none] [sizes.json], answers <run.json>, or keep <run.json> <folder> --commit <sha> --date <when> --title <text>.");
         process.exit(2);
     }
 }

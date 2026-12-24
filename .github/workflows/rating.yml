@@ -112,7 +112,7 @@ jobs:
           PAGE: ${{ steps.page.outputs.artifact-url }}
         run: |
           if [ -f main-run/run.json ]; then
-            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" $([ ! -f main-run/sizes.json ] || echo main-run/sizes.json rated/sizes.json) > rated/said.md
+            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" $([ -f main-run/sizes.json ] && echo main-run/sizes.json || echo none) rated/sizes.json > rated/said.md
           else
             printf '### Cloth physics: rated, with nothing to compare\n\nMain has no rating yet: run the workflow "Cloth physics" on main first. [Open the page](%s)\n' "$PAGE" > rated/said.md
           fi
