@@ -2636,6 +2636,9 @@ TEST_CASE("a sleeve switched on over one that hangs already is worn over it, als
         EXPECT((laid > 20), "the second sleeve is laid through the first");
         EXPECT((cloth.sound() && !cloth.sewing() && through() == 0), "no cloth of one goes through the other at the end");
     }
+    // Told that none has hung, it is not taken to mean all.
+    const Placement anywhere{std::vector<Vec3>(mesh.panels[0].points.size()), std::vector<Vec3>(mesh.panels[1].points.size())};
+    EXPECT((Cloth::resumed(mesh, anywhere, 1.0, true, std::vector<uint32_t>{}).draped().empty() && Cloth::resumed(mesh, anywhere, 1.0, true).draped().size() == 2), "an empty list says that no panel has hung, and no list that all have");
 }
 
 TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there: nothing can give, and it is not pushed for good", "[slow]")

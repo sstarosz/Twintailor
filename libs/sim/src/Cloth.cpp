@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -44,6 +45,12 @@ bool Cloth::sound() const { return solver_->sound(); }
 int Cloth::substeps() const { return solver_->substeps(); }
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
 std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
+
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn) {
+    std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
+    std::ranges::iota(draped, uint32_t{0});
+    return resumed(mesh, positions, time, sewn, draped);
+}
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     const Drape start{.at = positions, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};

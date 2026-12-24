@@ -500,6 +500,7 @@ label on GitHub.
     anew from how the cloth hangs. Two garments that by then lie through each other for more than about a fifth of where they
     lie over each other have none. An end turned back on purpose, as a cuff, can be drawn in under the other
     in part.
+  - A panel activated over cloth that is still being sewn has no order where it lies through it, as two sewn at once.
   - A panel activated over draped cloth is sewn over it, but not one that hung before: activated for a moment, deactivated,
     and activated again after the project was opened, it has no order where it lies through the other.
   - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
