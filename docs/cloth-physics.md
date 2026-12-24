@@ -39,8 +39,8 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | Two sheets that start through each other and fall | as fast as one alone. Today they hang in the air |
 | A sheet hung by its four corners, with a patch of finer cloth 20 cm beside it | it hangs as it does alone. Today it lies up to 19 mm elsewhere: the finest cloth of a scene sets how finely all of it is worked out |
 | A sheet at rest on a ball while, a metre away, a seam that cannot shut is given up, or a hand lets go of other cloth | it does not move. Today it jumps by 1.5 to 3 mm when the seam is given up |
-| Three sheets hung between two arms 8 and 5 mm apart; a jacket's sleeve over a shirt's on an arm 6 mm from the side | they rest in the order they began in, none through another, and no skin shows through |
-| A curtain pulled aside by a corner, and a worn sleeve pulled at its hem, both let go | they come to rest, the curtain where it hung, and never have more energy than when they were let go: the energy is that of height and speed, told as the height the whole cloth would have to be lifted for it |
+| Three sheets hung between two arms 8 and 5 mm apart; a jacket's sleeve over a shirt's on an arm 6 mm from the side | they rest in the order they began in, none through another, and no skin shows through. With 2 cm particles the sheets in 8 mm and the sleeves are easy: nine faults put into the solver on purpose cost them nothing (no friction between cloth, layers pushed half as far, no damping and others) |
+| A curtain pulled aside by a corner, and a worn sleeve pulled at its hem, both let go | they come to rest, the curtain where it hung, and never have more energy than when they were let go: the energy is that of height and speed, told as the height the whole cloth would have to be lifted for it. The sleeve is counted from one step after, as it then gives back what the hand stretched: a push at that very moment only the curtain sees |
 | Two sleeves sewn over each other, and a sheet folded over itself by a hand at 3 m/s, both done twice | the same drape both times at every moment, to the last digit |
 
 Each runs with 2 cm and 1 cm between particles, as the answer must not change with them. All take about 9 minutes.
@@ -74,7 +74,7 @@ After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slo
 
     out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
-`--twice` does every set-up two times and asks that both are the same to the last digit, which takes twice as long. Two of
+`--twice` does every set-up two times and asks that both are the same to the last digit, which takes twice as long. Cloth that is lost in either run is not the same. Two of
 the set-ups are always done twice.
 
 `--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then

@@ -2442,24 +2442,28 @@ private:
     sim::Placement before_;
 };
 
-// A hand leads a point of the cloth from where it is by `by`, holds it still for a second and lets go.
-void pullAndLetGo(Bench& bench, Case& made, uint32_t point, Vec3 by, int after) {
+// A hand leads a point of the cloth from where it is by `by`, holds it still for a second and lets go. Cloth that the hand
+// kept stretched gives that back in its first step: then its energy counts from after that step, and a push it got in
+// that step is not seen.
+void pullAndLetGo(Bench& bench, Case& made, uint32_t point, Vec3 by, int after, bool stretched) {
     constexpr double speed = 40.0;
     const Vec3 from = bench.at(0)[point];
     const int moving = static_cast<int>(std::lround(length(by) / speed * 60.0));
     bench.held = static_cast<int>(point);
+    Energy energy(bench);
+    double first = 0.0;
     for (int i = 1; i <= moving + 60; ++i) {
         bench.cloth->hold(0, point, from + by * std::min(1.0, static_cast<double>(i) / moving));
         bench.step();
+        first = energy.now();
     }
     bench.cloth->letGo();
     bench.held = -1;
-    Energy energy(bench);
-    double first = 0.0, gained = 0.0, fastest = 0.0;
+    double gained = 0.0, fastest = 0.0;
     for (int i = 0; i < after; ++i) {
         bench.step();
         const double now = energy.now();
-        if (i == 0) first = now;
+        if (i == 0 && stretched) first = now;
         gained = std::max(gained, now - first);
         if (i >= after - 60) fastest = std::max(fastest, bench.cloth->fastest());
     }
@@ -2479,7 +2483,7 @@ Case curtainLetGo(double particles) {
     Bench bench(setup, made, after + 90, 3 * framesShown);
     for (uint32_t i = 0; i < bench.at(0).size(); ++i)
         if (bench.flat[0][i].y > side / 2.0 - 0.01) bench.cloth->pin(0, i);
-    pullAndLetGo(bench, made, bench.nearest(0, {side / 2.0, 100.0 - side / 2.0, 0}), {-12, 8, 14}, after);
+    pullAndLetGo(bench, made, bench.nearest(0, {side / 2.0, 100.0 - side / 2.0, 0}), {-12, 8, 14}, after, false);
     made.asked.push_back({"furthest a place of it is from where it hung", 0, farthestFrom(bench, {flatAt(laid)}), 1, "cm"});
     askCrossings(made, bench);
     made.right.push_back(outline(laid, side, side));
@@ -2489,7 +2493,7 @@ Case curtainLetGo(double particles) {
 // A worn sleeve is pulled away from the arm by its hem and let go, as an artist sets it right.
 Case sleeveLetGo(double particles) {
     Case made{.test = "rest", .name = "a worn sleeve pulled at its hem and let go", .particles = particles, .properties = {Property::Hand, Property::Rest, Property::OnBody}, .added = squeezeAdded,
-              .says = "A loose sleeve hangs on an arm. A hand takes the lowest point of its hem, pulls it 5 cm down and 4 cm along the arm, holds it for a second and lets go. The sleeve should come to rest on the arm within two seconds, and never have more energy than when it was let go."};
+              .says = "A loose sleeve hangs on an arm. A hand takes the lowest point of its hem, pulls it 5 cm down and 4 cm along the arm, holds it for a second and lets go. The sleeve should come to rest on the arm within two seconds, and never have more energy than one step after it was let go. In that step it gives back what the hand had stretched it, so a push given just then is not seen here; the curtain's set-up sees it."};
     constexpr double spare = 1.0;
     Setup setup;
     setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
@@ -2497,7 +2501,7 @@ Case sleeveLetGo(double particles) {
     constexpr int after = 180;
     Bench bench(setup, made, 60 + 90 + after, 2 * framesShown);
     bench.step(60);
-    pullAndLetGo(bench, made, bench.nearest(0, {12, 100.0 - shirtRound(spare) - spare, 0}), {4, -5, 0}, after);
+    pullAndLetGo(bench, made, bench.nearest(0, {12, 100.0 - shirtRound(spare) - spare, 0}), {4, -5, 0}, after, true);
     askCrossings(made, bench);
     made.asked.push_back({"triangles the arm shows through", 0, static_cast<double>(bench.skinThrough()), 5, ""});
     return made;
@@ -2506,7 +2510,7 @@ Case sleeveLetGo(double particles) {
 // A set-up once more, and how much of its film is another one than the first time: to the last digit, at any moment.
 void askAgain(Case& made, const std::function<Case()>& setup) {
     const Case again = setup();
-    double farthest = 0.0;
+    double farthest = made.lost || again.lost ? std::numeric_limits<double>::quiet_NaN() : 0.0;  // lost cloth is not the same cloth
     const auto compare = [&](const Moment& one, const Moment& other) {
         for (std::size_t i = 0; i < one.points.size(); ++i) farthest = std::max(farthest, length(one.points[i] - other.points[i]));
     };
