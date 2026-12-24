@@ -8,6 +8,14 @@ target_compile_definitions(twintailor_avatar_tests PRIVATE TWINTAILOR_ASSETS_DIR
 twintailor_warnings(twintailor_avatar_tests)
 twintailor_discover_slow_and_other_tests(twintailor_avatar_tests LABEL integration TEST_PREFIX "avatar: ")
 
+# Every operation on the pattern of a garment that hangs. Labelled "integration".
+add_executable(twintailor_drape_through_operations_tests DrapeThroughOperationsTests.cpp)
+target_link_libraries(twintailor_drape_through_operations_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
+# The solver's own Locator.h finds the same spot of a panel in another mesh.
+target_include_directories(twintailor_drape_through_operations_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests ${PROJECT_SOURCE_DIR}/libs/sim/src)
+twintailor_warnings(twintailor_drape_through_operations_tests)
+twintailor_discover_slow_and_other_tests(twintailor_drape_through_operations_tests LABEL integration TEST_PREFIX "drape through operations: ")
+
 # The recovery copy, which is written to disk. Labelled "integration".
 add_executable(twintailor_autosave_tests AutosaveTests.cpp)
 target_link_libraries(twintailor_autosave_tests PRIVATE twintailor::session Catch2::Catch2WithMain)

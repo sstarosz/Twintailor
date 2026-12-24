@@ -477,6 +477,25 @@ Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degree
     now.at = through + Motion{.before = arrangement, .after = now}.turned(arrangement.at - through);
     return now;
 }
+Folded foldedAlong(const PanelMesh& flat, std::span<const CreaseLine> creases, const std::optional<Fan>& fan, bool flatOnItself) {
+    Folded folded;
+    folded.at.reserve(flat.points.size());
+    folded.height.reserve(flat.points.size());
+    for (const Vec2 point : flat.points) {
+        const Vec3 laid = laidAlongCreases(creases, flat.anchor, point, flat.layerGap, fan);
+        folded.at.push_back({laid.x, laid.y});
+        folded.height.push_back(laid.z);
+    }
+    // Folds right back lay flat layers on each other: each lies as high above the cloth under it as it was folded.
+    if (flatOnItself && !flat.triangles.empty()) {
+        // Cloth lies on the same spot within one and a half particles.
+        double around = 0.0;
+        for (const auto& t : flat.triangles) around += length(flat.points[t[1]] - flat.points[t[0]]);
+        layersLieWhereTheyOverlap(folded.at, folded.height, 1.5 * around / static_cast<double>(flat.triangles.size()));
+    }
+    return folded;
+}
+
 
 Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Orientation(before).undone(direction)); }
 
@@ -514,19 +533,9 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
             }
         folded = flat;
         if (!opening) fan = fanOf(flat);
-        std::vector<double> height(flat.points.size());
-        for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Vec3 laid = laidAlongCreases(shut, flat.anchor, flat.points[i], flat.layerGap, fan);
-            folded.points[i] = {laid.x, laid.y};
-            height[i] = laid.z;
-        }
-        // Folds right back lay flat layers on each other: each lies as high above the cloth under it as it was folded.
-        if (right && !flat.triangles.empty()) {
-            // Cloth lies on the same spot within one and a half particles.
-            double around = 0.0;
-            for (const auto& t : flat.triangles) around += length(flat.points[t[1]] - flat.points[t[0]]);
-            layersLieWhereTheyOverlap(folded.points, height, 1.5 * around / static_cast<double>(flat.triangles.size()));
-        }
+        Folded laid = foldedAlong(flat, shut, fan, right);
+        folded.points = std::move(laid.at);
+        std::vector<double>& height = laid.height;
         if (opening) {
             const Bounds whole = bounds(flat.points).value_or(Bounds{});
             for (Vec2& point : folded.points) {

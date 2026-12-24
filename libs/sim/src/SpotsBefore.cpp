@@ -6,9 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 
+#include "Arranging.h"
+#include "Locator.h"
 #include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim {
@@ -69,7 +72,7 @@ struct Known {
     double now, before;
 };
 
-void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMesh& was, std::span<const uint32_t> lineBefore, std::vector<Known> held, Vec2 shift, Moved& moved) {
+void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMesh& was, std::span<const uint32_t> lineBefore, std::vector<Known> held, Vec2 shift, Moved& moved, std::optional<Known> otherwise = std::nullopt) {
     if (line.size() < 2 || lineBefore.size() < 2) return;
     const Way way(placesOf(now, line)), before(placesOf(was, lineBefore));
     std::vector<Known> known = std::move(held);
@@ -77,6 +80,7 @@ void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMes
         if (const std::optional<Vec2>& by = moved[line[k]]; by && !std::ranges::contains(known, way.to(k), &Known::now))
             known.push_back({way.to(k), before.nearest(now.points[line[k]] + shift + *by)});
     std::ranges::sort(known, {}, &Known::now);
+    if (known.empty() && otherwise) known.push_back(*otherwise);
     if (known.empty()) {
         const double start = length(now.points[line.front()] + shift - was.points[lineBefore.front()]);
         const double end = length(now.points[line.back()] + shift - was.points[lineBefore.back()]);
@@ -172,53 +176,153 @@ std::vector<Vec2> spreadOver(const PanelMesh& mesh, const Moved& known) {
     return moved;
 }
 
-} // namespace
+std::size_t pleatFolds(const PanelMesh& mesh) { return static_cast<std::size_t>(std::ranges::count_if(mesh.creases, &CreaseLine::laidShut)); }
 
-std::vector<Vec2> spotsBefore(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was) {
-    const Vec2 shift = was.anchor - now.anchor;
-    Moved moved(now.points.size());
-    if (now.creases.size() == was.creases.size())
-        for (std::size_t c = 0; c < now.creases.size(); ++c) {
-            const std::vector<uint32_t> line = pointsOf(now, c), before = pointsOf(was, c);
+// Whether both have the same edges, whatever divides them: a mirror and a cut bring pleats, or take them, with the
+// cloth they are in.
+bool sameEdges(const PanelMesh& a, const PanelMesh& b) {
+    const auto in = [](const PanelMesh& one, const PanelMesh& other) {
+        return std::ranges::all_of(one.edges, [&](const EdgeParticles& edge) { return std::ranges::contains(other.edges, edge.whole, &EdgeParticles::whole); });
+    };
+    return in(a, b) && in(b, a);
+}
+
+// The panel with its pleats laid shut.
+Folded shut(const PanelMesh& mesh) {
+    PanelMesh pleated = mesh;
+    std::erase_if(pleated.creases, [](const CreaseLine& crease) { return !crease.laidShut; });
+    if (pleated.creases.empty()) return {mesh.points, std::vector<double>(mesh.points.size())};
+    for (CreaseLine& crease : pleated.creases) crease.angle = crease.endAngle = std::copysign(180.0, crease.angle != 0.0 ? crease.angle : crease.endAngle);
+    return foldedAlong(pleated, pleated.creases, fanOf(pleated), true);
+}
+
+// The triangles of a panel laid shut whose front is towards its front: the faces of its pleats, and not the
+// layers turned over between them.
+std::vector<std::array<uint32_t, 3>> facingFront(const PanelMesh& shut) {
+    std::vector<std::array<uint32_t, 3>> facing;
+    for (const std::array<uint32_t, 3>& t : shut.triangles)
+        if (cross(shut.points[t[1]] - shut.points[t[0]], shut.points[t[2]] - shut.points[t[0]]) > 1e-9) facing.push_back(t);
+    return facing;
+}
+
+// How far to move what is in `now`'s coordinates to have it in `was`'s: as the corners of sewn edges that both have
+// lie, or else as the anchors do.
+Vec2 shiftBetween(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was) {
+    Vec2 sum{};
+    int counted = 0;
+    for (const EdgeParticles& edge : now.edges)
+        for (const EdgeParticles& old : was.edges)
+            if (edge.start == old.start && sewn[edge.points.front()]) sum = sum + was.points[old.points.front()] - now.points[edge.points.front()], ++counted;
+    return counted > 0 ? sum * (1.0 / counted) : was.anchor - now.anchor;
+}
+
+// Whether a line of points turns back on itself, as an edge does whose pleats are laid shut.
+bool foldsBack(const PanelMesh& mesh, std::span<const uint32_t> line) {
+    for (std::size_t k = 2; k < line.size(); ++k)
+        if (dot(mesh.points[line[k]] - mesh.points[line[k - 1]], mesh.points[line[k - 1]] - mesh.points[line[k - 2]]) < 0.0) return true;
+    return false;
+}
+
+// The line without what of it goes back: along the faces of the pleats that fold it.
+std::vector<Vec2> goingOn(const std::vector<Vec2>& line) {
+    const Vec2 across = line.back() - line.front();
+    std::vector<Vec2> on{line.front()};
+    for (const Vec2 point : line)
+        if (dot(point - on.back(), across) > 0.0) on.push_back(point);
+    if (on.size() < 2) on.push_back(line.back());
+    return on;
+}
+
+// `flat` is `laid` before its pleats were laid shut, or itself where they are as they were.
+std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat, const std::vector<bool>& sewn, const PanelMesh& was, Vec2 shift) {
+    const bool laidShut = &laid != &flat;
+    Moved moved(laid.points.size());
+    if (!laidShut && laid.creases.size() == was.creases.size())
+        for (std::size_t c = 0; c < laid.creases.size(); ++c) {
+            const std::vector<uint32_t> line = pointsOf(laid, c), before = pointsOf(was, c);
             if (line.size() < 2 || before.size() < 2) continue;
             std::vector<Known> held;
             if (sewn[line.front()]) held.push_back({0.0, 0.0});
-            if (sewn[line.back()]) held.push_back({Way(placesOf(now, line)).whole(), Way(placesOf(was, before)).whole()});
-            follow(now, line, was, before, std::move(held), shift, moved);
+            if (sewn[line.back()]) held.push_back({Way(placesOf(laid, line)).whole(), Way(placesOf(was, before)).whole()});
+            follow(laid, line, was, before, std::move(held), shift, moved);
         }
     // Only an edge sewn at both its ends is spread evenly: one that ends at a hem grows at the hem.
-    std::vector<int> meets(now.points.size(), 0);
+    std::vector<int> meets(laid.points.size(), 0);
     const auto isSewn = [&](const EdgeParticles& edge) { return edge.points.size() > 1 && std::ranges::all_of(edge.points, [&](uint32_t i) { return sewn[i]; }); };
-    for (const EdgeParticles& edge : now.edges)
+    for (const EdgeParticles& edge : laid.edges)
         if (isSewn(edge)) ++meets[edge.points.front()], ++meets[edge.points.back()];
     // Where an edge is divided now and was not, or the other way round, its pieces take their places along all of what
     // it was, and a corner that a cut or a point has just made holds nothing: it is a place on the edge.
-    for (std::size_t from = 0; from < now.edges.size();) {
+    for (std::size_t from = 0; from < laid.edges.size();) {
         const std::size_t first = from++;
-        if (!isSewn(now.edges[first])) continue;
-        const EdgeRef& whole = now.edges[first].whole;
+        if (!isSewn(laid.edges[first])) continue;
+        const EdgeRef& whole = laid.edges[first].whole;
         Pieces line, before;
-        line.add(now.edges[first]);
-        while (from < now.edges.size() && now.edges[from].whole == whole && now.edges[from].points.front() == line.points.back() && isSewn(now.edges[from])) line.add(now.edges[from++]);
+        line.add(laid.edges[first]);
+        while (from < laid.edges.size() && laid.edges[from].whole == whole && laid.edges[from].points.front() == line.points.back() && isSewn(laid.edges[from])) line.add(laid.edges[from++]);
         for (const EdgeParticles& edge : was.edges)
             if (edge.whole == whole && edge.points.size() > 1) before.add(edge);
         if (before.points.empty()) continue;
-        const Way way(placesOf(now, line.points)), wayBefore(placesOf(was, before.points));
+        // An edge that pleats fold is spread from one end to the other too, its folds with it, and stays where the
+        // pleats lay it when an end is free.
+        if (laidShut && (foldsBack(laid, line.points) || foldsBack(was, before.points))) {
+            const Vec2 start = laid.points[line.points.front()], across = laid.points[line.points.back()] - start;
+            const bool held = meets[line.points.front()] > 1 && meets[line.points.back()] > 1 && line.corners.front().name == before.corners.front().name &&
+                              line.corners.back().name == before.corners.back().name && dot(across, across) > 0.0;
+            const Way wayBefore(goingOn(placesOf(was, before.points)));
+            for (const uint32_t i : line.points) {
+                const double share = held ? std::clamp(dot(laid.points[i] - start, across) / dot(across, across), 0.0, 1.0) : 0.0;
+                moved[i] = held ? wayBefore.at(share * wayBefore.whole()) - laid.points[i] - shift : Vec2{};
+            }
+            continue;
+        }
+        const Way way(placesOf(laid, line.points)), wayBefore(placesOf(was, before.points));
         std::vector<Known> held;
+        std::optional<Known> nearest;  // the corner that moved least, for a line that holds none
+        double apart = 0.0;
         for (std::size_t c = 0; c < line.corners.size(); ++c) {
             const Pieces::Corner& corner = line.corners[c];
             const auto old = std::ranges::find(before.corners, corner.name, &Pieces::Corner::name);
-            if (meets[line.points[corner.at]] < 2 || old == before.corners.end()) continue;
-            if (c > 0 && c + 1 < line.corners.size() && !turnsAt(now, line.points, corner.at)) continue;
+            if (old == before.corners.end()) continue;
+            const double off = length(laid.points[line.points[corner.at]] + shift - was.points[before.points[old->at]]);
+            if (!nearest || off < apart) nearest = Known{way.to(corner.at), wayBefore.to(old->at)}, apart = off;
+            if (meets[line.points[corner.at]] < 2) continue;
+            if (c > 0 && c + 1 < line.corners.size() && !turnsAt(laid, line.points, corner.at)) continue;
             held.push_back({way.to(corner.at), wayBefore.to(old->at)});
         }
-        follow(now, line.points, was, before.points, std::move(held), shift, moved);
+        if (!nearest) nearest = Known{0.0, wayBefore.nearest(laid.points[line.points.front()] + shift)};
+        follow(laid, line.points, was, before.points, std::move(held), shift, moved, nearest);
     }
-    std::vector<Vec2> spots = now.points;
+    std::vector<Vec2> spots = laid.points;
     for (Vec2& spot : spots) spot = spot + shift;
     if (std::ranges::none_of(moved, [](const std::optional<Vec2>& by) { return by && length(*by) > 1e-9; })) return spots;
-    const std::vector<Vec2> by = spreadOver(now, moved);
+    const std::vector<Vec2> by = spreadOver(flat, moved);
     for (std::size_t i = 0; i < spots.size(); ++i) spots[i] = spots[i] + by[i];
+    return spots;
+}
+
+} // namespace
+
+std::vector<Spot> spotsBefore(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was) {
+    std::vector<Spot> spots;
+    spots.reserve(now.points.size());
+    if (pleatFolds(now) == pleatFolds(was) || !sameEdges(now, was)) {
+        for (const Vec2 at : spotsKeepingSeams(now, now, sewn, was, was.anchor - now.anchor)) spots.push_back({at});
+        return spots;
+    }
+    const Folded folded = shut(now), foldedBefore = shut(was);
+    PanelMesh laid = now, laidBefore = was;
+    laid.points = folded.at;
+    laidBefore.points = foldedBefore.at;
+    const std::vector<Vec2> faces = spotsKeepingSeams(laid, now, sewn, laidBefore, shiftBetween(laid, sewn, laidBefore));
+    laidBefore.triangles = facingFront(laidBefore);
+    const Locator front(laidBefore);
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        // Past the outline it goes straight on.
+        Locator::Found on = front.highest(faces[i], foldedBefore.height);
+        if (!on.inside) on = front.beyond(front.find(faces[i]), faces[i]).outline;
+        spots.push_back({on.blend(was.points.data()) + faces[i] - on.blend(laidBefore.points.data()), folded.height[i] - on.blend(foldedBefore.height.data())});
+    }
     return spots;
 }
 
