@@ -121,7 +121,7 @@ public:
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
-    void sewAnew();                          // the seams begin to draw the panels together
+    void sewAnew();                          // the seams begin to be drawn in
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
@@ -137,10 +137,10 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
-    enum class Joined : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels, or both to a third, and how they lay
-    std::vector<Joined> joined_;                  // of each two panels, when it began to draw them together
+    enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether seams join two panels to a third at one place, and how they lay
+    std::vector<InOneSeam> inOneSeam_;            // of each two panels, when that began
     std::size_t panels_ = 0;
-    bool joinedAnew_ = false;                     // it begins: how they lie is seen by the next findCrossings()
+    bool seamsBegin_ = false;                     // it begins: how they lie, the next findCrossings() sees
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::optional<Nearby> nearby_;                // the search for what is near what; none until lookAmong()
     std::vector<double> nearestAt_;               // of each particle: how near other cloth was at the search, or how far it looked

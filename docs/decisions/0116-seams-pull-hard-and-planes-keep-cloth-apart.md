@@ -20,9 +20,10 @@ may touch, instead of a ball round each particle.
   much of the way as it wants to move towards the other. Along the plane cloth slides freely. It holds while seams close too.
 - The ball stays where a plane says nothing or the wrong thing: for cloth far from all other cloth, for two parts
   near each other in one panel's pattern, and for a panel that goes through cloth somewhere.
-- Cloth that goes through cloth is not pushed off it, as how near the two are does not tell the way out. Two panels that a seam
-  draws together, or both to a third, are the exception while they are sewn, if they lay clear of each other when it began: let
-  loose at a few places they went on through each other from there, as a lining through its skirt (added 24 December 2026).
+- Cloth that goes through cloth is not pushed off it, as how near the two are does not tell the way out. Two panels that are
+  sewn to a third at one place are the exception while they are sewn, if they lay clear of each other when it began: let
+  loose at a few places they went on through each other from there, as a lining through its skirt. For any two panels sewn to
+  each other ruffles came out a little worse, at 100 particle distances (added 24 December 2026).
 - Large panels are pulled together as by a spring, from the first step.
 - Three kinds of seams close evenly instead, all at the same moment, in 0.8 seconds or less: those of a panel lighter
   than a tenth of the heaviest one, those that sew a panel to itself, and those with a fold.

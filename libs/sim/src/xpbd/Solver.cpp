@@ -1186,8 +1186,8 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
     std::ranges::sort(byGroup, {}, [&](uint32_t i) { return group[i]; });
     panels_ = count == 0 ? 0 : *std::ranges::max_element(cloth.panelOf) + 1;
-    joined_.assign(panels_ * panels_, Joined::No);
-    joinedAnew_ = true;
+    inOneSeam_.assign(panels_ * panels_, InOneSeam::No);
+    seamsBegin_ = true;
     std::vector<uint32_t> sewnFirst(count + 1, 0), sewnTo;
     for (std::size_t from = 0, to = 0; from < count; from = to) {
         while (to < count && group[byGroup[to]] == group[byGroup[from]]) ++to;
@@ -1195,16 +1195,20 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     std::partial_sum(sewnFirst.begin(), sewnFirst.end(), sewnFirst.begin());
     sewnTo.resize(sewnFirst.back());
+    std::vector<uint32_t> together;  // the panels sewn to each other at one place
     for (std::size_t from = 0, to = 0; from < count; from = to) {
         while (to < count && group[byGroup[to]] == group[byGroup[from]]) ++to;
         for (std::size_t n = from; n < to; ++n) {
             uint32_t next = sewnFirst[byGroup[n]];
             for (std::size_t m = from; m < to; ++m)
-                if (m != n) {
-                    sewnTo[next++] = byGroup[m];
-                    joined_[cloth.panelOf[byGroup[n]] * panels_ + cloth.panelOf[byGroup[m]]] = Joined::Clear;
-                }
+                if (m != n) sewnTo[next++] = byGroup[m];
         }
+        together.clear();
+        for (std::size_t n = from; n < to; ++n)
+            if (const uint32_t panel = cloth.panelOf[byGroup[n]]; std::ranges::find(together, panel) == together.end()) together.push_back(panel);
+        if (together.size() < 3) continue;
+        for (const uint32_t one : together)
+            for (const uint32_t other : together) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     }
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
@@ -1295,7 +1299,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
     tangled_.assign(count, 0);
     through_.clear();
     const std::span<const Touch> near = pairs();
-    const bool began = std::exchange(joinedAnew_, false);
+    const bool began = std::exchange(seamsBegin_, false);
     if (near.empty()) return;
     emptied(throughIn_, near.size());
     facing_.resize(faces_.size());
@@ -1327,13 +1331,13 @@ void SelfContact::findCrossings(const Particles& cloth) {
     if (!began) return;
     for (const Through& one : through_) {
         const uint32_t its = cloth.panelOf[one.a], theirs = cloth.panelOf[faces_[one.face][0]];
-        if (joined_[its * panels_ + theirs] != Joined::No) joined_[its * panels_ + theirs] = joined_[theirs * panels_ + its] = Joined::Crossed;
+        if (inOneSeam_[its * panels_ + theirs] != InOneSeam::No) inOneSeam_[its * panels_ + theirs] = inOneSeam_[theirs * panels_ + its] = InOneSeam::Crossed;
     }
 }
 
 void SelfContact::sewAnew() {
-    std::ranges::replace(joined_, Joined::Crossed, Joined::Clear);
-    joinedAnew_ = true;
+    std::ranges::replace(inOneSeam_, InOneSeam::Crossed, InOneSeam::Clear);
+    seamsBegin_ = true;
 }
 
 void SelfContact::moveOut(Particles& cloth) {
@@ -1444,11 +1448,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
             // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
-            // known from how near the two are. It is moved out as untangle() finds. But two pieces that a seam draws together
+            // known from how near the two are. It is moved out as untangle() finds. But two pieces that a seam draws to a third
             // and that lay clear of each other when it began: let loose at a few places they would go on through each other there.
             const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
-            const bool drawnTogether = its != theirs && cloth.isSewn(who[0]) && joined_[its * panels_ + theirs] == Joined::Clear;
-            if (!drawnTogether && (tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
+            const bool drawnToOne = its != theirs && cloth.isSewn(who[0]) && inOneSeam_[its * panels_ + theirs] == InOneSeam::Clear;
+            if (!drawnToOne && (tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
             // Of two garments worn over each other the one on the wrong side is brought back through the other.
             const int way = cloth.wornOver(who[0], who[3]);
             if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) continue;
