@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -208,7 +209,7 @@ class Solver {
 public:
     Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour);
 
-    void step(const Body& body);
+    void step(const Body& body, const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel, uint32_t point);
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();

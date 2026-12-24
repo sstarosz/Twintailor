@@ -14,6 +14,7 @@
 //
 // Lengths are cm, time is seconds, weight is grams.
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -99,7 +100,8 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    void step(const Body& body);
+    // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
+    void step(const Body& body, const std::atomic<bool>* stop = nullptr);
 
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const;

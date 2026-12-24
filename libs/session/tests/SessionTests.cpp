@@ -105,6 +105,85 @@ TEST_CASE("the mesh is made again only when the outlines change")
     EXPECT(session.mesh()->panels[0].points.size() < particles, "and a coarser one makes fewer particles");
 }
 
+TEST_CASE("left alone for a while, fine cloth has its first step ready for Play, and Play never waits for one being worked out")
+{
+    Skirt start;
+    start.doc.setParticleDistance(start.panel, 0.5);
+    Session session(start.doc, Threading::OwnThread);
+    const auto clock = [] { return std::chrono::steady_clock::now(); };
+    const auto since = [&](std::chrono::steady_clock::time_point then) { return std::chrono::duration<double, std::milli>(clock() - then).count(); };
+    const auto frames = [&](auto done) {
+        for (const auto began = clock(); !done() && since(began) < 60000.0;) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(done());
+    };
+    const auto waited = [&](double pause) {  // from Play to the first step, `pause` ms after the last change
+        const auto changed = clock();
+        frames([&] { return since(changed) > pause; });
+        const auto played = clock();
+        session.simulate(true);
+        const double told = since(played);
+        frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
+        return std::pair{since(played), told};
+    };
+    frames([&] { return session.meshesMade() == 1 && session.bodyReady(); });
+    const double notReady = waited(0.0).first;
+    const double step = session.cloth().step.whole();
+    session.run(ResetCloth{});
+    const auto [halfWay, told] = waited(500.0 + step / 3.0);
+    session.run(ResetCloth{});
+    const double ready = waited(1000.0 + 5.0 * notReady).first;
+    std::printf("      Play to the first step: %.0f ms, %.0f ms with it half worked out, %.0f ms with it ready\n", notReady, halfWay, ready);
+    session.run(ResetCloth{});
+    const auto reset = clock();
+    frames([&] { return since(reset) > 500.0 + step / 3.0; });
+    REQUIRE(session.undo());
+    session.update();
+    const auto undone = clock();
+    session.simulate(true);
+    const double heldUp = since(undone);
+    std::printf("      Play after the drape was brought back: %.0f ms, a step takes %.0f ms\n", heldUp, step);
+    EXPECT((heldUp < step / 2.0), "nor does a drape brought back meanwhile wait for it");
+    EXPECT((ready < notReady / 2.0), "it is there at once");
+    EXPECT((told < step / 3.0), "and pressed while it is being worked out, Play does not hold the window up");
+}
+
+TEST_CASE("a pattern opened over one that was made ready and never played has its own first step ready for Play")
+{
+    Skirt start;
+    start.doc.setParticleDistance(start.panel, 0.5);
+    Session session(start.doc, Threading::OwnThread);
+    const auto clock = [] { return std::chrono::steady_clock::now(); };
+    const auto since = [&](std::chrono::steady_clock::time_point then) { return std::chrono::duration<double, std::milli>(clock() - then).count(); };
+    const auto frames = [&](auto done) {
+        for (const auto began = clock(); !done() && since(began) < 60000.0;) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(done());
+    };
+    const auto waited = [&](double pause) {
+        const auto changed = clock();
+        frames([&] { return since(changed) > pause; });
+        const auto played = clock();
+        session.simulate(true);
+        frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
+        return since(played);
+    };
+    frames([&] { return session.meshesMade() == 1 && session.bodyReady(); });
+    const double notReady = waited(0.0);
+    const double alone = 1000.0 + 5.0 * notReady;
+    session.run(ResetCloth{});
+    const auto reset = clock();
+    frames([&] { return since(reset) > alone; });
+    REQUIRE(session.open(start.doc));
+    const double ready = waited(alone);
+    std::printf("      Play to the first step: %.0f ms, %.0f ms in a pattern opened and left alone\n", notReady, ready);
+    EXPECT((ready < notReady / 2.0), "it is there at once");
+}
+
 TEST_CASE("on its own thread the mesh is made in the background and catches up")
 {
     Skirt start;
