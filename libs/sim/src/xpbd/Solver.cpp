@@ -1082,6 +1082,7 @@ constexpr double lookedBeyond = 0.55;   // cm: how much further than touching th
 constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
+constexpr double oneSeamFrom = 10.0;    // cm: how far a seam joins two panels to a third for it to draw them together as a lining and its skirt, and not where they only meet, at a side seam or in a pleat
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
@@ -1195,7 +1196,6 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     }
     std::partial_sum(sewnFirst.begin(), sewnFirst.end(), sewnFirst.begin());
     sewnTo.resize(sewnFirst.back());
-    std::vector<uint32_t> together;  // the panels sewn to each other at one place
     for (std::size_t from = 0, to = 0; from < count; from = to) {
         while (to < count && group[byGroup[to]] == group[byGroup[from]]) ++to;
         for (std::size_t n = from; n < to; ++n) {
@@ -1203,13 +1203,24 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
             for (std::size_t m = from; m < to; ++m)
                 if (m != n) sewnTo[next++] = byGroup[m];
         }
-        together.clear();
-        for (std::size_t n = from; n < to; ++n)
-            if (const uint32_t panel = cloth.panelOf[byGroup[n]]; std::ranges::find(together, panel) == together.end()) together.push_back(panel);
-        if (together.size() < 3) continue;
-        for (const uint32_t one : together)
-            for (const uint32_t other : together) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     }
+    // How far, along the sides of each panel, each other one is sewn to it together with a third.
+    std::vector<double> alongWithAThird(panels_ * panels_, 0.0);
+    std::vector<uint32_t> others;
+    for (const std::array<uint32_t, 2>& side : sides_) {
+        const auto sewnAt = [&](uint32_t particle) { return std::span(sewnTo).subspan(sewnFirst[particle], sewnFirst[particle + 1] - sewnFirst[particle]); };
+        const uint32_t its = cloth.panelOf[side[0]];
+        others.clear();
+        for (const uint32_t i : sewnAt(side[0])) {
+            const uint32_t panel = cloth.panelOf[i];
+            if (panel != its && std::ranges::find(others, panel) == others.end() && std::ranges::any_of(sewnAt(side[1]), [&](uint32_t j) { return cloth.panelOf[j] == panel; })) others.push_back(panel);
+        }
+        if (others.size() < 2) continue;
+        for (const uint32_t other : others) alongWithAThird[its * panels_ + other] += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
+    }
+    for (uint32_t one = 0; one < panels_; ++one)
+        for (uint32_t other = 0; other < panels_; ++other)
+            if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel, and those of what it is sewn to, are most of what is near
     // it: the mesh holds them apart, and they are passed by.
     nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo}, passedBy, frozen);

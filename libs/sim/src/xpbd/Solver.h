@@ -137,7 +137,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
-    enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether seams join two panels to a third at one place, and how they lay
+    enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels to a third along some way, and how they lay
     std::vector<InOneSeam> inOneSeam_;            // of each two panels, when that began
     std::size_t panels_ = 0;
     bool seamsBegin_ = false;                     // it begins: how they lie, the next findCrossings() sees
