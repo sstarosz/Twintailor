@@ -117,6 +117,9 @@ label on GitHub.
   90 degrees, one at a slant, or a crease that has opened past that where it meets the edge (a seam across the
   middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
   A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
+- A seam across a turned up hem is sewn right only if both of its sides have the crease, at heights that differ by less than
+  0.5 cm, and nothing else is folded on one side only (a tuck in the front alone): with one side turned up and the other flat, the turned up part is left out of the seam on one side. While such a
+  seam is being sewn, the Sew tool still gives the length of the part that shows for each side.
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.
 - A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
@@ -559,8 +562,9 @@ label on GitHub.
     After four seconds at particles 2 cm apart the T-shirt sample keeps 71
     crossings, most of them because its sleeves start through its body, the T-shirt and
     trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
-  - The pleated skirt sample ends with no crossings, but a few small
-    places still show a pleat's inner layer just under the band, or cloth
+  - The pleated skirt sample ends with no crossings but 93 at its lapped seams, where its top comes through the
+    waistband, mostly by less than 1 mm, and the School uniform with 75. Strips pleated and sewn to a band
+    in the air have none. A few small places show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
@@ -570,10 +574,15 @@ label on GitHub.
     pleated skirt ended with 5 to 160 crossings in such trials.
   - While seams are drawn shut cloth is held back from cloth
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
-    through other cloth, and not close to a seam, so it can still go through then. A particle and what it
-    is sewn to pass each other by, and so do a particle's neighbours in its
-    panel: a fold sharper than the mesh can go through itself there.
+    through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
+    beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
+    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
+    through itself at its folds, also where the crease is a gentle one.
   - Cloth that nearly touches other cloth moves towards it slowly.
+  - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
+    or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
+    ([the tests](cloth-physics.md), `tangled`). Pull it out by hand.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
@@ -832,6 +841,8 @@ label on GitHub.
   skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
 - Cloth goes into the narrow gap between the arm and the side now, where before it was pushed down out of it. A sleeve and
   the front beside it lie close there, and go through each other in some 8 places more on the School uniform's jacket.
+- Three layers in a gap of 5 mm between two parts of the body, where they just fit, go through each other and shake: the
+  rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.

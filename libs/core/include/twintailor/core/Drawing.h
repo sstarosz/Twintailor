@@ -124,6 +124,16 @@ struct EdgeSpan {
     friend bool operator==(const EdgeSpan&, const EdgeSpan&) = default;
 };
 
+// A crease that folds the cloth right back across an edge: where it meets the edge, as a fraction of its length, and
+// its angle there.
+struct FoldedBack {
+    double at = 0.0;
+    double angle = 0.0;  // degrees
+};
+
+// The creases that fold the cloth of an edge right back (160 degrees or more, held), in the order along it.
+std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge);
+
 // The stretches of an edge that pleats fold away, so that they do not show when the
 // cloth is worn, in the order along the edge: on the pleated edge, and where the
 // pleats' lines end across from it, on an edge of any shape. A piece of a trued

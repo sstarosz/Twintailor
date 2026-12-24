@@ -825,6 +825,36 @@ TEST_CASE("cloth that starts with an arm right through it, near its edge, comes 
     EXPECT(caught <= 2, "nearly all of the 12 are off the arm, and as long as they were cut");
 }
 
+TEST_CASE("cloth that starts with an arm through it falls the same each time, to the last digit")
+{
+    // Large enough to be shared out over the cores, each as they happen to run. With so many tries of three sheets, one
+    // that looks at what another core just moves ends in several ways; on a computer with one or two cores it cannot.
+    struct Hole {
+        double width, radius, strap, higher;
+    };
+    for (const Hole& hole : {Hole{40, 4, 2, 10}, Hole{60, 4, 1, 0}, Hole{40, 4, 2, -10}}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = hole.width, .height = 60_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.7});
+        const double middle = hole.width / 2.0 - hole.strap - hole.radius;  // so that the arm's far side is `strap` from the edge
+        const Body arm = bodyFrom(tests::limb({middle, 100 + hole.higher, -20}, {middle, 100 + hole.higher, 20}, hole.radius, hole.radius, 48));
+        std::vector<Placement> ends;
+        for (int time = 0; time < 6; ++time) {
+            Cloth cloth(mesh, arranged(doc, mesh));
+            for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+            run(cloth, arm, 0.6);
+            const bool known = std::ranges::any_of(ends, [&](const Placement& end) {
+                return std::ranges::equal(end[0], cloth.positions()[0], [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; });
+            });
+            if (!known) ends.push_back(cloth.positions());
+        }
+        INFO("a sheet " << hole.width << " cm wide ended in " << ends.size() << " ways");
+        EXPECT(ends.size() == 1, "the same place for every particle, six times over");
+    }
+}
+
 TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")
 {
     Document doc;
@@ -1221,6 +1251,60 @@ TEST_CASE("cloth pulled far askew does not fly apart, however far")
     }
 }
 
+TEST_CASE("cloth pulled many times its length comes back whole, whatever its size and particle distance")
+{
+    // The hand can pull a corner this far in a step or two. Eight sheets, each with its particles a little off
+    // their places: one start alone can be lucky.
+    for (const Vec3& longer : {Vec3{1, 12, 1}, Vec3{12, 12, 1}}) {
+        int whole = 0;
+        double fastest = 0.0;
+        for (const double particleDistance : {1.5, 2.0})
+            for (const double width : {16.0, 16.1, 16.2, 16.3}) {
+                Document doc;
+                const PanelId panel = doc.add(Panel{.name = "cloth"});
+                doc.add(panel, Rect{.width = width, .height = 16_cm});
+                doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+                const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
+                Placement start = arranged(doc, mesh);
+                for (std::size_t i = 0; i < start[0].size(); ++i) {
+                    Vec3& p = start[0][i];
+                    p = {p.x * longer.x, 100.0 + (p.y - 100.0) * longer.y, p.z};
+                    p = p + Vec3{0.3 * std::sin(2.1 * static_cast<double>(i)), 0.0, 0.3 * std::cos(1.3 * static_cast<double>(i))};
+                }
+                Cloth cloth(mesh, start);
+                Body nothing;
+                nothing.floor = noGround;
+                run(cloth, nothing, 0.7);
+                whole += cloth.sound();
+                fastest = std::max(fastest, cloth.fastest());
+            }
+        std::printf("      pulled %.0f times as wide and %.0f times as high: %d of 8 whole\n", longer.x, longer.y, whole);
+        EXPECT(whole == 8, "every position of every sheet is still a number");
+        EXPECT(fastest < 600.0, "and none is thrown away");
+    }
+}
+
+TEST_CASE("a pleated strip so narrow that its pleats' sides are drawn to a point stays whole")
+{
+    int whole = 0;
+    for (const double height : {0.5, 1.0, 1.5, 2.0})
+        for (const double width : {12.0, 24.0}) {
+            Document doc;
+            const PanelId strip = doc.add(Panel{.name = "strip"});
+            const OpRef<Rect> rect = doc.add(strip, Rect{.width = width, .height = height});
+            doc.add(strip, Pleats{.edge = rect.top(), .count = 2, .depth = 1_cm});
+            doc.arrange(strip, Arrangement{.placed = true, .at = {0, 100, 0}});
+            doc.add(Seam::between({strip, rect.bottom()}, {strip, rect.top()}));
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+            Cloth cloth(mesh, arranged(doc, mesh));
+            Body nothing;
+            nothing.floor = noGround;
+            run(cloth, nothing, 0.5);
+            whole += cloth.sound();
+        }
+    EXPECT(whole == 8, "every position of every strip is still a number");
+}
+
 TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fabric damps, and sags the same in the end")
 {
     // How far its free end goes up and down in its second second, and how far it hangs below the held one after eight.
@@ -1592,6 +1676,61 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
         std::printf("      %.0f degrees down, friction %.2f: slid %.1f cm in a second, %.1f is right\n", slope, friction, slid, right);
         EXPECT((std::abs(slid - right) < 1.0 + 0.1 * right), "as far as its weight pulls it past its friction");
     }
+}
+
+// #248
+TEST_CASE("a sheet that falls in a heap under a heavy one never goes through itself, whatever the particles' distance")
+{
+    // Stood on its edge, the light sheet folds up as it sinks, in folds as sharp as its triangles allow.
+    for (const double particles : {1.9, 2.17, 2.3, 2.45, 2.6}) {
+        Document doc;
+        const PanelId light = doc.add(Panel{.name = "light", .particleDistance = particles});
+        doc.add(light, Rect{.width = 30_cm, .height = 40_cm});
+        const PanelId heavy = doc.add(Panel{.name = "heavy", .particleDistance = particles, .fabric = doc.add(Fabric{.name = "heavy", .weight = 2000.0, .stiffnessWarp = 300.0, .stiffnessWeft = 300.0})});
+        doc.add(heavy, Rect{.width = 36_cm, .height = 30_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Placement start(2);
+        for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 15.0, 0.5 + 0.98 * at.y, 1.5 * std::sin(0.35 * at.y) + 0.3 * std::sin(0.4 * (at.x - 15.0))});
+        for (const Vec2 at : mesh.panels[1].points) start[1].push_back({at.x - 18.0, 45.0, at.y - 15.0});
+        Cloth cloth(mesh, start);
+        std::size_t most = 0;
+        for (int tenth = 0; tenth < 30; ++tenth) {
+            run(cloth, Body{}, 0.1);
+            most = std::max(most, crossings(mesh, cloth.positions()));
+        }
+        double highest = 0.0;
+        for (const Vec3& at : cloth.positions()[1]) highest = std::max(highest, at.y);
+        std::printf("      a heap, particles %.2f cm: at most %zu crossings, %.1f cm high, stretch %.1f%%\n", particles, most, highest, 100 * worstStretch(mesh, cloth.positions()));
+        EXPECT((cloth.sound() && highest < 25.0), "the light sheet has sunk under the heavy one");
+        EXPECT((most == 0), "no cloth goes through cloth, on the way or at the end");
+    }
+}
+
+// #248
+TEST_CASE("a sheet folded in two and pressed by a heavy one does not go through itself")
+{
+    Document doc;
+    const PanelId light = doc.add(Panel{.name = "light"});
+    doc.add(light, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId heavy = doc.add(Panel{.name = "heavy", .fabric = doc.add(Fabric{.name = "heavy", .weight = 2000.0, .stiffnessWarp = 300.0, .stiffnessWeft = 300.0})});
+    doc.add(heavy, Rect{.width = 36_cm, .height = 30_cm});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Placement start(2);
+    constexpr double round = 1.0, bent = pi * round / 2.0;  // the fold, half a turn of a circle, and half of the cloth in it
+    for (const Vec2 at : mesh.panels[0].points) {
+        const double x = at.x - 15.0, past = at.y - 20.0;
+        if (std::abs(past) < bent) start[0].push_back({x, 0.4 + round + round * std::sin(past / round), round * std::cos(past / round)});
+        else start[0].push_back({x, past < 0.0 ? 0.4 : 0.4 + 2.0 * round, bent - std::abs(past)});
+    }
+    for (const Vec2 at : mesh.panels[1].points) start[1].push_back({at.x - 18.0, 3.4, at.y - 24.0});
+    Cloth cloth(mesh, start);
+    std::size_t most = 0;
+    for (int tenth = 0; tenth < 30; ++tenth) {
+        run(cloth, Body{}, 0.1);
+        most = std::max(most, crossings(mesh, cloth.positions()));
+    }
+    EXPECT((most == 0), "no cloth goes through cloth, on the way or at the end");
+    EXPECT((cloth.sound() && cloth.fastest() < 5.0), "and it lies still");
 }
 
 TEST_CASE("cloth that goes through cloth is moved back out of it")
@@ -2527,6 +2666,29 @@ TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs wi
     EXPECT((right - left < 30.0), "at the hem the strip is nearer its pleated 24 cm than the 48 cm of its cloth: the pleats are folded there too");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) <= 8), "with next to no cloth through cloth");
+}
+
+TEST_CASE("deep pleats that hang still from a band go nowhere through it: layers a stitch holds on one spot are not counted as cloth through cloth")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 120, 0}});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 40_cm, .height = 20_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 7, .depth = 3_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 107, -0.5}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const PanelMesh& flat = mesh.panels[0];
+    const double top = std::ranges::max(flat.points, {}, &Vec2::y).y;
+    for (uint32_t point = 0; point < flat.points.size(); ++point)
+        if (flat.points[point].y > top - 0.01) cloth.pin(0, point);
+    run(cloth, Body{}, 3.0);
+    const std::size_t lapped = crossingPairs(mesh, cloth.positions(), CrossingAt::Lap).size();
+    std::printf("      %zu triangles pass through each other, %zu where the band's seam holds layers\n", crossings(mesh, cloth.positions()), lapped);
+    EXPECT(lapped == 0, "none of its layers goes through another at the seam");
 }
 
 // #319
