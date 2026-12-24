@@ -28,6 +28,8 @@
 - **A piece sewn beside another is no longer pulled through it**: it was taken to be worn over it.
 - **A skirt made longer no longer starts through itself**: beside a side seam the new cloth of the front could lie through that
   of the back.
+- **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
+  Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A waistband stays up while it is sewn**: it could fold over on its way to the body and lie caught under the skirt.

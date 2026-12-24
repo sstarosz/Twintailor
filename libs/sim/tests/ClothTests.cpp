@@ -2978,6 +2978,29 @@ TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs wi
     EXPECT((crossings(mesh, cloth.positions()) <= 8), "with next to no cloth through cloth");
 }
 
+TEST_CASE("deep pleats that hang still from a band go nowhere through it: layers a stitch holds on one spot are not counted as cloth through cloth")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 120, 0}});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 40_cm, .height = 20_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 7, .depth = 3_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 107, -0.5}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const PanelMesh& flat = mesh.panels[0];
+    const double top = std::ranges::max(flat.points, {}, &Vec2::y).y;
+    for (uint32_t point = 0; point < flat.points.size(); ++point)
+        if (flat.points[point].y > top - 0.01) cloth.pin(0, point);
+    run(cloth, Body{}, 3.0);
+    const std::size_t lapped = crossingPairs(mesh, cloth.positions(), CrossingAt::Lap).size();
+    std::printf("      %zu triangles pass through each other, %zu where the band's seam holds layers\n", crossings(mesh, cloth.positions()), lapped);
+    EXPECT(lapped == 0, "none of its layers goes through another at the seam");
+}
+
 // #319
 TEST_CASE("a seam stays shut under a hand that pulls the cloth hard beside it, with the body and other cloth in the way")
 {
