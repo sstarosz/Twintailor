@@ -553,7 +553,7 @@ private:
     };
     std::vector<Stiffness> stiffness_;
     std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
-    std::vector<char> gathered_;     // of each panel: a seam draws it together, as a ruffle
+    std::vector<char> hasToTurn_;    // of each panel: a seam gathers it, as a ruffle, or folds it
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;

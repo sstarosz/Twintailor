@@ -485,7 +485,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     // that fade out, which seamFolds_ has a link for.
     std::vector<Bend> plain;
     std::vector<SeamFoldEnds> plainEnds;
-    gathered_.assign(mesh.panels.size(), 0);
+    hasToTurn_.assign(mesh.panels.size(), 0);
     for (const auto& [ends, side] : outline) {
         const auto from = sewnTo.find(side[0]), to = sewnTo.find(side[1]);
         if (from == sewnTo.end() || to == sewnTo.end()) continue;
@@ -496,8 +496,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 // A little longer is eased in, and lies in no folds.
                 constexpr double gathers = 1.25;  // times as long as what it is sewn to
                 const double here = length(cloth_.flat[side[1]] - cloth_.flat[side[0]]), there = length(cloth_.flat[sewnEnd.to] - cloth_.flat[sewnFrom]);
-                if (here > gathers * there) gathered_[cloth_.panelOf[side[0]]] = 1;
-                if (there > gathers * here) gathered_[cloth_.panelOf[sewnFrom]] = 1;
+                if (here > gathers * there || fold != 0.0) hasToTurn_[cloth_.panelOf[side[0]]] = 1;
+                if (there > gathers * here || fold != 0.0) hasToTurn_[cloth_.panelOf[sewnFrom]] = 1;
                 const auto bend = [&] {
                     return bendOf({side[0], side[1], side[2], other->second[2]}, {cloth_.flat[side[0]], cloth_.flat[side[1]], cloth_.flat[side[2]]},
                                   {cloth_.flat[sewnFrom], cloth_.flat[sewnEnd.to], cloth_.flat[other->second[2]]});
@@ -2724,8 +2724,8 @@ bool Solver::isHeldUp(uint32_t panel) const {
     return cloth_.beingSewn[panel] != 0 && !isDraped(panel) && pulledFor_ < shutAfter_[garmentOf_[panel]];
 }
 
-// But a piece that its seam gathers has to fold, and fast.
-bool Solver::isHeldStill(uint32_t panel) const { return gathered_[panel] == 0 && isHeldUp(panel); }
+// But a piece that its seam gathers or folds has to turn, and fast: slowed, the walls of a box went through each other on their way.
+bool Solver::isHeldStill(uint32_t panel) const { return hasToTurn_[panel] == 0 && isHeldUp(panel); }
 
 void Solver::moveFreely(std::size_t piece, const Now& now) {
     const double falls = isHeldUp(pieces_[piece].panel) ? 0.0 : gravity * now.h;
