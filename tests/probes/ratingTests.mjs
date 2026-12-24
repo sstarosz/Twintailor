@@ -36,6 +36,27 @@ test("what happens on the way does not count", () => {
 test("a set-up that main does not have moves no average", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)], [answer(10)])), /Safe[\s\S]*\*\*All set-ups\*\* \| \*\*80\*\* \| \*\*80\*\*/);
 });
+test("set-ups that main does not have are counted and named, with their score at each size of particles", () => {
+    const mine = run("mine", [answer(80)], [answer(10)], [answer(60)]);
+    Object.assign(mine.cases[2], {name: "set-up 1", particles: 1});
+    const said = compare(run("main", [answer(80)]), mine);
+    assert.match(said, /Safe, 2 set-ups added\n/);
+    assert.match(said, /\| Added \| Score \|\n\| --- \| --- \|\n\| A fold, at a seam and at a crease: set-up 1 \| 2 cm: 10, 1 cm: 60 \|\n/);
+    assert.doesNotMatch(said, /taken away|renamed|<details>/i);
+});
+test("set-ups that only main has are named as taken away", () => {
+    const said = compare(run("main", [answer(80)], [answer(70)]), run("mine", [answer(80)]));
+    assert.match(said, /Safe, 1 set-up taken away\n/);
+    assert.match(said, /\| Taken away \| Score \|\n\| --- \| --- \|\n\| [^|]*: set-up 1 \| 2 cm: 70 \|/);
+    assert.doesNotMatch(said, /added/i);
+});
+test("a comment on the same set-ups says nothing of added ones", () => {
+    assert.doesNotMatch(compare(run("main", [answer(80)]), run("mine", [answer(80)])), /added|taken away/i);
+});
+test("more than ten added names are folded away", () => {
+    const many = Array.from({length: 12}, () => [answer(80)]);
+    assert.match(compare(run("main", many[0]), run("mine", ...many)), /<details><summary>Added: 11 set-ups<\/summary>\n\n\| Added/);
+});
 test("a set-up for the next milestone has a score of its own, and moves neither the verdict nor another score", () => {
     const withArm = (name, points) => {
         const made = run(name, [answer(80)], [answer(points)]);
