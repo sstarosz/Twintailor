@@ -44,7 +44,6 @@ struct KeptPanels {
 class ClothMesher {
 public:
     explicit ClothMesher(Threading threading) : threading_(threading) {}
-    void setThreading(Threading threading) { threading_ = threading; }
 
     // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
     // Made again too when a panel need not keep its particles any more.
@@ -94,7 +93,7 @@ private:
     Making making_;
     std::uint64_t seen_ = 0;  // the newest state seen, and since when
     std::chrono::steady_clock::time_point seenAt_;
-    Threading threading_;
+    const Threading threading_;
     std::optional<std::uint64_t> failed_;  // the state no mesh could be made of
     std::optional<std::string> problem_;
 };
