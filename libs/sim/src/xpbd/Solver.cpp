@@ -707,6 +707,8 @@ constexpr double leansMore = 2.3;
 // How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
 // along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
 constexpr double bendPart = 0.6;
+constexpr std::size_t entriesAtOnce = 12;  // of a row in slowBending(). Most rows have fewer, and rows of one length are done far sooner: the processor guesses where each ends
+constexpr std::size_t bendsAtOnce = 4;     // that slowBending() works out side by side
 constexpr double nothingBeside = 1e-5;  // of how hard a particle is to move: what another has less to do with it than this is left out
 // A bend is slowed by this times its stiffness over its area: on even triangles, cloth bent round a cylinder is then slowed
 // as hard as its fabric's stiffness and damping say.
@@ -811,6 +813,7 @@ void Solver::readySlowing(double seconds) {
                     if (slowed.rows[other] <= slowed.rows[one] && own[bend.particles[one] - first] > 0.0 && own[bend.particles[other] - first] > 0.0)
                         pulls[slowed.rows[one]].emplace_back(slowed.rows[other], hard * bend.curve[one] * bend.curve[other]);
         }
+        while (slowing.bends.size() % bendsAtOnce != 0) slowing.bends.push_back({});  // that pull at nothing
         std::vector<double> inRow(count, 0.0), overDiagonal(count, 0.0);
         for (uint32_t row = 0; row < count; ++row) {
             const double lightness = own[slowing.particles[row] - first], mass = lightness > 0.0 ? 1.0 / lightness : 1.0;
@@ -828,11 +831,18 @@ void Solver::readySlowing(double seconds) {
             inRow[row] = 0.0;
             overDiagonal[row] = 1.0 / std::sqrt(std::max(rest, mass));
         }
-        slowing.columns.clear();
-        slowing.entries.clear();
-        for (uint32_t column = 0; column < count; ++column) {
-            for (const auto& [row, value] : columns[column]) slowing.entries.push_back({.row = row, .value = static_cast<float>(value)});
-            slowing.columns.push_back({.end = slowing.entries.size(), .overDiagonal = static_cast<float>(overDiagonal[column])});
+        std::vector<std::vector<Slowing::Entry>> rows(count);
+        for (uint32_t column = 0; column < count; ++column)
+            for (const auto& [row, value] : columns[column]) rows[row].push_back({.other = column, .value = static_cast<float>(value)});
+        slowing.lines.clear();
+        slowing.before.clear();
+        slowing.after.clear();
+        for (uint32_t row = 0; row < count; ++row) {
+            slowing.before.insert(slowing.before.end(), rows[row].begin(), rows[row].end());
+            for (const auto& [below, value] : columns[row]) slowing.after.push_back({.other = below, .value = static_cast<float>(value)});
+            while (slowing.before.size() % entriesAtOnce != 0) slowing.before.push_back({.other = row});  // that take nothing off
+            while (slowing.after.size() % entriesAtOnce != 0) slowing.after.push_back({.other = row});
+            slowing.lines.push_back({.before = slowing.before.size(), .after = slowing.after.size(), .overDiagonal = static_cast<float>(overDiagonal[row])});
         }
     }
 }
@@ -854,15 +864,7 @@ void Solver::slowBending(uint32_t panel) {
     Slowing& slowing = slowing_[panel];
     Row *const place = slowing.place.data(), *const speed = slowing.speed.data(), *const change = slowing.change.data();
     const auto load = [](const Row& row) { return _mm_loadu_ps(row.data()); };
-    const auto rowOf = [](const Vec3& v) { return _mm_setr_ps(static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), 0.0F); };
-    const auto dotted = [](__m128 a, __m128 b) {
-        const __m128 each = _mm_mul_ps(a, b), pairs = _mm_add_ps(each, _mm_movehl_ps(each, each));
-        return _mm_cvtss_f32(_mm_add_ss(pairs, _mm_shuffle_ps(pairs, pairs, 1)));
-    };
-    const auto crossed = [](__m128 a, __m128 b) {
-        const auto next = [](__m128 row) { return _mm_shuffle_ps(row, row, _MM_SHUFFLE(3, 0, 2, 1)); };
-        return next(_mm_sub_ps(_mm_mul_ps(a, next(b)), _mm_mul_ps(next(a), b)));
-    };
+    const auto rowOf = [](const Vec3& v) { return _mm_movelh_ps(_mm_cvtpd_ps(_mm_loadu_pd(&v.x)), _mm_cvtsd_ss(_mm_setzero_ps(), _mm_load_sd(&v.z))); };
     const std::size_t count = slowing.particles.size();
     const std::size_t held = cloth_.held && cloth_.panelOf[cloth_.held->particle] == panel ? static_cast<std::size_t>(std::ranges::find(slowing.particles, cloth_.held->particle) - slowing.particles.begin()) : count;
     const Vec3 middle = cloth_.at[slowing.particles[count / 2]];
@@ -872,30 +874,52 @@ void Solver::slowBending(uint32_t panel) {
         _mm_storeu_ps(speed[row].data(), rowOf(cloth_.speed[particle]));
         change[row] = {};
     }
-    for (const Slowed& bend : slowing.bends) {
-        const std::array<uint32_t, 4> rows = bend.rows;
-        const __m128 out = crossed(_mm_sub_ps(load(place[rows[1]]), load(place[rows[0]])), _mm_sub_ps(load(place[rows[2]]), load(place[rows[3]]))), moving = load(speed[rows[0]]);
-        const auto its = [&](std::size_t k) { return _mm_mul_ps(_mm_sub_ps(load(speed[rows[k]]), moving), _mm_set1_ps(bend.curve[k])); };
-        const __m128 turning = _mm_add_ps(_mm_add_ps(its(1), its(2)), its(3));
-        const __m128 pull = _mm_mul_ps(out, _mm_set1_ps(-bend.hard * dotted(turning, out) / std::max(dotted(out, out), 1e-18F)));
-        for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(change[rows[k]].data(), _mm_add_ps(load(change[rows[k]]), _mm_mul_ps(pull, _mm_set1_ps(bend.curve[k]))));
+    struct Four {  // the x, the y and the z of four bends
+        __m128 x, y, z, none;
+    };
+    for (std::size_t first = 0; first < slowing.bends.size(); first += bendsAtOnce) {
+        const std::span<const Slowed, bendsAtOnce> bends(&slowing.bends[first], bendsAtOnce);
+        const auto each = [&](const auto& of) {
+            Four four{of(bends[0]), of(bends[1]), of(bends[2]), of(bends[3])};
+            _MM_TRANSPOSE4_PS(four.x, four.y, four.z, four.none);
+            return four;
+        };
+        const auto dotted = [](const Four& a, const Four& b) { return _mm_add_ps(_mm_add_ps(_mm_mul_ps(a.x, b.x), _mm_mul_ps(a.z, b.z)), _mm_mul_ps(a.y, b.y)); };
+        const auto crossed = [](__m128 a, __m128 otherB, __m128 otherA, __m128 b) { return _mm_sub_ps(_mm_mul_ps(a, otherB), _mm_mul_ps(otherA, b)); };
+        const Four along = each([&](const Slowed& bend) { return _mm_sub_ps(load(place[bend.rows[1]]), load(place[bend.rows[0]])); });
+        const Four across = each([&](const Slowed& bend) { return _mm_sub_ps(load(place[bend.rows[2]]), load(place[bend.rows[3]])); });
+        const Four turning = each([&](const Slowed& bend) {
+            const __m128 moving = load(speed[bend.rows[0]]);
+            const auto its = [&](std::size_t k) { return _mm_mul_ps(_mm_sub_ps(load(speed[bend.rows[k]]), moving), _mm_set1_ps(bend.curve[k])); };
+            return _mm_add_ps(_mm_add_ps(its(1), its(2)), its(3));
+        });
+        const Four out{crossed(along.y, across.z, along.z, across.y), crossed(along.z, across.x, along.x, across.z), crossed(along.x, across.y, along.y, across.x), _mm_setzero_ps()};
+        const __m128 hard = _mm_setr_ps(-bends[0].hard, -bends[1].hard, -bends[2].hard, -bends[3].hard);
+        const __m128 much = _mm_div_ps(_mm_mul_ps(hard, dotted(turning, out)), _mm_max_ps(dotted(out, out), _mm_set1_ps(1e-18F)));
+        Four pull{_mm_mul_ps(out.x, much), _mm_mul_ps(out.y, much), _mm_mul_ps(out.z, much), _mm_setzero_ps()};
+        _MM_TRANSPOSE4_PS(pull.x, pull.y, pull.z, pull.none);  // bend by bend again
+        const auto give = [&](const Slowed& bend, __m128 its) {
+            for (std::size_t k = 0; k < 4; ++k) _mm_storeu_ps(change[bend.rows[k]].data(), _mm_add_ps(load(change[bend.rows[k]]), _mm_mul_ps(its, _mm_set1_ps(bend.curve[k]))));
+        };
+        give(bends[0], pull.x), give(bends[1], pull.y), give(bends[2], pull.z), give(bends[3], pull.none);
     }
-    std::size_t entry = 0;
-    for (std::size_t column = 0; column < count; ++column) {
-        const __m128 pulled = column == held ? _mm_setr_ps(0.0F, 0.0F, 0.0F, 1.0F) : cloth_.lightness[slowing.particles[column]] > 0.0 ? load(change[column]) : _mm_setzero_ps();
-        const __m128 its = _mm_mul_ps(pulled, _mm_set1_ps(slowing.columns[column].overDiagonal));
-        _mm_storeu_ps(change[column].data(), its);
-        for (; entry < slowing.columns[column].end; ++entry) {
-            Row& below = change[slowing.entries[entry].row];
-            _mm_storeu_ps(below.data(), _mm_sub_ps(load(below), _mm_mul_ps(its, _mm_set1_ps(slowing.entries[entry].value))));
-        }
+    // Each row is summed up whole, down and then up again: taking a row off all the others it has to do with is slower.
+    const auto less = [&](__m128 its, const Slowing::Entry& entry) { return _mm_sub_ps(its, _mm_mul_ps(load(change[entry.other]), _mm_set1_ps(entry.value))); };
+    const Slowing::Entry* entry = slowing.before.data();
+    for (std::size_t row = 0; row < count; ++row) {
+        __m128 its = load(change[row]);
+        for (const Slowing::Entry* const end = slowing.before.data() + slowing.lines[row].before; entry < end; entry += entriesAtOnce)
+            for (std::size_t n = 0; n < entriesAtOnce; ++n) its = less(its, entry[n]);
+        if (row == held) its = _mm_setr_ps(0.0F, 0.0F, 0.0F, 1.0F);
+        else if (cloth_.lightness[slowing.particles[row]] == 0.0) its = _mm_setzero_ps();
+        _mm_storeu_ps(change[row].data(), _mm_mul_ps(its, _mm_set1_ps(slowing.lines[row].overDiagonal)));
     }
-    for (std::size_t column = count; column-- > 0;) {
-        const std::size_t begins = column == 0 ? 0 : slowing.columns[column - 1].end;
-        __m128 its = load(change[column]);
-        while (entry > begins) --entry, its = _mm_sub_ps(its, _mm_mul_ps(load(change[slowing.entries[entry].row]), _mm_set1_ps(slowing.entries[entry].value)));
-        its = _mm_mul_ps(its, _mm_set1_ps(slowing.columns[column].overDiagonal));
-        _mm_storeu_ps(change[column].data(), its);
+    entry = slowing.after.data() + slowing.after.size();
+    for (std::size_t row = count; row-- > 0;) {
+        __m128 its = load(change[row]);
+        for (const Slowing::Entry* const end = slowing.after.data() + (row == 0 ? 0 : slowing.lines[row - 1].after); entry > end;)
+            for (std::size_t n = 0; n < entriesAtOnce; ++n) its = less(its, *--entry);
+        _mm_storeu_ps(change[row].data(), _mm_mul_ps(its, _mm_set1_ps(slowing.lines[row].overDiagonal)));
     }
     const Row atHand = held < count ? change[held] : Row{0.0F, 0.0F, 0.0F, 1.0F};
     const __m128 back = _mm_setr_ps(atHand[0] / atHand[3], atHand[1] / atHand[3], atHand[2] / atHand[3], 1.0F);

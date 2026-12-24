@@ -556,18 +556,18 @@ private:
     // each, of a triangle of numbers that holds only those that count.
     struct Slowing {
         struct Entry {
-            uint32_t row = 0;
+            uint32_t other = 0;  // the column in `before`, the row in `after`
             float value = 0.0F;
         };
-        struct Column {
-            std::size_t end = 0;  // of its entries, after those of the column before
+        struct Line {  // a row and the column of the same number
+            std::size_t before = 0, after = 0;  // where its entries end, after those of the line before
             float overDiagonal = 0.0F;
         };
         std::vector<double> madeFor;      // each particle's lightness then
         std::vector<uint32_t> particles;  // of each row
         std::vector<Slowed> bends;
-        std::vector<Column> columns;
-        std::vector<Entry> entries;
+        std::vector<Line> lines;
+        std::vector<Entry> before, after;  // the same numbers twice: row by row, and column by column
         // slowBending()'s, of each row: its place, its speed, and what pulls at it and then changes it.
         std::vector<Row> place, speed, change;
     };

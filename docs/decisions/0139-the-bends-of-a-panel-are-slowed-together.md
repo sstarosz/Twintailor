@@ -53,6 +53,9 @@ The tries were made with the bending of pull request 566, whose cloth is softer 
 - It costs more than before: a step is 5 % longer in the School uniform and in the Fitted shirt and trousers, 9 % in the T-shirt
   and trousers and 11 % in the Pleated skirt (Windows). For one large panel it takes about as long as the old damping; in a
   garment it no longer runs along with each strip's other work.
+- The rows of the solve are filled up to 12 numbers with nothings, so that the processor guesses where each ends, and four
+  bends are worked out at a time. Neither changes the order of a sum, so the drape is the same to the last bit, and the
+  damping takes about a fifth to a quarter less time (five samples, one core, Linux; the times above are from before that).
 - The old damping moved flat cloth out of its plane by itself. With the softer bending, that alone made the loose fronts
   of the Shared base sample fall down: they start perfectly flat and upright, and without it they stood for 2 seconds
   and more, with no damping at all too. Started 0.001 mm uneven, they fell in 0.7 s before and after alike. No cloth is
