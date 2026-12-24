@@ -2272,28 +2272,30 @@ TEST_CASE("a draped tube of a front and a back made wider keeps its seams shut: 
 }
 
 // #596
+// The mean of eight starts, of a tube that is not tight. One stretched by half and held up on the cone by friction
+// alone rests at the edge of slipping: it climbs by 0.5 to 4 cm when only the order its triangles are listed in is
+// another, as the lengths are not worked out to the end in a step and the order decides what is left.
 TEST_CASE("a line across the front of a draped tube leaves the cloth where it hangs")
 {
-    // A fold can settle elsewhere on the new triangles: at 5 of 24 starts by 1 to 2 cm. So it is asked of many.
     const Body cone = bodyFrom(tests::limb({0, 80, 0}, {0, 20, 0}, 3, 16, 48));
-    constexpr int starts = 24;
-    double all = 0.0;
+    constexpr int starts = 8;
+    double atOnce = 0.0, later = 0.0;
+    std::size_t through = 0;
     for (int start = 0; start < starts; ++start) {
-        const double aside = 0.02 * start;
         Document doc;
         const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
-        const OpRef<Rect> one = doc.add(front, Rect{.width = 30_cm, .height = 30_cm}), other = doc.add(back, Rect{.width = 30_cm, .height = 30_cm});
+        const OpRef<Rect> one = doc.add(front, Rect{.width = 42_cm, .height = 30_cm}), other = doc.add(back, Rect{.width = 42_cm, .height = 30_cm});
         doc.add(Seam::between({front, one.left()}, {back, other.right()}));
         doc.add(Seam::between({front, one.right()}, {back, other.left()}));
-        doc.arrange(front, Arrangement{.placed = true, .at = {aside, 50, 9}, .wrap = 150});
-        doc.arrange(back, Arrangement{.placed = true, .at = {aside, 50, -9}, .turn = 180, .wrap = 150});
+        const double wrap = 150.0 + 0.3 * start;
+        doc.arrange(front, Arrangement{.placed = true, .at = {0, 50, 9}, .wrap = wrap});
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, 50, -9}, .turn = 180, .wrap = wrap});
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
         Cloth cloth(mesh, arranged(doc, mesh));
         run(cloth, cone, 4.0);
         REQUIRE(!cloth.sewing());
 
         // A line as it is drawn: a point on each side seam, and a seam over a side passes the new point.
-        const Document before = doc;
         const LineOnEdges low = lineOnEdges(doc, front, {one.left(), 0.8}, {one.right(), 0.2});
         for (const SeamId id : doc.seams()) {
             Seam seam = doc.get(id);
@@ -2306,20 +2308,21 @@ TEST_CASE("a line across the front of a draped tube leaves the cloth where it ha
         const ClothMesh changed = meshOf(doc, evaluate(doc));
         REQUIRE(changed.stitches.size() == mesh.stitches.size());
         Cloth carried = Cloth::continued(changed, arranged(doc, changed), cloth, mesh);
-        const auto furthest = [&](const Cloth& now) {
-            const Locator in(changed.panels[0]);
+        const Locator in(changed.panels[0]);
+        const auto furthest = [&] {
             double off = 0.0;
-            for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(in.find(mesh.panels[0].points[i]).blend(now.positions()[0].data()) - cloth.positions()[0][i]));
+            for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(in.find(mesh.panels[0].points[i]).blend(carried.positions()[0].data()) - cloth.positions()[0][i]));
             return off;
         };
-        const double atOnce = furthest(carried);
+        atOnce = std::max(atOnce, furthest());
         run(carried, cone, 2.0);
-        all += furthest(carried);
-        EXPECT((atOnce < 0.1), "at once nothing moves that can be seen");
-        EXPECT((crossings(changed, carried.positions()) == 0), "no cloth goes through cloth");
+        later += furthest() / starts;
+        through += crossings(changed, carried.positions());
     }
-    std::printf("      a line across a draped tube: the cloth moves %.2f cm after 2 s, the mean of %d starts\n", all / starts, starts);
-    EXPECT((all / starts < 1.2), "and nothing much as it comes to rest again");
+    std::printf("      a line across a draped tube: the cloth moves %.2f cm at once, %.2f cm after 2 s, by the mean of %d starts\n", atOnce, later, starts);
+    EXPECT((atOnce < 0.1), "at once nothing moves that can be seen");
+    EXPECT((later < 0.5), "and hardly anything as it comes to rest again");
+    EXPECT((through == 0), "and no cloth goes through cloth");
 }
 
 // #208
