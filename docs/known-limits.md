@@ -580,6 +580,9 @@ label on GitHub.
     crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
     through itself at its folds, also where the crease is a gentle one.
   - Cloth that nearly touches other cloth moves towards it slowly.
+  - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
+    or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
+    ([the tests](cloth-physics.md), `tangled`). Pull it out by hand.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
