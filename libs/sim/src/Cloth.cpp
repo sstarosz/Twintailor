@@ -55,7 +55,10 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     const Drape start{.at = positions, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
-    if (sewn) cloth.solver_->countAsSewn();
+    if (!sewn) return cloth;
+    cloth.solver_->countAsSewn();
+    for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+        if (!std::ranges::contains(draped, p)) cloth.solver_->neverHung(p);
     return cloth;
 }
 
@@ -205,6 +208,8 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         if (old >= before.positions().size()) continue;
         if (before.solver_->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
         else if (before.solver_->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
+        else continue;
+        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) cloth.solver_->neverHung(static_cast<uint32_t>(p));
     }
     cloth.solver_->leaveOut(out, frozen);
     cloth.solver_->keepClosedSeams(before.solver_->closedAfterAChange());

@@ -227,6 +227,7 @@ public:
     void drawSeamsInAgain(double within);  // from where their sides are now, but for those this near
     void keepClosedSeams(double within);   // a stitch whose two sides are this near is closed already
     void countAsSewn();
+    void neverHung(uint32_t panel);  // it takes no part yet; cloth with nothing left to sew counts as draped when it is made
 
 private:
     friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp: runs each part of a step by itself

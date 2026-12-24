@@ -2973,6 +2973,10 @@ void Solver::countAsSewn() {
     listOpenSeams();  // sewn as far as it got: what is open was given up on
 }
 
+void Solver::neverHung(uint32_t panel) {
+    if (firstOf_[panel] != none) std::ranges::fill_n(cloth_.draped.begin() + firstOf_[panel], std::ssize(positions_[panel]), std::uint8_t{0});
+}
+
 void Solver::carry(std::size_t panel, const Motion& motion) {
     put_[panel] = Put::Carried;
     if (firstOf_[panel] == none) return;
