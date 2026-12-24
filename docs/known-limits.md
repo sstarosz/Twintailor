@@ -601,6 +601,8 @@ label on GitHub.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
   - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: a curtain pushed into
     another so in 4 of 12 trials with 1 to 2 cm between particles, at one to twenty places, and a sheet drawn over itself in 3.
+  - A loose sheet that a hand draws by one place at 2 to 3 m a second can leave a part behind, stretched to twice its length and
+    more, where it folds onto itself behind the hand: at 3 of 48 speeds. Below 2 m a second it did at none.
   - A draped piece made much longer at once starts with its new cloth through itself, and can stay so: a skirt made 20 cm
     longer so in 4 of 48 trials, at 14 to 63 places. Made 5 cm longer, it did in none.
   - A crease that shuts fast on a loose sheet can go through it: in 3 of 12 starts, with the sheet 2 mm from its edges
