@@ -175,7 +175,7 @@ public:
                 return 1;
             }
             std::ofstream file(baselinePath_, std::ios::trunc);
-            file << "# Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.\n";
+            file << "# Times in yardsticks (see tests/benchmarks/Perf.h). Written by --update; do not edit by hand.\n";
             for (const Measured& m : measured_) file << m.name << '\t' << m.units << '\n';
             std::printf("baseline written to %s\n", baselinePath_.c_str());
             return file ? 0 : 1;
