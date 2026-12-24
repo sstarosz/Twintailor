@@ -1207,7 +1207,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     const std::size_t count = cloth.flat.size();
     touching_.reserve(count), asked_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
-    facing_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size());
+    facing_.reserve(faces_.size()), acrossFace_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size()), goneFar_.reserve(count);
     together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count), besideGoes_.reserve(count);
 }
 
@@ -1435,13 +1435,14 @@ const std::array<uint32_t, 2>& SelfContact::facesOf(uint32_t a, uint32_t b) cons
 // Where the side goes through the triangle, if it does.
 std::optional<Vec3> SelfContact::goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const {
     const std::array<uint32_t, 3>& t = faces_[face];
+    // Most sides are on one side of the triangle, which is asked first.
+    const Vec3 p0 = cloth.at[t[0]], facing = facing_[face];
+    const double above = dot(cloth.at[a] - p0, facing), under = dot(cloth.at[b] - p0, facing);
+    if (above * under >= 0.0) return std::nullopt;
     // A side that begins at a corner of the triangle meets it there and nowhere else. Two particles sewn to each other are one
     // such point: they are in one place but for the last digits, which would say by chance that the one goes through the other.
     if (std::ranges::any_of(t, [&](uint32_t corner) { return pointOf_[corner] == pointOf_[a] || pointOf_[corner] == pointOf_[b]; })) return std::nullopt;
-    const Vec3 p0 = cloth.at[t[0]], p1 = cloth.at[t[1]], p2 = cloth.at[t[2]];
-    const Vec3 facing = facing_[face];
-    const double above = dot(cloth.at[a] - p0, facing), under = dot(cloth.at[b] - p0, facing);
-    if (above * under >= 0.0) return std::nullopt;
+    const Vec3 p1 = cloth.at[t[1]], p2 = cloth.at[t[2]];
     const Vec3 point = cloth.at[a] + (cloth.at[b] - cloth.at[a]) * (above / (above - under));
     if (dot(cross(p1 - p0, point - p0), facing) < 0.0 || dot(cross(p2 - p1, point - p1), facing) < 0.0 || dot(cross(p0 - p2, point - p2), facing) < 0.0) return std::nullopt;
     return point;
@@ -1623,37 +1624,39 @@ void SelfContact::moveOut(Particles& cloth) {
 SelfContact::Wall SelfContact::wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const {
     const std::array<uint32_t, 4>& who = touch.who;
     const std::size_t second = touch.sides ? 2 : 1;
-    // How far apart the two are along `way`, and how much of that they use up by going on as they do.
-    const auto along = [&](Vec3 way) {
-        double lowest = std::numeric_limits<double>::infinity(), highest = -lowest, down = 0.0, up = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) {
-            const double at = dot(cloth.at[who[k]], way), goes = dot(ahead_[who[k]], way);
-            if (k < second) lowest = std::min(lowest, at), down = std::max(down, -goes);
-            else highest = std::max(highest, at), up = std::max(up, goes);
-        }
-        return std::array{lowest, highest, down + up};
+    // How far the nearest of each of the two are along `way`, and how much of what is between them the two use up by going on as they do.
+    const auto nearestAlong = [&](Vec3 way) {
+        double lowest = std::numeric_limits<double>::infinity(), highest = -lowest;
+        for (std::size_t k = 0; k < second; ++k) lowest = std::min(lowest, dot(cloth.at[who[k]], way));
+        for (std::size_t k = second; k < 4; ++k) highest = std::max(highest, dot(cloth.at[who[k]], way));
+        return std::array{lowest, highest};
+    };
+    const auto usedAlong = [&](Vec3 way) {
+        double down = 0.0, up = 0.0;
+        for (std::size_t k = 0; k < second; ++k) down = std::max(down, -dot(ahead_[who[k]], way));
+        for (std::size_t k = second; k < 4; ++k) up = std::max(up, dot(ahead_[who[k]], way));
+        return down + up;
     };
     Wall wall{.who = who, .way = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart), .apart = nearest.apart, .beyond = {}, .sides = touch.sides};
-    std::array<double, 3> its = along(wall.way);
-    double used = its[2] / wall.apart;
+    double used = usedAlong(wall.way) / wall.apart;
     if (used > partOfTheWay) {
         const auto tryAlong = [&](uint32_t face) {
             if (face == none) return;
-            const std::array<uint32_t, 3>& t = faces_[face];
-            Vec3 way = cross(cloth.at[t[1]] - cloth.at[t[0]], cloth.at[t[2]] - cloth.at[t[0]]);
-            const double size = length(way);
+            const auto& [across, size] = acrossFace_[face];
             if (size < 1e-12) return;
-            way = way * ((dot(way, wall.way) < 0.0 ? -1.0 : 1.0) / size);
-            const std::array<double, 3> uses = along(way);
-            const double apart = uses[0] - uses[1];
-            if (apart > 1e-6 && uses[2] < used * apart) used = uses[2] / apart, wall.way = way, wall.apart = apart, its = uses;
+            const Vec3 way = across * ((dot(across, wall.way) < 0.0 ? -1.0 : 1.0) / size);
+            const auto [lowest, highest] = nearestAlong(way);
+            const double apart = lowest - highest;
+            if (apart <= 1e-6) return;
+            const double uses = usedAlong(way);
+            if (uses < used * apart) used = uses / apart, wall.way = way, wall.apart = apart;
         };
         if (touch.sides)
             for (const uint32_t side : touch.which)
                 for (const uint32_t face : sideFaces_[side]) tryAlong(face);
         else tryAlong(touch.which[1]);
     }
-    const auto [lowest, highest, uses] = its;
+    const auto [lowest, highest] = nearestAlong(wall.way);
     for (std::size_t k = 0; k < 4; ++k) {
         const double at = dot(cloth.at[who[k]], wall.way);
         wall.beyond[k] = std::max(0.0, k < second ? at - lowest : highest - at);
@@ -1706,6 +1709,14 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     tangledPanel_.assign(cloth.heldUp.size(), 0);
     for (std::size_t i = 0; i < count; ++i)
         if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
+    acrossFace_.resize(faces_.size());
+    inStretches(faces_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t f = from; f < to; ++f) {
+            const std::array<uint32_t, 3>& t = faces_[f];
+            const Vec3 across = cross(cloth.at[t[1]] - cloth.at[t[0]], cloth.at[t[2]] - cloth.at[t[0]]);
+            acrossFace_[f] = {across, length(across)};
+        }
+    });
     emptied(nearIn_, near.size());
     emptied(wallsIn_, near.size());
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
@@ -2126,9 +2137,18 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         }
     });
     mayStopWall_.resize(wallsIn_.size());
+    goneFar_.resize(count);
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) goneFar_[i] = length(gone_[i]);
+    });
     spread(wallsIn_.size(), [&](std::size_t stretch) {
         mayStopWall_[stretch].clear(), mayStopWall_[stretch].reserve(wallsIn_[stretch].capacity());
         for (const Wall& wall : wallsIn_[stretch]) {
+            // Most go too little to use up what is between them whichever way they go, which needs no look at the way.
+            const double one = wall.sides ? std::max(goneFar_[wall.who[0]], goneFar_[wall.who[1]]) : goneFar_[wall.who[0]];
+            const double two = std::max({wall.sides ? 0.0 : goneFar_[wall.who[1]], goneFar_[wall.who[2]], goneFar_[wall.who[3]]});
+            constexpr double surely = 0.99;  // the last digits are left to the look at it below
+            if (one + two <= surely * wallUsed * wall.apart) continue;
             const std::size_t second = wall.sides ? 2 : 1;
             constexpr double least = -std::numeric_limits<double>::infinity();
             std::array<double, 2> most{least, least}, goes{least, least};

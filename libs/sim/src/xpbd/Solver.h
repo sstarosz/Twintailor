@@ -278,6 +278,13 @@ private:
         std::array<double, 4> beyond{};
         bool sides = false;
     };
+    std::vector<double> goneFar_;  // how far each particle has gone since room was measured
+    // Across each triangle where room is measured, and how long that is: many pairs ask it of the same triangle.
+    struct Across {
+        Vec3 way;
+        double size = 0.0;
+    };
+    std::vector<Across> acrossFace_;
     Wall wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const;
     std::vector<std::vector<Wall>> wallsIn_;  // of the Walled of each stretch of nearIn_, in their order
     // Two with no wall between them, `apart` where room was found: neither comes nearer the other than that lets it.
