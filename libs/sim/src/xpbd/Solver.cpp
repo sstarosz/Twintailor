@@ -1342,6 +1342,7 @@ void SelfContact::moveOut(Particles& cloth) {
         if (lookAt_[i] != 0) untangledAt_[i] = cloth.at[i];
     if (through_.empty()) {
         eagerness_ = 1.0;
+        cloth.pushedInVain = false;
         return;
     }
     // Cloth that does not come out (a seam holds it through other cloth, pulled tight) is moved less and
@@ -1349,6 +1350,7 @@ void SelfContact::moveOut(Particles& cloth) {
     // drawn shut, after a hand lets go and once nothing is tangled, it is moved at full strength again.
     if (std::ranges::any_of(cloth.beingSewn, [](uint8_t one) { return one != 0; })) eagerness_ = 1.0;
     else eagerness_ *= lessEager;
+    cloth.pushedInVain = eagerness_ < 0.5;
     constexpr char comesOut = 2;  // on the wrong side, where both garments can give
     wayOut_.assign(cloth.at.size(), {});
     for (const Through& one : through_) {
