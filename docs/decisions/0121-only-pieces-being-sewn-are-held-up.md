@@ -13,6 +13,11 @@ loses its force while seams close, and why one has to wait for it.
 
 - Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
   drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
+- Meanwhile their bending is slowed as by a damping of 1 second, where a fabric has 0.16 at most (added 24 December
+  2026): the hands let a piece bend, but not flap. Jerked along by its seams alone, a waistband folded over on its way
+  to the body, and the skirt it is sewn to then slid up over it. A piece that its seam gathers, as a ruffle, or
+  folds, as the wall of a box, is not slowed: it has to turn as fast as the seam draws it in. Slowed, the walls of a box of card went
+  through each other at 22 places on their way, not 6 (mean of 24 particle distances).
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
 - All other cloth has its weight from the first moment.
 
@@ -20,6 +25,11 @@ loses its force while seams close, and why one has to wait for it.
 
 Full weight for everything from the first moment. Pieces fall 20 cm and more before their seams are shut: the T-shirt
 of the T-shirt and trousers sample ended round the hips, and the trousers lay crumpled at the feet.
+
+Held stiffer instead of slower, twenty times as stiff as the fabric: the waistband stood too, but cloth that has to gather
+could not. A ruffle three times as long as its seam went through itself at half as many places again, a sheet rolled into
+a loop did so too, and a collar stood 4 cm off the neck. A hundred times as stiff, a sleeve pushed up an arm went through
+itself at 11 of 15 particle distances.
 
 ## What we gave up
 

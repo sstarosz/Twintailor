@@ -43,10 +43,12 @@ public:
 
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, at rest, `time` seconds on. With
-    // `sewn` its seams count as closed already, and all of it as draped; else
-    // they are drawn in again, and the panels in `draped` (see draped()) keep
-    // their weight and friction meanwhile.
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped = {});
+    // `sewn` its seams count as closed already; else they are drawn in again,
+    // and the panels in `draped` (see draped()) keep their weight and friction
+    // meanwhile. Sewn, and with no list given, all of it counts as draped; one
+    // that a list leaves out never hung, and is sewn when it first takes part.
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped);
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn);
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.

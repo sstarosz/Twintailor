@@ -66,7 +66,7 @@ public:
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
     void resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
-                std::vector<std::uint32_t> draped = {});
+                std::optional<std::vector<std::uint32_t>> draped = std::nullopt);
     // The pattern changed, or panels were carried through space: the cloth is
     // carried over to the new mesh and stays draped; the panels in `moved` go
     // where they were carried, drape and all. One with nothing in `moved` that
@@ -81,7 +81,7 @@ public:
     void letGo();
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
     // at rest, `time` seconds on; `sewing` and `draped` (ClothNews) as they were then.
-    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped = {});
+    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::optional<std::vector<std::uint32_t>> draped = std::nullopt);
     void setBody(sim::Body body);
     // What the news tells of each particle from now on (sim::Watched), of this cloth and every later one. At once, of
     // the latest step, also while the cloth is paused.
