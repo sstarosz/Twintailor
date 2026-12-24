@@ -56,17 +56,10 @@ public:
     QString rowName(FabricId fabric) const;
     std::vector<PanelId> panelsLit() const;  // those whose rows are lit as selected, in the order shown
     void choose(PanelId panel);                   // as a click on its row
-    void choose(Setting setting) { emit settingChosen(setting); }  // as a click on its row
     void rename(PanelId panel, const QString& name);  // as typing a name into its row
     void rename(FabricId fabric, const QString& name);
-    void remove(FabricId fabric) { emit fabricDeleteRequested(fabric); }
-    void copy(PanelId panel) { emit copyRequested(panel); }      // as "Copy" in its menu
-    void remove(PanelId panel) { emit deleteRequested(panel); }  // as "Delete" in its menu
-    void setBaseOnly(PanelId panel, bool on);                    // as ticking "Base only" in its menu
-    void setBodyShown(bool shown) { emit bodyShownChanged(shown); }  // as a click on the body's eye
     QString bodySeeThroughHint() const;                              // the words on the row's other button
     std::vector<SeamId> seamsShown() const;
-    void removeSeam(SeamId seam) { emit seamDeleteRequested(seam); }  // as "Delete" in a seam's menu
 
 signals:
     void settingChosen(twintailor::ui::Outliner::Setting setting);

@@ -80,20 +80,12 @@ public:
     bool isOpen(OpId layer) const;
     void openLayer(OpId layer);              // shows its fields, and scrolls to it
     void toggleLayer(OpId layer);            // as a click on its name
-    void switchLayer(OpId layer, bool on);   // as a click on its eye
-    // As dragging its name: `to` is its place among the panel's operations, oldest first.
-    void moveLayer(OpId layer, std::size_t to);
-    void removeLayer(OpId layer);            // as a click on its bin
     void viewStep(OpId layer);               // as Alt+click on its name
-    void showAllSteps();                     // as Escape while looking back
     QString problemShown(OpId layer) const;  // what a layer's tooltip says is wrong; empty if nothing
     // What "+ Add operation" offers now, and choosing one as from its menu.
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
     std::vector<SeamId> seamsShown() const { return seams_; }
-    void turnSeam(SeamId seam);  // as a click on its twist button
-    void removeSeam(SeamId seam);                  // as a click on its bin
-    void switchSeam(SeamId seam, bool on);         // as a click on its switch
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;

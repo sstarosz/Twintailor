@@ -539,8 +539,6 @@ void AttributeEditor::addOperation(session::Offer offer) {
 
 void AttributeEditor::viewStep(OpId layer) { emit stepViewed(viewed_ && *viewed_ == layer ? std::nullopt : std::optional<OpId>(layer)); }
 
-void AttributeEditor::showAllSteps() { emit stepViewed(std::nullopt); }
-
 ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
     for (const OpenField& open : openFields_)
         if (open.layer == layer && open.id == id) return open.value;
@@ -776,7 +774,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
             bin->setObjectName("remove");
             bin->setEnabled(op != base);
-            connect(bin, &QToolButton::clicked, this, [this, op] { removeLayer(op); });
+            connect(bin, &QToolButton::clicked, this, [this, op] { emit layerRemoved(op); });
             // The pencil puts a box in the name's place on the bar; Enter or a click elsewhere takes what was
             // typed, Escape leaves the name as it was.
             QToolButton* pencil = smallButton(Icon::Rename, theme::quiet, "Rename this layer. With an empty name it is called " + kindName + ".", box);
@@ -1046,12 +1044,6 @@ void AttributeEditor::toggleLayer(OpId layer) {
     emit layerOpened();
 }
 
-void AttributeEditor::switchLayer(OpId layer, bool on) { emit layerSwitched(layer, on); }
-
-void AttributeEditor::moveLayer(OpId layer, std::size_t to) { emit layerMoved(layer, to); }
-
-void AttributeEditor::removeLayer(OpId layer) { emit layerRemoved(layer); }
-
 QString AttributeEditor::problemShown(OpId layer) const {
     for (const auto& [which, words] : problems_)
         if (which == layer) return words;
@@ -1252,14 +1244,14 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
-        connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
+        connect(reversed, &QToolButton::clicked, this, [this, id] { emit seamTurned(id); });
         QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", head);
         bin->setObjectName("remove");
-        connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
+        connect(bin, &QToolButton::clicked, this, [this, id] { emit seamRemoved(id); });
         QToolButton* power = smallButton(row.on ? Icon::Active : Icon::Inactive, row.on ? theme::text : theme::quiet,
                                          row.on ? "Switch off: it sews nothing" : "Switch on", head);
         power->setObjectName("switch");
-        connect(power, &QToolButton::clicked, this, [this, id, on = row.on] { switchSeam(id, !on); });
+        connect(power, &QToolButton::clicked, this, [this, id, on = row.on] { emit seamSwitched(id, !on); });
         line->addWidget(partner, 1);
         line->addWidget(lengths);
         line->addWidget(state);
@@ -1318,12 +1310,6 @@ void AttributeEditor::toggleSeam(SeamId seam) {
     const SeamCard& card = seamCards_[static_cast<std::size_t>(at)];
     openSeamCard(*card.card, *card.head, *card.folding, opens);
 }
-
-void AttributeEditor::turnSeam(SeamId seam) { emit seamTurned(seam); }
-
-void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
-
-void AttributeEditor::switchSeam(SeamId seam, bool on) { emit seamSwitched(seam, on); }
 
 void AttributeEditor::hoverLayer(std::optional<OpId> layer) {
     if (layer == hoveredLayer_) return;
@@ -1401,7 +1387,7 @@ void AttributeEditor::endDrag(bool drop) {
     const auto now = static_cast<std::size_t>(std::ranges::find(made_, was.layer) - made_.begin());
     // Reported after this event: the rows are made again, and this button goes with them.
     const auto later = [this](auto what) { QMetaObject::invokeMethod(this, what, Qt::QueuedConnection); };
-    if (drop && was.drop && was.drop->to != now) later([this, layer = was.layer, to = was.drop->to] { moveLayer(layer, to); });
+    if (drop && was.drop && was.drop->to != now) later([this, layer = was.layer, to = was.drop->to] { emit layerMoved(layer, to); });
     else later([this] { shownLayers_.clear(); emit layerOpened(); });  // put back as it was
 }
 

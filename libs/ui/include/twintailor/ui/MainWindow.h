@@ -92,26 +92,16 @@ public:
     // the program. Only the first error is told.
     void cannotGoOn(const QString& error);
     void select(std::optional<PanelId> panel);
-    std::optional<PanelId> selected() const { return drafting_.selection.panel; }
-    // A seam chosen instead of panels, and those chosen now.
-    void selectSeam(SeamId seam);
-    const std::vector<SeamId>& selectedSeams() const { return drafting_.selection.seams; }
-    // The edges chosen on the table.
-    const std::vector<PanelEdge>& selectedEdges() const { return drafting_.selection.edges; }
-    // The lines chosen on the table, a pleat's folds too.
-    const std::vector<PanelLine>& selectedLines() const { return drafting_.selection.lines; }
-    // Every selected panel, the one the docks show first.
-    std::vector<PanelId> selectedPanels() const { return drafting_.selection.panels(); }
+    // What is selected; the docks show its first panel.
+    const session::Drafting::Selection& selection() const { return drafting_.selection; }
+    void selectSeam(SeamId seam);  // instead of panels
     std::optional<OpId> viewedStep() const { return viewUntil_; }
     // The body shown in 3D or hidden; hidden, it is also out of the simulation.
     void showBody(bool shown);
-    bool bodyShown() const { return session_.bodyPresent(); }
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
     void setGround(bool on);                   // the simulation's ground: without it the cloth goes below y = 0
     void chooseSetting(Outliner::Setting setting);  // as a click on its row in the Outliner
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
-    bool bodySeeThrough() const { return session_.bodySeeThrough(); }
-    const std::vector<session::PanelCorner>& selectedCorners() const { return drafting_.selection.corners; }
 
     // One frame: the session catches up and everything shown follows.
     // A timer calls it once for each picture the screen shows (every 4 ms at

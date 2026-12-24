@@ -856,7 +856,7 @@ void MainWindow::connectParts() {
         shelf_->simulate()->setChecked(false);
     });
     connect(shelf_->resetSelected(), &QAction::triggered, this, [this] {
-        if (session_.run(session::ResetCloth{.panels = selectedPanels()})) {
+        if (session_.run(session::ResetCloth{.panels = drafting_.selection.panels()})) {
             say("The cloth of the selected panels is reset; the others keep their drape. Undo (Ctrl+Z) brings it back as it hung.");
             shelf_->simulate()->setChecked(false);
         } else {
@@ -1110,7 +1110,7 @@ void MainWindow::connectParts() {
     // Escape comes back from looking at an earlier step; it is only taken while looking back.
     showAllSteps_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     showAllSteps_->setEnabled(false);
-    connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
+    connect(showAllSteps_, &QShortcut::activated, this, [this] { emit attributes_->stepViewed(std::nullopt); });
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
     connect(attributes_, &AttributeEditor::layerHovered, this, [this](std::optional<OpId> layer) {
         layerPointed_ = layer;
@@ -1328,7 +1328,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panels, *value}), field);
         });
     });
@@ -1342,7 +1342,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::grainTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::Angle, field)) answer(session_.run(session::SetGrain{panels, *asNumber(*value)}), field);
         });
     });
@@ -1354,7 +1354,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::None, field)) answer(session_.run(session::SetWearOrder{panels, *value}), field);
         });
     });
@@ -1453,7 +1453,7 @@ void MainWindow::buildMenus() {
     });
     // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
     item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             say("Select a panel first: H hides it in 3D, and H again shows it.");
             return;
@@ -1464,7 +1464,7 @@ void MainWindow::buildMenus() {
     })->setObjectName("hidePanels");
     // Shift+H beside it: the selected panels take no part in the cloth, and take part again when all of them were out.
     item(view, "Deactivate or activate the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
             return;
@@ -1475,7 +1475,7 @@ void MainWindow::buildMenus() {
         tick();
     })->setObjectName("deactivatePanels");
     item(view, "Freeze or unfreeze the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_F), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             QToolTip::showText(QCursor::pos(), "Select a panel first, then freeze it.", this);
             return;
@@ -1603,7 +1603,7 @@ void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* 
 
 void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
     if (!session_.document().contains(place.panel)) return;
-    ValueField* marked = selected() == place.panel ? field : nullptr;  // by now the field may show another panel
+    ValueField* marked = drafting_.selection.panel == place.panel ? field : nullptr;  // by now the field may show another panel
     if (const std::optional<Expr> value = read(text, field->unit(), marked)) answer(session_.run(session::SetField{place, *value}), marked);
 }
 

@@ -45,7 +45,6 @@ public:
     QAction* resetSelected() const { return resetSelected_; }
     QAction* layout(ViewLayout which) const;
     QAction* mesh() const { return mesh_; }  // checkable: the cloth mesh drawn over the panels
-    int tabCount() const;
     QToolBar* actionRow() const { return actionRow_; }
     QToolBar* toolbox() const { return toolbox_; }
 

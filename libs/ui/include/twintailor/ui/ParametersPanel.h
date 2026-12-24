@@ -37,7 +37,6 @@ public:
     ValueField* field(Param parameter) const;  // for tests and for refusals
     QLineEdit* nameField(Param parameter) const;
     QString problemShown(Param parameter) const;  // empty if none
-    void remove(Param parameter);  // as a click on its bin
     // A measurement's widgets, for tests; null if it is not shown.
     QLineEdit* nameField(MeasurementId measurement) const;
     QLabel* lengthLabel(MeasurementId measurement) const;

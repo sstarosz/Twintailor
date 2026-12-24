@@ -22,7 +22,6 @@ public:
     // Shows the card for this crease, its angle selected for typing.
     void open(const session::Outcome::CreaseField& what, const Shown& shown);
     ValueField* angleField() const { return angle_; }
-    ValueField* holdField() const { return hold_; }
     ValueField* opensField() const { return opens_; }
     QToolButton* removeButton() const { return remove_; }
 

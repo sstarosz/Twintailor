@@ -63,7 +63,6 @@ struct Surface {
 
     // The geometry that is drawn and picked, wherever it is held.
     const std::vector<Point>& shownPoints() const { return shape ? shape->points : points; }
-    const std::vector<Point>& shownNormals() const { return shape ? shape->normals : normals; }
     const std::vector<std::uint32_t>& shownTriangles() const { return shape ? shape->triangles : triangles; }
     // How many particles each layer of a panel's shows.
     std::size_t particles() const { return (points.size() - between.size()) / std::max(sides, 1U); }
