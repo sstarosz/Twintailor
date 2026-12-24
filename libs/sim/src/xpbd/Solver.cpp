@@ -1640,7 +1640,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             if (way != 0 && (cloth.wrongSide[who[0]] || (sides && cloth.wrongSide[who[1]])) && (cloth.wrongSide[who[2]] || cloth.wrongSide[who[3]] || (!sides && cloth.wrongSide[who[1]]))) continue;
             // Nor is the cloth under a hand: it is led through other cloth. Through its own piece only while the hand goes: the
             // rest of the piece swings on past a hand that stops, and would swing through what the hand holds.
-            if (!cloth.led.empty() && !(handRests && cloth.panelOf[who[0]] == cloth.panelOf[who[3]]) && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
+            if (!cloth.led.empty() && (!handRests || cloth.panelOf[who[0]] != cloth.panelOf[who[3]]) && (cloth.led[who[0]] || cloth.led[who[1]] || cloth.led[who[2]] || cloth.led[who[3]])) continue;
             const Nearest nearest = nearestOf(touch, cloth.at);
             if (nearest.apart >= mayTouch + nearer) continue;
             if (way != 0) {
