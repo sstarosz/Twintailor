@@ -1297,6 +1297,16 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count);
 }
 
+namespace {
+
+// Groups are kept as, of each one, another of its group before it, or itself: the first of the group.
+uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
+    while (of[one] != one) one = of[one] = of[of[one]];
+    return one;
+}
+
+} // namespace
+
 void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
@@ -1314,6 +1324,10 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
         if (cloth.panelOf[a] != cloth.panelOf[b]) sewnPanels_.push_back({cloth.panelOf[a], cloth.panelOf[b]});
     std::ranges::sort(sewnPanels_);
     sewnPanels_.erase(std::ranges::unique(sewnPanels_).begin(), sewnPanels_.end());
+    garmentOf_.resize(cloth.heldUp.size());
+    std::ranges::iota(garmentOf_, uint32_t{0});
+    for (const std::array<uint32_t, 2>& two : sewnPanels_) garmentOf_[firstOf(garmentOf_, two[0])] = firstOf(garmentOf_, two[1]);
+    for (uint32_t panel = 0; panel < garmentOf_.size(); ++panel) garmentOf_[panel] = firstOf(garmentOf_, panel);
     std::vector<uint32_t> byGroup(count);
     std::ranges::iota(byGroup, uint32_t{0});
     for (uint32_t i = 0; i < count; ++i) group[i] = groupOf(i);
@@ -1473,16 +1487,6 @@ void SelfContact::find(const Particles& cloth, double reach, double touching) {
     else nearby_->find(cloth.at, reach, mayTouch + 2.0 * movesListed_, 2.0 * movesListed_ + 1e-6);
 }
 
-namespace {
-
-// Groups are kept as, of each one, another of its group before it, or itself: the first of the group.
-uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
-    while (of[one] != one) one = of[one] = of[of[one]];
-    return one;
-}
-
-} // namespace
-
 void SelfContact::list(const Particles& cloth, double reach) {
     nearestAt_.assign(cloth.at.size(), std::numeric_limits<double>::infinity());
     besideLayer_.assign(cloth.at.size(), 0);
@@ -1512,7 +1516,8 @@ void SelfContact::list(const Particles& cloth, double reach) {
             const std::array<uint32_t, 2> two{cloth.panelOf[touch.who[0]], cloth.panelOf[touch.who[3]]};
             if (two[0] == two[1] && !(length(cloth.flat[touch.who[0]] - cloth.flat[touch.who[3]]) > touch.apart + acrossTwo * typicalSide_)) continue;
             if (two[0] != two[1] && (found.empty() || found.back() != two)) found.push_back(two);
-            for (const uint32_t particle : touch.who) std::atomic_ref(besideLayer_[particle]).store(1, std::memory_order_relaxed);
+            const Beside how = garmentOf_[two[0]] == garmentOf_[two[1]] ? Beside::ItsGarment : Beside::Another;
+            for (const uint32_t particle : touch.who) std::atomic_ref(besideLayer_[particle]).fetch_or(static_cast<std::uint8_t>(how), std::memory_order_relaxed);
         }
     });
     for (const std::array<uint32_t, 2>& two : std::views::join(nearPanels_)) join(two[0], two[1]);
@@ -2444,10 +2449,7 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
         const bool bodyInReach = field && clearance_[i] < outOfReach;
         if (!bodyInReach && cloth_.at[i].y >= standing) continue;  // nothing within reach
         if (field && led_[i].by != none) {
-            // Level with the one that leads it, it may still be inside, in a thin arm above all: it goes on the same way until it
-            // is out. Left there, it came out on whichever side was nearer, and the next one on the other.
-            const double behind = field->contact(cloth_.at[i]).distance < fromBody() ? ledAtATime : dot(led_[i].to - cloth_.at[i], led_[i].out);
-            const Vec3 on = led_[i].out * std::clamp(behind, 0.0, ledAtATime);
+            const Vec3 on = led_[i].out * std::clamp(dot(led_[i].to - cloth_.at[i], led_[i].out), 0.0, ledAtATime);
             cloth_.at[i] = cloth_.at[i] + on, cloth_.before[i] = cloth_.before[i] + on;  // and gains no speed from it
             contact_.takeAlong(i, on);
             continue;
@@ -2609,7 +2611,7 @@ bool Solver::isDeepInside(uint32_t i) const { return comesOut_[i] == 0 && skin_-
 // A triangle pulled long through the body, as from an armpit's one side to its other, or that reaches deep into it, has a corner caught there. Planes
 // under the triangles beside it would hold that corner where it is: they let go until the cloth's lengths brought it out.
 void Solver::findCaught() {
-    constexpr std::uint8_t pulled = 2;  // by a triangle that is pulled long
+    constexpr std::uint8_t pulled = 2, pulledByItsSeam = 3;  // by a triangle that is pulled long, or by a seam with the body between its sides
     caught_.assign(cloth_.at.size(), 0);
     for (std::vector<OverSkin>& of : overSkin_)
         for (OverSkin& one : of) {
@@ -2633,15 +2635,20 @@ void Solver::findCaught() {
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) one.by = none, one.now = 0;
     }
+    // And a stitch whose sides have not met: held off the skin, they never would. Drawn in, with the body between its two sides,
+    // it pulls them through the body as cloth that is pulled long is pulled.
+    for (const Thread& thread : threads_) {
+        if (!thread.holds || gapOf(thread) <= joinedWithin) continue;
+        const Vec3 one = cloth_.at[thread.b], other = sewnTo(thread);
+        const std::uint8_t how = thread.left == 0.0 && skin_->contact((one + other) * 0.5).distance < 0.0 ? pulledByItsSeam : std::uint8_t{1};
+        for (const uint32_t i : {thread.a, thread.b}) caught_[i] = std::max(caught_[i], how);
+    }
     // Cloth that is pulled long has to get past the middle of an arm at once, or the skin puts it back: held to its room, it
     // stayed on the far side, twice as long as it was cut. Beside another layer it is held all the same, and so is cloth that
     // is only led or brought out: let go, a rolled sheet went through its own turns, and a cuff to and fro through a sleeve.
     if (behaviour_.collidesWithItself)
         for (std::size_t i = 0; i < caught_.size(); ++i)
-            if (caught_[i] == pulled) contact_.letGoOf(i);
-    // And a stitch whose sides have not met: held off the skin, they never would.
-    for (const Thread& thread : threads_)
-        if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
+            if (caught_[i] >= pulled) contact_.letGoOf(i, caught_[i] == pulledByItsSeam);
     // A point of a seam is let go as a whole: held by its other side, it would stay caught.
     for (std::size_t n = 0, from = 0; n < joinedEnds_.size(); from = joinedEnds_[n++]) {
         const std::span<const uint32_t> point = std::span(joined_).subspan(from, joinedEnds_[n] - from);

@@ -147,8 +147,10 @@ public:
     // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
     void keepGoing(Particles& cloth, double keep);
 
-    void letGoOf(std::size_t particle) {  // until its room is measured again, unless another layer of cloth is near it
-        if (particle < room_.size() && besideLayer_[particle] == 0) room_[particle] = std::numeric_limits<double>::infinity();
+    // Until its room is measured again, unless another layer of cloth is near it. By its seam it is let go past its own
+    // garment too: the pieces it is sewn to are always near, and held by them the seam would hang open for good.
+    void letGoOf(std::size_t particle, bool byItsSeam) {
+        if (particle < room_.size() && (besideLayer_[particle] & ~static_cast<int>(byItsSeam ? Beside::ItsGarment : Beside::Nothing)) == 0) room_[particle] = std::numeric_limits<double>::infinity();
     }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
@@ -192,7 +194,8 @@ private:
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
     std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
-    std::vector<char> besideLayer_;               // of each particle: whether the search found another panel, or a fold of its own, near it
+    enum class Beside : std::uint8_t { Nothing = 0, ItsGarment = 1, Another = 2 };
+    std::vector<std::uint8_t> besideLayer_;       // of each particle: whether the search found another panel near it, or a fold of its own: of its garment, of another, or both
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     static constexpr std::size_t notCounted = std::numeric_limits<std::size_t>::max();
     std::size_t fewest_ = notCounted;             // crossings whose way out is guessed that were left since then, at the least
@@ -238,6 +241,7 @@ private:
     std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
     std::vector<Whole> wholes_;                        // of each such first panel
     std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
+    std::vector<uint32_t> garmentOf_;                  // of each panel: one of those that seams join with it, the same for all of them
     // keepGoing()'s: cloth near each other.
     struct Loose {
         Vec3 middle, from;  // where its middle is, and where that was before this sub-step

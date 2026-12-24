@@ -1033,6 +1033,35 @@ TEST_CASE("cloth that starts with a thin arm through it comes off it too, whatev
     EXPECT(caught <= 2, "it hangs beside the arm");
 }
 
+TEST_CASE("a front and a back laid too far to one side of a leaning post are sewn shut all the same: the seam with the post between its two edges comes past it", "[slow]")
+{
+    // The two edges meet above on one side of the post and below on the other. In the middle they pull straight at each other
+    // through it, and each was put back where it was before it had come past the post's middle: the seam hung open for good.
+    int open = 0, trials = 0;
+    for (const double radius : {4.0, 6.0})
+        for (const double ease : {0.9, 1.15, 1.4})
+            for (const double over : {2.5, 4.0})
+                for (const double distance : {1.6, 2.1}) {
+                    Document doc;
+                    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+                    const double width = std::numbers::pi * radius * ease;
+                    const OpRef<Rect> one = doc.add(front, Rect{.width = width, .height = 24_cm}), other = doc.add(back, Rect{.width = width, .height = 24_cm});
+                    doc.add(Seam::between({front, one.left()}, {back, other.right()}));
+                    doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+                    const double middle = over - radius + width / 2.0;
+                    doc.arrange(front, Arrangement{.placed = true, .at = {middle, 95, radius + 1.5}});
+                    doc.arrange(back, Arrangement{.placed = true, .at = {middle, 95, -radius - 1.5}, .turn = 180});
+                    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+                    Cloth cloth(mesh, arranged(doc, mesh));
+                    run(cloth, bodyFrom(tests::limb({-5, 60, 0}, {5, 130, 0}, radius, radius, 48)), 2.0);
+                    REQUIRE(cloth.sound());
+                    open += cloth.sewing() || worstStretch(mesh, cloth.positions()) > 0.6 ? 1 : 0;
+                    ++trials;
+                }
+    std::printf("      a front and a back round a leaning post: open or pulled long at %d of %d\n", open, trials);
+    EXPECT(open <= 1, "the seams shut and the cloth keeps its length");
+}
+
 TEST_CASE("a rolled up sheet with an arm through its wall does not go through its own turns while it comes off the arm", "[slow]")
 {
     // One and a half turns, a centimetre apart. The arm fills the lower half of the roll and goes through its wall along it.
