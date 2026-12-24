@@ -60,5 +60,5 @@ Tried, and not kept:
 - Neighbours that lie flat when near cloth is searched for are not in the list, and nothing keeps them apart until the next search. That comes at the latest
   when two particles may have come 0.3 cm nearer to each other. By that, particles 0.7 cm apart and more should not fold shut unseen; finer cloth that moves fast could.
 
-To see it: open [cloth-in-a-heap.twintail](../scenes/cloth-in-a-heap.twintail) and press Play. A heavy sheet
+To see it: open [cloth-in-a-heap.twintail](../../tests/scenes/cloth-in-a-heap.twintail) and press Play. A heavy sheet
 falls on a light one, which sinks in a heap; before this change it went through itself at hundreds of places.
