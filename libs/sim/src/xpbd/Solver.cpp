@@ -1208,7 +1208,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     touching_.reserve(count), asked_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
     facing_.reserve(faces_.size()), acrossFace_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size()), goneFar_.reserve(count);
-    together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count), besideGoes_.reserve(count);
+    together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count);
 }
 
 void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
@@ -1264,10 +1264,12 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
     ahead_.resize(count);
     farAhead_.resize(count);
     stoppedFrom_.resize(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        ahead_[i] = cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0 ? Vec3{} : cloth.speed[i] * seconds;
-        farAhead_[i] = length(ahead_[i]);
-    }
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) {
+            ahead_[i] = cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0 ? Vec3{} : cloth.speed[i] * seconds;
+            farAhead_[i] = length(ahead_[i]);
+        }
+    });
     goOnWithCloth(cloth, seconds);
     seconds_ = seconds;
     goOnTogether(cloth, noWalls_, std::numeric_limits<double>::infinity());
@@ -1278,10 +1280,10 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
     Vec3 together{};
     for (std::size_t i = 0; i < count; ++i) together = together + (cloth.at[i] - searchedAt_[i]);
     together = together * (1.0 / static_cast<double>(std::max<std::size_t>(count, 1)));
-    for (std::size_t i = 0; i < count; ++i) {
-        moved_[i] = length(cloth.at[i] - searchedAt_[i] - together);
-        mostMoved_ = std::max(mostMoved_, moved_[i]);
-    }
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) moved_[i] = length(cloth.at[i] - searchedAt_[i] - together);
+    });
+    for (const double moved : moved_) mostMoved_ = std::max(mostMoved_, moved);
     // Two that the search did not list may come to touch before it is looked at again: each of them has gone, and goes on,
     // further than its half of what the search looked beyond that.
     const double half = (searchedWithin_ - touching - nearlyTouching) / 2.0;
@@ -1295,19 +1297,22 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
 // beside it stands, so does it: let go as far as anything there moves, its own trembling would keep it trembling for good.
 void SelfContact::goOnWithCloth(const Particles& cloth, double seconds) {
     if (std::ranges::none_of(stoppedFrom_, [](Vec3 from) { return dot(from, from) > 0.0; })) return;
-    besideGoes_.assign(cloth.at.size(), Beside{});
-    for (const std::array<uint32_t, 3>& t : faces_)
-        for (std::size_t k = 0; k < 3; ++k) {
-            Beside& beside = besideGoes_[t[k]];
-            beside.speeds = beside.speeds + cloth.speed[t[(k + 1) % 3]] + cloth.speed[t[(k + 2) % 3]], beside.many += 2.0;
+    inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) {
+            const double asked = length(stoppedFrom_[i]);
+            if (asked <= 0.0 || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
+            Vec3 speeds{};  // of the other corners of its triangles, added up
+            double many = 0.0;
+            for (const uint32_t face : facesAt(i)) {
+                const std::array<uint32_t, 3>& t = faces_[face];
+                const std::size_t k = t[0] == i ? 0 : t[1] == i ? 1 : 2;
+                speeds = speeds + cloth.speed[t[(k + 1) % 3]] + cloth.speed[t[(k + 2) % 3]], many += 2.0;
+            }
+            const Vec3 way = stoppedFrom_[i] * (1.0 / asked);
+            const double goes = std::min(asked, dot(speeds, way) * seconds / std::max(many, 1.0));
+            if (goes > farAhead_[i]) ahead_[i] = way * goes, farAhead_[i] = goes;
         }
-    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
-        const double asked = length(stoppedFrom_[i]);
-        if (asked <= 0.0 || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
-        const Vec3 way = stoppedFrom_[i] * (1.0 / asked);
-        const double goes = std::min(asked, dot(besideGoes_[i].speeds, way) * seconds / std::max(besideGoes_[i].many, 1.0));
-        if (goes > farAhead_[i]) ahead_[i] = way * goes, farAhead_[i] = goes;
-    }
+    });
 }
 
 // Panels that go through cloth have no walls, only a ball round each particle. All that were together at that when room was
@@ -1395,13 +1400,17 @@ void SelfContact::list(const Particles& cloth, double reach) {
         }
     });
     const auto join = [&](uint32_t one, uint32_t other) { nearOf_[firstOf(nearOf_, other)] = firstOf(nearOf_, one); };
-    for (const Touch& touch : listed)
-        if (const uint32_t one = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]]; one != other) {
-            join(one, other);
-            for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
-        } else if (length(cloth.flat[touch.who[0]] - cloth.flat[touch.who[3]]) > touch.apart + acrossTwo * typicalSide_) {
-            for (const uint32_t particle : touch.who) besideLayer_[particle] = 1;
+    emptied(nearPanels_, listed.size());
+    inStretches(listed.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        std::vector<std::array<uint32_t, 2>>& found = nearPanels_[stretch];
+        for (const Touch& touch : listed.subspan(from, to - from)) {
+            const std::array<uint32_t, 2> two{cloth.panelOf[touch.who[0]], cloth.panelOf[touch.who[3]]};
+            if (two[0] == two[1] && !(length(cloth.flat[touch.who[0]] - cloth.flat[touch.who[3]]) > touch.apart + acrossTwo * typicalSide_)) continue;
+            if (two[0] != two[1] && (found.empty() || found.back() != two)) found.push_back(two);
+            for (const uint32_t particle : touch.who) std::atomic_ref(besideLayer_[particle]).store(1, std::memory_order_relaxed);
         }
+    });
+    for (const std::array<uint32_t, 2>& two : std::views::join(nearPanels_)) join(two[0], two[1]);
     if (nearby_ && !nearby_->listsAll()) {
         for (uint32_t panel = 0; panel < nearOf_.size(); ++panel) nearOf_[panel] = firstOf(nearOf_, panel);
         if (std::ranges::any_of(nearOf_, [&](uint32_t group) { return group != nearOf_[0]; })) {
@@ -1676,11 +1685,9 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     roomFoundWith_.resize(count);
     atLeastRoom_.assign(count, 0);
     double furthest = 0.0;
-    for (std::size_t i = 0; i < count; ++i) {
+    for (const double ahead : farAhead_) furthest = std::max(furthest, ahead);
+    const auto roomOf = [&](std::size_t i) {
         room_[i] = searchedWithin_ + 2.0 * (further_[i] - moved_[i] - farAhead_[i]);
-        furthest = std::max(furthest, farAhead_[i]);
-    }
-    for (std::size_t i = 0; i < count; ++i)
         // Cloth that goes through cloth is not held by it while its seams are drawn shut: a seam brings it round the other
         // cloth, and held, it would stay behind, stretched. Cloth it does not go through still holds it.
         if (tangled_[i] != 0 && cloth.isSewn(i)) room_[i] = std::numeric_limits<double>::infinity();
@@ -1692,6 +1699,10 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             atLeastRoom_[i] = listed < nearestAt_[i] && room_[i] < roomFoundWith_[i].most ? 1 : 0;
             room_[i] = std::min(room_[i], roomFoundWith_[i].most);
         }
+    };
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i) roomOf(i);
+    });
     leastRoom_ = mayTouch, movedAtRoom_ = mostMoved_, aheadAtRoom_ = furthest;
     // How much nearer the two of a pair can come by going on as they do, if they are stopped together.
     const auto nearerBothGoing = [&](const Touch& touch) {
@@ -2220,8 +2231,10 @@ void SelfContact::keepInRoom(Particles& cloth, std::span<const uint32_t> joined,
         if (!stopped) break;
         goAsOne();
     }
-    for (std::size_t i = 0; i < count; ++i)
-        if (part_[i] < 1.0) cloth.at[i] = roomFrom_[i] + gone_[i] * part_[i];
+    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i)
+            if (part_[i] < 1.0) cloth.at[i] = roomFrom_[i] + gone_[i] * part_[i];
+    });
 }
 
 // What cloth does to itself changes neither how it moves as a whole nor how it turns. But a particle is kept in its room as if
@@ -2235,24 +2248,41 @@ void SelfContact::keepGoing(Particles& cloth, double keep) {
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
         if (cloth.lightness[i] == 0.0 || cloth.pressed[i] > 0.0) loose_[nearOf_[cloth.panelOf[i]]].held = true;
     if (std::ranges::none_of(nearOf_, [&](uint32_t group) { return !loose_[group].held; })) return;
-    const auto each = [&](auto&& what) {
-        for (std::size_t i = 0; i < cloth.at.size(); ++i)
-            if (Loose& of = loose_[nearOf_[cloth.panelOf[i]]]; !of.held) what(i, of, 1.0 / cloth.lightness[i]);
+    // Each sum is added up in the order of the particles, or its last digits would hang on how many cores there are. So a core
+    // takes a whole sum, and not a part of the cloth. It is kept apart while it grows: next to each other in memory, the sums
+    // would be handed to and fro between the cores.
+    const auto addUp = [&](auto Loose::* sum, auto&& add) {
+        for (std::size_t i = 0; i < cloth.at.size();) {
+            Loose& of = loose_[nearOf_[cloth.panelOf[i]]];
+            auto now = of.*sum;
+            const std::size_t first = i;
+            for (; i < cloth.at.size() && cloth.panelOf[i] == cloth.panelOf[first]; ++i)
+                if (!of.held) add(now, i, of, 1.0 / cloth.lightness[i]);
+            of.*sum = now;
+        }
     };
-    each([&](std::size_t i, Loose& of, double mass) {
-        of.heavy += mass, of.from = of.from + cloth.before[i] * mass, of.middle = of.middle + cloth.at[i] * mass;
-        of.moving = of.moving + (cloth.free[i] * keep - cloth.speed[i]) * mass;
-    });
+    spread(3, [&](std::size_t which) {
+        if (which == 0) addUp(&Loose::from, [&](Vec3& from, std::size_t i, const Loose&, double mass) { from = from + cloth.before[i] * mass; });
+        else if (which == 1) addUp(&Loose::middle, [&](Vec3& middle, std::size_t i, const Loose&, double mass) { middle = middle + cloth.at[i] * mass; });
+        else {
+            addUp(&Loose::moving, [&](Vec3& moving, std::size_t i, const Loose&, double mass) { moving = moving + (cloth.free[i] * keep - cloth.speed[i]) * mass; });
+            addUp(&Loose::heavy, [](double& heavy, std::size_t, const Loose&, double mass) { heavy += mass; });
+        }
+    }, WhenBusy::WorkAlone);
     for (Loose& of : loose_)
         if (of.heavy > 0.0) of.from = of.from * (1.0 / of.heavy), of.middle = of.middle * (1.0 / of.heavy), of.moving = of.moving * (1.0 / of.heavy);
-    each([&](std::size_t i, Loose& of, double mass) {
-        const Vec3 now = cloth.at[i] - of.middle;
-        of.turn = of.turn + (cross(cloth.before[i] - of.from, cloth.free[i] * keep) - cross(now, cloth.speed[i])) * mass;
-        of.hard.add(now, mass);
-    });
+    spread(2, [&](std::size_t which) {
+        if (which == 0) addUp(&Loose::turn, [&](Vec3& turn, std::size_t i, const Loose& of, double mass) {
+            turn = turn + (cross(cloth.before[i] - of.from, cloth.free[i] * keep) - cross(cloth.at[i] - of.middle, cloth.speed[i])) * mass;
+        });
+        else addUp(&Loose::hard, [&](HardToTurn& hard, std::size_t i, const Loose& of, double mass) { hard.add(cloth.at[i] - of.middle, mass); });
+    }, WhenBusy::WorkAlone);
     for (Loose& of : loose_)
         if (of.heavy > 0.0) of.turn = of.hard.turnedBy(of.turn);
-    each([&](std::size_t i, Loose& of, double) { cloth.speed[i] = cloth.speed[i] + of.moving + cross(of.turn, cloth.at[i] - of.middle); });
+    inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t i = from; i < to; ++i)
+            if (const Loose& of = loose_[nearOf_[cloth.panelOf[i]]]; !of.held) cloth.speed[i] = cloth.speed[i] + of.moving + cross(of.turn, cloth.at[i] - of.middle);
+    });
 }
 
 // Cloth that was put inside the body comes out of it a little in each pass, so that its lengths, the cloth on it and its
@@ -2679,25 +2709,44 @@ void Solver::keepFromTurning() {
     constexpr double partOfTheTurn = 0.01;
     const double part = substeps_ == subSteps ? partOfTheTurn : 1.0 - std::pow(1.0 - partOfTheTurn, static_cast<double>(subSteps) / substeps_);
     std::ranges::fill(garments_, Garment{});
-    for (const Turns& it : turns_) {
-        Garment& one = garments_[it.garment];
-        one.middle = one.middle + cloth_.at[it.particle] * it.mass, one.moving = one.moving + cloth_.speed[it.particle] * it.mass, one.heavy += it.mass;
-    }
+    // As in SelfContact::keepGoing() a core takes a whole sum, in the order of the particles, and keeps it apart while it grows.
+    const auto addUp = [&](auto Garment::* sum, auto&& add) {
+        for (std::size_t n = 0; n < turns_.size();) {
+            const uint32_t garment = turns_[n].garment;
+            const Garment& of = garments_[garment];
+            auto now = of.*sum;
+            for (; n < turns_.size() && turns_[n].garment == garment; ++n) add(now, turns_[n], of);
+            garments_[garment].*sum = now;
+        }
+    };
+    spread(2, [&](std::size_t which) {
+        if (which == 0) addUp(&Garment::middle, [&](Vec3& middle, const Turns& it, const Garment&) { middle = middle + cloth_.at[it.particle] * it.mass; });
+        else {
+            addUp(&Garment::moving, [&](Vec3& moving, const Turns& it, const Garment&) { moving = moving + cloth_.speed[it.particle] * it.mass; });
+            addUp(&Garment::heavy, [](double& heavy, const Turns& it, const Garment&) { heavy += it.mass; });
+        }
+    }, WhenBusy::WorkAlone);
     for (Garment& one : garments_)
         if (one.heavy > 0.0) one.middle = one.middle * (1.0 / one.heavy), one.moving = one.moving * (1.0 / one.heavy);
-    for (const Turns& it : turns_) {
-        Garment& one = garments_[it.garment];
-        const Vec3 speed = cloth_.speed[it.particle];
-        const double x = cloth_.at[it.particle].x - one.middle.x, z = cloth_.at[it.particle].z - one.middle.z;
-        one.turn += it.mass * (z * (speed.x - one.moving.x) - x * (speed.z - one.moving.z));
-        one.spread += it.mass * (x * x + z * z);
-    }
+    spread(2, [&](std::size_t which) {
+        const auto aside = [&](const Turns& it, const Garment& of) { return cloth_.at[it.particle] - of.middle; };
+        if (which == 0) addUp(&Garment::turn, [&](double& turn, const Turns& it, const Garment& of) {
+            const Vec3 speed = cloth_.speed[it.particle], from = aside(it, of);
+            turn += it.mass * (from.z * (speed.x - of.moving.x) - from.x * (speed.z - of.moving.z));
+        });
+        else addUp(&Garment::spread, [&](double& wide, const Turns& it, const Garment& of) {
+            const Vec3 from = aside(it, of);
+            wide += it.mass * (from.x * from.x + from.z * from.z);
+        });
+    }, WhenBusy::WorkAlone);
     for (Garment& one : garments_) one.round = one.spread < 1e-9 ? 0.0 : part * one.turn / one.spread;
-    for (const Turns& it : turns_) {
-        const Garment& one = garments_[it.garment];
-        Vec3& speed = cloth_.speed[it.particle];
-        speed.x -= one.round * (cloth_.at[it.particle].z - one.middle.z), speed.z += one.round * (cloth_.at[it.particle].x - one.middle.x);
-    }
+    inStretches(turns_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (const Turns& it : std::span(turns_).subspan(from, to - from)) {
+            const Garment& one = garments_[it.garment];
+            Vec3& speed = cloth_.speed[it.particle];
+            speed.x -= one.round * (cloth_.at[it.particle].z - one.middle.z), speed.z += one.round * (cloth_.at[it.particle].x - one.middle.x);
+        }
+    });
 }
 
 //----------------------------------------------------------------------------
