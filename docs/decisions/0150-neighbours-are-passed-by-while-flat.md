@@ -23,22 +23,28 @@
   Two panels have no common pattern that says how near the two may come.
 - Parts of one panel are still not asked to be further apart than 0.8 of what they are in the pattern (0083), so a fine
   mesh of a thick fabric does not push itself out of shape.
-- What is met in the search is first told apart along the way between the two middles. This leaves out only what the nearest
-  places would leave out too, so it changes no result.
+- A particle may go part of the way to the nearest cloth. A neighbour counts for that only once the two may touch: else the
+  pair that is looked at in one step and passed by in the next would hold cloth back in the one and not in the other.
+- Two neighbours on either side of a fold are asked to be as far apart as the wedge between them is wide when the fold is
+  shut: a layer where the fold's triangles end, nothing at its line.
+- The search keeps a list of neighbours made once. In each search it only looks how far their middles are apart, so flat
+  cloth costs next to nothing.
 
 Tried, and not kept:
 
-- To look at every pair. A particle may go part of the way to the nearest cloth, so flat cloth held itself back when it
-  fell fast: a sheet fell 1.4 m where it should fall 1.9. Two panels sewn with a fold turned in the air at 18 of 24
-  particle distances (main 4).
-- To look at every pair, but count neighbours in the way a particle may go only once they may touch. The drape was right,
-  but a step of a T-shirt of 1 cm particles took 895 ms (main 275).
+- To look at every pair. Flat cloth held itself back when it fell fast: a sheet fell 1.4 m where it should fall 1.9. Two
+  panels sewn with a fold turned in the air at 18 of 24 particle distances (main 4).
+- To let folded neighbours count for the way a particle may go, and to ask a whole layer of room at a fold: two pressed
+  pleats went on moving at up to 4.5 cm/s and never came to rest.
+- To look at every pair in the search itself: right, but a step of a T-shirt of 1 cm particles took 895 ms (main 275).
 
 ## What follows
 
 - The sheet in a heap is clean at all 24 distances.
 - In the physics rating cloth that is folded sharply goes through itself less. Mean number of crossings at the end, 20 particle
-  distances each: a ruffle three times as long as its seam 8 (before 49), one twice as long 0.5 (4), two pressed knife
-  pleats 0 (3), a box with folded corners 0.6 (4). The other answers stay as they were, but for chance.
-- The pressed pleats move a little longer: 0.6 cm/s at 4 to 6 seconds (before 0.07).
-- A step takes as long as before: 278 ms for a T-shirt of 1 cm particles (before 275), 94 ms for the school uniform (104).
+  distances each: a ruffle three times as long as its seam 7 (before 49), one twice as long 3 (4), two pressed knife
+  pleats 0 (3), a box with folded corners 2 (4).
+- A narrow band of finer particles, folded up over the end of a tube on a post, goes through the tube at 2 of 24 distances
+  (before 24).
+- The pressed pleats come to rest: 0.02 cm/s at 4 to 6 seconds (before 0.07).
+- A step takes up to 5 % longer: the school uniform 57 ms (before 54), a T-shirt of 1 cm particles 221 ms (220).

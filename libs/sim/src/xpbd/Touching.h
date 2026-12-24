@@ -22,6 +22,7 @@ namespace twintailor::sim::xpbd {
 struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
+    bool neighbours = false;          // found by Nearby: near in the pattern of their sheet too, which is folded between them
     std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
     double apart = 0.0;               // and how far apart the two were then
     std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
@@ -48,13 +49,12 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
-    double whileFlat = 0.0;   // particles of one sheet nearer than this are neighbours as long as the sheet lies flat between them
-    double besideSeam = 0.0;  // particles nearer than this to what one is sewn to are its neighbours; `neighbours`, if that is more
+    bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
-// or particles that are neighbours in the pattern) is passed by, and so is what has a particle that is `leftOut`, and
-// a pair whose particles are all `frozen`: neither of the two moves.
+// or particles that are neighbours in the pattern, but see `foldedNeighbours`) is passed by, and so is what has a particle
+// that is `leftOut`, and a pair whose particles are all `frozen`: neither of the two moves.
 // That does not change as the cloth moves, so it is worked out once.
 class Nearby {
 public:
@@ -92,18 +92,25 @@ private:
         std::vector<uint32_t> first;  // of each place in the groups that ask
         std::vector<Passed> passed;
     };
-    bool flatBetween(const Touch& touch, double squared) const;
+    // Of each particle its neighbour triangles, or of each side its neighbour sides, that come after it.
+    struct Neighbour {
+        uint32_t which = 0;
+        float flat = 0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
+    };
+    struct Neighbours {
+        std::vector<uint32_t> first;
+        std::vector<Neighbour> all;
+    };
     template <class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, const Each& each);
 
     std::vector<std::array<uint32_t, 3>> faces_;
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
-    std::vector<Vec2> flat_;  // InPattern's, where `whileFlat` asks for them
-    std::vector<uint32_t> sheet_;
-    double whileFlat_ = 0.0;
     std::vector<char> frozen_;  // empty when none is
     Groups byParticle_, byFace_, bySide_;
     PassedBy facesPassedBy_, sidesPassedBy_;
+    Neighbours neighbourFaces_, neighbourSides_;
+    std::vector<Vec3> middleOfFace_, middleOfSide_;  // times their corners
     std::vector<std::vector<Touch>> found_;  // by each stretch of the search
     std::vector<Touch> touches_;
     std::vector<std::size_t> next_;  // of each particle, then of each side, where its pairs begin in the list

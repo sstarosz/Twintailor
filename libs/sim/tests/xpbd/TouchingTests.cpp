@@ -120,6 +120,34 @@ TEST_CASE("the search finds just the pairs that trying every pair finds")
     expectAll(Crumpled(16, 0.0), 0.7, "cloth pressed into a thin ring");
 }
 
+// #248
+TEST_CASE("the search finds neighbours too where the cloth is folded between them, if it is asked to")
+{
+    const Crumpled cloth(22);
+    constexpr double reach = 0.7;
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true}, cloth.leftOut);
+    const std::span<const Touch> found = nearby.within(cloth.at, reach);
+
+    std::vector<Touch> expected = cloth.foundInTurn(reach);
+    const std::size_t others = expected.size();
+    const auto tryPair = [&](const Touch& touch) {
+        const std::size_t ones = touch.sides ? 2 : 1;
+        double nearest = 100.0;
+        for (std::size_t k = 0; k < ones; ++k)
+            for (std::size_t m = ones; m < 4; ++m) nearest = std::min(nearest, length(cloth.flat[touch.who[k]] - cloth.flat[touch.who[m]]));
+        if (nearest == 0.0 || nearest >= 1.5 || nearestOf(touch, cloth.at).apart >= reach) return;
+        const auto between = [&](const auto& places) { return length((touch.sides ? places[touch.who[0]] + places[touch.who[1]] : places[touch.who[0]] * 3.0) - places[touch.who[2]] - places[touch.who[3]] - (touch.sides ? decltype(places[0] - places[0]){} : places[touch.who[1]])); };
+        if (between(cloth.at) < 0.8 * between(cloth.flat)) expected.push_back(touch);
+    };
+    for (uint32_t p = 0; p < cloth.at.size(); ++p)
+        for (const std::array<uint32_t, 3>& f : cloth.faces) tryPair({{p, f[0], f[1], f[2]}, false});
+    for (std::size_t s = 0; s < cloth.sides.size(); ++s)
+        for (std::size_t o = s + 1; o < cloth.sides.size(); ++o) tryPair({{cloth.sides[s][0], cloth.sides[s][1], cloth.sides[o][0], cloth.sides[o][1]}, true});
+    EXPECT((others > 0 && expected.size() > others), "some of what is near are neighbours, some are not");
+    EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "each pair is found, once");
+    EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
+}
+
 TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
 {
     const Crumpled cloth(22);

@@ -1082,6 +1082,7 @@ constexpr double lookedBeyond = 0.55;   // cm: how much further than touching th
 constexpr double apartWhileSewn = 0.05; // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
 constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
+constexpr double wedgeEnds = 2.2;       // of a typical side: from the far corner of a fold's triangle to that of the other, laid flat, where they are large
 constexpr double lessEager = 0.998;     // how much less cloth that stays through cloth is moved, from one time to the next
 constexpr double outAtATime = 0.03;     // of a typical side: how far cloth that goes through cloth is moved out each time
 constexpr double justOut = 0.01;        // of a typical side: how far past the border it is moved, so that it is out
@@ -1203,7 +1204,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
     // no pattern says how near the two may come.
-    nearby_.emplace(faces_, sides_, InPattern{.flat = cloth.flat, .sheet = cloth.panelOf, .sewnFirst = sewnFirst, .sewnTo = sewnTo, .whileFlat = nextDoor * typicalSide_, .besideSeam = nextDoor * typicalSide_}, passedBy, frozen);
+    nearby_.emplace(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true}, passedBy, frozen);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching) {
@@ -1237,6 +1238,9 @@ void SelfContact::list(const Particles& cloth, double reach) {
     if (nearby_) nearby_->putInOrder();
     for (const Touch& touch : pairs()) {
         apartAt_.push_back(touch.apart);
+        // Neighbours limit how far a particle may go only once they may touch (measureRoom): a fold's two sides are near
+        // each other all the time, and would hold each other back.
+        if (touch.neighbours) continue;
         for (const uint32_t particle : touch.who) nearestAt_[particle] = std::min(nearestAt_[particle], touch.apart);
     }
     searchedAt_ = cloth.at;
@@ -1455,7 +1459,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             // Parts of one panel are not asked to be further apart than they are in its flat pattern.
             const bool onePanel = cloth.panelOf[who[0]] == cloth.panelOf[who[1]] && cloth.panelOf[who[0]] == cloth.panelOf[who[2]] && cloth.panelOf[who[0]] == cloth.panelOf[who[3]];
             const double inPattern = onePanel ? nearestOf(touch, flatAt_).apart : std::numeric_limits<double>::infinity();
-            const double least = std::min(apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (cloth.isSewn(who[0]) || cloth.isSewn(who[3]) ? apartWhileSewn : 0.0), asNearAsFlat * inPattern);
+            // Neighbours on either side of a fold that is shut lie a wedge apart, as wide as a layer where the fold's triangles
+            // end and nothing at its line. Asked for more, the fold and this would push them to and fro for good.
+            const double inWedge = touch.neighbours ? std::min(1.0, length(between(flatAt_, who, nearest.share)) / (wedgeEnds * typicalSide_)) : 1.0;
+            const double layer = apartWhenTouching(cloth.thickness[who[0]], cloth.thickness[who[3]]) + (cloth.isSewn(who[0]) || cloth.isSewn(who[3]) ? apartWhileSewn : 0.0);
+            const double least = std::min(layer * inWedge, asNearAsFlat * inPattern);
             if (nearest.apart < least + nearlyTouching) {
                 const bool inside = nearest.apart > 1e-6 && std::ranges::none_of(nearest.share, [](double share) { return std::abs(share) < 1e-6; });
                 found.touching.push_back({who, nearest.share, least, inside ? std::optional(between(cloth.at, who, nearest.share) * (1.0 / nearest.apart)) : std::nullopt});
