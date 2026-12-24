@@ -545,6 +545,8 @@ label on GitHub.
   arm of 4 to 12 cm through each, at random places, 9 stay caught, their triangles pulled long. With an arm of exactly 3, 5 or 7 cm
   they all do, and with one a fifth of a millimetre thicker or thinner they do not. An arm through the middle of a panel is led to
   the nearest edge too.
+- A shirt laid 2 to 4 cm to one side can stay caught in a shoulder or an armpit, stretched to twice its length and more. Lay it
+  nearer to the middle, or pull it out by hand.
 - Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
   loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
@@ -589,7 +591,9 @@ label on GitHub.
     beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
     elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
     crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
-    through itself at its folds, also where the crease is a gentle one.
+    through itself at its folds, also where the crease is a gentle one. Of 72 particle distances a loose sheet with gentle
+    creases that falls in a heap did at 34, and one with six sharp creases under a heavy sheet at 57
+    ([decision 0141](decisions/0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) says what was tried).
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
     or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side

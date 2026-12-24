@@ -32,3 +32,7 @@ It showed only once cloth near cloth could go as fast as it falls; the speed lim
 
 - More room in the fold, twice the layer: as calm, but stiff cloth asked to fold 170 degrees stopped at 160.
 - A fold that gives: it had to be as soft as the cloth beside it before the pleats came to rest.
+- Cloth on either side of a crease looked at as at any other fold (0150), without a list of its own. In a heap it keeps cloth
+  out of cloth: gentle creases go through at 2 of 12 particle distances, not 5, six sharp ones under a heavy sheet at 1, not 4.
+  But it pushes pleats open while they are sewn, and they tip over their waistband: at 5 of 10 distances, against 2 of 12 as it is.
+  Without the push, always or only while sewing, the band tips over at as many, or the heap is as before.
