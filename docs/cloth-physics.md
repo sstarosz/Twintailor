@@ -152,8 +152,9 @@ The workflow [Cloth physics](../.github/workflows/rating.yml) runs all tests
 - **On each merge to `main`**, but for one of documents alone. The answers are kept on the branch `ratings`, whose
   [page](https://github.com/sstarosz/Twintailor/tree/ratings) shows how each test has done over time.
 - **On a pull request that changes `libs/sim/src` or `libs/sim/include`**, or this program. A comment says Safe, Have a
-  look or Investigate, as the table above, and names what became worse. Its link opens the page of the branch beside
-  `main`. The next push writes the comment anew.
+  look or Investigate, as the table above, and names what became worse. It also counts and names the
+  set-ups that were added or taken away, with their scores; a renamed one is in both lists. Its link opens the page of
+  the branch beside `main`. The next push writes the comment anew.
 - **On request**, for any branch: Actions > Cloth physics > Run workflow. An open pull request of the branch gets the comment.
 
 It is compared with the newest rated `main` that the branch has in it. The pages and the films stay for 90 days; the
