@@ -39,8 +39,11 @@ target_include_directories(twintailor_step_cost PRIVATE ${PROJECT_SOURCE_DIR}/te
 target_compile_definitions(twintailor_step_cost PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_step_cost)
 # It fails if the cloth goes another way on another number of cores, or when the cores' work is done in another order.
+# The program goes on from what its folder has, so the test empties it first: a build before this one went another way.
+add_test(NAME "benchmark: the folder of the step's cost is emptied" COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/step-cost-test)
+set_tests_properties("benchmark: the folder of the step's cost is emptied" PROPERTIES LABELS integration-slow FIXTURES_SETUP step-cost-folder)
 add_test(NAME "benchmark: the cloth goes the same way however many cores work on it, and in whatever order" COMMAND twintailor_step_cost ${CMAKE_CURRENT_BINARY_DIR}/step-cost-test 0 9 --runs 2)
-set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300)
+set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300 FIXTURES_REQUIRED step-cost-folder)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)
