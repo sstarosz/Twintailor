@@ -2288,6 +2288,37 @@ TEST_CASE("two sides folded alike are sewn by their whole length, as the side se
     EXPECT((!wholeLength(between)), "nor a folded side and a flat one");
 }
 
+TEST_CASE("two sides folded alike are sewn by their whole length from whichever end the seam is drawn, one side eased or not")
+{
+    Document doc;
+    // Two halves of a tube, hems turned up 6 cm, a tuck 5 cm from the top; the back longer.
+    const auto half = [&](const char* name, double height) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = Expr(height)});
+        for (const double up : {6.0, height - 5.0}) {
+            const LineRef line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, Expr(up)}, .to = rect.bottomRight(), .toOffset = {0_cm, Expr(up)}}).line();
+            doc.add(panel, Crease{.line = line, .angle = 180_deg});
+        }
+        return std::pair{panel, rect};
+    };
+    const auto [front, frontRect] = half("front", 30.0);
+    for (const double ease : {0.0, 0.4, 1.0, 4.0}) {
+        CAPTURE(ease);
+        const auto [back, backRect] = half("back", 30.0 + ease);
+        const SeamStretch a = SeamStretch::whole({front, frontRect.right()}), b = SeamStretch::whole({back, backRect.left()}, false);
+        for (const bool fromTheTop : {false, true}) {
+            CAPTURE(fromTheTop);
+            const SeamId seam = doc.add(Seam{.a = {fromTheTop ? a.turned() : a}, .b = {fromTheTop ? b.turned() : b}});
+            const SeamResult sewn = evaluate(doc)[seam];
+            doc.remove(seam);
+            REQUIRE(sewn.sewn());
+            CHECK(std::abs(sewn.lengthA - 30.0) < 1e-9);
+            CHECK(std::abs(sewn.lengthB - 30.0 - ease) < 1e-9);
+        }
+        doc.remove(back);
+    }
+}
+
 TEST_CASE("a crease that opens turns the cloth its angle at the line's upper end and that much less at its lower, evenly between")
 {
     Document doc;

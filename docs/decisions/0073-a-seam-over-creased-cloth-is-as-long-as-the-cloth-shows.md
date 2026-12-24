@@ -47,6 +47,9 @@ of the other, and tore the leg (571 places where cloth went through cloth, stret
 
 - **Where creases fold both sides of a seam alike, nothing is left out**: the sides lie on each other folded as they do
   flat, so they are sewn by their whole lengths, the turned up part to the turned up part. Alike is: as many creases,
-  each pair within 0.5 cm along the seam and turned to the same side of the garment.
+  each pair within 0.5 cm along the seam and turned to the same side of the garment. Where one side is longer and eased
+  onto the other, a pair is measured from the seam's start, from its end and by its share of the length, and the nearest
+  counts: measured from the start alone, a back 1 cm longer than the front was sewn right when the seam was drawn from
+  the hem up and torn when it was drawn from the top down.
 - A band, a flat side or a side folded elsewhere is sewn as before, to what shows.
 - Pleats made by the Pleats layer are not looked at: their panels are sewn as before.

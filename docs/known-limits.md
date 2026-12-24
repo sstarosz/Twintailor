@@ -118,7 +118,7 @@ label on GitHub.
   middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
   A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
 - A seam across a turned up hem is sewn right only if both of its sides have the crease, at heights that differ by less than
-  0.5 cm: with one side turned up and the other flat, the turned up part is left out of the seam on one side. While such a
+  0.5 cm, and nothing else is folded on one side only (a tuck in the front alone): with one side turned up and the other flat, the turned up part is left out of the seam on one side. While such a
   seam is being sewn, the Sew tool still gives the length of the part that shows for each side.
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.

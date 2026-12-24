@@ -4,6 +4,7 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <functional>
 #include <new>
 #include <optional>
 #include <ranges>
@@ -232,6 +233,7 @@ private:
             double at;  // cm from the start of the side
             bool towardsFront;  // of a panel walked forwards round its outline; a panel walked backwards lies the other way round
         };
+        const auto lengthOf = [](const std::vector<SewnPart>& side) { return std::ranges::fold_left(side | std::views::transform(&SewnPart::length), 0.0, std::plus<>()); };
         const auto foldsOf = [&](const std::vector<SewnPart>& side) {
             std::vector<Fold> folds;
             double walkedSoFar = 0.0;
@@ -249,8 +251,15 @@ private:
             return folds;
         };
         const std::vector<Fold> foldsA = foldsOf(a), foldsB = foldsOf(b);
+        const double lengthA = lengthOf(a), lengthB = lengthOf(b);
+        // Where one side is eased onto the other, a hem is as far from the seam's one end on both, a tuck perhaps from the
+        // other, or both by share. Which end the seam is drawn from must not matter.
+        const auto meet = [&](double onA, double onB) {
+            const double fromStart = onA - onB, fromEnd = fromStart - (lengthA - lengthB), byShare = (onA / lengthA - onB / lengthB) * std::min(lengthA, lengthB);
+            return std::min({std::abs(fromStart), std::abs(fromEnd), std::abs(byShare)}) < foldsMeetWithin;
+        };
         // The fronts of a straight seam's sides, walked opposite ways, are one side of the garment.
-        return !foldsA.empty() && std::ranges::equal(foldsA, foldsB, [](const Fold& p, const Fold& q) { return std::abs(p.at - q.at) < foldsMeetWithin && p.towardsFront != q.towardsFront; });
+        return !foldsA.empty() && std::ranges::equal(foldsA, foldsB, [&](const Fold& p, const Fold& q) { return meet(p.at, q.at) && p.towardsFront != q.towardsFront; });
     }
 
     const Pattern* shapeOf(PanelId panel) const {
