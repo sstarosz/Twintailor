@@ -21,6 +21,8 @@
   other cloth. What has a corner in common is passed by always, as before.
 - Across a seam nothing changes: a particle and what lies within 1.2 sides of the one it is sewn to are always passed by.
   Two panels have no common pattern that says how near the two may come.
+- Across a pressed crease nothing changes either: neighbours on either side of it are always passed by. The crease itself says
+  how its two sides lie.
 - Parts of one panel are still not asked to be further apart than 0.8 of what they are in the pattern (0083), so a fine
   mesh of a thick fabric does not push itself out of shape.
 - A particle may go part of the way to the nearest cloth. A neighbour counts for that only once the two may touch: else the
@@ -36,17 +38,20 @@ Tried, and not kept:
   panels sewn with a fold turned in the air at 18 of 24 particle distances (main 4).
 - To let folded neighbours count for the way a particle may go, and to ask a whole layer of room at a fold: two pressed
   pleats went on moving at up to 4.5 cm/s and never came to rest.
+- To look at neighbours across a pressed crease too. It kept two pressed knife pleats clean (0 crossings, else 3), but pushed the
+  pleats of a skirt open, and they tipped over the waistband sewn to them. Folded places of the band, 12 particle distances and 8
+  starts each: 185, on main 87, and 87 with creases passed by. Without the push, only kept from going through: 102.
 - To look at every pair in the search itself: right, but a step of a T-shirt of 1 cm particles took 895 ms (main 275).
 
 ## What follows
 
 - The sheet in a heap is clean at all 24 distances.
 - In the physics rating cloth that is folded sharply goes through itself less. Mean number of crossings at the end, 20 particle
-  distances each: a ruffle three times as long as its seam 7 (before 49), one twice as long 3 (4), two pressed knife
-  pleats 0 (3), a box with folded corners 2 (4).
+  distances each: a ruffle three times as long as its seam 7 (before 49), one twice as long 3 (4), a box with
+  folded corners 2 (4). Two pressed knife pleats are as before (3).
 - A narrow band of finer particles, folded up over the end of a tube on a post, goes through the tube at 2 of 24 distances
   (before 24).
-- The pressed pleats come to rest: 0.02 cm/s at 4 to 6 seconds (before 0.07).
+- Pressed pleats come to rest as before.
 - Smooth garments take as long a step as before (T-shirt, T-shirt and trousers). Cloth that is all folds has more near it to look at: the Pleated skirt
   takes 24 to 27 ms a step (before 22), the Flared pleated skirt 36 ms (29 to 34).
 - Neighbours that lie flat when near cloth is searched for are not in the list, and nothing keeps them apart until the next search. That comes at the latest
