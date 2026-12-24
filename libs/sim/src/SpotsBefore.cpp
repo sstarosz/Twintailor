@@ -64,20 +64,19 @@ std::vector<uint32_t> pointsOf(const PanelMesh& mesh, std::size_t crease) {
 
 using Moved = std::vector<std::optional<Vec2>>;
 
-void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMesh& was, std::span<const uint32_t> lineBefore, std::array<bool, 2> held, Vec2 shift,
-            Moved& moved) {
+// The same place of a line, now and before: how far along it.
+struct Known {
+    double now, before;
+};
+
+void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMesh& was, std::span<const uint32_t> lineBefore, std::vector<Known> held, Vec2 shift, Moved& moved) {
     if (line.size() < 2 || lineBefore.size() < 2) return;
     const Way way(placesOf(now, line)), before(placesOf(was, lineBefore));
-    struct Known {
-        double now, before;
-    };
-    std::vector<Known> known;
-    for (std::size_t k = 0; k < line.size(); ++k) {
-        const std::optional<Vec2>& by = moved[line[k]];
-        if (k == 0 && held[0]) known.push_back({0.0, 0.0});
-        else if (k + 1 == line.size() && held[1]) known.push_back({way.whole(), before.whole()});
-        else if (by) known.push_back({way.to(k), before.nearest(now.points[line[k]] + shift + *by)});
-    }
+    std::vector<Known> known = std::move(held);
+    for (std::size_t k = 0; k < line.size(); ++k)
+        if (const std::optional<Vec2>& by = moved[line[k]]; by && !std::ranges::contains(known, way.to(k), &Known::now))
+            known.push_back({way.to(k), before.nearest(now.points[line[k]] + shift + *by)});
+    std::ranges::sort(known, {}, &Known::now);
     if (known.empty()) {
         const double start = length(now.points[line.front()] + shift - was.points[lineBefore.front()]);
         const double end = length(now.points[line.back()] + shift - was.points[lineBefore.back()]);
@@ -93,6 +92,30 @@ void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMes
         else then = std::lerp(known[next - 1].before, known[next].before, (far - known[next - 1].now) / (known[next].now - known[next - 1].now));
         if (!moved[line[k]]) moved[line[k]] = before.at(then) - now.points[line[k]] - shift;
     }
+}
+
+// Pieces of one edge of a panel, one after the other: a point, a dart or a cut divides an edge.
+struct Pieces {
+    std::vector<uint32_t> points;
+    struct Corner {
+        CornerRef name;
+        std::size_t at;  // which of the points
+    };
+    std::vector<Corner> corners;
+
+    void add(const EdgeParticles& edge) {
+        const bool goesOn = !points.empty() && points.back() == edge.points.front();
+        if (!goesOn) corners.push_back({edge.start, points.size()});
+        points.insert(points.end(), edge.points.begin() + (goesOn ? 1 : 0), edge.points.end());
+        corners.push_back({edge.end, points.size() - 1});
+    }
+};
+
+// Whether a line bends at a point inside it, and does not only pass it.
+bool turnsAt(const PanelMesh& mesh, std::span<const uint32_t> line, std::size_t at) {
+    constexpr double straight = 0.996;  // the cosine of 5 degrees
+    const Vec2 here = mesh.points[line[at]];
+    return dot(normalized(here - mesh.points[line[at - 1]]), normalized(mesh.points[line[at + 1]] - here)) < straight;
 }
 
 // Laplace's equation on the mesh, with the weights of its triangles' angles (cotangents), by conjugate gradients.
@@ -157,17 +180,39 @@ std::vector<Vec2> spotsBefore(const PanelMesh& now, const std::vector<bool>& sew
     if (now.creases.size() == was.creases.size())
         for (std::size_t c = 0; c < now.creases.size(); ++c) {
             const std::vector<uint32_t> line = pointsOf(now, c), before = pointsOf(was, c);
-            if (line.size() < 2) continue;
-            follow(now, line, was, before, {sewn[line.front()], sewn[line.back()]}, shift, moved);
+            if (line.size() < 2 || before.size() < 2) continue;
+            std::vector<Known> held;
+            if (sewn[line.front()]) held.push_back({0.0, 0.0});
+            if (sewn[line.back()]) held.push_back({Way(placesOf(now, line)).whole(), Way(placesOf(was, before)).whole()});
+            follow(now, line, was, before, std::move(held), shift, moved);
         }
     // Only an edge sewn at both its ends is spread evenly: one that ends at a hem grows at the hem.
     std::vector<int> meets(now.points.size(), 0);
     const auto isSewn = [&](const EdgeParticles& edge) { return edge.points.size() > 1 && std::ranges::all_of(edge.points, [&](uint32_t i) { return sewn[i]; }); };
     for (const EdgeParticles& edge : now.edges)
         if (isSewn(edge)) ++meets[edge.points.front()], ++meets[edge.points.back()];
-    for (const EdgeParticles& edge : now.edges) {
-        const EdgeParticles* const before = was.along(edge.edge);
-        if (before && isSewn(edge)) follow(now, edge.points, was, before->points, {meets[edge.points.front()] > 1, meets[edge.points.back()] > 1}, shift, moved);
+    // Where an edge is divided now and was not, or the other way round, its pieces take their places along all of what
+    // it was, and a corner that a cut or a point has just made holds nothing: it is a place on the edge.
+    for (std::size_t from = 0; from < now.edges.size();) {
+        const std::size_t first = from++;
+        if (!isSewn(now.edges[first])) continue;
+        const EdgeRef& whole = now.edges[first].whole;
+        Pieces line, before;
+        line.add(now.edges[first]);
+        while (from < now.edges.size() && now.edges[from].whole == whole && now.edges[from].points.front() == line.points.back() && isSewn(now.edges[from])) line.add(now.edges[from++]);
+        for (const EdgeParticles& edge : was.edges)
+            if (edge.whole == whole && edge.points.size() > 1) before.add(edge);
+        if (before.points.empty()) continue;
+        const Way way(placesOf(now, line.points)), wayBefore(placesOf(was, before.points));
+        std::vector<Known> held;
+        for (std::size_t c = 0; c < line.corners.size(); ++c) {
+            const Pieces::Corner& corner = line.corners[c];
+            const auto old = std::ranges::find(before.corners, corner.name, &Pieces::Corner::name);
+            if (meets[line.points[corner.at]] < 2 || old == before.corners.end()) continue;
+            if (c > 0 && c + 1 < line.corners.size() && !turnsAt(now, line.points, corner.at)) continue;
+            held.push_back({way.to(corner.at), wayBefore.to(old->at)});
+        }
+        follow(now, line.points, was, before.points, std::move(held), shift, moved);
     }
     std::vector<Vec2> spots = now.points;
     for (Vec2& spot : spots) spot = spot + shift;

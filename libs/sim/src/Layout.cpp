@@ -383,26 +383,31 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
     std::vector<SewnEdge> sewn;
     // An edge that a point, or a dart, divided is still one sewn edge: from where its first piece starts to
     // where its last ends, as long as all its pieces. The pieces are named after it, with the layers that
-    // divided it added.
+    // divided it added; its image in a mirror is another edge. They may follow each other either way round the
+    // outline, as in a mirrored copy, so the first is the one that is furthest from the end of the one before it.
     struct Run {
         Vec2 middle;
         double length = 0.0;
     };
-    const auto runOf = [](const Pattern& pattern, const EdgeRef& edge) {
+    const auto runOf = [&doc](const Pattern& pattern, const EdgeRef& edge) {
         const auto pieceOf = [&](const EdgeRef& piece) {
-            return piece.op == edge.op && piece.role == edge.role && piece.via.size() >= edge.via.size() && std::equal(edge.via.begin(), edge.via.end(), piece.via.begin());
+            if (piece.op != edge.op || piece.role != edge.role) return false;
+            auto next = edge.via.begin();
+            for (const OpId by : piece.via) {
+                if (next != edge.via.end() && *next == by) ++next;
+                else if (doc.contains(by) && std::holds_alternative<Mirror>(doc.get(by))) return false;
+            }
+            return next == edge.via.end();
         };
-        const std::size_t count = pattern.edges.size();
-        const auto first = static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin());
-        std::size_t last = first;
+        std::vector<const Edge*> pieces;
+        for (const Edge& one : pattern.edges)
+            if (pieceOf(one.name)) pieces.push_back(&one);
+        const auto start = [&](std::size_t k) { return pattern.vertices[pieces[k]->start].position; };
+        const auto endBefore = [&](std::size_t k) { return pattern.vertices[pieces[(k + pieces.size() - 1) % pieces.size()]->end].position; };
+        const auto first = std::ranges::max(std::views::iota(std::size_t{0}, pieces.size()), {}, [&](std::size_t k) { return twintailor::length(start(k) - endBefore(k)); });
         double length = 0.0;
-        for (std::size_t n = 0; n < count; ++n) {
-            const std::size_t i = (first + n) % count;
-            if (!pieceOf(pattern.edges[i].name)) continue;
-            last = i;
-            length += pattern.length(pattern.edges[i].name);
-        }
-        return Run{(pattern.vertices[pattern.edges[first].start].position + pattern.vertices[pattern.edges[last].end].position) * 0.5, length};
+        for (const Edge* const piece : pieces) length += pattern.length(piece->name);
+        return Run{(start(first) + endBefore(first)) * 0.5, length};
     };
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);

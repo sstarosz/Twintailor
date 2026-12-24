@@ -79,3 +79,57 @@ TEST_CASE("a crease that moves in its panel keeps its place in the drape")
         for (const uint32_t i : {hinge.a, hinge.b}) off = std::max(off, std::abs(spots[i].x - was.creases[0].start.x));
     EXPECT((off < 1e-6), "the crease's points take the places the crease had");
 }
+
+namespace {
+
+// How far any point is from its own spot, the one it has on the flat panel.
+double furthestFromItself(const PanelMesh& now, const std::vector<EdgeRef>& sewn, const PanelMesh& was) {
+    const std::vector<Vec2> spots = spotsBefore(now, sewnAlong(now, sewn), was);
+    double off = 0.0;
+    for (std::size_t i = 0; i < spots.size(); ++i) off = std::max(off, length(spots[i] - (now.points[i] + was.anchor - now.anchor)));
+    return off;
+}
+
+} // namespace
+
+// #596
+TEST_CASE("a line drawn from one sewn side of a panel to the other moves nothing, and nor does taking it away")
+{
+    Sheet sheet;
+    const PanelMesh whole = sheet.mesh();
+    const LineOnEdges line = lineOnEdges(sheet.doc, sheet.panel, {sheet.rect.left(), 0.7}, {sheet.rect.right(), 0.3});
+    const PanelMesh divided = sheet.mesh();
+    const std::vector<EdgeRef> sides{sheet.rect.left(), sheet.rect.right(), sheet.rect.top()};
+    std::vector<EdgeRef> parts = sides;
+    parts.push_back(line.first.after(sheet.rect.left()));
+    parts.push_back(line.second.after(sheet.rect.right()));
+    REQUIRE(divided.along(parts[3]) != nullptr);
+    EXPECT((furthestFromItself(divided, parts, whole) < 1e-6), "each point has its own spot, whichever part of the side it is on");
+    EXPECT((furthestFromItself(whole, sides, divided) < 1e-6), "and so it has when the side is whole again");
+}
+
+TEST_CASE("a panel that is cut keeps the place of what is left of it")
+{
+    Sheet sheet;
+    const PanelMesh was = sheet.mesh();
+    const LineOnEdges line = lineOnEdges(sheet.doc, sheet.panel, {sheet.rect.left(), 0.7}, {sheet.rect.right(), 0.3});
+    sheet.doc.add(sheet.panel, Cut{.along = line.line.line(), .keep = Cut::Side::Left});
+    PanelMesh now = sheet.mesh();
+    REQUIRE(now.along(sheet.rect.top()) != nullptr);
+    now.anchor = was.anchor;  // as the session keeps it
+    std::vector<EdgeRef> sewn;
+    for (const EdgeParticles& edge : now.edges)
+        if (was.along(edge.whole)) sewn.push_back(edge.edge);
+    REQUIRE(sewn.size() == 3);
+    EXPECT((furthestFromItself(now, sewn, was) < 1e-6), "the shorter sides are not spread over all of the sides there were");
+}
+
+TEST_CASE("a point pushed along a sewn side does not take the cloth along")
+{
+    Sheet sheet;
+    const OpRef<AddPoint> point = sheet.doc.add(sheet.panel, AddPoint{.at = {sheet.rect.left(), 0.3}});
+    const PanelMesh was = sheet.mesh();
+    sheet.doc.set(point, &AddPoint::at, EdgePoint{sheet.rect.left(), 0.7});
+    const PanelMesh now = sheet.mesh();
+    EXPECT((furthestFromItself(now, {sheet.rect.left(), point.after(sheet.rect.left()), sheet.rect.top(), sheet.rect.right()}, was) < 1e-6), "the side is as it was");
+}
