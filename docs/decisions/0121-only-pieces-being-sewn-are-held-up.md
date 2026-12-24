@@ -13,11 +13,12 @@ loses its force while seams close, and why one has to wait for it.
 
 - Pieces that are sewn to each other are held up where they are arranged, as by hands, until their own threads are
   drawn in (0119: a third of a second at most). They do not fall at all meanwhile.
-- What is sewn under another garment that is being sewn too is bent slowly meanwhile, as by a damping of 1 second, where a
-  fabric has 0.16 at most (added 24 December 2026): the hands let a piece bend, but not flap. Jerked along by its seams
-  alone, a loose shirt tipped over the waistband sewn round it, and the skirt sewn to the band then slid up over it: the
-  band was folded at 148 of 1280 places, now at 30. All other cloth is not slowed. Slowed too, the band is no better, a
-  jacket's body and sleeve went through each other at the armhole at 56 places, not 32 (mean of 40 particle distances), and the
+- Two kinds of them are bent slowly meanwhile, as by a damping of 1 second, where a fabric has 0.16 at most (added 24
+  December 2026): what is sewn under another garment that is being sewn too, and narrow pieces, up to 8 cm wide. The hands let a
+  piece bend, but not flap. Jerked along by their seams alone, a waistband and the loose shirt under it tipped the band over,
+  and the skirt sewn to the band then slid up over it: the band was folded at 148 of 1280 places, now at 30. With the shirt alone
+  kept calm, the School uniform's band still folded at 3 of 15 particle distances, with both at none of 24. All other cloth is
+  not slowed: a jacket's body and sleeve then went through each other at the armhole at 56 places, not 32 (mean of 40), and the
   walls of a box of card at 22 places on their way, not 6 (mean of 24). Nor is a piece that its seam gathers, as a ruffle, or
   folds: it has to turn as fast as the seam draws it in.
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
