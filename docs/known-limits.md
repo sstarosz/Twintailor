@@ -836,6 +836,8 @@ label on GitHub.
   skirt sample are 70 cm, longer than the avatar's waist, and sit a few centimetres under it.
 - Cloth goes into the narrow gap between the arm and the side now, where before it was pushed down out of it. A sleeve and
   the front beside it lie close there, and go through each other in some 8 places more on the School uniform's jacket.
+- Three layers in a gap of 5 mm between two parts of the body, where they just fit, go through each other and shake: the
+  rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
