@@ -523,6 +523,7 @@ private:
     void findPlanes(const Now& now);          // those under the triangles that moved
     void findSkin(std::size_t piece, const DistanceField& field);
     void measureFromEdge();
+    bool isDeepInside(uint32_t i) const;
     void lead(uint32_t a, uint32_t b, double longest);
     void findCaught();                        // the corners of triangles that are caught in the body
     void keepToPlanes();                      // no part of a triangle is under one of its planes

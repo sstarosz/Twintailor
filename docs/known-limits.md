@@ -541,10 +541,10 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. A hung sheet with an
-  arm of 6 to 9 cm through it did so in 269 of 270 runs. With an arm of exactly 3, 5 or 7 cm it stays caught, its
-  triangles pulled long, and with one a fifth of a millimetre thicker or thinner it does not. An arm through the middle of a
-  panel is led to the nearest edge too.
+- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. Of 960 hung sheets with an
+  arm of 4 to 12 cm through each, at random places, 9 stay caught, their triangles pulled long. With an arm of exactly 3, 5 or 7 cm
+  they all do, and with one a fifth of a millimetre thicker or thinner they do not. An arm through the middle of a panel is led to
+  the nearest edge too.
 - Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
   loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
