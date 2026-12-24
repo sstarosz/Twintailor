@@ -143,8 +143,9 @@ These are goals. Where the program falls short of them is in
   it found, and each set-up that ends worse is explained or fixed. It blocks
   nothing; the owner weighs it
   ([decision 0123](docs/decisions/0123-a-change-of-the-solver-is-rated-beside-main.md)).
-- **Speed never changes the result.** A change that makes the solver faster gives the same drape; one that does not
-  is a change of the physics and is proposed as that
+- **Speed never changes the result.** A slow computer makes the same steps as a fast one. A change that makes the solver
+  faster may move the drape by a few percent more than chance does, and says how much; one that moves it more is a change of
+  the physics and is proposed as that
   ([decision 0128](docs/decisions/0128-speed-never-changes-the-result.md)).
 - **The solver aims at true cloth physics**, not at one garment's symptom. No
   quick fixes.

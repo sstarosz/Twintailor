@@ -11,6 +11,7 @@
 #include "Drape.h"
 #include "Locator.h"
 #include "SpotsBefore.h"
+#include "twintailor/sim/Normals.h"
 #include "xpbd/Solver.h"
 
 namespace twintailor::sim {
@@ -160,14 +161,19 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         if (wasDraped) start.draped.push_back(static_cast<uint32_t>(p));
         std::optional<Locator> locator;
         if (was) locator.emplace(*was);
-        const std::vector<Vec2> spots = was ? spotsBefore(panel, sewn[p], *was) : panel.points;
+        std::vector<Spot> spots;
+        if (was)
+            spots = spotsBefore(panel, sewn[p], *was);
+        else
+            for (const Vec2 point : panel.points) spots.push_back({point});
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
         std::vector<Vec3> arrangedBefore;
         if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        std::vector<Vec3> front;
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            const Vec2 spot = spots[i];
+            const Vec2 spot = spots[i].at;
             Locator::Found found;
             const Vec3* fromAt = wasAt;
             const Vec3* fromSpeed = wasSpeed;
@@ -190,6 +196,10 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             const std::optional<Locator::Beyond> beyond = found.inside ? std::nullopt : std::optional(in->beyond(found, spot));
             const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
             start.at[p][i] = there(fromAt);
+            if (spots[i].above != 0.0 && locator && in == &*locator) {
+                if (front.empty()) front = clothNormals(ClothMesh{.panels = {*was}, .stitches = {}}, {std::vector<Vec3>(wasAt, wasAt + was->points.size())}).front();
+                start.at[p][i] = start.at[p][i] + normalized(found.blend(front.data())) * spots[i].above;
+            }
             if (fromSpeed) start.speed[p][i] = there(fromSpeed);
             if (motion == moved.end()) {
                 if (beyond && wasDraped) {
