@@ -310,7 +310,10 @@ there is now is `xpbd::Solver`.
   the anchor with the sewn edges that kept their length, and the draped cloth
   is carried over by the same anchor. A sewn edge or a crease that a change moves
   in the panel keeps its place in the drape, and the cloth between shares the new
-  width; only a free edge grows outwards. A moved anchor is a change of shape,
+  width; only a free edge grows outwards. An edge that a point, a dart or a cut divides keeps its
+  place as a whole, all its pieces one after the other (`EdgeParticles::whole`), and pleats that come or go
+  are laid folded over the cloth that hung there (`spotsBefore`). A new operation gets a line in
+  `tests/integration/DrapeThroughOperationsTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**
