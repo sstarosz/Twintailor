@@ -497,10 +497,16 @@ label on GitHub.
   - The one laid outside is worn over the other; where they are laid through each other, the one put on later is. Two
     garments laid through each other and both sewn for the first time have no order, and can stay through each other.
   - A garment is over another as a whole. A shirt tucked in at the front and out at the back is not held so.
-  - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again there is no
-    order, and cloth is moved out of cloth as the crossing itself tells.
-  - The order is not kept with the drape: a project that is opened, and cloth after a change of the pattern that draws no
-    seam in, has none until cloth is sewn again.
+  - Cloth taken by the hand can be led to either side of other cloth, so from then until cloth is sewn again or the
+    pattern changes there is no order, and cloth is moved out of cloth as the crossing itself tells.
+  - The order is not kept with the drape. For a project that is opened, and after a change of the pattern, it is worked out
+    anew from how the cloth hangs. Two garments that by then lie through each other for more than about a fifth of where they
+    lie over each other have none. An end turned back on purpose, as a cuff, can be drawn in under the other
+    in part.
+  - A panel activated over cloth that is still being sewn has no order where it lies through it, as two sewn at once.
+  - A panel activated over draped cloth is sewn over it, but not one that hung before: activated for a moment, deactivated,
+    and activated again after the project was opened, it has no order where it lies through the other.
+  - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
@@ -644,9 +650,10 @@ label on GitHub.
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
   is shaded round like any other fold.
-- Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up to
-  a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
+- Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
+  to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
+  A waistband can still fold over while it is sewn, more so over a loose shirt.
 - Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
   fall slower still.
   A stitch pulls its two ends together firmly, so where pieces do not fit the

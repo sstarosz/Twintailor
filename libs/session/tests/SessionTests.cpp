@@ -5,9 +5,11 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,6 +17,7 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/File.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Simulation.h"
@@ -393,6 +396,69 @@ TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or t
     REQUIRE(!session.cloth().open.empty());
     session.run(ResetCloth{});
     EXPECT(session.cloth().open.empty(), "no cloth, no open seam");
+}
+
+TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a project that was opened, changed or undone meanwhile")
+{
+    // Two sleeves on an arm. The first is draped; the second lies through it, its edges nearly together.
+    Document doc;
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "arm.obj", .surface = tests::limb({0, 100, -40}, {0, 100, 40}, 5, 5, 48)}));
+    const Param longer = doc.add(Parameter{.name = "longer", .value = 24_cm});
+    const auto sleeve = [&](const char* name, double round, double wrap) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * round, .height = longer});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100.0 - round * 360.0 / wrap, 0}, .tilt = 90, .wrap = wrap});
+        return panel;
+    };
+    sleeve("shirt", 6.3, 311);
+    const PanelId jacket = sleeve("jacket", 6.5, 357);
+    Session first(doc, Threading::OneStepPerAdvance);
+    const auto awaitBody = [](Session& session) {
+        for (int i = 0; i < 3000 && !session.bodyReady(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10)), session.update();
+        return session.bodyReady();
+    };
+    first.setPanelActive(jacket, false);
+    first.update();
+    REQUIRE(awaitBody(first));
+    first.simulate(true);
+    frames(first, 122);
+    first.simulate(false);
+    first.update();
+    const std::vector<std::uint32_t> shirtOnly{0};
+    REQUIRE((!first.cloth().sewing && first.cloth().draped == shirtOnly));
+    const std::string saved = toText(first.document(), first.state());
+
+    enum class Meanwhile { Nothing, Changed, Undone };
+    for (const Meanwhile what : {Meanwhile::Nothing, Meanwhile::Changed, Meanwhile::Undone}) {
+        const auto read = fromText(saved);
+        const SavedScene* opened = std::get_if<SavedScene>(&read);
+        REQUIRE(opened);
+        Session session({}, Threading::OneStepPerAdvance);
+        session.open(opened->document, opened->state);
+        session.update();
+        REQUIRE(awaitBody(session));
+        if (what != Meanwhile::Nothing) {
+            REQUIRE(tests::change(session, [&](Document& changed) { changed.set(longer, Expr(24.5)); }));
+            session.update();
+        }
+        if (what == Meanwhile::Undone) {
+            REQUIRE(session.undo());
+            session.update();
+        }
+        REQUIRE(session.clothShown());
+        EXPECT((session.cloth().draped == shirtOnly), "what never hung is not said to have");
+        // Below the arm, where both hang: how far the second is under the first, which it is worn over.
+        const auto under = [&] {
+            const auto lowest = [&](std::size_t panel) { return std::ranges::min(session.cloth().positions[panel], {}, &Vec3::y).y; };
+            return lowest(0) - lowest(1);
+        };
+        const double laid = under();
+        session.setPanelActive(jacket, true);
+        session.simulate(true);
+        frames(session, 150);
+        EXPECT((laid < -0.5 && !session.cloth().sewing && under() > 0.0), "laid through the first, the second is worn over it");
+    }
 }
 
 TEST_CASE("a draped panel moved in space takes its drape along; nothing starts again")

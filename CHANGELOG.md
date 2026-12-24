@@ -25,10 +25,14 @@
   before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
+- **A piece sewn beside another is no longer pulled through it**: it was taken to be worn over it.
+- **A skirt made longer no longer starts through itself**: beside a side seam the new cloth of the front could lie through that
+  of the back.
 - **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
   Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
+- **A waistband stays up while it is sewn**: it could fold over on its way to the body and lie caught under the skirt.
 - **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
   now in few.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
@@ -93,7 +97,9 @@
   waistband, and Export OBJ joins them there. A garment whose seams were held a little open is sewn sooner.
 - **A jacket stays over the shirt**: the cloth knows which garment is worn over which, by where you laid them, and brings
   cloth that is on the wrong side back through. A garment sewn over one that is draped already ends over it, also where it
-  was laid partly inside it.
+  was laid partly inside it. Nor does it come through little by little later, where the jacket is drawn tight. A panel
+  activated over draped cloth is sewn over it too, also where its edges were laid together already, and also when the
+  project was opened again or the pattern changed in between.
 - **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
   fabrics (File > Samples).
 - **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
