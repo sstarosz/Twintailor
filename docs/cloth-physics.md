@@ -11,7 +11,7 @@ it. No garment is in it: a collar that stands or a sleeve that tangles only show
 | A sheet with two knife pleats pressed 140 and 180 degrees, hung | it comes to rest with no cloth through cloth, and at its lower edge each crease is turned as far as it is pressed. Today one hangs up to 100 degrees more open |
 | Cloth turned over onto itself, as a collar or a rolled up sleeve, but straight: a flap pressed down by a crease; a flap sewn on from behind, its seam pressed over; an edge rolled up twice by two pressed creases; a flap that a hand turns over to the other side | all of it ends on one side and lies flat on the part below, one thickness off it; by a hand it hangs as cloth of its stiffness does. Today the roll jams half open, a flap from behind can go through the piece it is sewn to |
 | Sheets lying on each other, a pile of five, a curtain pushed into another, a sheet drawn over itself, a sleeve that fits closely drawn along an arm that is bare or wears a sleeve already, slow and fast | as far apart as the fabric is thick, never through each other, each on the side it began on, and folded or drawn as far as the hand went |
-| Cloth sewn over other cloth: a sheet drawn by its seams onto one in its way, so that they meet at 1, 2 and 3 m/s; a jacket's sleeve drawn shut over a shirt's that has 1 mm or 1 cm to spare, both at once; a sleeve sewn to an armhole and shut, on a bare arm and over a sleeve; a jacket's front and back sewn at the sides and the shoulders over a shirt's, all at once, on a post; a jacket's sleeve laid and sewn over a loose shirt's that hangs on the arm already, once so near the arm that it starts half inside it | the seams shut in time, no cloth is through other cloth afterwards, and the outer piece is the outer one all over: a jacket that ended whole inside a shirt crosses nothing. Today a loose sleeve is caught in the seam over it at 2 cm particles, and a loose shirt's body stays through the jacket's at the corners where side and shoulder seams meet: the straight way between a seam's two edges runs through what is worn under it |
+| Cloth sewn over other cloth: a sheet drawn by its seams, at 3 m/s, over one held higher than they are; a jacket's sleeve drawn shut over a shirt's that has 1 mm or 1 cm to spare, both at once; a sleeve sewn to an armhole and shut, on a bare arm and over a sleeve; a jacket's front and back sewn at the sides and the shoulders over a shirt's, all at once, on a post; a jacket's sleeve laid and sewn over a loose shirt's that hangs on the arm already | the seams shut in time, no cloth is through other cloth afterwards, and the outer piece is the outer one all over: a jacket that ended whole inside a shirt crosses nothing. Today a loose sleeve is caught in the seam over it at 2 cm particles, and a loose shirt's body stays through the jacket's at the corners where side and shoulder seams meet: the straight way between a seam's two edges runs through what is worn under it |
 | A sheet on a slope, of a body and of cloth, with three numbers of friction | it slides only where the slope is steeper than its friction holds, and then as fast as the rest of its weight pulls it |
 | A seam that lifts a hanging sheet, and a loose sheet that falls meanwhile | shut in time whatever hangs on it, the sheet hangs straight below, as long as it was cut, or with a fold of 90 degrees along the line of a strip held level; and the loose sheet falls as any does |
 | A heavy strip hanging by its own weight, along warp and weft | longer by what its fabric gives for that pull |
@@ -81,6 +81,13 @@ After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slo
 `--twice` does every set-up two times and asks that both are the same to the last digit, which takes twice as long. Cloth that is lost in either run is not the same. Two of
 the set-ups are always done twice.
 
+`--sizes 1.90,1.92,1.94,1.96` runs the set-ups with these cm between particles in place of 2 and 1. Twenty-two set-ups end by
+chance: a hair more between particles and the cloth goes another way, up to 95 points better or worse. The page says so under
+their title, with the points they had at 16 sizes near 2 cm; the list is `chance` in `physics.html`. `--chance` runs the 17 of them
+that are in the score. GitHub runs these at 16 sizes and compares the averages of both runs: such a set-up is worse when its
+average fell by 10 points or more, and by more than twice the error left in it. A new set-up is measured the same way
+before it is trusted, and gets a `true` in the list at the end of `ClothPhysics.cpp` if it moves by 20 points or more.
+
 `--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then
 slow each other, so the time of a step is not rated: leave it out to measure speed.
 
@@ -88,8 +95,8 @@ Open `index.html` in the folder. Summary says at once what to do, whichever scor
 
 | It says | When |
 | --- | --- |
-| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time |
-| Have a look | a set-up ends a little worse: an answer lost at least 5 points |
+| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time, and lower than chance alone takes it (see `chance` above) |
+| Have a look | a set-up ends a little worse, an answer lost at least 5 points, or ends by chance and fell no lower than chance takes it |
 | Right, but slower | none ends worse, but one in twenty takes a quarter longer, or most take over 1.15 times as long |
 | Safe | none of these |
 
@@ -122,9 +129,13 @@ A crossing is a pair of triangles of which one goes through the other, though no
 cloth, and bars under the time show how many there are at each moment.
 
 An answer's points are 100 / (1 + how far off / what earns half). From them the page works out a set-up's score, in one
-of three ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
+of four ways, chosen above the list. Both can be read for any run, old or new, as a run keeps its answers and times:
 
-- **2.1** is 2.0 with the [next milestone](#the-next-milestone) apart. GitHub uses it, without the time.
+- **3.0**, which GitHub uses without the time: a set-up has the geometric mean of what it really asks. The checks that nearly any
+  cloth passes (no crossing at the end, at rest, no stitch open) count only when one is failed: else they lift a set-up whose one
+  real answer is wrong, as a flap of cotton that has 13 points for its shape and 51 in all. All groups weigh the same in the
+  score of the whole solver, however many set-ups each has. The [next milestone](#the-next-milestone) is apart.
+- **2.1** was GitHub's until 24 December 2026: 2.0 without the time and with the next milestone apart.
 - **2.0** is the geometric mean of all answers, with the time of a step as a fifth of it, which earns half at 1/60 s.
   Each answer that gets better raises it, and a low one weighs more than a high one.
 - **1.0** is the worst answer alone. It hides what became better beside it.
@@ -139,6 +150,26 @@ rises, as no body moves yet, a belt over loose cloth, a lining sewn to the same 
 
 The list `next` in `physics.html` puts a set-up there, by its test and a part of its name. Take its line out and it
 counts again. Older runs, and the history on GitHub, are grouped by the same list.
+
+The comment and the history on GitHub have a score for each question that is asked of the cloth. The page lists the set-ups by test, as before.
+
+| Group | What the cloth should do | Tests in it |
+| --- | --- | --- |
+| Comes out of a tangle | cloth that starts through cloth comes apart and moves on | tangled, two sheets that start through each other |
+| Layers stay apart | pieces lie, are drawn, pushed and sewn over each other, never through | layers, over, a sheet drawn over cloth, layers between two arms |
+| Lies on a body | it stays off the skin and hangs down round it | body |
+| Sticks and slides | it holds as long as its friction says, and then slides | slope, band |
+| Falls and flies | it moves by its weight, the air and the speed it has | fast, a sheet that falls while a seam closes |
+| Bends and swings | it bends by its stiffness, sewn cloth as one, and comes to rest by its damping | stiffness, joined |
+| Stretches | it gets longer by what its fabric gives | stretch |
+| Keeps a fold | a crease or a seam turns to its angle, what is turned over lies flat | fold, turned |
+| Wrinkles | it keeps its length and folds as wide as its stiffness asks | wrinkles |
+| Seams shut and hold | in time, with no hole where they meet | seam, several, meeting |
+| Rests, and the same each time | still cloth stays still, the same start gives the same drape | rest |
+
+The list `groups` in `physics.html` says which set-up is in which. A set-up keeps its test and its name whatever group it
+is in, so its history stays. A new set-up goes into a test
+that is in the group whose question it asks. It is renamed only when its shape changes.
 
 A computer with other work to do makes every step longer. Where the steps of one run take over 1.3 times as long nearly
 everywhere, the page says so and leaves the time out of both scores.
@@ -211,6 +242,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A tube that is wide at one side only, with a belt sewn shut over it | the belt lies outside, and the wide side lies in folds that do not go through each other | common garments, 24 December 2026 |
 | A strip sewn along the edge of one of two sheets that are sewn together over a ball, starting on the other sheet, its particles half as far apart as the sheet's | it lies flat on the other sheet. As a placket on a shirt it goes through, and with particles as far apart as the shirt's at half of 12 sizes | common garments, 24 December 2026 |
 | A flat panel sewn into a closed end, as the toe of a sock or a mitten | it goes round the end; not to be asked before a panel can start bent two ways | common garments, 24 December 2026 |
+| A sleeve put on over a draped one and laid partly through it, so that contact between the two decides | the outer sleeve lies on the inner. A set-up laid 1.5 cm off the arm was taken out: it had 100 points with contact between cloth switched off too, and with a narrower jacket nearly the same points with and without | faults put in on purpose, 24 December 2026 |
 
 ## What it does not say
 
