@@ -226,8 +226,6 @@ public:
     // Whether there is cloth to show: started and not reset.
     bool clothShown() const;
     const ClothNews& cloth() const;
-    // How the cloth runs; changing it resets the cloth.
-    void setThreading(Threading threading);
 
     // What to draw in space: the cloth when there is some, else the panels
     // where they are arranged. The positions belong to that mesh.
