@@ -170,6 +170,31 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
 }
 
+TEST_CASE("the sides of a seam may pass each other while its threads are drawn in, but what is caught there afterwards counts as through")
+{
+    // A corner of the upper sheet is sewn to a particle of the lower, 2 cm beside it, and has passed the lower sheet on its way.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const uint32_t caught = across * across;
+    sheets.contact.lookAmong(cloth, {{2, caught}}, std::vector<char>(cloth.at.size(), 0));
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i == caught ? -0.2 : 0.3;
+    cloth.beingSewn = {1, 1};
+    const auto isThrough = [&](uint8_t heldUp) {
+        cloth.heldUp = {heldUp, heldUp};
+        sheets.contact.isOld(cloth, touching, 0.0);
+        sheets.contact.enclose(cloth);
+        sheets.contact.find(cloth, 1.0);
+        sheets.contact.list(cloth, 1.0);
+        sheets.contact.findCrossings(cloth);
+        const std::vector<Vec3> from = cloth.at;
+        sheets.contact.moveOut(cloth);
+        cloth.at = from;
+        return sheets.contact.tangled(caught);
+    };
+    EXPECT(!isThrough(1), "the stitches are still to bring it back");
+    EXPECT(isThrough(0), "they did not, and it is not pushed off what it is through");
+}
+
 TEST_CASE("cloth that is pressed through cloth again each time it is out is left alone in the end")
 {
     // One particle of the upper sheet is through the lower one every second time, and else all of it lies clear.

@@ -1424,10 +1424,12 @@ void SelfContact::findCrossings(const Particles& cloth) {
         for (const uint32_t face : sideFaces_[side])
             if (face != none && (lookAt_[faces_[face][0]] || lookAt_[faces_[face][1]] || lookAt_[faces_[face][2]])) lookAtSide_[side] = 1;
     }
-    // While a seam closes its two sides may pass each other before they meet: the stitches bring them back, and cloth
-    // that counted as tangled there would no longer be kept from the cloth beside it.
+    // While a seam's threads are drawn in its two sides may pass each other before they meet: the stitches bring them back,
+    // and cloth that counted as tangled there would no longer be kept from the cloth beside it. Once the threads are in and the
+    // cloth is no longer held up for them, what is still through is caught there: pushed off that cloth, it would never get back.
     const auto closing = [&](uint32_t a, uint32_t b, uint32_t face) {
-        return (cloth.isSewn(a) || cloth.isSewn(b)) && std::ranges::any_of(faces_[face], [&](uint32_t corner) { return nearby_->besideBySeam(a, corner) || nearby_->besideBySeam(b, corner); });
+        return (cloth.heldUp[cloth.panelOf[a]] != 0 || cloth.heldUp[cloth.panelOf[b]] != 0) &&
+               std::ranges::any_of(faces_[face], [&](uint32_t corner) { return nearby_->besideBySeam(a, corner) || nearby_->besideBySeam(b, corner); });
     };
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         std::vector<Through>& found = throughIn_[stretch];

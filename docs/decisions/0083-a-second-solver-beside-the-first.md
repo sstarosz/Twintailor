@@ -54,7 +54,10 @@ The present one stays until the new one is better; then it goes.
     pressed through again each time it is out counts as well, and strength lost comes back only by and by: a cuff
     shook at 10 cm a second when it came back at once. While a hand holds cloth it is 0.2% as before: a sheet that
     swings from the hand goes through itself and out again, and at 1% was still through itself when let go in 12 of
-    144 trials, at 0.2% in none. Tried and dropped: taking the speed from tangled cloth while seams
+    144 trials, at 0.2% in none. The two sides of a seam may pass
+    each other while its threads are drawn in, and do not count as going through each other; what is still through
+    then does. Until 24 December it did not count for as long as anything was sewn: a corner of a pleat, caught on
+    the wrong side of the cloth beside its seam, was pushed away from the seam for good in 4 of 14 trials. Tried and dropped: taking the speed from tangled cloth while seams
     close (the trousers' seam then closed round the wrong side of the ankle), and letting the cloth
     around a crossing through as well (more crossings, none fewer).
 - **A first try that was dropped:** placing each particle in turn where its weight, the lengths, the
