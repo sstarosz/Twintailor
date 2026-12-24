@@ -30,7 +30,7 @@
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
-// What a stitch holds, and a particle's neighbours in its panel, are passed by.
+// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a pressed crease, are passed by.
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
@@ -158,8 +158,8 @@ private:
     AtParticles facesAt_;                         // of each particle, those it is a corner of
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
+    std::vector<std::array<uint32_t, 2>> creased_;  // the sides that are creases
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
-    std::vector<std::array<uint32_t, 2>> nextTo_;  // each side with each triangle beside its own in the mesh, which the search passes by
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::optional<Nearby> nearby_;                // the search for what is near what; none until lookAmong()

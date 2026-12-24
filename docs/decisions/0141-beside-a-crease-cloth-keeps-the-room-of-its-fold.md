@@ -24,6 +24,10 @@ It showed only once cloth near cloth could go as fast as it falls; the speed lim
   second; 30 did. That the layers do not rub there either ([0132](0132-cloth-has-room-along-its-way.md)) brings the last five
   under 1 cm/s.
 
+- Neighbours in a panel are looked at only where the cloth is folded between them
+  ([0150](0150-neighbours-are-passed-by-while-flat.md)). Beside a crease that divides a panel the search lists them always,
+  with the room of the wedge and no friction: 0150 passes them by only where a crease ends inside a panel.
+
 ## Tried and left
 
 - More room in the fold, twice the layer: as calm, but stiff cloth asked to fold 170 degrees stopped at 160.

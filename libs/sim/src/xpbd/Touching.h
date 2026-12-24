@@ -23,6 +23,7 @@ namespace twintailor::sim::xpbd {
 struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
+    bool neighbours = false;          // found by Nearby: near in the pattern of their sheet too, which is folded between them
     std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
     double apart = 0.0;               // and how far apart the two were then
     std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
@@ -49,9 +50,11 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
+    bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
+    std::span<const std::array<uint32_t, 2>> creased{};  // the sides that lie on a pressed crease: neighbours of one layer on either side of one, as where it ends, are passed by
     // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
     // beside the crease between them, so they are neighbours there only where they have a particle in common. Empty: no creases.
-    std::span<const uint32_t> layer;
+    std::span<const uint32_t> layer{};
 };
 
 // The triangles, or the sides, that each particle is a corner of, in their order.
@@ -63,8 +66,8 @@ struct AtParticles {
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
-// or particles that are neighbours in the pattern) is passed by, and so is what has a particle that is `leftOut`, and
-// a pair whose particles are all `frozen`: neither of the two moves.
+// or particles that are neighbours in the pattern, but see `foldedNeighbours`) is passed by, and so is what has a particle
+// that is `leftOut`, and a pair whose particles are all `frozen`: neither of the two moves.
 // That does not change as the cloth moves, so it is worked out once.
 class Nearby {
 public:
@@ -85,7 +88,7 @@ public:
     bool besideBySeam(uint32_t a, uint32_t b) const { return !bySeam_.empty() && std::ranges::binary_search(bySeam_[a], b); }
 
     // The search for cloth that moves little until the next one. Of the pairs nearer than `reach` it lists those nearer than
-    // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). And it finds which side of a
+    // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). Folded neighbours are few, and all listed. And it finds which side of a
     // triangle is less than about `piercing` from which triangle: only those can go through each other before one of them has
     // moved half as far. The places it is asked with after that are those of the search, not the ones of now.
     void find(std::span<const Vec3> at, double reach, double close, double piercing);
@@ -131,6 +134,15 @@ private:
         std::vector<Passed> passed;
         static PassedBy of(const std::vector<std::vector<Passed>>& made);  // of each place
     };
+    // Of each particle its neighbour triangles, or of each side its neighbour sides, that come after it.
+    struct Neighbour {
+        uint32_t which = 0;
+        float flat = 0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
+    };
+    struct Neighbours {
+        std::vector<uint32_t> first;
+        std::vector<Neighbour> all;
+    };
     void findSidesOfFaces();
     template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, std::vector<std::vector<Found>>& into, const Each& each);
     // The things of `asked` that may be nearer than `within`, which may shrink on the way, to the one at `place` of `asking`.
@@ -140,10 +152,10 @@ private:
     double furtherBoth(const Touch& touch) const;  // how much further than `reach` the two are looked for
     bool isOfSearch(const Touch& touch, std::span<const Vec3> at) const;  // whether the search looks as far as the two are apart
     void setCell(Touch& touch, std::span<const Vec3> at) const;
-    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, faces_[face][0], faces_[face][1], faces_[face][2]}, false, {particle, face}}; }
+    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, faces_[face][0], faces_[face][1], faces_[face][2]}, false, false, {particle, face}}; }
     Touch twoSides(uint32_t a, uint32_t b) const {
         const uint32_t s = a < b ? a : b, o = a < b ? b : a;
-        return {{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, {s, o}};
+        return {{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, false, {s, o}};
     }
 
     std::vector<std::array<uint32_t, 3>> faces_;
@@ -157,6 +169,8 @@ private:
     PassedBy particlesPassedBy_;              // by a triangle: the same pairs as facesPassedBy_
     PassedBy facesPassedBySide_;              // by a side: the triangles all of whose sides it passes by
     std::vector<std::array<uint32_t, 3>> sidesOfFace_;
+    Neighbours neighbourFaces_, neighbourSides_;
+    std::vector<Vec3> middleOfFace_, middleOfSide_;  // times their corners
     double reach_ = 0.0, close_ = 0.0, perCm_ = 1.0;  // of the latest search
     std::vector<std::vector<Touch>> found_;  // by each stretch of the search
     std::vector<Touch> touches_;

@@ -30,6 +30,8 @@
 - **A fabric stiff one way and soft the other** hangs over an edge as far as its softer way says.
 - **A sleeve worn under one that is sewn on lies smooth within a second.** It lay crumpled through itself for two
   to three.
+- **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
+  Before, it joined it to the leg and tore the cloth.
 - **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
@@ -120,6 +122,8 @@
   flared skirt was left torn and tangled.
   ![Three skirts made wider while draped, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
+  a tangle grew from there.
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

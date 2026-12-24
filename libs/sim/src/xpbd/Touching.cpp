@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <utility>
@@ -14,6 +15,12 @@
 namespace twintailor::sim::xpbd {
 
 namespace {
+
+// Whether the way from `a` to `b` goes over the one from `c` to `d`.
+bool crosses(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
+    const auto side = [](Vec2 from, Vec2 to, Vec2 of) { return (to.x - from.x) * (of.y - from.y) - (to.y - from.y) * (of.x - from.x); };
+    return side(c, d, a) * side(c, d, b) <= 0.0 && side(a, b, c) * side(a, b, d) <= 0.0;
+}
 
 // The nearest point of a triangle to a point, as shares of its corners.
 std::array<double, 3> nearestOnTriangle(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
@@ -247,13 +254,13 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     bySide_.gather(middles(sides_));
 
     // The particles next to each in the mesh: those near it in its sheet's pattern, and those of what it is sewn to.
-    std::vector<std::vector<uint32_t>> nextTo(count);
+    std::vector<std::vector<uint32_t>> nextTo(count), sewnNear(count);  // and the particle itself with what is next to it by a seam
     std::vector<uint32_t> across(count);
     std::ranges::iota(across, uint32_t{0});
     std::ranges::sort(across, {}, [&](uint32_t i) { return std::pair{pattern.sheet[i], pattern.flat[i].x}; });
     for (std::size_t n = 0; n < count; ++n) {
         const uint32_t a = across[n];
-        nextTo[a].push_back(a);
+        nextTo[a].push_back(a), sewnNear[a].push_back(a);
         for (std::size_t m = n + 1; m < count; ++m) {
             const uint32_t b = across[m];
             const Vec2 apart = pattern.flat[b] - pattern.flat[a];
@@ -263,7 +270,6 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
             nextTo[b].push_back(a);
         }
     }
-    std::vector<std::vector<uint32_t>> sewnNextTo(count);  // those of what each is sewn to
     if (!pattern.sewnFirst.empty()) {
         const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
         bySeam_.resize(count);
@@ -275,7 +281,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
             }
             std::ranges::sort(bySeam_[i]);
         }
-        sewnNextTo = bySeam_;
+        for (uint32_t i = 0; i < count; ++i) sewnNear[i].insert(sewnNear[i].end(), bySeam_[i].begin(), bySeam_[i].end());
     }
     // The layers each particle is in.
     std::vector<std::vector<uint32_t>> layersAt(pattern.layer.empty() ? 0 : count);
@@ -301,11 +307,11 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 if (asking.things[n] == none) continue;
                 near.clear();
                 for (const uint32_t corner : askingCorners[asking.things[n]])
-                    for (const uint32_t other : sewnNextTo[corner]) near.insert(near.end(), places[other].begin(), places[other].end());
+                    for (const uint32_t other : sewnNear[corner]) near.insert(near.end(), places[other].begin(), places[other].end());
                 for (const uint32_t corner : askingCorners[asking.things[n]])
                     for (const uint32_t other : nextTo[corner])
                         for (const uint32_t place : places[other])
-                            if (other == corner || inOneLayer(askingCorners[asking.things[n]], askedCorners[asked.things[place]])) near.push_back(place);
+                            if (inOneLayer(askingCorners[asking.things[n]], askedCorners[asked.things[place]])) near.push_back(place);
                 std::ranges::sort(near);
                 for (const uint32_t place : near) {
                     if (made[n].empty() || made[n].back().group != place / 8) made[n].push_back({place / 8, 0});
@@ -321,6 +327,56 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     findSidesOfFaces();
     facesAt_ = AtParticles::of(count, faces_);
     sidesAt_ = AtParticles::of(count, sides_);
+
+    const auto laidFlat = [&](const auto& corners) {
+        Vec2 all{};
+        for (const uint32_t i : corners) all = all + pattern.flat[i];
+        return all;
+    };
+    const auto neighboursOf = [&](const auto& asking, const auto& asked, bool itself) {
+        std::vector<std::vector<uint32_t>> cornerOf(count);  // of each particle
+        for (uint32_t k = 0; k < asked.size(); ++k)
+            for (const uint32_t i : asked[k]) cornerOf[i].push_back(k);
+        std::vector<std::vector<Neighbour>> made(asking.size());
+        inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            std::vector<uint32_t> near, passed, left;
+            std::vector<std::array<Vec2, 2>> creases;  // near what asks
+            const auto gather = [&](const std::vector<std::vector<uint32_t>>& next, std::size_t n, std::vector<uint32_t>& into) {
+                into.clear();
+                for (const uint32_t corner : asking[n])
+                    for (const uint32_t other : next[corner]) into.insert(into.end(), cornerOf[other].begin(), cornerOf[other].end());
+                std::ranges::sort(into);
+                into.erase(std::ranges::unique(into).begin(), into.end());
+            };
+            for (std::size_t n = from; n < to; ++n) {
+                gather(nextTo, n, near), gather(sewnNear, n, passed);
+                left.clear();
+                std::ranges::set_difference(near, passed, std::back_inserter(left));
+                const Vec2 middle = laidFlat(asking[n]) * (static_cast<double>(asked.front().size()) / static_cast<double>(asking[n].size()));
+                const double corners = static_cast<double>(asked.front().size()), reach = 4.0 * pattern.neighbours;
+                const Vec2 here = middle * (1.0 / corners);
+                creases.clear();
+                for (const auto& [a, b] : pattern.creased)
+                    if (const Vec2 off = pattern.flat[a] - here; pattern.sheet[a] == pattern.sheet[asking[n].front()] && dot(off, off) < reach * reach) creases.push_back({pattern.flat[a], pattern.flat[b]});
+                for (const uint32_t other : left) {
+                    if ((itself && other <= n) || !inOneLayer(asking[n], asked[other])) continue;  // beside a crease the search lists it like any other cloth
+                    const Vec2 there = laidFlat(asked[other]), way = there - middle;
+                    if (std::ranges::none_of(creases, [&](const std::array<Vec2, 2>& crease) { return crosses(here, there * (1.0 / corners), crease[0], crease[1]); }))
+                        made[n].push_back({other, static_cast<float>(dot(way, way))});
+                }
+            }
+        });
+        Neighbours all;
+        for (const std::vector<Neighbour>& one : made) {
+            all.first.push_back(static_cast<uint32_t>(all.all.size()));
+            all.all.insert(all.all.end(), one.begin(), one.end());
+        }
+        all.first.push_back(static_cast<uint32_t>(all.all.size()));
+        return all;
+    };
+    if (!pattern.foldedNeighbours || faces_.empty() || sides_.empty()) return;
+    neighbourFaces_ = neighboursOf(particles, faces_, false);
+    neighbourSides_ = neighboursOf(sides_, sides_, true);
 }
 
 // The triangles that a side can go through without a pair of sides to tell of it are passed by.
@@ -361,6 +417,7 @@ void Nearby::findSidesOfFaces() {
 
 void Nearby::useListsOf(Nearby& before) {
     std::swap(found_, before.found_), std::swap(touches_, before.touches_), std::swap(next_, before.next_), std::swap(blockEnds_, before.blockEnds_);
+    std::swap(middleOfFace_, before.middleOfFace_), std::swap(middleOfSide_, before.middleOfSide_);
     std::swap(piercing_, before.piercing_), std::swap(movedPiercing_, before.movedPiercing_), std::swap(far_, before.far_), std::swap(farTouches_, before.farTouches_);
     for (std::vector<Pierce>& found : piercing_) found.clear();
     touches_.clear();
@@ -510,7 +567,7 @@ void Nearby::setCell(Touch& touch, std::span<const Vec3> at) const {
 
 void Nearby::find(std::span<const Vec3> at, double reach, double close, double piercing) {
     reach_ = reach, close_ = close;
-    const std::size_t most = std::max(byParticle_.size(), bySide_.size()), least = pairsOfEach * leftOut_.size() / stretchesOf(most) + 1;
+    const std::size_t most = neighbourSides_.first.empty() ? std::max(byParticle_.size(), bySide_.size()) : std::max(leftOut_.size(), sides_.size()), least = pairsOfEach * leftOut_.size() / stretchesOf(most) + 1;
     emptied(found_, most, least);
     emptied(piercing_, most, least);
     if (faces_.empty() || sides_.empty() || reach <= 0.0) return;
@@ -518,19 +575,50 @@ void Nearby::find(std::span<const Vec3> at, double reach, double close, double p
     for (const std::array<uint32_t, 2>& side : sides_) all += length(at[side[1]] - at[side[0]]);
     perCm_ = 1.0 / std::max(reach, all / static_cast<double>(sides_.size()));
     const float around = over(close);
-    const auto take = [&](Touch touch, std::vector<Touch>& found) {
+    const auto take = [&](Touch touch, double within, std::vector<Touch>& found) {
         const double further = furtherBoth(touch);
-        if (surelyApart(touch, at, close + further) || stillFor(touch)) return;
+        if (surelyApart(touch, at, within + further) || stillFor(touch)) return;
         touch.apart = nearestOf(touch, at).apart;
-        if (!(touch.apart < close + further) || !isOfSearch(touch, at)) return;
+        if (!(touch.apart < within + further) || !isOfSearch(touch, at)) return;
         setCell(touch, at);
         found.push_back(touch);
     };
-    eachPair(byParticle_, byFace_, facesPassedBy_, around, found_, [&](uint32_t p, uint32_t f, std::vector<Touch>& found) { take(cornerAndFace(p, f), found); });
-    eachPair(bySide_, bySide_, sidesPassedBy_, around, found_, [&](uint32_t a, uint32_t b, std::vector<Touch>& found) { take(twoSides(a, b), found); });
+    eachPair(byParticle_, byFace_, facesPassedBy_, around, found_, [&](uint32_t p, uint32_t f, std::vector<Touch>& found) { take(cornerAndFace(p, f), close, found); });
+    eachPair(bySide_, bySide_, sidesPassedBy_, around, found_, [&](uint32_t a, uint32_t b, std::vector<Touch>& found) { take(twoSides(a, b), close, found); });
     if (piercing > 0.0) eachPair(bySide_, byFace_, facesPassedBySide_, over(piercing), piercing_, [&](uint32_t side, uint32_t face, std::vector<Pierce>& found) {
         if (!surelyBeside(side, face, at, piercing)) found.push_back({side, face});
     });
+
+    // Neighbours nearly as far apart as in the pattern have no fold between them, and are in no danger of each other.
+    constexpr double nearly = 0.8;
+    const auto middles = [&](const auto& things, std::vector<Vec3>& made) {
+        made.resize(things.size());
+        inStretches(things.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            for (std::size_t n = from; n < to; ++n) {
+                made[n] = {};
+                for (const uint32_t i : things[n]) made[n] = made[n] + at[i];
+            }
+        });
+    };
+    if (neighbourFaces_.first.empty()) return;
+    middles(faces_, middleOfFace_), middles(sides_, middleOfSide_);
+    const auto folded = [&](const Neighbours& neighbours, const std::vector<Vec3>& others, const auto& middleOf, const auto& touchOf) {
+        const std::size_t count = neighbours.first.size() - 1;
+        inStretches(count, [&](std::size_t from, std::size_t to, std::size_t stretch) {
+            for (std::size_t n = from; n < to; ++n) {
+                const Vec3 middle = middleOf(n);
+                for (uint32_t k = neighbours.first[n]; k < neighbours.first[n + 1]; ++k) {
+                    const auto [other, flat] = neighbours.all[k];
+                    if (const Vec3 way = others[other] - middle; dot(way, way) >= nearly * nearly * static_cast<double>(flat)) continue;
+                    Touch touch = touchOf(static_cast<uint32_t>(n), other);
+                    touch.neighbours = true;
+                    if (std::ranges::none_of(touch.who, [&](uint32_t i) { return leftOut_[i] != 0; })) take(touch, reach, found_[stretch]);
+                }
+            }
+        });
+    };
+    folded(neighbourFaces_, middleOfFace_, [&](std::size_t p) { return at[p] * 3.0; }, [&](uint32_t p, uint32_t f) { return cornerAndFace(p, f); });
+    folded(neighbourSides_, middleOfSide_, [&](std::size_t s) { return middleOfSide_[s]; }, [&](uint32_t s, uint32_t o) { return twoSides(s, o); });
 }
 
 // Whether the whole side is on one side of the triangle's plane, further off than `far`.
