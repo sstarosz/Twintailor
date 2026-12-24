@@ -680,7 +680,7 @@ struct NarrowPleats {
     ClothMesh mesh;
     Cloth cloth;
 
-    static NarrowPleats of(double distance, double angle, double further = 0.0, bool fromFlat = false)
+    static NarrowPleats of(double distance, double angle, double further = 0.0, bool fromFlat = false, int shaken = 0)
     {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
@@ -699,6 +699,11 @@ struct NarrowPleats {
         Placement start = arranged(doc, mesh);
         if (fromFlat)
             for (std::size_t i = 0; i < start[0].size(); ++i) start[0][i] = {mesh.panels[0].points[i].x, 100.0 + mesh.panels[0].points[i].y, 0.0};
+        // Each particle up to 0.03 mm from its place, another way for each number: what is right at one start is right at all.
+        for (std::size_t i = 0; shaken > 0 && i < start[0].size(); ++i) {
+            const auto by = [&](int axis) { return 0.003 * std::sin(static_cast<double>(1 + axis + 3 * i) * (12.9898 + shaken)); };
+            start[0][i] = start[0][i] + Vec3{by(0), by(1), by(2)};
+        }
         Cloth cloth(mesh, start);
         for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
         return {std::move(mesh), std::move(cloth)};
@@ -723,6 +728,22 @@ TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance
         EXPECT((fastest < 1.0), "from 4 to 6 s no particle goes faster than 1 cm/s");
         EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth goes through cloth");
     }
+}
+
+TEST_CASE("knife pleats come to rest however they start: a crease beside pinned cloth throws no point to and fro", "[slow]")
+{
+    // The pins hold the crease's top at another angle than the crease asks for, and one free point hardly turns it.
+    int trembling = 0;
+    constexpr int starts = 12;
+    for (int start = 1; start <= starts; ++start) {
+        auto [mesh, cloth] = NarrowPleats::of(1.0, 140.0, 0.0, false, start);
+        run(cloth, Body{}, 2.5);
+        double fastest = 0.0;
+        for (int step = 0; step < 20; ++step) cloth.step(Body{}), fastest = std::max(fastest, cloth.fastest());
+        std::printf("      start %d: fastest %.2f cm/s\n", start, fastest);
+        trembling += fastest > 1.0 ? 1 : 0;
+    }
+    EXPECT(trembling == 0, "after 2.5 s all of them hang still");
 }
 
 TEST_CASE("pleats pressed flat hang without going through themselves, however far apart they are", "[slow]")
@@ -960,6 +981,30 @@ TEST_CASE("cloth that starts with an arm right through it, near its edge, comes 
             }
     // Which of them stay is chance: of 108 such sheets 6 did, so of 12 hardly ever more than 2.
     EXPECT(caught <= 2, "nearly all of the 12 are off the arm, and as long as they were cut");
+}
+
+TEST_CASE("cloth pulled long through an arm goes back as far as its lengths draw it, not a little at a time")
+{
+    // Each of these stayed on the far side, two to four times as long as it was cut.
+    struct Sheet {
+        double radius, strap, particles;
+    };
+    int caught = 0;
+    for (const auto& [radius, strap, particles] : {Sheet{3.0, 1.0, 2.25}, Sheet{3.0, 1.0, 2.4}, Sheet{3.0, 1.5, 1.9}, Sheet{3.0, 1.5, 2.35}, Sheet{3.0, 2.0, 2.35}, Sheet{3.0, 2.0, 2.45}, Sheet{4.0, 1.5, 2.35}, Sheet{4.0, 2.0, 1.6}}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        const double middle = 12.0 - strap - radius;
+        run(cloth, bodyFrom(tests::limb({middle, 100, -20}, {middle, 100, 20}, radius, radius, 48)), 2.0);
+        const double stretch = worstStretch(mesh, cloth.positions());
+        std::printf("      an arm of %.0f cm, %.1f cm from the edge, particles %.2f cm: stretch %.0f %%\n", 2.0 * radius, strap, particles, 100.0 * stretch);
+        caught += stretch > 0.15 ? 1 : 0;
+    }
+    EXPECT(caught <= 1, "nearly all of the 8 are off the arm");
 }
 
 TEST_CASE("cloth hangs still between two parts of the body, however narrow the gap it fits in")

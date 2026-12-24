@@ -135,6 +135,9 @@ public:
     // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
     void keepGoing(Particles& cloth, double keep);
 
+    void letGoOf(std::size_t particle) {  // until its room is measured again it is stopped only by the cloth near it
+        if (particle < room_.size()) room_[particle] = std::numeric_limits<double>::infinity();
+    }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }

@@ -2309,6 +2309,11 @@ void Solver::findCaught() {
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) one.by = none, one.now = 0;
     }
+    // What the search did not list is far, and there is not much room up to where it looked. Cloth that its lengths draw out of
+    // the body goes further than that at a time: held back, it stayed on the far side of an arm, twice as long as it was cut.
+    if (behaviour_.collidesWithItself)
+        for (std::size_t i = 0; i < caught_.size(); ++i)
+            if (caught_[i] != 0) contact_.letGoOf(i);
     // And a stitch whose sides have not met: held off the skin, they never would.
     for (const Thread& thread : threads_)
         if (thread.holds && gapOf(thread) > joinedWithin) caught_[thread.a] = caught_[thread.b] = 1;
