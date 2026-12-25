@@ -1,0 +1,49 @@
+# 0160. The cloth finds which part of it is on the wrong side
+
+**Date:** 25 December 2026, for the owner to accept
+**Adds to:** [0131](0131-the-cloth-knows-which-garment-is-worn-over-which.md), which knows it between two garments worn over each other
+
+## Context
+
+Where cloth goes through cloth there is a line. The solver moved the cloth so that this line gets shorter. A line across a
+corner or round a bulge can get shorter until it is gone. One that runs from side to side is as long wherever it lies, so
+the pushes along it cancelled each other: the lower part of a sheet that hung through another came out at 3 of 24 particle
+distances, two sheets laid through each other on the floor at 3, a pleat caught on the wrong side at 2.
+
+Two more things held such cloth where it was. Crossed cloth had its speed set to zero in every sub-step, so its weight
+could not draw it out: two crossed sheets hung in the air. And the push gets weaker with time.
+
+## Decision
+
+- **The mesh is cut along the line, and the smallest piece that falls off goes back.** Not one that something holds (a pin,
+  a hand, a frozen panel), and not one that has both sides of the crossing in it. A line and a piece go on over a closed seam.
+- **Where one line cuts nothing off, all the lines between the same two pieces of cloth are cut together.** A belt that a part
+  of a tube has come over is cut only by two. The pieces on either side of a line are of different kinds; the kind with less
+  cloth in all goes back.
+- **Where a line ends inside the other cloth**, as the edge of one is there, the cut goes on the shortest way to the edge of
+  that cloth, if that is no longer than the line. Two sheets that hang beside each other need this.
+- **A piece that does not get smaller is moved less and less**, by a hundredth each time, and left alone after half a second.
+  What holds it would push it to and fro for good. This is kept panel by panel. A hand that lets go begins it anew.
+- **Where nothing was found to go back for a tenth of a second**, it is looked for once a step only, instead of ten times: such
+  cloth mostly stays as it is, and the search costs time.
+- **Two panels that go through each other keep the speed they have together**, and lose what they have past each other. So
+  they still fall, and what squeezes them does not drive them further through. A panel through itself keeps all of its speed
+  at first, so that a pressed fold can draw itself out, and loses it once pushing it out has not helped for about a second.
+- While seams are drawn shut nothing of this is done, and between two garments whose order is known decision 0131 decides.
+
+Tried, and not kept: to let the piece that goes back pass freely through all of the other cloth. It changed nothing, and
+needed as much code again. To let two panels keep all of their speed: of three sheets squeezed into a gap of 5 mm the middle
+one was then for 28 % on the wrong side, 7 % before. To take the speed from a panel through itself as well: a caught pleat
+then stays caught at 23 of 24 distances.
+
+## What follows
+
+- Lower part, two on the floor, a loop through itself, two sheets beside each other: right at 24 of 24 distances. A
+  belt at 23, the caught pleat at 16.
+- "The smaller piece" is a guess. Where a hand has drawn more than half of a sheet through another, the rest follows it.
+- A sheet crumpled through itself stays so (0 of 24, 2 before): its lines end in folds, and no piece is the one on the wrong side.
+- Bands sewn tight over a loose tube are as they were. What goes through there is the loose tube through its own folds.
+- What swings after it was sewn, or as it comes apart, swings a little longer: crossed cloth is no longer stopped dead.
+  So does a tangle that does not come apart: a belt round a tube 1.5 times as wide, with particles 1 cm apart, still moves
+  at 3 cm/s after sewing (middle of 8 distances) where it stood still before.
+- `tests/scenes/sheet-through-a-sheet.twintail` shows it: open it and press Play.

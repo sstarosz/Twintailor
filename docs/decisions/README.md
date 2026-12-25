@@ -165,3 +165,4 @@ Write "reason not recorded" rather than guessing one.
 | 0150 | [Neighbours in a panel are passed by only while the cloth is flat between them](0150-neighbours-are-passed-by-while-flat.md) | 24 December 2026 |
 | 0153 | [The particles of a panel are numbered along it](0153-the-particles-of-a-panel-are-numbered-along-it.md) | 24 December 2026 |
 | 0158 | [Scenes to open are kept in the repository and played by a test](0158-scenes-to-open-are-kept-as-tests.md) | 24 December 2026 |
+| 0160 | [The cloth finds which part of it is on the wrong side](0160-the-cloth-finds-which-part-is-on-the-wrong-side.md) | 25 December 2026 |

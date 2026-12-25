@@ -103,6 +103,80 @@ struct Particles {
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
 };
 
+// Where a side of the cloth goes through a triangle of it.
+struct Through {
+    uint32_t a, b, face;  // the side a-b goes through the triangle
+};
+
+// Which part of the cloth is on the wrong side. Where cloth goes through cloth there is a line. Cut along the whole line,
+// a piece of cloth that hangs through another falls into a part on its right side and one on its wrong side: the smaller
+// one, that nothing holds, is to go back. No part is where a line ends in a fold of the same cloth, or cuts nothing off.
+class WrongParts {
+public:
+    // The mesh, and which of its particles are sewn together: a line and a part go on across a closed seam.
+    void know(const Particles& cloth, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides, const std::vector<std::array<uint32_t, 2>>& sewn);
+    void find(const Particles& cloth, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides, std::span<const std::array<uint32_t, 2>> sideFaces, std::span<const Through> through);
+    enum class Goes : uint8_t { Unknown, SideThroughFace, FacePastSide };
+    struct Way {
+        Goes what = Goes::Unknown;
+        uint32_t towards = 0;  // a particle on the right side: of the side that goes back, or of the triangle
+        double eager = 0.0;
+    };
+    std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
+    void tryAgain();
+
+private:
+    uint32_t rootOf(uint32_t line);
+    uint32_t groupOf(uint32_t point);
+    void own(uint32_t point);
+    void join(uint32_t one, uint32_t other);
+    void lookRound(uint32_t point);
+    bool isCut(uint32_t one, uint32_t other) const;
+    using Faces = std::span<const std::array<uint32_t, 3>>;
+    using Line = std::span<const uint32_t>;
+    void cutAlong(std::span<const Through> through, Line line);
+    void goOnToTheEdge(Faces faces, std::span<const Through> through, Line line);
+    void begin(Faces faces, std::span<const Through> through, Line line);
+    bool findSmallest(Faces faces, std::span<const Through> through, Line line);
+    bool findSmallerKind(Faces faces, std::span<const Through> through, Line line);
+    void keep(const Particles& cloth, Faces faces, std::span<const Through> through, Line line);
+    void forgetTheCut();
+
+    // A point is the particles that are sewn together, or one that is not sewn.
+    std::vector<uint32_t> pointOf_;
+    AtParticles nextTo_;                  // of each point, those a side of a triangle leads to
+    std::vector<double> around_;          // of each, the cloth round it: a third of its triangles
+    std::vector<uint32_t> piece_;         // of each: the first point of all that hangs together with it
+    std::vector<char> atEdge_;            // of each: whether it is at the edge of the cloth
+    std::vector<char> held_;              // of each: whether it stands still
+    std::vector<uint32_t> sidePoints_;    // of each side, the first side with the same two points
+    std::vector<std::array<uint32_t, 2>> openSides_;  // the sides at the edge of the cloth, by their points
+    std::size_t panels_ = 0;
+    // What is found:
+    std::vector<double> wrongIn_, leastIn_, eager_;  // of each panel: how much of it is to go back, the least that ever was, and how much it is moved: less while that does not get less
+    std::vector<Way> ways_;
+    int inVain_ = 0, passedBy_ = 0;       // how many times nothing was found to go back, and how many times it was not looked for since
+    // While it is looked for:
+    std::vector<uint32_t> line_, alone_, inLines_, way_, before_;
+    std::vector<std::pair<uint64_t, uint32_t>> met_;
+    std::vector<std::array<uint32_t, 2>> cut_, beside_;
+    struct Group {
+        uint32_t into = 0;                              // the one it was joined to, or itself
+        uint32_t next = none_, last = none_;            // the first and the last of its points that are still to be looked round
+        uint32_t piece = 0;                             // of cloth that hangs together, the one it is of
+        double area = 0.0;
+        bool holds = false;                             // something in it stands still
+        bool over = false;                              // it is whole, and is not the part
+        bool back = false;                              // it is to go back
+        uint8_t kind = 0;
+    };
+    static constexpr uint32_t none_ = 0xFFFFFFFFU;
+    std::vector<Group> groups_;
+    std::vector<uint32_t> group_, after_;               // of each point: its group, and the next in the group's list
+    std::vector<char> atCut_, atEnd_;                   // of each point: whether it is on a side that is cut; or at a triangle that the line ends in
+    std::vector<uint32_t> ends_, touched_;
+};
+
 // The part that keeps cloth from cloth: finds what is near what, moves cloth that goes through cloth back out of it,
 // and pushes off each other what touches.
 //
@@ -114,9 +188,7 @@ struct Particles {
 //   contact.pushApart(cloth);
 class SelfContact {
 public:
-    struct Through {
-        uint32_t a, b, face;  // the side a-b goes through the triangle
-    };
+    using Through = xpbd::Through;
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
     // Which of its particles take part, which are sewn to each other, and the sides on a pressed crease: before the first
     // search, and when it changes.
@@ -138,7 +210,8 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
-    void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
+    void tryAgain() { eagerness_ = 1.0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
+    double eagerness() const { return eagerness_; }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
@@ -179,6 +252,8 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
+    WrongParts wrongParts_;                       // the parts of it that are to go back
+    std::vector<double> goesFar_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
     struct Touching {
         std::array<uint32_t, 4> who{};
@@ -371,6 +446,8 @@ private:
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
+    void slowWhereThrough();
+    void slowPast(const std::array<uint32_t, 5>& who, double part);
     void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
@@ -604,6 +681,14 @@ private:
     std::vector<Bend> seamBends_;
     std::vector<SeamFoldEnds> seamFoldEnds_;
     std::vector<Thread> threads_;
+    // Particles of two panels that go through each other, and what moves on together of them.
+    struct SpeedOfAll {
+        Vec3 push{};  // speed times weight
+        double weight = 0.0;
+        bool held = false;
+    };
+    std::vector<uint32_t> crossed_, movesWith_;  // those, and of each particle: another that it moves with, or itself
+    std::vector<SpeedOfAll> speedOfAll_;         // of the first of those that move together
     std::vector<uint32_t> joined_;      // the particles that are one point with others, point after point
     std::vector<uint32_t> joinedEnds_;  // where each point's end in it
     std::vector<uint32_t> joinedWith_;                          // of each particle, as they are put together: another of its point, or itself

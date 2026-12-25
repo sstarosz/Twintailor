@@ -26,6 +26,8 @@
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
   stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
 - **A piece sewn beside another is no longer pulled through it**: it was taken to be worn over it.
+- **Cloth that is through other cloth finds its way back**: where one piece hangs or lies through another from side to
+  side, its smaller part now goes back to its own side. Before, only a corner or a bulge did.
 - **A skirt made longer no longer starts through itself**: beside a side seam the new cloth of the front could lie through that
   of the back.
 - **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
