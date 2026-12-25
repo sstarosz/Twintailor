@@ -65,6 +65,8 @@ falls on a light one, which sinks in a heap; before this change it went through 
 
 ## Added 24 December 2026: across a crease that is pressed shut, or nearly, they are looked at
 
+**Replaced on 25 December 2026** by what [0141](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) does at every crease that divides a panel. What was measured stays here.
+
 - A crease turns only the two triangles at its line. Pressed shut or nearly, to 170 degrees and more, it lays the cloth beyond them on itself, and nothing kept that cloth from going through.
   Neighbours on either side of such a crease are now looked at like others in a panel, and asked no more room than the wedge
   between the two layers has. They are so once the panel's seams are shut, not while it is sewn (below).

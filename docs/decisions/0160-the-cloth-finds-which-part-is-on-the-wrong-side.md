@@ -66,3 +66,21 @@ at 22 of 24 distances.
 - Looking less often does not pay. Several lines taken together less than once a step: cloth pinned through a frozen sleeve
   shakes (2 of 48 distances, 0 as it is). The cloth round a crossing gathered once a step: a band sewn over a sharp fold
   moves at up to 6.5 cm/s (1.2). One line looked for once a step from the start: the pleat comes free at 67 of 96, not 71.
+
+## Added 25 December 2026: together with what the solver knew before
+
+Written on main, this met other rules for crossed cloth in the pull request that adds this part. What stays of each:
+
+- **Finding the part that goes back, and moving it**, is as above. Where no part is known, cloth is pushed by guess as before
+  ([crossed cloth](../known-limits.md)): two loose panels for 3 seconds, a panel through itself less and less at once.
+- **How crossed cloth moves on** is not as above. Cloth that is through each other in one place moves on as one piece, with
+  the speed and the turn it has together, and what it loses goes to the rest of its garment. The rule above, which let two panels keep only
+  the speed they have together, is out: both do the same, and stacks of sheets come apart as often with either.
+- **Moving cloth out does not throw it** stays, and now what one particle loses all cloth at that place gets back. Without that,
+  two sheets through each other fell 89 cm in half a second, not 97.
+- **Cloth pressed through again each time it is out** is moved less and less too. It was begun anew each time all was clear, and
+  so moved for good.
+- **Each step begins from the places and speeds alone.** What had stopped a particle in the step before was remembered, but not saved:
+  at 1 of 6 caught pleats an opened project went on otherwise.
+
+Three to five sheets that start through each other and fall on the floor come apart at 18 of 18 stacks with this, 14 without it.
