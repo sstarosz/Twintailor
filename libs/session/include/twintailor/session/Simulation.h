@@ -26,6 +26,7 @@ struct ClothNews {
     std::uint64_t cloth = 0;                    // goes up with every start(), resume(), restore() and stop()
     std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
     sim::Placement positions;
+    sim::Going going;                           // what it goes on with (sim::Cloth::going)
     double time = 0.0;                          // seconds of cloth time so far
     bool sewing = false;
     std::vector<std::uint32_t> draped;          // the mesh's panels whose cloth is draped (sim::Cloth::draped)
@@ -59,7 +60,7 @@ public:
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
     void resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
-                std::optional<std::vector<std::uint32_t>> draped = std::nullopt);
+                std::optional<std::vector<std::uint32_t>> draped = std::nullopt, sim::Going going = {});
     // The pattern changed, or panels were carried through space: the cloth is
     // carried over to the new mesh and stays draped; the panels in `moved` go
     // where they were carried, drape and all. One with nothing in `moved` that
@@ -73,8 +74,9 @@ public:
     void hold(std::uint32_t panel, std::uint32_t point, Vec3 to);
     void letGo();
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
-    // at rest, `time` seconds on; `sewing` and `draped` (ClothNews) as they were then.
-    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::optional<std::vector<std::uint32_t>> draped = std::nullopt);
+    // `time` seconds on; `sewing`, `draped` and `going` (ClothNews) as they were then.
+    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::optional<std::vector<std::uint32_t>> draped = std::nullopt,
+                 sim::Going going = {});
     void setBody(sim::Body body);
     // What the news tells of each particle from now on (sim::Watched), of this cloth and every later one. At once, of
     // the latest step, also while the cloth is paused.
