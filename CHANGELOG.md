@@ -80,6 +80,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **Cloth that starts partly inside the avatar comes out calmly**, comes to rest
   in narrow places such as the armpits, and an armhole no longer stays caught
   behind the arm.
+- **Cloth that starts deep inside the body comes out by the nearest way**: more
+  than 4 cm in, it climbed up inside the body first, and a shirt or a trouser leg
+  came out crumpled through itself.
 - **Cloth in a heap no longer goes through itself**, and layers that touch come
   to rest instead of shaking.
 - **A lining stays inside its skirt** nearly everywhere, where it came out through

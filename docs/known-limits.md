@@ -648,12 +648,15 @@ label on GitHub.
 - Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
   on the body cross themselves in more places than they would without it (the
   T-shirt samples most).
-- A panel arranged inside the body is pushed out fast as the cloth falls, as is
-  cloth that finds itself in the body because the body was hidden and shown
-  again, or because the panel grew into it. Only cloth that is moved there, or
-  brought back there by undo or a file, is put outside at rest. Moved deep
-  into the body (more than about 4 cm), it may come out higher up than it went
-  in, and stretched cloth springs back.
+- A piece that is held up for its seams and starts inside the body is pushed out of it at once, as is cloth that a panel's
+  growing puts there. Stretched cloth springs back.
+- Cloth comes out of the body by the nearest skin. A piece laid past the middle of an arm or a leg comes out on its other
+  side: a sleeve laid beside the arm, so that the arm's middle is outside it, does not go round the arm, and trousers
+  that stand some 3 cm or more to one side can close a leg's outer seam between the legs, where it stays pulled long and shakes. A T-shirt laid 5 to 11 cm forward, its back
+  past the middle of the trunk, leaves through the chest, slips off the shoulders and stays pulled long. Move the piece so that the
+  middle of the arm, leg or trunk is inside it.
+- A body with a second skin inside it, as a bone or a mouth, counts as open there: cloth that starts that deep can still come out
+  crumpled.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
@@ -887,7 +890,9 @@ label on GitHub.
   rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
-  with sleeves (sample 9) is pinched there too.
+  with sleeves (sample 9) is pinched there too. At the top of an armpit, where the gap is under 6 mm, a particle can be
+  pushed to and fro between the two skins for good, by up to half a millimetre a step: at 3 of 10 starts of sample 6 and at 1 in 20 of
+  sample 9. The cloth counts as at rest all the same, and the simulation stops.
 - The Fitted shirt sample (12) has no placket, and each half is a
   mirrored piece, not two fronts ("Split at the mirror" makes two of it, without the placket). Its collar is as long as its number `collar` says, not as the neckline is:
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length. A collar 1 cm longer than

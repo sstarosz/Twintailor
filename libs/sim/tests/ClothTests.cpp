@@ -1018,6 +1018,84 @@ TEST_CASE("draped cloth carried under the floor is lifted when it next steps, no
     EXPECT((lowestOf(resumed) > 0.25 && resumed.fastest() < 100.0), "and so is a drape brought back");
 }
 
+TEST_CASE("a leg of two halves that starts deep inside the thigh is sewn round it, with no cloth through cloth")
+{
+    // The thigh is wider below, so that the leg stops there.
+    const Body body = bodyFrom(tests::limb({0, 60, 0}, {0, 140, 0}, 13, 5, 40));
+    constexpr double radius = 11.0, tall = 30.0;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> one = doc.add(front, Rect{.width = pi * radius, .height = tall}), other = doc.add(back, Rect{.width = pi * radius, .height = tall});
+    doc.add(Seam::between({front, one.right()}, {back, other.left()}));
+    doc.add(Seam::between({back, other.right()}, {front, one.left()}));
+    int through = 0, open = 0, looked = 0;
+    for (const double aside : {8.0, 9.0})  // the thigh's middle is inside the leg, its skin 6 and 7 cm outside
+        for (int start = 0; start < 6; ++start) {
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.8 + 0.07 * start});
+            const double way = 2.0 * pi * start / 6 + 0.2;
+            const Vec3 middle = Vec3{std::cos(way), 0, std::sin(way)} * aside;
+            Placement at(2);
+            for (std::size_t panel = 0; panel < 2; ++panel)
+                for (const Vec2 point : mesh.panels[panel].points) {
+                    const double angle = pi * static_cast<double>(panel) + 0.94 * point.x / radius;
+                    at[panel].push_back(middle + Vec3{radius * std::cos(angle), 85.0 + point.y, -radius * std::sin(angle)});
+                }
+            Cloth cloth(mesh, at);
+            run(cloth, body, 2.5);
+            ++looked, through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
+            for (const auto& panel : cloth.positions())
+                for (const Vec3& p : panel)
+                    if (distanceTo(body, p) < 0.0) {
+                        ++open;
+                        break;
+                    }
+            open += cloth.sewing() || worstStretch(mesh, cloth.positions()) > 0.3 ? 1 : 0;
+        }
+    std::printf("      of %d starts cloth goes through cloth at %d, and %d are in the body, pulled long or not sewn\n", looked, through, open);
+    EXPECT(through == 0, "it goes round the thigh as if it had started clear of it");
+    EXPECT(open == 0, "outside the body, sewn, and no longer than it was cut");
+}
+
+TEST_CASE("cloth comes out of a body that is shown again without leaping off it")
+{
+    const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32));
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 111, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    cloth.step(Body{});
+    double highest = 0.0;
+    for (int step = 0; step < 120; ++step) {
+        cloth.step(ball);
+        for (const Vec3& p : cloth.positions()[0]) highest = std::max(highest, p.y);
+    }
+    std::printf("      never higher than %.2f cm over the ball\n", highest - 115.0);
+    EXPECT(highest < 116.0, "it stays on the ball");
+    EXPECT(cloth.fastest() < 5.0, "and rests there");
+}
+
+TEST_CASE("a body that moves pushes the cloth on it ahead")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 116, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32)), 1.0);
+    double deepest = 0.0;
+    for (int step = 1; step <= 20; ++step) {
+        const double y = 100.0 + 0.8 * step;
+        const Body ball = bodyFrom(tests::limb({0, y, 0}, {0, y, 0}, 15, 15, 32));
+        cloth.step(ball);
+        for (const Vec3& p : cloth.positions()[0]) deepest = std::max(deepest, -distanceTo(ball, p));
+    }
+    std::printf("      a ball that rises by 48 cm/s: the cloth is at most %.2f cm inside it\n", deepest);
+    EXPECT(deepest < 0.1, "the ball does not sink into the cloth");
+}
+
 TEST_CASE("cloth carried into the body is put outside it without being thrown out")
 {
     // A box, and a panel flat against its front, 2 cm inside it.
