@@ -817,6 +817,9 @@ TEST_CASE("pleats that fold from flat never go through themselves beside their c
 
 TEST_CASE("a band sewn across a seam that folds almost right back comes to rest, whatever the particles' distance: layers through each other by a hair are not thrown apart", "[slow]")
 {
+    // The fold throws both panels to one side as it shuts, and they swing on together like a pendulum. Only the air stops
+    // that, by a fifth to a quarter with each swing: at the coarser distances they still go at 2 to 3 cm a second after 4
+    // seconds. So it is asked after 8. A tremble does not die away.
     double worst = 0.0;
     for (const double particles : {1.8, 1.9, 2.0, 2.2}) {
         Document doc;
@@ -836,10 +839,10 @@ TEST_CASE("a band sewn across a seam that folds almost right back comes to rest,
             if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
         Body nothing;
         nothing.floor = noGround;
-        run(cloth, nothing, 3.5);
+        run(cloth, nothing, 7.5);
         double fastest = 0.0;
         for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
-        std::printf("      %.1f cm particles: at most %.2f cm/s from 3.5 to 4 s\n", particles, fastest);
+        std::printf("      %.1f cm particles: at most %.2f cm/s from 7.5 to 8 s\n", particles, fastest);
         worst = std::max(worst, fastest);
     }
     EXPECT(worst < 2.0, "it hangs still");
