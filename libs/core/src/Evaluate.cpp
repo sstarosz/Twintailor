@@ -510,13 +510,14 @@ private:
         return !first && !pattern.edges.empty();
     }
 
-    // The edge or corner called `name`, one of the outline's. When it has none
-    // of that name: nullptr, and `what` is reported as not there.
+    // Which of the outline's edges or corners is called `name`. When it has none
+    // of that name: nothing, and `what` is reported as not there.
     template <class Item, class Name>
-    Item* named(std::vector<Item>& items, const Name& name, OpId op, const char* what) {
-        Item* found = findBy(items, name, &Item::name);
-        if (!found) error(op, std::format("{} does not exist; an earlier operation may have removed it", what));
-        return found;
+    std::optional<std::size_t> named(const std::vector<Item>& items, const Name& name, OpId op, const char* what) {
+        const auto found = std::ranges::find(items, name, &Item::name);
+        if (found != items.end()) return static_cast<std::size_t>(found - items.begin());
+        error(op, std::format("{} does not exist; an earlier operation may have removed it", what));
+        return std::nullopt;
     }
 
     // Makes `change` on a copy of the outline and keeps the copy only if all of
@@ -600,39 +601,35 @@ private:
 
     // ---- Modifying operations ----
 
-    void apply(const Curve& curve, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a curve", op, pattern)) return;
-        const Edge* edge = named(pattern.edges, curve.edge, op, "the edge to curve");
+    // An edge given another curve by `shape`, in place of the one it has.
+    template <class Shape>
+    void bend(Pattern& pattern, OpId op, const EdgeRef& name, Shape shape) {
+        const std::optional<std::size_t> edge = named(pattern.edges, name, op, "the edge to curve");
         if (!edge) return;
-        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
         attempt(pattern, op, [&](Pattern& changed) {
-            Edge& curved = changed.edges[index];
+            Edge& curved = changed.edges[*edge];
+            curved.arc.reset();
             curved.cubic.reset();
-            curved.arc = outline::arcFromBulge(changed.vertices[curved.start].position, changed.vertices[curved.end].position, value[0]);
+            shape(curved, changed.vertices[curved.start].position, changed.vertices[curved.end].position);
             return outline::Problem{};
         });
+    }
+
+    void apply(const Curve& curve, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a curve", op, pattern)) return;
+        bend(pattern, op, curve.edge, [&](Edge& curved, Vec2 start, Vec2 end) { curved.arc = outline::arcFromBulge(start, end, value[0]); });
     }
 
     void apply(const Bezier& bezier, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a free curve", op, pattern)) return;
-        const Edge* edge = named(pattern.edges, bezier.edge, op, "the edge to curve");
-        if (!edge) return;
-        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) {
-            Edge& curved = changed.edges[index];
-            const Vec2 start = changed.vertices[curved.start].position;
-            const Vec2 end = changed.vertices[curved.end].position;
-            curved.arc.reset();
-            curved.cubic = CubicCurve{start + Vec2{value[0], value[1]}, end + Vec2{value[2], value[3]}};
-            return outline::Problem{};
-        });
+        bend(pattern, op, bezier.edge, [&](Edge& curved, Vec2 start, Vec2 end) { curved.cubic = CubicCurve{start + Vec2{value[0], value[1]}, end + Vec2{value[2], value[3]}}; });
     }
 
     void apply(const Line& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a line", op, pattern)) return;
-        const Vertex* from = named(pattern.vertices, line.from, op, "the corner the line starts from");
+        const std::optional<std::size_t> from = named(pattern.vertices, line.from, op, "the corner the line starts from");
         if (!from) return;
-        const Vec2 start = from->position;
+        const Vec2 start = pattern.vertices[*from].position;
         const std::optional<Vec2> end = outline::firstHit(pattern, start, value[0]);
         if (!end) {
             error(op, "the line points away from the panel and never crosses it");
@@ -696,12 +693,11 @@ private:
 
     void apply(const AdjustPoint& adjust, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a point adjustment", op, pattern)) return;
-        const Vertex* corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
+        const std::optional<std::size_t> corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
         if (!corner) return;
-        const auto vertex = static_cast<std::size_t>(corner - pattern.vertices.data());
         attempt(pattern, op, [&](Pattern& changed) -> outline::Problem {
-            if (outline::Problem leaves = leavesTheMirrorLine(changed, vertex, {value[0], value[1]})) return leaves;
-            return outline::moveCorners(changed, {{vertex, {value[0], value[1]}}});
+            if (outline::Problem leaves = leavesTheMirrorLine(changed, *corner, {value[0], value[1]})) return leaves;
+            return outline::moveCorners(changed, {{*corner, {value[0], value[1]}}});
         });
     }
 
@@ -730,10 +726,9 @@ private:
 
     void apply(const SetLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a length", op, pattern)) return;
-        const Edge* edge = named(pattern.edges, set.edge, op, "the edge to give a length");
+        const std::optional<std::size_t> edge = named(pattern.edges, set.edge, op, "the edge to give a length");
         if (!edge) return;
-        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::setLength(changed, index, value[0], set.keeping); });
+        attempt(pattern, op, [&](Pattern& changed) { return outline::setLength(changed, *edge, value[0], set.keeping); });
     }
 
     void apply(const SetLineLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
@@ -824,12 +819,11 @@ private:
 
     void apply(const Pleats& pleats, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "pleats", op, pattern)) return;
-        const Edge* edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
+        const std::optional<std::size_t> edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
         if (!edge) return;
         const double count = std::round(value[0]);  // a whole number: its limits say so
-        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
         attempt(pattern, op, [&](Pattern& changed) {
-            outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
+            outline::Problem problem = outline::pleat(changed, *edge, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
             for (Pleat& pleat : changed.pleats)
                 if (pleat.layer == op) {
                     pleat.stitchedDown = value[4];

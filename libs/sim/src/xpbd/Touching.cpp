@@ -326,7 +326,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
         std::vector<std::vector<Neighbour>> made(asking.size());
         inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t) {
             std::vector<uint32_t> near, passed, left;
-            std::vector<std::array<Vec2, 2>> creases;  // near what asks
+            std::vector<std::pair<std::array<Vec2, 2>, bool>> creases;  // near what asks, and whether it is shut
             const auto gather = [&](const std::vector<std::vector<uint32_t>>& next, std::size_t n, std::vector<uint32_t>& into) {
                 into.clear();
                 for (const uint32_t corner : asking[n])
@@ -343,13 +343,15 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 const double corners = static_cast<double>(asked.front().size()), reach = 4.0 * pattern.neighbours;
                 const Vec2 here = middle * (1.0 / corners);
                 creases.clear();
-                for (const auto& [a, b] : pattern.creased)
-                    if (const Vec2 off = pattern.flat[a] - here; pattern.sheet[a] == pattern.sheet[asking[n].front()] && dot(off, off) < reach * reach) creases.push_back({pattern.flat[a], pattern.flat[b]});
+                for (const auto& [a, b, shut] : pattern.creased)
+                    if (const Vec2 off = pattern.flat[a] - here; pattern.sheet[a] == pattern.sheet[asking[n].front()] && dot(off, off) < reach * reach) creases.push_back({{pattern.flat[a], pattern.flat[b]}, shut});
                 for (const uint32_t other : left) {
                     if (itself && other <= n) continue;
                     const Vec2 there = laidFlat(asked[other]), way = there - middle;
-                    if (std::ranges::none_of(creases, [&](const std::array<Vec2, 2>& crease) { return crosses(here, there * (1.0 / corners), crease[0], crease[1]); }))
-                        made[n].push_back({other, static_cast<float>(dot(way, way))});
+                    bool open = false, shut = false;
+                    for (const auto& [crease, isShut] : creases)
+                        if (crosses(here, there * (1.0 / corners), crease[0], crease[1])) (isShut ? shut : open) = true;
+                    if (!open) made[n].push_back({other, shut ? 1U : 0U, static_cast<float>(dot(way, way))});
                 }
             }
         });
@@ -544,10 +546,10 @@ void Nearby::find(std::span<const Vec3> at, double reach, double close, double p
             for (std::size_t n = from; n < to; ++n) {
                 const Vec3 middle = middleOf(n);
                 for (uint32_t k = neighbours.first[n]; k < neighbours.first[n + 1]; ++k) {
-                    const auto [other, flat] = neighbours.all[k];
+                    const auto [other, acrossACrease, flat] = neighbours.all[k];
                     if (const Vec3 way = others[other] - middle; dot(way, way) >= nearly * nearly * static_cast<double>(flat)) continue;
                     Touch touch = touchOf(static_cast<uint32_t>(n), other);
-                    touch.neighbours = true;
+                    touch.neighbours = true, touch.acrossACrease = static_cast<bool>(acrossACrease);
                     if (std::ranges::none_of(touch.who, [&](uint32_t i) { return leftOut_[i] != 0; })) take(touch, reach, found);
                 }
             }

@@ -208,8 +208,8 @@ label on GitHub.
   stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
   pleat is a little thicker there than at the seam. Keeping that order costs time: about an eighth of a step of the
   Pleated skirt sample. A fold that is stitched down is held two layers in front of
-  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
-  under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
+  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn on under the
+  next panel only where one seam sews both to the band: with a seam to the band for each panel it is sewn as far as its own panel goes. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
   at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
@@ -583,9 +583,14 @@ label on GitHub.
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
     through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
     beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
-    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
-    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
-    through itself at its folds, also where the crease is a gentle one.
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a crease
+    pressed short of shut and that just across it: a sheet with such creases in a heap can go through itself at its folds, also where
+    the crease is a gentle one. A crease pressed shut or nearly (170 to 180 degrees, less in fine or thick cloth) is looked at
+    on both sides once the panel's seams are shut. What went through there while it was sewn often stays so. With every pleat of the
+    Pleated skirt sample at 180 degrees the skirt goes through itself in 44 of 72 drapes, 18 places on average (before 35 of 36, 76
+    places), at 174 degrees in 37 of 72. A pleated strip that starts 25 cm from its band does in 7 of 50 (before 25), one with a
+    second seam along a pleat in 15 of 50 (before 32). The samples' pleats have 140 degrees. A seam with such a fold is not looked at: in the Pleated skirt sample the red pleat's seam went through its fold in
+    one drape of nine while it had 180 degrees.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
     or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
@@ -643,12 +648,15 @@ label on GitHub.
 - Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
   on the body cross themselves in more places than they would without it (the
   T-shirt samples most).
-- A panel arranged inside the body is pushed out fast as the cloth falls, as is
-  cloth that finds itself in the body because the body was hidden and shown
-  again, or because the panel grew into it. Only cloth that is moved there, or
-  brought back there by undo or a file, is put outside at rest. Moved deep
-  into the body (more than about 4 cm), it may come out higher up than it went
-  in, and stretched cloth springs back.
+- A piece that is held up for its seams and starts inside the body is pushed out of it at once, as is cloth that a panel's
+  growing puts there. Stretched cloth springs back.
+- Cloth comes out of the body by the nearest skin. A piece laid past the middle of an arm or a leg comes out on its other
+  side: a sleeve laid beside the arm, so that the arm's middle is outside it, does not go round the arm, and trousers
+  that stand some 3 cm or more to one side can close a leg's outer seam between the legs, where it stays pulled long and shakes. A T-shirt laid 5 to 11 cm forward, its back
+  past the middle of the trunk, leaves through the chest, slips off the shoulders and stays pulled long. Move the piece so that the
+  middle of the arm, leg or trunk is inside it.
+- A body with a second skin inside it, as a bone or a mouth, counts as open there: cloth that starts that deep can still come out
+  crumpled.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
@@ -882,7 +890,9 @@ label on GitHub.
   rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
-  with sleeves (sample 9) is pinched there too.
+  with sleeves (sample 9) is pinched there too. At the top of an armpit, where the gap is under 6 mm, a particle can be
+  pushed to and fro between the two skins for good, by up to half a millimetre a step: at 3 of 10 starts of sample 6 and at 1 in 20 of
+  sample 9. The cloth counts as at rest all the same, and the simulation stops.
 - The Fitted shirt sample (12) has no placket, and each half is a
   mirrored piece, not two fronts ("Split at the mirror" makes two of it, without the placket). Its collar is as long as its number `collar` says, not as the neckline is:
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length. A collar 1 cm longer than
