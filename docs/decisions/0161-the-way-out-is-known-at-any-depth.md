@@ -17,8 +17,8 @@
 
 - Inside the body the distances go on from the band to the middle: from the skin inwards, each point of the grid asks the
   triangles that the points beside it are nearest to. Outside nothing changes.
-- Cloth that finds itself inside a body that is new, or shown again, comes out by and by as cloth that was put there does
-  (0143), not with the speed of the push.
+- Cloth that finds itself inside a body that was not there the step before comes out by and by as cloth that was put there
+  does (0143), not with the speed of the push. A body that takes another's place has moved, and pushes the cloth ahead.
 
 ## What follows
 

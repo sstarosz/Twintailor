@@ -1051,6 +1051,26 @@ TEST_CASE("cloth comes out of a body that is shown again without leaping off it"
     EXPECT(cloth.fastest() < 5.0, "and rests there");
 }
 
+TEST_CASE("a body that moves pushes the cloth on it ahead")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 116, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32)), 1.0);
+    double deepest = 0.0;
+    for (int step = 1; step <= 20; ++step) {
+        const double y = 100.0 + 0.8 * step;
+        const Body ball = bodyFrom(tests::limb({0, y, 0}, {0, y, 0}, 15, 15, 32));
+        cloth.step(ball);
+        for (const Vec3& p : cloth.positions()[0]) deepest = std::max(deepest, -distanceTo(ball, p));
+    }
+    std::printf("      a ball that rises by 48 cm/s: the cloth is at most %.2f cm inside it\n", deepest);
+    EXPECT(deepest < 0.1, "the ball does not sink into the cloth");
+}
+
 TEST_CASE("cloth carried into the body is put outside it without being thrown out")
 {
     // A box, and a panel flat against its front, 2 cm inside it.
