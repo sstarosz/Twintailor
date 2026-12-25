@@ -82,7 +82,7 @@ public:
 private:
     // The distances near the surface; false if it was called off.
     bool measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);
-    bool measureDeep(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);  // and those deeper inside
+    bool measureDeep(const BodySurface& surface, std::span<const uint32_t> nearest, Progress* progress);  // and those deeper inside
     void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
     template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;

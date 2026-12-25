@@ -5,12 +5,9 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <numbers>
-#include <queue>
 #include <span>
-#include <tuple>
 
 #include "Faces.h"
 #include "Spread.h"
@@ -142,41 +139,116 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
     if (progress) progress->done = 1.0F;
 }
 
-// Deeper inside the body than the band: from its skin inwards each point asks the triangles that the points beside it are
-// nearest to. Without that all of the deep would be as far from the skin, and no way out of it known.
-bool DistanceField::measureDeep(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress) {
-    struct Asked {
-        double away;
-        std::size_t point;
-        uint32_t triangle;
-        bool operator>(const Asked& other) const { return std::tie(away, point, triangle) > std::tie(other.away, other.point, other.triangle); }
+// Deeper inside the body than the band each point asks the triangle that is nearest to the nearest point of the band, and
+// those of the points beside it. Without that all of the deep would be as far from the skin, and no way out of it known.
+//
+// The nearest point of the band is found row by row, first along x, then of those along y, then along z (Felzenszwalb and
+// Huttenlocher, Distance Transforms of Sampled Functions, 2012), so the work is the same for each point however deep it is.
+// Each point is worked out from what is not being changed, so the field is the same however many threads there are.
+bool DistanceField::measureDeep(const BodySurface& surface, std::span<const uint32_t> nearest, Progress* progress) {
+    const auto width = static_cast<std::size_t>(nx_), height = static_cast<std::size_t>(ny_), depth = static_cast<std::size_t>(nz_), layer = width * height;
+    const auto calledOff = [&] { return progress && progress->stop; };
+    const auto isDeep = [&](std::size_t i) { return nearest[i] == none && !(distance_[i] > 0.0F); };
+    const auto besideOf = [&](std::size_t i, const auto& look) {
+        const std::size_t x = i % width, y = i / width % height, z = i / layer;
+        if (x > 0) look(i - 1);
+        if (x + 1 < width) look(i + 1);
+        if (y > 0) look(i - width);
+        if (y + 1 < height) look(i + width);
+        if (z > 0) look(i - layer);
+        if (z + 1 < depth) look(i + layer);
     };
-    std::priority_queue<Asked, std::vector<Asked>, std::greater<>> next;
-    const auto askBeside = [&](std::size_t from) {
-        const int x = static_cast<int>(from % nx_), y = static_cast<int>(from / nx_ % ny_), z = static_cast<int>(from / nx_ / ny_);
-        for (const std::array<int, 3>& n : {std::array{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}}) {
-            if (n[0] < 0 || n[1] < 0 || n[2] < 0 || n[0] >= nx_ || n[1] >= ny_ || n[2] >= nz_) continue;
-            const std::size_t i = indexOf(n[0], n[1], n[2]);
-            if (!std::isnan(distance_[i])) continue;
-            const std::array<uint32_t, 3>& t = surface.triangles[nearest[from]];
-            const Vec3 at = origin_ + Vec3{static_cast<double>(n[0]), static_cast<double>(n[1]), static_cast<double>(n[2])} * cell_;
-            next.push({length(at - nearestOn(at, surface.points[t[0]], surface.points[t[1]], surface.points[t[2]])), i, nearest[from]});
+    // Of each point of the grid the nearest one at the band's inner edge, as far as the rows gone through say.
+    std::vector<uint32_t> edge(distance_.size(), none);
+    std::atomic<bool> isAnyDeep{false};
+    spread(depth, [&](std::size_t z) {
+        for (std::size_t i = z * layer; i < (z + 1) * layer; ++i) {
+            if (distance_[i] >= 0.0F || nearest[i] == none) continue;
+            besideOf(i, [&](std::size_t n) {
+                if (isDeep(n)) edge[i] = static_cast<uint32_t>(i);
+            });
+            if (edge[i] != none) isAnyDeep = true;
+        }
+    });
+    if (!isAnyDeep) {  // or a surface that is inside out, whose band says that its inside is outside
+        std::ranges::replace_if(distance_, [](float d) { return std::isnan(d); }, static_cast<float>(-band_));
+        return true;
+    }
+    struct Reigns {
+        double from;    // along the row, from here on it is the nearest
+        double at;      // where in the row it was found
+        double beside;  // how far from the row it is, squared
+        uint32_t edge;
+    };
+    const auto alongRow = [&](std::vector<Reigns>& reign, std::size_t first, std::size_t step, std::size_t count) {
+        reign.clear();
+        for (std::size_t n = 0; n < count; ++n) {
+            const uint32_t of = edge[first + n * step];
+            if (of == none) continue;
+            const std::size_t i = first + n * step;
+            const double at = static_cast<double>(n), x = static_cast<double>(of % width) - static_cast<double>(i % width), y = static_cast<double>(of / width % height) - static_cast<double>(i / width % height),
+                         z = static_cast<double>(of / layer) - static_cast<double>(i / layer), beside = x * x + y * y + z * z;
+            double from = -std::numeric_limits<double>::max();
+            while (!reign.empty()) {
+                const Reigns& last = reign.back();
+                from = (beside + at * at - last.beside - last.at * last.at) / (2.0 * (at - last.at));
+                if (from > last.from) break;
+                reign.pop_back();
+                from = -std::numeric_limits<double>::max();
+            }
+            reign.push_back({from, at, beside, of});
+        }
+        if (reign.empty()) return;
+        for (std::size_t n = 0, now = 0; n < count; ++n) {
+            while (now + 1 < reign.size() && reign[now + 1].from <= static_cast<double>(n)) ++now;
+            edge[first + n * step] = reign[now].edge;
         }
     };
-    for (std::size_t i = 0; i < distance_.size(); ++i)
-        if (distance_[i] < 0.0F && nearest[i] != none) askBeside(i);
-    for (std::size_t looked = 0; !next.empty(); ++looked) {
-        if (looked % 4096 == 0 && progress && progress->stop) return false;
-        const Asked one = next.top();
-        next.pop();
-        if (!std::isnan(distance_[one.point])) continue;
-        distance_[one.point] = static_cast<float>(-one.away);
-        nearest[one.point] = one.triangle;
-        askBeside(one.point);
+    spread(depth, [&](std::size_t z) {
+        if (calledOff()) return;
+        std::vector<Reigns> reign;
+        for (std::size_t y = 0; y < height; ++y) alongRow(reign, z * layer + y * width, 1, width);
+        for (std::size_t x = 0; x < width; ++x) alongRow(reign, z * layer + x, width, height);
+    });
+    spread(height, [&](std::size_t y) {
+        if (calledOff()) return;
+        std::vector<Reigns> reign;
+        for (std::size_t x = 0; x < width; ++x) alongRow(reign, y * width + x, layer, depth);
+    });
+    if (calledOff()) return false;
+    // From here on `edge` holds triangles: the nearest one found so far.
+    spread(depth, [&](std::size_t z) {
+        for (std::size_t i = z * layer; i < (z + 1) * layer; ++i) edge[i] = isDeep(i) ? nearest[edge[i]] : nearest[i];
+    });
+    // Every other point asks those beside it, which are then not changed, and then the rest does. The few near the middle of
+    // the body that find a nearer triangle so are asked again. In a body several times a person's size some are not done after
+    // eight times, by a small part of a cell: too little to wait for.
+    std::atomic<bool> isChanging = true;
+    for (int half = 0; half < 8 && (half < 2 || isChanging); ++half) {
+        isChanging = false;
+        spread(depth, [&](std::size_t z) {
+            if (calledOff()) return;
+            for (std::size_t y = 0; y < height; ++y)
+                for (std::size_t x = (y + z + static_cast<std::size_t>(half)) % 2; x < width; x += 2) {
+                    const std::size_t i = z * layer + y * width + x;
+                    if (!isDeep(i)) continue;
+                    const Vec3 at = origin_ + Vec3{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)} * cell_;
+                    const auto awayFrom = [&](uint32_t triangle) {
+                        const std::array<uint32_t, 3>& t = surface.triangles[triangle];
+                        return length(at - nearestOn(at, surface.points[t[0]], surface.points[t[1]], surface.points[t[2]]));
+                    };
+                    double away = awayFrom(edge[i]);
+                    uint32_t last = none;
+                    besideOf(i, [&](std::size_t n) {
+                        if (edge[n] == none || edge[n] == edge[i] || edge[n] == last || distance_[n] > 0.0F) return;
+                        last = edge[n];
+                        if (const double other = awayFrom(last); other < away) away = other, edge[i] = last, isChanging = true;
+                    });
+                    distance_[i] = static_cast<float>(-away);
+                }
+        });
     }
-    for (float& d : distance_)
-        if (std::isnan(d)) d = static_cast<float>(-band_);
-    return true;
+    return !calledOff();
 }
 
 // Between its points the grid's distances run straight, so that over a narrow round of the skin they say that cloth just

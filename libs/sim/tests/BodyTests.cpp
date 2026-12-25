@@ -1,9 +1,12 @@
 // Unit tests of Body.cpp: bodies the cloth rests on, made of surfaces.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -168,6 +171,20 @@ TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
             EXPECT(dot(contact.outward, aside) > 0.95, "and out is aside, not up");
         }
     EXPECT(field.steepest() < 1.1, "and nowhere does the distance jump");
+}
+
+TEST_CASE("a large surface that is inside out has a grid too, and one called off at any time is nothing")
+{
+    BodySurface ball = tests::limb({0, 40, 0}, {0, 40, 0}, 40, 40, 48);
+    for (int stops = 0; stops < 12; ++stops) {
+        Progress progress;
+        std::jthread later([&] { std::this_thread::sleep_for(std::chrono::milliseconds(8 * stops)), progress.stop = true; });
+        const DistanceField field(ball, &progress);
+        const double middle = field.contact({0, 40, 0}).distance;
+        EXPECT((middle > 1e6 || std::abs(middle + 40.0) < 0.5), "all of it or nothing");
+    }
+    for (std::array<uint32_t, 3>& t : ball.triangles) std::swap(t[1], t[2]);
+    EXPECT(DistanceField(ball).contact({0, 40, 0}).distance < -3.0, "its middle is inside all the same");
 }
 
 TEST_CASE("a point that is no number is far from every body")

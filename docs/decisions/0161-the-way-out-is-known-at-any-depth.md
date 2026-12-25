@@ -15,8 +15,11 @@
 
 ## Decision
 
-- Inside the body the distances go on from the band to the middle: from the skin inwards, each point of the grid asks the
-  triangles that the points beside it are nearest to. Outside nothing changes.
+- Inside the body the distances go on from the band to the middle: each point of the grid asks the triangle nearest to the
+  nearest point of the band, found row by row, and those that the points beside it ask. Outside nothing changes.
+- That takes as long for each point however deep it is, and is shared among the cores. A first version went from the skin inwards,
+  the nearest point first, on one core: a ball 4 m across took 38 s in place of 5, and two tests waited in vain. This takes 10 s,
+  and the sample avatar as long as before.
 - Cloth that finds itself inside a body that was not there the step before comes out by and by as cloth that was put there
   does (0143), not with the speed of the push. A body that takes another's place has moved, and pushes the cloth ahead.
 
