@@ -230,7 +230,8 @@ private:
         Vec3 way;
         double apart = 0.0, whole = 0.0;
     };
-    std::vector<MovedLayers> movedLayers_;        // near each other in one garment, one of them moved out
+    std::vector<std::vector<MovedLayers>> movedLayers_;  // near each other in one garment, one of them moved out; what each stretch of the pairs found
+    std::vector<char> isMoved_;                   // of each particle: whether it is moved out this time
     std::vector<Vec3> wayOut_;                    // of each particle
     std::vector<char> fromAnother_;               // of each particle: whether what it is through, or is gone through by, is another panel
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
@@ -316,10 +317,11 @@ private:
         std::size_t place = 0;
         const Touching* which = nullptr;
     };
-    std::vector<Pushed> pushedAt_;
+    std::vector<Pushed> pushedAt_, pushedInOrder_;  // as they were pushed, and in the order of the pairs
     std::vector<Vec3> ahead_;                     // how far each particle goes, and which way, before room is found again
     std::vector<double> farAhead_;                // how far that is
     std::vector<double> further_;                 // how much further round each the search looked
+    double goodFor_ = 0.0;                        // cm each may go until the search is made again, beside that
     std::vector<double> room_;                    // how far from that way each particle may be
     // A wall between the two of a pair that may meet, where room was found: `way` points from the second to the first,
     // which are `apart` along it. Each moves towards the other only as far as its share of `apart`, shared as far as each
