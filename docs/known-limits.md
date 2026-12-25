@@ -885,7 +885,9 @@ label on GitHub.
   rating's "three sheets hung between two arms 5 mm apart". In a gap of 8 mm they rest.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
-  with sleeves (sample 9) is pinched there too.
+  with sleeves (sample 9) is pinched there too. At the top of an armpit, where the gap is under 6 mm, a particle can be
+  pushed to and fro between the two skins for good, by up to half a millimetre a step: at 3 of 10 starts of sample 6 and at 1 in 20 of
+  sample 9. The cloth counts as at rest all the same, and the simulation stops.
 - The Fitted shirt sample (12) has no placket, and each half is a
   mirrored piece, not two fronts ("Split at the mirror" makes two of it, without the placket). Its collar is as long as its number `collar` says, not as the neckline is:
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length. A collar 1 cm longer than
