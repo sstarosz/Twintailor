@@ -255,7 +255,8 @@ private:
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
-    std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
+    Finds<Through> throughIn_;
+    Finds<uint32_t> folded_;                      // of the listed pairs, the sides that are neighbours
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
     WrongParts wrongParts_;                       // the parts of it that are to go back
@@ -285,14 +286,13 @@ private:
         std::vector<std::pair<uint32_t, double>> reached;  // walls that hold cloth back just now, and how much of each the first may go
     };
     std::vector<Near> nearIn_;
-    std::vector<Touching> touching_;     // all that each found touching
     std::vector<double> room_;           // how far each particle may go from where it was when room was found
     std::vector<char> atLeastRoom_;      // of each: one while it may have more
     std::vector<uint32_t> asked_;        // those whose room is worked out just now
     double leastRoom_ = 0.0, movedAtRoom_ = 0.0;  // what room was found with: the least there is, and how far the one that moved most had moved
     std::vector<double> partOfWay_;      // and how much of the way it went it may go just now
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
-    std::vector<Vec3> roomFrom_;
+    std::vector<Vec3> roomFrom_, went_;  // where each particle was when room was found, and how it went from there
 };
 
 // What each of these is for is said at Cloth, which hands them on.
