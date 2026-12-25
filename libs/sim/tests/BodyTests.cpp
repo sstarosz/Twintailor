@@ -176,15 +176,20 @@ TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
 TEST_CASE("a large surface that is inside out has a grid too, and one called off at any time is nothing")
 {
     BodySurface ball = tests::limb({0, 40, 0}, {0, 40, 0}, 40, 40, 48);
-    for (int stops = 0; stops < 12; ++stops) {
+    const Vec3 middle{0, 40, 0};
+    const auto begun = std::chrono::steady_clock::now();
+    const double whole = DistanceField(ball).contact(middle).distance;
+    const auto takes = std::chrono::steady_clock::now() - begun;
+    EXPECT((whole < -38.0 && whole > -40.0), "the middle is as deep as the ball is round");
+    // From at once until after it is done, however fast the machine is.
+    for (int stops = 0; stops < 16; ++stops) {
         Progress progress;
-        std::jthread later([&] { std::this_thread::sleep_for(std::chrono::milliseconds(8 * stops)), progress.stop = true; });
-        const DistanceField field(ball, &progress);
-        const double middle = field.contact({0, 40, 0}).distance;
-        EXPECT((middle > 1e6 || std::abs(middle + 40.0) < 0.5), "all of it or nothing");
+        std::jthread later([&] { std::this_thread::sleep_for(takes * stops / 12), progress.stop = true; });
+        const double said = DistanceField(ball, &progress).contact(middle).distance;
+        EXPECT((said > 1e6 || said == whole), "all of it or nothing");
     }
     for (std::array<uint32_t, 3>& t : ball.triangles) std::swap(t[1], t[2]);
-    EXPECT(DistanceField(ball).contact({0, 40, 0}).distance < -3.0, "its middle is inside all the same");
+    EXPECT(DistanceField(ball).contact(middle).distance < -3.0, "its middle is inside all the same");
 }
 
 TEST_CASE("a point that is no number is far from every body")
