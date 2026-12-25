@@ -453,7 +453,8 @@ template <class T> void emptied(std::vector<std::vector<T>>& lists, std::size_t 
 template <class Found, class Each> void Nearby::eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, std::vector<std::vector<Found>>& into, const Each& each) {
     const bool itself = &asking == &asked;
     inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
-        std::vector<Found>& found = into[stretch];
+        // Taken in hand while it grows: the lists lie side by side in memory, and the cores would wait for each other at each entry.
+        std::vector<Found> found = std::move(into[stretch]);
         for (auto group = static_cast<uint32_t>(from); group < to; ++group) {
             const Eight& eight = asking.boxes[group];
             struct Asking {
@@ -489,6 +490,7 @@ template <class Found, class Each> void Nearby::eachPair(const Groups& asking, c
                 }
             });
         }
+        into[stretch] = std::move(found);
     });
 }
 

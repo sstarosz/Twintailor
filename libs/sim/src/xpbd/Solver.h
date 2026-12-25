@@ -246,6 +246,7 @@ private:
     };
     std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
     std::vector<Whole> wholes_;                        // of each such first panel
+    std::vector<uint32_t> heldBy_;                     // of each such first panel: a particle that held it when that was last looked for
     std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
     std::vector<uint32_t> garmentOf_;                  // of each panel: one of those that seams join with it, the same for all of them
     // keepGoing()'s: cloth near each other.
@@ -285,9 +286,15 @@ private:
         // flat pulls them together as hard as they are pushed apart, in every sub-step. With friction as strong as that push
         // a pleat turned to and fro for ever.
         bool besideCrease = false;
-        double pushed = 0.0;       // cm: how far apart they were pushed in this sub-step
     };
     std::vector<std::vector<Touching>> touchingIn_;  // what each stretch of the pairs finds
+    // How far apart they were pushed in this sub-step, in cm, one list after another; and those that were, which are few.
+    std::vector<double> pushed_;
+    struct Pushed {
+        std::size_t place = 0;
+        const Touching* which = nullptr;
+    };
+    std::vector<Pushed> pushedAt_;
     std::vector<Vec3> ahead_;                     // how far each particle goes, and which way, before room is found again
     std::vector<double> farAhead_;                // how far that is
     std::vector<double> further_;                 // how much further round each the search looked
@@ -335,6 +342,8 @@ private:
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;
     // goOnTogether() moves them on together, and those that go different ways are found by measureRoom().
     std::vector<char> noWalls_, differ_;
+    std::vector<std::vector<std::array<uint32_t, 2>>> goTogetherIn_;  // measureRoom()'s: two panels that do, as each stretch of the pairs finds them
+    std::vector<double> nearestNoSide_;  // cm, of each particle: the nearest it is to cloth with no way between them
     std::vector<uint32_t> groupOf_;
     struct Group {
         Vec3 moving;
