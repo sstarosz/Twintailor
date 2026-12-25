@@ -30,7 +30,7 @@
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
-// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a pressed crease, are passed by.
+// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a crease pressed short of shut, are passed by.
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
@@ -106,7 +106,7 @@ struct Particles {
 class SelfContact {
 public:
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
-    // Which of its particles take part, which are sewn to each other, and the sides on a pressed crease: before the first
+    // Which of its particles take part, which are sewn to each other, and the sides on a crease pressed short of shut: before the first
     // search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
                    const std::vector<std::array<uint32_t, 2>>& creased = {});
@@ -298,6 +298,7 @@ private:
         double give = 0.0;
         uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
         bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
+        bool shut = false;  // a crease turned as far as its two layers let it: they lie on each other, and may touch
     };
     struct Thread {
         uint32_t a = 0, b = 0;

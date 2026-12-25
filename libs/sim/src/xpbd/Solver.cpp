@@ -276,7 +276,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                         const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
+                        const double turn = turnOf(turned, stands, panel.layerGap);
+                        hinges_.push_back({.a = first + along[0], .b = first + along[1], .left = first + along[2], .right = first + far, .turn = turn, .hold = line.holdAt((sideFrom + sideTo) * 0.5), .shut = std::abs(turn) < std::abs(radians(turned))});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -543,7 +544,7 @@ void Solver::readyContact() {
         if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
     std::vector<std::array<uint32_t, 2>> creased;
     for (const Hinge& hinge : hinges_)
-        if (!hinge.beside) creased.push_back({hinge.a, hinge.b});
+        if (!hinge.beside && !hinge.shut) creased.push_back({hinge.a, hinge.b});
     contact_.lookAmong(cloth_, sewn, passedBy, frozen, creased);
 }
 
@@ -1235,8 +1236,9 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
             if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
-    // no pattern says how near the two may come. So are those across a pressed crease, which itself says how its two sides
-    // lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them.
+    // no pattern says how near the two may come. So are those across a crease pressed part of the way, which itself says how
+    // its two sides lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them. A crease
+    // pressed shut only turns the two triangles at its line, and lays the cloth beyond them on itself.
     Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased}, passedBy, frozen);
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);

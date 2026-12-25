@@ -623,6 +623,30 @@ TEST_CASE("pleats pressed flat hang without going through themselves, however fa
         }
 }
 
+TEST_CASE("pleats pressed shut hang from a band without going through themselves at their folds")
+{
+    // Four knife pleats 3 cm deep in thin wool, 42 cm long and sewn to a band held still. Shut, the two sides of a fold lie on
+    // each other from the fold on, and the cloth beside it is as near as cloth may come.
+    for (const double distance : {1.75, 1.85, 1.95, 2.05, 2.15, 2.25, 2.35, 2.45}) {
+        Document doc;
+        const FabricId wool = doc.add(Fabric{.name = "wool", .thickness = 0.06, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0});
+        const PanelId band = doc.add(Panel{.name = "band", .fabric = wool}), strip = doc.add(Panel{.name = "strip", .fabric = wool});
+        const OpRef<Rect> held = doc.add(band, Rect{.width = 12_cm, .height = 4_cm}), rect = doc.add(strip, Rect{.width = 12_cm, .height = 42_cm});
+        doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 18.3_cm, .stitchedDown = 14_cm, .angle = 180_deg});
+        doc.add(Seam::between({band, held.bottom()}, {strip, rect.top()}));
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 100, 0}});
+        doc.arrange(strip, Arrangement{.placed = true, .at = {0, 76, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (uint32_t point = 0; point < mesh.panels[0].points.size(); ++point) cloth.pin(0, point);
+        run(cloth, Body{}, 2.0);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      pleats pressed shut at %.2f cm: %zu triangles through each other, fastest %.1f cm/s\n", distance, through, cloth.fastest());
+        EXPECT(cloth.sound(), "every position is still a number");
+        EXPECT((through == 0), "no cloth goes through cloth");
+    }
+}
+
 //----------------------------------------------------------------------------
 // The cloth falling, hanging and resting.
 
