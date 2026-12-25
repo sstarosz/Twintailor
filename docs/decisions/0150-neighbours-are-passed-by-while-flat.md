@@ -67,7 +67,7 @@ falls on a light one, which sinks in a heap; before this change it went through 
 
 - A crease turns only the two triangles at its line. Pressed shut or nearly, to 170 degrees and more, it lays the cloth beyond them on itself, and nothing kept that cloth from going through.
   Neighbours on either side of such a crease are now looked at like others in a panel, and asked no more room than the wedge
-  between the two layers has.
+  between the two layers has. They are so once the panel's seams are shut, not while it is sewn (below).
 - A crease pressed less is passed by as before. Its two sides stand clear of each other: a strip with four knife pleats of 140, 150, 160
   and 170 degrees went through itself at none of 40 particle distances each.
 - Why 170: with neighbours passed by across every crease the same strip, particles 1.7 to 2.6 cm apart, went through itself at 2 of 40 distances
@@ -81,7 +81,12 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - The skirt samples have pleats of 140 degrees, so this changes nothing in them.
 - The price is asked by the Pleated skirt with all its pleats pressed to 180 degrees, on the body, 120 particle distances (Linux):
   mean number of crossings 28 (before 89), without any at 44 (before 6). But its waistband folded over the skirt at 21 (before 12):
-  that may be chance, or the pleats that are pushed open tip it, as when every crease was looked at.
-- With all its pleats pressed to 174 degrees that skirt goes through itself at 18 of 48 particle distances (before 39).
+  the pleats that were pushed open tipped it, as when every crease was looked at. This is cured, see the next point.
+- **Not while the panel is sewn** (25 December). A waistband sewn to a skirt with pleats of 180 degrees over a loose shirt was folded over after 1 s at 9 of
+  48 particle distances, on main at 1. The pleats' layers pushed each other, and were moved out of each other, while the seams were still
+  drawn shut, and tipped the band: with both left out until the seams are shut it is folded at 1. Leaving out either alone, half the push, or the row at the seam did
+  not do. What crosses while it is sewn comes apart after: the strip above goes through itself at 3 of 280 (170 to 180 degrees, 40 each).
+  On the body less of it does: that skirt with all its pleats at 174 degrees goes through itself at 26 of 48 (12 when looked at from the start, 39 before all this),
+  at 180 at 31 (29, 46).
 - Not done: the same across a seam that folds the cloth shut. Tried, it left such a seam as it was (19 of 40 particle distances with all pleats
   shut, before 17), and pushing cloth apart there while it is tangled made it worse.

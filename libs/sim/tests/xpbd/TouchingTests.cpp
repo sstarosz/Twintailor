@@ -150,16 +150,16 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
     EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
 }
 
-TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not")
+TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not, and across one pressed shut they are said to be")
 {
     const Crumpled cloth(22);
     // A crease along a line of particles across the sheet: every side whose two ends lie on it.
     const double line = cloth.flat[cloth.flat.size() / 2].x;
-    std::vector<std::array<uint32_t, 2>> creased;
+    std::vector<PressedSide> creased, shut;
     for (const std::array<uint32_t, 2>& side : cloth.sides)
-        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back(side);
+        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back({side[0], side[1], false}), shut.push_back({side[0], side[1], true});
     REQUIRE(creased.size() > 5);
-    const auto neighbours = [&](const std::vector<std::array<uint32_t, 2>>& creases) {
+    const auto neighbours = [&](const std::vector<PressedSide>& creases) {
         Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true, creases}, cloth.leftOut);
         const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
         std::vector<Touch> only{found.begin(), found.end()};
@@ -178,6 +178,9 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     std::erase_if(expected, across);
     EXPECT((!expected.empty() && expected.size() < all.size()), "some neighbours lie across the crease, some do not");
     EXPECT((neighbours(creased) == expected), "those across it are passed by, and no others");
+    const std::vector<Touch> atShut = neighbours(shut);
+    EXPECT((atShut == all), "pressed shut it hides none");
+    EXPECT(std::ranges::all_of(atShut, [&](const Touch& touch) { return touch.acrossACrease == across(touch); }), "those across it are known, and no others");
 }
 
 TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")

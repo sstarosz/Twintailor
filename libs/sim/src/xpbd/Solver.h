@@ -118,10 +118,10 @@ public:
         uint32_t a, b, face;  // the side a-b goes through the triangle
     };
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
-    // Which of its particles take part, which are sewn to each other, and the sides on a crease pressed short of shut: before the first
+    // Which of its particles take part, which are sewn to each other, and the sides on a crease: before the first
     // search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
-                   const std::vector<std::array<uint32_t, 2>>& creased = {});
+                   const std::vector<PressedSide>& creased = {});
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     bool isOld(const Particles& cloth, double touching);
@@ -148,6 +148,7 @@ public:
 private:
     friend struct SolverParts;
     template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
+    static bool isInTheMaking(const Particles& cloth, const Touch& touch);
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
     const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
     std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;
