@@ -1702,6 +1702,18 @@ void WrongParts::forgetTheCut() {
     for (const auto& [a, b] : cut_) atCut_[a] = atCut_[b] = 0;
 }
 
+// It is not begun anew at once: cloth that is pressed through again each time it is out would be moved for good.
+void WrongParts::comesClear(std::size_t panel, int times) {
+    if (eager_[panel] == 1.0) return;
+    eager_[panel] = std::min(1.0, eager_[panel] * std::pow(moreAgain, times));
+    if (eager_[panel] == 1.0) leastIn_[panel] = std::numeric_limits<double>::infinity();
+}
+
+void WrongParts::nothingIsThrough() {
+    ways_.clear(), passedBy_ = inVain_ = linesTogether_ = 0;
+    for (std::size_t panel = 0; panel < panels_; ++panel) comesClear(panel, 1);
+}
+
 void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides, std::span<const std::array<uint32_t, 2>> sideFaces, std::span<const Through> through) {
     ways_.assign(through.size(), {});
     // Where nothing was found to go back for a tenth of a second, the cloth mostly stays as it is for good: from then on it
@@ -1777,10 +1789,9 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
         return !ends_.empty() && findSmallest(faces, through, line);
     });
     for (std::size_t panel = 0; panel < panels_; ++panel) {
-        if (wrongIn_[panel] == 0.0) eager_[panel] = std::min(1.0, eager_[panel] * std::pow(moreAgain, times));
+        if (wrongIn_[panel] == 0.0) comesClear(panel, times);
         else if (wrongIn_[panel] < leastIn_[panel]) leastIn_[panel] = wrongIn_[panel];
         else eager_[panel] *= std::pow(lessEach, times);
-        if (eager_[panel] == 1.0 && wrongIn_[panel] == 0.0) leastIn_[panel] = std::numeric_limits<double>::infinity();
     }
     inVain_ = std::ranges::all_of(ways_, [](const Way& way) { return way.what == Goes::Unknown; }) ? std::min(inVain_ + 1, longInVain + rarest) : 0;
 }
@@ -1911,6 +1922,11 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     if (stop && *stop) return;
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
+}
+
+void SelfContact::beginStep() {
+    for (std::vector<Stopped>& stopped : stoppedIn_) stopped.clear();
+    std::ranges::fill(noWalls_, 0);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching, double seconds) {
@@ -2223,7 +2239,7 @@ void SelfContact::moveOut(Particles& cloth) {
         if (lookAt_[i] != 0) untangledAt_[i] = cloth.at[i];
     if (through_.empty()) {
         for (Tried& of : tried_) of.eagerness = std::min(1.0, of.eagerness * eagerAgain), of.fewest = 0;
-        ofTangle_.clear(), wrongParts_.tryAgain();
+        ofTangle_.clear(), wrongParts_.nothingIsThrough();
         inVain_ = 0, cloth.pushedInVain = false;
         return;
     }
@@ -4410,7 +4426,8 @@ void Solver::noteSpeedNearThrough() {
 
 // Cloth is moved out by being set down elsewhere, which stretches the cloth round it. That stretch is no force of the cloth:
 // drawing itself together again it may bring the cloth back, but not throw it. So a particle there gets no faster than it was,
-// beside what falling gives it. That is measured from the speed all cloth there has together, which it keeps.
+// beside what falling gives it. That is measured from the speed all cloth there has together, which it keeps: what one of them
+// loses all of them get back, else what goes through cloth would fall slower.
 void Solver::gainNoSpeedNearThrough(const Now& now) {
     findSpeedOfPlaces();
     for (std::size_t n = 0; n < nearThrough_.size(); ++n) {
@@ -4418,8 +4435,12 @@ void Solver::gainNoSpeedNearThrough(const Now& now) {
         if (cloth_.lightness[i] == 0.0) continue;
         const Vec3 together = speedOfAll_[nearWith_[i]].push, own = cloth_.speed[i] - together;
         const double fast = length(own), most = speedNearThrough_[n] + gravity * now.h;
-        if (fast > most) cloth_.speed[i] = together + own * (most / fast);
+        if (fast <= most) continue;
+        cloth_.speed[i] = together + own * (most / fast);
+        speedOfAll_[nearWith_[i]].lost = speedOfAll_[nearWith_[i]].lost + own * ((1.0 - most / fast) / cloth_.lightness[i]);
     }
+    for (const uint32_t i : nearThrough_)
+        if (const SpeedOfAll& all = speedOfAll_[nearWith_[i]]; cloth_.lightness[i] != 0.0) cloth_.speed[i] = cloth_.speed[i] + all.lost * (1.0 / all.weight);
 }
 
 void Solver::step(const Body& body, const std::atomic<bool>* stop) {
@@ -4446,6 +4467,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
         laps.lap(StepPart::Folds);
     };
     const bool looksForSkin = now.field != nullptr;
+    contact_.beginStep();
     for (int sub = 0; sub < substeps_; ++sub) {
         if (stop && *stop) return;
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {

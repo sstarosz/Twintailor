@@ -272,9 +272,10 @@ TEST_CASE("cloth that is pressed through cloth again each time it is out is left
     EXPECT(last < 0.2 * first, "and less and less as it is pressed through again, so that it can rest");
 }
 
-TEST_CASE("cloth that lies through other cloth is moved out as far each time for two seconds, though no crossing is gone yet")
+TEST_CASE("cloth that lies through other cloth is still moved out after two seconds, though no crossing is gone yet")
 {
-    // One particle of the upper sheet stays through the lower one, whatever it is moved.
+    // One particle of the upper sheet stays through the lower one, whatever it is moved. For half a second it is moved as the part
+    // that goes back, three times as far as cloth of which that is not known, and then as such cloth.
     TwoSheets sheets;
     Particles& cloth = sheets.cloth;
     const std::size_t pressed = across * across + across + 1;
@@ -297,7 +298,7 @@ TEST_CASE("cloth that lies through other cloth is moved out as far each time for
     const double later = movedOut();
     std::printf("      through other cloth it is moved out by %.4f cm at first, by %.4f after two seconds\n", first, later);
     EXPECT(first > 0.0, "cloth through cloth is moved out");
-    EXPECT(later > 0.99 * first, "and no less after two seconds");
+    EXPECT(later > 0.33 * first, "and after two seconds as far as cloth of which no part is known to go back");
 }
 
 TEST_CASE("one particle that is thrown to and fro does not have all cloth searched each time")

@@ -130,6 +130,7 @@ public:
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
+    void nothingIsThrough();
     void tryAgain();
     // What it knows from before, for cloth that is made again: Going's last three.
     void remembered(std::vector<double>& eager, std::vector<double>& least, std::array<int, 3>& looked) const { eager = eager_, least = leastIn_, looked = {inVain_, passedBy_, linesTogether_}; }
@@ -140,6 +141,7 @@ public:
     }
 
 private:
+    void comesClear(std::size_t panel, int times);
     uint32_t rootOf(uint32_t line);
     uint32_t groupOf(uint32_t point);
     void own(uint32_t point);
@@ -217,6 +219,8 @@ public:
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
                    const std::atomic<bool>* stop = nullptr);
 
+    // Each step begins from the places and speeds alone, as one does whose cloth is made again from its file.
+    void beginStep();
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     // It is asked again `seconds` later; until then the cloth goes on as it does.
     bool isOld(const Particles& cloth, double touching, double seconds);
@@ -877,6 +881,7 @@ private:
     struct SpeedOfAll {
         Vec3 push{};  // speed times weight
         double weight = 0.0;
+        Vec3 lost{};  // of push
     };
     std::vector<uint32_t> nearThrough_, nearWith_;  // the particles there since the last look; and of each: the first of its place
     std::vector<SpeedOfAll> speedOfAll_;         // of the first of each place
