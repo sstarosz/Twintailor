@@ -541,7 +541,7 @@ void Nearby::find(std::span<const Vec3> at, double reach, double close, double p
                     const auto [other, acrossACrease, flat] = neighbours.all[k];
                     if (const Vec3 way = others[other] - middle; dot(way, way) >= nearly * nearly * static_cast<double>(flat)) continue;
                     Touch touch = touchOf(static_cast<uint32_t>(n), other);
-                    touch.neighbours = true, touch.acrossACrease = acrossACrease != 0;
+                    touch.neighbours = true, touch.acrossACrease = static_cast<bool>(acrossACrease);
                     if (std::ranges::none_of(touch.who, [&](uint32_t i) { return leftOut_[i] != 0; })) take(touch, reach, found);
                 }
             }
