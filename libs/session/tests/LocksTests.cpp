@@ -1,5 +1,3 @@
-// Unit tests of Locks.cpp: what may not be dragged, because a formula decides it.
-
 #include <algorithm>
 #include <string>
 #include <vector>

@@ -1,6 +1,3 @@
-// Unit tests of PlacingCommands.cpp: what moving, turning, scaling and placing
-// panels does to the work.
-
 #include <cmath>
 #include <string>
 

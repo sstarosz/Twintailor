@@ -1,22 +1,4 @@
 #pragma once
-// The selected panel, as Maya's Attribute Editor: where it is in space and
-// on the table, its seams, and at the bottom its operations as layers (newest
-// on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. A seam's card is closed, one line as a layer's
-// bar, and a click there opens it to fold the cloth at the seam. The eye
-// switches a layer off, dragging a name moves it, the pencil names it (its kind
-// then stands small beside the name), the bin removes it,
-// Alt+click on a name shows the panel as it was
-// at that step (Escape shows all steps again). A seam that is broken or left
-// open says so in red in few words, a layer with a problem has a red name and
-// a warning sign, and the card's tooltip says why: no card changes its height,
-// so the eye of a layer stays where it is on screen. With seams selected and
-// no panel, it shows those seams' cards alone; with the simulation or a
-// fabric chosen and neither, its settings. Everything typed, clicked or pointed
-// at is only reported.
-//
-//   editor->show(doc, shapes, panel, viewedStep);
-//   connect(editor, &AttributeEditor::fieldTyped, ...);
 
 #include <QPointer>
 #include <QScrollArea>
@@ -98,20 +80,12 @@ public:
     bool isOpen(OpId layer) const;
     void openLayer(OpId layer);              // shows its fields, and scrolls to it
     void toggleLayer(OpId layer);            // as a click on its name
-    void switchLayer(OpId layer, bool on);   // as a click on its eye
-    // As dragging its name: `to` is its place among the panel's operations, oldest first.
-    void moveLayer(OpId layer, std::size_t to);
-    void removeLayer(OpId layer);            // as a click on its bin
     void viewStep(OpId layer);               // as Alt+click on its name
-    void showAllSteps();                     // as Escape while looking back
     QString problemShown(OpId layer) const;  // what a layer's tooltip says is wrong; empty if nothing
     // What "+ Add operation" offers now, and choosing one as from its menu.
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
     std::vector<SeamId> seamsShown() const { return seams_; }
-    void turnSeam(SeamId seam);  // as a click on its twist button
-    void removeSeam(SeamId seam);                  // as a click on its bin
-    void switchSeam(SeamId seam, bool on);         // as a click on its switch
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
@@ -123,7 +97,6 @@ public:
 signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
-    // How the cloth's steps are worked out, picked from the list.
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
     // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
@@ -148,10 +121,9 @@ signals:
     // The same fields dragged: the number, in the field's unit, and where in one drag it is.
     void fieldDragged(twintailor::OpId layer, twintailor::FieldId field, double value, twintailor::session::DragPhase phase);
     void placeDragged(twintailor::session::PanelField place, double value, twintailor::session::DragPhase phase);
-    // The panel's particle distance, typed or dragged: the window gives it to every selected panel.
+    // A panel's number, typed or dragged: the window gives it to every selected panel.
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
-    // The panel's wear order, typed or dragged: the window gives it to every selected panel.
     void grainTyped(twintailor::PanelId panel, QString text);
     void grainDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     void wearOrderTyped(twintailor::PanelId panel, QString text);

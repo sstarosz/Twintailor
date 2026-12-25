@@ -1,7 +1,4 @@
 #pragma once
-// Commands that add panels like others and remove panels (Commands.h).
-//
-//   const auto made = session.run(DuplicatePanels{.panels = {front}, .how = Follow::Instance});
 
 #include <cstddef>
 #include <expected>

@@ -1,10 +1,4 @@
 #pragma once
-// An operation seen without knowing its type: its label and its formula
-// fields in order. This is what the window's operation list is built from.
-//
-//   for (const Field& field : fields(doc.get(op)))
-//       show(field.label, field.value);
-//   doc.set(op, field.id, newValue);
 
 #include <cstddef>
 #include <string>
@@ -56,10 +50,6 @@ std::vector<Field> fields(const OpData& operation);
 std::vector<std::pair<Param, std::size_t>> fieldsUsing(const Document& doc);
 
 // ---- References: the edge, corner, line or panel an operation works on ----
-//
-//   for (const ReferenceField& slot : references(doc.get(op)))
-//       show(slot.label, nameOf(slot.value, doc));
-//   doc.set(op, slot.id, pickedEdge);
 
 struct ReferenceField {
     ReferenceId id;

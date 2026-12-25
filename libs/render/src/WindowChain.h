@@ -1,12 +1,4 @@
 #pragma once
-// A window's swapchain: the pictures the window is shown. It is made anew when
-// the window asks for another size, or when the card says it no longer fits.
-//
-//   WindowChain chain{.surface = surface, .format = vk::Format::eB8G8R8A8Unorm};
-//   if (chain.outgrown(wanted)) {
-//       ...  // let go of what draws into chain.images
-//       chain.make(card, wanted);
-//   }
 
 #include <vector>
 

@@ -190,8 +190,7 @@ there is now is `xpbd::Solver`.
   unfinished edit and cloth in motion wait. In that copy, and nowhere else, the
   avatar is in a file of its own.
 - **The file format is held in place by kept texts** in
-  `core/tests/FileTests.cpp`, each read and written back to the letter. Until
-  0.1 is released a change of the format may change them; from then on files
+  `core/tests/FileTests.cpp`, each read and written back to the letter. Files
   that were saved keep opening, the texts are never changed, and a new kind of
   line gets a case with a text of its own
   ([decision 0031](decisions/0031-no-earlier-file-before-0-1.md)).
@@ -267,14 +266,15 @@ there is now is `xpbd::Solver`.
 - **On a symmetric panel** (mirrors applied last), what is done on a mirrored
   side is done on the drawn side, the mirrored way (`drawnSide`,
   `acrossTheMirrors`).
-- **A card on the table never covers what it sets.** Every card is put by
+- **A card on the table is a `Card`,** which has the look, the buttons and what
+  Enter, Escape and a click elsewhere do. It never covers what it sets: every card is put by
   `TableView::placeBeside`, which is given the thing the card sets (a dart, a
   point) and moves the card to another side of it where the view's border
   would push the card over it. A new card passes what it sets, and is added to
   the test "a card on the table never covers what it sets".
 - **A button is one of three, made one way.** On the shelf and its two bars, a
   `QAction`; small, in a row of a dock, `smallButton` (`libs/ui/src/Icons.h`);
-  on a card on the table, a `QToolButton` styled by `theme::cardButtons`. Every
+  on a card on the table, one made by `Card::addButton`. Every
   button lights under the pointer and is faint when switched off; the tests
   "every kind of button is lit under the pointer" and "a switched-off button
   looks switched off" sweep them. Menus, tabs and tree rows light the same way
@@ -345,7 +345,7 @@ The budgets and the measured times are in
   changes only how the outlines are meshed (`Touches::MeshOnly`), only when it
   stands still or is let go; and a 3D
   view redraws only when `Session::sceneVersion()` or its camera changed.
-  Anything new that a 3D view shows must bump `sceneVersion_` when it changes.
+  Anything new that a 3D view shows must make it go up when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a
   `render::Scene` when what it shows changed and does not change it after it is
   drawn; the camera and the gizmo are handed over beside it

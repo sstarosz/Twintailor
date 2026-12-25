@@ -1,5 +1,3 @@
-// Unit tests of Document.cpp: the document's verbs and reading.
-
 #include <array>
 #include <memory>
 #include <stdexcept>

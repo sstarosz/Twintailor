@@ -1,5 +1,3 @@
-// Unit tests of Shapes.cpp: the outlines a panel starts as, through evaluate().
-
 #include <cmath>
 
 #include <algorithm>

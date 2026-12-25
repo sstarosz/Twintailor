@@ -1,17 +1,4 @@
 #pragma once
-// What is slow, for whoever makes the program faster (View > Developer, a dock
-// along the bottom of the window, laid out across it): the frames of the two views and the work in a frame, then the cloth's steps of
-// the last five seconds as bars, each split into the parts it is worked out
-// in, and a table of each part's mean, the time one step in twenty is slower
-// than and its share of a step. A bar under the pointer gives that step's
-// parts. Copy as text puts all of it on the clipboard, to paste into a report.
-// It only shows what session::FrameTimes keeps.
-// Below the table, what to colour the cloth by in 3D (sim::Watched) is chosen,
-// and reported; its scale is shown beside it, from cool to hot.
-//
-//   developer->showTimes(frameTimes, cloth);  // a few times a second, while it is shown
-//   developer->showScale(news.watching, sim::topOf(news.watching, news.watched));
-//   connect(developer, &DeveloperPanel::watchChosen, ...);
 
 #include <QWidget>
 #include <array>
