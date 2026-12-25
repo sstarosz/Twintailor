@@ -78,6 +78,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   to rest instead of shaking.
 - **A lining stays inside its skirt** nearly everywhere, where it came out through
   the folds in many places.
+- **A waistband stays up while it is sewn**: it could fold over on its way to the
+  body and lie caught under the skirt.
+- **A piece sewn beside another is no longer pulled through it**.
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and
   a garment as soon as it is sewn. It hung in the air until the last seam was
   shut.
@@ -91,6 +94,7 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   Pleated skirt, takes a little more than half the time it took in 0.2.0. A light
   garment that is sewn already, such as the T-shirt, takes about 40 % longer than
   before (measured on Linux).
+- **Large pieces of cloth move about twice as fast**.
 - **Fine cloth starts at once**: its first step is worked out while you work on
   the pattern. With particles 0.5 cm apart the School uniform moves 0.03 seconds
   after Play, where it took 3.8 before that.
@@ -109,6 +113,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   left torn and tangled before.
   ![Three skirts made wider while draped, before and
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **A panel switched on over draped cloth is worn over it**, also in a file just
+  opened.
+- **A skirt made longer no longer starts through itself** beside its side seams.
 - **Pleats folded into draped cloth are laid on it folded**. Some still go
   through each other.
 - **Play right after a change** waits for that change, so the drape no longer
@@ -139,7 +146,7 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **The Circle skirt and the Waistband and skirt hang from the waist**. They fell
   to the floor.
 - **The shirts have a collar cut as a collar is**: its stand is curved and as long
-  as the neckline.
+  as the neckline. It is stiffer than the shirt, so it rolls over smoothly.
 - **A mirrored copy of a trouser leg** goes round the other leg. It could land
   flat in front of the body.
 - The Pleated skirt is navy with one red pleat, and the Fitted shirt and trousers
@@ -158,13 +165,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
 ### Not in yet
 
-> **Draft: remove this part before the release.** These three pull requests are
+> **Draft: remove this part before the release.** These two pull requests are
 > open. Nothing below is in the program. When one is merged, its lines move up.
 
-- **[610](https://github.com/sstarosz/Twintailor/pull/610)**: a waistband stays up
-  while it is sewn; a panel switched on over draped cloth is worn over it, also in
-  a file just opened; a longer skirt does not start through itself; the collar
-  of the shirt samples rolls smoothly.
 - **[566](https://github.com/sstarosz/Twintailor/pull/566)**: cloth falls and
   slides at its real speed close to other cloth, follows the pointer evenly, and is
   as hard to bend as its fabric says. A step takes longer.
@@ -177,7 +180,8 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - Fine particles and thick fabrics make the cloth slow.
 - Cloth can still go through cloth beside a seam that is pulled tight, and at the
   waistband of the pleated skirts.
-- A point of the shirt samples' collar can end folded under.
+- In some drapes a part of the shirt samples' collar goes through the shirt or
+  through itself.
 - A small piece held along one edge and pulled very far can stay drawn out in the
   air. Reset brings it back.
 - A garment is sewn shut where it would open: no zips or buttons.
