@@ -67,9 +67,8 @@ struct MoveCurveHandle {
     bool endHandle{};  // the handle at the edge's end, not its start
     Vec2 by;           // on the table, in cm
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A corner added on an edge (an AddPoint layer), splitting it in two: `at` says where as a
@@ -184,9 +183,8 @@ struct MoveLineEnd {
     LineBetween::Corner end{};
     LineEnd to;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // An internal line made to bulge, or straightened: its Bulge field, and Bulge at, where along the line it
@@ -202,9 +200,8 @@ struct BendLine {
     std::optional<Vec2> through;
     double gently = 1.0;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // An edge bent into an arc, or its arc changed: the Bulge of the arc layer that bends it, made when
@@ -220,9 +217,8 @@ struct ArcEdge {
     std::optional<Vec2> through;
     double gently = 1.0;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A panel cut along a line, keeping one side. Refused, with why, where the cut itself cannot be made (it would
@@ -305,7 +301,6 @@ struct AddPleats {
     struct Done {
         OpRef<Pleats> pleats;
     };
-    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

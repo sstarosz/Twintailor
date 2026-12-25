@@ -45,7 +45,7 @@ public:
     // the cloth is run only as a preview; the particle is let go when its edit
     // is over.
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(const C& command) {
+    Answer<C> run(const C& command) {
         noteCommand(C::logName);
         auto done = editor_.run(command);
         if (done) pauseForChange();
@@ -54,14 +54,14 @@ public:
     }
     Edit begin();
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(Edit edit, const C& command) {
+    Answer<C> run(Edit edit, const C& command) {
         noteCommand(C::logName);
         auto done = editor_.run(edit, command);
         if (done) pauseForChange();
         return done;
     }
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> preview(Edit edit, const C& command) {
+    Answer<C> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
         auto done = editor_.preview(edit, command);
         if (done) pauseForChange();
