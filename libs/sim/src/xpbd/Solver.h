@@ -557,8 +557,8 @@ private:
     void keepOffSkin(std::size_t piece);
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
-    void readyContact();
-    void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void readyContact();  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape
     void show();  // positions_ from at_
 
     // The seams.

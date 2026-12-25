@@ -198,6 +198,9 @@ label on GitHub.
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
+- A few particles of cloth wedged in a fold at the armpit can tremble: the T-shirt over trousers still moves at more than
+  1 cm/s after 6 seconds at 5 of 36 particle distances, at one of them, 2 cm, at 5.4 cm/s. A particle pressed between the
+  arm and the next layer is stopped by the room it has, which grows and shrinks as the fold beside it moves.
 - A pleated skirt whose pleats are stitched down can, seldom, go on trembling beside its waistband: the Flared pleated skirt
   sample did in 1 of 80 starts, at 1 cm a second after 12 seconds.
 - Where a cuff closes round the wrist one particle at its seam can go on jumping by a quarter of a millimetre: the
