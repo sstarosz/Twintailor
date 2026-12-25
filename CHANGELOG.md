@@ -135,6 +135,8 @@
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
 - **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
   a tangle grew from there.
+- **A parameter in use can be removed**: the program closed when a layer was shown whose width, say, was that parameter and nothing
+  else. The layer now shows `<removed>` there, and takes another value.
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
