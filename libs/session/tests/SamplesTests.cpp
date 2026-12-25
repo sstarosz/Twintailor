@@ -725,7 +725,7 @@ TEST_CASE("the fitted shirt sample has a collar: a curved stand as long as the n
     REQUIRE(turned != shapes.seams.end());
     EXPECT((neck->lengthA - turned->lengthA > 1.0 && neck->lengthA - turned->lengthA < 1.5), "the stand's top is a little more than 1 cm shorter than its neckline edge, as a neck is narrower higher up");
     EXPECT((turned->lengthB - turned->lengthA > 0.5 && turned->lengthB - turned->lengthA < 1.5), "and the leaf's edge sewn to it, curved, is a little longer and eased in");
-    EXPECT((doc.get(turned->seam).fold == 170.0), "that seam folds the cloth 170 degrees: the leaf is pressed down over the stand");
+    EXPECT((doc.get(turned->seam).fold == 95.0), "that seam folds the cloth 95 degrees: the leaf rolls down over the stand");
     const auto closed = std::ranges::find_if(shapes.seams, [&](const SeamResult& sewn) { return on(sewn.partsA, stand) && on(sewn.partsB, stand); });
     REQUIRE(closed != shapes.seams.end());
     EXPECT((closed->sewn() && std::abs(closed->lengthA - 3.0) < 0.1 && std::abs(closed->lengthB - closed->lengthA) < 1e-6), "the stand's two ends, each collar_stand long, are sewn to each other: the collar is closed at the centre front");
@@ -748,6 +748,27 @@ TEST_CASE("the fitted shirt sample has a collar: a curved stand as long as the n
     shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, topOfTheStand(42.0), "with no curve the leaf is straight: as wide as the stand's top from point to point");
+}
+
+TEST_CASE("the collar of the samples' shirts is cut from cloth many times stiffer than the shirt, as thick and of the same colour: a collar has interlining in it")
+{
+    for (const std::string sampleName : {"12. Fitted shirt", "14. Fitted shirt and trousers", "15. School uniform"}) {
+        const auto sample = std::ranges::find_if(session::samples(), [&](const session::Sample& candidate) { return candidate.name == sampleName; });
+        REQUIRE(sample != session::samples().end());
+        const Document doc = sample->build();
+        const auto fabricOf = [&](const std::string& name) -> const Fabric& {
+            for (const PanelId panel : doc.panels())
+                if (doc.get(panel).name == name) return doc.get(doc.fabricOf(panel));
+            FAIL("no panel is named " + name);
+            return doc.get(FabricId{});
+        };
+        const Fabric& shirt = fabricOf("front");
+        for (const char* name : {"collar stand", "collar"}) {
+            const Fabric& collar = fabricOf(name);
+            EXPECT((collar.stiffnessWarp > 20.0 * shirt.stiffnessWarp && collar.stiffnessWeft > 20.0 * shirt.stiffnessWeft), "it is many times stiffer both ways");
+            EXPECT((collar.thickness == shirt.thickness && collar.front == shirt.front), "and looks as the shirt does");
+        }
+    }
 }
 
 TEST_CASE("the school uniform sample is three garments of three fabrics, each of its own thickness: the fitted shirt, a flared pleated skirt with its band in two halves, and a cropped jacket whose sleeves are eased into its armholes")

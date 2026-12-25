@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -46,10 +47,19 @@ int Cloth::substeps() const { return solver_->substeps(); }
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
 std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
 
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn) {
+    std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
+    std::ranges::iota(draped, uint32_t{0});
+    return resumed(mesh, positions, time, sewn, draped);
+}
+
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     const Drape start{.at = positions, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
-    if (sewn) cloth.solver_->countAsSewn();
+    if (!sewn) return cloth;
+    cloth.solver_->countAsSewn();
+    for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+        if (!std::ranges::contains(draped, p)) cloth.solver_->neverHung(p);
     return cloth;
 }
 
@@ -82,6 +92,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     start.at.resize(mesh.panels.size());
     start.speed.resize(mesh.panels.size());
     start.put.assign(mesh.panels.size(), Put::Arranged);
+    start.goesOnFrom.resize(mesh.panels.size());
     std::vector<Waiting> waiting;
     std::vector<std::vector<bool>> sewn;
     sewn.reserve(mesh.panels.size());
@@ -190,7 +201,13 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
                 start.at[p][i] = start.at[p][i] + normalized(found.blend(front.data())) * spots[i].above;
             }
             if (fromSpeed) start.speed[p][i] = there(fromSpeed);
-            if (motion == moved.end()) continue;
+            if (motion == moved.end()) {
+                if (beyond && wasDraped) {
+                    start.goesOnFrom[p].resize(panel.points.size());
+                    start.goesOnFrom[p][i] = beyond->outline.blend(fromAt);
+                }
+                continue;
+            }
             if (arrangedBefore.empty()) {
                 start.at[p][i] = motion->motion(start.at[p][i]);
             } else {
@@ -201,6 +218,17 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     }
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.solver_->behaviour()));
     cloth.waiting_ = std::move(waiting);
+    // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
+    std::vector<uint32_t> out, frozen;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) - beforeMesh.panels.begin());
+        if (old >= before.positions().size()) continue;
+        if (before.solver_->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
+        else if (before.solver_->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
+        else continue;
+        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) cloth.solver_->neverHung(static_cast<uint32_t>(p));
+    }
+    cloth.solver_->leaveOut(out, frozen);
     cloth.solver_->keepClosedSeams(before.solver_->closedAfterAChange());
     return cloth;
 }

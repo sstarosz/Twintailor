@@ -231,8 +231,8 @@ void write(std::string& out, const Avatar& avatar) {
 // How the scene was left: a line for each thing deactivated ("frozen", the word
 // files have had for it), frozen ("still") or hidden, then the
 // drape: how many panels' cloth follows, and for each its anchor, how many
-// particles (flat u v, space x y z) and triangles, "draped" if it is so while
-// seams are closing, then a line for each.
+// particles (flat u v, space x y z) and triangles, "draped" if it has hung,
+// then a line for each.
 void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
