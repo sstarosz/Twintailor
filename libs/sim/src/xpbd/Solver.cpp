@@ -1175,7 +1175,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
     // Room for cloth as it is once folded up, asked for now and not while it moves.
     const std::size_t count = cloth.flat.size();
-    asked_.reserve(count);
+    asked_.reserve(count), went_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
     facing_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size());
 }
@@ -1377,9 +1377,12 @@ void SelfContact::findCrossings(const Particles& cloth) {
     };
     if (nearby_->listsAll()) {
         const auto firstSides = static_cast<std::size_t>(std::ranges::partition_point(near, [](const Touch& touch) { return !touch.sides; }) - near.begin());
-        inStretches(near.size() - firstSides, [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        // Shared out as if all the pairs were looked at: most of the work is in these.
+        const std::span<const Touch> sides = near.subspan(firstSides);
+        inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
             Finds<Through>::Into found(throughIn_, stretch);
-            for (const Touch& pair : near.subspan(firstSides + from, to - from)) lookAtPair(pair, found);
+            const auto placeOf = [&](std::size_t n) { return sides.size() * n / std::max<std::size_t>(near.size(), 1); };
+            for (const Touch& pair : sides.subspan(placeOf(from), placeOf(to) - placeOf(from))) lookAtPair(pair, found);
         });
     } else {
         // With the fewer pairs that are listed for cloth that moves little, only the folded neighbours are all among them.
@@ -1670,10 +1673,18 @@ void SelfContact::workOutRoom(const Wanted& wanted) {
 void SelfContact::keepInRoom(Particles& cloth) {
     // Of the room between two that may touch, each side may take as much as it would move towards the other. Where both
     // together would not use it up the wall holds neither back: that is most walls, and they are left aside.
-    went_.resize(cloth.at.size()), partOfWay_.resize(cloth.at.size());
-    inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
-        for (std::size_t i = from; i < to; ++i) went_[i] = cloth.at[i] - roomFrom_[i], partOfWay_[i] = dot(went_[i], went_[i]);  // for now how far, squared
-    });
+    // Where there are many, how far each particle went is worked out before, once for all its walls. For few, to hand that out
+    // to the cores and to keep it costs more than it saves.
+    std::size_t walls = 0;
+    for (const Near& found : nearIn_) walls += found.walls.size();
+    const bool manyWalls = walls > cloth.at.size();
+    if (manyWalls) {
+        went_.resize(cloth.at.size());
+        inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            for (std::size_t i = from; i < to; ++i) went_[i] = cloth.at[i] - roomFrom_[i];
+        });
+    }
+    const auto went = [&](std::size_t i) { return manyWalls ? went_[i] : cloth.at[i] - roomFrom_[i]; };
     std::size_t lists = nearIn_.size();
     while (lists > 0 && nearIn_[lists - 1].walls.empty()) --lists;
     spread(lists, [&](std::size_t stretch) {
@@ -1683,7 +1694,7 @@ void SelfContact::keepInRoom(Particles& cloth) {
             const Wall& wall = found.walls[w];
             double first = 0.0, second = 0.0;
             for (std::size_t k = 0; k < 4; ++k) {
-                const double towards = dot(went_[wall.who[k]], wall.way);
+                const double towards = dot(went(wall.who[k]), wall.way);
                 if (k == 0 || (wall.sides && k == 1)) first = std::max(first, -towards);
                 else second = std::max(second, towards);
             }
@@ -1694,10 +1705,12 @@ void SelfContact::keepInRoom(Particles& cloth) {
         }
     }, WhenBusy::WorkAlone);
     // Each particle goes along its way only up to the first wall it would reach, and only as far as its room.
-    workOutRoom([&](std::size_t i) { return partOfWay_[i] > room_[i] * room_[i]; });
+    partOfWay_.resize(cloth.at.size());
+    const auto squaredOf = [&](std::size_t i) { return dot(cloth.at[i] - roomFrom_[i], cloth.at[i] - roomFrom_[i]); };
+    workOutRoom([&](std::size_t i) { return squaredOf(i) > room_[i] * room_[i]; });
     inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
         for (std::size_t i = from; i < to; ++i) {
-            const double squared = partOfWay_[i];
+            const double squared = squaredOf(i);
             partOfWay_[i] = squared > room_[i] * room_[i] ? room_[i] / std::sqrt(squared) : 1.0;
         }
     });
@@ -1706,7 +1719,7 @@ void SelfContact::keepInRoom(Particles& cloth) {
             const Wall& wall = found.walls[w];
             for (std::size_t k = 0; k < 4; ++k) {
                 const uint32_t i = wall.who[k];
-                const Vec3 gone = went_[i];
+                const Vec3 gone = went(i);
                 const bool ofFirst = k == 0 || (wall.sides && k == 1);
                 const double towards = ofFirst ? -dot(gone, wall.way) : dot(gone, wall.way);
                 if (towards <= 0.0) continue;
@@ -1715,7 +1728,7 @@ void SelfContact::keepInRoom(Particles& cloth) {
             }
         }
     for (std::size_t i = 0; i < cloth.at.size(); ++i)
-        if (partOfWay_[i] < 1.0) cloth.at[i] = roomFrom_[i] + went_[i] * partOfWay_[i];
+        if (partOfWay_[i] < 1.0) cloth.at[i] = roomFrom_[i] + (cloth.at[i] - roomFrom_[i]) * partOfWay_[i];
 }
 
 // Cloth that was put inside the body comes out of it a little in each pass, so that its lengths, the cloth on it and its
