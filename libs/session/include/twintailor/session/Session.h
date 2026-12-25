@@ -1,24 +1,4 @@
 #pragma once
-// One open document and everything worked out from it: the outlines, the
-// cloth mesh, where the panels are in space, the body, and the cloth in
-// motion. It knows nothing of windows: a window shows what it holds and
-// hands it what the user did. The window and the tests both use it.
-//
-//   Session session(std::move(doc));
-//   session.run(SetField{.field = waist, .value = 80_cm});  // a command (Commands.h), one undo step
-//   session.undo();
-//   session.simulate(true);
-//   ...each frame:
-//   session.update();
-//   draw(session.shownMesh(), session.shownPositions(), session.bodySurface());
-//
-// The document is changed by commands run here, and in no other way: the
-// editor that holds it is handed out for reading.
-//
-// A change pauses the cloth: a command (also as it is previewed, so a drag
-// pauses it as it begins), undo, redo and what takes part. It is simulated
-// again when it is told to. Pulling the cloth does not pause it.
-//
 // What it hands out stays valid until the next call that changes it; the
 // mesh is shared, so a view may keep it as long as it likes.
 

@@ -1,7 +1,4 @@
 #pragma once
-// Commands that draw and cut (Commands.h).
-//
-//   const auto made = session.run(AddPanel{.shape = Rect{.width = 20_cm, .height = 10_cm}, .at = {0, 0}});
 
 #include <expected>
 #include <optional>

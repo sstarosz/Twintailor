@@ -1,20 +1,4 @@
 #pragma once
-// The Qt window of 0.1.1, laid out as Maya is: the action row (undo, play,
-// reset) and the shelf across the top, the toolbox (Select, Move, Rotate,
-// Scale, the view layouts) at the left edge, docks that fold, float and stack
-// as tabs (Outliner and Parameters on the left; Attribute Editor on the
-// right), the 3D view on the left of the middle and the table on the right,
-// and a help line at the bottom.
-//
-// It owns the session. The docks and views only report what the user did;
-// what that changes in the document is decided here, through the session,
-// so that every change can be undone and one that would break the pattern
-// is refused, with why in the help line. What is typed in a field is taken
-// before a click anywhere else does anything.
-//
-//   MainWindow window;
-//   window.openSample(5);
-//   window.show();
 
 #include <QElapsedTimer>
 #include <QMainWindow>
@@ -49,6 +33,7 @@ namespace twintailor::ui {
 
 class AttributeEditor;
 class AvatarDialog;
+class Card;
 class DeveloperPanel;
 class ParametersPanel;
 class SpaceView;
@@ -107,26 +92,16 @@ public:
     // the program. Only the first error is told.
     void cannotGoOn(const QString& error);
     void select(std::optional<PanelId> panel);
-    std::optional<PanelId> selected() const { return drafting_.selection.panel; }
-    // A seam chosen instead of panels, and those chosen now.
-    void selectSeam(SeamId seam);
-    const std::vector<SeamId>& selectedSeams() const { return drafting_.selection.seams; }
-    // The edges chosen on the table.
-    const std::vector<PanelEdge>& selectedEdges() const { return drafting_.selection.edges; }
-    // The lines chosen on the table, a pleat's folds too.
-    const std::vector<PanelLine>& selectedLines() const { return drafting_.selection.lines; }
-    // Every selected panel, the one the docks show first.
-    std::vector<PanelId> selectedPanels() const { return drafting_.selection.panels(); }
+    // What is selected; the docks show its first panel.
+    const session::Drafting::Selection& selection() const { return drafting_.selection; }
+    void selectSeam(SeamId seam);  // instead of panels
     std::optional<OpId> viewedStep() const { return viewUntil_; }
     // The body shown in 3D or hidden; hidden, it is also out of the simulation.
     void showBody(bool shown);
-    bool bodyShown() const { return session_.bodyPresent(); }
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
     void setGround(bool on);                   // the simulation's ground: without it the cloth goes below y = 0
     void chooseSetting(Outliner::Setting setting);  // as a click on its row in the Outliner
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
-    bool bodySeeThrough() const { return session_.bodySeeThrough(); }
-    const std::vector<session::PanelCorner>& selectedCorners() const { return drafting_.selection.corners; }
 
     // One frame: the session catches up and everything shown follows.
     // A timer calls it once for each picture the screen shows (every 4 ms at
@@ -242,21 +217,18 @@ private:
     // (Drafting::typingIn), so that Escape takes all of it back and Enter keeps it.
     void previewLength(OpId layer, FieldId id, const QString& text);
     void cancelLength();
+    void takeBackTyping(bool keepChosen = true);  // what is typed on the table, all of its edit
     // What the bar says as it opens, and what keeping one end or the middle does to the edge.
     QString lengthStatus(const session::Outcome::LengthField& what) const;
     QString endsSaid(SetLength::Keeping keeping) const;
     Unit unitOf(OpId layer, FieldId id) const;  // what a field of a layer measures
-    // Pleats set on their card, in the edit they were added in: a number as it is typed, and a kind.
-    void setPleats(FieldId id, const QString& text);
+    // A number of the layer a card sets, as it is typed, and what else the cards choose.
+    void setOnCard(Card& card, OpId layer, FieldId id, const QString& text);
     void setPleatKind(Pleats::Kind kind);
-    void setPoint(FieldId id, const QString& text);
-    void setDart(FieldId id, const QString& text);
     void setDartLegs(Dart::Legs legs);
-    void setCrease(FieldId id, const QString& text);
-    void setShape(FieldId id, const QString& text);
     void setPointMeasure(AddPoint::Measured measured);
     // A corner moved to where its card says on the table, in the typing edit.
-    void setCorner(const QString& x, const QString& y);
+    void setCorner();
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
     void closeTypingIfOver();
@@ -276,7 +248,7 @@ private:
     void lightPointedLayer();  // the table lights what the layer pointed at in the Attribute Editor does
     Outliner::Body bodyNow() const;
     void showMeshCounts();
-    // What a gesture on the table changes: decided by the rules both windows share.
+    // What a gesture on the table changes.
     void on(const session::Gesture& gesture);
     // Delete, copy, paste and duplicate typed in the 3D view; false for any other key.
     bool editInSpace(QKeyCombination pressed);

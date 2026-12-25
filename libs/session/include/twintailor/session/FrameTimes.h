@@ -1,19 +1,4 @@
 #pragma once
-// How long the window's frames take, as they are in the real window and on
-// the owner's screen (View > Developer): how far apart the pictures each view
-// shows are, how long the work in a frame takes, and how long each part of the
-// cloth's steps took. The last `kept` of each kind of frame are kept, and the
-// last `keptSteps` steps, and give their mean and the time that one in twenty
-// is slower than, as the benchmarks judge a drag (tests/benchmarks/Perf.h).
-// The window measures; this only keeps the count, and says how often the
-// window should tick on its screen.
-//
-//   times.shown(FrameTimes::View::Table, clock.nsecsElapsed() / 1e6);
-//   times.took(FrameTimes::Work::Tick, milliseconds);
-//   times.stepped(news.steps, news.step, news.cloth);
-//   times.forget();  // to time a new case from nothing
-//   label->setText(QString::fromStdString(times.text(cloth)));
-//   timer->setInterval(FrameTimes::tickMilliseconds(screen->refreshRate()));
 
 #include <array>
 #include <cstddef>

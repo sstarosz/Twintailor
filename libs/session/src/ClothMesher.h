@@ -2,10 +2,6 @@
 // Private to the library: the cloth mesh of the editor's outlines, and where
 // its particles are arranged in space.
 //
-//   const bool remeshed = mesher.remesh(editor, false);  // each frame
-//   mesher.arrange(editor.document(), remeshed);
-//   draw(*mesher.mesh(), mesher.arranged());
-//
 // With Threading::OwnThread a mesh is made in the background: the last one made
 // is held until the next is done. It never names a panel the document no longer
 // has: if the next cannot be made, the one before goes on without that panel.

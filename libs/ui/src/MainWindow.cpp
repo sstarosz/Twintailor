@@ -1,8 +1,3 @@
-// The window put together, and what it shows: frame by frame, after a change,
-// and as gestures, tools and the selection change. Then what its parts report,
-// the menus, typed values, files, avatars and recovery copies, each under a
-// comment of its own.
-
 #include "twintailor/ui/MainWindow.h"
 
 #include <QAction>
@@ -85,8 +80,7 @@ QString inFolder(const QString& folder, const QString& name) { return folder.isE
 // Whether a field is the length bar's or one of a card's on the table, which show what is typed in them already and
 // decide themselves when they are left.
 bool onTheTable(const TableView& table, const QWidget* typing) {
-    return typing && (typing == table.lengthEditor() || table.pleatsCard()->isAncestorOf(typing) || table.pointCard()->isAncestorOf(typing) || table.cornerCard()->isAncestorOf(typing) ||
-                      table.dartCard()->isAncestorOf(typing) || table.creaseCard()->isAncestorOf(typing) || table.shapeCard()->isAncestorOf(typing));
+    return typing && (typing == table.lengthEditor() || std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
 }
 
 // The pointer that says "wait", for as long as this is there.
@@ -862,7 +856,7 @@ void MainWindow::connectParts() {
         shelf_->simulate()->setChecked(false);
     });
     connect(shelf_->resetSelected(), &QAction::triggered, this, [this] {
-        if (session_.run(session::ResetCloth{.panels = selectedPanels()})) {
+        if (session_.run(session::ResetCloth{.panels = drafting_.selection.panels()})) {
             say("The cloth of the selected panels is reset; the others keep their drape. Undo (Ctrl+Z) brings it back as it hung.");
             shelf_->simulate()->setChecked(false);
         } else {
@@ -1116,7 +1110,7 @@ void MainWindow::connectParts() {
     // Escape comes back from looking at an earlier step; it is only taken while looking back.
     showAllSteps_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     showAllSteps_->setEnabled(false);
-    connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
+    connect(showAllSteps_, &QShortcut::activated, this, [this] { emit attributes_->stepViewed(std::nullopt); });
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
     connect(attributes_, &AttributeEditor::layerHovered, this, [this](std::optional<OpId> layer) {
         layerPointed_ = layer;
@@ -1251,131 +1245,47 @@ void MainWindow::connectParts() {
         drafting_.commitTyping(session_);
         say({});
     });
-    // Pleats just added are set on their card in the same undo step: kept as they are, or taken back whole.
-    const PleatsCard* pleats = table_->pleatsCard();
-    connect(pleats, &PleatsCard::edited, this, [this](FieldId id, const QString& text) { setPleats(id, text); });
-    connect(pleats, &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
-    connect(pleats, &PleatsCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(pleats, &PleatsCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        refresh();
-    });
-    // A dart is set on its card in one undo step, with the dart if the tool has just added it.
-    const DartCard* dart = table_->dartCard();
-    connect(dart, &DartCard::edited, this, [this](FieldId id, const QString& text) { setDart(id, text); });
-    connect(dart, &DartCard::legsChosen, this, [this](Dart::Legs legs) { setDartLegs(legs); });
-    connect(dart, &DartCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(dart, &DartCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        refresh();
-    });
-    connect(dart, &DartCard::removed, this, [this](OpId layer) {
-        // What was typed goes first; a dart the tool had just added goes with it, any other in a step of its own.
-        drafting_.cancelTyping(session_);
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
-        refresh();
-    });
-    // A crease is set on its card in one undo step, with the crease if the gesture has just made it.
-    const CreaseCard* crease = table_->creaseCard();
-    connect(crease, &CreaseCard::edited, this, [this](FieldId id, const QString& text) { setCrease(id, text); });
-    connect(crease, &CreaseCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(crease, &CreaseCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        refresh();
-    });
-    connect(crease, &CreaseCard::removed, this, [this](OpId layer) {
-        // What was typed goes first; a crease the gesture had just made goes with it, any other in a step of its own.
-        drafting_.cancelTyping(session_);
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
-        refresh();
-    });
-    // A shape just drawn is set on its card in one undo step with it; Esc takes it back, panel and all. Opened again,
-    // what is typed there is one undo step, and Esc leaves it as it was.
-    const ShapeCard* shape = table_->shapeCard();
-    connect(shape, &ShapeCard::edited, this, [this](FieldId id, const QString& text) { setShape(id, text); });
-    connect(shape, &ShapeCard::sizeChosen, this, [this](session::RoundSize size) {
+    // What is typed on a card is one undo step, with the pleats, dart, crease or shape that was just added.
+    for (const Card* card : table_->cards()) {
+        connect(card, &Card::kept, this, [this] {
+            drafting_.commitTyping(session_);
+            say({});
+            refresh();
+        });
+        connect(card, &Card::cancelled, this, [this, card] {
+            takeBackTyping(card != table_->shapeCard());  // the panel of a shape just drawn goes, and is not chosen
+            say({});
+            refresh();
+        });
+        connect(card, &Card::removed, this, [this](OpId layer) {
+            // What was typed goes first; a layer that was just added goes with it, any other in a step of its own.
+            takeBackTyping();
+            say({});
+            if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
+            refresh();
+        });
+    }
+    const auto setsNumbersOf = [this](auto* card) {
+        connect(card, &Card::edited, this, [this, card](FieldId id, const QString& text) {
+            if (card->what()) setOnCard(*card, card->what()->layer, id, text);
+        });
+    };
+    setsNumbersOf(table_->pleatsCard());
+    setsNumbersOf(table_->dartCard());
+    setsNumbersOf(table_->creaseCard());
+    setsNumbersOf(table_->shapeCard());
+    setsNumbersOf(table_->pointCard());
+    connect(table_->cornerCard(), &Card::edited, this, [this] { setCorner(); });
+    connect(table_->pleatsCard(), &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
+    connect(table_->dartCard(), &DartCard::legsChosen, this, [this](Dart::Legs legs) { setDartLegs(legs); });
+    connect(table_->pointCard(), &PointCard::measureChosen, this, [this](AddPoint::Measured measured) { setPointMeasure(measured); });
+    connect(table_->shapeCard(), &ShapeCard::sizeChosen, this, [this](session::RoundSize size) {
         ShapeCard& card = *table_->shapeCard();
         if (!card.what() || !session_.document().contains(card.what()->layer)) return;
         const QString problem = card.problem();
         card.showNumbers(shownShape(session_.document(), card.what()->layer, size, card.isJustDrawn()));
         table_->update();  // the size the table marks
         card.showProblem(problem);
-    });
-    connect(shape, &ShapeCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(shape, &ShapeCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // the panel goes with what was typed, and is forgotten: it must not be left to redo
-        drafting_.forget(session_.document());
-        say({});
-        refresh();
-    });
-    // A point is set on its card in one undo step.
-    const PointCard* point = table_->pointCard();
-    connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });
-    connect(point, &PointCard::measureChosen, this, [this](AddPoint::Measured measured) { setPointMeasure(measured); });
-    connect(point, &PointCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(point, &PointCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        refresh();
-    });
-    // A corner is placed on its card in one undo step.
-    const CornerCard* corner = table_->cornerCard();
-    connect(corner, &CornerCard::edited, this, [this](const QString& x, const QString& y) { setCorner(x, y); });
-    connect(corner, &CornerCard::kept, this, [this] {
-        drafting_.commitTyping(session_);
-        say({});
-        refresh();
-    });
-    connect(corner, &CornerCard::cancelled, this, [this] {
-        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
-        const session::Drafting::Selection chosen = drafting_.selection;
-        drafting_.forget(session_.document());
-        drafting_.selection = chosen;
-        say({});
-        refresh();
     });
     connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {
@@ -1418,7 +1328,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panels, *value}), field);
         });
     });
@@ -1432,7 +1342,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::grainTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::Angle, field)) answer(session_.run(session::SetGrain{panels, *asNumber(*value)}), field);
         });
     });
@@ -1444,7 +1354,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = selected() == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
+            ValueField* field = drafting_.selection.panel == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::None, field)) answer(session_.run(session::SetWearOrder{panels, *value}), field);
         });
     });
@@ -1543,7 +1453,7 @@ void MainWindow::buildMenus() {
     });
     // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
     item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             say("Select a panel first: H hides it in 3D, and H again shows it.");
             return;
@@ -1554,7 +1464,7 @@ void MainWindow::buildMenus() {
     })->setObjectName("hidePanels");
     // Shift+H beside it: the selected panels take no part in the cloth, and take part again when all of them were out.
     item(view, "Deactivate or activate the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
             return;
@@ -1565,7 +1475,7 @@ void MainWindow::buildMenus() {
         tick();
     })->setObjectName("deactivatePanels");
     item(view, "Freeze or unfreeze the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_F), this, [this] {
-        const std::vector<PanelId> panels = selectedPanels();
+        const std::vector<PanelId> panels = drafting_.selection.panels();
         if (panels.empty()) {
             QToolTip::showText(QCursor::pos(), "Select a panel first, then freeze it.", this);
             return;
@@ -1693,7 +1603,7 @@ void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* 
 
 void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
     if (!session_.document().contains(place.panel)) return;
-    ValueField* marked = selected() == place.panel ? field : nullptr;  // by now the field may show another panel
+    ValueField* marked = drafting_.selection.panel == place.panel ? field : nullptr;  // by now the field may show another panel
     if (const std::optional<Expr> value = read(text, field->unit(), marked)) answer(session_.run(session::SetField{place, *value}), marked);
 }
 
@@ -1741,17 +1651,22 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     refresh();
 }
 
-void MainWindow::setPleats(FieldId id, const QString& text) {
-    PleatsCard& card = *table_->pleatsCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpId layer = card.what()->layer;
+void MainWindow::setOnCard(Card& card, OpId layer, FieldId id, const QString& text) {
+    if (!session_.document().contains(layer)) return;
     const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
     if (const TextError* problem = std::get_if<TextError>(&parsed)) {
         card.showProblem(QString::fromStdString(problem->message));
         return;
     }
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the pleats are as they were
+    Expr value = std::get<Expr>(parsed);
+    // A circle's diameter or circumference is kept as its radius.
+    if (&card == table_->shapeCard() && table_->shapeCard()->isRound() && id == FieldId{0}) value = session::radiusFrom(value, table_->shapeCard()->roundSize());
+    // A number past a corner of the edge stops just before it: the point is not put on another corner.
+    const PointCard& point = *table_->pointCard();
+    if (const std::optional<double> number = asNumber(value); number && &card == &point && point.what() && id == point.what()->place) value = Expr(point.placeWithin(*number));
+    const Raised typing(settingPoint_);
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, value});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the layer is as it was
     if (done) refresh();
 }
 
@@ -1765,51 +1680,6 @@ void MainWindow::setPleatKind(Pleats::Kind kind) {
     if (done) refresh();
 }
 
-void MainWindow::setDart(FieldId id, const QString& text) {
-    DartCard& card = *table_->dartCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpId layer = card.what()->layer;
-    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
-    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
-        card.showProblem(QString::fromStdString(problem->message));
-        return;
-    }
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the dart is as it was
-    if (done) refresh();
-}
-
-void MainWindow::setCrease(FieldId id, const QString& text) {
-    CreaseCard& card = *table_->creaseCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpId layer = card.what()->layer;
-    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
-    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
-        card.showProblem(QString::fromStdString(problem->message));
-        return;
-    }
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the crease is as it was
-    if (done) refresh();
-}
-
-void MainWindow::setShape(FieldId id, const QString& text) {
-    ShapeCard& card = *table_->shapeCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpId layer = card.what()->layer;
-    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
-    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
-        card.showProblem(QString::fromStdString(problem->message));
-        return;
-    }
-    // A circle's diameter or circumference is kept as its radius.
-    const bool round = id == FieldId{0} && std::holds_alternative<Circle>(session_.document().get(layer));
-    const Expr value = round ? session::radiusFrom(std::get<Expr>(parsed), card.roundSize()) : std::get<Expr>(parsed);
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, value});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the shape is as it was
-    if (done) refresh();
-}
-
 void MainWindow::setDartLegs(Dart::Legs legs) {
     DartCard& card = *table_->dartCard();
     if (!card.what() || !session_.document().contains(card.what()->layer)) return;
@@ -1819,23 +1689,6 @@ void MainWindow::setDartLegs(Dart::Legs legs) {
     // A kind that was refused goes back to the one it has; a bow made smaller for concave legs is shown.
     const Dart& now = session_.document().get(layer);
     card.showLegs(now.legs, fieldText(now.bow, Unit::Length, session_.document()));
-    if (done) refresh();
-}
-
-void MainWindow::setPoint(FieldId id, const QString& text) {
-    PointCard& card = *table_->pointCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpId layer = card.what()->layer;
-    std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
-    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
-        card.showProblem(QString::fromStdString(problem->message));
-        return;
-    }
-    // A number past a corner of the edge stops just before it: the point is not put on another corner.
-    if (const std::optional<double> number = asNumber(std::get<Expr>(parsed)); number && id == card.what()->place) parsed = Expr(card.placeWithin(*number));
-    const Raised typing(settingPoint_);
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the point is as it was
     if (done) refresh();
 }
 
@@ -1852,7 +1705,7 @@ void MainWindow::setPointMeasure(AddPoint::Measured measured) {
     if (done) refresh();
 }
 
-void MainWindow::setCorner(const QString& x, const QString& y) {
+void MainWindow::setCorner() {
     CornerCard& card = *table_->cornerCard();
     if (!card.what() || !session_.document().contains(card.what()->panel)) return;
     // Each number may be a formula of the parameters; the corner goes where they come to now.
@@ -1863,8 +1716,8 @@ void MainWindow::setCorner(const QString& x, const QString& y) {
         if (!value) return std::unexpected(std::string("Type a length, such as 12 cm."));
         return *value;
     };
-    const std::expected<double, std::string> across = numberOf(x);
-    const std::expected<double, std::string> up = numberOf(y);
+    const std::expected<double, std::string> across = numberOf(card.xField()->text());
+    const std::expected<double, std::string> up = numberOf(card.yField()->text());
     if (!across || !up) {
         card.showProblem(QString::fromStdString(!across ? across.error() : up.error()));
         return;
@@ -1883,40 +1736,35 @@ void MainWindow::closeTypingIfOver() {
         if (gone) table_->pointCard()->dismiss();
         if (gone || drafting_.typingEnded(session_)) drafting_.commitTyping(session_);
     }
-    if (const auto& dart = table_->dartCard()->what(); dart && (!session_.document().contains(dart->layer) || drafting_.typingEnded(session_))) {
-        table_->dartCard()->dismiss();
+    const auto closeIfOver = [this](auto* card, auto part) {
+        const auto& what = card->what();
+        if (!what || (session_.document().contains((*what).*part) && !drafting_.typingEnded(session_))) return;
+        card->dismiss();
         drafting_.commitTyping(session_);
-    }
-    if (const auto& crease = table_->creaseCard()->what(); crease && (!session_.document().contains(crease->layer) || drafting_.typingEnded(session_))) {
-        table_->creaseCard()->dismiss();
-        drafting_.commitTyping(session_);
-    }
-    if (const auto& shape = table_->shapeCard()->what(); shape && (!session_.document().contains(shape->layer) || drafting_.typingEnded(session_))) {
-        table_->shapeCard()->dismiss();
-        drafting_.commitTyping(session_);
-    }
-    if (const auto& corner = table_->cornerCard()->what(); corner && (!session_.document().contains(corner->panel) || drafting_.typingEnded(session_))) {
-        table_->cornerCard()->dismiss();
-        drafting_.commitTyping(session_);
-    }
-    if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {
-        table_->pleatsCard()->dismiss();
-        drafting_.commitTyping(session_);
-    }
+    };
+    closeIfOver(table_->dartCard(), &session::Outcome::DartField::layer);
+    closeIfOver(table_->creaseCard(), &session::Outcome::CreaseField::layer);
+    closeIfOver(table_->shapeCard(), &session::Outcome::ShapeField::layer);
+    closeIfOver(table_->cornerCard(), &session::Outcome::CornerField::panel);
+    closeIfOver(table_->pleatsCard(), &session::Outcome::PleatsField::layer);
     const auto& typing = table_->lengthBeingTyped();
     if (!typing || (session_.document().contains(typing->operation) && !drafting_.typingEnded(session_))) return;
     table_->closeLength();
     drafting_.commitTyping(session_);
 }
 
-void MainWindow::cancelLength() {
+void MainWindow::takeBackTyping(bool keepChosen) {
     // All of the edit goes, and is forgotten: it must not be left to redo.
     drafting_.cancelTyping(session_);
-    // A length moves corners and makes none, so what is chosen stays chosen: the click that left the
+    // What is typed moves corners and makes none, so what is chosen stays chosen: the click that left a
     // bar may be the one that adds to the corners.
     const session::Drafting::Selection chosen = drafting_.selection;
     drafting_.forget(session_.document());
-    drafting_.selection = chosen;
+    if (keepChosen) drafting_.selection = chosen;
+}
+
+void MainWindow::cancelLength() {
+    takeBackTyping();
     table_->cancel();
     say({});
     refresh();

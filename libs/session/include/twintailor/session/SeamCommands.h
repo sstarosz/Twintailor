@@ -1,7 +1,4 @@
 #pragma once
-// Commands that sew (Commands.h).
-//
-//   session.run(AddSeam{Seam::between({front, rect.right()}, {back, other.left()})});
 
 #include <cstddef>
 #include <expected>
