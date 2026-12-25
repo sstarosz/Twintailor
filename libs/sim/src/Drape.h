@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -21,6 +22,8 @@ struct Drape {
     Placement at;
     std::vector<std::vector<Vec3>> speed{};  // cm per second; none: at rest
     std::vector<Put> put{};                  // none: all of them arranged
+    // Of each particle that is new cloth past the end of a drape: where the drape ends, which it goes on from. A panel with none: empty.
+    std::vector<std::vector<std::optional<Vec3>>> goesOnFrom{};
     std::vector<std::uint32_t> draped{};     // the panels that keep their weight and friction while seams close
     double time = 0.0;                       // seconds
 };
