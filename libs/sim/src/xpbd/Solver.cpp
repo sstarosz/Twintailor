@@ -496,6 +496,12 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         for (const std::array<uint32_t, 3>& t : mesh.panels[p].triangles) twice += std::abs(cross(flat[t[1]] - flat[t[0]], flat[t[2]] - flat[t[0]]));
         narrow_[p] = twice < isNarrow * around[p] ? 1 : 0;
     }
+    sewnToNarrow_.assign(mesh.panels.size(), 0);
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.panelA >= narrow_.size() || stitch.panelB >= narrow_.size() || stitch.panelA == stitch.panelB) continue;
+        if (narrow_[stitch.panelB] != 0) sewnToNarrow_[stitch.panelA] = 1;
+        if (narrow_[stitch.panelA] != 0) sewnToNarrow_[stitch.panelB] = 1;
+    }
     for (const auto& [ends, side] : outline) {
         const auto from = sewnTo.find(side[0]), to = sewnTo.find(side[1]);
         if (from == sewnTo.end() || to == sewnTo.end()) continue;
@@ -3509,10 +3515,12 @@ void Solver::findCovered() {
             if (narrow_[other] != 0 && cloth_.beingSewn[other] != 0 && cloth_.worn[panel * panels + other] < 0) covered_[panel] = 1;
 }
 
-// Only a narrow piece, which its seam can tip over whole, and what is sewn under it and could push it over: slowed as well, a
-// jacket's body and sleeve folded through each other at the armhole.
+// Only a narrow piece, which its seam can tip over whole, what is sewn to it and could pull it over, and what is sewn under it
+// and could push it over: slowed as well, a jacket's body and sleeve folded through each other at the armhole.
 // But a piece that its seam gathers or folds has to turn, and fast: slowed, the walls of a box went through each other on their way.
-bool Solver::isHeldStill(uint32_t panel) const { return (covered_[panel] != 0 || narrow_[panel] != 0) && hasToTurn_[panel] == 0 && isHeldUp(panel); }
+bool Solver::isHeldStill(uint32_t panel) const {
+    return (narrow_[panel] != 0 || sewnToNarrow_[panel] != 0 || covered_[panel] != 0) && hasToTurn_[panel] == 0 && isHeldUp(panel);
+}
 
 bool Solver::isAnySlowed() const {
     for (uint32_t panel = 0; panel < cloth_.beingSewn.size(); ++panel)

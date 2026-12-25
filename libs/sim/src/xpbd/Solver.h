@@ -708,6 +708,7 @@ private:
     std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
     std::vector<char> covered_;      // of each panel: a narrow piece is being sewn over it
     std::vector<char> narrow_;       // of each panel
+    std::vector<char> sewnToNarrow_;  // of each panel
     std::vector<char> hasToTurn_;    // of each panel: a seam gathers it, as a ruffle, or folds it
 
     // What holds the particles together.
