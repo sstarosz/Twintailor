@@ -1510,7 +1510,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     std::vector<char> atEdge(count, 0);
     for (std::size_t side = 0; side < sides_.size(); ++side)
         if (sideFaces_[side][1] == none) atEdge[sides_[side][0]] = atEdge[sides_[side][1]] = 1;
-    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, atEdge, true, creased_, layer_}, passedBy, frozen, stop);
+    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased_, layer_, atEdge}, passedBy, frozen, stop);
     if (stop && *stop) return;
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);

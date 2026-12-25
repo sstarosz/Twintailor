@@ -54,14 +54,14 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
-    // Of each particle, whether it is at the edge of its sheet. Two of one sheet that are sewn together, one of them not at the
-    // edge, are where a layer of it is stitched to another: then only they are one, and not what is next to them. Empty: all are.
-    std::span<const char> atEdge{};
     bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
     std::span<const std::array<uint32_t, 2>> creased{};  // the sides that lie on a pressed crease: neighbours of one layer on either side of one, as where it ends, are passed by
     // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
     // beside the crease between them, so they are neighbours there only where they have a particle in common. Empty: no creases.
     std::span<const uint32_t> layer{};
+    // Of each particle, whether it is at the edge of its sheet. Two of one sheet that are sewn together, one of them not at the
+    // edge, are where a layer of it is stitched to another: then only they are one, and not what is next to them. Empty: all are.
+    std::span<const char> atEdge{};
 };
 
 // The triangles, or the sides, that each particle is a corner of, in their order.
