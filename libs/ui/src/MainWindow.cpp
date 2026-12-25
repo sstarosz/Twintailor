@@ -641,6 +641,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         const std::optional<QPointF> about = done.refusedAt ? table_->placeOf(*done.refusedAt) : std::nullopt;
         noteProblem(QString::fromStdString(done.notice), *table_, about.value_or(table_->pointer()).toPoint());
     }
+    const auto text = [&](const Expr& value, Unit unit = Unit::Length) { return fieldText(value, unit, session_.document()); };
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.
@@ -648,7 +649,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         const session::Outcome::LengthField& wanted = *done.typeLength;
         const Field field = fields(session_.document().get(wanted.operation))[wanted.field.index];
         const Expr value = wanted.parameter ? session_.document().get(*wanted.parameter).value : field.value;
-        lengthText_ = fieldText(value, field.unit, session_.document());
+        lengthText_ = text(value, field.unit);
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
         if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
@@ -659,12 +660,11 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setPleats) {
         // The pleats were added in the typing edit: what is set on their card is part of it.
         const Pleats& pleats = session_.document().get(done.setPleats->layer);
-        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None),
-                                             .depth = text(pleats.depth, Unit::Length),
-                                             .hipDown = text(pleats.hipDown, Unit::Length),
-                                             .hipWidth = text(pleats.hipWidth, Unit::Length),
-                                             .stitchedDown = text(pleats.stitchedDown, Unit::Length),
+                                             .depth = text(pleats.depth),
+                                             .hipDown = text(pleats.hipDown),
+                                             .hipWidth = text(pleats.hipWidth),
+                                             .stitchedDown = text(pleats.stitchedDown),
                                              .angle = text(pleats.angle, Unit::Angle),
                                              .hold = text(pleats.hold, Unit::Fraction),
                                              .opens = text(pleats.opens, Unit::Angle),
@@ -672,7 +672,6 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setDart) {
         // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.
         const Dart& dart = session_.document().get(done.setDart->layer);
-        const auto text = [&](const Expr& value, Unit unit = Unit::Length) { return fieldText(value, unit, session_.document()); };
         const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
         table_->openDart(*done.setDart, {.width = text(dart.width),
                                          .height = text(dart.height),
@@ -685,7 +684,6 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setCrease) {
         // A crease the gesture made is in the typing edit: what is set on its card is one undo step with it.
         const Crease& crease = session_.document().get(done.setCrease->layer);
-        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
     } else if (done.setShape) {
         // The panel was drawn in the typing edit: what is set on its card is one undo step with it. A ring hangs
@@ -1276,9 +1274,21 @@ void MainWindow::connectParts() {
     setsNumbersOf(table_->shapeCard());
     setsNumbersOf(table_->pointCard());
     connect(table_->cornerCard(), &Card::edited, this, [this] { setCorner(); });
-    connect(table_->pleatsCard(), &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
-    connect(table_->dartCard(), &DartCard::legsChosen, this, [this](Dart::Legs legs) { setDartLegs(legs); });
-    connect(table_->pointCard(), &PointCard::measureChosen, this, [this](AddPoint::Measured measured) { setPointMeasure(measured); });
+    connect(table_->pleatsCard(), &PleatsCard::kindChosen, this, [this, card = table_->pleatsCard()](Pleats::Kind kind) {
+        chosenOn(card, [kind](OpRef<Pleats> layer) { return session::SetPleatKind{layer, kind}; }, [this, card](OpRef<Pleats> layer) { card->showKind(session_.document().get(layer).kind); });
+    });
+    connect(table_->dartCard(), &DartCard::legsChosen, this, [this, card = table_->dartCard()](Dart::Legs legs) {
+        // A bow made smaller for concave legs is shown.
+        chosenOn(card, [legs](OpRef<Dart> layer) { return session::SetDartLegs{layer, legs}; },
+                 [this, card](OpRef<Dart> layer) {
+                     const Dart& now = session_.document().get(layer);
+                     card->showLegs(now.legs, fieldText(now.bow, Unit::Length, session_.document()));
+                 });
+    });
+    connect(table_->pointCard(), &PointCard::measureChosen, this, [this, card = table_->pointCard()](AddPoint::Measured measured) {
+        chosenOn(card, [measured](OpRef<AddPoint> layer) { return session::SetPointMeasure{layer, measured}; },
+                 [this, card](OpRef<AddPoint> layer) { card->showNumbers(shownPoint(session_.document(), layer)); });
+    });
     connect(table_->shapeCard(), &ShapeCard::sizeChosen, this, [this](session::RoundSize size) {
         ShapeCard& card = *table_->shapeCard();
         if (!card.what() || !session_.document().contains(card.what()->layer)) return;
@@ -1325,42 +1335,30 @@ void MainWindow::connectParts() {
         const std::vector<PanelId> chosen = drafting_.selection.panels();
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
-    connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this, withIt](PanelId panel, const QString& text) {
-        onceShown([this, panel, text, panels = withIt(panel)] {
-            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = drafting_.selection.panel == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
-            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panels, *value}), field);
+    const auto setsPanels = [this, withIt](auto typed, auto dragged, ValueField* (AttributeEditor::*field)() const, auto command) {
+        connect(attributes_, typed, this, [this, withIt, field, command](PanelId panel, const QString& text) {
+            onceShown([this, field, command, panel, text, panels = withIt(panel)] {
+                if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
+                ValueField* typedIn = (attributes_->*field)();
+                ValueField* marked = drafting_.selection.panel == panel ? typedIn : nullptr;  // by now it may show another panel's
+                if (const std::optional<Expr> value = read(text, typedIn->unit(), marked)) answer(session_.run(command(panels, *value)), marked);
+            });
         });
-    });
-    connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
-        if (!session_.document().contains(panel)) return;
-        dragField(phase, session::SetParticleDistance{withIt(panel), Expr(value)});  // the field holds a pull to its limits
+        connect(attributes_, dragged, this, [this, withIt, command](PanelId panel, double value, session::DragPhase phase) {
+            if (session_.document().contains(panel)) dragField(phase, command(withIt(panel), Expr(value)));  // the field holds a pull to its limits
+        });
+    };
+    setsPanels(&AttributeEditor::particleDistanceTyped, &AttributeEditor::particleDistanceDragged, &AttributeEditor::particleDistance,
+               [](const std::vector<PanelId>& panels, const Expr& distance) { return session::SetParticleDistance{panels, distance}; });
+    setsPanels(&AttributeEditor::wearOrderTyped, &AttributeEditor::wearOrderDragged, &AttributeEditor::wearOrder,
+               [](const std::vector<PanelId>& panels, const Expr& order) { return session::SetWearOrder{panels, order}; });
+    setsPanels(&AttributeEditor::grainTyped, &AttributeEditor::grainDragged, &AttributeEditor::grain,
+               [](const std::vector<PanelId>& panels, const Expr& degrees) { return session::SetGrain{panels, *asNumber(degrees)}; });
+    connect(table_, &TableView::grainDragged, this, [this, withIt](PanelId panel, double degrees, session::DragPhase phase) {
+        if (session_.document().contains(panel)) dragField(phase, session::SetGrain{withIt(panel), degrees});
     });
     connect(attributes_, &AttributeEditor::panelFabricChosen, this, [this, withIt](PanelId panel, std::optional<FabricId> fabric) {
         if (session_.document().contains(panel)) answer(session_.run(session::SetPanelFabric{withIt(panel), fabric}));
-    });
-    connect(attributes_, &AttributeEditor::grainTyped, this, [this, withIt](PanelId panel, const QString& text) {
-        onceShown([this, panel, text, panels = withIt(panel)] {
-            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = drafting_.selection.panel == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
-            if (const std::optional<Expr> value = read(text, Unit::Angle, field)) answer(session_.run(session::SetGrain{panels, *asNumber(*value)}), field);
-        });
-    });
-    const auto turnGrain = [this, withIt](PanelId panel, double degrees, session::DragPhase phase) {
-        if (session_.document().contains(panel)) dragField(phase, session::SetGrain{withIt(panel), degrees});
-    };
-    connect(attributes_, &AttributeEditor::grainDragged, this, turnGrain);
-    connect(table_, &TableView::grainDragged, this, turnGrain);
-    connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
-        onceShown([this, panel, text, panels = withIt(panel)] {
-            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
-            ValueField* field = drafting_.selection.panel == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
-            if (const std::optional<Expr> value = read(text, Unit::None, field)) answer(session_.run(session::SetWearOrder{panels, *value}), field);
-        });
-    });
-    connect(attributes_, &AttributeEditor::wearOrderDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
-        if (!session_.document().contains(panel)) return;
-        dragField(phase, session::SetWearOrder{withIt(panel), Expr(value)});  // the field holds a pull to whole numbers within its limits
     });
     connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
     connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);
@@ -1670,38 +1668,13 @@ void MainWindow::setOnCard(Card& card, OpId layer, FieldId id, const QString& te
     if (done) refresh();
 }
 
-void MainWindow::setPleatKind(Pleats::Kind kind) {
-    PleatsCard& card = *table_->pleatsCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpRef<Pleats> layer = card.what()->layer;
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetPleatKind{layer, kind});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
-    card.showKind(session_.document().get(layer).kind);  // a kind that was refused goes back to the one they have
-    if (done) refresh();
-}
-
-void MainWindow::setDartLegs(Dart::Legs legs) {
-    DartCard& card = *table_->dartCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpRef<Dart> layer = card.what()->layer;
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetDartLegs{layer, legs});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
-    // A kind that was refused goes back to the one it has; a bow made smaller for concave legs is shown.
-    const Dart& now = session_.document().get(layer);
-    card.showLegs(now.legs, fieldText(now.bow, Unit::Length, session_.document()));
-    if (done) refresh();
-}
-
-void MainWindow::setPointMeasure(AddPoint::Measured measured) {
-    PointCard& card = *table_->pointCard();
-    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
-    const OpRef<AddPoint> layer = card.what()->layer;
-    const auto done = session_.run(drafting_.typingIn(session_), session::SetPointMeasure{layer, measured});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
-    // The place counted over in the measure it has: one that was refused goes back to the one before.
-    const QString problem = card.problem();
-    card.showNumbers(shownPoint(session_.document(), layer));
-    card.showProblem(problem);
+template <class LayerCard, class Command, class Show>
+void MainWindow::chosenOn(LayerCard* card, Command command, Show show) {
+    if (!card->what() || !session_.document().contains(card->what()->layer)) return;
+    const auto layer = card->what()->layer;
+    const auto done = session_.run(drafting_.typingIn(session_), command(layer));
+    show(layer);
+    card->showProblem(done ? QString() : QString::fromStdString(done.error()));
     if (done) refresh();
 }
 
