@@ -121,7 +121,7 @@ public:
     // Which of its particles take part, which are sewn to each other, and the sides on a crease: before the first
     // search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
-                   const std::vector<PressedSide>& creased = {});
+                   const std::vector<PressedSide>& creased = {}, const std::atomic<bool>* stop = nullptr);
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     bool isOld(const Particles& cloth, double touching);
@@ -222,14 +222,14 @@ private:
 // What each of these is for is said at Cloth, which hands them on.
 class Solver {
 public:
-    Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour);
+    Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, const std::atomic<bool>* stop = nullptr);
 
     void step(const Body& body, const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel, uint32_t point);
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
     bool holding() const { return cloth_.held.has_value(); }
-    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen);
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop = nullptr);
 
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
@@ -421,7 +421,7 @@ private:
     void keepOffSkin(std::size_t piece);
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
-    void readyContact();
+    void readyContact(const std::atomic<bool>* stop = nullptr);
     void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void show();  // positions_ from at_
 
