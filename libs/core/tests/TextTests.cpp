@@ -1,5 +1,3 @@
-// Unit tests of Text.cpp: formulas as text.
-
 #include <variant>
 
 #include <catch2/catch_test_macros.hpp>

@@ -247,6 +247,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A strip sewn along the edge of one of two sheets that are sewn together over a ball, starting on the other sheet, its particles half as far apart as the sheet's | it lies flat on the other sheet. As a placket on a shirt it goes through, and with particles as far apart as the shirt's at half of 12 sizes | common garments, 24 December 2026 |
 | A flat panel sewn into a closed end, as the toe of a sock or a mitten | it goes round the end; not to be asked before a panel can start bent two ways | common garments, 24 December 2026 |
 | A sleeve put on over a draped one and laid partly through it, so that contact between the two decides | the outer sleeve lies on the inner. A set-up laid 1.5 cm off the arm was taken out: it had 100 points with contact between cloth switched off too, and with a narrower jacket nearly the same points with and without | faults put in on purpose, 24 December 2026 |
+| A sheet of 20 cm held along its top, a corner led 28 to 100 cm away in a second and let go | it falls back and hangs at its own length; today it stays drawn out, still, at particles of 0.9 to 2 cm | the changelog of 0.3, 24 December 2026 |
 
 ## What it does not say
 

@@ -1,6 +1,3 @@
-// Unit tests of File.cpp: documents written as text and
-// read back.
-
 #include <algorithm>
 #include <cmath>
 #include <format>

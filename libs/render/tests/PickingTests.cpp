@@ -1,5 +1,3 @@
-// Unit tests of Picking.cpp: what is under a place in the 3D view's picture.
-
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>

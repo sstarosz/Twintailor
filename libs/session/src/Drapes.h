@@ -1,10 +1,4 @@
 #pragma once
-// Private to the library: the cloth as it was when each state of the history was
-// left, so that undo and redo bring it back.
-//
-//   drapes.keep(editor, state, Drape{...});
-//   if (const std::optional<Drape>* kept = drapes.of(editor.step()))
-//       kept->has_value() ? hang(**kept) : takeTheClothOff();
 
 #include <cstddef>
 #include <cstdint>

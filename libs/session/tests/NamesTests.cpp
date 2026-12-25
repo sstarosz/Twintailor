@@ -1,5 +1,3 @@
-// Unit tests of Names.h: names that no other has.
-
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>

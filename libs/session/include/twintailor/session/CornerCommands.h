@@ -1,7 +1,4 @@
 #pragma once
-// Commands on the corners of panels (Commands.h).
-//
-//   session.run(MoveCorners{.corners = {{front, corner}, {back, other}}, .by = {1, 0}});
 
 #include <expected>
 #include <string>

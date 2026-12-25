@@ -1,27 +1,4 @@
-# Builds everything and runs the unit and integration tests on every pull
-# request and every push to main, the way the owner builds: Windows, MSVC,
-# vcpkg, Qt 6.12 and the Vulkan SDK, through the project's presets.
-#
-# The actions are named by commit and the Vulkan SDK by number, so that a
-# commit is built the same way on another day. To take a newer one, change the
-# commit and the version in its comment together; the test "release: the
-# workflows name exact tools" (cmake/CheckWorkflows.cmake) holds to that.
-#
-# clang-tidy is two jobs of its own, running at the same time as the build and
-# the tests, so that none waits for another (decisions 0049 and 0051): its
-# checks on every library, and its static analyzer, which is most of its time,
-# on the library files a pull request changed, or on all of them anywhere else.
-# A finding in any job fails the run.
-#
-# The build keeps its compiled objects between runs (sccache, in GitHub's
-# cache), so a run compiles only what a change touched; the first run after a
-# change of compiler, flags or Qt compiles everything again (decision 0050).
-#
-# Benchmarks are left out: shared runners are too noisy for their limits.
-# Run them on your own machine (ctest --preset x64-win-msvc2026-benchmarks).
-#
-# The runner has no graphics card, so the renderer's tests skip themselves
-# (they say why in the log); the window's tests run without a screen.
+# What this builds and checks, and why it is split so: docs/building.md, "Continuous integration".
 name: CI
 
 # A change of documents or of the physics rating's page alone is not built. CHANGELOG.md and THIRD-PARTY.md are
@@ -75,11 +52,8 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
-      # Qt is kept in GitHub's cache and aqtinstall runs only when the cache
-      # misses: install-qt-action set up Python and pip-installed aqtinstall
-      # from git before it even looked in its cache, about a minute on every
-      # run. Only qtbase is installed: Core, Widgets, Test and windeployqt are
-      # all in it. Change the key with the version, the archives or aqtinstall.
+      # Only qtbase is installed: Core, Widgets, Test and windeployqt are all in
+      # it. Change the key with the version, the archives or aqtinstall.
       #
       # aqtinstall 3.3.0, the latest release, cannot read Qt 6.11+ on Windows
       # (Qt changed its repository's layout), so a commit of its main branch

@@ -1,4 +1,4 @@
-# Known limits of 0.2
+# Known limits
 
 What comes next is in the [roadmap](../ROADMAP.md). The limits are grouped by
 module; the codes are explained in [modules](modules.md), and each is also a
@@ -199,16 +199,15 @@ label on GitHub.
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
-- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
-  2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
-  8 in its fabric of 1 mm, none of them between its red piece and the rest. The skirt shows a ridge across it at the hip line,
+- A skirt with stitched-down pleats takes some seconds to rest: the Pleated skirt sample moves 1 cm a second
+  after 3 seconds and is still after 6. It shows a ridge across it at the hip line,
   where the stitches end. Box pleats stitched down still pass through themselves (see above).
 - A seam on a pleated edge is sewn through each pleat only at that edge
   ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
   stitches the layers are kept in their order, the cloth that shows in front, two triangles from each
   stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
-  pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
-  skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
+  pleat is a little thicker there than at the seam. Keeping that order costs time: about an eighth of a step of the
+  Pleated skirt sample. A fold that is stitched down is held two layers in front of
   the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
   under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
@@ -556,23 +555,22 @@ label on GitHub.
 - What keeps cloth from cloth has these limits:
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
-    9 ms on average for the trousers, 18 ms for the T-shirt and trousers and
-    20 ms for the pleated skirt, on a processor with 8 cores. These were measured before the
-    search for cloth near cloth was made faster (decision 0113): a step now takes a fifth to a third less. Finer particles and a fabric
+    10 ms on average for the T-shirt, 15 ms for the T-shirt and trousers, 12 ms for the pleated skirt, 56 ms for
+    the fitted shirt and trousers and 94 ms for the School uniform, on a processor with 8 cores. Finer particles and a fabric
     5 mm thick take longer.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
   - Cloth that goes through cloth is moved back out, but not where a seam
     holds it there, pulled tight: within two triangles of a seam it stays.
-    After four seconds at particles 2 cm apart the T-shirt sample keeps 71
-    crossings, most of them because its sleeves start through its body, the T-shirt and
-    trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
+    After four seconds at particles 2 cm apart the T-shirt sample keeps 37
+    crossings, most of them because its sleeves start through its body, the fitted shirt and trousers 30, the
+    School uniform 29, the fitted shirt 6, the T-shirt body, the trousers, and the T-shirt and trousers none.
   - A lining sewn to the same edge as its skirt comes through it at a few places where both are gathered: at 10 when they are 1.4
     times as wide as the band, at 17 when 1.5 times. A narrow piece sewn along the edge of another, as a facing or an elastic, still
     goes through it: beside a seam nothing keeps the two apart.
-  - The pleated skirt sample ends with no crossings but 93 at its lapped seams, where its top comes through the
-    waistband, mostly by less than 1 mm, and the School uniform with 75. Strips pleated and sewn to a band
+  - The pleated skirt sample ends with no crossings but 78 at its lapped seams, where its top comes through the
+    waistband, mostly by less than 1 mm, and the School uniform with 70 there. Strips pleated and sewn to a band
     in the air have none. A few small places show a pleat's inner layer just under the band, or cloth
     through cloth at a side seam's top, where the band's seam is sewn through
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
@@ -617,12 +615,15 @@ label on GitHub.
   cores; the rest of a step is spread over them.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm. The T-shirt and trousers
-  sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
+  sample takes about nine times as long a step at 1 cm as at 2 cm while it is sewn. A small finer
   panel, such as a collar, sets them for the whole cloth: a worn Fitted shirt takes about 24 ms a step, against
   15 with 30 sub-steps ([0127](decisions/0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)).
 - Fine cloth moves at once after Play only if its first step was ready. That is begun half a second after the last change,
   uses all of the processor's cores, and takes as long as Play took to show anything before: some seconds for a garment at 0.5 cm. Only a cloth that is
   not there yet is made ready so. One that hangs already, also after a change or in a file just opened, works its next step out after Play.
+- A small piece held along one edge and pulled very far by a corner can stay drawn out in the air, still, after it is let
+  go: a sheet of 20 cm in Cotton Poplin did, led 28 to 100 cm away in a second, at particles of 0.9 to 2 cm.
+  Reset the cloth. Two samples on the avatar, pulled 40 to 60 cm, came back.
 - Cloth still gives more than its fabric does: a strip of wool 60 cm long that should hang 0.013 % longer than it was
   cut hangs 0.03 % longer at 60 sub-steps and 0.09 % at 30. Round a waist, pulled much harder, that is a few
   millimetres of the waistband.
@@ -641,8 +642,7 @@ label on GitHub.
   cloth keeps 3 mm.
 - Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
   on the body cross themselves in more places than they would without it (the
-  T-shirt samples most), and the Fitted shirt sample keeps moving a few
-  cm a second where it hangs.
+  T-shirt samples most).
 - A panel arranged inside the body is pushed out fast as the cloth falls, as is
   cloth that finds itself in the body because the body was hidden and shown
   again, or because the panel grew into it. Only cloth that is moved there, or
@@ -668,7 +668,6 @@ label on GitHub.
 
 ## FAB: fabrics
 
-- A fabric is as hard to bend along its warp as across it.
 - A fabric stretches in proportion to the pull, however far: a real one gets
   stiffer the further it is stretched or sheared, and stops.
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %

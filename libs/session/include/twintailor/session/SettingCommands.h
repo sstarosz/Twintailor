@@ -1,8 +1,4 @@
 #pragma once
-// Commands that set what the work holds: parameters, a layer's fields, a panel's
-// settings and numbers of its place, the fabrics and the avatar (Commands.h).
-//
-//   session.run(SetField{.field = waist, .value = 80_cm});
 
 #include <expected>
 #include <memory>
