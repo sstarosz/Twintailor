@@ -504,6 +504,7 @@ private:
     Now startStep(const Body& body);
     bool isHeldUp(uint32_t panel) const;
     bool isAnySlowed() const;  // whether slowBending() has anything to do
+    void findCovered();
     bool isHeldStill(uint32_t panel) const;  // held up, and not let flap
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
     void keepFlat(std::size_t piece);
@@ -705,6 +706,8 @@ private:
     };
     std::vector<Stiffness> stiffness_;
     std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
+    std::vector<char> covered_;      // of each panel: a narrow piece is being sewn over it
+    std::vector<char> narrow_;       // of each panel
     std::vector<char> hasToTurn_;    // of each panel: a seam gathers it, as a ruffle, or folds it
 
     // What holds the particles together.
