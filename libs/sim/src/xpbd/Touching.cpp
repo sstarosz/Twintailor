@@ -553,7 +553,7 @@ bool Nearby::isOfSearch(const Touch& touch, std::span<const Vec3> at) const {
     if (touch.sides && bySide_.placeOf[touch.which[0]] > bySide_.placeOf[touch.which[1]]) std::swap(asks, other);
     const float reach = over(reach_);
     for (std::size_t k = 0; k < 3; ++k)
-        if (!(under(static_cast<double>(asks[0][k]) - reach) <= other[1][k] && other[0][k] <= over(static_cast<double>(asks[1][k]) + reach))) return false;
+        if (under(static_cast<double>(asks[0][k]) - reach) > other[1][k] || other[0][k] > over(static_cast<double>(asks[1][k]) + reach)) return false;
     return true;
 }
 

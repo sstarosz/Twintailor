@@ -1548,7 +1548,7 @@ void SelfContact::list(const Particles& cloth, double reach) {
             if (two[0] != two[1] && (found.empty() || found.back() != two)) found.push_back(two);
             const Beside how = garmentOf_[two[0]] == garmentOf_[two[1]] ? Beside::ItsGarment : Beside::Another;
             for (const uint32_t particle : touch.who)  // written only where it says something new: each write takes the memory from the other cores
-                if (std::atomic_ref beside(besideLayer_[particle]); (beside.load(std::memory_order_relaxed) & static_cast<std::uint8_t>(how)) == 0)
+                if (const std::atomic_ref beside(besideLayer_[particle]); (beside.load(std::memory_order_relaxed) & static_cast<std::uint8_t>(how)) == 0)
                     beside.fetch_or(static_cast<std::uint8_t>(how), std::memory_order_relaxed);
         }
     });
@@ -1911,11 +1911,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     // write at the same places: the least and "yes" are the same in whichever order they come.
     const auto hasNoSide = [&](const Touch& touch, double apart, double towards, std::vector<std::array<uint32_t, 2>>& goTogether) {
         for (const uint32_t particle : touch.who) {
-            std::atomic_ref least(nearestNoSide_[particle]);
+            const std::atomic_ref least(nearestNoSide_[particle]);
             for (double was = least.load(std::memory_order_relaxed); apart < was && !least.compare_exchange_weak(was, apart, std::memory_order_relaxed);) {}
         }
         const auto mark = [](char& of) {
-            if (std::atomic_ref it(of); it.load(std::memory_order_relaxed) == 0) it.store(1, std::memory_order_relaxed);
+            if (const std::atomic_ref it(of); it.load(std::memory_order_relaxed) == 0) it.store(1, std::memory_order_relaxed);
         };
         // The first particle is of the one cloth and the last of the other, whichever way the two meet.
         const uint32_t first = cloth.panelOf[touch.who[0]], other = cloth.panelOf[touch.who[3]];
