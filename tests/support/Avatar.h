@@ -3,9 +3,6 @@
 // benchmarks that drape cloth on it; the unit tests read no files. The build
 // says where the project's assets are (TWINTAILOR_ASSETS_DIR).
 //
-//   const sim::Body& body = project::avatar();
-//   window.loadAvatar(QString::fromStdString(project::avatarPath()));
-//
 // It stands 158 cm tall, with its arms held away from its sides; its hips
 // (about 98 cm around) are widest at y = 78 and its waist (about 65 cm
 // around) is narrowest at y = 102.

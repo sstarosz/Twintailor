@@ -430,8 +430,6 @@ void Outliner::showMeasurementStates(const std::vector<MeasurementId>& hidden) {
     showMeasurementRows();
 }
 
-void Outliner::setBaseOnly(PanelId panel, bool on) { emit baseOnlyChanged(panel, on); }
-
 void Outliner::rename(PanelId panel, const QString& name) {
     for (int i = 0; i < panels_->childCount(); ++i)
         if (panelOf(panels_->child(i)) == panel) panels_->child(i)->setText(0, name);

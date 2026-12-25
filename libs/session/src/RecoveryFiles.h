@@ -1,5 +1,4 @@
 #pragma once
-// The files of a recovery copy (Autosave.cpp), for what else reads them.
 
 #include <filesystem>
 #include <optional>

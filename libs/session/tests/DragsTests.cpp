@@ -1,5 +1,3 @@
-// Unit tests of Drags.cpp: what a drag of corners and handles comes to.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

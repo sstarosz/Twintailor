@@ -1,5 +1,3 @@
-// Unit tests of Camera.cpp: where things land in the picture.
-
 #include <cmath>
 #include <utility>
 

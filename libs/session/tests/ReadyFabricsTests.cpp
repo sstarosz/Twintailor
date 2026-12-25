@@ -1,5 +1,3 @@
-// Unit tests of ReadyFabrics.cpp.
-
 #include <algorithm>
 #include <string>
 

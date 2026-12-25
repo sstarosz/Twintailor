@@ -1,10 +1,4 @@
 #pragma once
-// What the programs that compare two versions of the solver keep in a folder from one to the other: plain values and lists as
-// they are in memory, and where a cloth's particles are.
-//
-//   keeping::write(out, count), keeping::writeAll(out, times), keeping::writePlaces(out, mesh, cloth.positions());
-//   if (!keeping::read(in, count) || !keeping::readAll(in, times)) ...
-//   const std::optional<sim::Placement> at = keeping::readPlaces(in, mesh);  // none: they are of another mesh
 
 #include <algorithm>
 #include <cmath>

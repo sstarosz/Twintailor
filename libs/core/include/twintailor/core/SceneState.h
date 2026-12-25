@@ -1,10 +1,4 @@
 #pragma once
-// How the scene was left: the draped cloth, and what was hidden, deactivated or frozen. It
-// is saved in the file beside the pattern (File.h), but is no part of the
-// document.
-//
-//   SceneState state{.hidden = {sleeve}};
-//   save(doc, "skirt.twintail", state);
 
 #include <array>
 #include <cstdint>
