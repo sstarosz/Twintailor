@@ -10,6 +10,13 @@
 
 namespace twintailor {
 
+// Where a particle was when near cloth was last searched for, and how many cm further than round slow cloth: for what moves fast.
+struct SearchedFrom {
+    Vec3 at{};
+    double further = 0.0;
+    friend bool operator==(const SearchedFrom&, const SearchedFrom&) = default;
+};
+
 // The cloth of one panel as it hung: its particles, each where it is in the
 // panel's own flat coordinates and where it is in space, and the triangles
 // between them. The flat coordinates let a drape be carried over to a mesh
@@ -25,7 +32,7 @@ struct DrapedPanel {
     // is activated. Files of version 0.2 say it only while seams were closing.
     bool draped = false;
     std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
-    std::vector<Vec3> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
+    std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 

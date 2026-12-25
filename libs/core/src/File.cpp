@@ -235,7 +235,7 @@ void write(std::string& out, const Avatar& avatar) {
 // and for each panel its anchor, how many particles (flat u v, space x y z) and
 // triangles, "draped" if it has hung, then a line for each, one for how fast
 // each particle goes ("s") and one for where it was when near cloth was last
-// searched for ("n"): without them the cloth would slip when it is played on.
+// searched for and how much further round it ("n"): without them the cloth would slip when it is played on.
 void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
@@ -260,7 +260,7 @@ void write(std::string& out, const SceneState& state) {
         if (cloth.speed.size() == particles)
             for (const Vec3& speed : cloth.speed) add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
         if (cloth.searchedAt.size() == particles)
-            for (const Vec3& at : cloth.searchedAt) add(out, "n {} {} {}\n", at.x, at.y, at.z);
+            for (const auto& [at, further] : cloth.searchedAt) add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
     }
 }
 
@@ -555,7 +555,7 @@ struct ReadingDrape {
     bool latestWhole(const SavedDrape& drape) const {
         if (drape.panels.empty()) return true;
         const DrapedPanel& latest = drape.panels.back();
-        const auto allOrNone = [&](const std::vector<Vec3>& some) { return some.empty() || some.size() == particles; };
+        const auto allOrNone = [&](const auto& some) { return some.empty() || some.size() == particles; };
         return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) && allOrNone(latest.searchedAt);
     }
 };
@@ -1007,7 +1007,9 @@ private:
     void readSearchedAt(Words& words) {
         if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().searchedAt.size() == drape_.particles)
             throw Problem{"near cloth was searched for round a particle more than the cloth has"};
-        state_.drape->panels.back().searchedAt.push_back(words.vec3());
+        SearchedFrom from{.at = words.vec3()};
+        if (!words.done()) from.further = words.real();
+        state_.drape->panels.back().searchedAt.push_back(from);
     }
 
     // ---- The avatar ----

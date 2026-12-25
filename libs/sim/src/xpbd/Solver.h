@@ -50,6 +50,7 @@
 #include "Spread.h"
 #include "Touching.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/SceneState.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
@@ -134,7 +135,7 @@ public:
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     // It is asked again `seconds` later; until then the cloth goes on as it does.
     bool isOld(const Particles& cloth, double touching, double seconds);
-    void enclose(const Particles& cloth);
+    void enclose(const Particles& cloth, std::span<const double> further = {});  // told how much further round each it looks, or it finds that by how fast each is
     void find(const Particles& cloth, double reach, double touching = std::numeric_limits<double>::infinity());  // told how near cloth touches, it lists less
     void list(const Particles& cloth, double reach);
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
@@ -162,6 +163,7 @@ public:
     void setEagerness(double eagerness) { for (Tried& of : tried_) of.eagerness = eagerness; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
+    const std::vector<double>& searchedFurther() const { return further_; }  // and how much further round each
     void tryAgain() { tried_ = {}, inVain_ = 0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
@@ -412,8 +414,8 @@ public:
     bool isDraped(std::size_t panel) const;
     double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
     void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
-    void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
-    void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
+    void searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const;  // Going::searchedAt
+    void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 
@@ -682,6 +684,7 @@ private:
     Particles cloth_;
     SelfContact contact_;
     std::vector<Vec3> searchFirstAt_;  // searchFirst(), until the next step
+    std::vector<double> searchFirstFurther_;
     double searchFirstWithin_ = 0.0;
     int substeps_ = 30;  // substeps()
     double time_ = 0.0;

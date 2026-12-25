@@ -746,28 +746,31 @@ std::span<const Vec3> Solver::speeds(std::size_t panel) const {
     return std::span(cloth_.speed).subspan(firstOf_[panel], positions_[panel].size());
 }
 
-void Solver::searched(std::vector<std::vector<Vec3>>& at, double& within) const {
-    const std::vector<Vec3>& all = searchFirstAt_.empty() ? contact_.searchedAt() : searchFirstAt_;
-    within = searchFirstAt_.empty() ? contact_.searchedWithin() : searchFirstWithin_;
-    if (all.size() != cloth_.at.size()) {
+void Solver::searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const {
+    const bool ahead = !searchFirstAt_.empty();  // of the next step's
+    const std::vector<Vec3>& all = ahead ? searchFirstAt_ : contact_.searchedAt();
+    const std::vector<double>& further = ahead ? searchFirstFurther_ : contact_.searchedFurther();
+    within = ahead ? searchFirstWithin_ : contact_.searchedWithin();
+    if (all.size() != cloth_.at.size() || further.size() != all.size()) {
         at.clear();
         return;
     }
     at.resize(positions_.size());
     for (std::size_t p = 0; p < at.size(); ++p) {
-        if (firstOf_[p] == none) at[p].clear();
-        else at[p].assign_range(std::span(all).subspan(firstOf_[p], positions_[p].size()));
+        at[p].resize(firstOf_[p] == none ? 0 : positions_[p].size());
+        for (std::size_t i = 0; i < at[p].size(); ++i) at[p][i] = {.at = all[firstOf_[p] + i], .further = further[firstOf_[p] + i]};
     }
 }
 
-void Solver::searchFirst(const std::vector<std::vector<Vec3>>& at, double within) {
+void Solver::searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within) {
     searchFirstAt_.clear();
     if (at.size() != positions_.size() || within <= 0.0) return;
     for (std::size_t p = 0; p < at.size(); ++p)
         if (firstOf_[p] != none && at[p].size() != positions_[p].size()) return;
     searchFirstAt_.resize(cloth_.at.size());
+    searchFirstFurther_.resize(cloth_.at.size());
     for (std::size_t p = 0; p < at.size(); ++p)
-        if (firstOf_[p] != none) std::ranges::copy(at[p], searchFirstAt_.begin() + firstOf_[p]);
+        for (std::size_t i = 0; firstOf_[p] != none && i < at[p].size(); ++i) searchFirstAt_[firstOf_[p] + i] = at[p][i].at, searchFirstFurther_[firstOf_[p] + i] = at[p][i].further;
     searchFirstWithin_ = within;
 }
 
@@ -1517,13 +1520,14 @@ void SelfContact::goOnTogether(const Particles& cloth, std::span<const char> whi
 // What moves fast is looked round further, so that the search is good for as long: as far as it may go until its room is
 // measured again, and then as far as it goes beside the rest, however it is held. Cloth held up for its seams gets no room
 // along its way, but is drawn to them as fast as any. Cloth that falls together stays as near each other as it is.
-void SelfContact::enclose(const Particles& cloth) {
+void SelfContact::enclose(const Particles& cloth, std::span<const double> further) {
     const std::size_t count = cloth.at.size();
     Vec3 together{};
     for (const Vec3& speed : cloth.speed) together = together + speed;
     together = together * (1.0 / static_cast<double>(std::max<std::size_t>(count, 1)));
     further_.resize(count);
-    inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
+    if (further.size() == count) std::ranges::copy(further, further_.begin());
+    else inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
         for (std::size_t i = from; i < to; ++i) further_[i] = farAhead_[i] + goodForTimes * seconds_ * length(cloth.speed[i] - together);
     });
     if (nearby_) nearby_->enclose(cloth.at, further_);
@@ -3881,7 +3885,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
             if (!searchFirstAt_.empty()) {
                 contact_.isOld(cloth_, now.touching, now.untilNext);  // how far each goes, which the search looks ahead for
                 std::swap(cloth_.at, searchFirstAt_);
-                contact_.enclose(cloth_);
+                contact_.enclose(cloth_, searchFirstFurther_);
                 contact_.find(cloth_, searchFirstWithin_, now.touching);
                 contact_.list(cloth_, searchFirstWithin_);
                 std::swap(cloth_.at, searchFirstAt_);

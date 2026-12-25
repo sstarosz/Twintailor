@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/SceneState.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
@@ -39,9 +40,9 @@ struct Going {
     std::vector<std::vector<Vec3>> speeds;
     // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
     double eagerness = 1.0;
-    // Where each particle was when near cloth was last searched for, and how many cm round it: how far a particle may go in
+    // Where each particle was when near cloth was last searched for, and how many cm round all of them: how far a particle may go in
     // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
-    std::vector<std::vector<Vec3>> searchedAt{};
+    std::vector<std::vector<SearchedFrom>> searchedAt{};
     double searchedWithin = 0.0;
 };
 

@@ -288,7 +288,7 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
     CHECK(redone / still < 0.1);
 }
 
-// The layers of new pleats go through each other here and there as they come to rest, at 56 to 130 places in one skirt
+// The layers of new pleats go through each other here and there as they come to rest, at none to 84 places in one skirt
 // and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
 // They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
 // They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
@@ -306,7 +306,7 @@ TEST_CASE("pleats folded into skirts that hang go through themselves at far fewe
         }
     const double mean = static_cast<double>(through) / static_cast<double>(skirts);
     std::printf("      pleats folded into %zu skirts: %.0f places through cloth in each, by the mean\n", skirts, mean);
-    CHECK(mean < 140.0);
+    CHECK(mean < 80.0);
 }
 
 TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when it is cut and when its side is pulled")

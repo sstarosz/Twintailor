@@ -236,7 +236,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((toText(again.document, again.state) == text), "and written the same again");
     SceneState moving = left;
     moving.drape->panels[0].speed = {{1.0 / 3.0, 0, -981}, {}, {0, 1e-9, 2}};
-    moving.drape->panels[0].searchedAt = {{1.0 / 3.0, 0, 1}, {}, {0, 1e-9, 2}};
+    moving.drape->panels[0].searchedAt = {{.at = {1.0 / 3.0, 0, 1}, .further = 1.0 / 9.0}, {}, {.at = {0, 1e-9, 2}}};
     moving.drape->eagerness = 1.0 / 7.0;
     moving.drape->searchedWithin = 1.3;
     const std::variant<SavedScene, FileError> movingRead = fromText(toText(doc, moving));
