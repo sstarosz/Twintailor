@@ -21,6 +21,7 @@ struct BodySurface;
 
 namespace twintailor::sim {
 struct ClothMesh;
+struct Going;
 struct Obj;
 enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
@@ -248,7 +249,8 @@ private:
     void dropCloth();  // stops the cloth and forgets it: no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
-    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped);
+    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped,
+                    sim::Going going);
     bool clothAsSaved() const;
     void forgetTheGone();
     void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither
