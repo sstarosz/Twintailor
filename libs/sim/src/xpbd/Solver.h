@@ -219,8 +219,6 @@ public:
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
                    const std::atomic<bool>* stop = nullptr);
 
-    // Each step begins from the places and speeds alone, as one does whose cloth is made again from its file.
-    void beginStep();
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     // It is asked again `seconds` later; until then the cloth goes on as it does.
     bool isOld(const Particles& cloth, double touching, double seconds);
@@ -256,6 +254,16 @@ public:
         tried_ = {Tried{eagerness, pushed.fewest[0], pushed.inVain[0]}, Tried{pushed.between, pushed.fewest[1], pushed.inVain[1]}};
         inVain_ = pushed.leftSome;
     }
+    // Those that their room stopped last, one by one, and which panel names those that this one goes on with.
+    template <class Each>
+    void eachStopped(const Each& each) const {
+        for (const std::vector<StoppedParticle>& stopped : stoppedIn_)
+            for (const auto& [particle, asked] : stopped) each(particle, asked);
+    }
+    std::optional<uint32_t> goesWith(std::size_t panel) const {
+        return panel < noWalls_.size() && noWalls_[panel] != 0 ? std::optional(groupOf_[panel]) : std::nullopt;
+    }
+    void goOnAsItWent(std::vector<StoppedParticle> stopped, std::span<const std::optional<uint32_t>> goesWith);
     const WrongParts& parts() const { return wrongParts_; }
     WrongParts& parts() { return wrongParts_; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
@@ -459,11 +467,7 @@ private:
     double seconds_ = 0.0;  // how long it is until room is measured again
     void goOnTogether(const Particles& cloth, std::span<const char> which, double more);
     std::vector<Vec3> roomFrom_;
-    struct Stopped {
-        uint32_t particle;
-        Vec3 from;  // how far it would have gone
-    };
-    std::vector<std::vector<Stopped>> stoppedIn_;  // keepInRoom()'s: those that their room stopped, of each stretch of the particles
+    std::vector<std::vector<StoppedParticle>> stoppedIn_;  // keepInRoom()'s: those that their room stopped, of each stretch of the particles
     void goOnWithCloth(const Particles& cloth, double seconds);
     std::vector<Vec3> gone_;     // keepInRoom()'s: how far each particle would go from there,
     std::vector<double> part_;   // and how much of that it may
@@ -504,6 +508,8 @@ public:
     void goOnTrying(double eagerness, const PushedOut& pushed) { contact_.goOnTrying(eagerness, pushed); }
     void searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const;  // Going::searchedAt
     void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
+    void wentOn(std::vector<std::vector<StoppedParticle>>& stopped, std::vector<std::optional<uint32_t>>& goesWith) const;  // Going::stopped, goesWith
+    void goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped, const std::vector<std::optional<uint32_t>>& goesWith);
     const WrongParts& parts() const { return contact_.parts(); }
     WrongParts& parts() { return contact_.parts(); }
     Put put(std::size_t panel) const { return put_[panel]; }

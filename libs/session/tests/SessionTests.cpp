@@ -1783,6 +1783,32 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated
            "a state that says nothing shows everything, with no cloth");
 }
 
+TEST_CASE("cloth that goes through cloth moves on from a file exactly as it would have without")
+{
+    Skirt start;
+    const PanelId other = start.doc.add(Panel{.name = "other"});
+    start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
+    start.doc.arrange(other, Arrangement{.placed = true, .at = {5, 140, 40}, .turn = 30.0});
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    frames(session, 45);
+    session.simulate(false);
+    session.update();
+    const SceneState left = session.state();
+    REQUIRE((left.drape && left.drape->panels.size() == 2));
+    EXPECT(std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); }), "some of it is stopped by the room it has,");
+    EXPECT(std::ranges::all_of(left.drape->panels, [](const DrapedPanel& panel) { return panel.goesWith.has_value(); }), "and the two go on together");
+
+    const std::variant<SavedScene, FileError> read = fromText(toText(session.document(), left));
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    Session again({}, Threading::OneStepPerAdvance);
+    again.open(std::get<SavedScene>(read).document, std::get<SavedScene>(read).state);
+    EXPECT((again.state() == left), "all of it is there");
+    for (Session* one : {&session, &again}) one->simulate(true), frames(*one, 40);
+    EXPECT(session.cloth().time == again.cloth().time, "as long after,");
+    EXPECT(furthest(session.cloth().positions, again.cloth().positions) == 0.0, "every particle is at the same place");
+}
+
 TEST_CASE("unsaved is the document, what is hidden and frozen, the body's looks and the cloth, until put back or saved")
 {
     Pair two;

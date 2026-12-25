@@ -235,9 +235,10 @@ void write(std::string& out, const Avatar& avatar) {
 // "parts" and SavedDrape::lookedForParts if one is not 0,
 // and for each panel its anchor, how many particles (flat u v, space x y z) and
 // triangles, "draped" if it has hung, "eager" and DrapedPanel::eagernessOfParts
-// if that is not 1, "least" and DrapedPanel::leastOfParts if that is known, then a line for each, one for how fast
+// if that is not 1, "least" and DrapedPanel::leastOfParts if that is known, "with" and DrapedPanel::goesWith if it goes
+// with one, then a line for each, one for how fast
 // each particle goes ("s") and one for where it was when near cloth was last
-// searched for and how much further round it ("n"): without them the cloth would slip when it is played on.
+// searched for and how much further round it ("n"), and one for each that was stopped ("r"): without them the cloth would slip when it is played on.
 void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
@@ -261,6 +262,7 @@ void write(std::string& out, const SceneState& state) {
         if (cloth.draped) out += " draped";
         if (cloth.eagernessOfParts != 1.0) add(out, " eager {}", cloth.eagernessOfParts);
         if (cloth.leastOfParts) add(out, " least {}", *cloth.leastOfParts);
+        if (cloth.goesWith) add(out, " with {}", cloth.goesWith->value);
         out += '\n';
         for (std::size_t i = 0; i < particles; ++i)
             add(out, "d {} {} {} {} {}\n", cloth.flat[i].x, cloth.flat[i].y, cloth.at[i].x, cloth.at[i].y, cloth.at[i].z);
@@ -269,6 +271,7 @@ void write(std::string& out, const SceneState& state) {
             for (const Vec3& speed : cloth.speed) add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
         if (cloth.searchedAt.size() == particles)
             for (const auto& [at, further] : cloth.searchedAt) add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
+        for (const auto& [particle, asked] : cloth.stopped) add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
     }
 }
 
@@ -641,6 +644,7 @@ private:
             {"f", &Reader::readClothTriangle},
             {"s", &Reader::readSpeed},
             {"n", &Reader::readSearchedAt},
+            {"r", &Reader::readStopped},
             {"avatar", &Reader::readAvatar},
             {"import", &Reader::readAvatarImport},
             {"v", &Reader::readAvatarPoint},
@@ -1008,6 +1012,7 @@ private:
             if (const std::string how = words.word(); how == "draped") cloth.draped = true;
             else if (how == "eager") cloth.eagernessOfParts = readEagerness(words);
             else if (how == "least") cloth.leastOfParts = readLeast(words);
+            else if (how == "with") cloth.goesWith = knownPanel(words);
             else throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
         }
         state_.drape->panels.push_back(std::move(cloth));
@@ -1040,6 +1045,13 @@ private:
         SearchedFrom from{.at = words.vec3()};
         if (!words.done()) from.further = words.real();
         state_.drape->panels.back().searchedAt.push_back(from);
+    }
+
+    void readStopped(Words& words) {
+        if (!state_.drape || state_.drape->panels.empty()) throw Problem{"a particle was stopped where no cloth is"};
+        const long long particle = words.whole();
+        if (particle < 0 || std::cmp_greater_equal(particle, drape_.particles)) throw Problem{"a particle was stopped that the cloth does not have"};
+        state_.drape->panels.back().stopped.push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
     }
 
     // ---- The avatar ----

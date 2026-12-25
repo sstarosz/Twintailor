@@ -52,6 +52,10 @@ struct Going {
     // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
     std::vector<std::vector<SearchedFrom>> searchedAt{};
     double searchedWithin = 0.0;
+    // Panel by panel, the particles that their room beside other cloth stopped last: they go on as fast as the cloth beside them.
+    std::vector<std::vector<StoppedParticle>> stopped{};
+    // Of each panel, the one that names those it goes on with, as they go through each other; none: it goes on alone.
+    std::vector<std::optional<uint32_t>> goesWith{};
 };
 
 class Cloth {

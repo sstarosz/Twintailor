@@ -847,6 +847,21 @@ void Solver::searchFirst(const std::vector<std::vector<SearchedFrom>>& at, doubl
     searchFirstWithin_ = within;
 }
 
+void Solver::wentOn(std::vector<std::vector<StoppedParticle>>& stopped, std::vector<std::optional<uint32_t>>& goesWith) const {
+    stopped.resize(positions_.size()), goesWith.resize(positions_.size());
+    for (std::size_t p = 0; p < positions_.size(); ++p) stopped[p].clear(), goesWith[p] = contact_.goesWith(p);
+    contact_.eachStopped([&](uint32_t i, Vec3 asked) { stopped[cloth_.panelOf[i]].push_back({i - firstOf_[cloth_.panelOf[i]], asked}); });
+}
+
+void Solver::goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped, const std::vector<std::optional<uint32_t>>& goesWith) {
+    if (stopped.size() != positions_.size() || goesWith.size() != positions_.size()) return;
+    std::vector<StoppedParticle> all;
+    for (std::size_t p = 0; p < stopped.size(); ++p)
+        for (const auto& [i, asked] : stopped[p])
+            if (firstOf_[p] != none && i < positions_[p].size()) all.push_back({firstOf_[p] + i, asked});
+    contact_.goOnAsItWent(std::move(all), goesWith);
+}
+
 void Solver::drape(uint32_t panel) {
     if (panel < firstOf_.size() && firstOf_[panel] != none)
         std::ranges::fill_n(cloth_.draped.begin() + firstOf_[panel], std::ssize(positions_[panel]), std::uint8_t{1});
@@ -1924,9 +1939,11 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     nearby_ = std::move(made);
 }
 
-void SelfContact::beginStep() {
-    for (std::vector<Stopped>& stopped : stoppedIn_) stopped.clear();
-    std::ranges::fill(noWalls_, 0);
+void SelfContact::goOnAsItWent(std::vector<StoppedParticle> stopped, std::span<const std::optional<uint32_t>> goesWith) {
+    stoppedIn_.assign(1, std::move(stopped));
+    noWalls_.assign(goesWith.size(), 0);
+    groupOf_.resize(goesWith.size());
+    for (uint32_t panel = 0; panel < goesWith.size(); ++panel) noWalls_[panel] = goesWith[panel] ? 1 : 0, groupOf_[panel] = goesWith[panel].value_or(panel);
 }
 
 bool SelfContact::isOld(const Particles& cloth, double touching, double seconds) {
@@ -1969,9 +1986,9 @@ bool SelfContact::isOld(const Particles& cloth, double touching, double seconds)
 // beside it stands, so does it: let go as far as anything there moves, its own trembling would keep it trembling for good.
 void SelfContact::goOnWithCloth(const Particles& cloth, double seconds) {
     eachList(stoppedIn_, [&](std::size_t stretch) {
-        for (const auto& [i, from] : stoppedIn_[stretch]) {
-            const double asked = length(from);
-            if (asked <= 0.0 || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
+        for (const auto& [i, asked] : stoppedIn_[stretch]) {
+            const double far = length(asked);
+            if (far <= 0.0 || cloth.lightnessOf(i) == 0.0 || cloth.heldUp[cloth.panelOf[i]] != 0) continue;
             Vec3 speeds{};  // of the other corners of its triangles, added up
             double many = 0.0;
             for (const uint32_t face : facesAt(i)) {
@@ -1979,8 +1996,8 @@ void SelfContact::goOnWithCloth(const Particles& cloth, double seconds) {
                 const std::size_t k = t[0] == i ? 0 : t[1] == i ? 1 : 2;
                 speeds = speeds + cloth.speed[t[(k + 1) % 3]] + cloth.speed[t[(k + 2) % 3]], many += 2.0;
             }
-            const Vec3 way = from * (1.0 / asked);
-            const double goes = std::min(asked, dot(speeds, way) * seconds / std::max(many, 1.0));
+            const Vec3 way = asked * (1.0 / far);
+            const double goes = std::min(far, dot(speeds, way) * seconds / std::max(many, 1.0));
             if (goes > farAhead_[i]) ahead_[i] = way * goes, farAhead_[i] = goes;
         }
     });
@@ -4467,7 +4484,6 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
         laps.lap(StepPart::Folds);
     };
     const bool looksForSkin = now.field != nullptr;
-    contact_.beginStep();
     for (int sub = 0; sub < substeps_; ++sub) {
         if (stop && *stop) return;
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {

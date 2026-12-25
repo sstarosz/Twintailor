@@ -18,6 +18,13 @@ struct SearchedFrom {
     friend bool operator==(const SearchedFrom&, const SearchedFrom&) = default;
 };
 
+// A particle that the room it has beside other cloth stopped, and how far it would have gone, in cm.
+struct StoppedParticle {
+    std::uint32_t particle = 0;
+    Vec3 asked{};
+    friend bool operator==(const StoppedParticle&, const StoppedParticle&) = default;
+};
+
 // What came of pushing cloth that goes through cloth out again. Each first of panels that go through themselves, then of one through
 // another.
 struct PushedOut {
@@ -47,6 +54,8 @@ struct DrapedPanel {
     std::optional<double> leastOfParts{};  // sim::Going::leastOfParts; none: infinite
     std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
     std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
+    std::vector<StoppedParticle> stopped{};  // sim::Going::stopped
+    std::optional<PanelId> goesWith{};       // sim::Going::goesWith
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 

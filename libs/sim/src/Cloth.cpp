@@ -51,6 +51,7 @@ void Cloth::going(Going& into) const {
     solver_->triedSoFar(into.eagerness, into.pushedOut);
     solver_->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
     solver_->searched(into.searchedAt, into.searchedWithin);
+    solver_->wentOn(into.stopped, into.goesWith);
 }
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
 std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
@@ -68,6 +69,7 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
     cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
     cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
     cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
+    cloth.solver_->goOnAsItWent(going.stopped, going.goesWith);
     if (!sewn) return cloth;
     cloth.solver_->countAsSewn();
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
@@ -250,6 +252,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
         cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
         cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
+        cloth.solver_->goOnAsItWent(going.stopped, going.goesWith);
     }
     return cloth;
 }

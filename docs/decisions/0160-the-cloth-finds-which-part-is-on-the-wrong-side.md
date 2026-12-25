@@ -80,7 +80,8 @@ Written on main, this met other rules for crossed cloth in the pull request that
   two sheets through each other fell 89 cm in half a second, not 97.
 - **Cloth pressed through again each time it is out** is moved less and less too. It was begun anew each time all was clear, and
   so moved for good.
-- **Each step begins from the places and speeds alone.** What had stopped a particle in the step before was remembered, but not saved:
-  at 1 of 6 caught pleats an opened project went on otherwise.
+- **An opened project goes on exactly the same.** Which particles their room had stopped, and which panels go on together as they
+  go through each other, is saved too: without it 1 of 6 caught pleats went on otherwise. Forgetting it at each step was tried and
+  is worse: a jacket's front over a shirt then flaps at 60 cm/s for good.
 
 Three to five sheets that start through each other and fall on the floor come apart at 18 of 18 stacks with this, 14 without it.
