@@ -749,9 +749,13 @@ label on GitHub.
   changes, as it does with a new line: a tube stretched by half on a cone climbs 0.5 to 2.7 cm. It does so when only the
   order of its triangles is another. The lengths of cloth are not worked out to the end in a step, and the order decides
   what is left; worked through twelve times as often, the tube moves 0.1 cm by the mean, but a step takes far longer.
-- A drape opened from a file and played still moves a little where it is pressed on the avatar: the solver finds anew
-  what is near what, and the planes that keep the cloth off the skin, a little differently. In most samples by less than
-  0.2 cm, at a cuff on a hand of the Fitted shirt by 0.6 cm and in the School uniform by up to 0.9 cm.
+- A drape opened from a file and played still moves a little where it is pressed on the avatar: the solver finds the
+  planes that keep the cloth off the skin anew, a little differently. In most samples by less than 0.2 cm, at a cuff on
+  a hand of the Fitted shirt by 0.6 cm and in the School uniform by up to 0.9 cm.
+- A tight seam goes to and fro by half a centimetre within a step, and is held back there as far as the latest search
+  for near cloth looked, though nothing is near. So a tight skirt may slip by up to 2.3 cm when that search is made
+  again. With a look further round the particles that go so far, no skirt slipped so, and 9 of 15 tight ones that slide
+  by 1.2 to 10.8 cm in 2 s went 0.4 cm at most; but steps took 4 to 5 times as long.
 - Cloth that goes through cloth, and that the solver gave up on pushing out, is not tried again because the project is
   opened, or by undo and redo. A change of the pattern or a pull tries again.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the

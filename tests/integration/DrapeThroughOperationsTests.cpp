@@ -262,7 +262,7 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
 // and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
 // They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
 // The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
-// ones (they slip without their speed) and loose ones that go through themselves (they jump when that is pushed out at
+// ones (they slip without their speed, and when near cloth is searched for anew) and loose ones that go through themselves (they jump when that is pushed out at
 // full strength again).
 TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo", "[slow]")
 {
@@ -278,10 +278,11 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
             REQUIRE((back.session.undo() && back.session.redo()));
             back.session.update();
             for (Hanging* each : {&in, &again, &back}) each->play(2.0);
-            if (furthest(in.draped, shapeOf(in.session)) > 0.05) continue;
+            const double itself = furthest(in.draped, shapeOf(in.session)), whenOpened = furthest(in.draped, shapeOf(again.session)), whenRedone = furthest(in.draped, shapeOf(back.session));
+            std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length, fullness, itself, whenOpened, whenRedone);
+            if (itself > 0.05) continue;
             ++still;
-            opened += furthest(in.draped, shapeOf(again.session));
-            redone += furthest(in.draped, shapeOf(back.session));
+            opened += whenOpened, redone += whenRedone;
         }
     REQUIRE(still >= 4);
     std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still, opened / still, redone / still);

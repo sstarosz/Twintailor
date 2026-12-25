@@ -38,7 +38,7 @@ struct Drape {
 
 class Drapes {
 public:
-    static constexpr std::size_t kept = 64;  // about 140 kB each at 2,800 particles
+    static constexpr std::size_t kept = 64;  // about 200 kB each at 2,800 particles
 
     // Keeps the drape of a state (Editor::step); empty: the state has no cloth.
     // Only states that `editor`'s undo or redo can come to stay, and of those

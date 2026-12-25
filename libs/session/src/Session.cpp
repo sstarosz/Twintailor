@@ -684,7 +684,7 @@ SceneState Session::state() const {
     eraseGone(state.hiddenMeasurements, document());
     if (!clothShown()) return state;
     const ClothNews& cloth = state_->cloth;
-    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .panels = {}};
+    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .searchedWithin = cloth.going.searchedAt.empty() ? 0.0 : cloth.going.searchedWithin, .panels = {}};
     const std::vector<sim::PanelMesh>& panels = cloth.mesh->panels;
     for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
         const sim::PanelMesh& panel = panels[p];
@@ -693,6 +693,7 @@ SceneState Session::state() const {
         const bool draped = std::ranges::contains(cloth.draped, static_cast<std::uint32_t>(p));
         drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = at, .triangles = panel.triangles, .draped = draped});
         if (p < cloth.going.speeds.size() && cloth.going.speeds[p].size() == at.size()) drape.panels.back().speed = cloth.going.speeds[p];
+        if (p < cloth.going.searchedAt.size() && cloth.going.searchedAt[p].size() == at.size()) drape.panels.back().searchedAt = cloth.going.searchedAt[p];
     }
     if (!drape.panels.empty()) state.drape = std::move(drape);
     return state;
@@ -706,7 +707,7 @@ void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
     sim::ClothMesh then;
     sim::Placement thenAt;
-    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness};
+    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness, .searchedAt = {}, .searchedWithin = drape.searchedWithin};
     for (const DrapedPanel& draped : drape.panels) {
         if (draped.triangles.empty() || draped.at.size() != draped.flat.size()) continue;
         sim::PanelMesh panel;
@@ -718,6 +719,7 @@ void Session::hang(const SavedDrape& drape) {
         then.panels.push_back(std::move(panel));
         thenAt.push_back(draped.at);
         thenGoing.speeds.push_back(draped.speed);
+        thenGoing.searchedAt.push_back(draped.searchedAt);
     }
     mesher.make(editor_, {.panels = state_->scene.frozen, .before = std::make_shared<const sim::ClothMesh>(then)});
     mesher.arrange(document(), true);
@@ -727,6 +729,7 @@ void Session::hang(const SavedDrape& drape) {
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());
     sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness};
+    going.searchedAt.resize(mesh->panels.size()), going.searchedWithin = drape.searchedWithin;
     std::vector<std::size_t> otherwise;  // panels meshed differently now
     std::vector<std::uint32_t> draped;   // panels whose cloth has hung
     // Files of earlier versions say it only while seams were closing: closed, what took part had hung.
@@ -741,7 +744,7 @@ void Session::hang(const SavedDrape& drape) {
                               return std::abs(a.x - b.x) < 1e-9 && std::abs(a.y - b.y) < 1e-9;
                           });
         const auto old = static_cast<std::size_t>(was - then.panels.begin());
-        if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old];
+        if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old], going.searchedAt[p] = thenGoing.searchedAt[old];
         else otherwise.push_back(p);
     }
     if (!otherwise.empty()) {
