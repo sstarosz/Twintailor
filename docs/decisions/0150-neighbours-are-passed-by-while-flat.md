@@ -85,8 +85,19 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - **Not while the panel is sewn** (25 December). A waistband sewn to a skirt with pleats of 180 degrees over a loose shirt was folded over after 1 s at 9 of
   48 particle distances, on main at 1. The pleats' layers pushed each other, and were moved out of each other, while the seams were still
   drawn shut, and tipped the band: with both left out until the seams are shut it is folded at 1. Leaving out either alone, half the push, or the row at the seam did
-  not do. What crosses while it is sewn comes apart after: the strip above goes through itself at 3 of 280 (170 to 180 degrees, 40 each).
+  not do. Of what crosses while it is sewn, not all comes apart after: the strip above goes through itself at 3 of 280 (170 to 180 degrees, 40 each).
   On the body less of it does: that skirt with all its pleats at 174 degrees goes through itself at 26 of 48 (12 when looked at from the start, 39 before all this),
   at 180 at 31 (29, 46).
+- What that costs, by a second check (Linux; "from the start": looked at while the seams close too):
+
+  | Goes through itself, drapes | before all this | from the start | once the seams are shut |
+  | --- | ---: | ---: | ---: |
+  | Pleated skirt, every pleat at 180 degrees | 35 of 36, 76 places on average | 20 of 72, 3 places | 44 of 72, 18 places |
+  | the same at 174 degrees | not asked | 12 of 72 | 37 of 72 |
+  | a pleated strip that starts 25 cm from its band | 25 of 50 | 0 of 50 | 7 of 50 |
+  | the same with a second seam along a pleat | 32 of 50 | 1 of 50 | 15 of 50 |
+  | the waistband is folded over | 4 of 48 | 6 of 48 | 2 of 48 |
+
+  Tried: from when each stitch has been within 2 cm on. No gain: the skirt at 174 degrees 21 of 48, with less room asked 23, as decided 26.
 - Not done: the same across a seam that folds the cloth shut. Tried, it left such a seam as it was (19 of 40 particle distances with all pleats
   shut, before 17), and pushing cloth apart there while it is tangled made it worse.
