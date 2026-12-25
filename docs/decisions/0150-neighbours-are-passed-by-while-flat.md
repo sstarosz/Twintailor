@@ -63,14 +63,18 @@ Tried, and not kept:
 To see it: open [cloth-in-a-heap.twintail](../../tests/scenes/cloth-in-a-heap.twintail) and press Play. A heavy sheet
 falls on a light one, which sinks in a heap; before this change it went through itself at hundreds of places.
 
-## Added 24 December 2026: across a crease that is pressed shut they are looked at
+## Added 24 December 2026: across a crease that is pressed shut, or nearly, they are looked at
 
-- A crease turns only the two triangles at its line. Pressed shut (its turn is limited by the two layers that lie on each other,
-  about 175 degrees and more at 2 cm particles) it lays the cloth beyond them on itself, and nothing kept that cloth from going through.
+- A crease turns only the two triangles at its line. Pressed shut or nearly, to 170 degrees and more, it lays the cloth beyond them on itself, and nothing kept that cloth from going through.
   Neighbours on either side of such a crease are now looked at like others in a panel, and asked no more room than the wedge
   between the two layers has.
 - A crease pressed less is passed by as before. Its two sides stand clear of each other: a strip with four knife pleats of 140, 150, 160
   and 170 degrees went through itself at none of 40 particle distances each.
+- Why 170: with neighbours passed by across every crease the same strip, particles 1.7 to 2.6 cm apart, went through itself at 2 of 40 distances
+  with 172 degrees, 4 with 174 and 18 with 177. Looked at from 170 on, it does at 1 of 280 (170 to 176 degrees, 40 each).
+- Not an angle worked out from the room between the layers: with room for not one more layer 172 and 173 degrees were left out (9 of 80); with
+  room for two or three more, fine and thick cloth would have reached the pleats of 140 degrees, which are better passed by.
+- A crease is looked at, too, where its two layers already lie on each other at its triangles' far corners, at any angle: fine or thick cloth.
 - A strip with four knife pleats of 180 degrees 3 cm deep, sewn to a band held still, 60 particle distances from 1.6 to 2.6 cm (Linux):
   cloth through cloth after 2 s at 0 (before 26); still faster than 2 cm/s at 0 (before 14). Pleats 2 cm deep, about one particle distance,
   still go through themselves, at 22 of 40 (before 40).
@@ -78,5 +82,6 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - The price is asked by the Pleated skirt with all its pleats pressed to 180 degrees, on the body, 120 particle distances (Linux):
   mean number of crossings 28 (before 89), without any at 44 (before 6). But its waistband folded over the skirt at 21 (before 12):
   that may be chance, or the pleats that are pushed open tip it, as when every crease was looked at.
+- With all its pleats pressed to 174 degrees that skirt goes through itself at 18 of 48 particle distances (before 39).
 - Not done: the same across a seam that folds the cloth shut. Tried, it left such a seam as it was (19 of 40 particle distances with all pleats
   shut, before 17), and pushing cloth apart there while it is tangled made it worse.

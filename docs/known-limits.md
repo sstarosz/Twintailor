@@ -581,7 +581,7 @@ label on GitHub.
     beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
     elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a crease
     pressed short of shut and that just across it: a sheet with such creases in a heap can go through itself at its folds, also where
-    the crease is a gentle one. A crease pressed shut (about 175 to 180 degrees, less in fine cloth) is looked at on both sides, a seam with
+    the crease is a gentle one. A crease pressed shut or nearly (170 to 180 degrees, less in fine or thick cloth) is looked at on both sides, a seam with
     such a fold is not: in the Pleated skirt sample the red pleat's seam went through its fold in one drape of nine while it had 180 degrees.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,

@@ -298,7 +298,7 @@ private:
         double give = 0.0;
         uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
         bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
-        bool shut = false;  // a crease turned as far as its two layers let it: they lie on each other, and may touch
+        bool shut = false;  // a crease pressed so far that its two layers lie on each other, or nearly: they may touch
     };
     struct Thread {
         uint32_t a = 0, b = 0;

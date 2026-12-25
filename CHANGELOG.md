@@ -125,7 +125,7 @@
   after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
 - **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
   a tangle grew from there.
-- **Pleats pressed shut no longer go through themselves** at their folds. The red pleat of the Pleated skirt sample is pressed as the
+- **Pleats pressed shut, or nearly, no longer go through themselves** at their folds. The red pleat of the Pleated skirt sample is pressed as the
   other pleats are, 140 degrees, and no longer comes through the skirt beside it.
 - **A pleat beside a side seam is sewn to its band whole**: the part of it that lies under the next panel hung loose, came through
   that panel at the corner and could keep the seams there from shutting.

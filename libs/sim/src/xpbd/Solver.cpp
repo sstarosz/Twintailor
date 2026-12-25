@@ -191,6 +191,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
+    // Degrees. Beyond the crease's own triangles nothing turns the cloth: pressed further than this its two sides are so near
+    // each other there that they meet. They were seen to from 172 degrees on, with particles 2 cm apart.
+    constexpr double nearlyShut = 170.0;
     // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
     // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
     // corner stands from the line. A fold open wider than that leans nothing.
@@ -277,7 +280,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
                         const double turn = turnOf(turned, stands, panel.layerGap);
-                        hinges_.push_back({.a = first + along[0], .b = first + along[1], .left = first + along[2], .right = first + far, .turn = turn, .hold = line.holdAt((sideFrom + sideTo) * 0.5), .shut = std::abs(turn) < std::abs(radians(turned))});
+                        hinges_.push_back({.a = first + along[0], .b = first + along[1], .left = first + along[2], .right = first + far, .turn = turn, .hold = line.holdAt((sideFrom + sideTo) * 0.5), .shut = std::abs(turned) >= nearlyShut || std::abs(turn) < std::abs(radians(turned))});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -1238,7 +1241,7 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
     // no pattern says how near the two may come. So are those across a crease pressed part of the way, which itself says how
     // its two sides lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them. A crease
-    // pressed shut only turns the two triangles at its line, and lays the cloth beyond them on itself.
+    // pressed shut, or nearly, only turns the two triangles at its line, and lays the cloth beyond them on itself.
     Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased}, passedBy, frozen);
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
