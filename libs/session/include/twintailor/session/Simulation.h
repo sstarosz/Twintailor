@@ -172,7 +172,8 @@ private:
     int stepsOfSecond_ = 0;  // steps since secondAgo_
     std::string problem_;  // the error that failed it
     std::uint64_t steps_ = 0;  // ClothNews::steps
-    sim::Placement secondAgo_;  // where the cloth was when the second being looked through began; empty before one has
+    sim::Placement secondAgo_;  // where the cloth was when the second being looked through began
+    bool knowsSecondAgo_ = false;  // whether one has: secondAgo_ keeps its memory where not
     std::uint64_t made_ = 0;  // which of the asked cloths this is
 
     // Shared between the two threads, under the lock.

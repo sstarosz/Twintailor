@@ -71,6 +71,8 @@
 - **Fine cloth steps faster**: the school uniform with particles 0.5 cm apart takes about a sixth of the time a step and a
   third of the memory, and the first step after Play about half. Only the cloth that may touch soon is listed, and further cloth
   is asked for when it matters. Cloth at the usual 2 cm takes as long as before. All of it falls the same.
+- **A step asks for next to no new memory once the cloth moves**: cloth that folds up, a hand that pulls and a garment being sewn did,
+  tens of megabytes at a time with fine cloth. It falls the same.
 - **Fine cloth starts at once**: the first step, much the longest of all for fine cloth, is worked out while you work on the
   pattern, half a second after your last change. A new change stops it. The cloth falls the same.
 - **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes

@@ -40,6 +40,7 @@ double Cloth::time() const { return solver_->time(); }
 double Cloth::fastest() const { return solver_->fastest(); }
 bool Cloth::sewing() const { return solver_->sewing(); }
 std::vector<uint32_t> Cloth::draped() const { return solver_->draped(); }
+bool Cloth::isDraped(uint32_t panel) const { return solver_->isDraped(panel); }
 const std::vector<OpenSeam>& Cloth::openSeams() const { return solver_->openSeams(); }
 bool Cloth::sound() const { return solver_->sound(); }
 int Cloth::substeps() const { return solver_->substeps(); }

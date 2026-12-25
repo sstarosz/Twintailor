@@ -9,9 +9,14 @@
 //
 // Lengths are cm.
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -29,8 +34,8 @@ struct Touch {
     friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
 };
 
-// For how many pairs of each particle there is room from the start: cloth folded up has some eight. The list grows with more.
-constexpr std::size_t pairsOfEach = 16;
+// For how many pairs of each particle there is room from the start: garments worn over one another have some 20 to 40. The list grows with more.
+constexpr std::size_t pairsOfEach = 48;
 
 // Where the two of a Touch are nearest: the sum of each particle's place times its share is the step from
 // the second's nearest point to the first's, and `apart` is how long that step is. The first's shares add
@@ -61,6 +66,89 @@ struct AtParticles {
     static AtParticles of(std::size_t particles, std::span<const std::array<uint32_t, 2>> sides);
 };
 
+// For a std::vector whose memory is not cleared when it is made longer: most of a Finds is never used.
+template <class T>
+struct Uncleared : std::allocator<T> {
+    Uncleared() = default;
+    template <class Other> explicit(false) Uncleared(const Uncleared<Other>& /*other*/) {}
+    template <class Other> struct rebind { using other = Uncleared<Other>; };
+    void construct(T* /*one*/) {}
+};
+
+// What the stretches of a search find, all at once, in one piece of memory that they share: each takes a run of places when the last
+// one it took is full. Crumpled cloth has many times as much near it in one stretch as in the next: with a list for each, one after
+// another ran full while the cloth moved. In which run a find is, is chance: whoever reads them puts them in an order.
+template <class T>
+class Finds {
+public:
+    Finds() = default;
+    Finds(Finds&&) noexcept = default;
+    Finds& operator=(Finds&&) noexcept = default;
+    Finds(const Finds& other) : memory_(other.memory_.size()), many_(other.many_), taken_(other.taken_), noRoom_(other.noRoom_) {
+        for (std::size_t run = 0; run < std::min(taken_, many_.size()); ++run) std::ranges::copy(other[run], memory_.data() + run * inARun);
+    }
+    Finds& operator=(const Finds& other) {
+        if (this != &other) *this = Finds(other);
+        return *this;
+    }
+    ~Finds() = default;
+    // Emptied, for so many stretches. It asks for memory only when nearly as much was found before as there is room for.
+    void ready(std::size_t stretches, std::size_t least) {
+        std::size_t found = 0;
+        for (std::size_t run = 0; run < size(); ++run) found += (*this)[run].size();
+        if (const std::size_t part = found / 16; memory_.size() < std::max(least, found + part) + stretches * inARun) {
+            const std::size_t runs = std::max(least, 2 * found) / inARun + stretches + 1;
+            many_.clear(), memory_.clear();  // so that it is not copied
+            memory_.resize(runs * inARun);
+            many_.resize(runs);
+        }
+        taken_ = 0;
+        noRoom_.resize(std::max(noRoom_.size(), stretches));
+        for (std::vector<T>& finds : noRoom_) finds.clear();
+    }
+    // Where one stretch puts what it finds.
+    class Into {
+    public:
+        Into(Finds& all, std::size_t stretch) : all_(all), noRoom_(all.noRoom_[stretch]) {}
+        ~Into() { endRun(); }
+        Into(const Into&) = delete;
+        Into& operator=(const Into&) = delete;
+        void push_back(const T& one) {
+            if (at_ == end_) {
+                endRun();
+                run_ = std::atomic_ref(all_.taken_).fetch_add(1, std::memory_order_relaxed);
+                if (run_ < all_.many_.size()) at_ = all_.memory_.data() + run_ * inARun, end_ = at_ + inARun;
+            }
+            if (at_ != end_) *at_++ = one;
+            else noRoom_.push_back(one);
+        }
+
+    private:
+        void endRun() {
+            if (at_ != nullptr) all_.many_[run_] = static_cast<uint32_t>(at_ - (all_.memory_.data() + run_ * inARun));
+            at_ = end_ = nullptr;
+        }
+        Finds& all_;
+        std::vector<T>& noRoom_;
+        std::size_t run_ = 0;
+        T *at_ = nullptr, *end_ = nullptr;
+    };
+    // The runs taken, and after them, of each stretch, what there was no run left for.
+    std::size_t size() const { return std::min(taken_, many_.size()) + noRoom_.size(); }
+    std::span<const T> operator[](std::size_t run) const {
+        const std::size_t runs = std::min(taken_, many_.size());
+        return run < runs ? std::span(memory_).subspan(run * inARun, many_[run]) : std::span(noRoom_[run - runs]);
+    }
+
+private:
+    static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>);
+    static constexpr std::size_t inARun = 256;
+    std::vector<T, Uncleared<T>> memory_;
+    std::vector<uint32_t> many_;  // of each run: how many are in it
+    std::size_t taken_ = 0;       // so many runs were asked for, the last ones maybe in vain
+    std::vector<std::vector<T>> noRoom_;
+};
+
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
 // or particles that are neighbours in the pattern, but see `foldedNeighbours`) is passed by, and so is what has a particle
 // that is `leftOut`, and a pair whose particles are all `frozen`: neither of the two moves.
@@ -88,9 +176,9 @@ public:
     struct Pierce {
         uint32_t side = 0, face = 0;
     };
-    std::span<const std::vector<Pierce>> mayPierce() const { return piercing_; }  // by the stretches of the search
+    const Finds<Pierce>& mayPierce() const { return piercing_; }
     // Those that may go through each other because one of the two has moved further than `than` since.
-    std::span<const std::vector<Pierce>> movedMayPierce(std::span<const double> moved, double than);
+    const Finds<Pierce>& movedMayPierce(std::span<const double> moved, double than);
     const std::array<uint32_t, 3>& sidesOf(uint32_t face) const { return sidesOfFace_[face]; }
     bool isPair(std::span<const Vec3> at, uint32_t side, uint32_t other) const;  // whether two sides are a pair of the search, listed or not
     // The pairs that are not listed and may be nearer than `near` now, as far as each particle has moved since; in the order of the list.
@@ -135,7 +223,7 @@ private:
         std::vector<Neighbour> all;
     };
     void findSidesOfFaces();
-    template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, std::vector<std::vector<Found>>& into, const Each& each);
+    template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, Finds<Found>& into, const Each& each);
     // The things of `asked` that may be nearer than `within`, which may shrink on the way, to the one at `place` of `asking`.
     template <class Each> static void eachNear(const Groups& asking, uint32_t place, const Groups& asked, const PassedBy* passedBy, const double& within, const Each& each);
     bool stillFor(const Touch& touch) const;  // all of it is frozen
@@ -159,12 +247,12 @@ private:
     Neighbours neighbourFaces_, neighbourSides_;
     std::vector<Vec3> middleOfFace_, middleOfSide_;  // times their corners
     double reach_ = 0.0, close_ = 0.0, perCm_ = 1.0;  // of the latest search
-    std::vector<std::vector<Touch>> found_;  // by each stretch of the search
+    Finds<Touch> found_;
     std::vector<Touch> touches_;
     std::vector<uint32_t> blockEnds_;  // where each block of the list ends
-    std::vector<uint32_t> next_;  // of each stretch of what was found and each block of the list, where the one's pairs begin in the other
-    std::vector<std::vector<Pierce>> piercing_, movedPiercing_;  // by each stretch, of the search and of movedMayPierce()
-    std::vector<std::vector<Touch>> far_;
+    std::vector<uint32_t> next_;  // of each part of what was found and each block of the list, where the one's pairs begin in the other
+    Finds<Pierce> piercing_, movedPiercing_;  // of the search and of movedMayPierce()
+    Finds<Touch> far_;
     std::vector<Touch> farTouches_;
     AtParticles facesAt_, sidesAt_;
 };
