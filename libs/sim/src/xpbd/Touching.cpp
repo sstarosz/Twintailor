@@ -275,13 +275,16 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     }
     if (!pattern.sewnFirst.empty()) {
         const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
+        const auto areLayers = [&](uint32_t a, uint32_t b) { return !pattern.atEdge.empty() && pattern.sheet[a] == pattern.sheet[b] && (pattern.atEdge[a] == 0 || pattern.atEdge[b] == 0); };
         bySeam_.resize(count);
         for (uint32_t i = 0; i < count; ++i) {
-            for (const uint32_t other : sewnTo(i)) bySeam_[i].insert(bySeam_[i].end(), nextTo[other].begin(), nextTo[other].end());
-            for (const uint32_t other : nextTo[i]) {
-                const std::span<const uint32_t> sewn = sewnTo(other);
-                bySeam_[i].insert(bySeam_[i].end(), sewn.begin(), sewn.end());
+            for (const uint32_t other : sewnTo(i)) {
+                bySeam_[i].push_back(other);
+                if (!areLayers(i, other)) bySeam_[i].insert(bySeam_[i].end(), nextTo[other].begin(), nextTo[other].end());
             }
+            for (const uint32_t other : nextTo[i])
+                for (const uint32_t sewn : sewnTo(other))
+                    if (!areLayers(other, sewn)) bySeam_[i].push_back(sewn);
             std::ranges::sort(bySeam_[i]);
             bySeam_[i].erase(std::ranges::unique(bySeam_[i]).begin(), bySeam_[i].end());
         }

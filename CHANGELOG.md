@@ -100,6 +100,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **A waistband stays up while it is sewn**: it could fold over on its way to the
   body and lie caught under the skirt.
 - **A piece sewn beside another is no longer pulled through it**.
+- **Cloth that is through other cloth finds its way back**: where one piece hangs
+  or lies through another from side to side, its smaller part goes back to its own
+  side. Before, only a corner or a bulge did.
 - **Cloth has its weight from the first moment**: a loose piece falls at once, and
   a garment as soon as it is sewn. It hung in the air until the last seam was
   shut.

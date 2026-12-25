@@ -2424,6 +2424,158 @@ TEST_CASE("cloth that goes through cloth is moved back out of it")
     EXPECT((cloth.fastest() < 5.0), "and settles");
 }
 
+namespace {
+// Two sheets hung by their upper edges, one `off` cm in front of the other and `beside` cm to its side. The lower part of the
+// one in front leans back through the other, all of it from side to side.
+struct ThroughAnother {
+    Document doc;
+    ClothMesh mesh;
+    Placement at;
+};
+ThroughAnother lowerPartThrough(double beside, double particles)
+{
+    ThroughAnother made;
+    const PanelId behind = made.doc.add(Panel{.name = "behind"}), front = made.doc.add(Panel{.name = "front"});
+    made.doc.add(behind, Rect{.width = 24_cm, .height = 24_cm});
+    made.doc.add(front, Rect{.width = 24_cm, .height = 24_cm});
+    made.mesh = meshOf(made.doc, evaluate(made.doc), {.particleDistance = particles});
+    made.at.resize(2);
+    for (const Vec2 spot : made.mesh.panels[0].points) made.at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+    for (const Vec2 spot : made.mesh.panels[1].points) {
+        constexpr double hinge = 8.0;
+        const double below = std::max(0.0, hinge - spot.y);
+        made.at[1].push_back({spot.x + beside + 0.37, 100.23 + spot.y + below * (1.0 - std::cos(0.7)), 0.8 - below * std::sin(0.7)});
+    }
+    return made;
+}
+} // namespace
+
+TEST_CASE("the lower part of a sheet that hangs through another goes back in front of it, also where the two hang beside each other")
+{
+    Body air;
+    air.floor = noGround;
+    for (const double beside : {0.0, 7.0})
+        for (const double particles : {1.8, 2.0, 2.2}) {
+            const ThroughAnother made = lowerPartThrough(beside, particles);
+            Cloth cloth(made.mesh, made.at);
+            for (uint32_t panel = 0; panel < 2; ++panel)
+                for (uint32_t i = 0; i < made.at[panel].size(); ++i)
+                    if (made.mesh.panels[panel].points[i].y > 24.0 - 0.01) cloth.pin(panel, i);
+            const std::size_t through = crossings(made.mesh, cloth.positions());
+            run(cloth, air, 1.0);
+            double furthestBack = 1e9;
+            for (const Vec3& spot : cloth.positions()[1]) furthestBack = std::min(furthestBack, spot.z);
+            std::printf("      %.0f cm beside, %.1f cm particles: %zu crossings, after a second %zu, the front one at most %.1f cm back\n", beside, particles, through, crossings(made.mesh, cloth.positions()), -furthestBack);
+            EXPECT(through > 20, "it starts through the other");
+            EXPECT((crossings(made.mesh, cloth.positions()) == 0), "nothing goes through any more");
+            EXPECT(furthestBack > -1.0, "and it is in front");
+        }
+}
+
+TEST_CASE("a belt that a part of the tube under it has come over lies over all of the tube again: only two lines together cut it")
+{
+    Document doc;
+    const PanelId tube = doc.add(Panel{.name = "tube"}), belt = doc.add(Panel{.name = "belt"});
+    const OpRef<Rect> round = doc.add(tube, Rect{.width = 40_cm, .height = 24_cm}), strip = doc.add(belt, Rect{.width = 46_cm, .height = 5_cm});
+    doc.add(Seam::between({tube, round.left()}, {tube, round.right()}));
+    doc.add(Seam::between({belt, strip.left()}, {belt, strip.right()}));
+    Body air;
+    air.floor = noGround;
+    for (const double particles : {1.8, 2.0, 2.2}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Placement at(2);
+        const auto lay = [&](uint32_t panel, double width, double from, const auto& off) {
+            for (const Vec2 spot : mesh.panels[panel].points) {
+                const double angle = (spot.x / width - 0.5) * 2.0 * std::numbers::pi;
+                at[panel].push_back({off(angle) * std::sin(angle), from + spot.y, off(angle) * std::cos(angle)});
+            }
+        };
+        const double inner = 20.0 / std::numbers::pi, outer = 23.0 / std::numbers::pi;
+        lay(0, 40.0, 100.0, [&](double) { return inner; });
+        lay(1, 46.0, 107.5, [&](double angle) { return outer - 2.0 * std::clamp((1.0 - std::abs(angle)) / 0.4, 0.0, 1.0); });
+        Cloth cloth(mesh, at);
+        for (uint32_t i = 0; i < at[0].size(); ++i)
+            if (mesh.panels[0].points[i].y > 24.0 - 0.01) cloth.pin(0, i);
+        for (uint32_t i = 0; i < at[1].size(); ++i)
+            if (const double x = mesh.panels[1].points[i].x; x < 1.5 || x > 44.5) cloth.pin(1, i);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        run(cloth, air, 1.0);
+        double inFront = 1e9;  // where the tube had come over the belt
+        for (uint32_t i = 0; i < at[1].size(); ++i)
+            if (std::abs(mesh.panels[1].points[i].x - 23.0) < 3.0) inFront = std::min(inFront, std::hypot(cloth.positions()[1][i].x, cloth.positions()[1][i].z));
+        std::printf("      %.1f cm particles: %zu crossings, after a second %zu; the belt %.1f cm from the middle at least\n", particles, through, crossings(mesh, cloth.positions()), inFront);
+        EXPECT(through > 5, "the tube starts through the belt");
+        EXPECT((crossings(mesh, cloth.positions()) == 0), "nothing goes through any more");
+        EXPECT(inFront > inner - 0.1, "and the belt is outside there too");
+    }
+}
+
+TEST_CASE("cloth caught on the wrong side goes on as it hung when it is made again from its places, as when its project is opened")
+{
+    // A pressed pleat, held at both ends, whose layers change places halfway down: what was pushed back in vain is not pushed at
+    // full strength again. At some particle distances only it is not pushed at all, so it is the mean of six that is asked.
+    Body air;
+    air.floor = noGround;
+    double apart = 0.0, through = 0.0;
+    const std::vector<double> distances{1.55, 1.59, 1.75, 1.83, 1.87, 2.0};
+    for (const double particles : distances) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "pleat"});
+        const OpRef<Rect> cloth = doc.add(panel, Rect{.width = 26_cm, .height = 24_cm});
+        for (const auto& [x, angle] : {std::pair{10.0, -180.0}, std::pair{16.0, 180.0}}) {
+            const auto line = doc.add(panel, LineBetween{.from = cloth.bottomLeft(), .fromOffset = {Expr(x), 0_cm}, .to = cloth.topLeft(), .toOffset = {Expr(x), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = Expr(angle)});
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Placement at(1);
+        for (const Vec2 spot : mesh.panels[0].points) {
+            const double side = 0.5 * std::clamp((spot.y - 10.0) / 5.0, -1.0, 1.0);
+            if (spot.x > 16.0) at[0].push_back({spot.x - 12.0, 100.0 + spot.y, -2.0 * side});
+            else if (spot.x > 10.0) at[0].push_back({20.0 - spot.x, 100.0 + spot.y, -side * (spot.x - 10.0) / 3.0});
+            else at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+        }
+        const auto pin = [&](Cloth& one) {
+            for (uint32_t i = 0; i < at[0].size(); ++i)
+                if (const double y = mesh.panels[0].points[i].y; y < 0.01 || y > 24.0 - 0.01) one.pin(0, i);
+        };
+        Cloth hangs(mesh, at);
+        pin(hangs);
+        run(hangs, air, 4.0);
+        through += static_cast<double>(crossings(mesh, hangs.positions())) / static_cast<double>(distances.size());
+        Going going;
+        hangs.going(going);
+        Cloth again = Cloth::resumed(mesh, hangs.positions(), hangs.time(), true, going);
+        pin(again);
+        run(hangs, air, 2.0), run(again, air, 2.0);
+        double most = 0.0;
+        for (std::size_t i = 0; i < at[0].size(); ++i) most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+        apart += most / static_cast<double>(distances.size());
+    }
+    std::printf("      pleats caught at %.0f places by the mean: made again they end %.3f cm from where they would have\n", through, apart);
+    EXPECT(through > 10.0, "they are caught");
+    EXPECT(apart < 0.1, "and stay as they are");
+}
+
+TEST_CASE("two sheets through each other fall, and do not hang in the air")
+{
+    Body air;
+    air.floor = noGround;
+    const ThroughAnother made = lowerPartThrough(0.0, 2.0);
+    const auto falls = [&](const Placement& at) {
+        Cloth cloth(made.mesh, at);
+        run(cloth, air, 0.3);
+        double way = 0.0;
+        for (std::size_t i = 0; i < at[1].size(); ++i) way += (at[1][i].y - cloth.positions()[1][i].y) / static_cast<double>(at[1].size());
+        return way;
+    };
+    Placement apart = made.at;
+    for (Vec3& spot : apart[0]) spot.z -= 30.0;
+    const double crossed = falls(made.at), alone = falls(apart);
+    std::printf("      in 0.3 s one sheet falls %.1f cm, and through another %.1f cm\n", alone, crossed);
+    EXPECT(alone > 30.0, "alone it falls");
+    EXPECT(crossed > 0.6 * alone, "crossed it falls too: without its speed it fell 5 cm of 34");
+}
+
 //----------------------------------------------------------------------------
 // Seams drawn closed, and those left open.
 

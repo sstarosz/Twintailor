@@ -616,9 +616,10 @@ label on GitHub.
   - Loose pieces that are pressed through each other, and cannot come apart where they are, tremble for 3 seconds before they
     are left alone: three sheets hung in a gap of 5 mm between two arms, at up to 84 cm a second.
   - Cloth that nearly touches other cloth moves towards it slowly.
-  - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
-    or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
-    ([the tests](cloth-physics.md), `tangled`). Pull it out by hand.
+  - Cloth that is through cloth goes back by its smaller part ([0160](decisions/0160-the-cloth-finds-which-part-is-on-the-wrong-side.md)).
+    That is a guess: if more than half of a piece is through, the rest follows it. A sheet crumpled through its own folds
+    stays so, as no part of it is on the wrong side, and a caught pleat comes free at 16 of 24 particle distances
+    ([the tests](cloth-physics.md), `tangled`). Pull these out by hand.
   - A tangle can spread instead of coming out: a plain skirt with no waistband, hung over the top of a body, goes from
     15 tangled particles to 1100 in four seconds, and a step from 20 to 130 ms. None of the samples does so.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of

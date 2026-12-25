@@ -239,6 +239,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     moving.drape->panels[0].searchedAt = {{.at = {1.0 / 3.0, 0, 1}, .further = 1.0 / 9.0}, {}, {.at = {0, 1e-9, 2}}};
     moving.drape->eagerness = 1.0 / 7.0;
     moving.drape->pushedOut = {.between = 1.0 / 3.0, .fewest = {PushedOut::notYet, 4}, .inVain = {0, 7}, .leftSome = 9};
+    moving.drape->panels[0].eagernessOfParts = 1.0 / 9.0;
     moving.drape->searchedWithin = 1.3;
     const std::variant<SavedScene, FileError> movingRead = fromText(toText(doc, moving));
     EXPECT((std::holds_alternative<SavedScene>(movingRead) && std::get<SavedScene>(movingRead).state == moving), "how fast the cloth goes, how hard it is still pushed out and where near cloth was searched for, too");
@@ -259,6 +260,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((problem(cloth + "f 0 1 2\nn 0 0 1\n").line == 3 && problem("drape 1 0 0 searched 0\n").line == 3), "but not for a part of it, or within nothing");
     EXPECT((problem("drape 1 0 0 eager 2\n").line == 3 && problem("drape 1 0 0 eager\n").line == 3 && problem("drape 1 0 0 slow 1\n").line == 3), "or pushed out harder than can be, or in a way not known");
     EXPECT((problem("drape 1 0 0 pushed 2 0 0 0 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0 -1 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0\n").line == 3), "nor one panel out of another, or so many times as cannot be");
+    EXPECT((problem("drape 1 0 1\ncloth 1 0 0 0 0 eager 2\n").line == 4), "nor can a part of a panel's cloth be");
     EXPECT((problem(cloth).line == 3 && problem(cloth).message.find("cut short") != std::string::npos), "one cut short is refused");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 0 0\n").line == 3), "so is a panel's cloth missing");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 1 0\ncloth 1 0 0 0 0\n").line == 5), "or a particle, before the next panel's");

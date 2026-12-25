@@ -41,6 +41,8 @@ struct Going {
     // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
     double eagerness = 1.0;  // of a panel through itself; the rest of what came of it:
     PushedOut pushedOut{};
+    // The same, panel by panel, of a part of it that is known to be on the wrong side; none: 1.
+    std::vector<double> eagernessOfParts{};
     // Where each particle was when near cloth was last searched for, and how many cm round all of them: how far a particle may go in
     // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
     std::vector<std::vector<SearchedFrom>> searchedAt{};
