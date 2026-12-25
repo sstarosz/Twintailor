@@ -59,5 +59,9 @@ at 22 of 24 distances.
   So does a tangle that does not come apart: a belt round a tube 1.5 times as wide, with particles 1 cm apart, still moves
   at 3 cm/s after sewing (middle of 8 distances) where it stood still before.
 - `tests/scenes/sheet-through-a-sheet.twintail` shows it: open it and press Play.
-- Cloth that stays through itself, as at the armholes of the T-shirt, costs about 0.1 ms a step in the second after it was
-  sewn, and next to nothing later. While it is sewn it costs nothing.
+- It costs time where cloth goes through cloth for long, as at the armholes of the T-shirt. There a step takes 8.0 ms in the
+  second after it was sewn, 7.1 before (Windows), and 4 % more once it hangs. The T-shirt gains nothing from it: 40 places
+  through each other after 8 s, 43 before (48 starts). Most of the time goes where a part is found and brought back.
+- Looking less often does not pay. Several lines taken together less than once a step: cloth pinned through a frozen sleeve
+  shakes (2 of 48 distances, 0 as it is). The cloth round a crossing gathered once a step: a band sewn over a sharp fold
+  moves at up to 6.5 cm/s (1.2). One line looked for once a step from the start: the pleat comes free at 67 of 96, not 71.
