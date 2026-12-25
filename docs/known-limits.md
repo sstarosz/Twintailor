@@ -208,8 +208,8 @@ label on GitHub.
   stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
   pleat is a little thicker there than at the seam. Keeping that order costs time: about an eighth of a step of the
   Pleated skirt sample. A fold that is stitched down is held two layers in front of
-  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
-  under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
+  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn on under the
+  next panel only where one seam sews both to the band: with a seam to the band for each panel it is sewn as far as its own panel goes. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
   at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
@@ -583,9 +583,14 @@ label on GitHub.
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
     through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
     beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
-    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
-    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
-    through itself at its folds, also where the crease is a gentle one.
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a crease
+    pressed short of shut and that just across it: a sheet with such creases in a heap can go through itself at its folds, also where
+    the crease is a gentle one. A crease pressed shut or nearly (170 to 180 degrees, less in fine or thick cloth) is looked at
+    on both sides once the panel's seams are shut. What went through there while it was sewn often stays so. With every pleat of the
+    Pleated skirt sample at 180 degrees the skirt goes through itself in 44 of 72 drapes, 18 places on average (before 35 of 36, 76
+    places), at 174 degrees in 37 of 72. A pleated strip that starts 25 cm from its band does in 7 of 50 (before 25), one with a
+    second seam along a pleat in 15 of 50 (before 32). The samples' pleats have 140 degrees. A seam with such a fold is not looked at: in the Pleated skirt sample the red pleat's seam went through its fold in
+    one drape of nine while it had 180 degrees.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
     or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
