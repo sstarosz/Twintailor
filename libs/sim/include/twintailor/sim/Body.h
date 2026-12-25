@@ -35,6 +35,7 @@ inline constexpr double noGround = -1000.0;
 struct Body {
     std::shared_ptr<const DistanceField> field{};  // how far the points around its surface are from it
     double floor = 0.0;                          // the height of the floor, in cm; noGround: the ground is off
+    friend bool operator==(const Body&, const Body&) = default;
 };
 
 // How far a point is from the body's surface; negative inside. Large and

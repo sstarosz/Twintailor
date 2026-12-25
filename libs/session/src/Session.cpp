@@ -69,7 +69,15 @@ struct Session::State {
     std::unique_ptr<Simulation> simulation;
     ClothNews cloth;
     bool prepared = false;  // the simulation was told to make the cloth ready that Play would start
-    std::chrono::steady_clock::time_point changedAt;  // when that cloth last became another
+    struct Starting {       // what that cloth depends on, beside where its mesh is arranged
+        std::uint64_t mesh = 0;  // ClothMesher::made
+        BodyInUse body;
+        std::vector<PanelId> inactive{}, frozen{};
+        sim::Watched watched = sim::Watched::Nothing;
+        friend bool operator==(const Starting&, const Starting&) = default;
+    };
+    Starting starting;
+    std::chrono::steady_clock::time_point changedAt;  // when it last became another
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
@@ -352,7 +360,8 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
 void Session::catchUp() {
     followBody();
     if (editor_.step() != state_->shownStep) followShapes(false);
-    state_->simulation->waitForChanges();
+    // With no cloth there is only one being made ready, which is not waited for.
+    if (state_->simulation->exists()) state_->simulation->waitForChanges();
     if (std::optional<std::string> problem = takeNews()) state_->toTell = std::move(problem);
 }
 
@@ -459,6 +468,12 @@ void Session::followShapes(bool now) {
     }
     // Not on a mesh that another is about to replace: the drape would hang on how fast the computer makes that one.
     const bool meshed = !mesher.behind(editor_.meshVersion()) && !mesher.keepsMoreThan(kept);
+    State::Starting starting{mesher.made(), bodyNow, state_->scene.inactive, state_->scene.frozen, state_->clothWatched};
+    const bool another = rearranged || !meshed || !bodyReady() || starting != state_->starting;
+    if (another) {
+        simulation.callOff();
+        state_->starting = std::move(starting);
+    }
     if (simulating() && bodyReady() && !simulation.exists() && meshed) {
         simulation.start(mesher.mesh(), mesher.arranged(), state_->bodyForCloth());
         state_->clothPlaced = placed;
@@ -466,11 +481,11 @@ void Session::followShapes(bool now) {
     }
     // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
     constexpr std::chrono::milliseconds aWhile{500};
-    if (remeshed || rearranged || simulation.exists() || !meshed) {
+    if (another || simulation.exists()) {
         state_->prepared = false;
         state_->changedAt = std::chrono::steady_clock::now();
     } else if (!state_->prepared && std::chrono::steady_clock::now() - state_->changedAt >= aWhile) {
-        simulation.prepare(mesher.mesh(), mesher.arranged());
+        simulation.prepare(mesher.mesh(), mesher.arranged(), state_->bodyForCloth());
         state_->prepared = true;
     }
 }
@@ -635,6 +650,7 @@ bool Session::open(Document document, SceneState state) {
         return false;
     }
     dropCloth();
+    state_->simulation->callOff();  // now: making the mesh below wants the cores
     state_->playedAt.reset();
     state_->mesher.forget();
     state_->drapes.clear();
@@ -784,7 +800,7 @@ std::expected<sim::Obj, std::string> Session::obj() {
         state_->toTell.reset();  // said here
         return std::unexpected("The cloth mesh could not be made, so there is nothing to export of the pattern as it is. Undo the last change and export again.");
     }
-    state_->simulation->waitForChanges();
+    if (state_->simulation->exists()) state_->simulation->waitForChanges();
     if (const std::optional<std::string> problem = takeNews()) return std::unexpected(*problem + " Export again.");
     sim::Obj obj = sim::objOf(document(), shownMesh(), shownPositions(), {.leftOut = state_->scene.hidden});
     if (obj.panels > 0) return obj;

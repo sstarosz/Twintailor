@@ -89,7 +89,11 @@ std::array<double, 3> Locator::weights(uint32_t triangle, Vec2 spot) const {
     const auto& c = mesh_.triangles[triangle];
     const Vec2 a = mesh_.points[c[0]], b = mesh_.points[c[1]], d = mesh_.points[c[2]];
     const double whole = cross(b - a, d - a);
-    if (std::abs(whole) < 1e-14) return {1.0, 0.0, 0.0};
+    if (std::abs(whole) < 1e-14 || spot == a) return {1.0, 0.0, 0.0};
+    // Exactly the corner's own value: worked out below, a compiler that rounds a product and a sum at once is a little off,
+    // and a drape brought back by undo is not quite the drape there was.
+    if (spot == b) return {0.0, 1.0, 0.0};
+    if (spot == d) return {0.0, 0.0, 1.0};
     const double second = cross(spot - a, d - a) / whole, third = cross(b - a, spot - a) / whole;
     return {1.0 - second - third, second, third};
 }

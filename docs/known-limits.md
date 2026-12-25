@@ -588,6 +588,9 @@ label on GitHub.
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
+  - The Flared pleated skirt with its pleats stitched down 40 cm, in place of the sample's length, ends with its waistband through the
+    skirt, at about 100 places, from 12 of 16 starts that differ by hundredths of a millimetre. Two particles there can go
+    a few tenths of a millimetre to and fro for good.
   - The number of crossings changes much with small changes: the order in which
     pairs are pushed apart, how often near cloth is looked for. The same
     pleated skirt ended with 5 to 160 crossings in such trials.
@@ -645,6 +648,9 @@ label on GitHub.
   sample takes about 16 ms a step at 2 cm and 150 ms at 1 cm over its first two seconds. A small finer
   panel, such as a collar, sets them for the whole cloth: a worn Fitted shirt takes about 24 ms a step, against
   15 with 30 sub-steps ([0127](decisions/0127-a-cloth-keeps-its-sub-steps-from-first-to-last.md)).
+- Fine cloth moves at once after Play only if its first step was ready. That is begun half a second after the last change,
+  uses all of the processor's cores, and takes as long as Play took to show anything before: some seconds for a garment at 0.5 cm. Only a cloth that is
+  not there yet is made ready so. One that hangs already, also after a change or in a file just opened, works its next step out after Play.
 - Cloth still gives more than its fabric does: a strip of wool 60 cm long that should hang 0.013 % longer than it was
   cut hangs 0.03 % longer at 60 sub-steps and 0.09 % at 30. Round a waist, pulled much harder, that is a few
   millimetres of the waistband.
@@ -827,7 +833,7 @@ label on GitHub.
 
 - On Linux the window is drawn with the system's font, which is wider than Windows': numbers and cards take
   more room. In a window 1700 pixels wide a dart's card is a few pixels wider than the table and is cut at
-  its edge; the test of the cards fails there for that. Under Wayland a few pixels at the edge of the
+  its edge; the test of the cards fails there for that, and CI, whose font is as wide as Arial, does not show it. Under Wayland a few pixels at the edge of the
   window's icon have a false colour. There is no
   package for Linux: the program is built from the source ([building](building.md#on-linux)).
 - A number pulled is followed by holding the hidden pointer still. Over remote desktop, or

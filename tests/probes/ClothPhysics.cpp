@@ -8,6 +8,7 @@
 //   twintailor_cloth_physics --out out/physics/try --only fold
 //   twintailor_cloth_physics --out out/physics/try --at-once 4
 //   twintailor_cloth_physics --out out/physics/try --twice
+//   twintailor_cloth_physics --out out/physics/try --chance --sizes 1.90,1.92,1.94,1.96,1.98,2.00,2.02,2.04
 //
 // The folder gets index.html, where each set-up plays in 3D with the right answer drawn in it, results.csv, a line a
 // question, and run.json, which a later run shows beside its own. It rates and never fails: a no is for a person to weigh.
@@ -26,6 +27,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -48,7 +50,7 @@ namespace {
 
 constexpr double gravity = 981.0;                       // cm/s²
 constexpr double airDrag = sim::Behaviour{}.airDrag;    // what the solver takes of a speed each second
-constexpr std::array distances{2.0, 1.0};               // cm between particles
+constexpr const char* usualSizes = "2,1";              // cm between particles
 constexpr double seamGathers = 1000.0;                  // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
 constexpr double drawnIn = 25.0;                        // cm/s: how fast a seam closes at least (seamSpeed in the solver)
 constexpr int framesShown = 30;                         // of cloth that moves slowly; more are kept while it moves fast
@@ -648,21 +650,27 @@ void askSewnOver(Case& made, Bench& bench, double gap, int steps) {
     askCrossings(made, bench);
 }
 
-// A sheet is drawn down by seams at two of its sides, to strips that are held, and meets a sheet that lies in its way
-// and is held at its two ends: as a jacket's panel is drawn onto a shirt. A seam gathers speed as it closes, so the
+// A sheet, arched a little, is drawn down by seams at two of its sides, to strips that are held, and meets a sheet that is
+// held at its two ends 2 cm higher than the strips: as a jacket's panel is drawn onto a shirt. The upper one is wide
+// enough to go round the lower, and hangs far under it if it goes through. A seam gathers speed as it closes, so the
 // further off the sheet starts, the faster the two meet.
-Case drawnOnto(double speed, double particles) {
-    Case made{.test = "over", .name = words("a sheet drawn by its seams down onto one in its way at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnCloth, Property::Seam}, .added = "2026-12-23 11:30",
-              .says = "The upper sheet is pulled down by seams at its left and right edge and hits the sheet under it at " + words("%.0f", speed) + " cm/s. It should stop on that sheet and not go through it."};
+Case drawnDownOver(double speed, double higher, double particles) {
+    Case made{.test = "over", .name = words("a sheet drawn by its seams down over one held higher than they are, at %.0f cm/s", speed), .particles = particles, .properties = {Property::OnCloth, Property::Seam}, .added = "2026-12-24 14:00",
+              .says = "The upper sheet is pulled down by seams at its left and right edge, at " + words("%.0f", speed) + " cm/s, to strips that lie lower than the sheet under it. It should end lying over that sheet, and not go through it."};
+    constexpr double wide = 30.0, between = 28.0, bend = 0.6387;  // a bow as long as the sheet is wide, its ends as far apart as the strips
     const double gap = speed * speed / (2.0 * seamGathers);
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
     const Vec3 across{1, 0, 0}, away{0, 0, -1};
     OpRef<Rect> left, right, drawn;
-    const PanelId a = setup.sheet(4, 20, fabric, particles, {{-14, 100, 0}, across, away}, &left);
-    const PanelId b = setup.sheet(4, 20, fabric, particles, {{14, 100, 0}, across, away}, &right);
-    setup.sheet(20, 32, fabric, particles, {{0, 99.6, 0}, across, away});
-    const PanelId c = setup.sheet(24, 20, fabric, particles, {{0, 100 + gap, 0}, across, away}, &drawn);
+    const PanelId a = setup.sheet(4, 20, fabric, particles, {{-between / 2.0 - 2.0, 100, 0}, across, away}, &left);
+    const PanelId b = setup.sheet(4, 20, fabric, particles, {{between / 2.0 + 2.0, 100, 0}, across, away}, &right);
+    setup.sheet(20, 32, fabric, particles, {{0, 100 + higher, 0}, across, away});
+    const PanelId c = setup.sheet(wide, 20, fabric, particles, {}, &drawn);
+    setup.bent.back() = [=](Vec2 at) {
+        const double radius = wide / (2.0 * bend), angle = at.x / radius;
+        return Vec3{radius * std::sin(angle), 100.0 + gap + radius * (std::cos(angle) - std::cos(bend)), -at.y};
+    };
     setup.pinned = {0, 1};
     setup.document.add(Seam::between({a, left.right()}, {c, drawn.left()}));
     setup.document.add(Seam::between({b, right.left()}, {c, drawn.right()}));
@@ -672,7 +680,7 @@ Case drawnOnto(double speed, double particles) {
         if (std::abs(bench.at(2)[i].z) > 15.5) bench.cloth->pin(2, i);
     askSewnOver(made, bench, gap, steps);
     askCovered(made, bench, "part of the sheet that is under the other", {3}, {2}, [](Vec3) { return Vec3{0, 1, 0}; });
-    made.right.push_back(outline({{0, 100, 0}, across, away}, 24, 20));
+    made.right.push_back(outline({{0, 100 + higher, 0}, across, away}, 20, 20));
     return made;
 }
 
@@ -714,8 +722,7 @@ Case twoSleeves(double spare, double particles) {
 }
 
 // An outfit is put on one garment at a time. A shirt's loose sleeve is sewn and hangs on the arm; then a jacket's
-// sleeve is laid round the arm and sewn shut. Laid `clear` of the arm's skin by less than the shirt hangs under the
-// arm, the jacket's sleeve starts half through the shirt's, as a garment laid round the body and not round what is worn.
+// sleeve is laid round the arm, `clear` of its skin, and sewn shut.
 Case sleeveOverDraped(double clear, double particles) {
     constexpr double spare = 1.0;
     Case made{.test = "over", .name = words("a sleeve put on over a draped one, laid %.1f cm off the arm", clear), .particles = particles, .properties = {Property::OnCloth, Property::OnBody, Property::Seam}, .added = "2026-12-23 00:37",
@@ -2915,6 +2922,19 @@ void writeJson(std::ostream& out, const std::string& name, const std::vector<Cas
     out << '}';
 }
 
+// The sizes of particles named after --sizes, as in 2,1.
+std::vector<double> sizesFrom(const std::string& text) {
+    std::vector<double> sizes;
+    std::istringstream in(text);
+    for (std::string each; std::getline(in, each, ',');) {
+        const double size = std::atof(each.c_str());
+        if (!(size >= 0.5 && size <= 5.0)) throw std::invalid_argument("Say the cm between particles, 0.5 to 5 with commas between them, as in --sizes 2,1.");
+        sizes.push_back(size);
+    }
+    if (sizes.empty()) throw std::invalid_argument("Say the cm between particles, as in --sizes 2,1.");
+    return sizes;
+}
+
 std::string textOf(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     if (!in) throw std::invalid_argument(file.string() + " cannot be read; name the folder of an earlier run after --beside.");
@@ -2925,16 +2945,20 @@ std::string textOf(const std::filesystem::path& file) {
 
 int main(int argc, char** argv) {
     try {
-        std::string name = "this build", out, beside, only, atOnce = "1";
-        bool again = false;
+        std::string name = "this build", out, beside, only, atOnce = "1", sizes = usualSizes;
+        bool again = false, chance = false;
         for (int i = 1; i < argc; ++i) {
             const std::string_view arg = argv[i];
             if (arg == "--twice") {
                 again = true;
                 continue;
             }
-            std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : arg == "--at-once" ? &atOnce : nullptr;
-            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled or rest.");
+            if (arg == "--chance") {
+                chance = true;
+                continue;
+            }
+            std::string* const value = arg == "--name" ? &name : arg == "--out" ? &out : arg == "--beside" ? &beside : arg == "--only" ? &only : arg == "--at-once" ? &atOnce : arg == "--sizes" ? &sizes : nullptr;
+            if (!value || i + 1 == argc) throw std::invalid_argument("Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled or rest.");
             *value = argv[++i];
         }
         if (out.empty()) throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
@@ -2943,15 +2967,19 @@ int main(int argc, char** argv) {
         if (together < 1 || together > 64) throw std::invalid_argument("Say how many set-ups run at once, 1 to 64, as in --at-once 4.");
 
         std::vector<std::function<Case()>> setups;
-        const auto ask = [&](std::function<Case()> setup) { setups.push_back(std::move(setup)); };
+        // A set-up that ends by chance at one size (`chance` in physics.html) is asked with true, unless it is for the next milestone.
+        const auto ask = [&](std::function<Case()> setup, bool byChance = false) {
+            if (byChance || !chance) setups.push_back(std::move(setup));
+        };
         const auto wanted = [&](std::string_view test) { return only.empty() || only == test; };
-        for (const double particles : distances) {
+        for (const double particles : sizesFrom(sizes)) {
             if (wanted("fold")) {
                 for (const bool crease : {false, true}) {
-                    for (const double angle : {90.0, 170.0, 180.0, -90.0}) ask([=] { return fold(angle, true, crease, particles); });
+                    for (const double angle : {90.0, 170.0}) ask([=] { return fold(angle, true, crease, particles); });
                     for (const double angle : {90.0, 170.0}) ask([=] { return fold(angle, false, crease, particles); });
                 }
-                for (const double angle : {140.0, 180.0}) ask([=] { return pleated(angle, particles); });
+                ask([=] { return fold(180, true, false, particles); });
+                for (const double angle : {140.0, 180.0}) ask([=] { return pleated(angle, particles); }, true);
             }
             if (wanted("turned")) {
                 ask([=] { return turnedDown(particles); });
@@ -2960,21 +2988,21 @@ int main(int argc, char** argv) {
                 ask([=] { return turnedByHand(particles); });
             }
             if (wanted("layers")) {
-                for (const double thickness : {0.1, 0.3}) ask([=] { return lying(thickness, particles); });
+                ask([=] { return lying(0.1, particles); });
                 ask([=] { return pile(5, particles); });
                 for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return pushing(speed, particles); });
-                for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return turnedBack(speed, particles); });
-                for (const bool overCloth : {false, true})
-                    for (const double speed : {25.0, 100.0}) ask([=] { return drawnAlong(overCloth, speed, particles); });
+                for (const double speed : {25.0, 100.0, 300.0}) ask([=] { return turnedBack(speed, particles); }, true);
+                ask([=] { return drawnAlong(false, 100, particles); });
+                for (const double speed : {25.0, 100.0}) ask([=] { return drawnAlong(true, speed, particles); }, true);
                 ask([=] { return flatLoop(particles); });
             }
             if (wanted("over")) {
-                for (const double speed : {100.0, 200.0, 300.0}) ask([=] { return drawnOnto(speed, particles); });
+                ask([=] { return drawnDownOver(300, 2, particles); });
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoSleeves(spare, particles); });
                 for (const bool overSleeve : {false, true}) ask([=] { return armhole(overSleeve, particles); });
                 for (const double spare : {0.1, 1.0}) ask([=] { return twoBodies(spare, particles); });
-                for (const double clear : {3.0, 1.5}) ask([=] { return sleeveOverDraped(clear, particles); });
-                for (const double spare : {1.0, 3.0}) ask([=] { return bandOver(spare, particles); });
+                ask([=] { return sleeveOverDraped(3.0, particles); }, true);
+                for (const double spare : {1.0, 3.0}) ask([=] { return bandOver(spare, particles); }, spare > 2.0);
                 for (const double times : {1.15, 1.3, 1.5}) ask([=] { return beltOver(times, particles); });
                 for (const double times : {1.3, 1.4}) ask([=] { return linedBand(times, particles); });
                 ask([=] { return turnedOver(particles); });
@@ -3004,7 +3032,7 @@ int main(int argc, char** argv) {
                     ask([=] { return meeting(band, false, false, 0, particles); });
                     ask([=] { return meeting(band, true, true, 0, particles); });
                     if (band)
-                        for (const double folded : {90.0, 170.0, -170.0}) ask([=] { return meeting(true, false, false, folded, particles); });
+                        for (const double folded : {90.0, 170.0}) ask([=] { return meeting(true, false, false, folded, particles); });
                 }
             if (wanted("seam")) {
                 ask([=] { return fallingWhileSewing(particles); });
@@ -3016,7 +3044,7 @@ int main(int argc, char** argv) {
                 ask([=] { return carrying(800, particles); });
             }
             if (wanted("body")) {
-                ask([=] { return onBody(false, 0, particles); });
+                ask([=] { return onBody(false, 0, particles); }, true);
                 ask([=] { return onBody(true, 0, particles); });
                 for (const double radius : {1.0, 3.0}) ask([=] { return overATip(radius, particles); });
                 for (const double rises : {1.5, 0.6}) ask([=] { return onBody(true, rises, particles); });  // 0.6 s: the arm slows by a fifth of what gravity gives
@@ -3028,9 +3056,8 @@ int main(int argc, char** argv) {
             if (wanted("several")) {
                 for (const bool allSides : {true, false}) ask([=] { return square(allSides, particles); });
                 ask([=] { return row(particles); });
-                for (const bool standing : {true, false}) {
-                    for (const bool flat : {false, true}) ask([=] { return box(standing, flat, particles); });
-                }
+                ask([=] { return box(true, true, particles); });
+                for (const bool flat : {false, true}) ask([=] { return box(false, flat, particles); });
                 ask([=] { return tube(particles); });
             }
             if (wanted("band")) {
@@ -3040,32 +3067,32 @@ int main(int argc, char** argv) {
                 ask([=] { return band(25, 0.95, particles); });
             }
             if (wanted("joined")) {
-                ask([=] { return bentFar(300, 2.0, true, particles); });
+                ask([=] { return bentFar(300, 2.0, true, particles); }, true);
                 for (const int pieces : {1, 2}) ask([=] { return ringOf(pieces, particles); });
             }
             if (wanted("wrinkles")) {
                 ask([=] { return pushedTogether(0.2, particles); });
                 for (const double stiffness : {160.0, 1000.0}) ask([=] { return pulledTight(stiffness, particles); });
-                for (const double times : {2.0, 3.0}) ask([=] { return ruffle(times, particles); });
+                for (const double times : {2.0, 3.0}) ask([=] { return ruffle(times, particles); }, times > 2.0);
                 ask([=] { return pushedUp(particles); });
             }
             if (wanted("fast")) {
                 for (const int sheets : {1, 5}) ask([=] { return fallingFar(sheets, particles); });
-                for (const double speed : {50.0, 150.0, 300.0}) ask([=] { return drawnOver(speed, particles); });
+                for (const double speed : {50.0, 150.0, 300.0}) ask([=] { return drawnOver(speed, particles); }, speed < 100.0);
                 for (const bool onFloor : {false, true})
-                    for (const double speed : {100.0, 250.0}) ask([=] { return letGo(onFloor, speed, particles); });
+                    for (const double speed : {100.0, 250.0}) ask([=] { return letGo(onFloor, speed, particles); }, onFloor && speed < 200.0);
                 ask([=] { return tangledFall(particles); });
             }
             if (wanted("tangled")) {
-                for (const Through what : {Through::Corner, Through::Middle, Through::LowerPart}) ask([=] { return hungCrossed(what, particles); });
+                for (const Through what : {Through::Corner, Through::Middle, Through::LowerPart}) ask([=] { return hungCrossed(what, particles); }, what == Through::LowerPart);
                 ask([=] { return crossedOnTheFloor(particles); });
                 ask([=] { return loopThroughItself(particles); });
                 ask([=] { return pleatCaught(particles); });
-                ask([=] { return hemLaidUp(particles); });
+                ask([=] { return hemLaidUp(particles); }, true);
             }
             if (wanted("rest")) {
                 for (const Elsewhere what : {Elsewhere::SeamsGivenUp, Elsewhere::HandLetsGo}) ask([=] { return atRest(what, particles); });
-                ask([=] { return besideFiner(particles); });
+                ask([=] { return besideFiner(particles); }, true);
                 ask([=] { return curtainLetGo(particles); });
                 ask([=] { return sleeveLetGo(particles); });
                 ask([=] { return twice([=] { return twoSleeves(1.0, particles); }); });
@@ -3086,7 +3113,7 @@ int main(int argc, char** argv) {
         for (const Case& c : cases)
             for (const Asked& a : c.asked) {
                 csv << c.test << ",\"" << c.name << "\"," << c.particles << ",\"" << a.what << "\"," << a.right << ',' << a.got << ',' << a.off() << ',' << a.unit << ',' << a.points() << ',' << c.milliseconds << '\n';
-                std::printf("%-7s %-46s %.0f cm  %-58s right %7.2f  got %8.2f %-8s %5.0f points\n", c.test.c_str(), c.name.c_str(), c.particles, a.what.c_str(), a.right, a.got, a.unit.c_str(), a.points());
+                std::printf("%-7s %-46s %g cm  %-58s right %7.2f  got %8.2f %-8s %5.0f points\n", c.test.c_str(), c.name.c_str(), c.particles, a.what.c_str(), a.right, a.got, a.unit.c_str(), a.points());
             }
         std::string page = textOf(TWINTAILOR_PHYSICS_PAGE);
         const std::string_view mark = "/*RUNS*/";

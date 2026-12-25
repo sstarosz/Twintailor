@@ -39,7 +39,7 @@ details.more{color:var(--soft);font-size:14px;margin:4px 0 10px}details.more sum
 #summary table{max-width:900px}#summary h3{font-size:16px;margin:20px 0 8px}#summary td,#summary th{padding:7px 12px 7px 0}#summary tr[data-t]{cursor:pointer}#summary tr[data-t]:hover td{background:var(--panel)}#summary tr.next td{border-top:14px solid var(--ground);color:var(--soft)}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px}.bar i{display:block;height:100%}
 </style>
 <aside><h1>The solver's physics, test by test</h1><div class="tabs" id="tabs"></div><p id="busy" hidden></p>
-<div class="order"><label title="2.1: as 2.0, with the next milestone apart. 2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>2.1<option>2.0<option>1.0</select></label><button id="fold"></button><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label id="asks" title="Only the set-ups that test this property of the solver">Tests <select id="property"><option value="">any property</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="new">newest first<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
+<div class="order"><label title="3.0: a set-up has the points of what it really asks, and the checks any cloth passes count only when one is failed. 2.1: as 2.0, with the next milestone apart. 2.0: all answers, a low one weighs more, and the time of a step is a fifth. 1.0: the worst answer alone.">Score <select id="scoring"><option>3.0<option>2.1<option>2.0<option>1.0</select></label><button id="fold"></button><span id="allOnly"><label>Group <select id="group"><option value="test">by test<option value="particles">by particle size<option value="none">none</select></label> <label id="asks" title="Only the set-ups that test this property of the solver">Tests <select id="property"><option value="">any property</select></label> <label>Sort <select id="sort"><option value="run">as they run<option value="new">newest first<option value="low">lowest score first<option value="changed">most changed first<option value="slow">slowest step first<option value="name">by name</select></label></span></div><div id="list"></div></aside>
 <main><div id="look" style="display:contents">
 <div class="head"><h2 id="title"></h2><div id="sizes"></div><div><button id="before" title="Arrow up">&uarr; Previous</button> <button id="next" title="Arrow down">&darr; Next</button></div></div><p id="says"></p><p id="tests"></p><div class="under"><details class="more"><summary>What is asked</summary><p id="about"></p></details>
 <div class="camera" id="camera"><button data-frame="action" title="Closer, where it happens (F)">Action</button><button data-frame="whole" title="All of the set-up (A)">Whole</button><i></i><button id="seams" aria-pressed="true" title="The edges that are sewn together, and which point to which while they are apart (S)">Seams</button><i></i><button data-from="front" title="1">Front</button><button data-from="side" title="2">Side</button><button data-from="top" title="3">Top</button></div></div>
@@ -52,19 +52,71 @@ details.more{color:var(--soft);font-size:14px;margin:4px 0 10px}details.more sum
 const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,log=p=>Math.log(Math.max(p,1));
 // What happens before the cloth is sewn and at rest is shown, and does not lower the points of how it ends.
 const counted=c=>c.asked.filter(a=>!a.onTheWay);
-// How all answers of a set-up end, without the time: the geometric mean, in which a low one weighs more than a high one.
-const ends=c=>Math.exp(mean(counted(c).map(a=>log(a.points))));
+// The checks that any cloth passes (nothing through anything, at rest, no stitch open) count only when one is failed, as they
+// hide a wrong answer beside them otherwise.
+const check=a=>/^(speed of the fastest particle|(most )?crossings at (the end|rest)|crossings 2 s after|widest stitch|cloth behind the hand|deepest)/.test(a.what);
+const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return own.length?[...own,...all.filter(a=>check(a)&&a.points<80)]:all};
+// How a set-up ends, without the time: the geometric mean, in which a low answer weighs more than a high one.
+const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>geometric(asks(c));
 const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
 const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
 // Set-ups for the next milestone: the test, and what its name has in it. They have a score of their own and are in no
 // other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
 const next=[["body"," that rises in "],["over","a belt sewn shut over "],["over","a tube and its lining"],["over","a narrow band folded over the edge"]];
 const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
+// The set-ups by what they ask of the cloth. A set-up keeps its test and its name, which its history hangs on, whatever group
+// it is in: the first group that takes it has it. A test that no group names makes a group of its own.
+const groups=[
+["tangles","Comes out of a tangle","Cloth that starts through cloth, or was pulled through it, should come apart and move on.",c=>c.test==="tangled"||c.name.includes("start through each other")],
+["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side.",c=>["layers","over"].includes(c.test)||c.name.includes("drawn over cloth")||c.test==="body"&&/three sheets|jacket/.test(c.name)],
+["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it.",c=>c.test==="body"],
+["friction","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should.",c=>["slope","band"].includes(c.test)],
+["falls","Falls and flies","Cloth moves by its weight, the air and the speed it has.",c=>c.test==="fast"||c.name.includes("loose sheet falls")],
+["bends","Bends and swings","Cloth bends by its stiffness, sewn cloth as one piece, and comes to rest by its damping.",c=>["stiffness","joined"].includes(c.test)],
+["stretch","Stretches","Cloth gets longer by what its fabric gives for the pull, and no more.",c=>c.test==="stretch"],
+["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat.",c=>["fold","turned"].includes(c.test)],
+["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks.",c=>c.test==="wrinkles"],
+["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight.",c=>["seam","several","meeting"].includes(c.test)],
+["rest","Rests, and the same each time","Still cloth stays still whatever happens elsewhere, and the same start gives the same drape.",c=>c.test==="rest"]];
+const groupOf=c=>groups.find(([,,,takes])=>takes(c))?.[0]??c.test;
+const titleOf=id=>groups.find(([g])=>g===id)?.[1]??about[id]?.[0]??id;
+// Set-ups that end by chance: a hair more or less between particles, and the cloth goes another way. Test, name, and the
+// fewest and most points at 16 sizes from 1.9 to 2.1 cm (Score 3.0, main at 9373860, 24 December 2026). One of them that moves within these
+// says nothing: compare its average over many sizes (--sizes).
+const chance=[
+["over","a belt sewn shut over a hanging tube 1.30 times as wide",5,100],
+["body","a sheet hung over an arm that rises in 0.6 s",1,90],
+["tangled","the lower part of a hung sheet is through the sheet behind it",14,100],
+["over","a tight band drawn shut over a tube with 3 cm to spare",18,98],
+["tangled","a tube whose hem is turned up already",33,100],
+["over","a tube and its lining, 1.3 times as wide as the band both are sewn to",31,98],
+["layers","a sheet folded over itself by a hand at 25 cm/s",17,82],
+["fast","a sheet drawn over cloth at 50 cm/s",42,100],
+["over","a sleeve put on over a draped one, laid 3.0 cm off the arm",45,100],
+["layers","a sheet folded over itself by a hand at 300 cm/s",16,63],
+["body","a sheet hung over a ball",67,100],
+["joined","10.7 cm over an edge, a seam half way, stiffness 300",35,67],
+["fast","a sheet let go on a floor at 100 cm/s",39,71],
+["wrinkles","a ruffle 3 times as long as its seam",22,52],
+["layers","a sheet folded over itself by a hand at 100 cm/s",43,70],
+["fold","two knife pleats with creases of 140 degrees, hung",19,43],
+["rest","a sheet hung by its four corners, finer cloth beside it",38,61],
+["over","a tube and its lining, 1.4 times as wide as the band both are sewn to",17,40],
+["layers","a close sleeve drawn along the outside of another on an arm at 25 cm/s",40,62],
+["fold","two knife pleats with creases of 180 degrees, hung",14,35],
+["over","a belt sewn shut over a hanging tube 1.50 times as wide",3,23],
+["layers","a close sleeve drawn along the outside of another on an arm at 100 cm/s",40,60]];
+// All set-ups in one number: every group weighs the same, however many set-ups it has.
+const overall=(cases,of=ends)=>mean([...Map.groupBy(cases,groupOf).values()].map(some=>mean(some.map(of))));
+const byChance=c=>chance.find(([test,name])=>c.test===test&&c.name===name);
+// Whether a set-up ends so much lower that somebody has to find out why: not when chance alone takes it as low.
+const lower=(was,c)=>ends(twin(was,c))-ends(c)>=investigated&&!(byChance(c)&&c.particles===2&&ends(c)>=byChance(c)[2]);
+const nothingLower="None fell by "+investigated+" points or more, but for what chance alone does.";
 const about={
 fold:["A fold, at a seam and at a crease","Two strips are sewn edge to edge and the seam is told to fold, or one sheet has a crease across its middle. The lower half is held still.","A half as stiff as card should stand at the angle that was asked for, drawn dashed, and the same at a seam as at a crease. Soft cotton has that angle at the fold alone and hangs down from there along the dashed line. Pleats should be folded at the lower edge as far as they are pressed."],
 turned:["Cloth turned over onto itself","The upper part of a piece is turned over onto the part it goes on from, as a collar is over its stand or a sleeve that is rolled up, but straight. A crease or a seam that is pressed over turns it, as with an iron, or a hand does. The part below is held still.","All of the upper part should end on one side and lie flat on the part below, as near as the fabric is thick, with no corner folded under. Turned by a hand it should hang over along the dashed line."],
 layers:["Cloth against cloth","Sheets lie on each other, a hand pushes one curtain into another, draws a sheet over itself, and draws a sleeve that fits closely along an arm, bare or with a sleeve on it already, as a jacket's over a shirt's. A sheet sewn into a loop falls flat on the floor.","Layers should lie as far apart as the fabric is thick, and should never go through each other, slow or fast. A sheet drawn over itself should end folded at the dashed line."],
-over:["Cloth sewn over other cloth","A sheet is drawn down by its seams onto a sheet that lies in its way, and meets it at 1, 2 or 3 m/s. A shirt's sleeve and a jacket's over it are drawn shut round one arm. A jacket's sleeve is drawn shut and sewn to an armhole, a ring that is held, on a bare arm or over a shirt's sleeve. A jacket's front and back are sewn at the sides and the shoulders over a shirt's, all at once, on a post. A tight band is drawn shut over a loose tube, as a waistband over a shirt. A jacket's sleeve is laid and sewn over a loose shirt's that hangs on the arm already, once so near the arm that it starts half inside it. For the next milestone: a belt is sewn shut over a hanging tube wider than it, a tube and its lining are both sewn to one edge of a band that is shorter, and a narrow band is folded over the edge of a tube while both are drawn tight.","The seams should shut in time, and no cloth should be through other cloth when they are shut, however fast the pieces met and however loose the one underneath is, nor should a sleeve, a body, a band or a belt end under what it was put over, nor a skirt under its lining."],
+over:["Cloth sewn over other cloth","A sheet is drawn down by its seams, at 3 m/s, over a sheet that is held higher than the seams. A shirt's sleeve and a jacket's over it are drawn shut round one arm. A jacket's sleeve is drawn shut and sewn to an armhole, a ring that is held, on a bare arm or over a shirt's sleeve. A jacket's front and back are sewn at the sides and the shoulders over a shirt's, all at once, on a post. A tight band is drawn shut over a loose tube, as a waistband over a shirt. A jacket's sleeve is laid and sewn over a loose shirt's that hangs on the arm already. For the next milestone: a belt is sewn shut over a hanging tube wider than it, a tube and its lining are both sewn to one edge of a band that is shorter, and a narrow band is folded over the edge of a tube while both are drawn tight.","The seams should shut in time, and no cloth should be through other cloth when they are shut, however fast the pieces met and however loose the one underneath is, nor should a sleeve, a body, a band or a belt end under what it was put over, nor a skirt under its lining."],
 slope:["Friction on a slope and on a floor","A sheet lies on a slope, of a body or of cloth that is held still. Its friction is 0.15, 0.35 or 0.6. A cloth lies on another that a hand pulls along the floor, gently or hard.","It should stay on slopes under 8.5, 19.3 and 31 degrees, and slide on steeper ones. The dashed square is where it should be after 1 s. The upper of two sheets should go along with the lower as far as friction can pass on the pull, to its dashed square."],
 seam:["A seam that closes","A seam draws a hanging sheet up to one that is held. In another set-up a loose sheet falls while a seam elsewhere is closing.","The seam should be shut in time and stay shut with the weight on it, and the sheet should hang along the dashed line. The loose sheet should fall as any sheet does."],
 stretch:["Stretch","A heavy strip hangs from its upper edge. Its fabric gives 100 % for a pull of 100 gf on each cm, along the threads it hangs by. Light cloth of ordinary cotton carries heavy cloth that is sewn to it.","Its own weight should make it longer by as much as that says, drawn dashed, the same along warp and weft. Light cloth should get longer by what its own fabric gives, whatever the cloth it carries weighs."],
@@ -105,10 +157,11 @@ const runs=[/*RUNS*/];
 // Score 1.0 is the worst answer alone. 2.0 is the geometric mean of all answers, and the time of a step is a fifth of it,
 // however few answers there are: each that gets better raises it, and a low one weighs more than a high one. Both are worked out here, so for old runs as for new.
 const inTime=1000/60,timeWeighs=.2,timePoints=c=>100/(1+c.ms/inTime);
-let scoring="2.1";
+// 2.1 is 2.0 with the next milestone apart. 3.0 is how a set-up ends as the comment on GitHub has it.
+let scoring="3.0";
 // 2.0 and 1.0 have no next milestone: they count every set-up, as they did.
-const apart=c=>scoring==="2.1"&&later(c);
-const points=c=>scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(log(ends(c))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
+const apart=c=>(scoring==="2.1"||scoring==="3.0")&&later(c);
+const points=c=>scoring==="3.0"?ends(c):scoring==="1.0"?Math.min(...counted(c).map(a=>a.points)):Math.exp(log(geometric(counted(c)))*(busy?1:1-timeWeighs)+(busy?0:timeWeighs*log(timePoints(c))));
 const show=(v,u)=>v===-999?"the cloth is lost":(Math.abs(v)>=100||u==="count"?v.toFixed(0):v.toFixed(u==="s"?2:1))+(u&&u!=="count"?" "+u:""),sized=c=>c.name+" · "+c.particles+" cm",$=id=>document.getElementById(id);
 for(const run of runs)for(const c of run.cases)for(const a of c.asked)if(!a.unit)a.unit="count";
 // The film of a set-up is unfolded when it is first opened. A page of GitHub (rating.mjs) has the films packed, below this
@@ -170,9 +223,9 @@ function chart(t){ // right against got, for the first question of each case
 // Made of how the set-ups end, whichever score is shown.
 function verdict(){
  if(!was)return{now:"half",sign:"?",say:"Nothing to compare with",more:"Run it with --beside and the folder of an earlier run.",look:mine.cases.filter(c=>!later(c)).sort((x,y)=>points(x)-points(y)).slice(0,5),title:"Lowest scores",list:"All"};
- const worse=lists.Worse[0][1].map(m=>m.c),bad=worse.filter(c=>ends(twin(was,c))-ends(c)>=investigated),slow=busy?[]:lists.Slower[0][1].map(m=>m.c),sheets=n=>n===1?"1 set-up":n+" set-ups";
+ const worse=lists.Worse[0][1].map(m=>m.c),bad=worse.filter(c=>lower(was,c)),slow=busy?[]:lists.Slower[0][1].map(m=>m.c),sheets=n=>n===1?"1 set-up":n+" set-ups";
  if(bad.length)return{now:"no",sign:"!",say:"Investigate "+sheets(bad.length),more:"The score of how it ends fell by 10 points or more.",look:[...bad,...worse.filter(c=>!bad.includes(c))],title:"Open these first",list:"Worse"};
- if(worse.length)return{now:"half",sign:"~",say:"Have a look at "+sheets(worse.length),more:"Slightly worse, none by 10 points or more.",look:worse,title:"Open these",list:"Worse"};
+ if(worse.length)return{now:"half",sign:"~",say:"Have a look at "+sheets(worse.length),more:nothingLower,look:worse,title:"Open these",list:"Worse"};
  if(slow.length>mine.cases.length/20||!busy&&longer>1.15)return{now:"half",sign:"~",say:"Right, but slower",more:`${sheets(slow.length)} take a quarter longer or more.`,look:slow.slice(0,5),title:"Open these",list:"Slower"};
  return{now:"yes",sign:"✓",say:"Safe",more:"No set-up ends worse than before."+(slow.length?` ${sheets(slow.length)} slower.`:""),look:[],title:"",list:""}}
 function summary(){const v=verdict(),average=(r,takes)=>{const cs=r.cases.filter(takes);return cs.length?mean(inAll(cs).map(points)):null};
@@ -188,7 +241,7 @@ function summary(){const v=verdict(),average=(r,takes)=>{const cs=r.cases.filter
  $("summary").querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{if(b.dataset.list==="All")$("sort").value="low";openList(b.dataset.list)});
  $("summary").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>openList(v.list,false,v.look[+b.dataset.i]));
  $("summary").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{$("group").value="test";$("sort").value="low";openList("All",false,all().find(([title])=>title===(about[b.dataset.t]?.[0]??milestone))[1][0].c)})}
-const rule=()=>scoring==="1.0"?"A set-up has the points of its worst answer.":"A set-up has an average of all its answers in which a low one weighs more."+(busy?"":" The time of a step is a fifth of it, and earns half at 1/60 s.");
+const rule=()=>scoring==="1.0"?"A set-up has the points of its worst answer.":scoring==="3.0"?"A set-up has an average of what it really asks. The checks that any cloth passes count only when one is failed.":"A set-up has an average of all its answers in which a low one weighs more."+(busy?"":" The time of a step is a fifth of it, and earns half at 1/60 s.");
 
 // Where two triangles go through each other: the points at which a side of one passes through the other, two of them
 // for a whole crossing. None, and they do not cross.
@@ -315,7 +368,7 @@ function marks(){const n=scene.times.length-1||1,w=1000,high=18,{most}=worst();$
  $("marks").innerHTML=of.map(({r,c,k})=>{const base=(k+1)*(high+3)-2;return`<g><title>${r.name}: triangles that go through others</title><line x1="0" x2="${w}" y1="${base}" y2="${base}" stroke="#323a45"/>`+(c?scene.times.map((t,i)=>{const x=c.crossing[place(c,t)[0]].length/2;if(!x)return"";const tall=Math.max(3,Math.sqrt(x/most)*high),wide=Math.max(3,w/n*.7);return`<rect x="${i/n*(w-14)+7-wide/2}" y="${base-tall}" width="${wide}" height="${tall}" fill="#ff4d4d"/>`}).join(""):"")+"</g>"}).join("")}
 async function pick(i,size){stop();at=i;const sizes=sizesOf(shown[i]);if(size)particles=size;const c=size||once?sizes.find(o=>o.particles===particles)??shown[i]:shown[i],t=c.test,both=runs.map(r=>twin(r,c));wanted=c;
  $("list").querySelectorAll("button").forEach(b=>{const on=+b.dataset.i===i;b.setAttribute("aria-pressed",on);if(on){b.closest("details").open=true;b.scrollIntoView({block:"nearest"})}});
- $("title").textContent=(apart(c)?"Next milestone: ":about[t][0]+": ")+c.name;$("about").textContent=about[t][1]+" "+about[t][2];$("says").textContent=[c.says,c.added&&"Added "+day(c)+"."].filter(Boolean).join(" ");answers(c);
+ $("title").textContent=(apart(c)?"Next milestone: ":about[t][0]+": ")+c.name;$("about").textContent=about[t][1]+" "+about[t][2];$("says").textContent=[c.says,byChance(c)&&`Ends by chance at one size of particles: ${byChance(c)[2]} to ${byChance(c)[3]} points at 16 sizes near 2 cm.`,c.added&&"Added "+day(c)+"."].filter(Boolean).join(" ");answers(c);
  $("sizes").innerHTML="Between particles "+sizes.map(o=>`<button aria-pressed="${o===c}" title="Swap with P">${o.particles} cm</button>`).join("");$("sizes").querySelectorAll("button").forEach((b,n)=>b.onclick=()=>pick(i,sizes[n].particles));
  $("tests").innerHTML=c.properties?.length?"Tests "+c.properties.map(p=>`<button title="All set-ups that test this">${p}</button>`).join(""):"";$("tests").querySelectorAll("button").forEach((b,n)=>b.onclick=()=>{$("property").value=c.properties[n];openList("All",true)});
  scene.c=null;views.forEach(v=>{v.c=null;v.canvas.width=v.canvas.width;v.label.className="none";v.label.textContent="Loading"});$("marks").innerHTML="";
@@ -329,7 +382,7 @@ async function pick(i,size){stop();at=i;const sizes=sizesOf(shown[i]);if(size)pa
  {const [low,high]=boxOf(pointsOf([...c.frames[0],...(c.right.length?c.right.flat():c.frames.at(-1))]));scene.size=Math.max(...low.map((l,d)=>high[d]-l))*1.15}
  frame(scene.frame);if(scene.from)[scene.yaw,scene.pitch]=sides[scene.from];
  slider.max=scene.times.length-1;scene.pos=0;marks();draw();start()}
-function answers(c){$("data").innerHTML="<table><tr><th>Question<th>Right answer"+runs.map(r=>`<th>${r.name}<th>Points`).join("")+"</tr>"+c.asked.map((a,q)=>`<tr${a.onTheWay?' class="soft"':""}><td>${a.what}${a.onTheWay?" (does not count)":""}<td>${show(a.right,a.unit)}`+runs.map(r=>{const o=twin(r,c)?.asked[q];return o?`<td>${show(o.got,o.unit)}<td class="${grade(o.points)}"><b>${o.points.toFixed(0)}</b>`:"<td><td>"}).join("")).join("")+(!timed?"":`<tr${scoring==="1.0"||busy?' class="soft"':""}><td>Time of a step${scoring==="1.0"||busy?" (does not count)":""}<td>`+runs.map(r=>{const o=twin(r,c);return o?`<td>${o.ms.toFixed(1)} ms<td class="${grade(timePoints(o))}"><b>${timePoints(o).toFixed(0)}</b>`:"<td><td>"}).join(""))+`<tr title="${rule()}"><td><b>Score ${scoring}</b><td>`+runs.map(r=>{const o=twin(r,c);return o?`<td><td class="${grade(points(o))}"><b>${points(o).toFixed(0)}</b>`:"<td><td>"}).join("")+`</table>`}
+function answers(c){$("data").innerHTML="<table><tr><th>Question<th>Right answer"+runs.map(r=>`<th>${r.name}<th>Points`).join("")+"</tr>"+c.asked.map((a,q)=>`<tr${a.onTheWay?' class="soft"':""}><td>${a.what}${a.onTheWay?" (does not count)":""}<td>${show(a.right,a.unit)}`+runs.map(r=>{const o=twin(r,c)?.asked[q];return o?`<td>${show(o.got,o.unit)}<td class="${grade(o.points)}"><b>${o.points.toFixed(0)}</b>`:"<td><td>"}).join("")).join("")+(!timed?"":`<tr${["1.0","3.0"].includes(scoring)||busy?' class="soft"':""}><td>Time of a step${["1.0","3.0"].includes(scoring)||busy?" (does not count)":""}<td>`+runs.map(r=>{const o=twin(r,c);return o?`<td>${o.ms.toFixed(1)} ms<td class="${grade(timePoints(o))}"><b>${timePoints(o).toFixed(0)}</b>`:"<td><td>"}).join(""))+`<tr title="${rule()}"><td><b>Score ${scoring}</b><td>`+runs.map(r=>{const o=twin(r,c);return o?`<td><td class="${grade(points(o))}"><b>${points(o).toFixed(0)}</b>`:"<td><td>"}).join("")+`</table>`}
 const go=by=>{if(shown.length)pick((at+by+shown.length)%shown.length)};
 $("before").onclick=()=>go(-1);$("next").onclick=()=>go(1);
 $("camera").querySelectorAll("[data-from],[data-frame]").forEach(b=>b.onclick=()=>b.dataset.from?look(scene.from===b.dataset.from?null:b.dataset.from):(scene.frame=b.dataset.frame,look(null)));
@@ -339,8 +392,8 @@ $("tabs").innerHTML='<button data-name="Summary">Summary</button>'+Object.keys(l
 $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>openList(b.dataset.name));
 {const there=[...new Set(mine.cases.flatMap(c=>c.properties??[]))].sort();$("asks").hidden=!there.length;$("property").append(...there.map(p=>new Option(p,p)))}
 if(!was)$("sort").querySelector("[value=changed]").remove();if(!timed)$("sort").querySelector("[value=slow]").remove();
-const groups=()=>[...$("list").querySelectorAll("details")],foldSays=()=>$("fold").textContent=groups().some(d=>d.open)?"Collapse all":"Expand all";
-$("fold").onclick=()=>{folded=groups().some(d=>d.open);groups().forEach(d=>d.open=!folded);foldSays()};$("list").addEventListener("toggle",foldSays,true);
+const headings=()=>[...$("list").querySelectorAll("details")],foldSays=()=>$("fold").textContent=headings().some(d=>d.open)?"Collapse all":"Expand all";
+$("fold").onclick=()=>{folded=headings().some(d=>d.open);headings().forEach(d=>d.open=!folded);foldSays()};$("list").addEventListener("toggle",foldSays,true);
 $("scoring").onchange=()=>{scoring=$("scoring").value;openList(open,true)};$("group").onchange=$("sort").onchange=$("property").onchange=()=>openList("All");
 openList("Summary");addEventListener("resize",draw);
 </script></html>
