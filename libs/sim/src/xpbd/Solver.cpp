@@ -1989,11 +1989,15 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             }
             Near found{.pair = &touch, .apart = nearest.apart, .towards = towards, .besideCrease = besideCrease};
             // A pair with no way between them gets no wall: touching (not yet apart), of a panel that goes through cloth
-            // (which side is which is not known), of a garment and what is on the wrong side of it (the wall would keep it
-            // there), or near in one panel's pattern (the way between them runs along the cloth, and a wall would keep the
-            // cloth from bending). They go on together, and less against each other.
+            // (which side is which is not known), of a garment and one that stands still, on the wrong side of each other (the
+            // wall would keep it there; where both can give each draws the other along, and without the wall they jump to and
+            // fro), or near in one panel's pattern (the way between them runs along the cloth, and a wall would keep the cloth
+            // from bending). They go on together, and less against each other.
             const auto isOnWrongSide = [&](uint32_t i) { return cloth.wrongSide[i] != 0; };
-            if (nearest.apart < 1e-6 || (way != 0 && std::ranges::any_of(who, isOnWrongSide)) || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })) {
+            const auto standsStill = [&](std::span<const uint32_t> all) { return std::ranges::all_of(all, [&](uint32_t i) { return cloth.lightness[i] <= 0.0; }); };
+            const std::size_t ones = sides ? 2 : 1;  // of the four, the first are of the one, the others of the other
+            const bool oneStandsStill = way != 0 && (standsStill(std::span(who).first(ones)) || standsStill(std::span(who).subspan(ones)));
+            if (nearest.apart < 1e-6 || (oneStandsStill && std::ranges::any_of(who, isOnWrongSide)) || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })) {
                 found.kind = Near::NoSide;
                 if (nearest.apart >= 1e-6 && !besideCrease) {
                     if (nearest.apart < mayTouch + towards) hasNoSide(touch, nearest.apart, towards, goTogether);
