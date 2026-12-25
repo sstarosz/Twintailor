@@ -120,23 +120,23 @@ public:
             if (at_ == end_) {
                 endRun();
                 run_ = std::atomic_ref(all_.taken_).fetch_add(1, std::memory_order_relaxed);
-                if (run_ < all_.many_.size()) at_ = all_.memory_.data() + run_ * inARun, end_ = at_ + inARun;
+                if (run_ < all_.many_.size()) first_ = at_ = all_.memory_.data() + run_ * inARun, end_ = at_ + inARun;
             }
             if (at_ != end_) *at_++ = one;
             else noRoom_.push_back(one);
         }
         // Whether this is what it put there last; it may not know right after a run was full.
-        bool endsWith(const T& one) const { return at_ != nullptr && at_ != end_ - inARun && *(at_ - 1) == one; }
+        bool endsWith(const T& one) const { return at_ != first_ && *(at_ - 1) == one; }
 
     private:
         void endRun() {
             if (at_ != nullptr) all_.many_[run_] = static_cast<uint32_t>(at_ - (all_.memory_.data() + run_ * inARun));
-            at_ = end_ = nullptr;
+            first_ = at_ = end_ = nullptr;
         }
         Finds& all_;
         std::vector<T>& noRoom_;
         std::size_t run_ = 0;
-        T *at_ = nullptr, *end_ = nullptr;
+        T *first_ = nullptr, *at_ = nullptr, *end_ = nullptr;
     };
     // The runs taken, and after them, of each stretch, what there was no run left for.
     std::size_t size() const { return std::min(taken_, many_.size()) + noRoom_.size(); }

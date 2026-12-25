@@ -963,8 +963,10 @@ private:
             } else if (what == "pushed") {
                 PushedOut& pushed = state_.drape->pushedOut;
                 pushed.between = words.real();
-                for (std::uint32_t* const times : {&pushed.fewest[0], &pushed.fewest[1], &pushed.inVain[0], &pushed.inVain[1], &pushed.leftSome})
-                    *times = static_cast<std::uint32_t>(words.count(PushedOut::notYet));
+                const auto times = [&] { return static_cast<std::uint32_t>(words.count(PushedOut::notYet)); };
+                for (std::array<std::uint32_t, 2>* const each : {&pushed.fewest, &pushed.inVain})
+                    for (std::uint32_t& one : *each) one = times();
+                pushed.leftSome = times();
                 if (pushed.between < 0.0 || pushed.between > 1.0) throw Problem{"cloth is pushed out with 0 to 1 of the full strength"};
             } else if (what == "searched") {
                 state_.drape->searchedWithin = words.real();
