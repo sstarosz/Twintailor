@@ -206,6 +206,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 
 | Set up | Right answer | From |
 | --- | --- | --- |
+| Three to five sheets with small tilts that start through each other and fall on the floor, 36 random stacks | they come apart and lie on each other; today 5 of the 16 worst do not | the solver at real speed, 25 December 2026 |
+| Two or three panels arranged in exactly one place, upright, that fall in a heap | they start a layer apart, and none goes through another | the Mirrored sleeve sample, 25 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every stitch is within 2 cm, 0.3 to 0.6 s | [known limits](known-limits.md) |
 | Cloth sewn on a body and at rest, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |

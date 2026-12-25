@@ -84,6 +84,8 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **Cloth is as stiff as its fabric says**: it was up to a third too stiff, and now
   droops and folds more softly.
 - **Pleats hang still**, thick and tightly folded ones too.
+- **Panels arranged in one place** start a layer apart, and no longer fall through
+  each other. Sheets that start through each other come apart more often.
 - **A lining stays inside its skirt** nearly everywhere, where it came out through
   the folds in many places.
 - **A waistband stays up while it is sewn**: it could fold over on its way to the

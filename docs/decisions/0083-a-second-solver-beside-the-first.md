@@ -54,10 +54,13 @@ The present one stays until the new one is better; then it goes.
     pressed through again each time it is out counts as well, and strength lost comes back only by and by: a cuff
     shook at 10 cm a second when it came back at once. While a hand holds cloth it is 0.2% as before: a sheet that
     swings from the hand goes through itself and out again, and at 1% was still through itself when let go in 12 of
-    144 trials, at 0.2% in none. The two sides of a seam may pass
-    each other while its threads are drawn in, and do not count as going through each other; what is still through
-    then does. Until 24 December it did not count for as long as anything was sewn: a corner of a pleat, caught on
-    the wrong side of the cloth beside its seam, was pushed away from the seam for good in 4 of 14 trials. Tried and dropped: taking the speed from tangled cloth while seams
+    144 trials, at 0.2% in none. Two panels through each other are moved in full for 3 seconds before that begins (since
+    25 December, before it was 0.1): sheets that start through each other and fall on the floor take a second or two to come
+    apart, and left alone sooner they crumpled through each other more and more. Of the 16 worst of 36 random stacks 5 stay
+    through each other so, at 14 places on average; with 0.1 seconds it was over 200, and with 1 second 59. What a seam draws
+    through the cloth it is sewn to counts as well, also while its threads are drawn in (since 25 December). Until then it
+    did not, as the stitches were thought to bring it back: they did not, it was pushed off the cloth it was through, and the
+    layers of a pleated skirt stayed through each other. Tried and dropped: taking the speed from tangled cloth while seams
     close (the trousers' seam then closed round the wrong side of the ankle), and letting the cloth
     around a crossing through as well (more crossings, none fewer).
 - **A first try that was dropped:** placing each particle in turn where its weight, the lengths, the

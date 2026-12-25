@@ -173,8 +173,7 @@ public:
     void find(std::span<const Vec3> at, double reach) { find(at, reach, reach, 0.0); }
     void putInOrder();
     std::span<const Touch> all() const { return touches_; }  // what the latest search found
-    // Whether the two are sewn to each other, or one to a neighbour of the other in its pattern.
-    bool besideBySeam(uint32_t a, uint32_t b) const { return !bySeam_.empty() && std::ranges::binary_search(bySeam_[a], b); }
+    // Those sewn to it, or to a neighbour of it in its pattern.
     std::span<const uint32_t> besideBySeam(uint32_t a) const { return bySeam_.empty() ? std::span<const uint32_t>{} : bySeam_[a]; }
     bool isBesideASeam(uint32_t a) const { return !bySeam_.empty() && !bySeam_[a].empty(); }
 

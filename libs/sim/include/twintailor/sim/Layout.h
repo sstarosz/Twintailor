@@ -118,6 +118,8 @@ struct Moved {
 // (PanelMesh::layerGap) out from it. The moves are smoothed over the panel,
 // so the cloth beside goes with them and its shape is kept nearly; none is
 // longer than 15 cm and the gap. Its Arrangement stays as it is.
+//
+// Panels arranged in exactly one place are left in it here: Cloth starts them a layer apart.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
 } // namespace twintailor::sim

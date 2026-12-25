@@ -218,7 +218,7 @@ TEST_CASE("cloth that goes through cloth falls on, and gets no speed from what p
     EXPECT(length(cloth.speed[across * across]) < 1e-9, "and no push makes it turn");
 }
 
-TEST_CASE("the sides of a seam may pass each other while its threads are drawn in, but what is caught there afterwards counts as through")
+TEST_CASE("what a seam draws through the cloth it is sewn to counts as through, while its threads are drawn in and afterwards")
 {
     // A corner of the upper sheet is sewn to a particle of the lower, 2 cm beside it, and has passed the lower sheet on its way.
     TwoSheets sheets;
@@ -239,8 +239,8 @@ TEST_CASE("the sides of a seam may pass each other while its threads are drawn i
         cloth.at = from;
         return sheets.contact.tangled(caught);
     };
-    EXPECT(!isThrough(1), "the stitches are still to bring it back");
-    EXPECT(isThrough(0), "they did not, and it is not pushed off what it is through");
+    EXPECT(isThrough(1), "its threads are still drawn in: left alone there, it was pushed off the cloth it is through, and stayed");
+    EXPECT(isThrough(0), "and once they are in");
 }
 
 TEST_CASE("cloth that is pressed through cloth again each time it is out is left alone in the end")
@@ -270,6 +270,57 @@ TEST_CASE("cloth that is pressed through cloth again each time it is out is left
     std::printf("      through the first time it is moved out by %.4f cm, after 1500 times by %.4f\n", first, last);
     EXPECT(first > 0.0, "cloth through cloth is moved out");
     EXPECT(last < 0.2 * first, "and less and less as it is pressed through again, so that it can rest");
+}
+
+TEST_CASE("cloth that lies through other cloth is moved out as far each time for two seconds, though no crossing is gone yet")
+{
+    // One particle of the upper sheet stays through the lower one, whatever it is moved.
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t pressed = across * across + across + 1;
+    for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i == pressed ? -0.1 : 0.2;
+    const std::vector<Vec3> start = cloth.at;
+    const auto movedOut = [&] {
+        cloth.at = start;
+        if (sheets.contact.isOld(cloth, touching, 0.0)) {
+            sheets.contact.enclose(cloth);
+            sheets.contact.find(cloth, 1.0);
+            sheets.contact.list(cloth, 1.0);
+        }
+        sheets.contact.findCrossings(cloth);
+        sheets.contact.moveOut(cloth);
+        return length(cloth.at[pressed] - start[pressed]);
+    };
+    constexpr int inASecond = 346;  // the program measures room as often
+    const double first = movedOut();
+    for (int time = 0; time < 2 * inASecond; ++time) movedOut();
+    const double later = movedOut();
+    std::printf("      through other cloth it is moved out by %.4f cm at first, by %.4f after two seconds\n", first, later);
+    EXPECT(first > 0.0, "cloth through cloth is moved out");
+    EXPECT(later > 0.99 * first, "and no less after two seconds");
+}
+
+TEST_CASE("one particle that is thrown to and fro does not have all cloth searched each time")
+{
+    TwoSheets sheets;
+    Particles& cloth = sheets.cloth;
+    const std::size_t thrown = across * across + across + 1;
+    const Vec3 from = cloth.at[thrown];
+    int searches = 0;
+    constexpr int times = 40;
+    for (int time = 0; time < times; ++time) {
+        cloth.at[thrown] = from + Vec3{0.0, time % 2 == 0 ? 0.0 : 0.6, 0.0};  // it has no speed that tells how far it goes
+        if (sheets.contact.isOld(cloth, touching, 1.0 / 360.0)) {
+            ++searches;
+            sheets.contact.enclose(cloth);
+            sheets.contact.find(cloth, touching + 0.55);
+            sheets.contact.list(cloth, touching + 0.55);
+        }
+        sheets.contact.findCrossings(cloth);
+        sheets.contact.measureRoom(cloth, touching);
+    }
+    std::printf("      a particle thrown to and fro %d times: all cloth searched %d times\n", times, searches);
+    EXPECT(searches <= times / 4, "the search looks further round it from then on");
 }
 
 TEST_CASE("a tangle gets no speed from what pushes it, and the cloth beside it keeps its own, so that it can give way")

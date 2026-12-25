@@ -1107,6 +1107,38 @@ TEST_CASE("a front and a back laid too far to one side of a leaning post are sew
     EXPECT(open <= 1, "the seams shut and the cloth keeps its length");
 }
 
+TEST_CASE("sheets arranged in one place start a layer apart, and fall in a heap without going through each other; sheets side by side stay where they are")
+{
+    // Upright and in one plane they lay in each other, which no crossing shows, and went through each other as they fell.
+    for (const double distance : {1.5, 1.9, 2.0, 2.3}) {
+        Document doc;
+        for (int sheet = 0; sheet < 3; ++sheet) {
+            const PanelId panel = doc.add(Panel{.name = "sheet"});
+            doc.add(panel, Rect{.width = sheet == 0 ? 20_cm : 18_cm, .height = 30_cm});
+            doc.arrange(panel, Arrangement{.placed = true, .at = {0, 15, 40}});
+        }
+        const PanelId beside = doc.add(Panel{.name = "beside"});
+        doc.add(beside, Rect{.width = 20_cm, .height = 30_cm});
+        doc.arrange(beside, Arrangement{.placed = true, .at = {20, 15, 40}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const Placement start = arranged(doc, mesh);
+        Cloth cloth(mesh, start);
+        const double layer = mesh.panels[0].layerGap;
+        for (std::size_t p = 0; p < 4; ++p) {
+            const double further = p < 3 ? static_cast<double>(p) * layer : 0.0;
+            double most = 0.0;
+            for (std::size_t i = 0; i < start[p].size(); ++i) most = std::max(most, length(cloth.positions()[p][i] - start[p][i] - Vec3{0, 0, further}));
+            INFO("panel " << p << " at " << distance << " cm: " << most << " cm from where it should start");
+            EXPECT(most < 1e-9, "each lies a layer further out than the one before, and the one beside them has not moved");
+        }
+        run(cloth, Body{}, 3.0);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      three sheets arranged in one place, %.1f cm between particles: %zu crossings after they fell\n", distance, through);
+        REQUIRE(cloth.sound());
+        EXPECT(through == 0, "none went through another");
+    }
+}
+
 TEST_CASE("a corner of a hung sheet that is through the sheet behind it comes back out, in fine cloth too")
 {
     // Moved less as soon as one time left no fewer crossings, it crept, and was still through the other after four seconds.
@@ -2586,12 +2618,13 @@ TEST_CASE("a stitch left a little open when sewing ended is not drawn in again a
 
 TEST_CASE("cloth that goes through cloth, draped again as it was, is pushed out as hard as before, and given up as soon")
 {
+    // Sewn to each other along their upper edges, the two stay through each other.
     Document doc;
-    for (const double turn : {0.0, 90.0}) {
-        const PanelId panel = doc.add(Panel{.name = "sheet"});
-        doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
-        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 20, 0}, .turn = turn});
-    }
+    const PanelId one = doc.add(Panel{.name = "sheet"}), other = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> its = doc.add(one, Rect{.width = 20_cm, .height = 20_cm}), ours = doc.add(other, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(one, Arrangement{.placed = true, .at = {0, 20, 0}});
+    doc.arrange(other, Arrangement{.placed = true, .at = {0, 20, 0}, .turn = 90});
+    doc.add(Seam::between({one, its.top()}, {other, ours.top()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
     Cloth cloth(mesh, arranged(doc, mesh));
     for (int step = 0; step < 60; ++step) cloth.step(Body{});
