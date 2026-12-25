@@ -1,7 +1,3 @@
-// Unit tests of Renderer.cpp: pictures drawn off screen and read back. They use
-// whatever Vulkan the machine has (a software one such as lavapipe is enough)
-// and are skipped where there is none.
-
 #include <cmath>
 #include <memory>
 #include <string>

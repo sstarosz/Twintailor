@@ -138,6 +138,10 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
+    double eagerness() const { return eagerness_; }
+    void setEagerness(double eagerness) { eagerness_ = eagerness; }
+    const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
+    double searchedWithin() const { return searchedWithin_; }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
@@ -177,7 +181,8 @@ private:
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
-    std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
+    Finds<Through> throughIn_;
+    Finds<uint32_t> folded_;                      // of the listed pairs, the sides that are neighbours
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -205,14 +210,13 @@ private:
         std::vector<std::pair<uint32_t, double>> reached;  // walls that hold cloth back just now, and how much of each the first may go
     };
     std::vector<Near> nearIn_;
-    std::vector<Touching> touching_;     // all that each found touching
     std::vector<double> room_;           // how far each particle may go from where it was when room was found
     std::vector<char> atLeastRoom_;      // of each: one while it may have more
     std::vector<uint32_t> asked_;        // those whose room is worked out just now
     double leastRoom_ = 0.0, movedAtRoom_ = 0.0;  // what room was found with: the least there is, and how far the one that moved most had moved
     std::vector<double> partOfWay_;      // and how much of the way it went it may go just now
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
-    std::vector<Vec3> roomFrom_;
+    std::vector<Vec3> roomFrom_, went_;  // where each particle was when room was found, and how it went from there
 };
 
 // What each of these is for is said at Cloth, which hands them on.
@@ -246,6 +250,10 @@ public:
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
+    double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
+    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
+    void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 
@@ -510,6 +518,8 @@ private:
     Behaviour behaviour_;
     Particles cloth_;
     SelfContact contact_;
+    std::vector<Vec3> searchFirstAt_;  // searchFirst(), until the next step
+    double searchFirstWithin_ = 0.0;
     int substeps_ = 30;  // substeps()
     double time_ = 0.0;
 

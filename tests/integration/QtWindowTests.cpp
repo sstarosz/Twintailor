@@ -38,6 +38,7 @@
 #include <QShortcut>
 #include <QStatusBar>
 #include <QToolTip>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -203,11 +204,16 @@ void type(QLineEdit* field, const QString& text) {
     emit field->editingFinished();
 }
 
+void pressEnter(QWidget* field) {
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(field, &enter);
+}
+
 // Types into the box that opens on the table over an edge's length, and presses Enter.
 void typeOnTable(TableView* table, const QString& text) {
     REQUIRE(table->lengthEditor() != nullptr);
     type(table->lengthEditor(), text);
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
 }
 
 // A frame, and the layouts it asked for done, one pass of events after another.
@@ -228,7 +234,7 @@ template <class T> OpId first(const Document& doc, PanelId panel) {
 TEST_CASE("the window opens with its shelf, docks and two views", "[qt]")
 {
     Window w;
-    EXPECT((w.window.shelf()->tabCount() == 2), "the shelf has its Draft and Sew tabs");
+    EXPECT((w.window.shelf()->findChild<QTabBar*>()->count() == 2), "the shelf has its Draft and Sew tabs");
     // #32
     const QList<QAction*> row = w.window.shelf()->actionRow()->actions();
     EXPECT((row.indexOf(w.window.shelf()->resetSelected()) == row.indexOf(w.window.shelf()->reset()) + 1), "Reset the selected panels sits beside Reset, under the menu");
@@ -425,7 +431,7 @@ TEST_CASE("a chosen panel's operations show as layers, newest on top", "[qt]")
     Window w;
     const PanelId front = w.panel("front");
     w.window.outliner()->choose(front);
-    EXPECT((w.window.selected() == front), "choosing a panel in the Outliner selects it");
+    EXPECT((w.window.selection().panel == front), "choosing a panel in the Outliner selects it");
     const std::vector<OpId> layers = w.window.attributes()->layersShown();
     REQUIRE(layers.size() == w.doc().operations(front).size());
     EXPECT((std::holds_alternative<Mirror>(w.doc().get(layers.front()))), "a mirror applied last is the top layer");
@@ -455,7 +461,7 @@ TEST_CASE("a layer is switched off with its eye, and undo brings it back", "[qt]
     const PanelId front = w.panel("front");
     w.window.select(front);
     const OpId armhole = first<Curve>(w.doc(), front);
-    w.window.attributes()->switchLayer(armhole, false);
+    emit w.window.attributes()->layerSwitched(armhole, false);
     EXPECT((!w.doc().enabled(armhole)), "the eye switches the layer off");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().enabled(armhole)), "undo switches it on again");
@@ -595,11 +601,11 @@ TEST_CASE("simulate runs the cloth; copy and instance add a panel beside", "[qt]
 
     const PanelId front = w.panel("front");
     w.window.select(front);
-    w.window.outliner()->copy(front);
-    EXPECT((w.doc().panels().size() == 3 && w.window.selected() != front), "Copy adds a panel and selects it");
+    emit w.window.outliner()->copyRequested(front);
+    EXPECT((w.doc().panels().size() == 3 && w.window.selection().panel != front), "Copy adds a panel and selects it");
     w.window.select(front);
     w.window.shelf()->instance()->trigger();
-    EXPECT((w.doc().panels().size() == 4 && std::holds_alternative<Instance>(w.doc().get(w.doc().operations(*w.window.selected()).front()))), "Instance adds one that follows");
+    EXPECT((w.doc().panels().size() == 4 && std::holds_alternative<Instance>(w.doc().get(w.doc().operations(*w.window.selection().panel).front()))), "Instance adds one that follows");
     EXPECT((w.window.outliner()->panelsShown().size() == 4), "and the Outliner shows them");
 }
 
@@ -688,7 +694,7 @@ TEST_CASE("a corner that a formula drives, pulled on the table, says why it stay
     EXPECT((QLineF(there, note->geometry().topLeft()).length() < 40), "just beside the corner it is about, not where the pointer let go");
     QMouseEvent press(QEvent::MouseButtonPress, QPointF(5, 5), note->mapToGlobal(QPointF(5, 5)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(const_cast<QLabel*>(note), &press);
-    EXPECT((!note->isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on it puts it away, and the panel stays chosen");
+    EXPECT((!note->isVisible() && w.window.selection().panels() == std::vector<PanelId>{front}), "a click on it puts it away, and the panel stays chosen");
     (void)rect;
 }
 
@@ -715,7 +721,7 @@ TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the
     const Panel was = w.doc().get(plain);
     const QPointF at = w.table()->toScreen(w.middle(plain));
     drag(w.table(), at, by(at, w.table(), 12, -4));
-    EXPECT((w.window.selected() == plain), "pressing a panel selects it");
+    EXPECT((w.window.selection().panel == plain), "pressing a panel selects it");
     EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 12)) < 0.2 && std::abs(w.doc().get(plain).at.y - (was.at.y - 4)) < 0.2), "it moves with the pointer");
     EXPECT((w.width(plain) == 30.0), "placement is not shape");
     w.window.shelf()->undo()->trigger();
@@ -729,7 +735,7 @@ TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && std::abs(y / step - std::round(y / step)) < 1e-6), "Ctrl puts its place on the grid");
 
     click(w.table(), w.table()->toScreen({-1000, -1000}));
-    EXPECT((!w.window.selected()), "a click on the empty table selects nothing");
+    EXPECT((!w.window.selection().panel), "a click on the empty table selects nothing");
 }
 
 TEST_CASE("a corner is dragged on the table; one held by a formula stays and says why", "[qt]")
@@ -741,7 +747,7 @@ TEST_CASE("a corner is dragged on the table; one held by a formula stays and say
     drag(w.table(), corner, by(corner, w.table(), 5, 0));
     EXPECT((std::abs(w.width(plain) - 35.0) < 0.2), "dragging the far corner widens the panel");
     EXPECT((std::holds_alternative<AdjustPoint>(w.doc().get(w.doc().operations(plain).back()))), "as a layer that moves the corner");
-    EXPECT((w.window.selectedCorners().size() == 1), "and the corner is selected");
+    EXPECT((w.window.selection().corners.size() == 1), "and the corner is selected");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.width(plain) == 30.0 && w.doc().operations(plain).size() == 1), "one undo takes the whole drag back");
 
@@ -766,7 +772,7 @@ TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first mo
     drag(w.table(), from, by(from, w.table(), 6, 2.5), Qt::ShiftModifier);
     EXPECT((std::abs(w.width(plain) - 36.0) < 0.2), "the corner followed the pointer along x");
     EXPECT((std::abs(w.corner(plain, 1, 1).y - top.y) < 1e-9), "its y did not change by even 1e-9 cm");
-    EXPECT((w.window.selectedCorners().size() == 1), "and it is selected, as after any drag of a corner");
+    EXPECT((w.window.selection().corners.size() == 1), "and it is selected, as after any drag of a corner");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.width(plain) == 30.0 && w.doc().operations(plain).size() == 1), "one undo takes the whole drag back");
 
@@ -791,12 +797,12 @@ TEST_CASE("Shift-drag selects corners in a box; dragging one moves them together
     // A box around the right side's two corners.
     const Vec2 top = w.corner(plain, 1, 1), bottom = w.corner(plain, 1, -1);
     drag(w.table(), w.table()->toScreen({top.x - 2, top.y + 2}), w.table()->toScreen({bottom.x + 2, bottom.y - 2}), Qt::ShiftModifier);
-    EXPECT((w.window.selectedCorners().size() == 2), "the box selects the two corners inside it");
+    EXPECT((w.window.selection().corners.size() == 2), "the box selects the two corners inside it");
     const QPointF from = w.table()->toScreen(top);
     drag(w.table(), from, by(from, w.table(), 6, 0));
     EXPECT((std::abs(w.width(plain) - 36.0) < 0.2), "both move: the panel is wider all the way down");
     click(w.table(), w.table()->toScreen(w.corner(plain, -1, 1)), Qt::ShiftModifier);
-    EXPECT((w.window.selectedCorners().size() == 3), "Shift-click adds a corner");
+    EXPECT((w.window.selection().corners.size() == 3), "Shift-click adds a corner");
 }
 
 TEST_CASE("a box dragged on empty table selects the chosen panel's corners when it touches only that panel; Shift adds; a click chooses nothing", "[qt]")
@@ -812,19 +818,19 @@ TEST_CASE("a box dragged on empty table selects the chosen panel's corners when 
     const Vec2 topLeft = w.corner(plain, -1, 1);
     // Pressed outside the panel, so it is a box and not a drag of the panel.
     drag(w.table(), w.table()->toScreen({topRight.x + 6, topRight.y + 8}), w.table()->toScreen({bottomRight.x - 2, bottomRight.y - 8}));
-    EXPECT((w.window.selectedCorners().size() == 2 && w.window.selected() == plain), "a box over the right side selects its two corners, with no Shift");
+    EXPECT((w.window.selection().corners.size() == 2 && w.window.selection().panel == plain), "a box over the right side selects its two corners, with no Shift");
     const std::size_t layers = w.doc().operations(plain).size();
     EXPECT((layers == 1), "and changes nothing in the document");
 
     drag(w.table(), w.table()->toScreen({topLeft.x - 6, topLeft.y + 6}), w.table()->toScreen({topLeft.x + 2, topLeft.y - 2}), Qt::ShiftModifier);
-    EXPECT((w.window.selectedCorners().size() == 3), "with Shift a box adds its corner to the ones selected");
+    EXPECT((w.window.selection().corners.size() == 3), "with Shift a box adds its corner to the ones selected");
     drag(w.table(), w.table()->toScreen({topLeft.x - 6, topLeft.y + 6}), w.table()->toScreen({topLeft.x + 2, topLeft.y - 2}), Qt::ShiftModifier);
-    EXPECT((w.window.selectedCorners().size() == 3), "and a box over one already selected does not take it out");
+    EXPECT((w.window.selection().corners.size() == 3), "and a box over one already selected does not take it out");
 
     drag(w.table(), w.table()->toScreen({topLeft.x - 6, topLeft.y + 6}), w.table()->toScreen({topLeft.x + 2, topLeft.y - 2}));
-    EXPECT((w.window.selectedCorners().size() == 1), "without Shift a box replaces them");
+    EXPECT((w.window.selection().corners.size() == 1), "without Shift a box replaces them");
     click(w.table(), w.table()->toScreen({-1000, -1000}));
-    EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "a click on empty table chooses nothing");
+    EXPECT((!w.window.selection().panel && w.window.selection().corners.empty()), "a click on empty table chooses nothing");
 }
 
 TEST_CASE("a double-click on an edge opens its length for typing", "[qt]")
@@ -942,7 +948,7 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
     drag(table, at, by(at, table, 12, 2.5), Qt::ShiftModifier);
     EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 12)) < 0.2), "the panel followed the pointer along x");
     EXPECT((w.doc().get(plain).at.y == was.at.y), "and its y did not change at all");
-    EXPECT((w.window.selected() == plain), "it is still selected: Shift on a selected panel is not a click");
+    EXPECT((w.window.selection().panel == plain), "it is still selected: Shift on a selected panel is not a click");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(plain).at.x == was.at.x), "one undo puts it back");
 
@@ -1039,7 +1045,7 @@ TEST_CASE("Rectangle, Circle and Ring are dragged out; each new panel is selecte
     drag(table, table->toScreen({300, 300}), table->toScreen({320, 315}));
     REQUIRE(w.doc().panels().size() == 3);
     const PanelId drawn = w.doc().panels().back();
-    EXPECT((w.window.selected() == drawn && std::abs(w.width(drawn) - 20.0) < 0.6), "a dragged rectangle is a new panel of that size, selected");
+    EXPECT((w.window.selection().panel == drawn && std::abs(w.width(drawn) - 20.0) < 0.6), "a dragged rectangle is a new panel of that size, selected");
     EXPECT((w.window.shelf()->tool() == Tool::Select), "and the shelf goes back to Select, to move it straight away");
 
     choose(w, Tool::Rectangle);
@@ -1506,7 +1512,7 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
     const QPointF at = w.table()->lengthLabels().front().first.center();
     send(w.table(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
     send(w.table(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{plain} && !w.table()->lengthLabels().empty()), "one click on a label leaves the panel chosen, and its labels shown");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{plain} && !w.table()->lengthLabels().empty()), "one click on a label leaves the panel chosen, and its labels shown");
     w.table()->grab();
     send(w.table(), QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
     send(w.table(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
@@ -1549,7 +1555,7 @@ TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner
     const Vec2 topRight = w.corner(plain, 1, 1);
     click(table, table->toScreen(topRight));
     w.window.tick();
-    REQUIRE(w.window.selectedCorners().size() == 1);
+    REQUIRE(w.window.selection().corners.size() == 1);
     table->grab();
     EXPECT((!table->lengthLabels().empty()), "a chosen corner shows its panel's lengths");
 
@@ -1568,7 +1574,7 @@ TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner
     send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
     w.window.tick();
     table->grab();
-    EXPECT((w.window.selectedCorners().size() == 1 && !table->lengthLabels().empty()), "one click on a label keeps the corner chosen, and the labels shown");
+    EXPECT((w.window.selection().corners.size() == 1 && !table->lengthLabels().empty()), "one click on a label keeps the corner chosen, and the labels shown");
     send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
     send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
     EXPECT((table->lengthEditor() != nullptr), "the second click opens a box on the table to type that length");
@@ -1683,7 +1689,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     chooseScope(0);
     typeLive("-5");
     EXPECT((!bar()->problem().isEmpty() && std::abs(shape().length(rect.bottom()) - 30.0) < 1e-9), "a length that cannot be is said on the bar, and the shape is as it was");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     EXPECT((table->lengthEditor() != nullptr), "Enter does not close it while that is so");
     typeLive("no length");
     EXPECT((!bar()->problem().isEmpty()), "a text that is no length is said too");
@@ -1695,7 +1701,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     EXPECT((bar()->problem().isEmpty()), "and the words go when it works");
 
     // Enter keeps it, as one undo step with the length that was made.
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     EXPECT((table->lengthEditor() == nullptr && layers() == 2 && std::abs(shape().length(rect.bottom()) - 22.0) < 1e-9), "Enter keeps what was typed");
     w.window.shelf()->undo()->trigger();
     EXPECT((layers() == 1 && std::abs(shape().length(rect.bottom()) - 30.0) < 1e-9), "one undo takes the length and its layer back");
@@ -1729,9 +1735,9 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
             QApplication::sendEvent(part, &release);
         }
     }
-    EXPECT((table->lengthEditor() != nullptr && w.window.selectedPanels() == std::vector<PanelId>{plain}), "a click on the bar keeps the bar open and the panel chosen");
+    EXPECT((table->lengthEditor() != nullptr && w.window.selection().panels() == std::vector<PanelId>{plain}), "a click on the bar keeps the bar open and the panel chosen");
     typeLive("25");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     doubleClickBottom();
     typeLive("26");
     EXPECT_NEAR((shape().length(rect.bottom())), (26.0), "typed");
@@ -1808,7 +1814,7 @@ TEST_CASE("an anchor chosen on an edge that has its own length is part of the ed
     scope->setCurrentIndex(0);
     emit scope->activated(0);
     table->lengthEditor()->setText("22");
-    emit table->lengthEditor()->returnPressed();
+    pressEnter(table->lengthEditor());
     REQUIRE((layers() == 2 && table->lengthEditor() == nullptr));
 
     // Opened again, the double-click changes nothing: the anchor is the first change of this edit.
@@ -2168,7 +2174,7 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
 
     click(space, onView(space, *middle));
     w.window.tick();
-    EXPECT((w.window.selected() == front), "clicking the panel in 3D selects it");
+    EXPECT((w.window.selection().panel == front), "clicking the panel in 3D selects it");
     EXPECT((!space.gizmo().has_value()), "with Select, the selected panel shows no gizmo");
     w.window.shelf()->action(Tool::Move)->trigger();
     const std::optional<render::Gizmo> gizmo = space.gizmo();
@@ -2191,7 +2197,7 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
     const Arrangement after = w.doc().get(front).arrangement;
     EXPECT((after.at.x > before.at.x + 1.0), "pulling the x arrow moves the panel along x");
     EXPECT((after.at.y == before.at.y && after.at.z == before.at.z), "and not along y or z");
-    EXPECT((w.window.selected() == front), "the panel stays selected");
+    EXPECT((w.window.selection().panel == front), "the panel stays selected");
     EXPECT((space.camera().yaw == yaw), "the camera stays where it was");
 
     w.window.shelf()->undo()->trigger();
@@ -2200,7 +2206,7 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
 
     click(space, {2.0, 2.0});
     w.window.tick();
-    EXPECT((!w.window.selected().has_value()), "a click on nothing clears the selection");
+    EXPECT((!w.window.selection().panel.has_value()), "a click on nothing clears the selection");
 }
 
 namespace {
@@ -2316,7 +2322,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     const QPointF onPanel = onView(space, {middle.x - 30.0 * space.inPicture({1, 1}).x, middle.y + 30.0 * space.inPicture({1, 1}).x});
     click(space, onPanel);
     w.window.tick();
-    REQUIRE(w.window.selected() == front);
+    REQUIRE(w.window.selection().panel == front);
 
     const Arrangement before = w.doc().get(front).arrangement;
     dragBy(w, onPanel, {40.0, 0.0});
@@ -2328,7 +2334,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement.at.x != before.at.x), "with Move, dragging the selected panel carries it");
-    EXPECT((w.window.selected() == front), "and it stays selected");
+    EXPECT((w.window.selection().panel == front), "and it stays selected");
 
     // Drape it, then drag the playing cloth: the cloth is held, the document stays.
     w.window.shelf()->simulate()->setChecked(true);
@@ -2794,18 +2800,18 @@ TEST_CASE("layers are dragged to a new place, are removed, show their problem, a
     AttributeEditor& editor = *w.window.attributes();
     EXPECT((editor.problemShown(hem.cut).isEmpty()), "a working cut shows no problem");
 
-    editor.moveLayer(hem.line, 2);
+    emit editor.layerMoved(hem.line, 2);
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 2), "dropped above the cut, the line is applied after it");
     EXPECT((!editor.problemShown(hem.cut).isEmpty()), "the cut, before its line now, says what is wrong");
     w.window.shelf()->undo()->trigger();
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 1 && editor.problemShown(hem.cut).isEmpty()), "undo puts it back");
 
-    editor.moveLayer(hem.line, 0);
+    emit editor.layerMoved(hem.line, 0);
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 1), "nothing goes below the base shape");
-    editor.moveLayer(hem.rect, 2);
+    emit editor.layerMoved(hem.rect, 2);
     EXPECT((indexOf(w.doc(), hem.skirt, hem.rect) == 0), "and the base shape does not move");
 
-    editor.removeLayer(hem.line);
+    emit editor.layerRemoved(hem.line);
     EXPECT((!w.doc().contains(hem.line)), "the bin removes the layer");
     EXPECT((!editor.problemShown(hem.cut).isEmpty()), "the cut without its line shows its problem");
     w.window.shelf()->undo()->trigger();
@@ -2948,7 +2954,7 @@ TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, 
 
     const std::vector<SeamId> listed = w.window.outliner()->seamsShown();
     EXPECT((std::find(listed.begin(), listed.end(), seam) != listed.end()), "the Outliner lists the seam");
-    w.window.outliner()->removeSeam(seam);
+    emit w.window.outliner()->seamDeleteRequested(seam);
     EXPECT((!w.doc().contains(seam)), "Delete in the Outliner takes the seam away");
     EXPECT((editor.seamsShown().size() == seams.size() - 1), "and the Attribute Editor no longer lists it");
     w.window.shelf()->undo()->trigger();
@@ -2983,7 +2989,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
 
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "no seam is lit before one is chosen");
     clickSeam(1);
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{listed[1]} && !w.window.selected()), "the seam is selected instead of the panel");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{listed[1]} && !w.window.selection().panel), "the seam is selected instead of the panel");
     EXPECT(w.window.table()->litSeamEdges().size() == 2, "its two edges are lit on the table");
     QApplication::processEvents();  // a card just made is shown once the events waiting are handled
     const auto* card = w.window.attributes()->findChild<QWidget*>(QString("seam%1").arg(listed[1].value));
@@ -2995,23 +3001,23 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
 
     outliner.choose(w.panel("front"));
     w.window.tick();
-    EXPECT((w.window.selectedSeams().empty() && w.window.selected() == w.panel("front")), "a panel's row lets the seam go");
+    EXPECT((w.window.selection().seams.empty() && w.window.selection().panel == w.panel("front")), "a panel's row lets the seam go");
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit");
 
     clickSeam(0);
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{listed[0]}, "another seam");
+    EXPECT(w.window.selection().seams == std::vector<SeamId>{listed[0]}, "another seam");
     const QPointF empty(w.window.table()->width() - 3.0, w.window.table()->height() - 3.0);
     click(w.window.table(), empty);
-    EXPECT(w.window.selectedSeams().empty(), "a click on the empty table lets it go");
+    EXPECT(w.window.selection().seams.empty(), "a click on the empty table lets it go");
     clickSeam(0);
     w.window.select(std::nullopt);
-    EXPECT(w.window.selectedSeams().empty(), "as a click on nothing in 3D does");
+    EXPECT(w.window.selection().seams.empty(), "as a click on nothing in 3D does");
 
     clickSeam(0);
     QKeyEvent erase(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
     QApplication::sendEvent(&outliner, &erase);
     w.window.tick();
-    EXPECT((!w.doc().contains(listed[0]) && w.window.selectedSeams().empty()), "Delete on its row takes it away, and the selection with it");
+    EXPECT((!w.doc().contains(listed[0]) && w.window.selection().seams.empty()), "Delete on its row takes it away, and the selection with it");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.doc().contains(listed[0]), "undo brings it back");
 }
@@ -3043,17 +3049,17 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
 
     press(0, Outliner::eyeColumn);
     EXPECT((!w.window.session().panelShown(front) && surfacesOf(front).empty() && !surfacesOf(back).empty()), "the eye hides that panel in 3D");
-    EXPECT(w.window.selected() == back, "and the selection is as it was");
+    EXPECT(w.window.selection().panel == back, "and the selection is as it was");
     EXPECT(w.window.session().panelActive(front), "it is still simulated");
     press(0, Outliner::eyeColumn, QEvent::MouseButtonDblClick);
     EXPECT((w.window.session().panelShown(front) && surfacesOf(front).size() == 1), "a second quick click shows it again");
-    EXPECT(w.window.selected() == back, "still the same selection");
+    EXPECT(w.window.selection().panel == back, "still the same selection");
 
     press(0, Outliner::activeColumn);
     EXPECT((!w.window.session().panelActive(front) && w.window.session().panelShown(front)), "the other button deactivates it");
     REQUIRE(surfacesOf(front).size() == 1);
     EXPECT(surfacesOf(front)[0].colour.alpha < 1.0f, "it is seen through");
-    EXPECT(w.window.selected() == back, "and the selection is as it was");
+    EXPECT(w.window.selection().panel == back, "and the selection is as it was");
     const float stoodAt = surfacesOf(front)[0].points[0].y, fellFrom = surfacesOf(back)[0].points[0].y;
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 30; ++i) w.window.tick();
@@ -3067,8 +3073,8 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     EXPECT((w.window.session().panelActive(front) && surfacesOf(front)[0].colour.alpha == 1.0f), "active again");
 
     press(-1, Outliner::eyeColumn);
-    EXPECT(!w.window.bodyShown(), "the body's eye works as before");
-    EXPECT(w.window.selected() == front, "and leaves the selection too");
+    EXPECT(!w.window.session().bodyPresent(), "the body's eye works as before");
+    EXPECT(w.window.selection().panel == front, "and leaves the selection too");
 }
 
 TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
@@ -3093,7 +3099,7 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
         std::ranges::sort(panels, {}, &PanelId::value);
         return panels;
     };
-    const auto selected = [&] { return sorted(w.window.selectedPanels()); };
+    const auto selected = [&] { return sorted(w.window.selection().panels()); };
     // A press and release with the mouse on the nth panel's row: on its name, or on one of its buttons.
     const auto press = [&](int n, Qt::KeyboardModifiers keys, int column = 0) {
         const QTreeWidgetItem* item = outliner.topLevelItem(3)->child(n);
@@ -3120,14 +3126,14 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
 
     // Picked in the Outliner.
     press(2, Qt::ControlModifier);
-    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Ctrl-click on a row adds its panel; it is the one shown");
+    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selection().panel == c), "Ctrl-click on a row adds its panel; it is the one shown");
     EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && colourOf(c) == colourOf(a)), "three lit rows, three amber panels");
     press(0, Qt::ControlModifier);
     EXPECT((selected() == std::vector<PanelId>{b, c} && outliner.panelsLit() == std::vector<PanelId>{b, c}), "Ctrl-click on a lit row takes its panel out");
     press(0, {});
     EXPECT((selected() == std::vector<PanelId>{a} && outliner.panelsLit() == std::vector<PanelId>{a}), "a plain click selects only that panel");
     press(2, Qt::ShiftModifier);
-    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Shift-click adds every row from the current one to the clicked one");
+    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selection().panel == c), "Shift-click adds every row from the current one to the clicked one");
     EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c}), "and they are lit");
 
     // One click for all of them.
@@ -3156,7 +3162,7 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
         w.window.tick();
     };
     in3d(a, Qt::ControlModifier);
-    EXPECT((selected() == std::vector<PanelId>{a, c} && w.window.selected() == a), "Ctrl-click on a panel in 3D adds it; it is the one shown");
+    EXPECT((selected() == std::vector<PanelId>{a, c} && w.window.selection().panel == a), "Ctrl-click on a panel in 3D adds it; it is the one shown");
     EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && colourOf(a) == colourOf(c) && colourOf(a) != colourOf(b)), "lit in the Outliner and amber in 3D");
     in3d(d, Qt::ShiftModifier);
     EXPECT((selected() == std::vector<PanelId>{a, c, d}), "Shift-click adds one, as Ctrl-click does");
@@ -3201,23 +3207,23 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
         w.window.tick();
     };
     press();
-    EXPECT((w.window.bodySeeThrough() && action->isChecked()), "the button and the menu are one thing");
+    EXPECT((w.window.session().bodySeeThrough() && action->isChecked()), "the button and the menu are one thing");
     EXPECT((body().colour.alpha < 1.0f && body().nearestOnly), "the body is see-through in 3D");
     EXPECT((outliner.bodySeeThroughHint().startsWith("See-through")), "and its row says so");
-    EXPECT((w.window.selected() == front), "the selection is as it was");
-    EXPECT((w.window.bodyShown()), "the body is still shown, and in the simulation");
+    EXPECT((w.window.selection().panel == front), "the selection is as it was");
+    EXPECT((w.window.session().bodyPresent()), "the body is still shown, and in the simulation");
     if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) EXPECT(drawn > 0, "and the 3D view is drawn again");
 
     drawn = 0;
     action->trigger();
-    EXPECT((!w.window.bodySeeThrough() && body().colour.alpha == 1.0f), "the menu makes it solid again");
+    EXPECT((!w.window.session().bodySeeThrough() && body().colour.alpha == 1.0f), "the menu makes it solid again");
     EXPECT((outliner.bodySeeThroughHint().startsWith("Solid")), "and the row says that");
     if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) EXPECT(drawn > 0, "drawn again");
 
     action->trigger();
     w.window.open(Document{}, "new");
     w.window.tick();
-    EXPECT((!w.window.bodySeeThrough() && !action->isChecked() && body().colour.alpha == 1.0f), "it is saved with a pattern: a new one shows the body solid");
+    EXPECT((!w.window.session().bodySeeThrough() && !action->isChecked() && body().colour.alpha == 1.0f), "it is saved with a pattern: a new one shows the body solid");
 }
 
 TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them all; the selection stays", "[qt]")
@@ -3252,7 +3258,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
 
     pressEye(seams->child(0));
     EXPECT((!w.window.session().seamShown(listed[0]) && seamLines() == all - 2), "that seam's lines are gone");
-    EXPECT((w.window.selected() == front && w.window.selectedSeams().empty()), "and the selection is as it was");
+    EXPECT((w.window.selection().panel == front && w.window.selection().seams.empty()), "and the selection is as it was");
     pressEye(seams->child(0));
     EXPECT((w.window.session().seamShown(listed[0]) && seamLines() == all), "and back");
 
@@ -3398,14 +3404,14 @@ TEST_CASE("a panel is renamed, made base only and deleted in the Outliner", "[qt
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(front).name == "front"), "undo brings the old name back");
 
-    w.window.outliner()->setBaseOnly(front, true);
+    emit w.window.outliner()->baseOnlyChanged(front, true);
     EXPECT((w.doc().get(front).construction), "ticked in the menu, the panel is a base only");
-    w.window.outliner()->setBaseOnly(front, false);
+    emit w.window.outliner()->baseOnlyChanged(front, false);
     EXPECT((!w.doc().get(front).construction), "unticked, it is cut from cloth again");
 
     const std::size_t before = w.doc().panels().size();
-    w.window.outliner()->remove(front);
-    EXPECT((w.doc().panels().size() == before - 1 && !w.window.selected()), "Delete removes the panel and the selection");
+    emit w.window.outliner()->deleteRequested(front);
+    EXPECT((w.doc().panels().size() == before - 1 && !w.window.selection().panel), "Delete removes the panel and the selection");
 }
 
 TEST_CASE("a panel's particle distance is set in the Attribute Editor, for that panel only; its counts are shown", "[qt]")
@@ -3454,8 +3460,8 @@ TEST_CASE("the shelf gives a mirrored instance and bakes the selected panel", "[
     EXPECT((w.window.shelf()->bake()->isEnabled()), "with a panel selected the shelf offers it");
 
     w.window.shelf()->mirroredInstance()->trigger();
-    REQUIRE(w.window.selected().has_value());
-    const PanelId mirrored = *w.window.selected();
+    REQUIRE(w.window.selection().panel.has_value());
+    const PanelId mirrored = *w.window.selection().panel;
     EXPECT((!(mirrored == band)), "the new panel is selected");
     const Instance& follows = std::get<Instance>(w.doc().get(w.doc().operations(mirrored).front()));
     EXPECT((follows.source == band && follows.mirrored), "it follows the band, mirrored");
@@ -3486,8 +3492,8 @@ TEST_CASE("the shelf splits a mirrored panel at its mirror, only when one is sel
     w.window.select(front);
     REQUIRE(split->isEnabled());
     split->trigger();
-    REQUIRE(w.window.selected().has_value());
-    const PanelId other = *w.window.selected();
+    REQUIRE(w.window.selection().panel.has_value());
+    const PanelId other = *w.window.selection().panel;
     EXPECT((!(other == front) && w.doc().instanceOf(other) && w.doc().instanceOf(other)->mirrored && !w.doc().enabled(mirror.id)), "the other half is a mirrored instance, selected");
     EXPECT((!split->isEnabled()), "and neither half is mirrored any more");
     w.window.shelf()->undo()->trigger();
@@ -3512,7 +3518,7 @@ TEST_CASE("the shelf instances every selected panel with its seams, and sews an 
     emit w.window.table()->gestured(session::SelectPanels{{front, back}, session::Pick::Replace});
     shelf.mirroredInstance()->trigger();
     REQUIRE((w.doc().panels().size() == 4 && w.doc().seams().size() == 2));
-    const std::vector<PanelId> made = w.window.selectedPanels();
+    const std::vector<PanelId> made = w.window.selection().panels();
     REQUIRE(made.size() == 2);
     EXPECT((w.doc().instanceOf(made[0]) && w.doc().instanceOf(made[1]) && w.doc().instanceOf(made[1])->mirrored), "two mirrored instances, both selected");
     EXPECT((w.window.helpLine() == "1 seam sewn as on the panels they follow."), "the help line says what was sewn");
@@ -3562,7 +3568,7 @@ TEST_CASE("a parameter is renamed, refused a name that cannot be typed, and remo
     emit name->editingFinished();
     EXPECT((w.doc().get(waist).name == "waist_girth"), "a name another parameter has is refused");
 
-    parameters.remove(waist);
+    emit parameters.removeRequested(waist);
     EXPECT((!w.doc().contains(waist)), "the bin removes the parameter");
     EXPECT((!parameters.problemShown(hip).isEmpty()), "a parameter that used it shows its problem in red");
     w.window.shelf()->undo()->trigger();
@@ -3714,7 +3720,7 @@ TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth,
     const QPointF at = w.table()->toScreen(w.middle(plain));
     click(w.table(), at);
     frames();
-    EXPECT((w.window.selected() == plain && simulate->isChecked()), "selecting leaves it playing");
+    EXPECT((w.window.selection().panel == plain && simulate->isChecked()), "selecting leaves it playing");
 
     // A drag on the table pauses it as it begins, and it stays paused as it goes on.
     send(w.table(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
@@ -4132,18 +4138,18 @@ TEST_CASE("the body is hidden in 3D and taken out of the simulation together; th
 {
     Window w;
     w.window.showBody(false);
-    EXPECT((!w.window.bodyShown()), "the body is hidden");
+    EXPECT((!w.window.session().bodyPresent()), "the body is hidden");
     const render::Scene& scene = *w.window.space()->scene();
     bool anyBody = false;
     for (const render::Surface& surface : scene.surfaces) anyBody = anyBody || !surface.panel.has_value();
     EXPECT((!anyBody), "and not drawn in 3D");
     w.window.tick();
     EXPECT((w.window.outliner()->bodyShown() == "avatarV1.obj"), "the Outliner still names it");
-    w.window.outliner()->setBodyShown(true);  // a click on its eye
-    EXPECT((w.window.bodyShown()), "and shows it again from there");
-    w.window.outliner()->setBodyShown(false);
-    EXPECT((!w.window.bodyShown()), "or hides it again");
-    w.window.outliner()->setBodyShown(true);
+    emit w.window.outliner()->bodyShownChanged(true);  // a click on its eye
+    EXPECT((w.window.session().bodyPresent()), "and shows it again from there");
+    emit w.window.outliner()->bodyShownChanged(false);
+    EXPECT((!w.window.session().bodyPresent()), "or hides it again");
+    emit w.window.outliner()->bodyShownChanged(true);
 
     w.window.table()->setGridShown(false);
     EXPECT((!w.window.table()->gridShown()), "the grid can be hidden");
@@ -4478,7 +4484,7 @@ TEST_CASE("Delete on the table takes the selected panel, or the corners the Poin
     const OpId shape = w.doc().operations(plain).front();
     w.window.attributes()->toggleLayer(shape);  // closed by hand
     click(table, table->toScreen(w.corner(plain, 1, 1)));
-    REQUIRE(w.window.selectedCorners().size() == 1);
+    REQUIRE(w.window.selection().corners.size() == 1);
     pressKey(table, Qt::Key_Delete);
     EXPECT((w.doc().panels().size() == 2 && w.window.helpLine().contains("1. Rectangle")), "a corner of the rectangle is refused, and the help line names its layer");
     EXPECT((w.window.attributes()->isOpen(shape)), "and that layer is opened");
@@ -4488,16 +4494,16 @@ TEST_CASE("Delete on the table takes the selected panel, or the corners the Poin
     click(table, table->toScreen(between(bottomLeft, bottomRight, 0.4)));
     REQUIRE(lastIs<AddPoint>(w.doc(), plain));
     click(table, table->toScreen(between(bottomLeft, bottomRight, 0.4)));
-    REQUIRE(w.window.selectedCorners().size() == 1);
+    REQUIRE(w.window.selection().corners.size() == 1);
     pressKey(table, Qt::Key_Delete);
     EXPECT((!lastIs<AddPoint>(w.doc(), plain) && w.doc().operations(plain).size() == 1 && w.doc().panels().size() == 2), "Delete takes the corner the Point tool added, and keeps the panel");
     w.window.shelf()->undo()->trigger();
     EXPECT((lastIs<AddPoint>(w.doc(), plain)), "one undo brings the corner back");
 
     click(table, table->toScreen(w.middle(plain)));
-    REQUIRE((w.window.selected() == plain && w.window.selectedCorners().empty()));
+    REQUIRE((w.window.selection().panel == plain && w.window.selection().corners.empty()));
     pressKey(table, Qt::Key_Delete);
-    EXPECT((w.doc().panels().size() == 1 && !w.window.selected()), "with no corner selected, Delete takes the panel");
+    EXPECT((w.doc().panels().size() == 1 && !w.window.selection().panel), "with no corner selected, Delete takes the panel");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == 2 && lastIs<AddPoint>(w.doc(), w.panel("plain"))), "and one undo brings it back with its layers");
 }
@@ -4512,7 +4518,7 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
     EXPECT((w.doc().panels().size() == 2 && w.window.helpLine().contains("Nothing has been copied")), "pasting before copying says so");
 
     click(table, table->toScreen(w.middle(driven)));
-    REQUIRE(w.window.selected() == driven);
+    REQUIRE(w.window.selection().panel == driven);
     pressKey(table, Qt::Key_C, Qt::ControlModifier);
     EXPECT((w.doc().panels().size() == 2 && w.window.helpLine().contains("Copied")), "Ctrl+C changes no document and says what was copied");
 
@@ -4520,14 +4526,14 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
     pressKey(table, Qt::Key_V, Qt::ControlModifier);
     REQUIRE(w.doc().panels().size() == 3);
     const PanelId pasted = w.doc().panels().back();
-    EXPECT((w.window.selected() == pasted), "the pasted panel is selected");
+    EXPECT((w.window.selection().panel == pasted), "the pasted panel is selected");
     EXPECT((std::abs(w.middle(pasted).x - 200.0) < 0.1 && std::abs(w.middle(pasted).y - 150.0) < 0.1), "with its middle under the pointer");
     // #138
     moveOver(table, table->toScreen({230, 170}));
     EXPECT((std::abs(w.middle(pasted).x - 230.0) < 0.1 && std::abs(w.middle(pasted).y - 170.0) < 0.1), "it follows the pointer");
     click(table, table->toScreen({230, 170}));
     moveOver(table, table->toScreen({260, 170}));
-    EXPECT((std::abs(w.middle(pasted).x - 230.0) < 0.1 && w.window.selected() == pasted), "a click puts it down, and it stays selected");
+    EXPECT((std::abs(w.middle(pasted).x - 230.0) < 0.1 && w.window.selection().panel == pasted), "a click puts it down, and it stays selected");
     moveOver(table, table->toScreen({-100, 150}));
     pressKey(table, Qt::Key_V, Qt::ControlModifier);
     REQUIRE(w.doc().panels().size() == 4);
@@ -4554,7 +4560,7 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
     pressKey(table, Qt::Key_D, Qt::ControlModifier);
     REQUIRE(w.doc().panels().size() == 4);
     const PanelId beside = w.doc().panels().back();
-    EXPECT((w.window.selected() == beside && w.doc().get(beside).name == "driven copy 2" && w.doc().get(beside).at.x > w.doc().get(driven).at.x + 20.0),
+    EXPECT((w.window.selection().panel == beside && w.doc().get(beside).name == "driven copy 2" && w.doc().get(beside).at.x > w.doc().get(driven).at.x + 20.0),
            "Ctrl+D puts a copy of the selected panel beside it, selected");
 }
 
@@ -4591,14 +4597,14 @@ TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected
     space->key(QKeyCombination(Qt::ControlModifier, Qt::Key_C));
     EXPECT((w.doc().panels().size() == panels && w.window.helpLine().contains("Copied")), "Ctrl+C remembers the panel");
     space->key(QKeyCombination(Qt::ControlModifier, Qt::Key_V));
-    EXPECT((w.doc().panels().size() == panels + 1 && w.window.selected() != front), "Ctrl+V pastes a copy, selected");
+    EXPECT((w.doc().panels().size() == panels + 1 && w.window.selection().panel != front), "Ctrl+V pastes a copy, selected");
     w.window.select(front);
     space->key(QKeyCombination(Qt::ControlModifier, Qt::Key_D));
-    EXPECT((w.doc().panels().size() == panels + 2 && w.window.selected() != front), "Ctrl+D duplicates the selected panel");
+    EXPECT((w.doc().panels().size() == panels + 2 && w.window.selection().panel != front), "Ctrl+D duplicates the selected panel");
 
     w.window.select(front);
     space->key(QKeyCombination(Qt::Key_Delete));
-    EXPECT((w.doc().panels().size() == panels + 1 && !w.window.selected()), "Delete removes the selected panel");
+    EXPECT((w.doc().panels().size() == panels + 1 && !w.window.selection().panel), "Delete removes the selected panel");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == panels + 2 && w.doc().contains(front)), "one undo brings it back");
 
@@ -4615,7 +4621,7 @@ TEST_CASE("a wear order typed in the Attribute Editor is given to every selected
     TableView* table = w.table();
     click(table, table->toScreen(w.middle(plain)));
     click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
-    REQUIRE(w.window.selectedPanels().size() == 2);
+    REQUIRE(w.window.selection().panels().size() == 2);
     auto* editor = w.window.attributes();
     type(editor->wearOrder(), "1");
     EXPECT((w.doc().get(plain).wearOrder == 1 && w.doc().get(driven).wearOrder == 1), "typing 1 puts both selected panels over cloth next to the body");
@@ -4641,7 +4647,7 @@ TEST_CASE("a particle distance typed or dragged is given to every selected panel
     REQUIRE(of(plain) == 3.0);
 
     click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
-    REQUIRE(w.window.selectedPanels().size() == 2);
+    REQUIRE(w.window.selection().panels().size() == 2);
     w.window.tick();
     EXPECT((editor->meshShown().startsWith("2 panels")), "two are counted together");
     EXPECT((editor->particleDistance()->text() == "2 to 3"), "and the field says that their distances differ");
@@ -4752,42 +4758,42 @@ TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a
 
     click(table, at(a));
     click(table, at(b), Qt::ControlModifier);
-    EXPECT((w.window.selected() == b && w.window.selectedPanels().size() == 2), "Ctrl-click adds a panel; it is the one shown");
+    EXPECT((w.window.selection().panel == b && w.window.selection().panels().size() == 2), "Ctrl-click adds a panel; it is the one shown");
     click(table, at(b), Qt::ControlModifier);
-    EXPECT((w.window.selected() == a && w.window.selectedPanels().size() == 1), "Ctrl-click on a selected panel takes it out");
+    EXPECT((w.window.selection().panel == a && w.window.selection().panels().size() == 1), "Ctrl-click on a selected panel takes it out");
     drag(table, at(a), by(at(a), table, 0, 12), Qt::ControlModifier);
-    EXPECT((w.window.selected() == a && w.doc().get(a).at.y > 5.0), "Ctrl-drag on a selected panel moves it and keeps it selected");
+    EXPECT((w.window.selection().panel == a && w.doc().get(a).at.y > 5.0), "Ctrl-drag on a selected panel moves it and keeps it selected");
     w.window.shelf()->undo()->trigger();
     click(table, at(b));
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{b}), "a plain click selects only that panel");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{b}), "a plain click selects only that panel");
     click(table, at(a), Qt::ShiftModifier);
-    EXPECT((w.window.selectedPanels().size() == 2), "Shift-click adds a panel, as Ctrl-click does");
+    EXPECT((w.window.selection().panels().size() == 2), "Shift-click adds a panel, as Ctrl-click does");
     click(table, at(a));
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{a}), "a plain click on one of several selected panels selects only it");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{a}), "a plain click on one of several selected panels selects only it");
     click(table, at(b));
 
     // A box on empty table, with a panel chosen, is for its corners; with Ctrl it is for panels.
     drag(table, where(-5, 14), where(45, -4), Qt::ControlModifier);
-    EXPECT((w.window.selectedPanels().size() == 2 && w.window.selected() != c), "a box with Ctrl adds the panels it touches (a and b)");
+    EXPECT((w.window.selection().panels().size() == 2 && w.window.selection().panel != c), "a box with Ctrl adds the panels it touches (a and b)");
     drag(table, where(75, 14), where(85, -4), Qt::ControlModifier);
-    EXPECT((w.window.selectedPanels().size() == 3), "another box with Ctrl adds the next");
+    EXPECT((w.window.selection().panels().size() == 3), "another box with Ctrl adds the next");
     click(table, where(-1000, -1000));
-    EXPECT((w.window.selectedPanels().empty()), "a click on empty table chooses nothing");
+    EXPECT((w.window.selection().panels().empty()), "a click on empty table chooses nothing");
     drag(table, where(-5, 14), where(45, -4));
-    EXPECT((w.window.selectedPanels().size() == 2 && w.window.selected() != c), "with nothing chosen, a plain box selects the panels it touches");
+    EXPECT((w.window.selection().panels().size() == 2 && w.window.selection().panel != c), "with nothing chosen, a plain box selects the panels it touches");
     drag(table, where(-20, 30), where(-10, 20));
-    EXPECT((w.window.selectedPanels().empty()), "a box over nothing chooses nothing, as a click on empty table does");
+    EXPECT((w.window.selection().panels().empty()), "a box over nothing chooses nothing, as a click on empty table does");
 
     // Several panels at once: copy, paste and delete.
     w.window.select(a);
     click(table, at(c), Qt::ControlModifier);
-    REQUIRE(w.window.selectedPanels().size() == 2);
+    REQUIRE(w.window.selection().panels().size() == 2);
     pressKey(table, Qt::Key_C, Qt::ControlModifier);
     EXPECT((w.window.helpLine().contains("Copied 2 panels")), "Ctrl+C says how many panels it copied");
     moveOver(table, where(300, 100));
     pressKey(table, Qt::Key_V, Qt::ControlModifier);
     REQUIRE(w.doc().panels().size() == 5);
-    EXPECT((w.window.selectedPanels().size() == 2 && w.window.selected() == w.doc().panels()[3]), "Ctrl+V pastes both, selected");
+    EXPECT((w.window.selection().panels().size() == 2 && w.window.selection().panel == w.doc().panels()[3]), "Ctrl+V pastes both, selected");
     EXPECT((std::abs(w.doc().get(w.doc().panels()[4]).at.x - w.doc().get(w.doc().panels()[3]).at.x - 80.0) < 0.1), "as far apart as the originals");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == 3), "the paste is one undo step");
@@ -4795,7 +4801,7 @@ TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a
     w.window.select(a);
     click(table, at(c), Qt::ControlModifier);
     pressKey(table, Qt::Key_Delete);
-    EXPECT((w.doc().panels().size() == 1 && w.doc().contains(b) && w.window.selectedPanels().empty()), "Delete takes both selected panels");
+    EXPECT((w.doc().panels().size() == 1 && w.doc().contains(b) && w.window.selection().panels().empty()), "Delete takes both selected panels");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == 3), "one undo brings both back");
 }
@@ -4833,24 +4839,24 @@ TEST_CASE("several selected panels are dragged together, as one undo step; a cli
     const Panel aWas = w.doc().get(a), bWas = w.doc().get(b), cWas = w.doc().get(c);
 
     drag(table, table->toScreen({-5, 14}), table->toScreen({45, -4}));
-    REQUIRE(w.window.selectedPanels().size() == 2);
+    REQUIRE(w.window.selection().panels().size() == 2);
     drag(table, at(a), by(at(a), table, 12, -4));
     EXPECT((std::abs(w.doc().get(a).at.x - aWas.at.x - 12.0) < 0.2 && std::abs(w.doc().get(a).at.y - aWas.at.y + 4.0) < 0.2), "the panel dragged moves with the pointer");
     EXPECT((std::abs(w.doc().get(b).at.x - bWas.at.x - 12.0) < 0.2 && std::abs(w.doc().get(b).at.y - bWas.at.y + 4.0) < 0.2), "and the other selected panel moves as far");
     EXPECT((w.doc().get(c).at.x == cWas.at.x && w.doc().get(c).at.y == cWas.at.y), "one that is not selected stays");
-    EXPECT((w.window.selectedPanels().size() == 2), "the drag leaves them selected");
+    EXPECT((w.window.selection().panels().size() == 2), "the drag leaves them selected");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(a).at.x == aWas.at.x && w.doc().get(b).at.x == bWas.at.x && w.doc().get(b).at.y == bWas.at.y), "one undo puts both back");
 
     drag(table, at(b), by(at(b), table, 7.3, 2.1), Qt::ControlModifier);
-    EXPECT((w.window.selectedPanels().size() == 2 && w.doc().get(b).at.x != bWas.at.x && w.doc().get(a).at.x != aWas.at.x), "Ctrl-dragging one of them moves both too, and keeps them selected");
+    EXPECT((w.window.selection().panels().size() == 2 && w.doc().get(b).at.x != bWas.at.x && w.doc().get(a).at.x != aWas.at.x), "Ctrl-dragging one of them moves both too, and keeps them selected");
     w.window.shelf()->undo()->trigger();
 
     // Shift holds the group to the axis the pointer first moved along.
     drag(table, at(a), by(at(a), table, 3, 9), Qt::ShiftModifier);
     EXPECT((w.doc().get(a).at.x == aWas.at.x && w.doc().get(b).at.x == bWas.at.x && std::abs(w.doc().get(a).at.y - aWas.at.y - 9.0) < 0.2 && std::abs(w.doc().get(b).at.y - bWas.at.y - 9.0) < 0.2),
            "with Shift they all go up, and not sideways at all");
-    EXPECT((w.window.selectedPanels().size() == 2), "and stay selected");
+    EXPECT((w.window.selection().panels().size() == 2), "and stay selected");
     w.window.shelf()->undo()->trigger();
 
     // Move has no gizmo on the table: dragging one of them moves them all.
@@ -4862,7 +4868,7 @@ TEST_CASE("several selected panels are dragged together, as one undo step; a cli
     choose(w, Tool::Select);
 
     click(table, at(a));
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{a} && w.doc().get(a).at.x == aWas.at.x), "a click on a selected panel selects only it, and moves nothing");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{a} && w.doc().get(a).at.x == aWas.at.x), "a click on a selected panel selects only it, and moves nothing");
 }
 
 TEST_CASE("several selected panels are turned and scaled together about the middle of the group, and duplicated with Ctrl+D", "[qt]")
@@ -4872,7 +4878,7 @@ TEST_CASE("several selected panels are turned and scaled together about the midd
     TableView* table = w.table();
     const PanelId a = w.panel("a"), b = w.panel("b");
     drag(table, table->toScreen({-5, 14}), table->toScreen({45, -4}));
-    REQUIRE(w.window.selectedPanels().size() == 2);
+    REQUIRE(w.window.selection().panels().size() == 2);
     const Vec2 aMiddle = tableMiddle(w, a), bMiddle = tableMiddle(w, b);
 
     choose(w, Tool::Rotate);
@@ -4907,7 +4913,7 @@ TEST_CASE("several selected panels are turned and scaled together about the midd
     EXPECT((w.width(a) == 20.0 && w.width(b) == 20.0), "one undo puts both back");
 
     pressKey(table, Qt::Key_D, Qt::ControlModifier);
-    EXPECT((w.doc().panels().size() == 5 && w.window.selectedPanels().size() == 2), "Ctrl+D copies both, and the copies are selected");
+    EXPECT((w.doc().panels().size() == 5 && w.window.selection().panels().size() == 2), "Ctrl+D copies both, and the copies are selected");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == 3), "one undo takes both copies away");
 }
@@ -4921,11 +4927,11 @@ TEST_CASE("a box dragged with one panel selected takes its corners if it touches
     w.window.select(a);
     // Pressed outside, over a's right side and not touching b (which starts at x = 40).
     drag(table, table->toScreen({15, 14}), table->toScreen({25, -4}));
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{a} && w.window.selectedCorners().size() == 2), "touching only the selected panel: its two corners");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{a} && w.window.selection().corners.size() == 2), "touching only the selected panel: its two corners");
     // Touching the selected panel and the next one: panels, a and b, whatever was selected.
     drag(table, table->toScreen({15, 14}), table->toScreen({45, -4}));
-    EXPECT((w.window.selectedPanels().size() == 2 && w.window.selectedCorners().empty()), "touching a second panel too: both panels are selected");
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{b, a} || w.window.selectedPanels() == std::vector<PanelId>{a, b}), "and only those two");
+    EXPECT((w.window.selection().panels().size() == 2 && w.window.selection().corners.empty()), "touching a second panel too: both panels are selected");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{b, a} || w.window.selection().panels() == std::vector<PanelId>{a, b}), "and only those two");
 }
 
 namespace {
@@ -5510,7 +5516,7 @@ TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the 
     emit w.window.space()->panelClicked(std::nullopt, session::Pick::Replace);
     emit w.window.space()->gestured(session::MoveInSpace{front, {10, 0, 0}, session::DragPhase::Begin});
     for (const Qt::Key key : {Qt::Key_Delete, Qt::Key_Space, Qt::Key_W}) emit w.window.space()->keyed(QKeyCombination(key));
-    EXPECT((toText(w.doc()) == pattern && w.window.selected() == front && !w.window.shelf()->simulate()->isChecked()), "the pattern and the choice stay");
+    EXPECT((toText(w.doc()) == pattern && w.window.selection().panel == front && !w.window.shelf()->simulate()->isChecked()), "the pattern and the choice stay");
 
     emit w.window.space()->keyed(QKeyCombination(Qt::Key_Escape));
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -6242,7 +6248,7 @@ TEST_CASE("the list in the length bar is opened and an entry chosen with the mou
     EXPECT((table->lengthEditor() != nullptr && scope->currentIndex() == 0 && layers() == 2), "choosing 'Edge only' in the list gives the edge a length of its own, and the bar stays");
     pick(1);
     EXPECT((table->lengthEditor() != nullptr && scope->currentIndex() == 1 && layers() == 1), "choosing the shape's setting in the list gives it up again, and the bar stays");
-    EXPECT((w.window.selectedPanels() == std::vector<PanelId>{plain}), "and the panel is still chosen");
+    EXPECT((w.window.selection().panels() == std::vector<PanelId>{plain}), "and the panel is still chosen");
 }
 
 TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribute Editor", "[qt]")
@@ -6267,7 +6273,7 @@ TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribu
     };
     pull(40);
     EXPECT_NEAR((bottom()), (34.0), "pulling right makes it more: a tenth of a centimetre a pixel");
-    EXPECT((field->text() == "34" && table->lengthEditor() != nullptr && w.window.selectedPanels() == std::vector<PanelId>{plain}), "the field shows it, the bar stays, the panel stays chosen");
+    EXPECT((field->text() == "34" && table->lengthEditor() != nullptr && w.window.selection().panels() == std::vector<PanelId>{plain}), "the field shows it, the bar stays, the panel stays chosen");
     pull(-30);
     EXPECT_NEAR((bottom()), (31.0), "pulling left makes it less");
     pull(5, Qt::ShiftModifier);
@@ -6973,7 +6979,7 @@ TEST_CASE("rows made again while a number is typed in one report it afterwards, 
     const OpId rect = first<Rect>(w.doc(), front);
     const OpId armhole = first<Curve>(w.doc(), front);
     startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "33");
-    w.window.attributes()->switchLayer(armhole, false);
+    emit w.window.attributes()->layerSwitched(armhole, false);
     QApplication::processEvents();
     EXPECT((!w.doc().enabled(armhole) && asNumber(std::get<Rect>(w.doc().get(rect)).width) == 33.0), "the layer is off and the width taken");
     EXPECT((w.window.attributes()->field(rect, FieldId{0})->text() == "33"), "the new row shows it");
@@ -7054,7 +7060,7 @@ TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged p
         const char* how = escape ? "Escape" : "a tool chosen";
         EXPECT((w.doc().get(front).arrangement == was), std::string(how) + " puts the panel back and ends the drag");
         EXPECT((!w.window.shelf()->undo()->isEnabled()), std::string(how) + " leaves nothing to undo");
-        EXPECT((w.window.selected() == front), "the panel stays selected");
+        EXPECT((w.window.selection().panel == front), "the panel stays selected");
     }
 }
 
@@ -7486,7 +7492,7 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
             for (std::size_t i = 1; i < made.size(); ++i) {
                 INFO(session::samples()[sample].name << ", " << w.doc().get(panel).name << ", layer " << i + 1);
                 const std::vector<QPoint> before = eyes();
-                editor.switchLayer(made[i], false);
+                emit editor.layerSwitched(made[i], false);
                 settle(w);
                 if (w.doc().enabled(made[i])) continue;  // refused
                 ++switched;
@@ -7496,7 +7502,7 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
                     EXPECT((std::ranges::any_of(said, [](const QLabel* lengths) { return lengths->isVisible() && lengths->text() == "Off"; })),
                            "a dart switched off keeps the seam of its legs in the list, off with its layer and not broken");
                 }
-                editor.switchLayer(made[i], true);
+                emit editor.layerSwitched(made[i], true);
                 settle(w);
                 EXPECT((eyes() == before), "and switched on again");
             }
@@ -7630,10 +7636,10 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
 {
     SewnRow w;
     click(w.table(), w.onFirst());
-    EXPECT((w.window.selected() == w.left && w.window.selectedSeams().empty()), "in the panel mode, the panel");
+    EXPECT((w.window.selection().panel == w.left && w.window.selection().seams.empty()), "in the panel mode, the panel");
 
     w.seamMode();
-    EXPECT((!w.window.selected() && w.window.helpLine().contains("Seam mode")), "the seam mode lets the panel go and says what a click takes");
+    EXPECT((!w.window.selection().panel && w.window.helpLine().contains("Seam mode")), "the seam mode lets the panel go and says what a click takes");
     moveOver(w.table(), w.onSecond());
     EXPECT(w.table()->pointedSeamEdges().size() == 2, "the seam a click would take is lit");
     moveOver(w.table(), w.at(15, 20));
@@ -7641,19 +7647,19 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
 
     click(w.table(), w.onFirst());
     w.window.tick();
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first} && !w.window.selected()), "a click on a sewn edge chooses its seam");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first} && !w.window.selection().panel), "a click on a sewn edge chooses its seam");
     EXPECT((w.table()->litSeamEdges().size() == 2 && w.amberLines() == 2), "lit on the table and in 3D");
     click(w.table(), w.at(65, 20));
-    EXPECT((w.window.selectedSeams().empty() && !w.window.selected()), "a click inside a panel, away from the seams, chooses nothing");
+    EXPECT((w.window.selection().seams.empty() && !w.window.selection().panel), "a click inside a panel, away from the seams, chooses nothing");
     EXPECT(!canUndo(w), "choosing changes nothing");
 
     const std::pair<Vec2, Vec2> link = w.table()->seamLinks().front();
     click(w.table(), w.table()->toScreen((link.first + link.second) * 0.5));
-    EXPECT(w.window.selectedSeams().empty(), "its dotted link is not drawn while the seam is not looked at, and a click there chooses nothing");
+    EXPECT(w.window.selection().seams.empty(), "its dotted link is not drawn while the seam is not looked at, and a click there chooses nothing");
 
     w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
     click(w.table(), w.at(65, 20));
-    EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty()), "back in the panel mode, a click takes a panel");
+    EXPECT((w.window.selection().panel == w.middle && w.window.selection().seams.empty()), "back in the panel mode, a click takes a panel");
 }
 
 TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either side of the point chooses it", "[qt]")
@@ -7668,10 +7674,10 @@ TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either sid
     w.seamMode();
     click(w.table(), w.at(30, 5));
     w.window.tick();
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "a click on one side of the point chooses the seam");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first}), "a click on one side of the point chooses the seam");
     click(w.table(), w.at(30, 35));
     w.window.tick();
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "and a click on the other side the same one");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first}), "and a click on the other side the same one");
 }
 
 TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown", "[qt]")
@@ -7680,7 +7686,7 @@ TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner mar
     w.seamMode();
     click(w.table(), w.onFirst());
     click(w.table(), w.onSecond(), Qt::ShiftModifier);
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first, w.second}), "Shift-click adds");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first, w.second}), "Shift-click adds");
     EXPECT(w.table()->litSeamEdges().size() == 4, "both are lit");
     int marked = 0;
     for (int i = 0; i < w.window.outliner()->topLevelItem(4)->childCount(); ++i) marked += w.window.outliner()->topLevelItem(4)->child(i)->isSelected();
@@ -7688,18 +7694,18 @@ TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner mar
     EXPECT((w.window.attributes()->seamsShown() == std::vector<SeamId>{w.first, w.second} && w.card(w.first)->isVisible() && w.card(w.second)->isVisible()),
            "and both have a card");
     click(w.table(), w.onFirst(), Qt::ControlModifier);
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "Ctrl-click takes one out");
+    EXPECT(w.window.selection().seams == std::vector<SeamId>{w.second}, "Ctrl-click takes one out");
     click(w.table(), w.at(65, 20), Qt::ShiftModifier);
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "Shift-click away from the seams keeps them");
+    EXPECT(w.window.selection().seams == std::vector<SeamId>{w.second}, "Shift-click away from the seams keeps them");
 
     drag(w.table(), w.at(25, 30), w.at(105, 10));
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first, w.second}), "a box takes the seams whose edges it crosses");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first, w.second}), "a box takes the seams whose edges it crosses");
     drag(w.table(), w.at(55, 30), w.at(75, 10));
-    EXPECT(w.window.selectedSeams().empty(), "a box over none chooses nothing");
+    EXPECT(w.window.selection().seams.empty(), "a box over none chooses nothing");
     EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
 
     drag(w.table(), w.at(25, 30), w.at(35, 10));
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.first}, "a box over one edge");
+    EXPECT(w.window.selection().seams == std::vector<SeamId>{w.first}, "a box over one edge");
 }
 
 // #79
@@ -7710,7 +7716,7 @@ TEST_CASE("Delete removes the chosen seams, from the table, the 3D view and the 
     const auto both = [&] {
         click(w.table(), w.onFirst());
         click(w.table(), w.onSecond(), Qt::ShiftModifier);
-        REQUIRE(w.window.selectedSeams().size() == 2);
+        REQUIRE(w.window.selection().seams.size() == 2);
     };
     const auto goneThenUndone = [&](const std::string& from) {
         w.window.tick();
@@ -7750,7 +7756,7 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
 
     const Seam was = w.doc().get(w.second);
     card->findChild<QToolButton*>("reversed")->click();
-    EXPECT((w.doc().get(w.second).sewsAs(was) == false && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "twisted, and still chosen");
+    EXPECT((w.doc().get(w.second).sewsAs(was) == false && w.window.selection().seams == std::vector<SeamId>{w.second}), "twisted, and still chosen");
 
     click(w.table(), w.at(65, 20));
     EXPECT((!w.card(w.second) || !w.card(w.second)->isVisible()), "let go, the card goes");
@@ -7856,7 +7862,7 @@ TEST_CASE("while the pointer is on a seam's card the table lights that seam's tw
     REQUIRE(lit.size() == 2);
     EXPECT_NEAR(lit[0].front().x, 80.0, 1e-9);
     EXPECT_NEAR(lit[1].front().x, 100.0, 1e-9);
-    EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty() && !canUndo(w)), "pointing chooses and changes nothing");
+    EXPECT((w.window.selection().panel == w.middle && w.window.selection().seams.empty() && !canUndo(w)), "pointing chooses and changes nothing");
     hoverCard(card, QEvent::Leave);
     EXPECT(w.table()->pointedSeamEdges().empty(), "leaving the card turns them off");
 
@@ -7878,14 +7884,14 @@ TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to 
     EXPECT(w.inSeamMode(), "shown as chosen");
     click(w.table(), w.onFirst());
     pressKey(w.table(), Qt::Key_Escape);
-    EXPECT((!w.inSeamMode() && w.window.selectedSeams().empty() && w.window.helpLine().contains("Panel mode")), "Escape goes back to the panel mode");
+    EXPECT((!w.inSeamMode() && w.window.selection().seams.empty() && w.window.helpLine().contains("Panel mode")), "Escape goes back to the panel mode");
 
     w.seamMode();
     send(w.table(), QEvent::MouseButtonPress, w.at(25, 30), Qt::LeftButton, Qt::LeftButton, {});
     send(w.table(), QEvent::MouseMove, w.at(35, 10), Qt::NoButton, Qt::LeftButton, {});
     pressKey(w.table(), Qt::Key_Escape);
     send(w.table(), QEvent::MouseButtonRelease, w.at(35, 10), Qt::LeftButton, Qt::NoButton, {});
-    EXPECT((w.inSeamMode() && w.window.selectedSeams().empty()), "Escape during a box drops the box and keeps the mode");
+    EXPECT((w.inSeamMode() && w.window.selection().seams.empty()), "Escape during a box drops the box and keeps the mode");
 
     shelf.action(Tool::Sew)->trigger();
     EXPECT(w.inSeamMode(), "a drawing tool keeps the mode");
@@ -7914,7 +7920,7 @@ TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[q
     QTest::mouseClick(bin(w.second), Qt::LeftButton);
     w.window.tick();
     EXPECT((!w.doc().contains(w.second) && w.doc().contains(w.first)), "that seam is gone, and the other is not");
-    EXPECT((w.window.selected() == w.middle && (!w.card(w.second) || !w.card(w.second)->isVisible()) && w.card(w.first)->isVisible()),
+    EXPECT((w.window.selection().panel == w.middle && (!w.card(w.second) || !w.card(w.second)->isVisible()) && w.card(w.first)->isVisible()),
            "its card goes; the panel stays selected");
     EXPECT(w.table()->pointedSeamEdges().empty(), "nothing of it stays lit");
     w.window.shelf()->undo()->trigger();
@@ -7926,7 +7932,7 @@ TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[q
     click(w.table(), w.onSecond(), Qt::ShiftModifier);
     QTest::mouseClick(bin(w.first), Qt::LeftButton);
     w.window.tick();
-    EXPECT((!w.doc().contains(w.first) && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the other stays, and selected");
+    EXPECT((!w.doc().contains(w.first) && w.window.selection().seams == std::vector<SeamId>{w.second}), "the other stays, and selected");
 }
 
 TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of that seam fold, and past a half turn is refused", "[qt]")
@@ -8071,7 +8077,7 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     w.window.select(std::nullopt);
     w.seamMode();
     click(w.table(), w.onSecond());
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "a seam that is off is chosen as any other");
+    EXPECT(w.window.selection().seams == std::vector<SeamId>{w.second}, "a seam that is off is chosen as any other");
 
     pressSwitch();
     EXPECT((w.doc().get(w.second).on && stitched(w.second) > 0 && !rowOff()), "on again");
@@ -8148,13 +8154,13 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     pull(table, w.at(55, 35));
     EXPECT((held<session::SelectPanels>(table) && held<session::SelectPanels>(table)->panels == std::vector<PanelId>{w.left, w.middle}), "the panels the box touches");
     EXPECT((filled(pixelAt(table, w.at(65, 20)), plain)), "filled on the table");
-    EXPECT(!w.window.selected(), "and not selected yet");
+    EXPECT(!w.window.selection().panel, "and not selected yet");
     pull(table, w.at(105, 35));
     EXPECT(held<session::SelectPanels>(table)->panels.size() == 3, "grown");
     pull(table, w.at(55, 35));
     letGo(table, w.at(55, 35));
     w.window.tick();
-    EXPECT((w.window.selectedPanels().size() == 2 && !table->boxTakes()), "letting go selects what was lit");
+    EXPECT((w.window.selection().panels().size() == 2 && !table->boxTakes()), "letting go selects what was lit");
 
     // With one panel chosen and the box on it alone, its corners.
     w.window.select(w.left);
@@ -8163,7 +8169,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     pull(table, w.at(5, 35));
     EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->corners == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "the chosen panel's corner");
     letGo(table, w.at(5, 35));
-    EXPECT((w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "selected");
+    EXPECT((w.window.selection().corners == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "selected");
 
     // Corners.
     shelf.action(session::SelectionMode::Corner)->trigger();
@@ -8184,7 +8190,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     EXPECT((takes().size() == 2 && amber(pixelAt(table, w.at(0, 40)))), "shrunk, with Shift: the selected one stays");
     letGo(table, w.at(75, 35), Qt::ShiftModifier);
     w.window.tick();
-    EXPECT((w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}, far, nearest}), "all three selected, of three panels");
+    EXPECT((w.window.selection().corners == std::vector<session::PanelCorner>{{w.left, a.topLeft()}, far, nearest}), "all three selected, of three panels");
     EXPECT((amber(pixelAt(table, w.at(0, 40))) && amber(pixelAt(table, w.at(80, 40))) && amber(pixelAt(table, w.at(100, 40)))), "and drawn so");
     const auto height = [&](PanelId panel, const CornerRef& corner) { return w.window.session().editor().shapes()[panel].position(corner).y; };
     const double was = height(w.left, a.topLeft());
@@ -8197,7 +8203,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     pull(table, w.at(47, 44));
     EXPECT((held<session::SelectCorners>(table) && takes().empty()), "a box with nothing in it lets go of the selection");
     letGo(table, w.at(47, 44));
-    EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "as it does");
+    EXPECT((!w.window.selection().panel && w.window.selection().corners.empty()), "as it does");
 
     // Edges.
     shelf.action(session::SelectionMode::Edge)->trigger();
@@ -8217,7 +8223,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     EXPECT(held<session::SelectEdges>(table)->how == session::Pick::Replace, "and let go does not");
     pull(table, w.at(55, 25), Qt::ControlModifier);
     letGo(table, w.at(55, 25), Qt::ControlModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{leftTop, middleLeft}), "Ctrl adds what was lit");
+    EXPECT((w.window.selection().edges == std::vector<PanelEdge>{leftTop, middleLeft}), "Ctrl adds what was lit");
 
     // Seams.
     shelf.action(session::SelectionMode::Seam)->trigger();
@@ -8230,7 +8236,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     EXPECT(table->pointedSeamEdges().empty(), "shrunk off it");
     pull(table, w.at(35, 30));
     letGo(table, w.at(35, 30));
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "selected");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first}), "selected");
     EXPECT(!canUndo(w), "a box changes nothing in the document");
 }
 
@@ -8262,7 +8268,7 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
 
     click(w.table(), w.at(15, 20));
     mode->trigger();
-    EXPECT((!w.window.selected() && w.window.helpLine().contains("Edge mode")), "the edge mode lets the panel go and says what a click takes");
+    EXPECT((!w.window.selection().panel && w.window.helpLine().contains("Edge mode")), "the edge mode lets the panel go and says what a click takes");
     moveOver(w.table(), w.at(15, 40));
     EXPECT(w.table()->pointedEdge() == top, "the edge a click would take is lit");
     moveOver(w.table(), w.at(15, 20));
@@ -8271,21 +8277,21 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     const QColor before = colour();
     click(w.table(), w.at(15, 40));
     w.window.tick();
-    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top} && !w.window.selected()), "a click on an edge selects it, not its panel");
+    EXPECT((w.window.selection().edges == std::vector<PanelEdge>{top} && !w.window.selection().panel), "a click on an edge selects it, not its panel");
     EXPECT((colour().red() > 200 && colour().blue() < 120 && before.blue() > 150), "drawn in the selection colour");
     click(w.table(), w.at(65, 40), Qt::ShiftModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top, other}), "Shift-click adds one of another panel");
+    EXPECT((w.window.selection().edges == std::vector<PanelEdge>{top, other}), "Shift-click adds one of another panel");
     click(w.table(), w.at(15, 40), Qt::ControlModifier);
-    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{other}, "Ctrl-click takes one out");
+    EXPECT(w.window.selection().edges == std::vector<PanelEdge>{other}, "Ctrl-click takes one out");
     click(w.table(), w.at(15, 20), Qt::ShiftModifier);
-    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{other}, "Shift-click away from every edge keeps them");
+    EXPECT(w.window.selection().edges == std::vector<PanelEdge>{other}, "Shift-click away from every edge keeps them");
     click(w.table(), w.at(15, 20));
-    EXPECT(w.window.selectedEdges().empty(), "a click away from every edge lets them go");
+    EXPECT(w.window.selection().edges.empty(), "a click away from every edge lets them go");
 
     drag(w.table(), w.at(10, 35), w.at(20, 45));
-    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{top}, "a box takes an edge it only crosses");
+    EXPECT(w.window.selection().edges == std::vector<PanelEdge>{top}, "a box takes an edge it only crosses");
     drag(w.table(), w.at(60, 35), w.at(70, 45), Qt::ShiftModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top, other}), "a box with Shift adds");
+    EXPECT((w.window.selection().edges == std::vector<PanelEdge>{top, other}), "a box with Shift adds");
     EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
 
     const std::string pattern = toText(w.doc());
@@ -8293,14 +8299,14 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     EXPECT((w.window.helpLine().contains("To take out a point") && toText(w.doc()) == pattern), "Delete says that it does nothing to an edge");
 
     pressKey(w.table(), Qt::Key_Escape);
-    EXPECT((!mode->isChecked() && w.window.selectedEdges().empty()), "Escape goes back to the panel mode");
+    EXPECT((!mode->isChecked() && w.window.selection().edges.empty()), "Escape goes back to the panel mode");
     mode->trigger();
     click(w.table(), w.at(15, 40));
     w.window.select(std::nullopt);  // as a click on nothing in the 3D view
-    EXPECT(w.window.selectedEdges().empty(), "which lets the edges go");
+    EXPECT(w.window.selection().edges.empty(), "which lets the edges go");
     click(w.table(), w.at(15, 40));
     shelf.action(Tool::Move)->trigger();
-    EXPECT((!mode->isChecked() && w.window.selectedEdges().empty()), "Move works on panels");
+    EXPECT((!mode->isChecked() && w.window.selection().edges.empty()), "Move works on panels");
 }
 
 TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given a length or mirrored across at once", "[qt]")
@@ -8314,7 +8320,7 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
     click(w.table(), w.at(15, 40));
     click(w.table(), w.at(65, 40), Qt::ShiftModifier);
     shelf.action(Tool::Sew)->trigger();
-    EXPECT((w.doc().seams().size() == 3 && w.window.selectedEdges().empty()), "the two are sewn");
+    EXPECT((w.doc().seams().size() == 3 && w.window.selection().edges.empty()), "the two are sewn");
     EXPECT((w.window.helpLine().contains("twist") && mode->isChecked()), "it says how to turn the seam round, in the same mode");
     shelf.undo()->trigger();
     EXPECT((w.doc().seams().size() == 2 && !canUndo(w)), "one undo step");
@@ -8330,14 +8336,14 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
     click(w.table(), w.at(15, 0));
     shelf.action(Tool::Length)->trigger();
     REQUIRE(w.table()->lengthEditor() != nullptr);
-    EXPECT((w.table()->lengthEditor()->text().contains("30") && w.window.selected() == w.left), "the length is there to type, by its edge");
+    EXPECT((w.table()->lengthEditor()->text().contains("30") && w.window.selection().panel == w.left), "the length is there to type, by its edge");
     pressKey(w.table()->lengthEditor(), Qt::Key_Escape);
     EXPECT((!w.table()->lengthEditor() && layers() == 1), "Escape leaves it as it was");
 
     mode->trigger();
     click(w.table(), w.at(15, 0));
     shelf.action(Tool::Curve)->trigger();
-    EXPECT((layers() == 2 && w.window.selected() == w.left && shelf.tool() == Tool::Select), "V curves the selected edge");
+    EXPECT((layers() == 2 && w.window.selection().panel == w.left && shelf.tool() == Tool::Select), "V curves the selected edge");
     EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("circle")), "in the panel mode, where the circle in its middle is dragged");
     shelf.undo()->trigger();
 
@@ -8376,14 +8382,14 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     const Vec2 moved = placed(w.right, c.topRight());
     EXPECT_NEAR(moved.x, 135.0, 0.11);
     EXPECT_NEAR(moved.y, 45.0, 0.11);
-    EXPECT((w.window.selected() == w.right && w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.right, c.topRight()}}), "it is selected, with its panel");
+    EXPECT((w.window.selection().panel == w.right && w.window.selection().corners == std::vector<session::PanelCorner>{{w.right, c.topRight()}}), "it is selected, with its panel");
     shelf.undo()->trigger();
     EXPECT((!canUndo(w) && placed(w.right, c.topRight()).x == 130.0), "one undo step");
 
     click(w.table(), w.at(0, 40));
-    EXPECT((w.window.selected() == w.left && w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "a click on another panel's corner");
+    EXPECT((w.window.selection().panel == w.left && w.window.selection().corners == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "a click on another panel's corner");
     click(w.table(), w.at(0, 0), Qt::ShiftModifier);
-    EXPECT(w.window.selectedCorners().size() == 2, "Shift-click adds");
+    EXPECT(w.window.selection().corners.size() == 2, "Shift-click adds");
     drag(w.table(), w.at(0, 40), w.at(-5, 40));
     w.window.tick();
     EXPECT_NEAR(placed(w.left, a.topLeft()).x, -5.0, 0.11);
@@ -8391,13 +8397,13 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     shelf.undo()->trigger();
 
     drag(w.table(), w.at(-5, 35), w.at(55, 45));
-    EXPECT(w.window.selectedCorners().size() == 3, "a box over two panels takes the corners of both");
+    EXPECT(w.window.selection().corners.size() == 3, "a box over two panels takes the corners of both");
     click(w.table(), w.at(15, 20));
-    EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "a click away from every corner lets them go");
+    EXPECT((!w.window.selection().panel && w.window.selection().corners.empty()), "a click away from every corner lets them go");
 
     click(w.table(), w.at(0, 40));
     click(w.table(), w.at(0, 40), Qt::ControlModifier);
-    EXPECT(!w.window.selected(), "the last corner taken out leaves no panel chosen");
+    EXPECT(!w.window.selection().panel, "the last corner taken out leaves no panel chosen");
     pressKey(w.table(), Qt::Key_Delete);
     EXPECT((w.doc().panels().size() == 3 && w.window.helpLine().contains("Nothing is selected")), "so Delete removes none");
 
@@ -8406,10 +8412,10 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     click(w.table(), w.at(15, 0));
     REQUIRE(w.table()->lengthEditor() != nullptr);
     pressKey(w.table()->lengthEditor(), Qt::Key_Escape);
-    EXPECT((w.window.selected() == w.left && w.window.selectedCorners().size() == 1), "a length typed and left keeps the corner chosen");
+    EXPECT((w.window.selection().panel == w.left && w.window.selection().corners.size() == 1), "a length typed and left keeps the corner chosen");
 
     pressKey(w.table(), Qt::Key_Escape);
-    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.selectedCorners().size() == 1),
+    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.selection().corners.size() == 1),
            "Escape goes back to the panel mode, which keeps the corner");
 }
 
@@ -8447,7 +8453,7 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     EXPECT(w.window.helpLine().contains("measure1: " + panel.lengthLabel(waist)->text() + " round, level"), "said on the help line");
     EXPECT((panel.nameField(waist)->text() == "measure1" && !panel.lengthLabel(waist)->text().isEmpty()), "and listed under Parameters");
     EXPECT((loops() == bare + 1), "its tape lies round the body");
-    EXPECT(!w.window.selected(), "no panel is selected by that");
+    EXPECT(!w.window.selection().panel, "no panel is selected by that");
 
     panel.nameField(waist)->setText("waist");
     panel.nameField(waist)->setModified(true);
@@ -8646,10 +8652,10 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
     EXPECT(!ground->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
     const std::size_t floorLines = w.window.space()->scene()->lines.size();
 
-    w.window.outliner()->choose(Outliner::Simulation{});
+    emit w.window.outliner()->settingChosen(Outliner::Simulation{});
     w.window.tick();
     EXPECT((ground->isVisibleTo(&attributes) && ground->isChecked() && session.groundPresent()), "choosing its row shows the ground, on");
-    EXPECT(!w.window.selected(), "and no panel is selected by that");
+    EXPECT(!w.window.selection().panel, "and no panel is selected by that");
     ground->click();
     w.window.tick();
     EXPECT((!session.groundPresent() && !ground->isChecked() && w.window.isWindowModified()), "the box switches it off, which is unsaved work");
@@ -8673,7 +8679,7 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
     REQUIRE(w.window.openFile(path));
     w.window.tick();
     EXPECT((!session.groundPresent() && !w.window.isWindowModified()), "the file brings it back off, saved");
-    w.window.outliner()->choose(Outliner::Simulation{});
+    emit w.window.outliner()->settingChosen(Outliner::Simulation{});
     w.window.tick();
     EXPECT((ground->isVisibleTo(&attributes) && !ground->isChecked()), "and the box says so");
 
@@ -8823,7 +8829,7 @@ TEST_CASE("a measurement's eye in the Outliner hides its tape, and the eye on Me
 
     pressEye(group->child(0));
     EXPECT((!w.window.session().measurementShown(made[0]) && tapes() == 1), "that measurement's tape is gone");
-    EXPECT(w.window.selected() == front, "and the selection is as it was");
+    EXPECT(w.window.selection().panel == front, "and the selection is as it was");
     EXPECT(menu->isChecked(), "View > Measurements is ticked while any is shown");
     pressEye(group);
     EXPECT((tapes() == 0 && group->isExpanded() && !menu->isChecked()), "with any shown, the eye on Measurements hides them all, without folding the list away");
@@ -8850,7 +8856,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     const auto lengthOf = [&](const EdgeRef& edge) { return evaluate(w.doc())[w.left].length(edge); };
     shelf.action(session::SelectionMode::Edge)->trigger();
     click(w.table(), w.at(15, 40));
-    REQUIRE(w.window.selectedEdges().size() == 1);
+    REQUIRE(w.window.selection().edges.size() == 1);
     shelf.action(Tool::Measure)->trigger();
     REQUIRE(w.doc().parameters().size() == 1);
     const Param named = w.doc().parameters()[0];
@@ -8894,7 +8900,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
 
     shelf.action(session::SelectionMode::Edge)->trigger();
     click(w.table(), w.at(20, 0));
-    REQUIRE(w.window.selectedEdges().size() == 1);
+    REQUIRE(w.window.selection().edges.size() == 1);
     shelf.action(Tool::Measure)->trigger();
     EXPECT(w.doc().parameters().size() == 2, "the bottom is named on its own, length1 since hem is the top's");
     REQUIRE(w.table()->nameEditor() != nullptr);
@@ -8928,7 +8934,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     send(w.table(), QEvent::MouseButtonRelease, *top, Qt::LeftButton, Qt::NoButton, {});
     send(w.table(), QEvent::MouseButtonDblClick, *top, Qt::LeftButton, Qt::LeftButton, {});
     REQUIRE(w.table()->lengthEditor() != nullptr);
-    EXPECT((name->text() == "hem =" && w.window.selectedPanels() == std::vector<PanelId>{w.left}), "in the panel mode, a double-click on another panel's length types it, and chooses that panel");
+    EXPECT((name->text() == "hem =" && w.window.selection().panels() == std::vector<PanelId>{w.left}), "in the panel mode, a double-click on another panel's length types it, and chooses that panel");
     QApplication::sendEvent(w.table()->lengthEditor(), &escape);
 
     w.window.select(w.middle);
@@ -8954,7 +8960,7 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     REQUIRE((w.table()->edgeLabels().size() == all && w.table()->edgeTotal()));
     const QRectF total = *w.table()->edgeTotal();
     click(w.table(), total.center());
-    EXPECT(w.window.selectedEdges().size() == 2, "a click on the total is not a click away from every edge");
+    EXPECT(w.window.selection().edges.size() == 2, "a click on the total is not a click away from every edge");
 
     w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
     w.window.shelf()->action(Tool::Select)->trigger();
@@ -9136,7 +9142,7 @@ TEST_CASE("Sew several chosen with a seam selected opens it: a click on a sewn e
     SewnRow w;
     w.seamMode();
     click(w.table(), w.onSecond());
-    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    REQUIRE(w.window.selection().seams == std::vector<SeamId>{w.second});
     const Seam was = w.doc().get(w.second);
     w.window.shelf()->action(Tool::SewSeveral)->trigger();
     EXPECT(w.window.helpLine().contains("changed seam"), "it says how to change it");
@@ -9147,7 +9153,7 @@ TEST_CASE("Sew several chosen with a seam selected opens it: a click on a sewn e
     REQUIRE(w.doc().seams().size() == 2);
     const Seam changed = w.doc().get(w.second);
     EXPECT((changed.a == was.a && changed.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the rest as it was");
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "and the seam stays selected");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.second}), "and the seam stays selected");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(w.second) == was), "one undo brings it back");
 
@@ -9167,7 +9173,7 @@ TEST_CASE("in the seam mode a click on a notch of the selected seam turns that s
     w.seamMode();
     EXPECT(w.table()->seamHandles().empty(), "with no seam selected there are no handles");
     click(w.table(), w.onSecond());
-    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    REQUIRE(w.window.selection().seams == std::vector<SeamId>{w.second});
     const std::vector<Handle> handles = w.table()->seamHandles();
     const auto count = [&](Handle::Kind kind) { return std::ranges::count(handles, kind, &Handle::kind); };
     EXPECT((count(Handle::Kind::Start) == 2 && count(Handle::Kind::End) == 2 && count(Handle::Kind::Notch) == 2), "a grip at each stretch's start and end, and a notch on each part");
@@ -9181,7 +9187,7 @@ TEST_CASE("in the seam mode a click on a notch of the selected seam turns that s
     click(w.table(), notch->at);
     const Seam turned = w.doc().get(w.second);
     EXPECT((turned.a == was.a && turned.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the other side as it was");
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second} && w.inSeamMode()), "the click did not fall through: the seam stays selected, in the seam mode");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.second} && w.inSeamMode()), "the click did not fall through: the seam stays selected, in the seam mode");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(w.second) == was), "one undo turns it back");
 }
@@ -9192,7 +9198,7 @@ TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outli
     SewnRow w;
     w.seamMode();
     click(w.table(), w.onSecond());
-    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    REQUIRE(w.window.selection().seams == std::vector<SeamId>{w.second});
     const Seam was = w.doc().get(w.second);
     // The middle panel's right edge runs up from (80, 0) to (80, 40): its end is at the top.
     const std::vector<Handle> handles = w.table()->seamHandles();
@@ -9212,13 +9218,13 @@ TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outli
     const Seam moved = w.doc().get(w.second);
     EXPECT((moved.b == was.b && moved.a.front().from == was.a.front().from), "only that end moved");
     EXPECT((moved.a.front().to.edge == was.a.front().to.edge && std::abs(moved.a.front().to.at - 0.5) < 1e-9), "to the middle of the edge, where it snaps");
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the seam stays selected");
+    EXPECT((w.window.selection().seams == std::vector<SeamId>{w.second}), "the seam stays selected");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(w.second) == was), "one undo puts it back");
 
     // Taken and let go where it was, or dropped with Esc, nothing changes.
     click(w.table(), end->at);
-    EXPECT((w.doc().get(w.second) == was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "a click on a grip changes nothing and keeps the seam");
+    EXPECT((w.doc().get(w.second) == was && w.window.selection().seams == std::vector<SeamId>{w.second}), "a click on a grip changes nothing and keeps the seam");
     press(w.table(), end->at);
     pull(w.table(), w.at(80.4, 25));
     pressKey(w.table(), Qt::Key_Escape);
@@ -9361,7 +9367,7 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
     }
-    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
+    EXPECT((card.isVisible() && w.window.selection().panels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
     table->grab();  // the folds are drawn
 
     // The skirt's front: 12 knife pleats each hiding 2 x 3 cm on 33 cm.
@@ -9555,6 +9561,21 @@ TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on on
 }
 
 // #322
+TEST_CASE("a card opened again has only its first number selected, and a count that is pulled is whole", "[qt]") {
+    Window w;
+    PleatsCard& card = *w.window.table()->pleatsCard();
+    PleatsCard::Shown shown;
+    shown.count = "8";
+    shown.depth = "2";
+    card.open({}, shown);
+    card.depthField()->selectAll();
+    card.dismiss();
+    card.open({}, shown);
+    EXPECT((card.countField()->hasSelectedText() && !card.depthField()->hasSelectedText()), "what is typed goes into the number that is selected");
+    emit card.countField()->dragged(2.6, session::DragPhase::Continue);
+    EXPECT((card.countField()->text() == "3"), "there is no part of a pleat");
+}
+
 TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed", "[qt]")
 {
     Window w;
@@ -9807,7 +9828,7 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
     }
-    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{back}), "a click on the card's words leaves it open, and the panel chosen");
+    EXPECT((card.isVisible() && w.window.selection().panels() == std::vector<PanelId>{back}), "a click on the card's words leaves it open, and the panel chosen");
 
     // A skirt's back waist dart: 2.5 cm wide and 12 cm long.
     table->grab();
@@ -10209,15 +10230,15 @@ TEST_CASE("in the edge mode a line and a pleat's fold are lit under the pointer 
 
     click(skirt.table, skirt.onFold());
     settle(skirt.w);
-    EXPECT((window.selectedLines() == std::vector<PanelLine>{fold} && window.selectedEdges().empty() && !window.selected()), "a click selects the fold, not its panel");
+    EXPECT((window.selection().lines == std::vector<PanelLine>{fold} && window.selection().edges.empty() && !window.selection().panel), "a click selects the fold, not its panel");
     const QColor chosen = skirt.colourAt(skirt.onFold());
     EXPECT((chosen.red() > 200 && chosen.blue() < 120), "drawn in the selection colour");
     click(skirt.table, onLine, Qt::ShiftModifier);
-    EXPECT((window.selectedLines() == std::vector<PanelLine>{fold, line}), "Shift-click adds a line a layer drew, on another panel");
+    EXPECT((window.selection().lines == std::vector<PanelLine>{fold, line}), "Shift-click adds a line a layer drew, on another panel");
     click(skirt.table, inside);
-    EXPECT(window.selectedLines().empty(), "a click away from every edge and line lets them go");
+    EXPECT(window.selection().lines.empty(), "a click away from every edge and line lets them go");
     drag(skirt.table, skirt.table->toScreen({66.0, 8.0}), skirt.table->toScreen({72.0, 12.0}));
-    EXPECT((window.selectedLines() == std::vector<PanelLine>{line} && window.selectedEdges().empty()), "a box takes the line it crosses");
+    EXPECT((window.selection().lines == std::vector<PanelLine>{line} && window.selection().edges.empty()), "a box takes the line it crosses");
     const std::string pattern = toText(skirt.w.doc());
     pressKey(skirt.table, Qt::Key_Delete);
     EXPECT((window.helpLine().contains("Delete does not remove a line") && toText(skirt.w.doc()) == pattern), "Delete says that it does nothing to a line");
@@ -10564,7 +10585,7 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
     }
-    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
+    EXPECT((card.isVisible() && w.window.selection().panels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
     // The field's padding is 8 px before the text and 2 after it. Which corner it is from is on the button that is lit.
     INFO("the field is " << card.placeField()->width() << " px wide, the text " << card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") << ", the card " << card.width());
     EXPECT((card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") + 12 <= card.placeField()->width()), "the place's field shows a number as long as 128.5 cm whole");
@@ -10784,11 +10805,11 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
         const QString unit = QString::fromUtf8(number.unit.data(), static_cast<qsizetype>(number.unit.size()));
         EXPECT((!tip.isEmpty() && tip.contains(unit)), "each fabric number's tooltip gives its examples in the unit its field is typed in");
     }
-    w.window.outliner()->choose(Outliner::Simulation{});
+    emit w.window.outliner()->settingChosen(Outliner::Simulation{});
     w.window.tick();
     EXPECT((!thickness->isVisibleTo(&attributes) && attributes.groundBox()->isVisibleTo(&attributes)), "the simulation's row shows the ground, not the fabric");
 
-    w.window.outliner()->choose(FabricId{});
+    emit w.window.outliner()->settingChosen(FabricId{});
     w.window.tick();
     EXPECT((thickness->isVisibleTo(&attributes) && !attributes.groundBox()->isVisibleTo(&attributes) &&
             thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
@@ -10894,10 +10915,10 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     EXPECT(w.doc().get(wool).name == "Red wool", "typed in its row, the name is the fabric's");
     outliner->rename(wool, "  ");
     EXPECT((w.doc().get(wool).name == "Red wool" && outliner->rowName(wool) == "Red wool"), "an empty name is refused, and the row shows the old one");
-    outliner->remove(wool);
+    emit outliner->fabricDeleteRequested(wool);
     w.window.tick();
     EXPECT((w.doc().fabrics().size() == 1 && w.doc().fabricOf(left) == FabricId{}), "deleted, its panels are cut from the first fabric");
-    outliner->remove(FabricId{});
+    emit outliner->fabricDeleteRequested(FabricId{});
     EXPECT((w.doc().fabrics().size() == 1 && w.window.helpLine().contains("needs a fabric")), "the only fabric is kept, and the window says why");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.doc().fabricOf(left) == wool, "undo brings the wool back to its panels");
@@ -10984,10 +11005,10 @@ TEST_CASE("View > Grain on the table draws an arrow on every panel; an end of a 
     drag(table, head, to, Qt::ControlModifier);
     w.window.tick();
     EXPECT((w.doc().grainOf(left) == 45.0 && w.doc().grainOf(right) == -45.0), "dragged, the warp runs on the bias, and on the mirrored panel the other way");
-    EXPECT((w.window.selected() == left && w.doc().get(left).at.x == 0.0), "the panel is selected still, and has not moved");
+    EXPECT((w.window.selection().panel == left && w.doc().get(left).at.x == 0.0), "the panel is selected still, and has not moved");
     table->grab();  // painted with it
     click(table, (*table->grainArrow(left))[1]);
-    EXPECT((w.doc().grainOf(left) == 45.0 && w.window.selected() == left), "a click on an end changes nothing");
+    EXPECT((w.doc().grainOf(left) == 45.0 && w.window.selection().panel == left), "a click on an end changes nothing");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.doc().grainOf(left) == 0.0, "one undo takes the whole drag back");
 
@@ -11520,7 +11541,7 @@ TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring kee
         for (const Vertex& vertex : w.window.session().editor().shapes()[panel].vertices) {
             w.window.select(panel);
             click(table, table->toScreen(vertex.position + w.doc().get(panel).at));
-            taken += w.window.selectedCorners().size();
+            taken += w.window.selection().corners.size();
         }
         return taken;
     };
@@ -11586,7 +11607,7 @@ TEST_CASE("the pencil on a layer's bar renames it in the name's place, in one un
     // Not every change comes from a click: the rows are made again under the box.
     clickOn(pencil());
     QTest::keyClicks(box(), "Block");
-    w.window.attributes()->switchLayer(armhole, false);
+    emit w.window.attributes()->layerSwitched(armhole, false);
     settle(w);
     EXPECT((!w.doc().enabled(armhole) && w.doc().name(rect) == "Block"), "a name being typed is taken when the rows are made again");
     EXPECT((!box()->isVisible() && name()->toolTip().startsWith("Block (Rectangle)")), "and shown on the new row");

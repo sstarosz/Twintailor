@@ -41,21 +41,31 @@ double Cloth::time() const { return solver_->time(); }
 double Cloth::fastest() const { return solver_->fastest(); }
 bool Cloth::sewing() const { return solver_->sewing(); }
 std::vector<uint32_t> Cloth::draped() const { return solver_->draped(); }
+bool Cloth::isDraped(uint32_t panel) const { return solver_->isDraped(panel); }
 const std::vector<OpenSeam>& Cloth::openSeams() const { return solver_->openSeams(); }
 bool Cloth::sound() const { return solver_->sound(); }
 int Cloth::substeps() const { return solver_->substeps(); }
+void Cloth::going(Going& into) const {
+    into.speeds.resize(positions().size());
+    for (std::size_t p = 0; p < into.speeds.size(); ++p) into.speeds[p].assign_range(solver_->speeds(p));
+    into.eagerness = solver_->eagerness();
+    solver_->searched(into.searchedAt, into.searchedWithin);
+}
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
 std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
 
-Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn) {
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going) {
     std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
     std::ranges::iota(draped, uint32_t{0});
-    return resumed(mesh, positions, time, sewn, draped);
+    return resumed(mesh, positions, time, sewn, draped, going);
 }
 
-Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
-    const Drape start{.at = positions, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped,
+                     const Going& going) {
+    const Drape start{.at = positions, .speed = going.speeds, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
+    cloth.solver_->setEagerness(going.eagerness);
+    cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
     if (!sewn) return cloth;
     cloth.solver_->countAsSewn();
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
@@ -230,6 +240,14 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     }
     cloth.solver_->leaveOut(out, frozen);
     cloth.solver_->keepClosedSeams(before.solver_->closedAfterAChange());
+    // Made anew the same, as after undo: what could not be pushed out before is not tried at full strength again, and
+    // what is near what is as it was found.
+    if (mesh == beforeMesh) {
+        Going going;
+        before.going(going);
+        cloth.solver_->setEagerness(going.eagerness);
+        cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
+    }
     return cloth;
 }
 

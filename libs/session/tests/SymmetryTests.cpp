@@ -1,7 +1,3 @@
-// Unit tests of Symmetry.cpp: what stands in a mirror's image, on a panel with
-// one mirror applied last or with two, and how a drag there comes to the drawn
-// side.
-
 #include <utility>
 
 #include <catch2/catch_test_macros.hpp>

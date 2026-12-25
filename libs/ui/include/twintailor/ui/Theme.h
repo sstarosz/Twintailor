@@ -1,14 +1,4 @@
 #pragma once
-// The window's look: a dark Fusion palette, and the colours that mean
-// something. The meanings are the same everywhere in the window:
-// teal = driven by a formula, violet = an instance, pink = symmetry,
-// blue = a seam, and green its second side where the two are told apart,
-// amber = selected, orange = a seam whose edges differ in length,
-// a plain deep blue dot = the spot of the cloth pressed last in 3D.
-// The teal is #39C5BB: formulas are what the program is about.
-//
-//   theme::apply(app);
-//   painter.setPen(theme::seam);
 
 #include <QColor>
 #include <QString>

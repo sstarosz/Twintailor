@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -31,6 +32,19 @@ namespace xpbd {
 class Solver;
 }
 
+// What cloth has beside its places, without which it would slip as it is played on.
+struct Going {
+    // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
+    // too: what pulls and what holds it push a particle to and fro between sub-steps.
+    std::vector<std::vector<Vec3>> speeds;
+    // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
+    double eagerness = 1.0;
+    // Where each particle was when near cloth was last searched for, and how many cm round it: how far a particle may go in
+    // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
+    std::vector<std::vector<Vec3>> searchedAt{};
+    double searchedWithin = 0.0;
+};
+
 class Cloth {
 public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
@@ -43,13 +57,14 @@ public:
     ~Cloth();
 
     // A cloth draped before, back as it was (undo brings a drape back): its
-    // particles where `positions` puts them, at rest, `time` seconds on. With
+    // particles where `positions` puts them, going on as `going` says, `time` seconds on. With
     // `sewn` its seams count as closed already; else they are drawn in again,
     // and the panels in `draped` (see draped()) keep their weight and friction
     // meanwhile. Sewn, and with no list given, all of it counts as draped; one
     // that a list leaves out never hung, and is sewn when it first takes part.
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped);
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn);
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped,
+                         const Going& going = {});
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going = {});
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.
@@ -105,8 +120,9 @@ public:
     // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
     void step(const Body& body, const std::atomic<bool>* stop = nullptr);
 
-    // Where the cloth is. resumed() takes such positions back.
+    // Where the cloth is, and what it goes on with. resumed() takes both back.
     const Placement& positions() const;
+    void going(Going& into) const;
     double time() const;
     // How fast the fastest particle went over the last step, in cm per second, from where it was to where
     // it is: near zero once the cloth has come to rest.
@@ -121,6 +137,7 @@ public:
     // part when a sewing ended. Draped cloth keeps its weight and friction,
     // also while a new seam is drawn closed; continued() carries it over.
     std::vector<uint32_t> draped() const;
+    bool isDraped(uint32_t panel) const;  // whether it is one of them
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.

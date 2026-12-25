@@ -1,12 +1,4 @@
 #pragma once
-// A length measured on the body and kept: how far round it is at a spot of its
-// surface, or how far it is along the skin through some spots. The document
-// holds it (Document::add), so that it is saved, undone and measured again on
-// a body of the same shape.
-//
-//   const MeasurementId waist = doc.add(Measurement{.name = "waist", .lie = TapeLie::Level, .spots = {spot}, .length = 68.2});
-//   doc.set(waist, Measurement{.name = "waist", .spots = {spot}, .length = 68.2, .ease = 4.0});  // a formula using waist gets 72.2
-//   const MeasurementId leg = doc.add(Measurement{.name = "hip to knee", .lie = TapeLie::Along, .spots = {hip, knee}, .length = 52.0});
 
 #include <cstddef>
 #include <cstdint>

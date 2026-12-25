@@ -128,14 +128,14 @@ void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placemen
 }
 
 void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
-                        std::optional<std::vector<std::uint32_t>> draped) {
+                        std::optional<std::vector<std::uint32_t>> draped, sim::Going going) {
     exists_ = true;
     callOff();
     hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body),
-          draped = std::move(draped)]() mutable {
+          draped = std::move(draped), going = std::move(going)]() mutable {
         made_ = asked;
         body_ = std::move(body);
-        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped) : sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped, going) : sim::Cloth::resumed(*mesh, positions, time, !sewing, going);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -169,14 +169,14 @@ void Simulation::letGo() {
 }
 
 void Simulation::restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing,
-                         std::optional<std::vector<std::uint32_t>> draped) {
-    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, draped = std::move(draped)]() mutable {
+                         std::optional<std::vector<std::uint32_t>> draped, sim::Going going) {
+    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, draped = std::move(draped), going = std::move(going)]() mutable {
         made_ = asked;
         if (!cloth_) {
             publish();  // it failed before this was taken: told of under the new number, or never heard
             return;
         }
-        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped) : sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped, going) : sim::Cloth::resumed(*mesh, positions, time, !sewing, going);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -255,9 +255,12 @@ void Simulation::stop() {
 
 void Simulation::tell(ClothNews& into, const sim::Cloth& cloth) const {
     into.positions = cloth.positions();
+    cloth.going(into.going);
     into.time = cloth.time();
     into.sewing = cloth.sewing();
-    into.draped = cloth.draped();
+    into.draped.clear();
+    for (uint32_t panel = 0; panel < into.positions.size(); ++panel)
+        if (cloth.isDraped(panel)) into.draped.push_back(panel);
     into.step = cloth.lastStep();
     into.watching = watched_;
     into.watched = cloth.watched(watched_);
@@ -288,7 +291,7 @@ void Simulation::publish() {
 
 void Simulation::wake() {
     resting_ = false;
-    secondAgo_.clear();
+    knowsSecondAgo_ = false;
     stepsOfSecond_ = 0;
 }
 
@@ -300,15 +303,16 @@ void Simulation::restIfStill() {
         wake();
         return;
     }
-    if (++stepsOfSecond_ < 60 && !secondAgo_.empty()) return;
+    if (++stepsOfSecond_ < 60 && knowsSecondAgo_) return;
     const sim::Placement& now = cloth_->positions();
-    bool still = stepsOfSecond_ >= 60 && secondAgo_.size() == now.size();
+    bool still = knowsSecondAgo_ && stepsOfSecond_ >= 60 && secondAgo_.size() == now.size();
     for (std::size_t panel = 0; still && panel < now.size(); ++panel) {
         still = secondAgo_[panel].size() == now[panel].size();
         for (std::size_t i = 0; still && i < now[panel].size(); ++i) still = length(now[panel][i] - secondAgo_[panel][i]) <= stillWithin;
     }
     resting_ = still;
     secondAgo_ = now;
+    knowsSecondAgo_ = true;
     stepsOfSecond_ = 0;
 }
 

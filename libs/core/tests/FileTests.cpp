@@ -1,6 +1,3 @@
-// Unit tests of File.cpp: documents written as text and
-// read back.
-
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -237,6 +234,13 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     const SavedScene& again = std::get<SavedScene>(read);
     EXPECT((again.state == left), "all of it, every number to the last digit");
     EXPECT((toText(again.document, again.state) == text), "and written the same again");
+    SceneState moving = left;
+    moving.drape->panels[0].speed = {{1.0 / 3.0, 0, -981}, {}, {0, 1e-9, 2}};
+    moving.drape->panels[0].searchedAt = {{1.0 / 3.0, 0, 1}, {}, {0, 1e-9, 2}};
+    moving.drape->eagerness = 1.0 / 7.0;
+    moving.drape->searchedWithin = 1.3;
+    const std::variant<SavedScene, FileError> movingRead = fromText(toText(doc, moving));
+    EXPECT((std::holds_alternative<SavedScene>(movingRead) && std::get<SavedScene>(movingRead).state == moving), "how fast the cloth goes, how hard it is still pushed out and where near cloth was searched for, too");
     const std::variant<SavedScene, FileError> plain = fromText(toText(doc));
     EXPECT((std::holds_alternative<SavedScene>(plain) && std::get<SavedScene>(plain).state == SceneState{}), "a file that says nothing of it has none");
 
@@ -247,6 +251,12 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     };
     const std::string cloth = "drape 1 0 1\ncloth 1 0 0 3 1\nd 0 0 0 0 0\nd 1 0 1 0 0\nd 0 1 0 1 0\n";
     EXPECT((std::holds_alternative<SavedScene>(fromText(start + cloth + "f 0 1 2\n"))), "a whole drape reads");
+    EXPECT((std::holds_alternative<SavedScene>(fromText(start + cloth + "f 0 1 2\ns 0 0 1\ns 0 0 1\ns 0 0 1\n"))), "and one with a speed for each particle");
+    EXPECT((problem(cloth + "f 0 1 2\ns 0 0 1\n").line == 3), "with too few it is refused,");
+    EXPECT((problem(cloth + "f 0 1 2\ns 0 0 1\ns 0 0 1\ns 0 0 1\ns 0 0 1\n").line == 12), "and with too many");
+    EXPECT((std::holds_alternative<SavedScene>(fromText(start + "drape 1 0 1 searched 1.3\n" + cloth.substr(cloth.find("cloth")) + "f 0 1 2\nn 0 0 1\nn 0 0 1\nn 0 0 1\n"))), "so does one with where near cloth was searched for,");
+    EXPECT((problem(cloth + "f 0 1 2\nn 0 0 1\n").line == 3 && problem("drape 1 0 0 searched 0\n").line == 3), "but not for a part of it, or within nothing");
+    EXPECT((problem("drape 1 0 0 eager 2\n").line == 3 && problem("drape 1 0 0 eager\n").line == 3 && problem("drape 1 0 0 slow 1\n").line == 3), "or pushed out harder than can be, or in a way not known");
     EXPECT((problem(cloth).line == 3 && problem(cloth).message.find("cut short") != std::string::npos), "one cut short is refused");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 0 0\n").line == 3), "so is a panel's cloth missing");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 1 0\ncloth 1 0 0 0 0\n").line == 5), "or a particle, before the next panel's");

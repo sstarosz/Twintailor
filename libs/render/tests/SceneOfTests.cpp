@@ -1,5 +1,3 @@
-// Unit tests of SceneOf.cpp: what of a session the 3D view shows.
-
 #include <algorithm>
 #include <array>
 #include <chrono>

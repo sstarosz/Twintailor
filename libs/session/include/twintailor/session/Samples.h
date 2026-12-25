@@ -1,10 +1,4 @@
 #pragma once
-// The example garments, as documents a window can open, each with the body
-// it is draped on. Each is built through the same verbs a program would use,
-// so Samples.cpp is also where to read how to make a garment in code; their
-// tests in SamplesTests.cpp change a parameter and check what follows.
-//
-//   for (const Sample& sample : samples()) menu.add(sample.name, sample.build);
 
 #include <vector>
 
