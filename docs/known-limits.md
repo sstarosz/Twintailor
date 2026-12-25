@@ -641,8 +641,11 @@ label on GitHub.
   growing puts there. Stretched cloth springs back.
 - Cloth comes out of the body by the nearest skin. A piece laid past the middle of an arm or a leg comes out on its other
   side: a sleeve laid beside the arm, so that the arm's middle is outside it, does not go round the arm, and trousers
-  that stand some 3 cm or more to one side can close a leg's outer seam between the legs, where it stays pulled long and shakes. Move the piece so that the middle of the
-  arm or leg is inside it.
+  that stand some 3 cm or more to one side can close a leg's outer seam between the legs, where it stays pulled long and shakes. A T-shirt laid 5 to 11 cm forward, its back
+  past the middle of the trunk, leaves through the chest, slips off the shoulders and stays pulled long. Move the piece so that the
+  middle of the arm, leg or trunk is inside it.
+- A body with a second skin inside it, as a bone or a mouth, counts as open there: cloth that starts that deep can still come out
+  crumpled.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
