@@ -1866,9 +1866,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             }
             Near found{.pair = &touch, .apart = nearest.apart, .towards = towards, .besideCrease = besideCrease};
             // A pair with no way between them gets no wall: touching (not yet apart), of a panel that goes through cloth
-            // (which side is which is not known), or near in one panel's pattern (the way between them runs along the
-            // cloth, and a wall would keep the cloth from bending). They go on together, and less against each other.
-            if (nearest.apart < 1e-6 || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })) {
+            // (which side is which is not known), of a garment and what is on the wrong side of it (the wall would keep it
+            // there), or near in one panel's pattern (the way between them runs along the cloth, and a wall would keep the
+            // cloth from bending). They go on together, and less against each other.
+            const auto isOnWrongSide = [&](uint32_t i) { return cloth.wrongSide[i] != 0; };
+            if (nearest.apart < 1e-6 || (way != 0 && std::ranges::any_of(who, isOnWrongSide)) || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })) {
                 found.kind = Near::NoSide;
             } else if (asInPattern) found.kind = Near::AsInPattern;
             else {

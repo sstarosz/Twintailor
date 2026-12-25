@@ -3174,6 +3174,42 @@ TEST_CASE("a sleeve sewn round a worn one, that was laid partly inside it, comes
     EXPECT(clean >= 10, "the sleeve ends over the worn one, and not crumpled through itself or through it");
 }
 
+TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, is out of it soon after its seam has met", "[slow]")
+{
+    constexpr double arm = 5.0;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    Document doc;
+    for (const double radius : {6.3, 6.5}) {
+        const PanelId panel = doc.add(Panel{.name = "sleeve"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+    }
+    for (const double apart : {1.8, 1.85, 2.0, 2.05, 2.1, 2.2}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
+        Placement start(2);
+        const auto lay = [&](uint32_t panel, double off, double askew) {
+            start[panel].clear();
+            for (const Vec2 at : mesh.panels[panel].points) {
+                const double angle = at.x / off;
+                start[panel].push_back({at.y, 100.0 + off * std::cos(angle) + askew * (at.y - 12.0) / 12.0, off * std::sin(angle) + askew / 2.0});
+            }
+        };
+        lay(0, 7.3, 0.0), lay(1, 9.0, 0.0);
+        Cloth first(mesh, start);
+        first.leaveOut({1});
+        run(first, body, 0.8);
+        start = first.positions();
+        lay(1, 6.5, 2.0);
+        Cloth cloth = Cloth::resumed(mesh, start, first.time(), false, {0});
+        cloth.leaveOut({}, {0});
+        REQUIRE(crossings(mesh, cloth.positions()) > 0);
+        run(cloth, body, 0.3);
+        std::printf("      particles %.2f cm apart: through the frozen sleeve at %zu places after 0.3 s\n", apart, crossings(mesh, cloth.positions()));
+        CHECK(!cloth.sewing());
+        CHECK(crossings(mesh, cloth.positions()) == 0);
+    }
+}
+
 TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn round the arm ends over it, or under it if it was laid under it, and the frozen one does not move", "[slow]")
 {
     constexpr double arm = 5.0;
