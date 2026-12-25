@@ -209,9 +209,8 @@ label on GitHub.
   stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
   pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
   skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
-  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
-  under the next panel: at the top of the Pleated skirt sample's side seam, where the waistband's ends meet, the pleat's inner fold
-  goes through the front's corner in about one drape of fifteen. The last few millimetres of a pleat's layers can be left unsewn, where they
+  the cloth it lies on, but no more than 3 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn on under the
+  next panel only where one seam sews both to the band: with a seam to the band for each panel it is sewn as far as its own panel goes. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
   at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.

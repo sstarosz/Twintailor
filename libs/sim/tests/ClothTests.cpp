@@ -1438,6 +1438,37 @@ TEST_CASE("cloth does not pass through cloth")
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
 }
 
+TEST_CASE("where two pleated panels and the two ends of their band meet, the pleat that lies under the next panel stays under it, and the seams shut")
+{
+    // A pleat starts 1.5 cm before the end of each panel and is 3 cm deep: half of its layers lies under the next panel.
+    for (const double distance : {2.02, 2.24, 2.29, 2.3, 2.4, 2.5}) {
+        Document doc;
+        const FabricId wool = doc.add(Fabric{.name = "wool", .thickness = 0.06, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0});
+        const PanelId band = doc.add(Panel{.name = "band", .fabric = wool}), front = doc.add(Panel{.name = "front", .fabric = wool}), back = doc.add(Panel{.name = "back", .fabric = wool});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 48_cm, .height = 4_cm});
+        const auto pleated = [&](PanelId panel, double z, double turn) {
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+            doc.add(panel, Pleats{.edge = rect.top(), .count = 8, .depth = 3_cm, .hipDown = 10_cm, .hipWidth = 36_cm, .stitchedDown = 10_cm, .angle = 140_deg});
+            doc.arrange(panel, Arrangement{.placed = true, .at = {0, 296, z}, .turn = turn, .wrap = 160});
+            return rect;
+        };
+        const OpRef<Rect> frontRect = pleated(front, 9, 0), backRect = pleated(back, -9, 180);
+        doc.arrange(band, Arrangement{.placed = true, .at = {48.0 / (2.0 * std::numbers::pi), 311, 0}, .turn = 90, .wrap = 350});
+        doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+        doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+        doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+        doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, bodyFrom(tests::limb({0, 330, 0}, {0, 270, 0}, 7.3, 10.0, 32)), 1.5);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      two pleated panels on one band at %.2f cm: %zu triangles through each other, fastest %.1f cm/s%s\n", distance, through, cloth.fastest(), cloth.sewing() ? ", still sewing" : "");
+        EXPECT(cloth.sound(), "every position is still a number");
+        EXPECT(!cloth.sewing(), "every seam is shut");
+        EXPECT((through == 0), "no cloth goes through cloth");
+    }
+}
+
 TEST_CASE("where the side seams of a pleated skirt meet those of its waistband all four corners meet: neither seam pulls the other open")
 {
     Document doc;

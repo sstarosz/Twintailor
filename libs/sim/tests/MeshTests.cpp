@@ -836,6 +836,34 @@ TEST_CASE("a seam along a pleated edge is sewn through the layers of each pleat:
     EXPECT((hidden >= 10 && sewn == hidden), "no particle of the pleated edge inside a pleat is left unsewn");
 }
 
+TEST_CASE("a pleat beside the end of its panel is sewn to the cloth of the next panel that it lies under, round the band's two ends only where they are sewn together")
+{
+    // Pleats 3 cm deep whose faces are 3 cm wide: 1.5 cm of the last one's layers lies under its own panel, and 1.5 cm under the next.
+    for (const bool closed : {true, false}) {
+        Document doc;
+        const PanelId left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"}), band = doc.add(Panel{.name = "band"});
+        const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 9_cm, .height = 20_cm}), rightRect = doc.add(right, Rect{.width = 9_cm, .height = 20_cm}), bandRect = doc.add(band, Rect{.width = 18_cm, .height = 4_cm});
+        doc.add(left, Pleats{.edge = leftRect.top(), .count = 3, .depth = 3_cm});
+        doc.add(right, Pleats{.edge = rightRect.top(), .count = 3, .depth = 3_cm});
+        if (closed) doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+        const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({left, leftRect.top()}, false), SeamStretch::whole({right, rightRect.top()}, false)}});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const auto leftIndex = static_cast<uint32_t>(cloth.find(left) - cloth.panels.data()), rightIndex = static_cast<uint32_t>(cloth.find(right) - cloth.panels.data());
+        const double layer = apartWhenTouching(doc.get(FabricId{}).thickness, doc.get(FabricId{}).thickness);
+        const auto sewnUnder = [&](uint32_t shows, uint32_t under) {
+            return std::ranges::count_if(cloth.stitches, [&](const Stitch& stitch) {
+                return stitch.panelA == shows && stitch.panelB == under && stitch.seam == seam && (std::abs(stitch.under - layer) < 1e-9 || std::abs(stitch.under - 2.0 * layer) < 1e-9);
+            });
+        };
+        const auto one = sewnUnder(leftIndex, rightIndex), two = sewnUnder(rightIndex, leftIndex);
+        std::printf("      pleats of two panels on a band %s: %td and %td stitches through layers go from one panel to the other\n", closed ? "sewn round" : "that is open", one, two);
+        EXPECT((std::max(one, two) >= 4), "the two layers of the pleat at the side seam are sewn to the next panel, at their inner fold and on the way to it");
+        EXPECT((std::min(one, two) == (closed ? std::max(one, two) : 0)), "so are those where the ends of a closed band meet; with the band open nothing lies over them");
+    }
+}
+
 TEST_CASE("a cut that one side of a seam has and the other is too near a cut of its own to take sews no particle to two places")
 {
     // The cloth that shows of each pleat is 3 cm wide and its layers 2.5 cm deep: they end half a centimetre
