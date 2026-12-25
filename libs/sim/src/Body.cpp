@@ -174,6 +174,10 @@ bool DistanceField::measureDeep(const BodySurface& surface, std::span<const uint
         std::ranges::replace_if(distance_, [](float d) { return std::isnan(d); }, static_cast<float>(-band_));
         return true;
     }
+    const auto placeOf = [&](std::size_t i) {
+        const std::size_t x = i % width, y = i / width % height, z = i / layer;
+        return Vec3{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)};
+    };
     struct Reigns {
         double from;    // along the row, from here on it is the nearest
         double at;      // where in the row it was found
@@ -185,9 +189,8 @@ bool DistanceField::measureDeep(const BodySurface& surface, std::span<const uint
         for (std::size_t n = 0; n < count; ++n) {
             const uint32_t of = edge[first + n * step];
             if (of == none) continue;
-            const std::size_t i = first + n * step;
-            const double at = static_cast<double>(n), x = static_cast<double>(of % width) - static_cast<double>(i % width), y = static_cast<double>(of / width % height) - static_cast<double>(i / width % height),
-                         z = static_cast<double>(of / layer) - static_cast<double>(i / layer), beside = x * x + y * y + z * z;
+            const Vec3 apart = placeOf(of) - placeOf(first + n * step);
+            const double at = static_cast<double>(n), beside = dot(apart, apart);
             double from = -std::numeric_limits<double>::max();
             while (!reign.empty()) {
                 const Reigns& last = reign.back();
