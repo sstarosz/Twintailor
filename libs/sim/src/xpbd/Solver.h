@@ -285,20 +285,6 @@ private:
     std::vector<std::vector<std::array<uint32_t, 2>>> nearPanels_;  // list()'s: which come near each other in each stretch of the pairs
     void findTangles(const Particles& cloth);
     void measureWholes(const Particles& cloth);
-    // measureRoom()'s, kept so that it makes no new ones each time: the pairs that get no wall, or lie beside a crease, of each stretch.
-    struct Near {
-        const Touch* pair = nullptr;
-        double apart = 0.0;
-        double towards = 0.0;  // how much nearer they come by going on as they do, if they get no wall
-        enum Kind : uint8_t {
-            Walled,
-            AsInPattern,  // both of one panel, with no fold between them
-            NoSide,       // which side is which is not known
-        } kind = Walled;
-        bool besideCrease = false;  // both beside one crease, on either side of it
-        uint32_t wall = 0;          // of the Walled: which of wallsIn_ is theirs
-    };
-    std::vector<std::vector<Near>> nearIn_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
     struct Touching {
         std::array<uint32_t, 4> who{};
@@ -350,6 +336,7 @@ private:
         bool sides = false;
     };
     std::vector<Together> together_;
+    std::vector<std::vector<Together>> togetherIn_;  // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds of them
     std::vector<std::vector<uint32_t>> mayStopTogether_;   // keepInRoom()'s: those of the two that may stop something just now
     std::vector<std::vector<const Wall*>> mayStopWall_;
     // Of each particle, what its room was found with: it is no more than `most`, and the way to the nearest cloth less the rest.
@@ -362,7 +349,6 @@ private:
     double leastRoom_ = 0.0, movedAtRoom_ = 0.0, aheadAtRoom_ = 0.0;  // the least there is, and how far the one that moved most had moved, and the fastest goes on
     std::vector<uint32_t> joinedOf_;     // list()'s, of each particle: the group of its panel
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
-    std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;
     // goOnTogether() moves them on together, and those that go different ways are found by measureRoom().
     std::vector<char> noWalls_, differ_;

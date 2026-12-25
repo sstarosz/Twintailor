@@ -7286,6 +7286,27 @@ TEST_CASE("only a plain number in the field's own unit is dragged from what is t
     }
 }
 
+TEST_CASE("a layer whose whole formula was a parameter can still be looked at once the parameter is removed", "[qt]")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 20_cm});
+    Window w;
+    w.window.open(std::move(doc), "test");
+    emit w.window.parameters()->removeRequested(width);
+    w.window.select(panel);
+    const FieldId id = fields(w.doc().get(rect))[0].id;
+    EXPECT((w.doc().parameters().empty() && w.window.attributes()->field(rect, id) != nullptr), "its field is there");
+    EXPECT(w.window.attributes()->field(rect, id)->text().contains("<removed>"), "it says that its parameter is gone");
+    startTyping(w, w.window.attributes()->field(rect, id), "30");
+    pressEnter(w.window.attributes()->field(rect, id));
+    EXPECT_NEAR(w.window.session().editor().shapes()[panel].length(rect.bottom()), 30.0, "it takes another value");
+    w.window.shelf()->undo()->trigger();
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.window.attributes()->field(rect, id)->text() == "= width"), "and undo brings the parameter back");
+}
+
 TEST_CASE("a number typed for a panel is taken for it when another panel comes to be shown without a click", "[qt]")
 {
     Window w;
@@ -7318,6 +7339,11 @@ TEST_CASE("a number typed for a panel is taken for it when another panel comes t
     QApplication::processEvents();
     EXPECT((x(front) == 250.0 && x(back) == backX), "what cannot be taken changes neither panel");
     EXPECT((w.window.helpLine().startsWith("Not changed") && !field->refused()), "it is said, and the field, which shows the other panel, is not marked");
+
+    startTyping(w, editor->grain(), "1 / 0");
+    w.window.select(front);
+    QApplication::processEvents();
+    EXPECT((w.doc().get(back).grain == std::nullopt && w.window.helpLine().startsWith("Not changed")), "nor does a grain that is no number");
 }
 
 namespace {

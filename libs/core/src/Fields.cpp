@@ -71,10 +71,13 @@ template <class Visit> std::string_view describe(AdjustPoint& op, Visit visit) {
     visit("Move y", op.dy, Limits::any(), Unit::Length);
     return "Adjust point";
 }
-template <class Visit> std::string_view describe(AddPoint& op, Visit visit) {
-    // Not at the very ends: a point there would be a corner already present.
+// Not at the very ends of the edge: a point there would be a corner already present.
+template <class Op, class Visit> void describePlace(Op& op, Visit& visit) {
     if (op.measured == AddPoint::Measured::Share) visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
     else visit(op.measured == AddPoint::Measured::FromStart ? "From the start" : "From the end", op.at.along, Limits::moreThan(0.0), Unit::Length);
+}
+template <class Visit> std::string_view describe(AddPoint& op, Visit visit) {
+    describePlace(op, visit);
     visit("Move x", op.offset.x, Limits::any(), Unit::Length);
     visit("Move y", op.offset.y, Limits::any(), Unit::Length);
     return "Add point";
@@ -112,8 +115,7 @@ template <class Visit> std::string_view describe(Crease& op, Visit visit) {
 }
 
 template <class Visit> std::string_view describe(Dart& op, Visit visit) {
-    if (op.measured == AddPoint::Measured::Share) visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
-    else visit(op.measured == AddPoint::Measured::FromStart ? "From the start" : "From the end", op.at.along, Limits::moreThan(0.0), Unit::Length);
+    describePlace(op, visit);
     visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
     visit("Height", op.height, Limits::moreThan(0.0), Unit::Length);
     visit("Depth", op.depth, Limits::between(-1000.0, 1000.0), Unit::Length);

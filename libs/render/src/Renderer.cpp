@@ -226,15 +226,18 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
     const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
     Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
-    const auto drawSurface = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d) {
+    const auto drawIndexed = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d, const Push& sent) {
         commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
-        push.colour = d.colour;
-        push.back = d.back;
-        push.toLight[3] = d.lit ? 0.0F : 1.0F;  // the light's w: lit (0), or drawn in its colour alone (1)
-        commands.pushConstants<Push>(*layout, stages, 0, push);
+        commands.pushConstants<Push>(*layout, stages, 0, sent);
         commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *from.vertices.buffer}, {vk::DeviceSize{0}});
         commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *from.indices.buffer, 0, vk::IndexType::eUint32);
         commands.drawIndexed(d.count, 1, d.first, d.base, 0);
+    };
+    const auto drawSurface = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d) {
+        push.colour = d.colour;
+        push.back = d.back;
+        push.toLight[3] = d.lit ? 0.0F : 1.0F;  // the light's w: lit (0), or drawn in its colour alone (1)
+        drawIndexed(pipeline, from, d, push);
     };
     for (const Indexed& d : scene.surfaces)
         if (d.colour.alpha >= 1.0F) drawSurface(pass.surfaces, scene, d);
@@ -244,11 +247,7 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
             Push forWire = push;
             forWire.colour = *d.wire;
             forWire.toLight = {eye.x, eye.y, eye.z, wireLift};
-            commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.wires);
-            commands.pushConstants<Push>(*layout, stages, 0, forWire);
-            commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *scene.vertices.buffer}, {vk::DeviceSize{0}});
-            commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *scene.indices.buffer, 0, vk::IndexType::eUint32);
-            commands.drawIndexed(d.count, 1, d.first, d.base, 0);
+            drawIndexed(pass.wires, scene, d, forWire);
         }
     commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.lines);
     commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize{0}});  // the scene's lines are all in its shared buffer

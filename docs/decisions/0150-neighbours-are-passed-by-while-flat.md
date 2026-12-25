@@ -62,3 +62,42 @@ Tried, and not kept:
 
 To see it: open [cloth-in-a-heap.twintail](../../tests/scenes/cloth-in-a-heap.twintail) and press Play. A heavy sheet
 falls on a light one, which sinks in a heap; before this change it went through itself at hundreds of places.
+
+## Added 24 December 2026: across a crease that is pressed shut, or nearly, they are looked at
+
+- A crease turns only the two triangles at its line. Pressed shut or nearly, to 170 degrees and more, it lays the cloth beyond them on itself, and nothing kept that cloth from going through.
+  Neighbours on either side of such a crease are now looked at like others in a panel, and asked no more room than the wedge
+  between the two layers has. They are so once the panel's seams are shut, not while it is sewn (below).
+- A crease pressed less is passed by as before. Its two sides stand clear of each other: a strip with four knife pleats of 140, 150, 160
+  and 170 degrees went through itself at none of 40 particle distances each.
+- Why 170: with neighbours passed by across every crease the same strip, particles 1.7 to 2.6 cm apart, went through itself at 2 of 40 distances
+  with 172 degrees, 4 with 174 and 18 with 177. Looked at from 170 on, it does at 1 of 280 (170 to 176 degrees, 40 each).
+- Not an angle worked out from the room between the layers: with room for not one more layer 172 and 173 degrees were left out (9 of 80); with
+  room for two or three more, fine and thick cloth would have reached the pleats of 140 degrees, which are better passed by.
+- A crease is looked at, too, where its two layers already lie on each other at its triangles' far corners, at any angle: fine or thick cloth.
+- A strip with four knife pleats of 180 degrees 3 cm deep, sewn to a band held still, 60 particle distances from 1.6 to 2.6 cm (Linux):
+  cloth through cloth after 2 s at 0 (before 26); still faster than 2 cm/s at 0 (before 14). Pleats 2 cm deep, about one particle distance,
+  still go through themselves, at 22 of 40 (before 40).
+- The skirt samples have pleats of 140 degrees, so this changes nothing in them.
+- The price is asked by the Pleated skirt with all its pleats pressed to 180 degrees, on the body, 120 particle distances (Linux):
+  mean number of crossings 28 (before 89), without any at 44 (before 6). But its waistband folded over the skirt at 21 (before 12):
+  the pleats that were pushed open tipped it, as when every crease was looked at. This is cured, see the next point.
+- **Not while the panel is sewn** (25 December). A waistband sewn to a skirt with pleats of 180 degrees over a loose shirt was folded over after 1 s at 9 of
+  48 particle distances, on main at 1. The pleats' layers pushed each other, and were moved out of each other, while the seams were still
+  drawn shut, and tipped the band: with both left out until the seams are shut it is folded at 1. Leaving out either alone, half the push, or the row at the seam did
+  not do. Of what crosses while it is sewn, not all comes apart after: the strip above goes through itself at 3 of 280 (170 to 180 degrees, 40 each).
+  On the body less of it does: that skirt with all its pleats at 174 degrees goes through itself at 26 of 48 (12 when looked at from the start, 39 before all this),
+  at 180 at 31 (29, 46).
+- What that costs, by a second check (Linux; "from the start": looked at while the seams close too):
+
+  | Goes through itself, drapes | before all this | from the start | once the seams are shut |
+  | --- | ---: | ---: | ---: |
+  | Pleated skirt, every pleat at 180 degrees | 35 of 36, 76 places on average | 20 of 72, 3 places | 44 of 72, 18 places |
+  | the same at 174 degrees | not asked | 12 of 72 | 37 of 72 |
+  | a pleated strip that starts 25 cm from its band | 25 of 50 | 0 of 50 | 7 of 50 |
+  | the same with a second seam along a pleat | 32 of 50 | 1 of 50 | 15 of 50 |
+  | the waistband is folded over | 4 of 48 | 6 of 48 | 2 of 48 |
+
+  Tried: from when each stitch has been within 2 cm on. No gain: the skirt at 174 degrees 21 of 48, with less room asked 23, as decided 26.
+- Not done: the same across a seam that folds the cloth shut. Tried, it left such a seam as it was (19 of 40 particle distances with all pleats
+  shut, before 17), and pushing cloth apart there while it is tangled made it worse.
