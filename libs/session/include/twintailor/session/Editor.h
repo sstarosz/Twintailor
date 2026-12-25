@@ -1,28 +1,5 @@
 #pragma once
-// The document as it is edited. Every change goes through here, so that it
-// can be undone and redone, and so that a change which would break something
-// that works now is refused instead of made.
-//
-//   Editor editor(std::move(doc));
-//   auto done = editor.run(SetField{.field = waist, .value = 80_cm});
-//   if (!done) show(done.error());   // why it was refused, in words
-//   editor.undo();
-//
-// A change is made as a command, by itself or in an edit (Commands.h). A
-// Session holds the editor of the document that is open and hands it out for
-// reading: there, commands are run by the session.
-//
-// A panel gets its place in space once: the first time it has an outline,
-// in the same step as that change, it stands where the 2D table has it then
-// (sim::firstPlace). From then on the table and space are separate: moving or
-// turning a panel on the table does not move it in space.
-//
-// When a panel's outline changes, its sewn edges stay where they are, in
-// space and on the table: its anchor (Arrangement::anchor) and its place on
-// the table move with them, so a longer skirt grows at the hem in both views.
-// A change made by dragging the outline itself (Grows::WhereDragged) moves
-// neither, nor does a length typed on the table for a panel without seams
-// (Grows::InPlaceUnlessSewn).
+// Changes to the open document go through its Session, which hands this out for reading.
 
 #include <cstdint>
 #include <expected>

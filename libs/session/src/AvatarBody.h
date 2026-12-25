@@ -1,11 +1,4 @@
 #pragma once
-// Private to the library: the body of a session. The document's avatar is made
-// ready for the cloth to meet, in the background, and another may be shown in
-// its place while one is being chosen.
-//
-//   if (body.follow(doc.avatar())) startTheClothAgain();  // another body
-//   if (std::optional<std::string> failed = body.takeIfReady()) tell(*failed);
-//   if (body.readyFor(doc.avatar())) simulation.setBody(body.prepared());
 
 #include <future>
 #include <memory>

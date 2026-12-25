@@ -1,7 +1,4 @@
 #pragma once
-// Commands that move, turn and scale panels, on the table and in space (Commands.h).
-//
-//   session.run(TurnPanels{{front, back}, 90.0});
 
 #include <expected>
 #include <optional>

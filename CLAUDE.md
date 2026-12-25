@@ -84,8 +84,8 @@ These are goals. Where the program falls short of them is in
 
 ## Style
 
-- Names are plain words for what a thing is (`placedNow`, `carriedFrom_`,
-  `nearness_`), not abbreviations or pattern names. Members end in `_`.
+- Names are plain words for what a thing is (`shownMesh`, `clothSpot`,
+  `sewingNow`), not abbreviations or pattern names. Members end in `_`.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in

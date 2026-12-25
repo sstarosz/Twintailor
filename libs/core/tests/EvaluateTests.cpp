@@ -1,5 +1,3 @@
-// Unit tests of Evaluate.cpp: every operation evaluated to an outline, and the errors it reports.
-
 #include <algorithm>
 #include <array>
 #include <cmath>

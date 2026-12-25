@@ -204,7 +204,7 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             connect(copy, &QToolButton::clicked, this, [this, parameter] { emit duplicateRequested(parameter); });
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this parameter. Formulas that use it show a problem until they are changed.", this);
             bin->setObjectName("removeParameter");
-            connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
+            connect(bin, &QToolButton::clicked, this, [this, parameter] { emit removeRequested(parameter); });
             auto* uses = new QLabel(this);
             uses->setObjectName("parameterUses");
             uses->setStyleSheet(theme::textColour(theme::quiet));
@@ -259,7 +259,5 @@ QString ParametersPanel::problemShown(Param parameter) const {
     const Row* row = findBy(rows_, parameter, &Row::parameter);
     return row ? row->problem->text() : QString();
 }
-
-void ParametersPanel::remove(Param parameter) { emit removeRequested(parameter); }
 
 } // namespace twintailor::ui

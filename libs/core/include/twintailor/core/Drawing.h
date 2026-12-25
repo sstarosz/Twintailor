@@ -1,5 +1,4 @@
 #pragma once
-// A computed outline turned into things a view can draw or hit-test.
 
 #include <array>
 #include <optional>
