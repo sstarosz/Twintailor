@@ -100,6 +100,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   after Play, where it took 3.8 before that.
 - **Fine cloth is faster**: at 0.5 cm a step of the School uniform takes about a
   sixth of the time, and a third of the memory, of what it took before.
+- **A step asks for next to no new memory once the cloth moves**: cloth that folds
+  up, a hand that pulls and a garment being sewn did, tens of megabytes at a time
+  with fine cloth. It falls the same.
 
 ### Working with the drape
 
