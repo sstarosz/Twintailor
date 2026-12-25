@@ -17,7 +17,11 @@ jacket was sewn, and let its cloth through.
 
 When cloth begins to be sewn, the solver works out for each two garments which is worn over the other. A garment is the
 panels sewn together. The one laid outside where the two lie over each other is over the other; laid partly through each
-other, the one put on later is. From then on:
+other, the one put on later is. Cloth that goes on from a drape without being sewn, as in a project that is opened, is
+asked the same at its first step. A panel that is activated and never hung before is put on: it is sewn, and the order
+asked, also where its edges lie together already (added 24 December 2026; it was taken to be sewn and worn, and stayed
+through what hung there). One that hung before goes on as it was. So which panels have hung is kept with
+the drape: in the file, for undo, and when the pattern changes. From then on:
 
 - **Which side a particle is on is known, not remembered.** Once a step each particle near another garment is looked at. Whether
   one of an outer garment is inside the inner one is told by the winding number: how much of all round it the inner
@@ -25,10 +29,19 @@ other, the one put on later is. From then on:
 - **What is on the wrong side goes back through**, and what it crosses does not hold it. The outer garment is moved. It gets
   no speed from it.
 - **At a crossing of two garments the way out is the outer cloth's own way out**, and is taken six times as fast as where it is
-  guessed.
+  guessed. Where it is guessed, cloth is moved out less and less once no seam is drawn in, as something may hold it there
+  for good. Where it is known it is not (added 23 December 2026): cloth drawn tight over a shoulder came through a
+  little at a time, and stayed. Against cloth that stands still, as a frozen piece, the order is forgotten
+  once moving the cloth out has not helped for up to a second: only one of the two can give, and a pin on the other side
+  may hold that one there for good. Pushed out by any rule of the order it shook at some particle distances, at 100 cm a
+  second and more. Until then the order holds: a sleeve sewn round a frozen one, laid partly through it, comes out.
+- **Two garments beside each other have no order** (added 24 December 2026). Where the near sides of two garments face each other,
+  neither is inside the other. A tube sewn above one that lay on an arm was taken to be worn over it, by its far side, and the
+  lower one was pulled into it, right through its cloth. With more than 0.4 times as many particles that face the other's near
+  side as lie over it, there is no order: 0.6 or more in that case, 0.15 at most in the samples.
 - **A garment whose seams have met stays one piece** while another is sewn.
 
-A hand that takes hold of cloth ends the order until cloth is sewn again: it may lead cloth out from under other cloth.
+A hand that takes hold of cloth ends the order until cloth is sewn again or the pattern changes: it may lead cloth out from under other cloth.
 
 ## What follows
 
