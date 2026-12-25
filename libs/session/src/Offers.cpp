@@ -30,6 +30,14 @@ constexpr std::array<Offered, 17> everything{{
     {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)", false},
 }};
 
+// The panel's latest line that is on, for what is made along one; none, and it is still to be chosen.
+LineRef latestLine(const Document& doc, PanelId panel) {
+    LineRef latest{};
+    for (const OpId op : doc.operations(panel))
+        if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) latest = LineRef{op};
+    return latest;
+}
+
 // What each starts as.
 OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     switch (offer) {
@@ -46,14 +54,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::FreeCurve: return Bezier{.edge = {}, .startHandle = {0_cm, 0_cm}, .endHandle = {0_cm, 0_cm}};
     case Offer::Line: return LineBetween{};
     case Offer::AngledLine: return Line{.from = {}, .angle = 45_deg};
-    case Offer::Cut: {
-        // Along the panel's latest line that is on, if it has one.
-        Cut cut{};
-        for (const OpId op : doc.operations(panel))
-            if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op))))
-                cut.along = LineRef{op};
-        return cut;
-    }
+    case Offer::Cut: return Cut{.along = latestLine(doc, panel)};
     case Offer::Mirror: return Mirror{.across = {}};
     case Offer::AdjustPoint: return AdjustPoint{.corner = {}, .dx = 0_cm, .dy = 0_cm};
     case Offer::AddPoint: return AddPoint{.at = {{}, 0.5}};
@@ -61,13 +62,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::SetLength: return SetLength{.edge = {}, .length = unchosenLength};
     case Offer::Pleats: return Pleats{.edge = {}, .count = 6.0, .depth = 2_cm};
     case Offer::Dart: return Dart{.at = {{}, 10_cm}};
-    case Offer::Crease: {
-        // Along the panel's latest line that is on, if it has one.
-        Crease crease{};
-        for (const OpId op : doc.operations(panel))
-            if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) crease.line = LineRef{op};
-        return crease;
-    }
+    case Offer::Crease: return Crease{.line = latestLine(doc, panel)};
     }
     return Rect{.width = 20_cm, .height = 20_cm};
 }
