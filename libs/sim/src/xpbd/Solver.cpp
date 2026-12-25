@@ -1505,8 +1505,12 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
             if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
-    // no pattern says how near the two may come.
-    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased_, layer_}, passedBy, frozen, stop);
+    // no pattern says how near the two may come. But a panel stitched to itself away from its edges, as a pleat is, lies in
+    // layers there: what is beside the stitch in the one is kept off the other.
+    std::vector<char> atEdge(count, 0);
+    for (std::size_t side = 0; side < sides_.size(); ++side)
+        if (sideFaces_[side][1] == none) atEdge[sides_[side][0]] = atEdge[sides_[side][1]] = 1;
+    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, atEdge, true, creased_, layer_}, passedBy, frozen, stop);
     if (stop && *stop) return;
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
