@@ -49,7 +49,8 @@ class Cloth {
 public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
-    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {});
+    // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
+    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {}, const std::atomic<bool>* stop = nullptr);
     Cloth(const Cloth& other);
     Cloth& operator=(const Cloth& other);
     Cloth(Cloth&&) noexcept;
@@ -109,7 +110,8 @@ public:
     // from there, and its seams are drawn closed again where they are open. A new cloth leaves
     // none out. A hold on a panel that is left out ends.
     // A frozen panel stands still in the same way, but other cloth rests on it and hangs from its seams.
-    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {});
+    // `stop` is as for step().
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {}, const std::atomic<bool>* stop = nullptr);
 
     // Moves time on by a sixtieth of a second. A panel that was put under the
     // floor (arranged, carried or brought back there) is first lifted as a

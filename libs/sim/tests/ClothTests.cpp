@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -9,6 +10,7 @@
 #include <numbers>
 #include <ranges>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -3651,4 +3653,46 @@ TEST_CASE("a lining sewn to the same edge as its skirt stays inside it, both wid
     }
     std::printf("      the lining goes through the skirt at %zu places in all\n", through);
     EXPECT(through < 60, "few places at any particle distance");
+}
+
+TEST_CASE("fine cloth that is no longer wanted is left while it is being made")
+{
+    using Clock = std::chrono::steady_clock;
+    using Milliseconds = std::chrono::duration<double, std::milli>;
+    Document doc;
+    for (const double x : {-40.0, 40.0}) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {x, 100, 0}});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 0.5});
+    const Placement start = arranged(doc, mesh);
+    // Called off at a tenth of the way, at two tenths and so on, each beside one made whole: another program may slow both.
+    constexpr int tenths = 10;
+    double made = 0.0, left = 0.0;
+    for (int tenth = 0; tenth < tenths; ++tenth) {
+        const auto began = Clock::now();
+        {
+            Cloth cloth(mesh, start);
+            cloth.leaveOut({1});
+        }
+        const Milliseconds whole = Clock::now() - began;
+        std::atomic<bool> stop = false;
+        Clock::time_point calledOff;
+        std::jthread other([&] {
+            std::this_thread::sleep_for(whole * tenth / tenths);
+            calledOff = Clock::now();
+            stop = true;
+        });
+        {
+            Cloth cloth(mesh, start, {}, &stop);
+            if (!stop) cloth.leaveOut({1}, {}, &stop);
+        }
+        const auto ended = Clock::now();
+        other.join();
+        made += whole.count();
+        left += std::max(Milliseconds(ended - calledOff).count(), 0.0);
+    }
+    std::printf("      made in %.0f ms; called off, it was left after %.1f ms\n", made / tenths, left / tenths);
+    EXPECT((left < made / 10.0), "it is not made to the end first, which would take half of the time");
 }

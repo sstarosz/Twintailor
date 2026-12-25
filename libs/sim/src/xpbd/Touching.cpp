@@ -229,7 +229,8 @@ template <class Each> void Nearby::Groups::eachMet(const std::array<float, 3>& f
     if (!boxes.empty()) down(down, levels.size() - 2, 0);
 }
 
-Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen)
+Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen,
+               const std::atomic<bool>* stop)
     : faces_(std::move(faces)), sides_(std::move(sides)), leftOut_(leftOut.begin(), leftOut.end()) {
     if (std::ranges::contains(frozen, char{1})) frozen_.assign(frozen.begin(), frozen.end());
     const std::size_t count = pattern.flat.size();
@@ -251,6 +252,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     byFace_.gather(middles(faces_));
     bySide_.gather(middles(sides_));
 
+    if (stop && *stop) return;
     // The particles next to each in the mesh: those near it in its sheet's pattern, and those of what it is sewn to.
     std::vector<std::vector<uint32_t>> nextTo(count), sewnNear(count);  // and of those what is a particle itself or comes by a seam
     std::vector<uint32_t> across(count);
@@ -258,6 +260,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     std::ranges::sort(across, {}, [&](uint32_t i) { return std::pair{pattern.sheet[i], pattern.flat[i].x}; });
     for (std::size_t n = 0; n < count; ++n) {
         const uint32_t a = across[n];
+        if (stop && *stop) return;
         nextTo[a].push_back(a), sewnNear[a].push_back(a);
         for (std::size_t m = n + 1; m < count; ++m) {
             const uint32_t b = across[m];
@@ -288,6 +291,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
         inStretches(asking.things.size(), [&](std::size_t from, std::size_t to, std::size_t) {
             std::vector<uint32_t> near;
             for (std::size_t n = from; n < to; ++n) {
+                if (stop && *stop) return;
                 if (asking.things[n] == none) continue;
                 near.clear();
                 for (const uint32_t corner : askingCorners[asking.things[n]])
@@ -304,10 +308,12 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
     facesPassedBy_ = passBy(byParticle_, particles, byFace_, faces_);
     particlesPassedBy_ = passBy(byFace_, faces_, byParticle_, particles);
     sidesPassedBy_ = passBy(bySide_, sides_, bySide_, sides_);
-    findSidesOfFaces();
+    if (stop && *stop) return;
+    findSidesOfFaces(stop);
     facesAt_ = AtParticles::of(count, faces_);
     sidesAt_ = AtParticles::of(count, sides_);
 
+    if (stop && *stop) return;
     const auto laidFlat = [&](const auto& corners) {
         Vec2 all{};
         for (const uint32_t i : corners) all = all + pattern.flat[i];
@@ -329,6 +335,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 into.erase(std::ranges::unique(into).begin(), into.end());
             };
             for (std::size_t n = from; n < to; ++n) {
+                if (stop && *stop) return;
                 gather(nextTo, n, near), gather(sewnNear, n, passed);
                 left.clear();
                 std::ranges::set_difference(near, passed, std::back_inserter(left));
@@ -360,7 +367,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
 }
 
 // The triangles that a side can go through without a pair of sides to tell of it are passed by.
-void Nearby::findSidesOfFaces() {
+void Nearby::findSidesOfFaces(const std::atomic<bool>* stop) {
     std::vector<uint32_t> inOrder(sides_.size());
     std::ranges::iota(inOrder, uint32_t{0});
     const auto ends = [&](uint32_t side) { return std::pair{std::min(sides_[side][0], sides_[side][1]), std::max(sides_[side][0], sides_[side][1])}; };
@@ -380,6 +387,7 @@ void Nearby::findSidesOfFaces() {
     inStretches(made.size(), [&](std::size_t from, std::size_t to, std::size_t) {
         std::vector<uint32_t> places;
         for (std::size_t n = from; n < to; ++n) {
+            if (stop && *stop) return;
             places.clear();
             for (uint32_t p = sidesPassedBy_.first[n]; p < sidesPassedBy_.first[n + 1]; ++p)
                 for (uint32_t which = sidesPassedBy_.passed[p].which; which != 0; which &= which - 1)

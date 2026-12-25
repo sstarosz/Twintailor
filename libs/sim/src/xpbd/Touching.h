@@ -156,7 +156,8 @@ private:
 class Nearby {
 public:
     Nearby() = default;
-    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen = {});
+    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen = {},
+           const std::atomic<bool>* stop = nullptr);  // once `stop` is set it is soon made, and good for nothing
     void useListsOf(Nearby& before);  // the memory of a search that is no longer needed
     // Every pair nearer than `reach`: particles with triangles, particle by particle, then sides with sides, side by side,
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
@@ -222,7 +223,7 @@ private:
         std::vector<uint32_t> first;
         std::vector<Neighbour> all;
     };
-    void findSidesOfFaces();
+    void findSidesOfFaces(const std::atomic<bool>* stop);
     template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, Finds<Found>& into, const Each& each);
     // The things of `asked` that may be nearer than `within`, which may shrink on the way, to the one at `place` of `asking`.
     template <class Each> static void eachNear(const Groups& asking, uint32_t place, const Groups& asked, const PassedBy* passedBy, const double& within, const Each& each);

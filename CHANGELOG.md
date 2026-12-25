@@ -97,7 +97,8 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **Large pieces of cloth move about twice as fast**.
 - **Fine cloth starts at once**: its first step is worked out while you work on
   the pattern. With particles 0.5 cm apart the School uniform moves 0.03 seconds
-  after Play, where it took 3.8 before that.
+  after Play, where it took 3.8 before that. Change something
+  meanwhile, and what was being made ready is left at once.
 - **Fine cloth is faster**: at 0.5 cm a step of the School uniform takes about a
   sixth of the time, and a third of the memory, of what it took before.
 - **A step asks for next to no new memory once the cloth moves**: cloth that folds
