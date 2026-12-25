@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
+#include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor::sim {
@@ -21,6 +22,7 @@ class Editor;
 struct Drape {
     std::shared_ptr<const sim::ClothMesh> mesh;
     sim::Placement positions;
+    sim::Going going{};
     double time = 0.0;
     bool sewing = false;
     std::vector<std::uint32_t> draped{};  // the mesh's panels whose cloth was draped
@@ -30,7 +32,7 @@ struct Drape {
 
 class Drapes {
 public:
-    static constexpr std::size_t kept = 64;  // about 70 kB each at 2,800 particles
+    static constexpr std::size_t kept = 64;  // about 200 kB each at 2,800 particles
 
     // Keeps the drape of a state (Editor::step); empty: the state has no cloth.
     // Only states that `editor`'s undo or redo can come to stay, and of those

@@ -123,6 +123,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   through each other.
 - **Play right after a change** waits for that change, so the drape no longer
   depends on how fast the computer is.
+- **A project opens with its cloth as it hung**: played on, a draped garment stays
+  where it was, also after undo and redo. Before, a tight skirt slipped and a
+  loose one could jump. Project files are about two fifths larger.
 - **Cloth is pulled only while it plays**: paused, Select (Q) selects and nothing
   moves.
 
