@@ -513,7 +513,7 @@ label on GitHub.
     and activated again after the project was opened, it has no order where it lies through the other.
   - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
   - What is much wider than the garment over it goes inside, but crumples there and can go through itself. A sleeve put on
-    under a worn one that is hardly wider leaves the worn one through itself at 1 to 11 places at 3 of 24 particle distances.
+    under a worn one that is hardly wider leaves the worn one through itself at one place at 3 of 48 particle distances.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
   over the panel: so the panel is bent a little at the start (a front moved

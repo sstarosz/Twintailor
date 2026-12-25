@@ -359,7 +359,6 @@ private:
     std::vector<uint32_t> asked_;        // those whose room is worked out just now
     double leastRoom_ = 0.0, movedAtRoom_ = 0.0, aheadAtRoom_ = 0.0;  // the least there is, and how far the one that moved most had moved, and the fastest goes on
     std::vector<uint32_t> joinedOf_;     // list()'s, of each particle: the group of its panel
-    std::vector<char> throughEachOther_; // of each two panels: whether they go through each other just now
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;

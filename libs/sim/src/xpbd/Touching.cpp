@@ -280,6 +280,7 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::arra
                 bySeam_[i].insert(bySeam_[i].end(), sewn.begin(), sewn.end());
             }
             std::ranges::sort(bySeam_[i]);
+            bySeam_[i].erase(std::ranges::unique(bySeam_[i]).begin(), bySeam_[i].end());
         }
         for (uint32_t i = 0; i < count; ++i) sewnNear[i].insert(sewnNear[i].end(), bySeam_[i].begin(), bySeam_[i].end());
     }
