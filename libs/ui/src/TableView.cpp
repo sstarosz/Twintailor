@@ -136,6 +136,26 @@ std::optional<AlongLine> notchOf(const QPolygonF& line) {
     return placeAlong(line, 0.2);
 }
 
+// Where a label stands beside `at`, on the side `outward` points to.
+QRectF boxBeside(const QPainter& p, QPointF at, QPointF outward, const QString& text) {
+    const QSizeF size = QFontMetricsF(p.font()).size(0, text) + QSizeF(8, 4);
+    const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
+    return {at + outward * away - QPointF(size.width() / 2, size.height() / 2), size};
+}
+// Takes the place for a label, unless another has it: two edges lying on top of each other would print one over the other.
+bool takePlace(std::vector<QRectF>& taken, const QRectF& box) {
+    if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) return false;
+    taken.push_back(box);
+    return true;
+}
+void writeInBox(QPainter& p, const QRectF& box, int opacity, const QColor& colour, const QString& text) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(20, 21, 23, opacity));
+    p.drawRoundedRect(box, 3, 3);
+    p.setPen(colour);
+    p.drawText(box, Qt::AlignCenter, text);
+}
+
 // The side of a line, on the screen, that a label goes on: the one that is up, or for a line that runs
 // up the screen, the right one. `across` is the line's direction on the screen.
 QPointF lineSideways(QPointF across) {
@@ -3214,43 +3234,22 @@ void TableView::paintEvent(QPaintEvent*) {
     std::vector<QRectF> taken;
     const bool ownLabels = chosen() && (!picking() || pickingCorners() || typing_);
     if (const Drawn* d = chosen(); ownLabels) {
-        const QFontMetricsF metrics(p.font());
+        const auto write = [&](const auto& l, QPointF at, QPointF outward, auto& labels, const auto& of) {
+            const QString text = lengthText(l.length, l.formula, l.named);
+            const QRectF box = clearOfNames(boxBeside(p, at, outward, text), outward);
+            if (!takePlace(taken, box)) return;
+            labels.emplace_back(box, of);
+            writeInBox(p, box, 200, l.formula.empty() ? theme::text : theme::formula, text);
+        };
         for (const session::EdgeLength& l : d->lengths) {
             if (!d->pattern.contains(l.edge)) continue;
             const Edge& edge = d->pattern.edge(l.edge);
-            const QString text = lengthText(l.length, l.formula, l.named);
-            const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
-            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-            const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-            const QRectF box = clearOfNames(QRectF(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size), outward);
-            // Two edges lying on top of each other would print one label over the other.
-            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-            taken.push_back(box);
-            lengthLabels_.emplace_back(box, l.edge);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(20, 21, 23, 200));
-            p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() ? theme::text : theme::formula);
-            p.drawText(box, Qt::AlignCenter, text);
+            write(l, toScreen(midpoint(d->pattern, edge)), stepAway(*this, d->pattern, edge), lengthLabels_, l.edge);
         }
         // The distance between the ends of each line, beside its middle, on the side that is up on the screen.
         for (const session::LineLength& l : d->lineLengths) {
             const auto line = std::ranges::find(d->pattern.lines, l.line, &InternalLine::name);
-            if (line == d->pattern.lines.end()) continue;
-            const QString text = lengthText(l.length, l.formula, l.named);
-            const QPointF at = toScreen(topOfLine(*line)), across = toScreen(line->end) - toScreen(line->start);
-            const QPointF aside = lineSideways(across);
-            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-            const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
-            const QRectF box = clearOfNames(QRectF(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size), aside);
-            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-            taken.push_back(box);
-            lineLabels_.emplace_back(box, l.line);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(20, 21, 23, 200));
-            p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() ? theme::text : theme::formula);
-            p.drawText(box, Qt::AlignCenter, text);
+            if (line != d->pattern.lines.end()) write(l, toScreen(topOfLine(*line)), lineSideways(toScreen(line->end) - toScreen(line->start)), lineLabels_, l.line);
         }
     }
 
@@ -3648,23 +3647,17 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
             strokeSegments(p, onScreen(along), false);
         }
     };
-    for (const session::TableEdge& edge : edges_) {
-        if ((!box || box->adds) && std::ranges::contains(chosenEdges_, edge.side)) {
-            cased(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap), edge.along);
-        }
-        if (pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side))) {
-            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), edge.along);
-        }
-    }
-    // The lines inside the panels as the edges: the selected ones amber, the one a click would take lit over them.
-    for (const session::TableLine& line : lines_) {
-        if ((!box || box->adds) && std::ranges::contains(chosenLines_, line.line)) {
-            cased(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap), line.along);
-        }
-        if (pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line))) {
-            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), line.along);
-        }
-    }
+    // The selected ones amber, and the one a click would take lit over them; the lines inside the panels as the edges.
+    const auto light = [&](const std::vector<Vec2>& along, bool chosen, bool taken, const QPen& asChosen) {
+        if ((!box || box->adds) && chosen) cased(asChosen, along);
+        if (taken) cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), along);
+    };
+    for (const session::TableEdge& edge : edges_)
+        light(edge.along, std::ranges::contains(chosenEdges_, edge.side), pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side)),
+              QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap));
+    for (const session::TableLine& line : lines_)
+        light(line.along, std::ranges::contains(chosenLines_, line.line), pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line)),
+              QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
 }
 
 // A label over a panel's name would hide it: the label steps further out the way it already stands from its
@@ -3681,7 +3674,6 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
     // Held and moving, the table has a frame's time for the panel alone: the other lengths come back when it is let go.
     const bool everyEdge = lengthsShown_ && !(drag_ && drag_->moved);
     if (!everyEdge && chosenEdges_.empty()) return;
-    const QFontMetricsF metrics(p.font());
     double total = 0.0;
     std::optional<QRectF> last;
     // The selected edges first, so that their labels are not the ones left out where two meet.
@@ -3693,19 +3685,10 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 if (selected != selectedEdges || (!selected && !everyEdge) || !d.pattern.contains(l.edge)) continue;
                 const Edge& edge = d.pattern.edge(l.edge);
                 const QString text = lengthText(l.length, l.formula, l.named);
-                const QPointF at = toScreen(midpoint(d.pattern, edge)), outward = stepAway(*this, d.pattern, edge);
-                const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-                const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-                const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
-                // Two edges lying on top of each other would print one label over the other.
-                if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-                taken.push_back(box);
+                const QRectF box = boxBeside(p, toScreen(midpoint(d.pattern, edge)), stepAway(*this, d.pattern, edge), text);
+                if (!takePlace(taken, box)) continue;
                 edgeLabels_.emplace_back(box, PanelEdge{d.panel, l.edge});
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(20, 21, 23, selected ? 235 : 215));
-                p.drawRoundedRect(box, 3, 3);
-                p.setPen(selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula);
-                p.drawText(box, Qt::AlignCenter, text);
+                writeInBox(p, box, selected ? 235 : 215, selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula, text);
                 if (selected) {
                     total += l.length;
                     last = box;
@@ -3713,16 +3696,11 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
             }
         }
     // The total stands under the last selected edge's label, so that it is read where the eye is.
-    if (last && std::ranges::count_if(chosenEdges_, [&](const PanelEdge&) { return true; }) > 1) {
+    if (last && chosenEdges_.size() > 1) {
         const QString text = QString::fromStdString("In all " + formatValue(total, Unit::Length));
-        const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-        const QRectF box(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
-        edgeTotal_ = box;
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(20, 21, 23, 240));
-        p.drawRoundedRect(box, 3, 3);
-        p.setPen(theme::selected);
-        p.drawText(box, Qt::AlignCenter, text);
+        const QSizeF size = QFontMetricsF(p.font()).size(0, text) + QSizeF(8, 4);
+        edgeTotal_ = QRectF(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
+        writeInBox(p, *edgeTotal_, 240, theme::selected, text);
     }
 }
 
