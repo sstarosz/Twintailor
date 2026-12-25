@@ -749,7 +749,10 @@ std::span<const Vec3> Solver::speeds(std::size_t panel) const {
 void Solver::searched(std::vector<std::vector<Vec3>>& at, double& within) const {
     const std::vector<Vec3>& all = searchFirstAt_.empty() ? contact_.searchedAt() : searchFirstAt_;
     within = searchFirstAt_.empty() ? contact_.searchedWithin() : searchFirstWithin_;
-    if (all.size() != cloth_.at.size()) return at.clear();
+    if (all.size() != cloth_.at.size()) {
+        at.clear();
+        return;
+    }
     at.resize(positions_.size());
     for (std::size_t p = 0; p < at.size(); ++p) {
         if (firstOf_[p] == none) at[p].clear();
