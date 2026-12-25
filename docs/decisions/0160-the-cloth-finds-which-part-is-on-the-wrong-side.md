@@ -29,17 +29,24 @@ could not draw it out: two crossed sheets hung in the air. And the push gets wea
 - **Two panels that go through each other keep the speed they have together**, and lose what they have past each other. So
   they still fall, and what squeezes them does not drive them further through. A panel through itself keeps all of its speed
   at first, so that a pressed fold can draw itself out, and loses it once pushing it out has not helped for about a second.
+- **Moving cloth out does not throw it**: where two panels go through each other, and two triangles round there, no particle
+  gets faster past the cloth it is with than it was, beside what falling gives it. Moving cloth out sets it down elsewhere
+  and stretches the cloth round it. That stretch then drew itself together and threw the layers apart: a band over a seam
+  folded to 170 degrees, through itself by a hair for one step, went from 2 to 11 cm/s and was not at rest after 4 s.
 - While seams are drawn shut nothing of this is done, and between two garments whose order is known decision 0131 decides.
 
 Tried, and not kept: to let the piece that goes back pass freely through all of the other cloth. It changed nothing, and
 needed as much code again. To let two panels keep all of their speed: of three sheets squeezed into a gap of 5 mm the middle
 one was then for 28 % on the wrong side, 7 % before. To take the speed from a panel through itself as well: a caught pleat
 then stays caught at 23 of 24 distances.
+To measure the speed that cloth may not gain from the floor, and not from the cloth it is with: held up for a moment, it could
+not catch up again, and two crossed sheets fell slower. To hold a panel through itself to it too: a caught pleat stays caught
+at 22 of 24 distances.
 
 ## What follows
 
 - Lower part, two on the floor, a loop through itself, two sheets beside each other: right at 24 of 24 distances. A
-  belt at 23, the caught pleat at 16.
+  belt too, the caught pleat at 16.
 - "The smaller piece" is a guess. Where a hand has drawn more than half of a sheet through another, the rest follows it.
 - A sheet crumpled through itself stays so (0 of 24, 2 before): its lines end in folds, and no piece is the one on the wrong side.
 - Bands sewn tight over a loose tube are as they were. What goes through there is the loose tube through its own folds.
@@ -47,3 +54,5 @@ then stays caught at 23 of 24 distances.
   So does a tangle that does not come apart: a belt round a tube 1.5 times as wide, with particles 1 cm apart, still moves
   at 3 cm/s after sewing (middle of 8 distances) where it stood still before.
 - `tests/scenes/sheet-through-a-sheet.twintail` shows it: open it and press Play.
+- Cloth that stays through itself, as at the armholes of the T-shirt, costs about 0.4 ms a step after sewing, for looking which
+  part goes back. While it is sewn it costs nothing.

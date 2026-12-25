@@ -3404,6 +3404,14 @@ void Solver::takeSpeed(std::size_t piece, const Now& now) {
     }
 }
 
+namespace {
+// Of particles that each name another they go with, or themselves: the one that all of them come to.
+uint32_t firstOf(std::vector<uint32_t>& with, uint32_t i) {
+    while (with[i] != i) i = with[i] = with[with[i]];
+    return i;
+}
+} // namespace
+
 // Cloth that goes through cloth keeps no speed of its own there: what holds it would push it about for good. It keeps the
 // speed it has together with the other, so the two still fall. While seams are drawn shut, and between two garments whose
 // order is known, it keeps all of its speed: slowed, it would be left behind.
@@ -3427,10 +3435,7 @@ void Solver::slowWhereThrough() {
         for (const uint32_t i : who) movesWith_[i] = i, speedOfAll_[i] = {}, crossed_.push_back(i);
     }
     if (crossed_.empty()) return;
-    const auto first = [&](uint32_t i) {
-        while (movesWith_[i] != i) i = movesWith_[i] = movesWith_[movesWith_[i]];
-        return i;
-    };
+    const auto first = [&](uint32_t i) { return firstOf(movesWith_, i); };
     for (std::size_t n = 0; n < crossed_.size(); n += 5)
         for (std::size_t k = 1; k < 5; ++k) movesWith_[first(crossed_[n + k])] = first(crossed_[n]);
     std::ranges::sort(crossed_);
@@ -3443,6 +3448,62 @@ void Solver::slowWhereThrough() {
     }
     for (const uint32_t i : crossed_)
         if (const SpeedOfAll& all = speedOfAll_[first(i)]; cloth_.lightness[i] != 0.0) cloth_.speed[i] = all.held ? Vec3{} : all.push * (1.0 / all.weight);
+}
+
+void Solver::findNearThrough() {
+    for (const uint32_t i : nearThrough_) isNearThrough_[i] = 0;
+    nearThrough_.clear();
+    isNearThrough_.resize(cloth_.at.size(), 0);
+    nearWith_.resize(cloth_.at.size());
+    // Each place by itself, so that cloth elsewhere has no say in it.
+    const auto add = [&](uint32_t i, uint32_t with) {
+        if (std::exchange(isNearThrough_[i], char{1}) == 0) nearThrough_.push_back(i), nearWith_[i] = i;
+        nearWith_[firstOf(nearWith_, i)] = firstOf(nearWith_, with);
+    };
+    for (const Through& one : contact_.goThrough()) {
+        const std::array<uint32_t, 3>& t = contact_.faces()[one.face];
+        if (cloth_.panelOf[one.a] == cloth_.panelOf[t[0]] || cloth_.isSewn(one.a) || cloth_.isSewn(t[0]) || cloth_.wornOver(one.a, t[0]) != 0) continue;
+        for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) add(i, i == one.a ? i : one.a);
+    }
+    constexpr int rings = 2;  // of triangles round it: so far the cloth is stretched by moving it out
+    std::size_t from = 0;
+    for (int ring = 0; ring < rings; ++ring)
+        for (const std::size_t to = nearThrough_.size(); from < to; ++from)
+            for (const uint32_t face : contact_.facesAt(nearThrough_[from]))
+                for (const uint32_t i : contact_.faces()[face]) add(i, nearThrough_[from]);
+    for (const uint32_t i : nearThrough_) nearWith_[i] = firstOf(nearWith_, i);
+    speedNearThrough_.resize(nearThrough_.size());
+    speedOfAll_.resize(cloth_.at.size());
+}
+
+void Solver::findSpeedOfPlaces() {
+    for (const uint32_t i : nearThrough_) speedOfAll_[i] = {};
+    for (const uint32_t i : nearThrough_)
+        if (cloth_.lightness[i] != 0.0) {
+            SpeedOfAll& all = speedOfAll_[nearWith_[i]];
+            all.push = all.push + cloth_.speed[i] * (1.0 / cloth_.lightness[i]), all.weight += 1.0 / cloth_.lightness[i];
+        }
+    for (const uint32_t i : nearThrough_)
+        if (SpeedOfAll& all = speedOfAll_[i]; all.weight > 0.0) all.push = all.push * (1.0 / all.weight);
+}
+
+void Solver::noteSpeedNearThrough() {
+    findSpeedOfPlaces();
+    for (std::size_t n = 0; n < nearThrough_.size(); ++n) speedNearThrough_[n] = length(cloth_.speed[nearThrough_[n]] - speedOfAll_[nearWith_[nearThrough_[n]]].push);
+}
+
+// Cloth is moved out by being set down elsewhere, which stretches the cloth round it. That stretch is no force of the cloth:
+// drawing itself together again it may bring the cloth back, but not throw it. So a particle there gets no faster than it was,
+// beside what falling gives it. That is measured from the speed all cloth there has together, which it keeps.
+void Solver::gainNoSpeedNearThrough(const Now& now) {
+    findSpeedOfPlaces();
+    for (std::size_t n = 0; n < nearThrough_.size(); ++n) {
+        const uint32_t i = nearThrough_[n];
+        if (cloth_.lightness[i] == 0.0) continue;
+        const Vec3 together = speedOfAll_[nearWith_[i]].push, own = cloth_.speed[i] - together;
+        const double fast = length(own), most = speedNearThrough_[n] + gravity * now.h;
+        if (fast > most) cloth_.speed[i] = together + own * (most / fast);
+    }
 }
 
 // Of the speed that a side has past the triangle it goes through a part is lost, and none of what they have together.
@@ -3495,6 +3556,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
             contact_.findCrossings(cloth_);
             lap(StepPart::Crossings);
             contact_.moveOut(cloth_);
+            findNearThrough();
             lap(StepPart::MoveOut);
             contact_.measureRoom(cloth_, now.touching);
             lap(StepPart::Room);
@@ -3502,6 +3564,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
         // Before the pass that pushes the cloth off the body; between two such, a plane is good enough.
         if (looksForSkin && sub % roomEvery == 0) findPlanes(now);
         lap(StepPart::Body);
+        noteSpeedNearThrough();
         onEach(strips_, [&](std::size_t piece, PartTimes& times) {
             Laps laps{.times = times};
             moveFreely(piece, now);
@@ -3577,6 +3640,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
         });
         // Last, so that a seam's two sides end every sub-step at the very same place.
         slowWhereThrough();
+        gainNoSpeedNearThrough(now);
         joinPlaces();
         joinSpeeds();
         lap(StepPart::Stitches);

@@ -447,6 +447,10 @@ private:
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
     void slowWhereThrough();
+    void findNearThrough();       // where two panels go through each other, and round there
+    void findSpeedOfPlaces();     // what the cloth at each such place has together
+    void noteSpeedNearThrough();
+    void gainNoSpeedNearThrough(const Now& now);
     void slowPast(const std::array<uint32_t, 5>& who, double part);
     void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
@@ -689,6 +693,9 @@ private:
     };
     std::vector<uint32_t> crossed_, movesWith_;  // those, and of each particle: another that it moves with, or itself
     std::vector<SpeedOfAll> speedOfAll_;         // of the first of those that move together
+    std::vector<uint32_t> nearThrough_, nearWith_;  // those and the cloth round them, since the last look; and of each: the first of its place
+    std::vector<double> speedNearThrough_;       // how fast each of them was past its place when the sub-step began
+    std::vector<char> isNearThrough_;
     std::vector<uint32_t> joined_;      // the particles that are one point with others, point after point
     std::vector<uint32_t> joinedEnds_;  // where each point's end in it
     std::vector<uint32_t> joinedWith_;                          // of each particle, as they are put together: another of its point, or itself
