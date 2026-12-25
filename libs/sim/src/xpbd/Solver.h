@@ -263,7 +263,7 @@ public:
     std::optional<uint32_t> goesWith(std::size_t panel) const {
         return panel < noWalls_.size() && noWalls_[panel] != 0 ? std::optional(groupOf_[panel]) : std::nullopt;
     }
-    void goOnAsItWent(std::vector<StoppedParticle> stopped, std::span<const std::optional<uint32_t>> goesWith);
+    void goOnAsItWent(const std::vector<StoppedParticle>& stopped, std::span<const std::optional<uint32_t>> goesWith);
     const WrongParts& parts() const { return wrongParts_; }
     WrongParts& parts() { return wrongParts_; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet

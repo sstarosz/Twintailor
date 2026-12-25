@@ -859,7 +859,7 @@ void Solver::goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopp
     for (std::size_t p = 0; p < stopped.size(); ++p)
         for (const auto& [i, asked] : stopped[p])
             if (firstOf_[p] != none && i < positions_[p].size()) all.push_back({firstOf_[p] + i, asked});
-    contact_.goOnAsItWent(std::move(all), goesWith);
+    contact_.goOnAsItWent(all, goesWith);
 }
 
 void Solver::drape(uint32_t panel) {
@@ -1939,8 +1939,8 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     nearby_ = std::move(made);
 }
 
-void SelfContact::goOnAsItWent(std::vector<StoppedParticle> stopped, std::span<const std::optional<uint32_t>> goesWith) {
-    stoppedIn_.assign(1, std::move(stopped));
+void SelfContact::goOnAsItWent(const std::vector<StoppedParticle>& stopped, std::span<const std::optional<uint32_t>> goesWith) {
+    stoppedIn_.assign(1, stopped);
     noWalls_.assign(goesWith.size(), 0);
     groupOf_.resize(goesWith.size());
     for (uint32_t panel = 0; panel < goesWith.size(); ++panel) noWalls_[panel] = goesWith[panel] ? 1 : 0, groupOf_[panel] = goesWith[panel].value_or(panel);
