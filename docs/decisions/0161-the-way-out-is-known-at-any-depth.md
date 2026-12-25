@@ -26,6 +26,9 @@
 ## What follows
 
 - The leg comes right at 64 of 64 starts, the shirt at 29 of 32.
+- The physics rating could not see any of this, as no set-up of it started cloth deeper than 4 cm in an upright body. It has five
+  now: a hung sheet in a ball, a sleeve in an arm and a trouser leg in a thigh. No new set-ups are otherwise added until the solver
+  work is done; the owner made this exception, as cloth inside a body is a basic case.
 - Cloth still leaves by the nearest skin, so a piece laid past the middle of an arm comes out on its other side.
 
 Tried, and not kept: to send a piece that lies along an arm, past its middle, to the side that its garment faces. A loose sleeve laid

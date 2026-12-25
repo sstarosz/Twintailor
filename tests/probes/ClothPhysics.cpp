@@ -2107,6 +2107,7 @@ Case swinging(double damping, double particles) {
 }
 
 constexpr const char* squeezeAdded = "2026-12-24 02:00";
+constexpr const char* insideAdded = "2026-12-25 12:00";
 
 // How fast the cloth goes at most from one step to another, which should be not at all.
 void askStillBetween(Case& made, Bench& bench, int from, int to) {
@@ -2213,6 +2214,109 @@ Case onARod(double radius, double particles) {
     for (const Vec3& each : bench.at(0)) highest = std::max(highest, each.y);
     made.asked.push_back({"way it slipped off the rod", 0, std::max(0.0, level - highest), 1, "cm"});
     askAtRest(made, bench);
+    return made;
+}
+
+// How cloth that starts up to `deep` inside a body has ended: outside, between its particles too, whole and at rest. It comes
+// out calmly, but nobody should have to wait for it.
+void askCameOut(Case& made, Bench& bench, double deep, int steps) {
+    constexpr double calmly = 20.0;  // cm/s
+    double outAt = steps / 60.0, deepest = 0.0;
+    for (int i = 0; i < steps; ++i) {
+        bench.step();
+        deepest = 0.0;
+        for (const std::vector<Vec3>& panel : bench.cloth->positions())
+            for (const Vec3& each : panel) deepest = std::max(deepest, -sim::distanceTo(bench.body, each));
+        if (deepest > 0.1) outAt = steps / 60.0;
+        else if (outAt == steps / 60.0) outAt = bench.cloth->time();
+    }
+    made.asked.push_back({"deepest under the skin at the end", 0, deepest * 10.0, 1, "mm"});
+    made.asked.push_back({"triangles the skin shows through", 0, static_cast<double>(bench.skinThrough()), 5, ""});
+    made.asked.push_back({"seconds until all of it is out, at most", deep / calmly, outAt, 0.3, "s", true});
+    double longest = 0.0;
+    for (uint32_t p = 0; p < bench.mesh.panels.size(); ++p) longest = std::max(longest, longestSide(bench, p));
+    made.asked.push_back({.what = "side pulled longest", .right = 0, .got = longest, .halfAt = 20, .unit = "%", .atMost = true, .within = 15});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
+}
+
+// A sheet hangs from its upper edge, and a ball sticks in it from behind, up to `deep` past the sheet: the way out is to
+// the front. Further than 4 cm in no surface was known to the solver, and up was taken for the way out.
+Case hungInABall(double deep, double particles) {
+    Case made{.test = "body", .name = words("a hung sheet that starts %.0f cm deep in a ball", deep), .particles = particles, .properties = {Property::OnBody, Property::Rest}, .added = insideAdded,
+              .says = "The sheet hangs from its upper edge, and a ball sticks " + words("%.0f", deep) + " cm through it from behind. The cloth inside should come out to the front, and the sheet hang down over the front of the ball, whole and at rest."};
+    constexpr double radius = 12.0, wide = 40.0, tall = 44.0, level = 100.0;
+    const Vec3 middle{0.3, level + 2.0, 0.0};
+    Setup setup;
+    setup.body = tests::limb(middle, middle, radius, radius, 48);
+    setup.sheet(wide, tall, setup.document.add(Fabric{}), particles, {{0, level, radius - deep}, {1, 0, 0}, {0, 1, 0}});
+    Bench bench(setup, made, 360, 2 * framesShown);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (bench.flat[0][i].y > tall / 2.0 - 0.01) bench.cloth->pin(0, i);
+    askCameOut(made, bench, deep, 360);
+    // Its upper edge holds it out to both sides as a tent, so it may hang further out than the foremost place of the ball.
+    double front = 0.0, low = 0.0;
+    int count = 0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i)
+        if (const Vec2 at = bench.flat[0][i]; at.y < -tall / 2.0 + 0.01 && std::abs(at.x) < 4.0) front += bench.at(0)[i].z, low += bench.at(0)[i].y, ++count;
+    if (count == 0) throw std::runtime_error(made.name + ": no particle is at the middle of its lower edge.");
+    const double hangs = tall - std::hypot(level + tall / 2.0 - middle.y, deep);
+    made.asked.push_back({"way its lower edge is behind the front of the ball, at most", 0, radius - front / count, 1, "cm", true});
+    made.asked.push_back({.what = "its lower edge, below the middle of the ball", .right = hangs, .got = middle.y - low / count, .halfAt = 1, .unit = "cm", .within = 1});
+    return made;
+}
+
+// Two halves of a tube are laid round a limb and beside its middle, so that one side starts up to `deep` in it, as a sleeve
+// or a trouser leg does that is laid roughly in its place, and are sewn to each other there. The limb is an arm, level,
+// or a thigh, upright and wider below, where up is no way out.
+Case halvesInside(bool thigh, double deep, double particles) {
+    const std::string limb = thigh ? "a thigh" : "an arm";
+    Case made{.test = "body", .name = (thigh ? "a trouser leg" : "a sleeve") + words(" of two halves that starts %.0f cm deep in ", deep) + limb, .particles = particles, .properties = {Property::OnBody, Property::Seam, Property::Rest}, .added = insideAdded,
+              .says = "Two halves are laid round " + limb + ", but so far to one side that some of the cloth starts " + words("%.0f", deep) + " cm deep in it, and are sewn together there. All of it should come out, on its own side, and end round " + limb + ", shut, as long as it was cut and with none of it through itself."};
+    constexpr double tall = 24.0;
+    const double radius = thigh ? 10.0 : armOfSleeves, round = radius + (thigh ? 2.0 : 1.5), aside = deep + round - radius;
+    const Vec3 middle{0, 100, 0}, along = thigh ? Vec3{0, 1, 0} : Vec3{1, 0, 0}, u = thigh ? Vec3{1, 0, 0} : Vec3{0, 1, 0}, v = cross(along, u);
+    Setup setup;
+    setup.body = tests::limb(middle - along * 40, middle + along * 40, radius + (thigh ? 4.0 : 0.0), radius - (thigh ? 4.0 : 0.0), 48);
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> one, other;
+    const auto half = [&](double from, OpRef<Rect>& rect) {
+        const PanelId panel = setup.sheet(pi * round, tall, fabric, particles, {}, &rect);
+        // Neither the seams nor the middle of a half lies right on the way out. The seams start a little open.
+        constexpr double towards = pi / 3.0, open = 0.94;
+        setup.bent.back() = [=](Vec2 at) {
+            const double angle = from + at.x / round * open;
+            return middle + (u * std::cos(towards) + v * std::sin(towards)) * aside + along * at.y + (u * std::cos(angle) + v * std::sin(angle)) * round;
+        };
+        return panel;
+    };
+    const PanelId a = half(pi / 2.0, one), b = half(1.5 * pi, other);
+    setup.document.add(Seam::between({a, one.right()}, {b, other.left()}));
+    setup.document.add(Seam::between({b, other.right()}, {a, one.left()}));
+    Bench bench(setup, made, 240, 2 * framesShown);
+    askCameOut(made, bench, deep, 240);
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    // Where its upper and its lower edge are along the limb: on average, and where they come nearest to each other.
+    double upper = 0.0, lower = 0.0, high = 1e9, low = -1e9;
+    int above = 0, below = 0;
+    for (const uint32_t p : {0U, 1U})
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            const double at = dot(bench.at(p)[i] - middle, along);
+            if (bench.flat[p][i].y > tall / 2.0 - 0.01) upper += at, high = std::min(high, at), ++above;
+            if (bench.flat[p][i].y < -tall / 2.0 + 0.01) lower += at, low = std::max(low, at), ++below;
+        }
+    made.asked.push_back({.what = "length along " + limb, .right = tall, .got = upper / above - lower / below, .halfAt = 0.05 * tall, .unit = "cm", .within = 0.02 * tall});
+    // Cloth that came out on the wrong side lies beside the limb and leaves its skin bare: looked at from the skin
+    // between the two edges, out to all sides.
+    constexpr int levels = 9, ways = 24;
+    int bare = 0;
+    for (int i = 0; i < levels; ++i)
+        for (int k = 0; k < ways; ++k) {
+            const double at = low + (high - low) * (i + 0.5) / levels, angle = 2.0 * pi * k / ways + 0.01;
+            const Vec3 out = u * std::cos(angle) + v * std::sin(angle), skin = middle + along * at + out * (radius - (thigh ? at / 10.0 : 0.0));
+            bare += high > low && (coveredBy(bench, 0, skin, out) || coveredBy(bench, 1, skin, out)) ? 0 : 1;
+        }
+    made.asked.push_back({"part of " + limb + " that is bare between the two edges", 0, 100.0 * bare / (levels * ways), 5, "%"});
     return made;
 }
 
@@ -3052,6 +3156,9 @@ int main(int argc, char** argv) {
                 for (const double room : {0.8, 0.5}) ask([=] { return squeezedLayers(room, particles); });
                 ask([=] { return armpit(0.6, particles); });
                 ask([=] { return onARod(0.5, particles); });
+                for (const double deep : {3.0, 10.0}) ask([=] { return hungInABall(deep, particles); });
+                ask([=] { return halvesInside(false, 3, particles); });
+                for (const double deep : {2.0, 8.0}) ask([=] { return halvesInside(true, deep, particles); });
             }
             if (wanted("several")) {
                 for (const bool allSides : {true, false}) ask([=] { return square(allSides, particles); });
