@@ -39,7 +39,8 @@ struct Going {
     // too: what pulls and what holds it push a particle to and fro between sub-steps.
     std::vector<std::vector<Vec3>> speeds;
     // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
-    double eagerness = 1.0;
+    double eagerness = 1.0;  // of a panel through itself; the rest of what came of it:
+    PushedOut pushedOut{};
     // Where each particle was when near cloth was last searched for, and how many cm round all of them: how far a particle may go in
     // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
     std::vector<std::vector<SearchedFrom>> searchedAt{};
@@ -138,6 +139,7 @@ public:
     // part when a sewing ended. Draped cloth keeps its weight and friction,
     // also while a new seam is drawn closed; continued() carries it over.
     std::vector<uint32_t> draped() const;
+    bool isDraped(uint32_t panel) const;  // whether it is one of them
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.

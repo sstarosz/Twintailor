@@ -11,6 +11,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -113,7 +114,48 @@ void expectAll(const Crumpled& cloth, double reach, const std::string& which)
     EXPECT((sorted(cloth.found(reach)) == sorted(inTurn)), which + ": each pair that is near is found, once");
 }
 
+// Of `stretches` that work at once, one finds as many as `most` and the others next to nothing.
+void find(Finds<uint32_t>& finds, std::size_t stretches, uint32_t most)
+{
+    std::vector<std::jthread> threads;
+    for (std::size_t stretch = 0; stretch < stretches; ++stretch)
+        threads.emplace_back([&finds, stretch, most] {
+            Finds<uint32_t>::Into found(finds, stretch);
+            for (uint32_t n = 0; stretch == 0 && n < most; ++n) found.push_back(n);
+            if (stretch != 0) found.push_back(most + static_cast<uint32_t>(stretch));
+        });
+}
+
+std::vector<uint32_t> allOf(const Finds<uint32_t>& finds)
+{
+    std::vector<uint32_t> all;
+    for (std::size_t run = 0; run < finds.size(); ++run) all.insert(all.end(), finds[run].begin(), finds[run].end());
+    std::ranges::sort(all);
+    return all;
+}
+
 } // namespace
+
+TEST_CASE("what stretches find in the memory they share is all there, once, also where there is more than room for")
+{
+    constexpr std::size_t stretches = 8;
+    for (const uint32_t most : {0U, 1U, 256U, 257U, 5000U, 100000U}) {
+        Finds<uint32_t> finds;
+        std::vector<uint32_t> expected;
+        for (uint32_t n = 0; n < most; ++n) expected.push_back(n);
+        for (uint32_t stretch = 1; stretch < stretches; ++stretch) expected.push_back(most + stretch);
+        // The first time there is room for 5000 only; the next time there is for all.
+        for (int time = 0; time < 2; ++time) {
+            finds.ready(stretches, 5000);
+            find(finds, stretches, most);
+            EXPECT((allOf(finds) == expected), std::to_string(most) + " found by one stretch are kept");
+            const Finds<uint32_t> copied = finds;
+            EXPECT((allOf(copied) == expected), "and a copy has them too");
+        }
+        finds.ready(stretches, 5000);
+        EXPECT((allOf(finds).empty()), "and made ready again it is empty");
+    }
+}
 
 TEST_CASE("the search finds just the pairs that trying every pair finds")
 {
@@ -274,9 +316,9 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
         return turn(p, q, r, a) != turn(p, q, r, b) && turn(a, b, q, r) == round && turn(a, b, r, p) == round;
     };
     std::set<std::pair<uint32_t, uint32_t>> may;
-    for (const auto& lists : {some.mayPierce(), some.movedMayPierce(moved, piercing / 2.0)})
-        for (const std::vector<Nearby::Pierce>& list : lists)
-            for (const auto& [side, face] : list) may.emplace(side, face);
+    for (const Finds<Nearby::Pierce>* finds : {&some.mayPierce(), &some.movedMayPierce(moved, piercing / 2.0)})
+        for (std::size_t run = 0; run < finds->size(); ++run)
+            for (const auto& [side, face] : (*finds)[run]) may.emplace(side, face);
     std::set<std::pair<uint32_t, uint32_t>> pairs;
     for (const Touch& touch : all)
         if (touch.sides) pairs.emplace(touch.which[0], touch.which[1]);

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -15,6 +16,17 @@ struct SearchedFrom {
     Vec3 at{};
     double further = 0.0;
     friend bool operator==(const SearchedFrom&, const SearchedFrom&) = default;
+};
+
+// What came of pushing cloth that goes through cloth out again. Each first of panels that go through themselves, then of one through
+// another.
+struct PushedOut {
+    static constexpr std::uint32_t notYet = std::numeric_limits<std::uint32_t>::max();
+    double between = 1.0;                              // SavedDrape::eagerness of one panel through another
+    std::array<std::uint32_t, 2> fewest{notYet, notYet};  // crossings that were left, at the least
+    std::array<std::uint32_t, 2> inVain{};                // times in a row that left no fewer
+    std::uint32_t leftSome = 0;                           // times in a row that left any
+    friend bool operator==(const PushedOut&, const PushedOut&) = default;
 };
 
 // The cloth of one panel as it hung: its particles, each where it is in the
@@ -40,6 +52,7 @@ struct SavedDrape {
     double time = 0.0;    // seconds of cloth time
     bool sewing = false;  // its seams were still closing
     double eagerness = 1.0;  // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
+    PushedOut pushedOut{};        // and what came of that
     double searchedWithin = 0.0;  // sim::Going::searchedWithin
     std::vector<DrapedPanel> panels;
     friend bool operator==(const SavedDrape&, const SavedDrape&) = default;

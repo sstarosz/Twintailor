@@ -2584,6 +2584,26 @@ TEST_CASE("a stitch left a little open when sewing ended is not drawn in again a
     EXPECT((!carriedLater.sewing() && carriedLater.openSeams().empty()), "a stitch that opened after sewing ended is as closed as it was");
 }
 
+TEST_CASE("cloth that goes through cloth, draped again as it was, is pushed out as hard as before, and given up as soon")
+{
+    Document doc;
+    for (const double turn : {0.0, 90.0}) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 20, 0}, .turn = turn});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc));
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (int step = 0; step < 60; ++step) cloth.step(Body{});
+    Going going;
+    cloth.going(going);
+    REQUIRE(going.pushedOut.leftSome > 30);
+    REQUIRE(going.pushedOut.between < 1.0);
+    Going again;
+    Cloth::resumed(mesh, cloth.positions(), cloth.time(), true, going).going(again);
+    EXPECT((again.pushedOut == going.pushedOut && again.eagerness == going.eagerness), "with all that came of it so far");
+}
+
 TEST_CASE("a seam left open is no longer reported once it closes")
 {
     Document doc;

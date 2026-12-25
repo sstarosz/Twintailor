@@ -159,8 +159,14 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
-    double eagerness() const { return std::min(tried_[0].eagerness, tried_[1].eagerness); }
-    void setEagerness(double eagerness) { for (Tried& of : tried_) of.eagerness = eagerness; }
+    void triedSoFar(double& eagerness, PushedOut& pushed) const {
+        eagerness = tried_[0].eagerness;
+        pushed = {.between = tried_[1].eagerness, .fewest = {tried_[0].fewest, tried_[1].fewest}, .inVain = {tried_[0].inVain, tried_[1].inVain}, .leftSome = inVain_};
+    }
+    void goOnTrying(double eagerness, const PushedOut& pushed) {
+        tried_ = {Tried{eagerness, pushed.fewest[0], pushed.inVain[0]}, Tried{pushed.between, pushed.fewest[1], pushed.inVain[1]}};
+        inVain_ = pushed.leftSome;
+    }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
     const std::vector<double>& searchedFurther() const { return further_; }  // and how much further round each
@@ -204,17 +210,18 @@ private:
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     enum class Beside : std::uint8_t { Nothing = 0, ItsGarment = 1, Another = 2 };
     std::vector<std::uint8_t> besideLayer_;       // of each particle: whether the search found another panel near it, or a fold of its own: of its garment, of another, or both
-    std::size_t inVain_ = 0;                      // how many times in a row tangled cloth was moved out and some was left
+    uint32_t inVain_ = 0;                         // how many times in a row tangled cloth was moved out and some was left
     // What came of moving tangled cloth out, since the last time it was tried anew:
     struct Tried {
         double eagerness = 1.0;                                          // how much of its way out it is moved: less while it does not come out
-        std::size_t fewest = std::numeric_limits<std::size_t>::max();  // crossings whose way out is guessed that were left, at the least
-        int inVain = 0;                                                  // times in a row that left no fewer
+        uint32_t fewest = PushedOut::notYet;                             // crossings whose way out is guessed that were left, at the least
+        uint32_t inVain = 0;                                             // times in a row that left no fewer
     };
     std::array<Tried, 2> tried_{};  // of panels through themselves, and of one through another
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
-    std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
+    Finds<Through> throughIn_;
+    Finds<uint32_t> folded_;                      // of the listed pairs, the sides that are neighbours
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> push_, pushAlone_;          // of each particle: how far it is moved out this time, and what it would be moved by itself
     struct MovedLayers {
@@ -412,8 +419,8 @@ public:
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
-    double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
-    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    void triedSoFar(double& eagerness, PushedOut& pushed) const { contact_.triedSoFar(eagerness, pushed); }  // Going::eagerness, pushedOut
+    void goOnTrying(double eagerness, const PushedOut& pushed) { contact_.goOnTrying(eagerness, pushed); }
     void searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const;  // Going::searchedAt
     void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }

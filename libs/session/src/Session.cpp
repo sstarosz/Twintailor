@@ -684,7 +684,7 @@ SceneState Session::state() const {
     eraseGone(state.hiddenMeasurements, document());
     if (!clothShown()) return state;
     const ClothNews& cloth = state_->cloth;
-    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .searchedWithin = cloth.going.searchedAt.empty() ? 0.0 : cloth.going.searchedWithin, .panels = {}};
+    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .pushedOut = cloth.going.pushedOut, .searchedWithin = cloth.going.searchedAt.empty() ? 0.0 : cloth.going.searchedWithin, .panels = {}};
     const std::vector<sim::PanelMesh>& panels = cloth.mesh->panels;
     for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
         const sim::PanelMesh& panel = panels[p];
@@ -707,7 +707,7 @@ void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
     sim::ClothMesh then;
     sim::Placement thenAt;
-    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness, .searchedAt = {}, .searchedWithin = drape.searchedWithin};
+    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness, .pushedOut = drape.pushedOut, .searchedAt = {}, .searchedWithin = drape.searchedWithin};
     for (const DrapedPanel& draped : drape.panels) {
         if (draped.triangles.empty() || draped.at.size() != draped.flat.size()) continue;
         sim::PanelMesh panel;
@@ -728,7 +728,7 @@ void Session::hang(const SavedDrape& drape) {
 
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());
-    sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness};
+    sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness, .pushedOut = drape.pushedOut};
     going.searchedAt.resize(mesh->panels.size()), going.searchedWithin = drape.searchedWithin;
     std::vector<std::size_t> otherwise;  // panels meshed differently now
     std::vector<std::uint32_t> draped;   // panels whose cloth has hung

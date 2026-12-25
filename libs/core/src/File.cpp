@@ -231,7 +231,7 @@ void write(std::string& out, const Avatar& avatar) {
 // How the scene was left: a line for each thing deactivated ("frozen", the word
 // files have had for it), frozen ("still") or hidden, then the
 // drape: how many panels' cloth follows, "eager" and SavedDrape::eagerness if
-// that is not 1, "searched" and SavedDrape::searchedWithin if that is known,
+// that is not 1, "pushed" and SavedDrape::pushedOut once cloth was pushed out, "searched" and SavedDrape::searchedWithin if that is known,
 // and for each panel its anchor, how many particles (flat u v, space x y z) and
 // triangles, "draped" if it has hung, then a line for each, one for how fast
 // each particle goes ("s") and one for where it was when near cloth was last
@@ -248,6 +248,8 @@ void write(std::string& out, const SceneState& state) {
     if (!state.drape) return;
     add(out, "drape {} {:d} {}", state.drape->time, state.drape->sewing, state.drape->panels.size());
     if (state.drape->eagerness != 1.0) add(out, " eager {}", state.drape->eagerness);
+    if (const PushedOut& pushed = state.drape->pushedOut; pushed != PushedOut{} || state.drape->eagerness != 1.0)
+        add(out, " pushed {} {} {} {} {} {}", pushed.between, pushed.fewest[0], pushed.fewest[1], pushed.inVain[0], pushed.inVain[1], pushed.leftSome);
     if (state.drape->searchedWithin > 0.0) add(out, " searched {}", state.drape->searchedWithin);
     out += '\n';
     for (const DrapedPanel& cloth : state.drape->panels) {
@@ -957,6 +959,13 @@ private:
             if (what == "eager") {
                 state_.drape->eagerness = words.real();
                 if (state_.drape->eagerness < 0.0 || state_.drape->eagerness > 1.0) throw Problem{"cloth is pushed out with 0 to 1 of the full strength"};
+                state_.drape->pushedOut.between = state_.drape->eagerness;  // "pushed" after it says otherwise
+            } else if (what == "pushed") {
+                PushedOut& pushed = state_.drape->pushedOut;
+                pushed.between = words.real();
+                for (std::uint32_t* const times : {&pushed.fewest[0], &pushed.fewest[1], &pushed.inVain[0], &pushed.inVain[1], &pushed.leftSome})
+                    *times = static_cast<std::uint32_t>(words.count(PushedOut::notYet));
+                if (pushed.between < 0.0 || pushed.between > 1.0) throw Problem{"cloth is pushed out with 0 to 1 of the full strength"};
             } else if (what == "searched") {
                 state_.drape->searchedWithin = words.real();
                 if (state_.drape->searchedWithin <= 0.0) throw Problem{"near cloth is searched for within more than 0 cm"};
