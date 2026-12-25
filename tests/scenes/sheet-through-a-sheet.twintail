@@ -1,0 +1,23 @@
+twintailor 5
+next 13
+fabric 0 "Cotton Poplin" 0.1 209 212 219 physics 200 5 0.35 stretch 1 2 1.2 damping 30
+fabric 9 "Other" 0.1 240 170 60 physics 200 5 0.35 stretch 1 2 1.2 damping 30
+panel 1 "bar behind" 0 40 0 0 2
+arrange 0 100 0 0 0 0 0
+op 2 Rect 1 2 n 40 n 4 0 0
+panel 3 "sheet behind" 0 0 0 0 2
+arrange 0 78 1.5 0 -4 0 0
+op 4 Rect 1 2 n 40 n 40 0 0
+panel 5 "bar in front" 0 100 0 0 2
+arrange 0 100 3 0 0 0 0
+op 6 Rect 1 2 n 34 n 4 0 0
+panel 7 "sheet in front" 0 150 0 0 2
+arrange 0 78 1.5 0 4 0 0
+panelfabric 9
+op 8 Rect 1 2 n 34 n 40 0 0
+seam 10 1 1 e 2 0 0 0 e 2 0 0 1 1 1 3 e 4 2 0 1 e 4 2 0 0 0
+seam 11 1 5 e 6 0 0 0 e 6 0 0 1 1 1 7 e 8 2 0 1 e 8 2 0 0 0
+still 1
+still 5
+body hidden
+end
