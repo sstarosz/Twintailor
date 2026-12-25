@@ -127,6 +127,7 @@ struct SolverParts {
             {"speed, borders", onBorders([](Solver& s, std::size_t p, const Now&) {
                  if (!s.isSewn(p)) s.slowBending(p);
              }), Changes::Speeds},
+            {"speed where cloth is through", [](Solver& s, const Now&) { s.slowWhereThrough(); }, Changes::Speeds},
             {"joined seams", [](Solver& s, const Now&) { s.joinPlaces(); }},
             {"joined seams, speed", [](Solver& s, const Now&) { s.joinSpeeds(); }, Changes::Speeds},
             {"keep from turning", [](Solver& s, const Now&) { s.keepFromTurning(); }, Changes::Speeds, [](const Solver& s, const Now&, int) { return s.sewing(); }},

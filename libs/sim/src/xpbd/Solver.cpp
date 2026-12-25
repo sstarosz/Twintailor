@@ -1496,7 +1496,7 @@ bool WrongParts::findSmallerKind(std::span<const std::array<uint32_t, 3>> faces,
             }
         }
         if (!sure || way_.size() < 2 || (holds[0] && holds[1])) continue;
-        const int back = holds[0] ? 2 : holds[1] ? 1 : areas[0] < areas[1] ? 1 : 2;
+        const uint8_t back = holds[0] ? 2 : holds[1] ? 1 : areas[0] < areas[1] ? 1 : 2;
         for (const uint32_t g : way_)
             if (groups_[g].kind == back) groups_[g].back = found = true;
     }
