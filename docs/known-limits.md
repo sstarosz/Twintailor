@@ -547,6 +547,8 @@ label on GitHub.
   the nearest edge too.
 - A shirt laid 2 to 4 cm to one side can stay caught in a shoulder or an armpit, stretched to twice its length and more. Lay it
   nearer to the middle, or pull it out by hand.
+- Cloth stretched over a body, a tight tube on a cone, can slip when a change makes it again as it was: by more than a millimetre at
+  15 of 384 starts, at some of them by more than a centimetre.
 - Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
   loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep

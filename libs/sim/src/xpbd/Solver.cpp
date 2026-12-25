@@ -2579,12 +2579,18 @@ void Solver::findCaught() {
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) one.by = none, one.now = 0;
     }
-    // And a stitch whose sides have not met: held off the skin, they never would. Drawn in, with the body between its two sides,
-    // it pulls them through the body as cloth that is pulled long is pulled.
+    // And a stitch whose sides have not met: held off the skin, they never would. If it hangs open with the body between its two
+    // sides once its garment is drawn in, it pulls them through as cloth that is pulled long is pulled. Not at the very moment it
+    // is drawn in: most still find their way round then, and a sleeve's seam was pulled through the shoulder to the wrong side.
+    constexpr double hangsOpenAfter = 0.04;  // s
+    const auto hangsOpen = [&](const Thread& thread) {
+        const double since = drawnInAt_[cloth_.panelOf[thread.a]];
+        return since >= 0.0 && time_ - since >= hangsOpenAfter;
+    };
     for (const Thread& thread : threads_) {
         if (!thread.holds || gapOf(thread) <= joinedWithin) continue;
         const Vec3 one = cloth_.at[thread.b], other = sewnTo(thread);
-        const std::uint8_t how = thread.left == 0.0 && skin_->contact((one + other) * 0.5).distance < 0.0 ? pulledByItsSeam : std::uint8_t{1};
+        const std::uint8_t how = hangsOpen(thread) && skin_->contact((one + other) * 0.5).distance < 0.0 ? pulledByItsSeam : std::uint8_t{1};
         for (const uint32_t i : {thread.a, thread.b}) caught_[i] = std::max(caught_[i], how);
     }
     // Cloth that is pulled long has to get past the middle of an arm at once, or the skin puts it back: held to its room, it
