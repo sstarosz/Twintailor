@@ -2282,9 +2282,9 @@ Case halvesInside(bool thigh, double deep, double particles) {
     OpRef<Rect> one, other;
     const auto half = [&](double from, OpRef<Rect>& rect) {
         const PanelId panel = setup.sheet(pi * round, tall, fabric, particles, {}, &rect);
-        // Neither the seams nor the middle of a half lies right on the way out. The seams start a little open.
-        constexpr double towards = pi / 3.0, open = 0.94;
         setup.bent.back() = [=](Vec2 at) {
+            // Neither the seams nor the middle of a half lies right on the way out. The seams start a little open.
+            constexpr double towards = pi / 3.0, open = 0.94;
             const double angle = from + at.x / round * open;
             return middle + (u * std::cos(towards) + v * std::sin(towards)) * aside + along * at.y + (u * std::cos(angle) + v * std::sin(angle)) * round;
         };
