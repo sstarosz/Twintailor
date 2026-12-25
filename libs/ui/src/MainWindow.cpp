@@ -807,6 +807,12 @@ void MainWindow::setViewLayout(ViewLayout layout) {
 // What each part of the window reports, and what that changes.
 
 void MainWindow::connectParts() {
+    // What a part reports of a thing, answered with one command. One that has gone since is left alone.
+    const auto runs = [this](auto* part, auto reported, auto command) {
+        connect(part, reported, this, [this, command](auto of, auto... what) {
+            if (session_.document().contains(of)) answer(session_.run(command(of, what...)));
+        });
+    };
     // ---- What the user did, and what it changes ----
     connect(shelf_, &Shelf::toolChosen, this, [this](Tool tool) {
         stopPicking();
@@ -900,9 +906,7 @@ void MainWindow::connectParts() {
         if (wanted != session_.document().get(fabric).name) answer(session_.run(session::RenameFabric{fabric, wanted}));
         else refresh();  // without the spaces round it
     });
-    connect(outliner_, &Outliner::fabricDeleteRequested, this, [this](FabricId fabric) {
-        if (session_.document().contains(fabric)) answer(session_.run(session::RemoveFabric{fabric}));
-    });
+    runs(outliner_, &Outliner::fabricDeleteRequested, [](FabricId fabric) { return session::RemoveFabric{fabric}; });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::panelsPicked, this, [this](const std::vector<PanelId>& panels, session::Pick how) {
         drafting_.handle(session_, session::SelectPanels{panels, panelsAreSelected() ? how : session::Pick::Replace});
@@ -1019,9 +1023,7 @@ void MainWindow::connectParts() {
     connect(parameters_, &ParametersPanel::addRequested, this, [this](Unit unit) {
         answer(session_.run(session::AddParameter{.value = unit == Unit::Fraction ? Expr(0.5) : Expr(10_cm), .unit = unit}));
     });
-    connect(parameters_, &ParametersPanel::duplicateRequested, this, [this](Param parameter) {
-        if (session_.document().contains(parameter)) answer(session_.run(session::AddParameter{.copyOf = parameter}));
-    });
+    runs(parameters_, &ParametersPanel::duplicateRequested, [](Param parameter) { return session::AddParameter{.copyOf = parameter}; });
     connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
         onceShown([this, measurement, wanted = name.toStdString()] {
             if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, wanted}));
@@ -1052,9 +1054,7 @@ void MainWindow::connectParts() {
         answer(session_.run(session::PlaceMeasurement{measurement, doc.get(measurement).spots, lie}));
     });
     connect(parameters_, &ParametersPanel::placeRequested, this, [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
-    connect(parameters_, &ParametersPanel::measurementRemoved, this, [this](MeasurementId measurement) {
-        if (session_.document().contains(measurement)) answer(session_.run(session::RemoveMeasurement{measurement}));
-    });
+    runs(parameters_, &ParametersPanel::measurementRemoved, [](MeasurementId measurement) { return session::RemoveMeasurement{measurement}; });
     connect(parameters_, &ParametersPanel::measurementPointed, this, [this](std::optional<MeasurementId> measurement) {
         litMeasurement_ = measurement;
         showSpace();
@@ -1083,9 +1083,7 @@ void MainWindow::connectParts() {
             if (field) field->setText(QString::fromStdString(session_.document().get(parameter).name));
         });
     });
-    connect(parameters_, &ParametersPanel::removeRequested, this, [this](Param parameter) {
-        if (session_.document().contains(parameter)) answer(session_.run(session::RemoveParameter{parameter}));
-    });
+    runs(parameters_, &ParametersPanel::removeRequested, [](Param parameter) { return session::RemoveParameter{parameter}; });
     connect(outliner_, &Outliner::renamed, this, [this](PanelId panel, const QString& name) {
         if (!session_.document().contains(panel)) return;
         const std::string wanted = name.trimmed().toStdString();
@@ -1098,7 +1096,7 @@ void MainWindow::connectParts() {
         say(QString::fromStdString(renamed.error()), true);
         refresh();  // shows the old name again
     });
-    connect(attributes_, &AttributeEditor::layerSwitched, this, [this](OpId layer, bool on) { answer(session_.run(session::SwitchLayer{layer, on})); });
+    runs(attributes_, &AttributeEditor::layerSwitched, [](OpId layer, bool on) { return session::SwitchLayer{layer, on}; });
     connect(attributes_, &AttributeEditor::layerRenamed, this, [this](OpId layer, const QString& name) {
         onceShown([this, layer, wanted = name.toStdString()] {
             if (session_.document().contains(layer)) answer(session_.run(session::RenameLayer{layer, wanted}));
@@ -1150,41 +1148,21 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::seamDragged, this, [this](const session::FoldSeam& fold, session::DragPhase phase) {
         if (session_.document().contains(fold.seam)) dragField(phase, fold);
     });
-    connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
-        if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
-    });
-    connect(attributes_, &AttributeEditor::seamRemoved, this, [this](SeamId seam) {
-        if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
-    });
+    runs(attributes_, &AttributeEditor::seamSwitched, [](SeamId seam, bool on) { return session::SwitchSeam{seam, on}; });
+    runs(attributes_, &AttributeEditor::seamRemoved, [](SeamId seam) { return session::RemoveSeam{seam}; });
     connect(outliner_, &Outliner::seamDeleteRequested, this, [this](SeamId seam) {
         // One of several selected: they all go, as with Delete on the table.
         if (std::ranges::contains(drafting_.selection.seams, seam)) on(session::DeleteSelection{});
         else if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
     });
-    connect(attributes_, &AttributeEditor::panelReferenceChosen, this, [this](OpId layer, ReferenceId reference, PanelId panel) {
-        answer(session_.run(session::SetReference{layer, reference, Reference(panel)}));
-    });
-    connect(attributes_, &AttributeEditor::cutSideChosen, this, [this](OpId layer, Cut::Side side) {
-        answer(session_.run(session::SetCutSide{OpRef<Cut>(layer), side}));
-    });
-    connect(attributes_, &AttributeEditor::pointMeasureChosen, this, [this](OpId layer, AddPoint::Measured measured) {
-        answer(session_.run(session::SetPointMeasure{OpRef<AddPoint>(layer), measured}));
-    });
-    connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
-        answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
-    });
-    connect(attributes_, &AttributeEditor::dartLegsChosen, this, [this](OpId layer, Dart::Legs legs) {
-        answer(session_.run(session::SetDartLegs{OpRef<Dart>(layer), legs}));
-    });
-    connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
-        answer(session_.run(session::SetKeeping{layer, keeping}));
-    });
-    connect(attributes_, &AttributeEditor::mirrorLastChanged, this, [this](OpId layer, bool last) {
-        answer(session_.run(session::SetMirrorLast{OpRef<Mirror>(layer), last}));
-    });
-    connect(attributes_, &AttributeEditor::instanceChanged, this, [this](OpId layer, bool mirrored, bool exact) {
-        answer(session_.run(session::SetInstance{OpRef<Instance>(layer), mirrored, exact}));
-    });
+    runs(attributes_, &AttributeEditor::panelReferenceChosen, [](OpId layer, ReferenceId reference, PanelId panel) { return session::SetReference{layer, reference, Reference(panel)}; });
+    runs(attributes_, &AttributeEditor::cutSideChosen, [](OpId layer, Cut::Side side) { return session::SetCutSide{OpRef<Cut>(layer), side}; });
+    runs(attributes_, &AttributeEditor::pointMeasureChosen, [](OpId layer, AddPoint::Measured measured) { return session::SetPointMeasure{OpRef<AddPoint>(layer), measured}; });
+    runs(attributes_, &AttributeEditor::pleatKindChosen, [](OpId layer, Pleats::Kind kind) { return session::SetPleatKind{OpRef<Pleats>(layer), kind}; });
+    runs(attributes_, &AttributeEditor::dartLegsChosen, [](OpId layer, Dart::Legs legs) { return session::SetDartLegs{OpRef<Dart>(layer), legs}; });
+    runs(attributes_, &AttributeEditor::lengthKeepingChosen, [](OpId layer, SetLength::Keeping keeping) { return session::SetKeeping{layer, keeping}; });
+    runs(attributes_, &AttributeEditor::mirrorLastChanged, [](OpId layer, bool last) { return session::SetMirrorLast{OpRef<Mirror>(layer), last}; });
+    runs(attributes_, &AttributeEditor::instanceChanged, [](OpId layer, bool mirrored, bool exact) { return session::SetInstance{OpRef<Instance>(layer), mirrored, exact}; });
     connect(attributes_, &AttributeEditor::layerMoved, this, [this](OpId layer, std::size_t to) {
         // A layer dragged to where it cannot go is quietly left where it is.
         if (const auto moved = session_.run(session::MoveLayer{layer, to})) answer(moved);
@@ -1323,9 +1301,7 @@ void MainWindow::connectParts() {
     connect(shelf_, &Shelf::placeFromTableRequested, this, [this] {
         if (const std::optional<PanelId> selected = drafting_.selection.panel) answer(session_.run(session::PlaceFromTable{*selected}));
     });
-    connect(outliner_, &Outliner::baseOnlyChanged, this, [this](PanelId panel, bool baseOnly) {
-        if (session_.document().contains(panel)) answer(session_.run(session::SetConstruction{panel, baseOnly}));
-    });
+    runs(outliner_, &Outliner::baseOnlyChanged, [](PanelId panel, bool baseOnly) { return session::SetConstruction{panel, baseOnly}; });
     connect(outliner_, &Outliner::deleteRequested, this, [this](PanelId panel) {
         on(session::DeletePanel{panel});
     });
@@ -1392,11 +1368,22 @@ void MainWindow::connectParts() {
 namespace {
 
 // A menu item that calls `does`; the same in every Qt 6.
-template <class Does>
-QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, QObject* owner, Does does) {
+template <class Owner, class Does>
+QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, Owner* owner, Does does) {
     QAction* action = menu->addAction(text);
     action->setShortcut(shortcut);
     QObject::connect(action, &QAction::triggered, owner, does);
+    return action;
+}
+
+// One that is on or off, with a tick.
+template <class Owner, class Does>
+QAction* switchItem(QMenu* menu, const QString& text, const char* name, bool on, const QString& tip, Owner* owner, Does does) {
+    QAction* action = item(menu, text, {}, owner, does);
+    action->setObjectName(name);
+    action->setCheckable(true);
+    action->setChecked(on);
+    action->setToolTip(tip);
     return action;
 }
 
@@ -1484,59 +1471,26 @@ void MainWindow::buildMenus() {
         tick();
     })->setObjectName("freezePanels");
     view->addSeparator();
-    seeThroughAction_ = view->addAction("See-through body");
-    seeThroughAction_->setObjectName("seeThroughBody");
-    seeThroughAction_->setCheckable(true);
-    seeThroughAction_->setChecked(session_.bodySeeThrough());
-    connect(seeThroughAction_, &QAction::triggered, this, &MainWindow::showBodySeeThrough);
-    bodyWireAction_ = view->addAction("Body wireframe");
-    bodyWireAction_->setObjectName("bodyWire");
-    bodyWireAction_->setCheckable(true);
-    bodyWireAction_->setToolTip("Draws the triangles of the avatar over it in 3D.");
-    connect(bodyWireAction_, &QAction::triggered, this, [this] { showSpace(); });
-    floorGridAction_ = view->addAction("Floor grid");
-    floorGridAction_->setObjectName("floorGrid");
-    floorGridAction_->setCheckable(true);
-    floorGridAction_->setChecked(true);
-    floorGridAction_->setToolTip("Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.");
-    connect(floorGridAction_, &QAction::triggered, this, [this] { showSpace(); });
-    measurementsAction_ = view->addAction("Measurements");
-    measurementsAction_->setObjectName("measurements");
-    measurementsAction_->setCheckable(true);
-    measurementsAction_->setChecked(true);
-    measurementsAction_->setToolTip("Shows or hides the tape of every measurement on the body in 3D, as the eye on Measurements in the Outliner does. Each measurement's own eye is there too.");
-    connect(measurementsAction_, &QAction::triggered, this, [this](bool shown) {
+    seeThroughAction_ = switchItem(view, "See-through body", "seeThroughBody", session_.bodySeeThrough(), {}, this, [this](bool on) { showBodySeeThrough(on); });
+    bodyWireAction_ = switchItem(view, "Body wireframe", "bodyWire", false, "Draws the triangles of the avatar over it in 3D.", this, [this] { showSpace(); });
+    floorGridAction_ = switchItem(view, "Floor grid", "floorGrid", true, "Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.",
+                                  this, [this] { showSpace(); });
+    measurementsAction_ = switchItem(view, "Measurements", "measurements", true,
+                                     "Shows or hides the tape of every measurement on the body in 3D, as the eye on Measurements in the Outliner does. Each measurement's own eye is there too.",
+                                     this, [this](bool shown) {
         for (const MeasurementId measurement : session_.document().measurements()) session_.setMeasurementShown(measurement, shown);
         tick();
     });
-    markInstancesAction_ = view->addAction("Instances in violet");
-    markInstancesAction_->setObjectName("markInstances");
-    markInstancesAction_->setCheckable(true);
-    markInstancesAction_->setToolTip("In 3D, draws instances violet, as the table does.");
-    connect(markInstancesAction_, &QAction::triggered, this, &MainWindow::markInstances);
-    QAction* grid = view->addAction("Grid on the table");
-    grid->setCheckable(true);
-    grid->setChecked(table_->gridShown());
-    connect(grid, &QAction::triggered, this, [this](bool on) { table_->setGridShown(on); });
-    QAction* lengths = view->addAction("Lengths on the table");
-    lengths->setObjectName("tableLengths");
-    lengths->setCheckable(true);
-    lengths->setChecked(table_->lengthsShown());
-    lengths->setToolTip("Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.");
-    connect(lengths, &QAction::triggered, this, [this](bool on) { table_->setLengthsShown(on); });
-    QAction* grain = view->addAction("Grain on the table");
-    grain->setObjectName("tableGrain");
-    grain->setCheckable(true);
-    grain->setChecked(table_->grainShown());
-    grain->setToolTip("Draws an arrow on every panel along its fabric's warp. Select a panel and drag an end of its arrow to turn it; Ctrl holds it to every 15°.");
-    connect(grain, &QAction::triggered, this, [this](bool on) { table_->setGrainShown(on); });
-    QAction* seams = view->addAction("Every seam in full");
-    seams->setObjectName("everySeamInFull");
-    seams->setCheckable(true);
-    seams->setChecked(table_->allSeamsShown());
-    seams->setToolTip("Draws every seam on the table in full: which way it runs, what meets, its stitch lines and the numbers of its stretches.\n"
-                      "Off, seams of panels that are not selected are faint, and stitch lines show only on the seam under the pointer and the selected seams.");
-    connect(seams, &QAction::triggered, this, [this](bool on) { table_->setAllSeamsShown(on); });
+    markInstancesAction_ = switchItem(view, "Instances in violet", "markInstances", false, "In 3D, draws instances violet, as the table does.", this, [this](bool on) { markInstances(on); });
+    switchItem(view, "Grid on the table", "tableGrid", table_->gridShown(), {}, table_, &TableView::setGridShown);
+    switchItem(view, "Lengths on the table", "tableLengths", table_->lengthsShown(),
+               "Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.", table_, &TableView::setLengthsShown);
+    switchItem(view, "Grain on the table", "tableGrain", table_->grainShown(),
+               "Draws an arrow on every panel along its fabric's warp. Select a panel and drag an end of its arrow to turn it; Ctrl holds it to every 15°.", table_, &TableView::setGrainShown);
+    switchItem(view, "Every seam in full", "everySeamInFull", table_->allSeamsShown(),
+               "Draws every seam on the table in full: which way it runs, what meets, its stitch lines and the numbers of its stretches.\n"
+               "Off, seams of panels that are not selected are faint, and stitch lines show only on the seam under the pointer and the selected seams.",
+               table_, &TableView::setAllSeamsShown);
     // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
     shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
