@@ -2791,9 +2791,10 @@ TEST_CASE("a line across the front of a draped tube leaves the cloth where it ha
 TEST_CASE("cloth stretched over a body stays where it rests when it is made again as it is", "[slow]")
 {
     // As by an edit that changes nothing on it. How hard it squeezed hung on how far near cloth had been looked for while it
-    // still moved, so it slipped along the body once that was looked for again. From one start it may slip by chance.
+    // still moved, so it slipped along the body once that was looked for again. From some starts it slips by chance all the
+    // same, so the middle one tells.
     constexpr int starts = 12;
-    double mean = 0.0;
+    std::vector<double> moves;
     for (int start = 0; start < starts; ++start) {
         Document doc;
         const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
@@ -2813,10 +2814,12 @@ TEST_CASE("cloth stretched over a body stays where it rests when it is made agai
         double off = 0.0;
         for (std::size_t p = 0; p < mesh.panels.size(); ++p)
             for (std::size_t i = 0; i < mesh.panels[p].points.size(); ++i) off = std::max(off, length(carried.positions()[p][i] - cloth.positions()[p][i]));
-        mean += off / starts;
+        moves.push_back(off);
     }
-    std::printf("      cloth made again as it is moves %.3f cm, the mean of %d starts\n", mean, starts);
-    EXPECT(mean < 0.1, "it stays, but for a hair");
+    std::ranges::sort(moves);
+    const double middle = moves[starts / 2];
+    std::printf("      cloth made again as it is moves %.3f cm at the middle one of %d starts, %.3f at most\n", middle, starts, moves.back());
+    EXPECT(middle < 0.05, "it stays, but for a hair");
 }
 
 TEST_CASE("a tube sewn round a body does not fold through itself where its side seams end", "[slow]")
