@@ -28,6 +28,47 @@ On the branch, build again and write its run beside that one:
 Open `out\sheets\mine\sheet.html`. The sheets are under `out/`, which git
 does not keep, so they stay when the branch changes.
 
+## Before a program is handed over: the check of a minute
+
+`twintailor_quick_check` looks for what is seen at a glance when the program is
+opened: a waistband or a collar folded over, cloth through cloth, skin that
+shows, cloth that does not come to rest, seams that close late, a slow step. It
+is run on every change of the solver **before** the owner gets a program.
+It took a minute and a half on four cores of a rented Linux machine.
+
+    twintailor_quick_check out/check --name main                 (the program of main; kept until main changes)
+    twintailor_quick_check out/check --name mine --beside main   (the program of the branch)
+
+It drapes three samples: the Pleated skirt from 64 starts of half a second, the
+T-shirt from 6 and the Fitted shirt from 4, whose cuff is then pulled up and let
+go. The first start is the sample as it opens; the others have their particles
+up to a fifth nearer together or further apart, because a fault often shows at a
+few distances only. For each it writes one picture, `out/check/11.mine.png`,
+with `main` above and the branch below, seen from the same place: as the sample
+opens, the branch's worst start with a close-up of the fault, and `main`'s worst
+start. The places are marked on the cloth, dimmed where something hides them.
+
+**Look at every picture**, also where the words find nothing. The words say
+where to look first:
+
+- **WORSE**: more than `main`, and chance alone does that less than once in
+  fifty times. Find out why before the program is handed over.
+- **LOOK**: more than `main`, or not on `main` at all, but it may be chance.
+  Look at the picture; ask more starts (`11 --starts 200`) if it matters.
+- **seen**: it is there, on `main` as much.
+
+Other garments are named by the sample's number or a file, with `--starts` and
+`--seconds`: `twintailor_quick_check out/check 15 --starts 3 --name mine --beside main`
+(the School uniform takes longer than all the others together, so it is not in
+the usual set). `--kept` draws the pictures again without draping.
+
+It is a preview on garments, not a judge of the solver: that is the
+[physics rating](cloth-physics.md). A step's time is only a hint, since it is
+measured once, on whatever machine this is ([benchmarks](benchmarks.md)).
+A fold is looked for only along the sides of narrow pieces, under 10 cm; at their
+ends, in a sleeve or in a skirt it is seen in the picture alone.
+A collar counts as standing up only where it is turned back by less than about 45 degrees.
+
 ## What it drapes
 
 - `strips`: pleated strips that hang from a band held still, with no body and
