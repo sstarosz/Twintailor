@@ -7318,6 +7318,11 @@ TEST_CASE("a number typed for a panel is taken for it when another panel comes t
     QApplication::processEvents();
     EXPECT((x(front) == 250.0 && x(back) == backX), "what cannot be taken changes neither panel");
     EXPECT((w.window.helpLine().startsWith("Not changed") && !field->refused()), "it is said, and the field, which shows the other panel, is not marked");
+
+    startTyping(w, editor->grain(), "1 / 0");
+    w.window.select(front);
+    QApplication::processEvents();
+    EXPECT((w.doc().get(back).grain == std::nullopt && w.window.helpLine().startsWith("Not changed")), "nor does a grain that is no number");
 }
 
 namespace {

@@ -36,6 +36,7 @@
 #include <array>
 #include <cmath>
 #include <expected>
+#include <limits>
 #include <new>
 #include <variant>
 
@@ -1329,7 +1330,8 @@ void MainWindow::connectParts() {
     setsPanels(&AttributeEditor::wearOrderTyped, &AttributeEditor::wearOrderDragged, &AttributeEditor::wearOrder,
                [](const std::vector<PanelId>& panels, const Expr& order) { return session::SetWearOrder{panels, order}; });
     setsPanels(&AttributeEditor::grainTyped, &AttributeEditor::grainDragged, &AttributeEditor::grain,
-               [](const std::vector<PanelId>& panels, const Expr& degrees) { return session::SetGrain{panels, *asNumber(degrees)}; });
+               // What comes to no number is refused as one out of range.
+               [](const std::vector<PanelId>& panels, const Expr& degrees) { return session::SetGrain{panels, asNumber(degrees).value_or(std::numeric_limits<double>::quiet_NaN())}; });
     connect(table_, &TableView::grainDragged, this, [this, withIt](PanelId panel, double degrees, session::DragPhase phase) {
         if (session_.document().contains(panel)) dragField(phase, session::SetGrain{withIt(panel), degrees});
     });
