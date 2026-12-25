@@ -3126,10 +3126,36 @@ void SelfContact::keepGoing(Particles& cloth, double keep) {
     });
     for (Loose& of : loose_)
         if (of.heavy > 0.0) of.turn = of.hard.turnedBy(of.turn);
+    // Of cloth pulled many times its length, what goes at the top speed would be thrown by that.
+    const auto isTooFast = [&](std::size_t i) { return cloth.heldUp[cloth.panelOf[i]] == 0 && dot(cloth.speed[i], cloth.speed[i]) > topSpeed * topSpeed; };
+    std::atomic<bool> anyTooFast = false;
     inStretches(cloth.at.size(), [&](std::size_t from, std::size_t to, std::size_t) {
-        for (std::size_t i = from; i < to; ++i)
-            if (const Loose& of = loose_[nearOf_[cloth.panelOf[i]]]; !of.held) cloth.speed[i] = cloth.speed[i] + of.moving + cross(of.turn, cloth.at[i] - of.middle);
+        bool any = false;
+        for (std::size_t i = from; i < to; ++i) {
+            const Loose& of = loose_[nearOf_[cloth.panelOf[i]]];
+            if (of.held) continue;
+            cloth.speed[i] = cloth.speed[i] + of.moving + cross(of.turn, cloth.at[i] - of.middle);
+            any = any || isTooFast(i);
+        }
+        if (any) anyTooFast.store(true, std::memory_order_relaxed);
     });
+    if (!anyTooFast) return;
+    // It goes no faster, and what it loses all of its cloth gets back once more.
+    const auto speedsOf = [&](Vec3 Loose::* sum) {
+        for (Loose& of : loose_) of.*sum = {};
+        addUp(sum, [&](Vec3& all, std::size_t i, const Loose& of, double mass) { all = all + cloth.speed[i] * (mass / of.heavy); });
+    };
+    speedsOf(&Loose::from);
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        const Loose& of = loose_[nearOf_[cloth.panelOf[i]]];
+        if (of.held || !isTooFast(i)) continue;
+        const Vec3 own = cloth.speed[i] - of.from;
+        const double most = topSpeed - length(of.from), fast = length(own);
+        if (most > 0.0 && fast > most) cloth.speed[i] = of.from + own * (most / fast);
+    }
+    speedsOf(&Loose::middle);
+    for (std::size_t i = 0; i < cloth.at.size(); ++i)
+        if (const Loose& of = loose_[nearOf_[cloth.panelOf[i]]]; !of.held) cloth.speed[i] = cloth.speed[i] + of.from - of.middle;
 }
 
 // Cloth that was put inside the body comes out of it a little in each pass, so that its lengths, the cloth on it and its
