@@ -1843,6 +1843,52 @@ TEST_CASE("a belt that a part of the tube under it has come over lies over all o
     }
 }
 
+TEST_CASE("cloth caught on the wrong side goes on as it hung when it is made again from its places, as when its project is opened")
+{
+    // A pressed pleat, held at both ends, whose layers change places halfway down: what was pushed back in vain is not pushed at
+    // full strength again. At some particle distances only it is not pushed at all, so it is the mean of six that is asked.
+    Body air;
+    air.floor = noGround;
+    double apart = 0.0, through = 0.0;
+    const std::vector<double> distances{1.55, 1.59, 1.75, 1.83, 1.87, 2.0};
+    for (const double particles : distances) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "pleat"});
+        const OpRef<Rect> cloth = doc.add(panel, Rect{.width = 26_cm, .height = 24_cm});
+        for (const auto& [x, angle] : {std::pair{10.0, -180.0}, std::pair{16.0, 180.0}}) {
+            const auto line = doc.add(panel, LineBetween{.from = cloth.bottomLeft(), .fromOffset = {Expr(x), 0_cm}, .to = cloth.topLeft(), .toOffset = {Expr(x), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = Expr(angle)});
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Placement at(1);
+        for (const Vec2 spot : mesh.panels[0].points) {
+            const double side = 0.5 * std::clamp((spot.y - 10.0) / 5.0, -1.0, 1.0);
+            if (spot.x > 16.0) at[0].push_back({spot.x - 12.0, 100.0 + spot.y, -2.0 * side});
+            else if (spot.x > 10.0) at[0].push_back({20.0 - spot.x, 100.0 + spot.y, -side * (spot.x - 10.0) / 3.0});
+            else at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+        }
+        const auto pin = [&](Cloth& one) {
+            for (uint32_t i = 0; i < at[0].size(); ++i)
+                if (const double y = mesh.panels[0].points[i].y; y < 0.01 || y > 24.0 - 0.01) one.pin(0, i);
+        };
+        Cloth hangs(mesh, at);
+        pin(hangs);
+        run(hangs, air, 4.0);
+        through += static_cast<double>(crossings(mesh, hangs.positions())) / static_cast<double>(distances.size());
+        Going going;
+        hangs.going(going);
+        Cloth again = Cloth::resumed(mesh, hangs.positions(), hangs.time(), true, going);
+        pin(again);
+        run(hangs, air, 2.0), run(again, air, 2.0);
+        double most = 0.0;
+        for (std::size_t i = 0; i < at[0].size(); ++i) most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+        apart += most / static_cast<double>(distances.size());
+    }
+    std::printf("      pleats caught at %.0f places by the mean: made again they end %.3f cm from where they would have\n", through, apart);
+    EXPECT(through > 10.0, "they are caught");
+    EXPECT(apart < 0.1, "and stay as they are");
+}
+
 TEST_CASE("two sheets through each other fall, and do not hang in the air")
 {
     Body air;

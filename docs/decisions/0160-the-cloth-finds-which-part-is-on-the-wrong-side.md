@@ -24,6 +24,7 @@ could not draw it out: two crossed sheets hung in the air. And the push gets wea
   that cloth, if that is no longer than the line. Two sheets that hang beside each other need this.
 - **A piece that does not get smaller is moved less and less**, by a hundredth each time, and left alone after half a second.
   What holds it would push it to and fro for good. This is kept panel by panel. A hand that lets go begins it anew.
+  An opened project and undo go on from where it was: pushed at full strength again, a caught pleat would jump by 1 cm.
 - **Where nothing was found to go back for a tenth of a second**, it is looked for once a step only, instead of ten times: such
   cloth mostly stays as it is, and the search costs time.
 - **Two panels that go through each other keep the speed they have together**, and lose what they have past each other. So

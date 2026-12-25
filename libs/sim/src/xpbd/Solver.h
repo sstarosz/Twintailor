@@ -124,6 +124,8 @@ public:
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     void tryAgain();
+    double eagerness(std::size_t panel) const { return panel < eager_.size() ? eager_[panel] : 1.0; }
+    void setEagerness(std::span<const double> ofPanels) { std::ranges::copy(ofPanels.first(std::min(ofPanels.size(), eager_.size())), eager_.begin()); }
 
 private:
     uint32_t rootOf(uint32_t line);
@@ -211,7 +213,8 @@ public:
     }
     void sewAnew();                          // the seams begin to be drawn in
     double eagerness() const { return eagerness_; }
-    void setEagerness(double eagerness) { eagerness_ = eagerness; }
+    double eagernessOfParts(std::size_t panel) const { return wrongParts_.eagerness(panel); }
+    void setEagerness(double eagerness, std::span<const double> ofParts) { eagerness_ = eagerness, wrongParts_.setEagerness(ofParts); }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
     void tryAgain() { eagerness_ = 1.0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
@@ -324,7 +327,8 @@ public:
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
     double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
-    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    double eagernessOfParts(std::size_t panel) const { return contact_.eagernessOfParts(panel); }  // Going::eagernessOfParts
+    void setEagerness(double eagerness, std::span<const double> ofParts) { contact_.setEagerness(eagerness, ofParts); }
     void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
     void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }

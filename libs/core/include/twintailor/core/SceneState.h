@@ -24,6 +24,7 @@ struct DrapedPanel {
     // seams are closing. One that has not, as it was deactivated, is sewn when it
     // is activated. Files of version 0.2 say it only while seams were closing.
     bool draped = false;
+    double eagernessOfParts = 1.0;  // sim::Going::eagernessOfParts
     std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
     std::vector<Vec3> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
