@@ -1061,6 +1061,34 @@ TEST_CASE("a front and a back laid too far to one side of a leaning post are sew
     EXPECT(open <= 1, "the seams shut and the cloth keeps its length");
 }
 
+TEST_CASE("a corner of a hung sheet that is through the sheet behind it comes back out, in fine cloth too")
+{
+    // Moved less as soon as one time left no fewer crossings, it crept, and was still through the other after four seconds.
+    for (const double distance : {1.0, 1.05, 1.12, 1.16}) {
+        Document doc;
+        const PanelId behind = doc.add(Panel{.name = "behind"}), front = doc.add(Panel{.name = "front"});
+        const OpRef<Rect> its = doc.add(behind, Rect{.width = 24_cm, .height = 24_cm}), ours = doc.add(front, Rect{.width = 24_cm, .height = 24_cm});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Placement start(2);
+        for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 12.0, at.y + 88.0, 0.0});
+        // The front one is bent back along a line across its lower corner. No particle lies right in front of another.
+        for (const Vec2 at : mesh.panels[1].points) {
+            const Vec3 flat{at.x - 11.63, at.y + 88.23, 0.8}, out = normalized(Vec3{1, -1, 0});
+            const double past = std::max(0.0, dot(flat - Vec3{12, 98, 0.8}, out));
+            start[1].push_back(flat + out * (past * (std::cos(0.7) - 1.0)) - Vec3{0, 0, past * std::sin(0.7)});
+        }
+        REQUIRE(crossings(mesh, start) > 30);
+        Cloth cloth(mesh, start);
+        for (const uint32_t point : mesh.panels[0].along(its.top())->points) cloth.pin(0, point);
+        for (const uint32_t point : mesh.panels[1].along(ours.top())->points) cloth.pin(1, point);
+        run(cloth, Body{}, 1.0);
+        const std::size_t through = crossings(mesh, cloth.positions());
+        std::printf("      a corner through a sheet, %.2f cm between particles: %zu crossings after a second\n", distance, through);
+        REQUIRE(cloth.sound());
+        EXPECT(through == 0, "the corner is out");
+    }
+}
+
 TEST_CASE("a rolled up sheet with an arm through its wall does not go through its own turns while it comes off the arm", "[slow]")
 {
     // One and a half turns, a centimetre apart. The arm fills the lower half of the roll and goes through its wall along it.

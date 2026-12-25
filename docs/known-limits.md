@@ -582,6 +582,9 @@ label on GitHub.
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
+  - The Flared pleated skirt with its pleats stitched down 40 cm, in place of the sample's length, ends with its waistband through the
+    skirt, at about 100 places, from 12 of 16 starts that differ by hundredths of a millimetre. Two particles there can go
+    a few tenths of a millimetre to and fro for good.
   - The number of crossings changes much with small changes: the order in which
     pairs are pushed apart, how often near cloth is looked for. The same
     pleated skirt ended with 5 to 160 crossings in such trials.

@@ -145,7 +145,7 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
-    void tryAgain() { eagerness_ = 1.0, fewest_ = notCounted; }  // tangled cloth is moved out at full strength again
+    void tryAgain() { tried_ = {}; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
     std::span<const uint32_t> facesAt(std::size_t particle) const { return facesAt_.at(particle); }  // the triangles it is a corner of
@@ -184,9 +184,13 @@ private:
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     enum class Beside : std::uint8_t { Nothing = 0, ItsGarment = 1, Another = 2 };
     std::vector<std::uint8_t> besideLayer_;       // of each particle: whether the search found another panel near it, or a fold of its own: of its garment, of another, or both
-    double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
-    static constexpr std::size_t notCounted = std::numeric_limits<std::size_t>::max();
-    std::size_t fewest_ = notCounted;             // crossings whose way out is guessed that were left since then, at the least
+    // What came of moving tangled cloth out, since the last time it was tried anew:
+    struct Tried {
+        double eagerness = 1.0;                                          // how much of its way out it is moved: less while it does not come out
+        std::size_t fewest = std::numeric_limits<std::size_t>::max();  // crossings whose way out is guessed that were left, at the least
+        int inVain = 0;                                                  // times in a row that left no fewer
+    };
+    std::array<Tried, 2> tried_{};  // of panels through themselves, and of one through another
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     struct Through {
         uint32_t a, b, face;  // the side a-b goes through the triangle
@@ -195,6 +199,7 @@ private:
     std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
     std::vector<Through> through_;                // all of it
     std::vector<Vec3> wayOut_;                    // of each particle
+    std::vector<char> fromAnother_;               // of each particle: whether what it is through, or is gone through by, is another panel
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
     struct HardToTurn {
         Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
