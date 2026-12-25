@@ -63,8 +63,8 @@ struct Progress {
 // How far any point near a surface is from it, worked out once on a grid so
 // that asking is quick, and in a narrow gap from either side of it.
 // Exact within 4 cm of the surface (further for a body
-// so large that its grid is coarse); further away it only says which side the
-// point is on. Working it out uses all the cores but one, and takes seconds for
+// so large that its grid is coarse) and all the way inside it; further outside it only says that the
+// point is there. Working it out uses all the cores but one, and takes seconds for
 // a surface of millions of triangles. Called off (Progress::stop), or for a
 // surface larger than 100 km, it holds nothing and every point is far from it.
 class DistanceField {
@@ -82,6 +82,7 @@ public:
 private:
     // The distances near the surface; false if it was called off.
     bool measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);
+    bool measureDeep(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);  // and those deeper inside
     void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
     template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;

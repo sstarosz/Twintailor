@@ -5,9 +5,12 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <numbers>
+#include <queue>
 #include <span>
+#include <tuple>
 
 #include "Faces.h"
 #include "Spread.h"
@@ -89,7 +92,6 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
         return;
     }
     measureGaps(surface, nearest);
-    nearest = {};
 
     // Everything further than the band from the surface: outside if it can be
     // reached from a corner of the grid through points that are outside,
@@ -119,8 +121,11 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
             reached.push_back(static_cast<uint32_t>(i));
         }
     }
-    for (float& d : distance_)
-        if (std::isnan(d)) d = static_cast<float>(-band_);
+    if (!measureDeep(surface, nearest, progress)) {
+        distance_.clear();
+        return;
+    }
+    nearest = {};
 
     // How much the distance changes from one grid point to the next, at most.
     double most = 0.0;
@@ -135,6 +140,43 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
     steepest_ = most / cell_;
     findRounds(surface);
     if (progress) progress->done = 1.0F;
+}
+
+// Deeper inside the body than the band: from its skin inwards each point asks the triangles that the points beside it are
+// nearest to. Without that all of the deep would be as far from the skin, and no way out of it known.
+bool DistanceField::measureDeep(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress) {
+    struct Asked {
+        double away;
+        std::size_t point;
+        uint32_t triangle;
+        bool operator>(const Asked& other) const { return std::tie(away, point, triangle) > std::tie(other.away, other.point, other.triangle); }
+    };
+    std::priority_queue<Asked, std::vector<Asked>, std::greater<>> next;
+    const auto askBeside = [&](std::size_t from) {
+        const int x = static_cast<int>(from % nx_), y = static_cast<int>(from / nx_ % ny_), z = static_cast<int>(from / nx_ / ny_);
+        for (const std::array<int, 3>& n : {std::array{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}}) {
+            if (n[0] < 0 || n[1] < 0 || n[2] < 0 || n[0] >= nx_ || n[1] >= ny_ || n[2] >= nz_) continue;
+            const std::size_t i = indexOf(n[0], n[1], n[2]);
+            if (!std::isnan(distance_[i])) continue;
+            const std::array<uint32_t, 3>& t = surface.triangles[nearest[from]];
+            const Vec3 at = origin_ + Vec3{static_cast<double>(n[0]), static_cast<double>(n[1]), static_cast<double>(n[2])} * cell_;
+            next.push({length(at - nearestOn(at, surface.points[t[0]], surface.points[t[1]], surface.points[t[2]])), i, nearest[from]});
+        }
+    };
+    for (std::size_t i = 0; i < distance_.size(); ++i)
+        if (distance_[i] < 0.0F && nearest[i] != none) askBeside(i);
+    for (std::size_t looked = 0; !next.empty(); ++looked) {
+        if (looked % 4096 == 0 && progress && progress->stop) return false;
+        const Asked one = next.top();
+        next.pop();
+        if (!std::isnan(distance_[one.point])) continue;
+        distance_[one.point] = static_cast<float>(-one.away);
+        nearest[one.point] = one.triangle;
+        askBeside(one.point);
+    }
+    for (float& d : distance_)
+        if (std::isnan(d)) d = static_cast<float>(-band_);
+    return true;
 }
 
 // Between its points the grid's distances run straight, so that over a narrow round of the skin they say that cloth just

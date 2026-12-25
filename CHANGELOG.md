@@ -31,6 +31,8 @@
   to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
 - **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
   now in few.
+- **Cloth that starts deep inside the body comes out by the nearest way**: more than 4 cm in, it climbed up inside the body first,
+  and a shirt or a trouser leg came out crumpled through itself.
 - **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
   drape break down, so that it was lost.
 - **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.

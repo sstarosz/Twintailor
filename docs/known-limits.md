@@ -637,12 +637,12 @@ label on GitHub.
   on the body cross themselves in more places than they would without it (the
   T-shirt samples most), and the Fitted shirt sample keeps moving a few
   cm a second where it hangs.
-- A panel arranged inside the body is pushed out fast as the cloth falls, as is
-  cloth that finds itself in the body because the body was hidden and shown
-  again, or because the panel grew into it. Only cloth that is moved there, or
-  brought back there by undo or a file, is put outside at rest. Moved deep
-  into the body (more than about 4 cm), it may come out higher up than it went
-  in, and stretched cloth springs back.
+- A piece that is held up for its seams and starts inside the body is pushed out of it at once, as is cloth that a panel's
+  growing puts there. Stretched cloth springs back.
+- Cloth comes out of the body by the nearest skin. A piece laid past the middle of an arm or a leg comes out on its other
+  side: a sleeve laid beside the arm, so that the arm's middle is outside it, does not go round the arm, and trousers
+  that stand some 3 cm or more to one side can close a leg's outer seam between the legs, where it stays pulled long and shakes. Move the piece so that the middle of the
+  arm or leg is inside it.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam

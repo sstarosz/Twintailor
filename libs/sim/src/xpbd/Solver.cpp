@@ -2568,6 +2568,8 @@ Solver::Now Solver::startStep(const Body& body) {
     for (const Vec3& v : cloth_.speed) fastestNow = std::max(fastestNow, dot(v, v));
     fastestNow = std::sqrt(fastestNow);
     const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + (gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
+    // Another body than at the step before, or one that is shown again, can have cloth inside it, as cloth that was put there.
+    const bool isNewBody = !clearance_.empty() && skin_ != body.field;
     clearance_.assign(cloth_.at.size(), outOfReach);
     offSkin_.assign(cloth_.at.size(), fromBody());
     if (skin_ != body.field) {
@@ -2596,7 +2598,7 @@ Solver::Now Solver::startStep(const Body& body) {
                 away = field->contact(cloth_.at[i]).distance;
             }
             if (away < reach) clearance_[i] = away;
-            if (put != Put::No) comesOut_[i] = away < fromBody() - restingWithin ? 1 : 0, led_[i] = {};
+            if (put != Put::No || isNewBody) comesOut_[i] = away < fromBody() - restingWithin ? 1 : 0, led_[i] = {};
             offSkin_[i] = away < fromBody() ? offSkinAt(*field, cloth_.at[i]) : fromBody();
         }
         if (cloth_.at[i].y < standing - restingWithin) cloth_.at[i].y = standing;

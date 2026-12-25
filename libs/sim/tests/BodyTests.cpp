@@ -155,6 +155,21 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
     EXPECT((overlapping > 1.5), "overlapping surfaces: the distance jumps where they cross, and the cloth asks the body every time");
 }
 
+TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
+{
+    // An upright trunk 24 cm thick: 4 cm in from the skin and deeper, the way out was thought to be up.
+    const DistanceField field(tests::limb({0, 40, 0}, {0, 160, 0}, 12, 12, 96));
+    for (const double from : {11.0, 9.0, 7.0, 5.0, 3.0, 1.5})
+        for (int k = 0; k < 12; ++k) {
+            const double angle = 2.0 * pi * k / 12 + 0.1;
+            const Vec3 aside{std::cos(angle), 0, std::sin(angle)};
+            const Contact contact = field.contact(Vec3{0, 100.3, 0} + aside * from);
+            EXPECT(std::abs(contact.distance + (12.0 - from)) < 0.25, "how deep it is");
+            EXPECT(dot(contact.outward, aside) > 0.95, "and out is aside, not up");
+        }
+    EXPECT(field.steepest() < 1.1, "and nowhere does the distance jump");
+}
+
 TEST_CASE("a point that is no number is far from every body")
 {
     const Body body = bodyFrom(tests::limb({0, 10, 0}, {0, 150, 0}, 20, 20));
