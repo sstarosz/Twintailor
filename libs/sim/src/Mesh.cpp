@@ -8,7 +8,9 @@
 #include <limits>
 #include <new>
 #include <numbers>
+#include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -1011,6 +1013,26 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
     points = std::move(moved);
 }
 
+// Numbers the particles inside a panel in the order in which they lie along its longer side. The solver shares them out to
+// the cores in strips across that side: each core then works on memory of its own. The triangles keep their order, which is
+// the order the solver works in: worked through from one end to the other, wrinkled cloth went through itself more often.
+void numberByPlace(PanelMesh& mesh, std::size_t firstFree, bool wide) {
+    std::vector<uint32_t> before(mesh.points.size()), now(before.size());
+    std::ranges::iota(before, uint32_t{0});
+    std::ranges::sort(before | std::views::drop(firstFree), {}, [&](uint32_t i) {
+        const Vec2 at = mesh.points[i];
+        return wide ? std::pair{at.x, at.y} : std::pair{at.y, at.x};
+    });
+    std::vector<Vec2> points(before.size());
+    for (uint32_t i = 0; i < before.size(); ++i) {
+        points[i] = mesh.points[before[i]];
+        now[before[i]] = i;
+    }
+    mesh.points = std::move(points);
+    for (std::array<uint32_t, 3>& triangle : mesh.triangles)
+        for (uint32_t& corner : triangle) corner = now[corner];
+}
+
 PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const Fabric& fabric, double grain, Vec2 anchor) {
     const double d = outline.distance;
     PanelMesh mesh;
@@ -1190,6 +1212,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         return mesh;
     }
     if (mesh.triangles.empty()) mesh.problem = "the outline encloses no area";
+    numberByPlace(mesh, firstFree, box.max.x - box.min.x > box.max.y - box.min.y);
     return mesh;
 }
 

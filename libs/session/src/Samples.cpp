@@ -697,6 +697,7 @@ Document flaredPleatedSkirt() {
 struct FittedShirt {
     PanelId front, back;
     Param ease, length, hem;
+    FabricId collar;
 };
 
 FittedShirt addFittedShirt(Document& doc) {
@@ -836,21 +837,26 @@ FittedShirt addFittedShirt(Document& doc) {
 
     // The collar: a stand sewn round the neckline, from the centre front round the left shoulder and the back
     // to the centre front again, its two ends sewn to each other there as a buttoned collar's are, so that it
-    // stands as a ring round the neck; and a leaf sewn to the stand's top, pressed down over it by that seam's
+    // stands as a ring round the neck; and a leaf sewn to the stand's top, turned down over it by that seam's
     // fold. The stand's ends rise by `collar_stand_curve`, so that its top is shorter than the neckline, as a neck is
     // narrower higher up: a straight strip has cloth left over there, which crumples under the fold.
     // The leaf is deeper at its points than at the back, and open at the centre front. Its sewn edge bows
     // `collar_curve` into it at the back and its points reach out past that edge's ends: its free edge is longer
     // than its sewn one, as the shoulders it lies on are wider than the neck. Cut straight it cannot lie down.
+    // Both are cut from shirt cloth with interlining fused to it, many times stiffer than the shirt's: soft cloth
+    // crumples under the fold, where the leaf has to go round in a roll. The seam turns it over by little more than a
+    // right angle and the leaf rolls down the rest of the way: folded further at the seam itself, cloth this stiff is
+    // pressed through the stand.
     // Both are of finer cloth than the body, for the stand is only a few particles high. Both start as rings
     // round the neck, leaning forwards as the neck does, clear of the body: the stand close to the neck, the leaf
-    // outside it, above it and turned down, its front side out. Sewn start to start, the seam folds towards the stand's
-    // front.
+    // outside it, turned down, its front side out, and so high above it that the shirt's shoulders are sewn under the
+    // leaf: started lower, they come through it. Sewn start to start, the seam folds towards the stand's front.
     const Param collarLength = doc.add(Parameter{.name = "collar", .value = 38.5_cm});        // round the neckline
     const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
     const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
     const Param leafPoint    = doc.add(Parameter{.name = "collar_point", .value = 7_cm});   // at its points
-    const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0, .grain = 90.0});
+    const FabricId    interlined = doc.add(Fabric{.name = "Interlined Poplin", .stiffnessWarp = 200.0, .stiffnessWeft = 200.0});
+    const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0, .fabric = interlined, .grain = 90.0});
     const OpRef<Rect> standBand = named(doc, doc.add(stand, Rect{.width = collarLength, .height = standHeight}), "Stand band");
     const Param standCurve = doc.add(Parameter{.name = "collar_stand_curve", .value = 2_cm});
     // As far as its ends lean in to stand square to its curved edges.
@@ -863,7 +869,7 @@ FittedShirt addFittedShirt(Document& doc) {
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.bottom()})},
                  .b = {SeamStretch::whole({front.panel, front.neckline}, false), SeamStretch::whole({back.panel, back.fold.image(back.neckline)}, false),
                        SeamStretch::whole({back.panel, back.neckline}, false), SeamStretch::whole({front.panel, front.fold.image(front.neckline)}, false)}});
-    const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0, .grain = 90.0});
+    const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0, .fabric = interlined, .grain = 90.0});
     const OpRef<Rect> leafBand = named(doc, doc.add(leaf, Rect{.width = leafLength, .height = leafDepth}), "Collar band");
     const Param leafCurve = doc.add(Parameter{.name = "collar_curve", .value = 4_cm});
     named(doc, doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}, .offset = {0_cm, leafCurve}}), "Collar middle");
@@ -871,11 +877,11 @@ FittedShirt addFittedShirt(Document& doc) {
     named(doc, doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = leafCurve * 0.7, .dy = leafPoint - leafDepth}), "Right collar point");
     // A curve bows three quarters as far as its two handles stand off its ends.
     named(doc, doc.add(leaf, Bezier{.edge = leafBand.bottom(), .startHandle = {leafLength / 3, leafCurve * 4 / 3}, .endHandle = {leafLength / -3, leafCurve * 4 / 3}}), "Collar neckline");
-    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 170});
+    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 95});
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
     doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});
-    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 144, -10.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
-    return FittedShirt{.front = front.panel, .back = back.panel, .ease = ease, .length = length, .hem = hem};
+    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 152, -10.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
+    return FittedShirt{.front = front.panel, .back = back.panel, .ease = ease, .length = length, .hem = hem, .collar = interlined};
 }
 
 Document fittedShirt() {
@@ -1001,7 +1007,8 @@ void addCroppedJacket(Document& doc, FabricId fabric) {
 // of each other, the skirt outside the shirt's hem and the jacket outside both.
 Document schoolUniform() {
     Document doc;
-    addFittedShirt(doc);
+    const FabricId collar = addFittedShirt(doc).collar;
+    doc.set(collar, Fabric{.name = "Interlined White Shirting", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 200.0, .stiffnessWeft = 200.0, .front = {236, 242, 248}});
     doc.set(FabricId{}, Fabric{.name = "White Shirting", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .front = {236, 242, 248}});
     const FlaredSkirt skirt = addFlaredPleatedSkirt(doc, Band::InHalves);
     doc.set(skirt.waist, 68_cm);

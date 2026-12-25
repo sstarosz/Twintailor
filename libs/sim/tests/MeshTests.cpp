@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -148,6 +149,22 @@ TEST_CASE("the particles inside a panel fill it, none nearer its outline than 0.
         EXPECT((mesh.problem.empty() && nearest >= 0.6 * distance), "no particle inside is nearer the outline than that");
         EXPECT((longestSide(mesh) < 2.0 * distance), "and none is missing: no triangle is much larger than asked");
     }
+}
+
+TEST_CASE("the particles inside a panel are numbered along its longer side")
+{
+    Document doc;
+    const PanelId wide = doc.add(Panel{.name = "wide"});
+    doc.add(wide, Rect{.width = 60_cm, .height = 30_cm});
+    const PanelId high = doc.add(Panel{.name = "high"});
+    doc.add(high, Rect{.width = 30_cm, .height = 60_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    // Those on the outline and in the rows beside it come first: less than half.
+    const auto inOrder = [&](PanelId panel, double Vec2::*along) {
+        const std::vector<Vec2>& points = cloth.find(panel)->points;
+        return points.size() > 400 && std::ranges::is_sorted(points | std::views::drop(points.size() / 2), {}, along);
+    };
+    EXPECT((inOrder(wide, &Vec2::x) && inOrder(high, &Vec2::y)), "each lies beside the ones before and after it");
 }
 
 TEST_CASE("sewn edges pair up")
