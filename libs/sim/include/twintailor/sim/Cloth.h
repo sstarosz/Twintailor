@@ -137,6 +137,7 @@ public:
     // part when a sewing ended. Draped cloth keeps its weight and friction,
     // also while a new seam is drawn closed; continued() carries it over.
     std::vector<uint32_t> draped() const;
+    bool isDraped(uint32_t panel) const;  // whether it is one of them
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.

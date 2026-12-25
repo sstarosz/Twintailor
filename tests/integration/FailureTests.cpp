@@ -515,6 +515,21 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     EXPECT((asks < 6), "less than once in ten steps");
 }
 
+TEST_CASE("cloth that falls into a heap asks for no memory after its first step, though it folds more and more")
+{
+    const Square square(60);
+    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    sim::Placement start(1);
+    for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 30.0, at.y + 1.0, 0.01 * at.x});  // upright
+    sim::Cloth cloth(mesh, start);
+    cloth.step(sim::Body{});
+    const long before = askedByAll;
+    for (int step = 0; step < 120; ++step) cloth.step(sim::Body{});
+    const long asks = askedByAll - before;
+    std::printf("      falling into a heap for 120 steps the cloth asked for memory %ld times\n", asks);
+    EXPECT((asks == 0), "not once");
+}
+
 TEST_CASE("two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step")
 {
     const Square square(60);
