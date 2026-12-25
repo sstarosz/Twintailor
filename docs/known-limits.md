@@ -738,8 +738,10 @@ label on GitHub.
   that part of the copy is drawn to what is left of it: in the Trousers sample, a split right back tangles the left leg.
 - The piece that a split across pleats takes off below the pleated edge has no pleat lines: its layers go through each
   other where they were folded, at about 50 places in the Pleated skirt sample after it is sewn back.
-- Cloth at rest settles elsewhere when its triangles are listed in another order, as they may be after a line is drawn
-  across a panel: 0.5 to 2.3 cm away in a small draped tube.
+- Cloth stretched tight on a slanting part of the body, and held there by friction alone, slips a little when its mesh
+  changes, as it does with a new line: a tube stretched by half on a cone climbs 0.5 to 2.7 cm. It does so when only the
+  order of its triangles is another. The lengths of cloth are not worked out to the end in a step, and the order decides
+  what is left; worked through twelve times as often, the tube moves 0.1 cm by the mean, but a step takes far longer.
 - A drape opened from a file and played moves by up to 2.4 cm before it is at rest again, with nothing changed.
 - Cloth that goes through cloth when a panel is changed still does so after the change: the T-shirt sample keeps the
   places where its sleeves go through its body.

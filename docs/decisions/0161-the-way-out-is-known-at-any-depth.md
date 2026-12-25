@@ -10,9 +10,8 @@
 - The grid of distances to the body was exact within 4 cm of the skin. Deeper, every point counted as 4 cm deep and no way
   out was known: "up" was taken. In a level arm that is right by luck. In an upright trunk or thigh cloth climbed inside the
   body, 4 cm a step, until it met a skin.
-- A leg of two halves round an upright thigh went through itself, or not round the thigh, at 13 of 64 starts, a shirt laid
-  into a trunk at 20 of 32. Of the 30 legs of two kinds that failed, all had cloth more than 4 cm deep. None of 128 failed
-  that started clear of the thigh.
+- A leg of two halves that starts in an upright thigh ended through itself, or not round the thigh, at 13 of 29 starts with cloth
+  deeper than 4 cm, and at none of 35 less deep. A shirt laid into a trunk with arms did at 20 of 32.
 
 ## Decision
 
