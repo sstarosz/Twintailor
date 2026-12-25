@@ -3,9 +3,6 @@
 // writes a minidump: opened in Visual Studio with the release's debug symbols,
 // it shows where the program was. Windows only; elsewhere these do nothing.
 //
-//   catchCrashes();                          // once, as the program starts
-//   writeCrashDumpTo(crashDumpIn(run));      // UTF-8; empty: write none
-//
 // Both are for the whole process: Windows hands whoever catches a crash nothing
 // of the caller's, so where the dump goes is kept here.
 
@@ -17,7 +14,7 @@ namespace twintailor::session {
 // writeCrashDumpTo says; Windows then ends the program as it would have.
 void catchCrashes();
 
-// Where a crash from now on writes its dump; empty: nowhere.
+// Where a crash from now on writes its dump, in UTF-8; empty: nowhere.
 void writeCrashDumpTo(const std::string& file);
 
 // The dump's file in the folder of a run.

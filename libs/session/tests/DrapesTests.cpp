@@ -1,5 +1,3 @@
-// Unit tests of Drapes.cpp: which states of the history keep their drape.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

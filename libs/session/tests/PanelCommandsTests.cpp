@@ -1,5 +1,3 @@
-// Unit tests of PanelCommands.cpp: panels added like others, and deleted.
-
 #include <algorithm>
 #include <array>
 #include <cstdio>

@@ -1,5 +1,3 @@
-// Unit tests of Editor.cpp: changes, refusals, undo and redo.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

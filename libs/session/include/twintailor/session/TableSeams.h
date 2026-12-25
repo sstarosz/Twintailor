@@ -1,10 +1,4 @@
 #pragma once
-// The seams as they lie on the table: their sewn parts, the links between the
-// places that meet, the stitch lines between the places sewn together, and
-// which of them a click or a box takes.
-//
-//   const std::vector<TableSeam> seams = tableSeams(doc, shapes);
-//   if (const std::optional<SeamId> seam = seamAt(seams, pointer, reach, Links::Drawn)) drafting.handle(session, SelectSeams{{*seam}});
 
 #include <functional>
 #include <optional>

@@ -1,6 +1,3 @@
-// Starting Vulkan for the renderer, its render passes, and drawing a picture
-// that is read back.
-
 #include "twintailor/render/Renderer.h"
 
 #include <algorithm>

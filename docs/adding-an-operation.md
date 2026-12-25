@@ -13,7 +13,7 @@ on an existing struct is usually better than a new struct.
    problem is an error of the result, in a sentence that says what to do. Its
    geometry goes in `Shapes.cpp` (an outline a panel starts as), `Curves.cpp`
    (one edge) or `Outline.cpp` (a change of the outline).
-4. `libs/core/src/internal/FileFormat.h`: its name in `typeNames` (same order
+4. `libs/core/src/File.cpp`: its name in `typeNames` (same order
    as `OpData`, never renamed once released, see
    [decision 0031](decisions/0031-no-earlier-file-before-0-1.md)) and `extras`
    if it holds more than formulas and references.

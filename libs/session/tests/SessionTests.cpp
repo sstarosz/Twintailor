@@ -1,6 +1,3 @@
-// Unit tests of Session.cpp: what is worked out from the document, and kept
-// up to date with it.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>

@@ -1,6 +1,3 @@
-// Unit tests of SeamCommands.cpp: what sewing, twisting and removing seams do
-// to the work.
-
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>

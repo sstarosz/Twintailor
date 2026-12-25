@@ -1,8 +1,4 @@
 #pragma once
-// Private to the library: names for new panels and parameters that no other has.
-//
-//   const auto taken = [&](const std::string& name) { return panelNamed(doc, name); };
-//   const std::string name = firstFreeNumbered("panel", 1, taken);  // "panel1", else "panel2" ...
 
 #include <algorithm>
 #include <concepts>

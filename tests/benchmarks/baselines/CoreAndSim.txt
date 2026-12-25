@@ -1,4 +1,4 @@
-# Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.
+# Times in yardsticks (see tests/benchmarks/Perf.h). Written by --update; do not edit by hand.
 evaluate 40 panels of 6 operations	0.130254
 copy that document (an undo step)	0.00371041
 write it as text	0.05021

@@ -1,5 +1,3 @@
-// Unit tests of ClothMesher.cpp: when the mesh is made again and arranged again.
-
 #include <chrono>
 #include <thread>
 

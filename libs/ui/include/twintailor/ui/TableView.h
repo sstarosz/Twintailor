@@ -1,70 +1,11 @@
 #pragma once
-// The 2D table: every panel's outline where the table has it, seams in
-// blue with a notch across each part a fifth of the way from where it starts,
-// dashed lines from the start and the end of each sewn edge to where they meet
-// the other side, the selected panel in amber, mirror axes in pink, and the
-// spot of the cloth pressed last in 3D as a blue dot. The seam
-// under the pointer, the selected seams (wider, with amber dashed lines) and
-// the one being sewn show their second side in green, and, where they have
-// several pieces sewn to each other, every other piece darker and each piece's
-// number on both sides; View > All stitch
-// lines shows a stitch line every 2 cm of every seam. With the Select
-// tool (Q) a panel is chosen and dragged, its corners and curve handles are
-// dragged (a drag from empty table draws a box that selects the corners in
-// it, Shift adds them to the ones selected, and a click on empty table
-// chooses nothing; Shift held while a corner is dragged keeps it on the x
-// or y it first moved along, Ctrl snaps the other to the grid; so do a
-// panel, a curve handle and the move gizmo's middle). Shift- or Ctrl-click adds a panel to the selection or takes it out. A box dragged on
-// empty table selects the panels it touches (Shift or Ctrl adds them), or, if
-// one panel is selected and the box touches only that one, its corners. Drag
-// one of several selected panels, or their gizmo, and they all move or turn. A
-// double-click on an edge, or a click with the Length tool, opens a box on
-// its length label to type it (Enter keeps it, Esc leaves it). Move (W), Rotate (E) and Scale
-// (R) do the same and show their gizmo on the selected panel
-// (session/TableGizmo): its arrows move it, its ring turns it about its
-// middle, its handles scale it.
-// The drawing tools work here too: Rectangle and Circle are dragged out,
-// Ring is a click, Point, Curve, Mirror and Sew click edges (Sew walks the
-// first edge from the end nearer its click and the second the way that sews
-// the two straight, and the start of one meets the start of the other, shown
-// before the second click), Sew several clicks the edges of one side in order,
-// Enter, then those of the other, and Enter sews; every edge after the first
-// runs the way that sews the seam straight, and edges of one panel that meet
-// are sewn in the order the seam walks them, whatever order they were clicked in (a click on
-// an edge a chosen stretch passes turns that stretch round, Backspace or Ctrl+Z
-// takes the last back); chosen with one seam selected, it opens that seam, and Enter puts
-// the changed seam in its place. In both Sew
-// tools a press on an edge dragged along the outline takes only the part
-// dragged over, past corners too, the way it was dragged; its ends snap to
-// corners and the middles of edges. Line clicks two points on one outline, Cut
-// and Split click an internal line, and Crease an internal line or a pleat's
-// fold, which is lit under the pointer, and opens its crease's card.
-// In the other modes (session::SelectionMode) a click or a box takes corners of
-// any panels, which drag at once, or edges and the lines inside the panels, a
-// pleat's folds too, or seams, and the one under the pointer is ringed or lit.
-// In the edge mode a double-click on a line with a crease, or on a pleat's
-// fold, opens the crease's card; on any other line it types its length. A box takes what it touches, and what it would take
-// shows while it is held (boxTakes). With one seam selected in the seam mode, a
-// click on one of its notches turns that stretch round, and the grip at a
-// stretch's start or end dragged along the outline moves that end (seamHandles).
-// Holding Ctrl snaps to the grid; F frames what is selected (corners, else
-// edges and lines, else seams, else panels), or every panel where nothing is;
-// Esc drops what is half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
-// Point tool, or, with no corner selected, the selected panel; Ctrl+C
-// remembers the selected panel, Ctrl+V pastes a copy with its middle under
-// the pointer, and Ctrl+D duplicates it beside the original. The keys work
-// while the table has the focus (a click on it gives it). It only reports
-// what the user did: the window hands each gesture to session::Drafting.
-//
-//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode(), drafting.selection.edges,
-//               drafting.selection.lines);
-//   connect(table, &TableView::gestured, [&](const session::Gesture& g) { ... });
 
 #include <QImage>
 #include <QWidget>
 class QLineEdit;
 class QPainter;
 #include <array>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -245,37 +186,22 @@ public:
     void showNameProblem(const QString& problem);
     QLineEdit* nameEditor() const;
     NameCard* nameCard() const { return nameCard_; }
-    // Pleats just added are asked for their numbers and kind, in a card by their edge (see PleatsCard), whose
-    // arrows point the ways the edge runs on the screen. The window answers the card's signals; a click
-    // elsewhere on the table keeps the pleats.
+    // The cards that set something drawn on the table. Each opens beside it and stays there while it changes; the
+    // window answers their signals, and a click elsewhere on the table keeps what was set.
+    std::array<Card*, 6> cards() const { return {pleatsCard_, dartCard_, creaseCard_, shapeCard_, pointCard_, cornerCard_}; }
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
-    // A point that is double-clicked is asked for its place on its edge, in a card (see PointCard) whose
-    // arrows point to the edge's two corners on the screen. The card stays beside where the point was when
-    // it opened, so that it does not move under the pointer as the point does. The window answers the
-    // card's signals; a click elsewhere on the table keeps what was set.
-    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
-    PointCard* pointCard() const { return pointCard_; }
-    // Any other corner that is double-clicked is asked where it is to be on the table, x and y, in a card
-    // (see CornerCard) beside where it was when the card opened. The window answers the card's signals; a
-    // click elsewhere on the table keeps what was typed.
-    void openCorner(const session::Outcome::CornerField& what);
-    CornerCard* cornerCard() const { return cornerCard_; }
-    // A dart just added, or one whose corner is double-clicked, is asked for its numbers and its kind of
-    // legs, in a card (see DartCard) beside its opening, which stays where it opened. The window answers
-    // the card's signals; a click elsewhere on the table keeps the dart.
     void openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown);
     DartCard* dartCard() const { return dartCard_; }
-    // A crease the Crease tool has just made or clicked, or one whose line or pleat's fold is double-clicked in
-    // the edge mode, is asked for its numbers in a card (see CreaseCard) beside the middle of its line, which
-    // stays where it opened. The window answers the card's signals; a click elsewhere on the table keeps it.
     void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
     CreaseCard* creaseCard() const { return creaseCard_; }
-    // A shape just drawn with the Rectangle, Circle or Ring tool is asked for its numbers in a card (see
-    // ShapeCard) under it, or over it where it `hangsDown` from where it was placed (a ring), so that it grows
-    // away from the card. The card stays where it opened while the shape changes. The window answers its edits.
+    // Under the shape, or over it where it `hangsDown` from where it was placed (a ring), so that it grows away from it.
     void openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown);
     ShapeCard* shapeCard() const { return shapeCard_; }
+    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
+    PointCard* pointCard() const { return pointCard_; }
+    void openCorner(const session::Outcome::CornerField& what);
+    CornerCard* cornerCard() const { return cornerCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -539,9 +465,9 @@ private:
     void turnGrain(GrainHeld& held, QPointF to, bool snapping);
     void paintGrain(QPainter& p) const;
     bool allSeamsShown_ = false;
-    mutable std::vector<std::pair<SeamId, QString>> longerSides_;
-    void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;
-    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }  // `full`: whether each seam is drawn in full
+    std::vector<std::pair<SeamId, QString>> longerSides_;
+    void paintLongerSides(QPainter& p, const std::vector<bool>& full);
+    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }
     bool drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
@@ -592,11 +518,9 @@ private:
         // of their images; a point), on the table as it was when the card opened. The card covers none of it.
         std::vector<Bounds> clearOf{};
     };
-    std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
+    std::map<Card*, CardPlace> cardPlaces_;  // where what a card sets was when it opened; the pleats' card follows their edge
     CornerCard* cornerCard_ = nullptr;
-    std::optional<CardPlace> cornerCardPlace_;  // where the corner was when its card opened
     DartCard* dartCard_ = nullptr;
-    std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
     ShapeCard* shapeCard_ = nullptr;
     // The Cut tool's line, clicked, while the piece that stays is chosen with the next click; and the side the
@@ -607,8 +531,6 @@ private:
         std::optional<Cut::Side> keep{};
     };
     std::optional<Cutting> cutting_;
-    std::optional<CardPlace> shapeCardPlace_;  // by the shape as it was drawn
-    std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
@@ -634,22 +556,18 @@ private:
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
-    void placePointCard();   // beside where the point was when its card opened, away from its panel
-    void placeCornerCard();  // beside where the corner was when its card opened, away from its panel
-    void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
-    void placeShapeCard();   // where the shape's card opened
-    void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
     // The side of the line being cut that the pointer is on, inside the panel; none off it.
     std::optional<Cut::Side> sideOfCut(QPointF screen) const;
     void paintCutAway(QPainter& painter) const;  // the line being cut, and the cloth that would go shaded
     // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
-    // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     // Puts a card beside `anchor` on the screen, on the `outward` side, inside the view. Every card on the table
     // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
     // border would push the card back over any of it, the card goes on the first other side of the first
     // (right, left, below, above) where it covers none.
+    void openBeside(Card& card, CardPlace place);
+    void placeCard(Card& card, const CardPlace& place);
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf = {});
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
