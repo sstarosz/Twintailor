@@ -23,11 +23,15 @@ target_link_libraries(twintailor_solver_parts PRIVATE twintailor::sim twintailor
 target_include_directories(twintailor_solver_parts PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/src)
 target_compile_definitions(twintailor_solver_parts PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_solver_parts)
+# This program and the one after it go on from what their folders have, so their tests empty them first: a build before this one
+# had another cloth, or moved it another way.
+add_test(NAME "benchmark: the folders of the step's parts and cost are emptied" COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-moments ${CMAKE_CURRENT_BINARY_DIR}/step-cost-test)
+set_tests_properties("benchmark: the folders of the step's parts and cost are emptied" PROPERTIES LABELS integration-slow FIXTURES_SETUP folders-of-the-step)
 add_test(NAME "benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" COMMAND twintailor_solver_parts ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-moments 11 --runs 2)
-set_tests_properties("benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" PROPERTIES LABELS integration-slow TIMEOUT 300)
+set_tests_properties("benchmark: the parts of the solver, one after another, are a step of it, and none asks for memory" PROPERTIES LABELS integration-slow TIMEOUT 300 FIXTURES_REQUIRED folders-of-the-step)
 # The parts that keep a garment over another have nothing to do in one garment alone.
 add_test(NAME "benchmark: the parts of the solver are a step of it where garments are worn over each other, and those that keep them so ask for no memory" COMMAND twintailor_solver_parts ${CMAKE_CURRENT_BINARY_DIR}/solver-parts-moments 15 --only garments --runs 2)
-set_tests_properties("benchmark: the parts of the solver are a step of it where garments are worn over each other, and those that keep them so ask for no memory" PROPERTIES LABELS integration-slow TIMEOUT 300)
+set_tests_properties("benchmark: the parts of the solver are a step of it where garments are worn over each other, and those that keep them so ask for no memory" PROPERTIES LABELS integration-slow TIMEOUT 300 FIXTURES_REQUIRED folders-of-the-step)
 
 # What a step costs on one core and on more (StepCost.cpp says how to run it). It times the library's spread() from outside:
 # Spread.cpp is compiled in once more, with the function that deals out the work under another name, and the program puts its
@@ -40,7 +44,7 @@ target_compile_definitions(twintailor_step_cost PRIVATE TWINTAILOR_ASSETS_DIR="$
 twintailor_warnings(twintailor_step_cost)
 # It fails if the cloth goes another way on another number of cores, or when the cores' work is done in another order.
 add_test(NAME "benchmark: the cloth goes the same way however many cores work on it, and in whatever order" COMMAND twintailor_step_cost ${CMAKE_CURRENT_BINARY_DIR}/step-cost-test 0 9 --runs 2)
-set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300)
+set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300 FIXTURES_REQUIRED folders-of-the-step)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)
