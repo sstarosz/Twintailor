@@ -1,19 +1,4 @@
 #pragma once
-// The shelf, as in Maya, and the two bars that go with it. It owns every
-// action, and shows each one in one place only:
-//   - the shelf: tabs of tools that make something (Draft, Sew);
-//   - the action row, under the menu: new, open, save, undo, redo, play,
-//     pause, reset, and the room for more of what is wanted whichever tab is
-//     shown;
-//   - the toolbox, at the window's left edge: Select, Move, Rotate, Scale,
-//     the selection mode (panels, corners, edges or seams), and how the two views share the
-//     middle.
-// The shelf only reports: the main window decides what a tool or a button does.
-// The window places the two bars with QMainWindow::addToolBar.
-//
-//   connect(shelf, &Shelf::toolChosen, [&](Tool tool) { ... });
-//   shelf->action(Tool::Point)->trigger();
-//   window.addToolBar(Qt::LeftToolBarArea, shelf->toolbox());
 
 #include <QWidget>
 
@@ -60,7 +45,6 @@ public:
     QAction* resetSelected() const { return resetSelected_; }
     QAction* layout(ViewLayout which) const;
     QAction* mesh() const { return mesh_; }  // checkable: the cloth mesh drawn over the panels
-    int tabCount() const;
     QToolBar* actionRow() const { return actionRow_; }
     QToolBar* toolbox() const { return toolbox_; }
 

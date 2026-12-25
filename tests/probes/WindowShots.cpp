@@ -420,8 +420,8 @@ int main(int argc, char** argv) {
         };
         turn();  // Particles opened, the long list of seams closed
         shots.save("particle-distance-2-cm");
-        const std::vector<PanelId> chosen = window.selectedPanels();
-        const PanelId shown = *window.selected();
+        const std::vector<PanelId> chosen = window.selection().panels();
+        const PanelId shown = *window.selection().panel;
         // One panel finer and one between, then all of them selected again: the field shows the range.
         window.select(chosen.front());
         emit window.attributes()->particleDistanceTyped(chosen.front(), "1");

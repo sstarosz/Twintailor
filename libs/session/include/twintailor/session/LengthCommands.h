@@ -1,7 +1,4 @@
 #pragma once
-// Commands on the length an edge is given of its own (Commands.h).
-//
-//   const auto given = session.run(GiveEdgeLength{front, rect.top()});
 
 #include <expected>
 #include <string>

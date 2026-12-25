@@ -1,8 +1,4 @@
 #pragma once
-// Any change at all to a session's document, for a test that needs one no
-// command makes. The program has no such way: it runs commands.
-//
-//   REQUIRE(tests::change(session, [&](Document& doc) { doc.remove(panel); }));
 
 #include <expected>
 #include <functional>

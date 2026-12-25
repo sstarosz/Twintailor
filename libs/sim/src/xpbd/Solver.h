@@ -138,6 +138,10 @@ public:
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
+    double eagerness() const { return eagerness_; }
+    void setEagerness(double eagerness) { eagerness_ = eagerness; }
+    const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
+    double searchedWithin() const { return searchedWithin_; }
     void tryAgain() { eagerness_ = 1.0; }  // tangled cloth is moved out at full strength again
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
@@ -245,6 +249,10 @@ public:
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
+    double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
+    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
+    void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 
@@ -508,6 +516,8 @@ private:
     Behaviour behaviour_;
     Particles cloth_;
     SelfContact contact_;
+    std::vector<Vec3> searchFirstAt_;  // searchFirst(), until the next step
+    double searchFirstWithin_ = 0.0;
     int substeps_ = 30;  // substeps()
     double time_ = 0.0;
 

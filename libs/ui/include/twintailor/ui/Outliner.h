@@ -1,29 +1,4 @@
 #pragma once
-// The scene as a tree, as Maya's Outliner: the simulation, the body, the fabrics,
-// the panels, the seams, the measurements. Choosing the simulation's or a fabric's row is
-// reported: the Attribute Editor then shows its settings.
-// A panel's icon says what it is: mirrored (pink), an instance (violet).
-// The body's row has two buttons, also in its menu: an eye, to hide the body
-// (it is then also out of the simulation) or show it again, and one to make it
-// see-through, so that cloth inside it shows.
-// Choosing, renaming (double click or F2), copying, making it base only and
-// deleting a panel (its context menu, Delete) are only reported, as is
-// deleting a seam (its context menu, Delete). Choosing a seam's row is
-// reported too: the views light that seam up. Every selected seam's row is
-// marked, and every selected panel's. Ctrl-click on a panel's row adds it to
-// the selected panels or takes it out; Shift-click adds every row from the
-// current one to it.
-// A panel's row has three buttons, also in its menu: an eye, to hide it in 3D,
-// one to deactivate it (take it out of the simulation), and one to freeze it. A base only panel
-// has none. A seam's row has an eye that hides its lines in 3D, and the eye
-// on "Seams" does so for all of them. A measurement's row and "Measurements"
-// have the same eyes, for the tapes on the body. A click on a button leaves the selection
-// as it was.
-// The plus on "Fabrics", also in its menu, offers the ready fabrics. A fabric's
-// row says how many panels are cut from it, and is renamed, copied and deleted as a panel's is.
-//
-//   outliner->show(doc, shapes, selected, others, {.name = "avatarV1.obj"});
-//   connect(outliner, &Outliner::panelChosen, ...);
 
 #include <QTreeWidget>
 #include <optional>
@@ -81,17 +56,10 @@ public:
     QString rowName(FabricId fabric) const;
     std::vector<PanelId> panelsLit() const;  // those whose rows are lit as selected, in the order shown
     void choose(PanelId panel);                   // as a click on its row
-    void choose(Setting setting) { emit settingChosen(setting); }  // as a click on its row
     void rename(PanelId panel, const QString& name);  // as typing a name into its row
     void rename(FabricId fabric, const QString& name);
-    void remove(FabricId fabric) { emit fabricDeleteRequested(fabric); }
-    void copy(PanelId panel) { emit copyRequested(panel); }      // as "Copy" in its menu
-    void remove(PanelId panel) { emit deleteRequested(panel); }  // as "Delete" in its menu
-    void setBaseOnly(PanelId panel, bool on);                    // as ticking "Base only" in its menu
-    void setBodyShown(bool shown) { emit bodyShownChanged(shown); }  // as a click on the body's eye
     QString bodySeeThroughHint() const;                              // the words on the row's other button
     std::vector<SeamId> seamsShown() const;
-    void removeSeam(SeamId seam) { emit seamDeleteRequested(seam); }  // as "Delete" in a seam's menu
 
 signals:
     void settingChosen(twintailor::ui::Outliner::Setting setting);

@@ -2,143 +2,200 @@
 
 ## 0.3.0 (in development)
 
-- **Fabrics**: a list of fabrics in the Outliner, with five ready ones by name
-  (Cotton Poplin, Wool Suiting, Silk Satin, Classic Cotton Denim, Cotton Single
-  Jersey), and a fabric for each panel. Each has a colour for its front and its
-  back, the same in 3D and on the table, and a thickness. The Pleated skirt
-  sample is navy with one red pleat.
-  ![The Pleated skirt sample, navy with one red pleat, and its two fabrics in the
-  Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/508/fabrics.png?raw=true)
-- **Fabrics fall differently**: each has a weight, a stiffness and a friction
-  beside its thickness, in the units textile laboratories use. The Fitted shirt
-  and trousers sample has a poplin shirt over denim trousers.
-  ![A T-shirt in each of the five ready
-  fabrics](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-physics/t-shirt.png?raw=true)
-- **Stretch and grain**: a fabric stretches along its warp, its weft and on the
-  bias, each a number of its own, and each panel has a grain that says which way
-  the warp runs. View > Grain on the table shows it as an arrow to turn.
-  ![The collar of the Fitted shirt and trousers sample with its grain
-  arrow](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-stretch/grain.png?raw=true)
-- **Damping**: a fabric has a number for how fast it stops swinging by itself, so
-  a garment comes to rest sooner, a denim one most of all.
-  ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
-  before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
-- **A fold turns as far as its angle says**, at a seam and at a crease: 90 degrees is a right angle, where it
-  stopped at 62 before. Pleats of 180 degrees now lie flat; the pleated samples have 140.
-- **A piece sewn beside another is no longer pulled through it**: it was taken to be worn over it.
-- **A skirt made longer no longer starts through itself**: beside a side seam the new cloth of the front could lie through that
-  of the back.
-- **A hem can be turned up with a crease**: the side seam of a leg or a sleeve joins the turned up part to the turned up part.
-  Before, it joined it to the leg and tore the cloth.
-- **Pleats pressed flat no longer jump**: where cloth touched something held still, one corner of it could be thrown up
-  to 24 cm. The pleats went through themselves, and at times the whole cloth broke down.
-- **A waistband stays up while it is sewn**: it could fold over on its way to the body and lie caught under the skirt.
-- **A lining stays inside its skirt** where both are gathered to one waistband: it came out through the folds in many places,
-  now in few.
-- **Large pieces of cloth move about twice as fast**: the parts of a panel that lie side by side now also lie side by side in
-  the computer's memory.
-- **Cloth pulled very far by hand comes back**: a corner of finely divided cloth pulled a metre away could make the whole
-  drape break down, so that it was lost.
-- **A garment no longer drops a little about a second after it is sewn**: a waistband stays where it came to lie.
-- **A line, a point or a cut on draped cloth leaves the cloth where it hangs**: a line from side to side of a draped skirt threw
-  the cloth beside it up to 51 cm away, and it went through itself. The same for a crease, a point on a sewn edge, and a
-  panel split in two and sewn again.
-- **Pleats folded into draped cloth lie on it, layer on layer**: in a skirt without gathers half as much cloth goes through
-  itself after it as before, in a gathered one somewhat less than before.
-- **No more small holes where the skin came through** at the tips of the shoulders and the breasts: cloth is kept off the
-  avatar between its particles too, as soon as its seams are nearly shut.
-  ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
-- **Cloth that starts partly inside the avatar comes out calmly**: it no longer leaps off, or is thrown away.
-- **Cloth rests in narrow places of the avatar**, as in the armpits: it was pushed to and fro there for ever. A thin limb no
-  longer shows through cloth that was arranged far from it.
-- **An armhole no longer stays caught behind the arm**: cloth that starts with an arm through it, near its edge, comes off it.
-- **The same garment falls the same each time**: one that starts with an arm through it could end a little otherwise from
-  one Play to the next, as the cores of the computer happened to share the work.
-- **The drape no longer hangs on how fast the computer is when you press Play right after a change**: the cloth waits for the mesh of
-  that change. It could take its first steps on the mesh from before, or on the particles that a frozen panel had kept until Reset.
-- **Body wireframe**: View > Body wireframe draws the avatar's triangles over it in 3D.
-  ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
-- **Cloth has its weight from the first moment**: a loose piece falls at once, and a garment as soon as it is sewn,
-  while others are still being sewn. It hung in the air until the last seam was shut.
-- **Each garment is sewn by itself**: one whose seams are shut, or cloth without a seam, no longer moves when a seam of
-  another garment is given up.
-- **Seams stay shut** when cloth is pulled hard beside them in 3D.
-- **A garment wraps the body at once**: all its seams, those of the collar and the bands too, are pulled shut together
-  within half a second of cloth time after Play. Cloth slides along other cloth instead of sticking to it.
-  ![The Fitted shirt and trousers 0.3 seconds after Play, before and
-  after](https://github.com/sstarosz/Twintailor/blob/pictures/seams-pull/after-play.png?raw=true)
-- **Friction is what the fabric's number says**: cloth on a body or on other cloth slides at the slope and as fast
-  as it should. On a body it was held twice as hard before, and not at all just after sewing. On other cloth it crept: on
-  a slope of 35 degrees it slid 8 cm in a second instead of 90.
-- **The collar of the shirt samples is cut as a collar is**: its stand is curved and as long as the neckline, where it was a
-  straight strip 1 cm too long. In the School uniform it goes through itself about half as much.
-- **The collar of the shirt samples rolls over smoothly**: it is cut from interlined cloth, many times stiffer than the
-  shirt's, as a real one is. It was crumpled under its fold all the way round the neck.
-- **A mirrored copy of a trouser leg** goes round the other leg, also where the first is bent far round and near the
-  middle of the body. It could land flat in front of the body.
-- **Fine cloth steps faster**: the school uniform with particles 0.5 cm apart takes about a sixth of the time a step and a
-  third of the memory, and the first step after Play about half. Only the cloth that may touch soon is listed, and further cloth
-  is asked for when it matters. Cloth at the usual 2 cm takes as long as before. All of it falls the same.
-- **A step asks for next to no new memory once the cloth moves**: cloth that folds up, a hand that pulls and a garment being sewn did,
-  tens of megabytes at a time with fine cloth. It falls the same.
-- **Fine cloth starts at once**: the first step, much the longest of all for fine cloth, is worked out while you work on the
-  pattern, half a second after your last change. A new change stops it. The cloth falls the same.
-- **Faster cloth**: the panels of a garment are worked out side by side, and the search for cloth near other cloth takes
-  less than half the time. A step takes about half as long as in 0.2.0, and the cloth falls the same. A
-  later change takes another fifth to a third off a step while a garment is sewn. Large panels are
-  shared out over the cores too: a step of the pleated skirts takes a quarter to a third less. The cloth is
-  made ready while you work on the pattern, so it moves sooner after Play. Garments worn over one another take about
-  a fifth less: only cloth that moved is looked through for cloth that went through it. A garment with a
-  finer collar takes half the time once it is sewn: the collar's extra sub-steps are kept only while it is
-  sewn on.
-- **Cloth caught in cloth comes to rest**: layers that go through each other by a hair are moved back by that hair, not
-  thrown to and fro.
-- **A seam bends as cloth**: cloth goes round at a closed seam as it does beside it, where it folded to a ridge. Card sewn
-  into a ring is a ring.
-- **Stiffness along warp and weft**: a fabric is as hard to bend along its warp and along its weft as its data sheet
-  says, so denim falls in other folds one way than the other.
-  ![A round cloth over a plate in wool and denim, before and
-  after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
-- **Layers lie nearer each other**: two layers rest as far apart as those two fabrics are thick, and half a millimetre.
-  It was the thickest fabric in the scene, and a millimetre, so a shirt under a thick jacket stood off everything.
-- **A closed seam is one row of points**: its two sides are exactly together, also where four pieces meet at the side of a
-  waistband, and Export OBJ joins them there. A garment whose seams were held a little open is sewn sooner.
-- **A jacket stays over the shirt**: the cloth knows which garment is worn over which, by where you laid them, and brings
-  cloth that is on the wrong side back through. A garment sewn over one that is draped already ends over it, also where it
-  was laid partly inside it. Nor does it come through little by little later, where the jacket is drawn tight. A panel
-  activated over draped cloth is sewn over it too, also where its edges were laid together already, and also when the
-  project was opened again or the pattern changed in between.
-- **School uniform sample**: a fitted shirt tucked into a flared pleated skirt, and a cropped jacket over both, in three
-  fabrics (File > Samples).
-- **Cloth is pulled only while it plays**: with the simulation off, Select (Q) selects and nothing moves; before, a drag
-  pulled the paused cloth too.
-- **Freeze a panel**: the snowflake on its row in the Outliner, or Shift+F for the selected panels. It keeps still while
-  other cloth rests on it: drape a shirt, freeze it, and sew the skirt over it. It stays exactly as it is when a panel
-  sewn to it is made larger, finer or coarser.
-  ![The School uniform's shirt draped and frozen, then its skirt sewn over
-  it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
-- **A selected panel in 3D shows whether it is frozen**: a frozen one is pale blue, and a pale sand colour when it is selected. It was the
-  same amber on both.
-  ![A shirt in six colours: plain, frozen, with its front selected, and
-  both](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/selected.png?raw=true)
-- **The Outliner's buttons light up under the pointer**: the eye, the switch and the snowflake.
-- **Particle distance for several panels**: select panels and set Particles > Distance once: all of them take it, in one
-  undo step. While the number is pulled the window stays smooth: the cloth is made again when the number stands still.
-  Where the panels differ, the field shows the range and a line of dots: click a dot to give its number to all, or pull
-  along the line. Grain and Worn > Order have it too.
-  ![The particle distance of a T-shirt's four panels, 1 to 2 cm, with a dot for each distance in
-  use](https://github.com/sstarosz/Twintailor/blob/pictures/particle-distance/several-panels.png?raw=true)
-- **One solver**: the old way to work the cloth out, "Particles (old)" in the list under Simulation, is gone, and the
-  list with it. The cloth falls as it did by "Triangles".
-- **Draped cloth follows a wider or narrower panel**: its seams and its pleats stay where they hang, and the new cloth
-  spreads between them. It was laid straight on past the seam, through the panel on the other side, and a fuller or more
-  flared skirt was left torn and tangled.
-  ![Three skirts made wider while draped, before and
-  after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
-- **Cloth in a heap no longer goes through itself**: a triangle could fold through the one beside its neighbour, unseen, and
-  a tangle grew from there.
+Fabrics that fall as the real ones do, cloth that wraps the body at once and
+keeps its garments in order, and a drape that stays while you change the
+pattern.
+
+![Four samples in 0.2.0 and in 0.3: the Circle skirt, the Pleated skirt, the
+Fitted shirt, and the Fitted shirt and
+trousers](https://github.com/sstarosz/Twintailor/blob/pictures/changelog-0.3/samples.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
+
+### New in short
+
+- **Fabrics**: each panel is cut from a fabric with its own colours, weight,
+  stiffness, stretch and friction. Five are ready to use.
+- **A garment wraps the body at once**: all its seams are pulled shut together,
+  most of them within half a second of cloth time after Play.
+  ![The first second of the Fitted shirt after Play, 0.2.0 beside
+  0.3](https://github.com/sstarosz/Twintailor/blob/pictures/changelog-0.3/first-second.gif?raw=true)
+- **A jacket stays over the shirt**: the cloth knows which garment is worn over
+  which, by where you laid them. A garment sewn over one that is draped already
+  ends over it.
+- **Freeze a panel**: drape a shirt, freeze it, and sew the skirt over it.
+- **Change the pattern on the body**: draped cloth follows a wider or narrower
+  panel instead of tearing.
+- **School uniform sample**: a fitted shirt tucked into a flared pleated skirt,
+  and a cropped jacket over both, in three fabrics.
+  ![The School uniform from the front, the side and the
+  back](https://github.com/sstarosz/Twintailor/blob/pictures/changelog-0.3/school-uniform.png?raw=true)
+
+### Fabrics
+
+- **A list of fabrics** in the Outliner: Cotton Poplin, Wool Suiting, Silk
+  Satin, Classic Cotton Denim, Cotton Single Jersey, and your own. A fabric has
+  a colour for its front and one for its back, the same in 3D and on the table.
+  ![The Pleated skirt sample, navy with one red pleat, and its two fabrics in the
+  Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/508/fabrics.png?raw=true)
+- **Fabrics fall differently**: weight, thickness, stiffness and friction are
+  numbers in the units textile laboratories use.
+  ![A T-shirt in each of the five ready
+  fabrics](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-physics/t-shirt.png?raw=true)
+- **Stiffness along warp and weft**: denim falls in other folds one way than the
+  other.
+  ![A round cloth over a plate in wool and denim, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-bending/drape.png?raw=true)
+- **Stretch and grain**: a fabric stretches along its warp, its weft and on the
+  bias. Each panel has a grain that says which way the warp runs. View > Grain
+  on the table shows it as an arrow to turn.
+  ![The collar of the Fitted shirt and trousers sample with its grain
+  arrow](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-stretch/grain.png?raw=true)
+- **Damping**: a number for how fast a fabric stops swinging, so a garment comes
+  to rest sooner.
+  ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
+  before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
+
+### Folds, pleats and seams
+
+- **A fold turns as far as its angle says**, at a seam and at a crease: 90
+  degrees is a right angle, where it stopped at 62 before.
+- **A hem can be turned up with a crease**, on a leg or a sleeve too. Before, the
+  side seam tore the cloth.
+- **A closed seam bends as the cloth beside it**, where it made a ridge before.
+- **A closed seam is one line**: its two sides are exactly together, and they
+  stay shut when you pull hard beside them.
+
+### Cloth
+
+- **No more small holes where the skin came through** at the tips of the
+  shoulders and the breasts, once the seams are shut.
+  ![Three samples, before and after](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/before-after.png?raw=true)
+- **Cloth that starts partly inside the avatar comes out calmly**, comes to rest
+  in narrow places such as the armpits, and an armhole no longer stays caught
+  behind the arm.
+- **Cloth in a heap no longer goes through itself**, and layers that touch come
+  to rest instead of shaking.
+- **A lining stays inside its skirt** nearly everywhere, where it came out through
+  the folds in many places.
+- **A waistband stays up while it is sewn**: it could fold over on its way to the
+  body and lie caught under the skirt.
+- **A piece sewn beside another is no longer pulled through it**.
+- **Cloth has its weight from the first moment**: a loose piece falls at once, and
+  a garment as soon as it is sewn. It hung in the air until the last seam was
+  shut.
+- **Each garment is sewn by itself**: one that is sewn already no longer moves
+  when a seam of another is given up.
+- **Friction is what the fabric's number says**: cloth slides on a body and on
+  other cloth as it should. On other cloth it only crept before.
+- **Layers lie nearer each other**: as far apart as those two fabrics are thick,
+  and half a millimetre.
+- **Faster while it is sewn**: a step of the Fitted shirt and trousers, or of the
+  Pleated skirt, takes a little more than half the time it took in 0.2.0. A light
+  garment that is sewn already, such as the T-shirt, takes about 40 % longer than
+  before (measured on Linux).
+- **Large pieces of cloth move about twice as fast**.
+- **Fine cloth starts at once**: its first step is worked out while you work on
+  the pattern. With particles 0.5 cm apart the School uniform moves 0.03 seconds
+  after Play, where it took 3.8 before that.
+- **Fine cloth is faster**: at 0.5 cm a step of the School uniform takes about a
+  sixth of the time, and a third of the memory, of what it took before.
+- **A step asks for next to no new memory once the cloth moves**: cloth that folds
+  up, a hand that pulls and a garment being sewn did, tens of megabytes at a time
+  with fine cloth. It falls the same.
+
+### Working with the drape
+
+- **Freeze a panel** with the snowflake on its row in the Outliner, or Shift+F
+  for the selected panels. It keeps still while other cloth rests on it, also
+  when a panel sewn to it is changed. In 3D it is pale blue.
+  ![The School uniform's shirt draped and frozen, then its skirt sewn over
+  it](https://github.com/sstarosz/Twintailor/blob/pictures/freeze-a-panel/freeze.png?raw=true)
+- **Draped cloth follows a wider or narrower panel**: its seams and pleats stay
+  where they hang, and the new cloth spreads between them. A fuller skirt was
+  left torn and tangled before.
+  ![Three skirts made wider while draped, before and
+  after](https://github.com/sstarosz/Twintailor/blob/pictures/drape-follows/before-after.png?raw=true)
+- **A panel switched on over draped cloth is worn over it**, also in a file just
+  opened.
+- **A skirt made longer no longer starts through itself** beside its side seams.
+- **Pleats folded into draped cloth are laid on it folded**. Some still go
+  through each other.
+- **Play right after a change** waits for that change, so the drape no longer
+  depends on how fast the computer is.
+- **A project opens with its cloth as it hung**: played on, a draped garment stays
+  where it was, also after undo and redo. Before, a tight skirt slipped and a
+  loose one could jump. Project files are about two fifths larger.
+- **Cloth is pulled only while it plays**: paused, Select (Q) selects and nothing
+  moves.
+
+### The window
+
+- **Particle distance for several panels**: select them and set Particles >
+  Distance once. Where they differ, the field shows the range and a dot for each
+  number: click a dot to give it to all. Grain and Worn > Order work the same way.
+  ![The particle distance of a T-shirt's four panels, 1 to 2 cm, with a dot for each distance in
+  use](https://github.com/sstarosz/Twintailor/blob/pictures/particle-distance/several-panels.png?raw=true)
+- **View > Body wireframe** draws the avatar's triangles over it in 3D.
+  ![The avatar with its triangles](https://github.com/sstarosz/Twintailor/blob/pictures/avatar-planes/body-wireframe.png?raw=true)
+- **The Outliner's buttons light up** under the pointer.
+- **One solver**: "Particles (old)" and the list it was in, under Simulation, are
+  gone.
+
+### Export
+
+- **Export OBJ joins closed seams**: the two sides of a seam share their points
+  in other programs too. A pleated edge stays apart from its waistband.
+
+### Samples
+
+- **The Circle skirt and the Waistband and skirt hang from the waist**. They fell
+  to the floor.
+- **The shirts have a collar cut as a collar is**: its stand is curved and as long
+  as the neckline. It is stiffer than the shirt, so it rolls over smoothly.
+- **A mirrored copy of a trouser leg** goes round the other leg. It could land
+  flat in front of the body.
+- The Pleated skirt is navy with one red pleat, and the Fitted shirt and trousers
+  is a poplin shirt over denim trousers.
+
+### Behind the program
+
+- **The cloth is rated on physics**: 126 small set-ups with a known right answer.
+  Of 100 points 0.2.0 gets 62, and 0.3 had 81 on 24 December. Every change of the
+  cloth is rated before it goes in.
+- **It builds on Linux too**, and GitHub builds and tests it there. The download
+  is for Windows only.
+- **Known limits, issues and this list are sorted by module**, such as Fabrics or
+  Seams.
+- **Projects that showed a fault are kept** and played again by the tests.
+
+### Not in yet
+
+> **Draft: remove this part before the release.** These two pull requests are
+> open. Nothing below is in the program. When one is merged, its lines move up.
+
+- **[566](https://github.com/sstarosz/Twintailor/pull/566)**: cloth falls and
+  slides at its real speed close to other cloth, follows the pointer evenly, and is
+  as hard to bend as its fabric says. A step takes longer.
+- **[574](https://github.com/sstarosz/Twintailor/pull/574)**: damping works the
+  same with fine and coarse particles. It waits for 566.
+
+### Known limits
+
+- No pins, and a panel is still placed on the body by hand.
+- Fine particles and thick fabrics make the cloth slow.
+- Cloth can still go through cloth beside a seam that is pulled tight, and at the
+  waistband of the pleated skirts.
+- In some drapes a part of the shirt samples' collar goes through the shirt or
+  through itself.
+- A small piece held along one edge and pulled very far can stay drawn out in the
+  air. Reset brings it back.
+- A garment is sewn shut where it would open: no zips or buttons.
+- A line inside a panel cannot be sewn to.
+- The exported OBJ is the cloth alone: no thickness, no seam allowance, no
+  materials.
+
+All of them: <https://github.com/sstarosz/Twintailor/blob/main/docs/known-limits.md>
 
 ## 0.2.0
 
