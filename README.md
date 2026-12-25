@@ -9,6 +9,7 @@ What is asked, and how it is scored: [the cloth's physics](https://github.com/ss
 
 | Merged | Change | All | Comes out of a tangle | Layers stay apart | Lies on a body | Sticks and slides | Falls and flies | Bends and swings | Stretches | Keeps a fold | Wrinkles | Seams shut and hold | Rests, and the same each time | Next milestone, not in All |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-25 | [`dc7e294`](https://github.com/sstarosz/Twintailor/commit/dc7e294b510269d4f05325f6cd928caf02483b7b) A step asks for no memory once the cloth moves ([#613](https://github.com/sstarosz/Twintailor/pull/613)) | 73 | 46 | 65 | 98 | 90 | 38 | 65 | 72 | 60 | 84 | 93 | 91 | 44 |
 | 2026-12-25 | [`3706a5e`](https://github.com/sstarosz/Twintailor/commit/3706a5e1da48737b1b4563ec2ebaac442dabae31) A project opens with its cloth as it hung ([#617](https://github.com/sstarosz/Twintailor/pull/617)) | 73 | 46 | 65 | 98 | 90 | 38 | 65 | 72 | 60 | 84 | 93 | 91 | 44 |
 | 2026-12-25 | [`b2ef502`](https://github.com/sstarosz/Twintailor/commit/b2ef50286764e1dd783138aabbae3bb646635076) The changelog of 0.3 by module, first draft ([#616](https://github.com/sstarosz/Twintailor/pull/616)) | 73 | 46 | 65 | 98 | 90 | 38 | 65 | 72 | 60 | 84 | 93 | 91 | 44 |
 | 2026-12-25 | [`ffb1c98`](https://github.com/sstarosz/Twintailor/commit/ffb1c9894a3bf5945033990ee595a94dea7f8ca3) Less code for 0.3 ([#612](https://github.com/sstarosz/Twintailor/pull/612)) | 73 | 46 | 65 | 98 | 90 | 38 | 65 | 72 | 60 | 84 | 93 | 91 | 44 |
