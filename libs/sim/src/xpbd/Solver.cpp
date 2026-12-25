@@ -746,6 +746,31 @@ std::span<const Vec3> Solver::speeds(std::size_t panel) const {
     return std::span(cloth_.speed).subspan(firstOf_[panel], positions_[panel].size());
 }
 
+void Solver::searched(std::vector<std::vector<Vec3>>& at, double& within) const {
+    const std::vector<Vec3>& all = searchFirstAt_.empty() ? contact_.searchedAt() : searchFirstAt_;
+    within = searchFirstAt_.empty() ? contact_.searchedWithin() : searchFirstWithin_;
+    if (all.size() != cloth_.at.size()) {
+        at.clear();
+        return;
+    }
+    at.resize(positions_.size());
+    for (std::size_t p = 0; p < at.size(); ++p) {
+        if (firstOf_[p] == none) at[p].clear();
+        else at[p].assign_range(std::span(all).subspan(firstOf_[p], positions_[p].size()));
+    }
+}
+
+void Solver::searchFirst(const std::vector<std::vector<Vec3>>& at, double within) {
+    searchFirstAt_.clear();
+    if (at.size() != positions_.size() || within <= 0.0) return;
+    for (std::size_t p = 0; p < at.size(); ++p)
+        if (firstOf_[p] != none && at[p].size() != positions_[p].size()) return;
+    searchFirstAt_.resize(cloth_.at.size());
+    for (std::size_t p = 0; p < at.size(); ++p)
+        if (firstOf_[p] != none) std::ranges::copy(at[p], searchFirstAt_.begin() + firstOf_[p]);
+    searchFirstWithin_ = within;
+}
+
 void Solver::drape(uint32_t panel) {
     if (panel < firstOf_.size() && firstOf_[panel] != none)
         std::ranges::fill_n(cloth_.draped.begin() + firstOf_[panel], std::ssize(positions_[panel]), std::uint8_t{1});
@@ -3039,6 +3064,14 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
         if (stop && *stop) return;
         if (behaviour_.collidesWithItself && sub % roomEvery == 0) {
             markWrongSides();
+            if (!searchFirstAt_.empty()) {
+                std::swap(cloth_.at, searchFirstAt_);
+                contact_.enclose(cloth_);
+                contact_.find(cloth_, searchFirstWithin_, now.touching);
+                contact_.list(cloth_, searchFirstWithin_);
+                std::swap(cloth_.at, searchFirstAt_);
+                searchFirstAt_.clear();
+            }
             const bool old = contact_.isOld(cloth_, now.touching);
             if (old) contact_.enclose(cloth_);
             lap(StepPart::Boxes);
