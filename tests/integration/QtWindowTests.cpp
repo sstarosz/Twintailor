@@ -9561,6 +9561,21 @@ TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on on
 }
 
 // #322
+TEST_CASE("a card opened again has only its first number selected, and a count that is pulled is whole", "[qt]") {
+    Window w;
+    PleatsCard& card = *w.window.table()->pleatsCard();
+    PleatsCard::Shown shown;
+    shown.count = "8";
+    shown.depth = "2";
+    card.open({}, shown);
+    card.depthField()->selectAll();
+    card.dismiss();
+    card.open({}, shown);
+    EXPECT((card.countField()->hasSelectedText() && !card.depthField()->hasSelectedText()), "what is typed goes into the number that is selected");
+    emit card.countField()->dragged(2.6, session::DragPhase::Continue);
+    EXPECT((card.countField()->text() == "3"), "there is no part of a pleat");
+}
+
 TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed", "[qt]")
 {
     Window w;

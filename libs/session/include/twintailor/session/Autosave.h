@@ -42,6 +42,7 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder);
 
 class Autosave {
 public:
+    // `folder`, in UTF-8, is there already and used by no one else.
     // `waitSeconds`: how long until a copy that could not be written is tried
     // again, and until what an unfinished edit has changed is copied all the same.
     explicit Autosave(std::string folder, double waitSeconds = 30.0);

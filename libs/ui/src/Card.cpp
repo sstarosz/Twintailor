@@ -10,6 +10,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <algorithm>
+#include <cmath>
 
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -82,7 +83,10 @@ ValueField* Card::addField(QFrame* frame, Unit unit, const QString& name, const 
     field->setToolTip(tip);
     field->installEventFilter(this);
     // A pull changes the text, and the text is shown at once like anything typed.
-    connect(field, &ValueField::dragged, this, [this, field](double value, session::DragPhase) { field->setText(fieldText(stopped(*field, value), field->unit())); });
+    connect(field, &ValueField::dragged, this, [this, field](double value, session::DragPhase) {
+        const double at = stopped(*field, value);
+        field->setText(fieldText(field->unit() == Unit::None ? std::round(at) : at, field->unit()));  // a count is whole
+    });
     connect(field, &QLineEdit::textChanged, this, [this, field](const QString& text) {
         if (isOpen()) emit edited(std::ranges::find(entries_, field, &Entry::field)->id, text);
     });
@@ -128,6 +132,7 @@ void Card::put(ValueField* field, FieldId id, const Limits& limits, const QStrin
 }
 
 void Card::openAt(ValueField& first) {
+    for (const Entry& entry : entries_) entry.field->deselect();  // only the first is ready for typing
     showProblem({});
     adjustSize();
     show();

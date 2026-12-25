@@ -14,7 +14,7 @@ namespace twintailor::session {
 // writeCrashDumpTo says; Windows then ends the program as it would have.
 void catchCrashes();
 
-// Where a crash from now on writes its dump; empty: nowhere.
+// Where a crash from now on writes its dump, in UTF-8; empty: nowhere.
 void writeCrashDumpTo(const std::string& file);
 
 // The dump's file in the folder of a run.
