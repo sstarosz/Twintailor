@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <memory>
 #include <new>
 #include <optional>
@@ -684,7 +685,7 @@ SceneState Session::state() const {
     eraseGone(state.hiddenMeasurements, document());
     if (!clothShown()) return state;
     const ClothNews& cloth = state_->cloth;
-    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .pushedOut = cloth.going.pushedOut, .searchedWithin = cloth.going.searchedAt.empty() ? 0.0 : cloth.going.searchedWithin, .panels = {}};
+    SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .eagerness = cloth.going.eagerness, .pushedOut = cloth.going.pushedOut, .searchedWithin = cloth.going.searchedAt.empty() ? 0.0 : cloth.going.searchedWithin, .lookedForParts = cloth.going.lookedForParts, .panels = {}};
     const std::vector<sim::PanelMesh>& panels = cloth.mesh->panels;
     for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
         const sim::PanelMesh& panel = panels[p];
@@ -693,6 +694,7 @@ SceneState Session::state() const {
         const bool draped = std::ranges::contains(cloth.draped, static_cast<std::uint32_t>(p));
         drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = at, .triangles = panel.triangles, .draped = draped});
         if (p < cloth.going.eagernessOfParts.size()) drape.panels.back().eagernessOfParts = cloth.going.eagernessOfParts[p];
+        if (p < cloth.going.leastOfParts.size() && std::isfinite(cloth.going.leastOfParts[p])) drape.panels.back().leastOfParts = cloth.going.leastOfParts[p];
         if (p < cloth.going.speeds.size() && cloth.going.speeds[p].size() == at.size()) drape.panels.back().speed = cloth.going.speeds[p];
         if (p < cloth.going.searchedAt.size() && cloth.going.searchedAt[p].size() == at.size()) drape.panels.back().searchedAt = cloth.going.searchedAt[p];
     }
@@ -708,7 +710,7 @@ void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
     sim::ClothMesh then;
     sim::Placement thenAt;
-    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness, .pushedOut = drape.pushedOut, .searchedAt = {}, .searchedWithin = drape.searchedWithin};
+    sim::Going thenGoing{.speeds = {}, .eagerness = drape.eagerness, .pushedOut = drape.pushedOut, .lookedForParts = drape.lookedForParts, .searchedAt = {}, .searchedWithin = drape.searchedWithin};
     for (const DrapedPanel& draped : drape.panels) {
         if (draped.triangles.empty() || draped.at.size() != draped.flat.size()) continue;
         sim::PanelMesh panel;
@@ -721,6 +723,7 @@ void Session::hang(const SavedDrape& drape) {
         thenAt.push_back(draped.at);
         thenGoing.speeds.push_back(draped.speed);
         thenGoing.eagernessOfParts.push_back(draped.eagernessOfParts);
+        thenGoing.leastOfParts.push_back(draped.leastOfParts.value_or(std::numeric_limits<double>::infinity()));
         thenGoing.searchedAt.push_back(draped.searchedAt);
     }
     mesher.make(editor_, {.panels = state_->scene.frozen, .before = std::make_shared<const sim::ClothMesh>(then)});
@@ -731,7 +734,7 @@ void Session::hang(const SavedDrape& drape) {
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());
     sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness, .pushedOut = drape.pushedOut};
-    going.eagernessOfParts.assign(mesh->panels.size(), 1.0);
+    going.eagernessOfParts.assign(mesh->panels.size(), 1.0), going.leastOfParts.assign(mesh->panels.size(), std::numeric_limits<double>::infinity());
     going.searchedAt.resize(mesh->panels.size()), going.searchedWithin = drape.searchedWithin;
     std::vector<std::size_t> otherwise;  // panels meshed differently now
     std::vector<std::uint32_t> draped;   // panels whose cloth has hung
@@ -747,10 +750,12 @@ void Session::hang(const SavedDrape& drape) {
                               return std::abs(a.x - b.x) < 1e-9 && std::abs(a.y - b.y) < 1e-9;
                           });
         const auto old = static_cast<std::size_t>(was - then.panels.begin());
-        if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old], going.searchedAt[p] = thenGoing.searchedAt[old], going.eagernessOfParts[p] = thenGoing.eagernessOfParts[old];
+        if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old], going.searchedAt[p] = thenGoing.searchedAt[old], going.eagernessOfParts[p] = thenGoing.eagernessOfParts[old], going.leastOfParts[p] = thenGoing.leastOfParts[old];
         else otherwise.push_back(p);
     }
-    if (!otherwise.empty()) {
+    // Carried over, the cloth crosses elsewhere: what is on the wrong side is looked for at once.
+    if (otherwise.empty()) going.lookedForParts = drape.lookedForParts;
+    else {
         const sim::Cloth old = sim::Cloth::resumed(then, thenAt, drape.time, true, thenGoing);
         const sim::Cloth carried = sim::Cloth::continued(*mesh, mesher.arranged(), old, then);
         sim::Going carriedGoing;

@@ -131,8 +131,13 @@ public:
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
     void tryAgain();
-    double eagerness(std::size_t panel) const { return panel < eager_.size() ? eager_[panel] : 1.0; }
-    void setEagerness(std::span<const double> ofPanels) { std::ranges::copy(ofPanels.first(std::min(ofPanels.size(), eager_.size())), eager_.begin()); }
+    // What it knows from before, for cloth that is made again: Going's last three.
+    void remembered(std::vector<double>& eager, std::vector<double>& least, std::array<int, 3>& looked) const { eager = eager_, least = leastIn_, looked = {inVain_, passedBy_, linesTogether_}; }
+    void remember(std::span<const double> eager, std::span<const double> least, const std::array<int, 3>& looked) {
+        std::ranges::copy(eager.first(std::min(eager.size(), eager_.size())), eager_.begin());
+        std::ranges::copy(least.first(std::min(least.size(), leastIn_.size())), leastIn_.begin());
+        inVain_ = std::clamp(looked[0], 0, longInVain + rarest), passedBy_ = std::clamp(looked[1], 0, inAStep << rarest), linesTogether_ = std::clamp(looked[2], 0, inAStep);
+    }
 
 private:
     uint32_t rootOf(uint32_t line);
@@ -165,6 +170,7 @@ private:
     std::vector<double> wrongIn_, leastIn_, eager_;  // of each panel: how much of it is to go back, the least that ever was, and how much it is moved: less while that does not get less
     std::vector<Way> ways_;
     static constexpr int inAStep = 10, longInVain = 6 * inAStep;
+    static constexpr int rarest = 6;      // so many times the wait gets twice as long
     int linesTogether_ = 0;               // how many looks more several lines are not taken together
     int inVain_ = 0, passedBy_ = 0;       // how many times nothing was found to go back, and how many times it was not looked for since
     // While it is looked for:
@@ -246,13 +252,13 @@ public:
         tried_ = {Tried{eagerness, pushed.fewest[0], pushed.inVain[0]}, Tried{pushed.between, pushed.fewest[1], pushed.inVain[1]}};
         inVain_ = pushed.leftSome;
     }
+    const WrongParts& parts() const { return wrongParts_; }
+    WrongParts& parts() { return wrongParts_; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
     const std::vector<double>& searchedFurther() const { return further_; }  // and how much further round each
     void tryAgain() { tried_ = {}, inVain_ = 0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
-    double eagernessOfParts(std::size_t panel) const { return wrongParts_.eagerness(panel); }
     bool knowsNoPart() const { return wrongParts_.inVain(); }  // that is on the wrong side, and does not look for one all the time any more
-    void setEagernessOfParts(std::span<const double> ofParts) { wrongParts_.setEagerness(ofParts); }
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
@@ -494,8 +500,8 @@ public:
     void goOnTrying(double eagerness, const PushedOut& pushed) { contact_.goOnTrying(eagerness, pushed); }
     void searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const;  // Going::searchedAt
     void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
-    double eagernessOfParts(std::size_t panel) const { return contact_.eagernessOfParts(panel); }  // Going::eagernessOfParts
-    void setEagernessOfParts(std::span<const double> ofParts) { contact_.setEagernessOfParts(ofParts); }
+    const WrongParts& parts() const { return contact_.parts(); }
+    WrongParts& parts() { return contact_.parts(); }
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 

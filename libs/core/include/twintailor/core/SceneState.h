@@ -44,6 +44,7 @@ struct DrapedPanel {
     // is activated. Files of version 0.2 say it only while seams were closing.
     bool draped = false;
     double eagernessOfParts = 1.0;  // sim::Going::eagernessOfParts
+    std::optional<double> leastOfParts{};  // sim::Going::leastOfParts; none: infinite
     std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
     std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
@@ -55,6 +56,7 @@ struct SavedDrape {
     double eagerness = 1.0;  // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
     PushedOut pushedOut{};        // and what came of that
     double searchedWithin = 0.0;  // sim::Going::searchedWithin
+    std::array<int, 3> lookedForParts{};  // sim::Going::lookedForParts
     std::vector<DrapedPanel> panels;
     friend bool operator==(const SavedDrape&, const SavedDrape&) = default;
 };

@@ -49,8 +49,7 @@ void Cloth::going(Going& into) const {
     into.speeds.resize(positions().size());
     for (std::size_t p = 0; p < into.speeds.size(); ++p) into.speeds[p].assign_range(solver_->speeds(p));
     solver_->triedSoFar(into.eagerness, into.pushedOut);
-    into.eagernessOfParts.resize(positions().size());
-    for (std::size_t p = 0; p < into.eagernessOfParts.size(); ++p) into.eagernessOfParts[p] = solver_->eagernessOfParts(p);
+    solver_->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
     solver_->searched(into.searchedAt, into.searchedWithin);
 }
 const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
@@ -67,7 +66,7 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
     const Drape start{.at = positions, .speed = going.speeds, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
     cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
-    cloth.solver_->setEagernessOfParts(going.eagernessOfParts);
+    cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
     cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
     if (!sewn) return cloth;
     cloth.solver_->countAsSewn();
@@ -249,7 +248,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         Going going;
         before.going(going);
         cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
-        cloth.solver_->setEagernessOfParts(going.eagernessOfParts);
+        cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
         cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
     }
     return cloth;
