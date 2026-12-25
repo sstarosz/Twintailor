@@ -108,6 +108,13 @@ QLabel* quietLabel(const QString& words, QWidget* parent) {
     return label;
 }
 
+QGridLayout* gridIn(const Section& section) {
+    auto* grid = new QGridLayout(section.content());
+    grid->setContentsMargins(8, 6, 8, 6);
+    grid->setSpacing(4);
+    return grid;
+}
+
 } // namespace
 
 AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
@@ -132,9 +139,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     const auto placeSection = [&](const char* title, std::initializer_list<const char*> names, std::initializer_list<Number> numbers,
                                   std::vector<ValueField*>& made) {
         auto* section = new Section(title, page_);
-        auto* grid = new QGridLayout(section->content());
-        grid->setContentsMargins(8, 6, 8, 6);
-        grid->setSpacing(4);
+        QGridLayout* grid = gridIn(*section);
         int row = 0;
         for (const char* name : names) grid->addWidget(quietLabel(name, section->content()), row++, 0);
         for (int place = 1; place <= 3; ++place) grid->setColumnStretch(place, 1);
@@ -167,10 +172,27 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
                                  {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
                                  table_);
 
+    // A number that every selected panel is given, and the line of what they have beneath it.
+    const auto panelNumber = [this](QGridLayout* grid, int row, Unit unit, const char* name, double dragStep, const Limits& limits, ValueLine*& line, auto typed, auto dragged) {
+        auto* field = new ValueField(unit, grid->parentWidget());
+        field->setObjectName(name);
+        field->setDragStep(dragStep);
+        field->setLimits(limits);
+        grid->addWidget(field, row, 1);
+        line = new ValueLine(*field, grid->parentWidget());
+        grid->addWidget(line, row + 1, 1);
+        grid->setColumnStretch(1, 1);
+        connect(field, &ValueField::typed, this, [this, typed](const QString& text) {
+            if (panel_) emit (this->*typed)(*panel_, text);
+        });
+        connect(field, &ValueField::dragged, this, [this, dragged](double value, session::DragPhase phase) {
+            if (panel_) emit (this->*dragged)(*panel_, value, phase);
+        });
+        return field;
+    };
+
     panelFabricSection_ = new Section("Fabric", page_);
-    auto* ofPanel = new QGridLayout(panelFabricSection_->content());
-    ofPanel->setContentsMargins(8, 6, 8, 6);
-    ofPanel->setSpacing(4);
+    QGridLayout* ofPanel = gridIn(*panelFabricSection_);
     panelFabric_ = new QComboBox(panelFabricSection_->content());
     panelFabric_->setObjectName("panelFabric");
     panelFabric_->setToolTip("The fabric of this panel. Several panels selected take it together. Add fabrics in the Outliner.");
@@ -184,68 +206,27 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     grainName->setToolTip("Which way the fabric's warp runs in this panel: 0° is straight up in the panel, 90° across it, 45° on the bias. "
                           "View > Grain on the table shows it as an arrow. Several panels selected take it together.");
     ofPanel->addWidget(grainName, 1, 0);
-    grain_ = new ValueField(Unit::Angle, panelFabricSection_->content());
-    grain_->setObjectName("panelGrain");
-    grain_->setDragStep(1.0);
-    grain_->setLimits(Limits::between(-180.0, 180.0));
-    ofPanel->addWidget(grain_, 1, 1);
-    grainLine_ = new ValueLine(*grain_, panelFabricSection_->content());
-    ofPanel->addWidget(grainLine_, 2, 1);
-    ofPanel->setColumnStretch(1, 1);
-    connect(grain_, &ValueField::typed, this, [this](const QString& text) {
-        if (panel_) emit grainTyped(*panel_, text);
-    });
-    connect(grain_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
-        if (panel_) emit grainDragged(*panel_, value, phase);
-    });
+    grain_ = panelNumber(ofPanel, 1, Unit::Angle, "panelGrain", 1.0, Limits::between(-180.0, 180.0), grainLine_, &AttributeEditor::grainTyped, &AttributeEditor::grainDragged);
     column->addWidget(panelFabricSection_);
 
     // Which cloth this panel is worn over: a jacket's panels over a shirt's.
     wornSection_ = new Section("Worn", page_);
-    auto* worn = new QGridLayout(wornSection_->content());
-    worn->setContentsMargins(8, 6, 8, 6);
-    worn->setSpacing(4);
+    QGridLayout* worn = gridIn(*wornSection_);
     worn->addWidget(quietLabel("Order", wornSection_->content()), 0, 0);
-    wearOrder_ = new ValueField(Unit::None, wornSection_->content());
-    wearOrder_->setObjectName("wearOrder");
+    wearOrder_ = panelNumber(worn, 0, Unit::None, "wearOrder", 0.05, Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)), wearOrderLine_,
+                             &AttributeEditor::wearOrderTyped, &AttributeEditor::wearOrderDragged);
     wearOrder_->setToolTip("0 is worn next to the body, 1 over it: give a jacket's panels 1 over a shirt's 0. "
                            "A panel starts outside the cloth of every lower order. Several panels selected take it together.");
-    wearOrder_->setDragStep(0.05);
-    wearOrder_->setLimits(Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)));
-    worn->addWidget(wearOrder_, 0, 1);
-    wearOrderLine_ = new ValueLine(*wearOrder_, wornSection_->content());
-    worn->addWidget(wearOrderLine_, 1, 1);
-    worn->setColumnStretch(1, 1);
-    connect(wearOrder_, &ValueField::typed, this, [this](const QString& text) {
-        if (panel_) emit wearOrderTyped(*panel_, text);
-    });
-    connect(wearOrder_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
-        if (panel_) emit wearOrderDragged(*panel_, value, phase);
-    });
     wornSection_->setOpen(false);
     column->addWidget(wornSection_);
 
     // How fine this panel's cloth is. What the mesh came to is shown beneath.
     particlesSection_ = new Section("Particles", page_);
-    auto* particles = new QGridLayout(particlesSection_->content());
-    particles->setContentsMargins(8, 6, 8, 6);
-    particles->setSpacing(4);
+    QGridLayout* particles = gridIn(*particlesSection_);
     particles->addWidget(quietLabel("Distance", particlesSection_->content()), 0, 0);
-    distance_ = new ValueField(Unit::Length, particlesSection_->content());
-    distance_->setObjectName("particleDistance");
+    distance_ = panelNumber(particles, 0, Unit::Length, "particleDistance", 0.05, Limits::between(finestParticleDistance, coarsestParticleDistance), distanceLine_,
+                            &AttributeEditor::particleDistanceTyped, &AttributeEditor::particleDistanceDragged);
     distance_->setToolTip("Roughly how far apart this panel's cloth particles are, and those of every other selected panel. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
-    distance_->setDragStep(0.05);
-    distance_->setLimits(Limits::between(finestParticleDistance, coarsestParticleDistance));
-    particles->addWidget(distance_, 0, 1);
-    distanceLine_ = new ValueLine(*distance_, particlesSection_->content());
-    particles->addWidget(distanceLine_, 1, 1);
-    particles->setColumnStretch(1, 1);
-    connect(distance_, &ValueField::typed, this, [this](const QString& text) {
-        if (panel_) emit particleDistanceTyped(*panel_, text);
-    });
-    connect(distance_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
-        if (panel_) emit particleDistanceDragged(*panel_, value, phase);
-    });
     meshCounts_ = quietLabel({}, particlesSection_->content());
     meshCounts_->setObjectName("meshCounts");
     meshCounts_->setToolTip("The cloth of the selected panels. Select several (Ctrl-click, or a box round them) and the distance is given to them all, in one undo step.");
@@ -257,9 +238,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 
     // The simulation's own settings, shown when its row is chosen in the Outliner.
     simulationSection_ = new Section("Simulation", page_);
-    auto* simulation = new QGridLayout(simulationSection_->content());
-    simulation->setContentsMargins(8, 6, 8, 6);
-    simulation->setSpacing(4);
+    QGridLayout* simulation = gridIn(*simulationSection_);
     simulation->addWidget(quietLabel("Ground", simulationSection_->content()), 0, 0);
     ground_ = new QCheckBox(simulationSection_->content());
     ground_->setObjectName("groundOn");
@@ -272,37 +251,30 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 
     // A fabric's, shown when its row is chosen in the Outliner.
     lookSection_ = new Section("Look", page_);
-    auto* look = new QGridLayout(lookSection_->content());
-    look->setContentsMargins(8, 6, 8, 6);
-    look->setSpacing(4);
-    look->addWidget(quietLabel("Front", lookSection_->content()), 0, 0);
-    front_ = new QPushButton(lookSection_->content());
-    front_->setObjectName("fabricFront");
-    front_->setToolTip("The colour of the fabric's front, in 3D and on the table. Click to pick another.");
-    front_->setFixedSize(64, 36);
-    front_->setAccessibleName("Front colour");
-    look->addWidget(front_, 0, 1);
-    look->addWidget(quietLabel("Back", lookSection_->content()), 1, 0);
-    back_ = new QPushButton(lookSection_->content());
-    back_->setObjectName("fabricBack");
-    back_->setToolTip("The colour of the fabric's back. Until one is picked, it is a darker shade of the front.");
-    back_->setFixedSize(64, 36);
-    back_->setAccessibleName("Back colour");
-    look->addWidget(back_, 1, 1);
+    QGridLayout* look = gridIn(*lookSection_);
+    const auto colourButton = [&](int row, const char* side, const char* name, const char* tip, bool back) {
+        look->addWidget(quietLabel(side, lookSection_->content()), row, 0);
+        auto* button = new QPushButton(lookSection_->content());
+        button->setObjectName(name);
+        button->setToolTip(tip);
+        button->setFixedSize(64, 36);
+        button->setAccessibleName(QString(side) + " colour");
+        look->addWidget(button, row, 1);
+        connect(button, &QPushButton::clicked, this, [this, back] { pickColour(back); });
+        return button;
+    };
+    front_ = colourButton(0, "Front", "fabricFront", "The colour of the fabric's front, in 3D and on the table. Click to pick another.", false);
+    back_ = colourButton(1, "Back", "fabricBack", "The colour of the fabric's back. Until one is picked, it is a darker shade of the front.", true);
     backAsFront_ = smallButton(Icon::Reset, theme::text, "Make the back a darker shade of the front again", lookSection_->content());
     backAsFront_->setObjectName("fabricBackAsFront");
     look->addWidget(backAsFront_, 1, 2);
     look->setColumnStretch(3, 1);
-    connect(front_, &QPushButton::clicked, this, [this] { pickColour(false); });
-    connect(back_, &QPushButton::clicked, this, [this] { pickColour(true); });
     connect(backAsFront_, &QToolButton::clicked, this, [this] { emit coloursChosen(look_.front, std::nullopt); });
     lookSection_->setVisible(false);
     column->addWidget(lookSection_);
 
     physicsSection_ = new Section("Physics", page_);
-    auto* fabric = new QGridLayout(physicsSection_->content());
-    fabric->setContentsMargins(8, 6, 8, 6);
-    fabric->setSpacing(4);
+    QGridLayout* fabric = gridIn(*physicsSection_);
     struct Said {
         const char* name;
         const char* tip;
@@ -855,18 +827,31 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     connect(what, &QPushButton::clicked, this, [this, op, id] { emit referenceClicked(op, id); });
                     grid->addWidget(what, line++, 1);
                 }
-                // Settings that are one of a few choices.
+                const auto addChoice = [&](const char* label, const char* objectName, const QStringList& choices, int now, auto choose) {
+                    grid->addWidget(new QLabel(label, box), line, 0);
+                    auto* list = new QComboBox(box);
+                    list->setObjectName(objectName);
+                    list->addItems(choices);
+                    list->setCurrentIndex(now);
+                    takeWheelOnlyWithFocus(*list);
+                    fitItsPlace(*list);
+                    connect(list, &QComboBox::activated, this, [this, choose](int chosen) { chooseFromDocument(); choose(chosen); });
+                    grid->addWidget(list, line++, 1);
+                    return list;
+                };
+                const auto addTick = [&](const char* label, const char* objectName, bool ticked, const char* tip, auto tick) {
+                    auto* tickBox = new QCheckBox(label, box);
+                    tickBox->setObjectName(objectName);
+                    tickBox->setChecked(ticked);
+                    tickBox->setToolTip(tip);
+                    connect(tickBox, &QCheckBox::clicked, this, [this, tick](bool now) { chooseFromDocument(); tick(now); });
+                    grid->addWidget(tickBox, line++, 0, 1, 2);
+                };
                 if (const Cut* cut = std::get_if<Cut>(&operation)) {
-                    grid->addWidget(new QLabel("Keep", box), line, 0);
-                    auto* keep = new QComboBox(box);
-                    keep->setObjectName("keep");
-                    keep->addItems({"left of the line", "right of the line"});
-                    keep->setCurrentIndex(cut->keep == Cut::Side::Left ? 0 : 1);
-                    takeWheelOnlyWithFocus(*keep);
-                    fitItsPlace(*keep);
-                    connect(keep, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit cutSideChosen(op, chosen == 0 ? Cut::Side::Left : Cut::Side::Right); });
-                    grid->addWidget(keep, line++, 1);
+                    addChoice("Keep", "keep", {"left of the line", "right of the line"}, cut->keep == Cut::Side::Left ? 0 : 1,
+                              [this, op](int chosen) { emit cutSideChosen(op, chosen == 0 ? Cut::Side::Left : Cut::Side::Right); });
                 }
+                const auto keepsChosen = [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); };
                 if (const SetLength* set = std::get_if<SetLength>(&operation)) {
                     // The ends of the edge are named by their corners, where the outline still has the edge: in
                     // few words in the list, which layer they come from in an entry's tooltip.
@@ -884,95 +869,46 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                         // Two that are alike in few words, as two added points are, are told apart by their layers.
                         if (start == end) start = startInFull, end = endInFull;
                     }
-                    grid->addWidget(new QLabel("Keeps", box), line, 0);
-                    auto* keeps = new QComboBox(box);
-                    keeps->setObjectName("keeps");
-                    keeps->addItems({"both ends move evenly", start + " stays", end + " stays"});
+                    QComboBox* keeps = addChoice("Keeps", "keeps", {"both ends move evenly", start + " stays", end + " stays"}, static_cast<int>(set->keeping), keepsChosen);
                     keeps->setItemData(1, startInFull + " stays", Qt::ToolTipRole);
                     keeps->setItemData(2, endInFull + " stays", Qt::ToolTipRole);
-                    keeps->setCurrentIndex(static_cast<int>(set->keeping));
-                    takeWheelOnlyWithFocus(*keeps);
-                    fitItsPlace(*keeps);
                     keeps->setToolTip("Which corner of the edge stays where it is while the edge gets its length. "
                                       "On a half panel mirrored across an edge, keep the corner on the mirror.");
-                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
-                    grid->addWidget(keeps, line++, 1);
                 }
                 if (const SetLineLength* set = std::get_if<SetLineLength>(&operation)) {
-                    grid->addWidget(new QLabel("Keeps", box), line, 0);
-                    auto* keeps = new QComboBox(box);
-                    keeps->setObjectName("keeps");
-                    keeps->addItems({"both ends move evenly", "the start of the line stays", "the end of the line stays"});
-                    keeps->setCurrentIndex(static_cast<int>(set->keeping));
-                    takeWheelOnlyWithFocus(*keeps);
-                    fitItsPlace(*keeps);
-                    keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
-                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
-                    grid->addWidget(keeps, line++, 1);
+                    addChoice("Keeps", "keeps", {"both ends move evenly", "the start of the line stays", "the end of the line stays"}, static_cast<int>(set->keeping), keepsChosen)
+                        ->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
                 }
                 if (const AddPoint* point = std::get_if<AddPoint>(&operation)) {
-                    grid->addWidget(new QLabel("Measured", box), line, 0);
-                    auto* measured = new QComboBox(box);
-                    measured->setObjectName("pointMeasured");
-                    measured->addItems({"as a share of the edge", "in cm from the edge's start", "in cm from the edge's end"});
-                    measured->setCurrentIndex(static_cast<int>(point->measured));
-                    takeWheelOnlyWithFocus(*measured);
-                    fitItsPlace(*measured);
-                    measured->setToolTip("How the point's place on its edge is kept when the edge changes: its share of the edge,\n"
-                                         "or so many cm from one of the edge's corners. Choosing another keeps the point where it is.");
-                    connect(measured, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pointMeasureChosen(op, static_cast<AddPoint::Measured>(chosen)); });
-                    grid->addWidget(measured, line++, 1);
+                    addChoice("Measured", "pointMeasured", {"as a share of the edge", "in cm from the edge's start", "in cm from the edge's end"}, static_cast<int>(point->measured),
+                              [this, op](int chosen) { emit pointMeasureChosen(op, static_cast<AddPoint::Measured>(chosen)); })
+                        ->setToolTip("How the point's place on its edge is kept when the edge changes: its share of the edge,\n"
+                                     "or so many cm from one of the edge's corners. Choosing another keeps the point where it is.");
                 }
                 if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
-                    grid->addWidget(new QLabel("Kind", box), line, 0);
-                    auto* kind = new QComboBox(box);
-                    kind->setObjectName("pleatKind");
-                    kind->addItems({"knife, towards the end", "knife, towards the start", "box", "inverted box"});
-                    kind->setCurrentIndex(static_cast<int>(pleats->kind));
-                    takeWheelOnlyWithFocus(*kind);
-                    fitItsPlace(*kind);
-                    kind->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
+                    addChoice("Kind", "pleatKind", {"knife, towards the end", "knife, towards the start", "box", "inverted box"}, static_cast<int>(pleats->kind),
+                              [this, op](int chosen) { emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); })
+                        ->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
                                      "A box pleat is two knife pleats laid away from each other, with a box between them.\n"
                                      "An inverted box pleat is two laid towards each other: the box lies behind, the wide cloth in front.");
-                    connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
-                    grid->addWidget(kind, line++, 1);
                 }
                 if (const Dart* dart = std::get_if<Dart>(&operation)) {
-                    grid->addWidget(new QLabel("Shape", box), line, 0);
-                    auto* legs = new QComboBox(box);
-                    legs->setObjectName("dartLegs");
-                    legs->addItems({"straight", "concave", "convex"});
-                    legs->setCurrentIndex(static_cast<int>(dart->legs));
-                    takeWheelOnlyWithFocus(*legs);
-                    fitItsPlace(*legs);
-                    legs->setToolTip("Concave legs bow into the dart, and take less cloth between the edge and the tip.\n"
+                    addChoice("Shape", "dartLegs", {"straight", "concave", "convex"}, static_cast<int>(dart->legs),
+                              [this, op](int chosen) { emit dartLegsChosen(op, static_cast<Dart::Legs>(chosen)); })
+                        ->setToolTip("Concave legs bow into the dart, and take less cloth between the edge and the tip.\n"
                                      "Convex legs bow out of it, and take more. Bow says how far.");
-                    connect(legs, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit dartLegsChosen(op, static_cast<Dart::Legs>(chosen)); });
-                    grid->addWidget(legs, line++, 1);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
-                    auto* last = new QCheckBox("Applied last", box);
-                    last->setObjectName("appliedLast");
-                    last->setChecked(mirror->appliedLast);
-                    last->setToolTip("Ticked: the mirror waits for every other step, so later edits stay symmetric.\n"
-                                     "Unticked: it runs in its place, and later steps work on the whole panel.");
-                    connect(last, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit mirrorLastChanged(op, ticked); });
-                    grid->addWidget(last, line++, 0, 1, 2);
+                    addTick("Applied last", "appliedLast", mirror->appliedLast,
+                            "Ticked: the mirror waits for every other step, so later edits stay symmetric.\n"
+                            "Unticked: it runs in its place, and later steps work on the whole panel.",
+                            [this, op](bool ticked) { emit mirrorLastChanged(op, ticked); });
                 }
                 if (const Instance* instance = std::get_if<Instance>(&operation)) {
-                    auto* mirrored = new QCheckBox("Mirrored", box);
-                    mirrored->setObjectName("mirrored");
-                    mirrored->setChecked(instance->mirrored);
-                    mirrored->setToolTip("Follows the source flipped left to right, as the other sleeve does.");
-                    const bool exactNow = instance->exact, mirroredNow = instance->mirrored;
-                    connect(mirrored, &QCheckBox::clicked, this, [this, op, exactNow](bool ticked) { chooseFromDocument(); emit instanceChanged(op, ticked, exactNow); });
-                    grid->addWidget(mirrored, line++, 0, 1, 2);
-                    auto* exact = new QCheckBox("Exact copy", box);
-                    exact->setObjectName("exactCopy");
-                    exact->setChecked(instance->exact);
-                    exact->setToolTip("Stays as its source is: its shape is changed only in the source. Unticked: it can be drafted further.");
-                    connect(exact, &QCheckBox::clicked, this, [this, op, mirroredNow](bool ticked) { chooseFromDocument(); emit instanceChanged(op, mirroredNow, ticked); });
-                    grid->addWidget(exact, line++, 0, 1, 2);
+                    addTick("Mirrored", "mirrored", instance->mirrored, "Follows the source flipped left to right, as the other sleeve does.",
+                            [this, op, exact = instance->exact](bool ticked) { emit instanceChanged(op, ticked, exact); });
+                    addTick("Exact copy", "exactCopy", instance->exact, "Stays as its source is: its shape is changed only in the source. Unticked: it can be drafted further.",
+                            [this, op, mirrored = instance->mirrored](bool ticked) { emit instanceChanged(op, mirrored, ticked); });
                 }
                 for (const Field& f : fields(operation)) {
                     grid->addWidget(new QLabel(QString::fromUtf8(f.label), box), line, 0);

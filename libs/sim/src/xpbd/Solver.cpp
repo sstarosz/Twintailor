@@ -191,6 +191,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
+    // Degrees. Beyond the crease's own triangles nothing turns the cloth: pressed further than this its two sides are so near
+    // each other there that they meet. They were seen to from 172 degrees on, with particles 2 cm apart.
+    constexpr double nearlyShut = 170.0;
     // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
     // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
     // corner stands from the line. A fold open wider than that leans nothing.
@@ -276,7 +279,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                         const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
+                        const double turn = turnOf(turned, stands, panel.layerGap);
+                        hinges_.push_back({.a = first + along[0], .b = first + along[1], .left = first + along[2], .right = first + far, .turn = turn, .hold = line.holdAt((sideFrom + sideTo) * 0.5), .shut = std::abs(turned) >= nearlyShut || std::abs(turn) < std::abs(radians(turned))});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -566,9 +570,9 @@ void Solver::readyContact() {
     std::vector<std::array<uint32_t, 2>> sewn;
     for (const Thread& thread : threads_)
         if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
-    std::vector<std::array<uint32_t, 2>> creased;
+    std::vector<PressedSide> creased;
     for (const Hinge& hinge : hinges_)
-        if (!hinge.beside) creased.push_back({hinge.a, hinge.b});
+        if (!hinge.beside) creased.push_back({hinge.a, hinge.b, hinge.shut});
     contact_.lookAmong(cloth_, sewn, passedBy, frozen, creased);
 }
 
@@ -1694,7 +1698,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
 }
 
 void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen,
-                            const std::vector<std::array<uint32_t, 2>>& creased) {
+                            const std::vector<PressedSide>& creased) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
     wrongParts_.know(cloth, faces_, sides_, sewn);
@@ -1748,8 +1752,10 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
             if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
-    // no pattern says how near the two may come. So are those across a pressed crease, which itself says how its two sides
-    // lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them.
+    // no pattern says how near the two may come. So are those across a crease pressed part of the way, which itself says how
+    // its two sides lie: pushed apart too, the pleats of a skirt spread, and tipped over the waistband sewn to them. A crease
+    // pressed shut, or nearly, only turns the two triangles at its line, and lays the cloth beyond them on itself:
+    // there they are looked at, once the panel's seams are shut (isInTheMaking).
     Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased}, passedBy, frozen);
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
@@ -1818,6 +1824,10 @@ void SelfContact::list(const Particles& cloth, double reach) {
     untangledAt_.clear();  // the pairs it lists anew are looked through
 }
 
+// While its seams are drawn shut a pleat is still folding up. Pushed apart then, or moved out of each other, its layers tip the
+// waistband that is sewn to them over; left alone, they come to lie as they are pressed, and are kept apart from then on.
+bool SelfContact::isInTheMaking(const Particles& cloth, const Touch& touch) { return touch.acrossACrease && cloth.isSewn(touch.who[0]); }
+
 double SelfContact::atLeastApart(const Touch& touch) const {
     const double one = moved_[touch.who[0]], between = moved_[touch.who[1]], other = std::max(moved_[touch.who[2]], moved_[touch.who[3]]);
     return touch.apart - (touch.sides ? std::max(one, between) + other : one + std::max(between, other));
@@ -1882,6 +1892,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
     throughIn_.ready(parts, sides_.size());
     // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
     const auto lookAtPair = [&](const Touch& pair, Finds<Through>::Into& found) {
+        if (isInTheMaking(cloth, pair)) return;
         if (lookAtSide_[pair.which[0]] == 0 && lookAtSide_[pair.which[1]] == 0) return;
         const std::array<uint32_t, 4>& who = pair.who;
         for (const uint32_t face : sideFaces_[pair.which[1]])
@@ -2078,6 +2089,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         const auto look = [&](const Touch& touch) {
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
+            if (isInTheMaking(cloth, touch)) return;
             // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
             // known from how near the two are. It is moved out as untangle() finds. But two pieces that a seam draws to a third
             // and that lay clear of each other when it began: let loose at a few places they would go on through each other there.
@@ -3148,6 +3160,9 @@ Solver::Now Solver::startStep(const Body& body) {
     for (const Vec3& v : cloth_.speed) fastestNow = std::max(fastestNow, dot(v, v));
     fastestNow = std::sqrt(fastestNow);
     const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + (gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
+    // A body that was not there at the step before can have cloth inside it, as cloth that was put there. One that takes
+    // another's place has moved, and pushes.
+    const bool isShown = !clearance_.empty() && !skin_ && body.field;
     clearance_.assign(cloth_.at.size(), outOfReach);
     offSkin_.assign(cloth_.at.size(), fromBody());
     if (skin_ != body.field) {
@@ -3179,7 +3194,7 @@ Solver::Now Solver::startStep(const Body& body) {
                 away = field->contact(cloth_.at[i]).distance;
             }
             if (away < reach) clearance_[i] = away;
-            if (put != Put::No) comesOut_[i] = away < fromBody() - restingWithin ? 1 : 0, led_[i] = {};
+            if (put != Put::No || isShown) comesOut_[i] = away < fromBody() - restingWithin ? 1 : 0, led_[i] = {};
             offSkin_[i] = away < fromBody() ? offSkinAt(*field, cloth_.at[i]) : fromBody();
         }
         if (cloth_.at[i].y < standing - restingWithin) cloth_.at[i].y = standing;

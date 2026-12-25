@@ -60,6 +60,12 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
 - **A fold turns as far as its angle says**, at a seam and at a crease: 90
   degrees is a right angle, where it stopped at 62 before.
+- **Pleats pressed shut, or nearly, no longer go through themselves** at their
+  folds. The red pleat of the Pleated skirt sample is pressed as the other pleats
+  are, 140 degrees, and no longer comes through the skirt beside it.
+- **A pleat beside a side seam is sewn to its band whole**: the part of it that
+  lies under the next panel hung loose, came through that panel at the corner and
+  could keep the seams there from shutting.
 - **A hem can be turned up with a crease**, on a leg or a sleeve too. Before, the
   side seam tore the cloth.
 - **A closed seam bends as the cloth beside it**, where it made a ridge before.
@@ -74,6 +80,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **Cloth that starts partly inside the avatar comes out calmly**, comes to rest
   in narrow places such as the armpits, and an armhole no longer stays caught
   behind the arm.
+- **Cloth that starts deep inside the body comes out by the nearest way**: more
+  than 4 cm in, it climbed up inside the body first, and a shirt or a trouser leg
+  came out crumpled through itself.
 - **Cloth in a heap no longer goes through itself**, and layers that touch come
   to rest instead of shaking.
 - **A lining stays inside its skirt** nearly everywhere, where it came out through
@@ -144,6 +153,9 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **The Outliner's buttons light up** under the pointer.
 - **One solver**: "Particles (old)" and the list it was in, under Simulation, are
   gone.
+- **A parameter in use can be removed**: the program closed when a layer was
+  shown whose width, say, was that parameter and nothing else. The layer now
+  shows `<removed>` there, and takes another value.
 
 ### Export
 

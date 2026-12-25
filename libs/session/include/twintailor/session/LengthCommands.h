@@ -28,7 +28,6 @@ struct GiveEdgeLength {
     struct Done {
         OpRef<SetLength> layer;
     };
-    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -43,7 +42,6 @@ struct GiveLineLength {
     struct Done {
         OpRef<SetLineLength> layer;
     };
-    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -57,9 +55,7 @@ struct RemoveEdgeLength {
     PanelId panel;
     EdgeRef edge;
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // An edge's length named: a new parameter, "length1" and on, holds what set the edge, a number or a
@@ -76,7 +72,6 @@ struct NameEdgeLength {
     struct Done {
         Param parameter;
     };
-    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -89,9 +84,8 @@ struct SetKeeping {
     SetLength::Keeping keeping{};
     Grows grows = Grows::AwayFromSeams;
 
-    using Done = Nothing;
     constexpr ChangeRules rules() const { return {.grows = grows}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 } // namespace twintailor::session

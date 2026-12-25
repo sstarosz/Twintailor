@@ -205,7 +205,7 @@ private:
     Section* panelFabricSection_;
     QComboBox* panelFabric_;
     ValueField* grain_;
-    ValueLine* grainLine_;
+    ValueLine* grainLine_ = nullptr;
     std::vector<FabricId> fabrics_;  // the list's entries after the first
     std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
     Section* lookSection_;
@@ -217,9 +217,9 @@ private:
     QCheckBox* ground_;
     std::array<ValueField*, fabricNumbers.size()> fabricFields_{};  // in the order of fabricNumbers
     ValueField* wearOrder_;
-    ValueLine* wearOrderLine_;
+    ValueLine* wearOrderLine_ = nullptr;
     ValueField* distance_;
-    ValueLine* distanceLine_;
+    ValueLine* distanceLine_ = nullptr;
     QLabel* meshCounts_;
     Section* seamsSection_;
     QVBoxLayout* seamRows_;

@@ -28,6 +28,7 @@ struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
     bool neighbours = false;          // found by Nearby: near in the pattern of their sheet too, which is folded between them
+    bool acrossACrease = false;       // neighbours, and their sheet is pressed between them, shut or nearly
     std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
     double apart = 0.0;               // and how far apart the two were then
     std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
@@ -46,6 +47,12 @@ struct Nearest {
 };
 Nearest nearestOf(const Touch& touch, std::span<const Vec3> at);
 
+// A side that lies on a crease. Neighbours on either side of one pressed short of shut are passed by.
+struct PressedSide {
+    uint32_t a = 0, b = 0;
+    bool shut = false;  // or nearly
+};
+
 // Where a particle is in the flat pattern of its sheet, and which sheet that is.
 struct InPattern {
     std::span<const Vec2> flat;
@@ -55,7 +62,7 @@ struct InPattern {
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
     bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
-    std::span<const std::array<uint32_t, 2>> creased{};  // the sides that lie on a pressed crease: neighbours on either side of one are passed by
+    std::span<const PressedSide> creased{};
 };
 
 // The triangles, or the sides, that each particle is a corner of, in their order.
@@ -215,7 +222,8 @@ private:
     };
     // Of each particle its neighbour triangles, or of each side its neighbour sides, that come after it.
     struct Neighbour {
-        uint32_t which = 0;
+        uint32_t which : 31 = 0;
+        uint32_t acrossACrease : 1 = 0;  // pressed shut, or nearly
         float flat = 0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
     };
     struct Neighbours {
@@ -229,10 +237,10 @@ private:
     bool stillFor(const Touch& touch) const;  // all of it is frozen
     bool surelyBeside(uint32_t side, uint32_t face, std::span<const Vec3> at, double far) const;
     void setCell(Touch& touch, std::span<const Vec3> at) const;
-    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, faces_[face][0], faces_[face][1], faces_[face][2]}, false, false, {particle, face}}; }
+    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, faces_[face][0], faces_[face][1], faces_[face][2]}, false, false, false, {particle, face}}; }
     Touch twoSides(uint32_t a, uint32_t b) const {
         const uint32_t s = a < b ? a : b, o = a < b ? b : a;
-        return {{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, false, {s, o}};
+        return {{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, false, false, {s, o}};
     }
 
     std::vector<std::array<uint32_t, 3>> faces_;
