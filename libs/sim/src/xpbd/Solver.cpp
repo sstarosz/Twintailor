@@ -178,7 +178,7 @@ std::optional<Vec2> alongTheSeam(const ClothMesh& mesh, const Stitch& stitch) {
 
 } // namespace
 
-Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) : behaviour_(behaviour), time_(given.time) {
+Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, const std::atomic<bool>* stop) : behaviour_(behaviour), time_(given.time) {
     const Placement& start = given.at;
     firstOf_.assign(mesh.panels.size(), none);
     positions_.resize(mesh.panels.size());
@@ -238,6 +238,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         for (const sim::Hinge& hinge : panel.hinges) creased.emplace(std::minmax(hinge.a, hinge.b), &hinge);
         std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> firstAlong;
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
+            if (stop && *stop) return;
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
             faces.push_back({first + t[0], first + t[1], first + t[2]});
@@ -322,11 +323,13 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                 }
             }
         }
+        if (stop && *stop) return;
         const auto inPieces = [&](auto& things, std::size_t from, const auto& piece) { std::ranges::stable_sort(things.begin() + static_cast<std::ptrdiff_t>(from), things.end(), {}, piece); };
         const auto ofLink = [&](const Link& one) { return pieceOf(std::array{one.a, one.b}); };
         const auto ofBend = [&](const Bend& one) { return pieceOf(one.particles); };
         const auto ofHinge = [&](const Hinge& one) { return pieceOf(std::array{one.a, one.b, one.left, one.right}); };
         inPieces(edges_, firsts[0], ofLink), inPieces(folds_, firsts[1], ofLink), inPieces(bends_, firsts[2], ofBend), inPieces(hinges_, firsts[3], ofHinge);
+        if (stop && *stop) return;
         std::vector<std::vector<uint32_t>> particles(ofPiece.size());
         for (uint32_t i = 0; i < strip.size(); ++i) particles[strip[i]].push_back(first + i);
         for (const std::array<uint32_t, 4>& who : joined)
@@ -346,6 +349,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
                                .ends = {end(edges_, ends[0], n, ofLink), weaves_.size(), end(folds_, ends[1], n, ofLink), end(bends_, ends[2], n, ofBend), end(hinges_, ends[3], n, ofHinge)}});
         }
         overSkin_.resize(pieces_.size());
+        if (stop && *stop) return;
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const std::array<uint32_t, 3> who{first + t[0], first + t[1], first + t[2]};
             const double longest = std::max({length(panel.points[t[1]] - panel.points[t[0]]), length(panel.points[t[2]] - panel.points[t[1]]), length(panel.points[t[0]] - panel.points[t[2]])});
@@ -353,6 +357,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         }
         for (const double m : mass) cloth_.lightness.push_back(m > 0.0 ? 1.0 / m : 0.0);
     }
+    if (stop && *stop) return;
     show();
     cloth_.before = cloth_.at;
     cloth_.speed.assign(cloth_.at.size(), Vec3{});
@@ -459,6 +464,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
         std::ranges::stable_sort(layered_, {}, same);
         layered_.erase(std::ranges::unique(layered_, {}, same).begin(), layered_.end());
     }
+    if (stop && *stop) return;
     // A seam that folds the cloth: where two neighbours on one side's outline are sewn to two neighbours on
     // the other's, the triangle on each side of the seam is turned as a crease's two are. Where its fold fades
     // out (CreaseLine::fadesBelow) the two triangles' far corners are kept apart instead, as much as it has
@@ -546,11 +552,14 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     seamBends_.insert(seamBends_.end(), plain.begin(), plain.end());
     seamFoldEnds_.insert(seamFoldEnds_.end(), plainEnds.begin(), plainEnds.end());
 
+    if (stop && *stop) return;
     std::vector<std::array<uint32_t, 2>> creased;
     for (const Hinge& hinge : hinges_)
         if (hinge.sewnA == none && !hinge.beside) creased.push_back({std::min(hinge.a, hinge.b), std::max(hinge.a, hinge.b)});
     contact_.know(cloth_, std::move(faces), std::move(creased));
-    readyContact();
+    if (stop && *stop) return;
+    readyContact(stop);
+    if (stop && *stop) return;
     layClear(given.goesOnFrom);
     std::vector<char> atEdge(cloth_.at.size(), 0);
     for (const auto& [side, triangle] : outline) atEdge[triangle[0]] = atEdge[triangle[1]] = 1;
@@ -565,14 +574,14 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour) :
     substeps_ = std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / finest - 1e-9)), subSteps, mostSubSteps);
 }
 
-void Solver::readyContact() {
+void Solver::readyContact(const std::atomic<bool>* stop) {
     if (!behaviour_.collidesWithItself) return;
     std::vector<char> passedBy(cloth_.at.size(), 0), frozen(cloth_.at.size(), 0);
     for (std::size_t i = 0; i < passedBy.size(); ++i) passedBy[i] = out_[cloth_.panelOf[i]], frozen[i] = frozen_[cloth_.panelOf[i]];
     std::vector<std::array<uint32_t, 2>> sewn;
     for (const Thread& thread : threads_)
         if (!out_[cloth_.panelOf[thread.a]] && !out_[cloth_.panelOf[thread.b]]) sewn.push_back({thread.a, thread.b});
-    contact_.lookAmong(cloth_, sewn, passedBy, frozen);
+    contact_.lookAmong(cloth_, sewn, passedBy, frozen, stop);
 }
 
 // New cloth past a hem goes on as the drape does there. Of two layers that hang against each other, as beside a seam, one can so
@@ -696,7 +705,7 @@ void Solver::show() {
         if (firstOf_[p] != none) std::copy_n(cloth_.at.begin() + firstOf_[p], positions_[p].size(), positions_[p].begin());
 }
 
-void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozenPanels) {
+void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozenPanels, const std::atomic<bool>* stop) {
     std::vector<char> out(out_.size(), 0), frozen(out_.size(), 0);
     for (const uint32_t panel : panels)
         if (panel < out.size()) out[panel] = 1;
@@ -730,7 +739,8 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uin
         }
         thread.holds = holds;
     }
-    readyContact();
+    readyContact(stop);
+    if (stop && *stop) return;
     findGarments();
     if (std::ranges::any_of(std::views::iota(uint32_t{0}, static_cast<uint32_t>(out_.size())), isPutOn)) sewAgain();  // at least for a step, which finds what it is worn over
     else if (joined) sewAgain(), checkTheSeams(closedWithin);
@@ -1431,7 +1441,8 @@ uint32_t firstOf(std::vector<uint32_t>& of, uint32_t one) {
 
 } // namespace
 
-void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen) {
+void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen,
+                            const std::atomic<bool>* stop) {
     const std::size_t count = cloth.at.size();
     searchedAt_.clear();  // what is near what is searched for again
     // Of each particle, those sewn to it. Sewn cloth takes part like
@@ -1495,7 +1506,8 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
     // no pattern says how near the two may come.
-    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased_, layer_}, passedBy, frozen);
+    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased_, layer_}, passedBy, frozen, stop);
+    if (stop && *stop) return;
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
 }

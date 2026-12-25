@@ -91,8 +91,10 @@ void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placem
     hand([this, off = calledOff_, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
         if (cloth_ || *off) return;
         try {
-            sim::Cloth cloth(*mesh, arranged);
-            leaveThemOut(cloth, *mesh);
+            sim::Cloth cloth(*mesh, arranged, {}, off.get());
+            if (*off) return;
+            leaveThemOut(cloth, *mesh, off.get());
+            if (*off) return;
             Ahead ahead{std::move(arranged), {}};
             tell(ahead.told, cloth);
             ahead.told.mesh = mesh;
@@ -222,14 +224,14 @@ void Simulation::stepBack() {
 }
 
 // Tells a cloth which of its mesh's panels take no part, and which are frozen.
-void Simulation::leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh) const {
+void Simulation::leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh, const std::atomic<bool>* stop) const {
     const auto inMesh = [&mesh](const std::vector<PanelId>& panels) {
         std::vector<std::uint32_t> found;
         for (std::size_t i = 0; i < mesh.panels.size(); ++i)
             if (std::ranges::contains(panels, mesh.panels[i].panel)) found.push_back(static_cast<std::uint32_t>(i));
         return found;
     };
-    cloth.leaveOut(inMesh(leftOut_), inMesh(frozen_));
+    cloth.leaveOut(inMesh(leftOut_), inMesh(frozen_), stop);
 }
 
 void Simulation::run(bool on) {

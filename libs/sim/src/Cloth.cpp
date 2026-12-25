@@ -16,7 +16,7 @@
 
 namespace twintailor::sim {
 
-Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, behaviour)) {}
+Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour, const std::atomic<bool>* stop) : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, behaviour, stop)) {}
 
 Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : solver_(std::move(solver)) {}
 
@@ -33,7 +33,7 @@ void Cloth::pin(uint32_t panel, uint32_t point) { solver_->pin(panel, point); }
 void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { solver_->hold(panel, point, to); }
 void Cloth::letGo() { solver_->letGo(); }
 bool Cloth::holding() const { return solver_->holding(); }
-void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen) { solver_->leaveOut(panels, frozen); }
+void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop) { solver_->leaveOut(panels, frozen, stop); }
 void Cloth::step(const Body& body, const std::atomic<bool>* stop) { solver_->step(body, stop); }
 
 const Placement& Cloth::positions() const { return solver_->positions(); }

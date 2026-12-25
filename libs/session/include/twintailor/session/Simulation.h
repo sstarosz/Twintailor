@@ -121,7 +121,7 @@ private:
     void publish();
     void stepBack();
     void tell(ClothNews& into, const sim::Cloth& cloth) const;
-    void leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh) const;
+    void leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh, const std::atomic<bool>* stop = nullptr) const;
     bool stepOnce();
     void restIfStill();
     void wake();

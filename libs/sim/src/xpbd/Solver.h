@@ -130,7 +130,8 @@ public:
     // The mesh, by its particles, and which of its sides are creases, the lower particle first.
     void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased);
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
-    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {});
+    void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
+                   const std::atomic<bool>* stop = nullptr);
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
     // It is asked again `seconds` later; until then the cloth goes on as it does.
@@ -378,14 +379,14 @@ private:
 // What each of these is for is said at Cloth, which hands them on.
 class Solver {
 public:
-    Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour);
+    Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, const std::atomic<bool>* stop = nullptr);
 
     void step(const Body& body, const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel, uint32_t point);
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
     bool holding() const { return cloth_.held.has_value(); }
-    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen);
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop = nullptr);
 
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
@@ -580,7 +581,7 @@ private:
     void keepOffSkin(std::size_t piece);
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
-    void readyContact();  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void readyContact(const std::atomic<bool>* stop = nullptr);  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape
     void layApart(std::span<const char> atEdge);  // `atEdge`: of each particle, whether it lies on the outline of its panel
     void show();  // positions_ from at_
