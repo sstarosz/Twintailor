@@ -613,6 +613,8 @@ label on GitHub.
     of the places at the finest.
   - A side seam of a circle skirt can fold shut along its length like a fin, its two sides lying on each other, and stay so:
     at 8 of 36 particle distances. No cloth goes through cloth there, but a step takes about a tenth longer.
+  - Loose pieces that are pressed through each other, and cannot come apart where they are, tremble for 3 seconds before they
+    are left alone: three sheets hung in a gap of 5 mm between two arms, at up to 84 cm a second.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth comes back out of cloth only where a corner or a bulge is through it. Where it is through from one edge to the other,
     or a pleat's layers have changed places, it stays so: the solver does not know which part is on the wrong side
