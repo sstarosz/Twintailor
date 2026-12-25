@@ -109,10 +109,7 @@ private:
     QTreeWidgetItem* rowOf(Setting setting) const;
     void offerFabrics(QPoint where);  // the menu of the ready ones, at a place on the screen
     void showSeamRows();                    // the seams' eyes, and the one on "Seams"
-    // The eye on "Seams": hides every seam, or shows them all when all are hidden.
-    void toggleAllSeams();
     void showMeasurementRows();    // the measurements' eyes, and the one on "Measurements"
-    void toggleAllMeasurements();  // the eye on "Measurements", as the one on "Seams"
 
     std::vector<PanelId> hidden_, inactive_, frozen_;
     std::vector<SeamId> hiddenSeams_;

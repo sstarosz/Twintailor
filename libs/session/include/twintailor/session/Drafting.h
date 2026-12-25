@@ -605,7 +605,7 @@ private:
     std::optional<Edit> dragged_, typed_;
 
     // The new panels become the selection; the help line says how they were sewn.
-    std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&);
+    std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&, std::optional<Edit> edit = {});
     // The new panel becomes the selection.
     void draw(Session&, const AddPanel&, Outcome&);
     bool draggingCorners_ = false;  // a drag of corners that began with one that can move

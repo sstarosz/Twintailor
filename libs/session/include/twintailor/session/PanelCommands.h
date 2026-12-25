@@ -67,9 +67,8 @@ struct DeletePanels {
 
     std::vector<PanelId> panels;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 } // namespace twintailor::session

@@ -222,11 +222,11 @@ private:
     QString lengthStatus(const session::Outcome::LengthField& what) const;
     QString endsSaid(SetLength::Keeping keeping) const;
     Unit unitOf(OpId layer, FieldId id) const;  // what a field of a layer measures
-    // A number of the layer a card sets, as it is typed, and what else the cards choose.
+    // A number of the layer a card sets, as it is typed.
     void setOnCard(Card& card, OpId layer, FieldId id, const QString& text);
-    void setPleatKind(Pleats::Kind kind);
-    void setDartLegs(Dart::Legs legs);
-    void setPointMeasure(AddPoint::Measured measured);
+    // What is chosen with a button of a card. `show` puts what the layer has then on the card: refused, it is what it was.
+    template <class LayerCard, class Command, class Show>
+    void chosenOn(LayerCard* card, Command command, Show show);
     // A corner moved to where its card says on the table, in the typing edit.
     void setCorner();
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else

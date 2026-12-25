@@ -37,9 +37,8 @@ struct MoveCorners {
     std::vector<PanelCorner> corners;
     Vec2 by;  // on the table, in cm
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Corners removed, of one panel or of several. A corner can only go with the
@@ -58,9 +57,8 @@ struct DeleteCorners {
     };
     std::optional<Refusal> refusal(const Document& doc) const;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 } // namespace twintailor::session

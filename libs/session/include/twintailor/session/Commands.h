@@ -1,8 +1,9 @@
 #pragma once
 // A new command is a struct in the header of its kind, with its name for the log
-// (logName), what it hands back (Done), how it may change the document (rules)
-// and what it does (apply), and a place in DocumentCommand below.
+// (logName), what it does (apply) and a place in DocumentCommand below. Where it
+// may change the document otherwise than ChangeRules has it, it says so (rules).
 
+#include <utility>
 #include <variant>
 
 #include "twintailor/session/ChangeRules.h"
@@ -30,5 +31,9 @@ using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, Del
 
 template <class C>
 concept DocumentChange = isAlternative<C, DocumentCommand>;
+
+// What a command hands back, or why it was refused.
+template <DocumentChange C>
+using Answer = decltype(std::declval<const C&>().apply(std::declval<Document&>(), std::declval<const Result&>()));
 
 } // namespace twintailor::session
