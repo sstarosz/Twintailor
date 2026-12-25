@@ -1323,6 +1323,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     const std::size_t count = cloth.flat.size();
     asked_.reserve(count);
     through_.reserve(count), wayOut_.reserve(count), fromAnother_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
+    push_.reserve(count), pushAlone_.reserve(count), movedLayers_.reserve(4 * count);
     facing_.reserve(faces_.size()), acrossFace_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size()), goneSquared_.reserve(count);
     together_.reserve(count), ofTangle_.reserve(count), tangles_.reserve(count);
 }
@@ -1776,6 +1777,7 @@ void SelfContact::moveOut(Particles& cloth) {
         wayOut_[one.b] = wayOut_[one.b] + shorter;
         for (const uint32_t corner : t) wayOut_[corner] = wayOut_[corner] - shorter;
     }
+    push_.assign(cloth.at.size(), {});
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         if (cloth.lightness[i] == 0.0) continue;
         const double asked = length(wayOut_[i]);
@@ -1787,10 +1789,56 @@ void SelfContact::moveOut(Particles& cloth) {
         constexpr double whereKnown = 6.0;
         const char wrong = cloth.wrongSide.empty() ? char{0} : cloth.wrongSide[i];
         const double far = wrong == 0 ? most : wrong == comesOut ? whereKnown * outAtATime * typicalSide_ : whereKnown * most;
-        cloth.at[i] = cloth.at[i] + wayOut_[i] * (far / std::max(asked, 1.0));
+        push_[i] = wayOut_[i] * (far / std::max(asked, 1.0));
+    }
+    moveLayersTogether(cloth);
+    for (std::size_t i = 0; i < cloth.at.size(); ++i) {
+        const double far = length(push_[i]);
+        if (far == 0.0) continue;
+        cloth.at[i] = cloth.at[i] + push_[i];
         moved_[i] += far;
     }
     findTangles(cloth);
+}
+
+// Cloth is moved out a few millimetres at once, each particle its own way. By that the two sides of a folded seam, and other
+// layers of one garment that lie nearer than they are moved, went through each other. They are moved out together there.
+void SelfContact::moveLayersTogether(const Particles& cloth) {
+    const auto isMoved = [&](uint32_t i) { return dot(push_[i], push_[i]) > 0.0; };
+    // What lies right beside a seam is in no pair with what is across it: it goes as both do by the mean.
+    if (nearby_) {
+        pushAlone_ = push_;
+        for (uint32_t i = 0; i < push_.size(); ++i) {
+            const std::span<const uint32_t> across = nearby_->besideBySeam(i);
+            if (across.empty() || cloth.lightness[i] <= 0.0 || tangled_[i] != 0) continue;  // the two sides through each other go apart
+            Vec3 all = pushAlone_[i];
+            for (const uint32_t other : across) all = all + pushAlone_[other];
+            push_[i] = all * (1.0 / static_cast<double>(1 + across.size()));
+        }
+    }
+    movedLayers_.clear();
+    for (const Touch& touch : pairs()) {
+        const std::array<uint32_t, 4>& who = touch.who;
+        const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
+        if (garmentOf_[its] != garmentOf_[theirs] || std::ranges::none_of(who, isMoved)) continue;
+        if (tangled_[who[0]] != 0 && tangled_[who[3]] != 0) continue;  // through each other already
+        const Nearest nearest = nearestOf(touch, cloth.at);
+        constexpr double folded = 2.0;  // times as near as in the pattern: else the cloth itself keeps the two apart
+        if (nearest.apart < 1e-6 || (its == theirs && nearestOf(touch, flatAt_).apart < folded * nearest.apart)) continue;
+        double whole = 0.0;
+        for (std::size_t k = 0; k < 4; ++k)
+            if (cloth.lightness[who[k]] > 0.0) whole += nearest.share[k] * nearest.share[k];
+        if (whole > 0.0) movedLayers_.push_back({.who = who, .share = nearest.share, .way = between(cloth.at, who, nearest.share) * (1.0 / nearest.apart), .apart = nearest.apart, .whole = whole});
+    }
+    constexpr int passes = 3;
+    constexpr double ofTheWay = 0.5;  // how much of what is between two layers they may come nearer
+    for (int pass = 0; pass < passes; ++pass)
+        for (const MovedLayers& two : movedLayers_) {
+            const double tooFar = -dot(between(push_, two.who, two.share), two.way) - ofTheWay * two.apart;
+            if (tooFar <= 0.0) continue;
+            for (std::size_t k = 0; k < 4; ++k)
+                if (cloth.lightness[two.who[k]] > 0.0) push_[two.who[k]] = push_[two.who[k]] + two.way * (tooFar * two.share[k] / two.whole);
+        }
 }
 
 SelfContact::Across SelfContact::acrossOf(const Particles& cloth, std::size_t face) const {
@@ -1895,6 +1943,11 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
     tangledPanel_.assign(cloth.heldUp.size(), 0);
     for (std::size_t i = 0; i < count; ++i)
         if (tangled_[i] != 0) tangledPanel_[cloth.panelOf[i]] = 1;
+    throughEachOther_.assign(panels_ * panels_, 0);
+    for (const Through& one : through_) {
+        const uint32_t its = cloth.panelOf[one.a], theirs = cloth.panelOf[faces_[one.face][0]];
+        if (tangled_[one.a] != 0) throughEachOther_[its * panels_ + theirs] = throughEachOther_[theirs * panels_ + its] = 1;
+    }
     // Of many pairs several ask for the same triangle. Of few, most triangles are asked for by none.
     acrossFace_.resize(near.size() > faces_.size() ? faces_.size() : 0);
     inStretches(acrossFace_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
@@ -1997,7 +2050,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
             const auto standsStill = [&](std::span<const uint32_t> all) { return std::ranges::all_of(all, [&](uint32_t i) { return cloth.lightness[i] <= 0.0; }); };
             const std::size_t ones = sides ? 2 : 1;  // of the four, the first are of the one, the others of the other
             const bool oneStandsStill = way != 0 && (standsStill(std::span(who).first(ones)) || standsStill(std::span(who).subspan(ones)));
-            if (nearest.apart < 1e-6 || (oneStandsStill && std::ranges::any_of(who, isOnWrongSide)) || std::ranges::any_of(who, [&](uint32_t i) { return tangledPanel_[cloth.panelOf[i]] != 0; })) {
+            if (nearest.apart < 1e-6 || (oneStandsStill && std::ranges::any_of(who, isOnWrongSide)) || throughEachOther_[its * panels_ + theirs] != 0) {
                 found.kind = Near::NoSide;
                 if (nearest.apart >= 1e-6 && !besideCrease) {
                     if (nearest.apart < mayTouch + towards) hasNoSide(touch, nearest.apart, towards, goTogether);

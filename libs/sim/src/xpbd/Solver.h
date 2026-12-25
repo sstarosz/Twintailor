@@ -139,6 +139,7 @@ public:
     void list(const Particles& cloth, double reach);
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
     void moveOut(Particles& cloth);              // and that moved back out of it
+    void moveLayersTogether(const Particles& cloth);  // moveOut()'s: how far it is moved, so that the layers of one garment keep apart
     void measureRoom(const Particles& cloth, double touching);  // how far each particle may go for now, and what could touch
     // `joined`: the particles that are one point with others, point after point, and where in it each point ends.
     void keepInRoom(Particles& cloth, std::span<const uint32_t> joined = {}, std::span<const uint32_t> ends = {});
@@ -209,6 +210,14 @@ private:
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
     std::vector<std::vector<Through>> throughIn_;  // what is found in each list of what may go through what
     std::vector<Through> through_;                // all of it
+    std::vector<Vec3> push_, pushAlone_;          // of each particle: how far it is moved out this time, and what it would be moved by itself
+    struct MovedLayers {
+        std::array<uint32_t, 4> who;
+        std::array<double, 4> share;
+        Vec3 way;
+        double apart = 0.0, whole = 0.0;
+    };
+    std::vector<MovedLayers> movedLayers_;        // near each other in one garment, one of them moved out
     std::vector<Vec3> wayOut_;                    // of each particle
     std::vector<char> fromAnother_;               // of each particle: whether what it is through, or is gone through by, is another panel
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
@@ -337,6 +346,7 @@ private:
     std::vector<uint32_t> asked_;        // those whose room is worked out just now
     double leastRoom_ = 0.0, movedAtRoom_ = 0.0, aheadAtRoom_ = 0.0;  // the least there is, and how far the one that moved most had moved, and the fastest goes on
     std::vector<uint32_t> joinedOf_;     // list()'s, of each particle: the group of its panel
+    std::vector<char> throughEachOther_;  // of each two panels: whether they go through each other just now
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
     std::vector<char> leftToCreases_;    // of each panel: whether its layers beside a crease are kept apart by the crease alone
     // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;

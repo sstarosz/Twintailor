@@ -513,7 +513,8 @@ label on GitHub.
   - A panel activated over draped cloth is sewn over it, but not one that hung before: activated for a moment, deactivated,
     and activated again after the project was opened, it has no order where it lies through the other.
   - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
-  - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
+  - What is much wider than the garment over it goes inside, but crumples there and can go through itself. A sleeve put on
+    under a worn one that is hardly wider leaves the worn one through itself at 1 to 11 places at 3 of 24 particle distances.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
   over the panel: so the panel is bent a little at the start (a front moved
@@ -585,7 +586,8 @@ label on GitHub.
     trousers 4, the fitted shirt and trousers 2, the T-shirt body, the fitted shirt and the trousers none.
   - A lining sewn to the same edge as its skirt comes through it at a few places where both are gathered: at 10 when they are 1.4
     times as wide as the band, at 17 when 1.5 times. A narrow piece sewn along the edge of another, as a facing or an elastic, still
-    goes through it: beside a seam nothing keeps the two apart.
+    goes through it: beside a seam nothing keeps the two apart. So does the corner of a waistband that folds down on its skirt
+    where the side seam meets it.
   - The pleated skirt sample ends with no crossings but 93 at its lapped seams, where its top comes through the
     waistband, mostly by less than 1 mm, and the School uniform with 75. Strips pleated and sewn to a band
     in the air have none. A few small places show a pleat's inner layer just under the band, or cloth

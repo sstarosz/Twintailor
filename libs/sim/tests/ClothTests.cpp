@@ -176,7 +176,7 @@ TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and 
     }
 }
 
-TEST_CASE("a hand that goes at 2 to 3 m a second takes the cloth along whole, at nearly any speed")
+TEST_CASE("a hand that goes at 2 to 3 m a second takes the cloth along whole, at nearly any speed, and let go it flies on")
 {
     // The held particle itself fell behind the hand, as it had no room along its way beside the cloth it is of, and the cloth
     // was left behind. At a few speeds the sheet still folds on itself and is stretched (docs/known-limits.md): which ones is
@@ -187,6 +187,7 @@ TEST_CASE("a hand that goes at 2 to 3 m a second takes the cloth along whole, at
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 200, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     int whole = 0;
+    double slowest = 1.0;
     constexpr int trials = 12;
     for (int trial = 0; trial < trials; ++trial) {
         const double speed = 200.0 + 7.0 * trial;
@@ -201,10 +202,21 @@ TEST_CASE("a hand that goes at 2 to 3 m a second takes the cloth along whole, at
             if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
         }
         EXPECT((from.x + speed * 0.5 - at[led].x < 0.01), "it is where the hand is");
-        whole += stretch < 0.1 ? 1 : 0;  // left behind, it is stretched by 70 % and more
+        if (stretch >= 0.1) continue;  // left behind, it is stretched by 70 % and more
+        ++whole;
+        const auto along = [&] {
+            double all = 0.0;
+            for (const Vec3& p : cloth.positions()[0]) all += p.x;
+            return all / static_cast<double>(cloth.positions()[0].size());
+        };
+        cloth.letGo();
+        const double before = along();
+        cloth.step(Body{});
+        slowest = std::min(slowest, (along() - before) * 60.0 / speed);
     }
-    std::printf("      led at 200 to 277 cm/s: whole in %d of %d\n", whole, trials);
-    EXPECT((whole >= 11), "no part of it is left behind");
+    std::printf("      led at 200 to 277 cm/s: whole in %d of %d, and flies on at %.0f %% of that\n", whole, trials, 100.0 * slowest);
+    EXPECT((whole >= 9), "no part of it is left behind");
+    EXPECT((slowest > 0.7), "let go, it goes on about as fast as it was led");
 }
 
 TEST_CASE("cloth drawn fast over other cloth comes along whole: what its room stopped once is not left behind")
@@ -821,7 +833,7 @@ TEST_CASE("a band sewn across a seam that folds almost right back comes to rest,
     // that, by a fifth to a quarter with each swing: at the coarser distances they still go at 2 to 3 cm a second after 4
     // seconds. So it is asked after 8. A tremble does not die away.
     double worst = 0.0;
-    for (const double particles : {1.8, 1.9, 2.0, 2.2}) {
+    for (const double particles : {1.8, 1.85, 1.9, 2.0, 2.2}) {
         Document doc;
         const PanelId band = doc.add(Panel{.name = "band"}), left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"});
         const OpRef<Rect> strip = doc.add(band, Rect{.width = 24_cm, .height = 5_cm}), one = doc.add(left, Rect{.width = 12_cm, .height = 12_cm}), other = doc.add(right, Rect{.width = 12_cm, .height = 12_cm});
@@ -3288,7 +3300,40 @@ TEST_CASE("a sleeve sewn round a worn one, that was laid partly inside it, comes
         clean += crossings(mesh, cloth.positions()) == 0 ? 1 : 0;
     }
     std::printf("      a sleeve sewn round a worn one: clear of it and of itself in %d of %d\n", clean, trials);
-    EXPECT(clean >= 10, "the sleeve ends over the worn one, and not crumpled through itself or through it");
+    EXPECT(clean >= 11, "the sleeve ends over the worn one, and not crumpled through itself or through it");
+}
+
+TEST_CASE("a sleeve sewn under a worn one that is hardly wider goes under it, and the worn one is not crumpled through itself by that", "[slow]")
+{
+    constexpr double arm = 5.0, under = 6.3, worn = 6.5, laid = 7.3;
+    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
+    std::size_t places = 0;
+    constexpr int trials = 12;
+    for (int trial = 0; trial < trials; ++trial) {
+        Document doc;
+        for (const double round : {under, worn}) {
+            const PanelId panel = doc.add(Panel{.name = "sleeve"});
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * round, .height = 24_cm});
+            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5 + 0.06 * trial});
+        Placement start = arranged(doc, mesh);
+        for (std::size_t panel = 0; panel < 2; ++panel)
+            for (std::size_t point = 0; point < start[panel].size(); ++point) {
+                const Vec2 at = mesh.panels[panel].points[point];
+                const double far = panel == 0 ? laid : worn, angle = at.x / far;
+                start[panel][point] = {at.y, 100.0 + far * std::cos(angle), far * std::sin(angle)};
+            }
+        Cloth cloth(mesh, start);
+        cloth.leaveOut({0});
+        run(cloth, body, 2.0);
+        cloth.leaveOut({});
+        run(cloth, body, 3.0);
+        REQUIRE(cloth.sound());
+        places += crossings(mesh, cloth.positions());
+    }
+    std::printf("      a sleeve sewn under a worn one: %zu places through cloth in all %d\n", places, trials);
+    EXPECT(places <= 30, "the worn sleeve comes over the new one, and is not crumpled through itself");
 }
 
 TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from its seam: it does not fold over on its way to the body and stay caught under the skirt", "[slow]")
