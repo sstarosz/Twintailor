@@ -159,6 +159,7 @@ private:
     std::vector<double> wrongIn_, leastIn_, eager_;  // of each panel: how much of it is to go back, the least that ever was, and how much it is moved: less while that does not get less
     std::vector<Way> ways_;
     static constexpr int inAStep = 10, longInVain = 6 * inAStep;
+    int linesTogether_ = 0;               // how many looks more several lines are not taken together
     int inVain_ = 0, passedBy_ = 0;       // how many times nothing was found to go back, and how many times it was not looked for since
     // While it is looked for:
     std::vector<uint32_t> line_, alone_, inLines_, way_, before_;
@@ -176,6 +177,7 @@ private:
     };
     static constexpr uint32_t none_ = 0xFFFFFFFFU;
     std::vector<Group> groups_;
+    std::vector<uint32_t> apart_;                       // of each piece of cloth, by its first point: how many groups it is in
     std::vector<uint32_t> group_, after_;               // of each point: its group, and the next in the group's list
     std::vector<char> atCut_, atEnd_;                   // of each point: whether it is on a side that is cut; or at a triangle that the line ends in
     std::vector<uint32_t> ends_, touched_;

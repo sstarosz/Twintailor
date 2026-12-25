@@ -27,7 +27,8 @@ could not draw it out: two crossed sheets hung in the air. And the push gets wea
   An opened project and undo go on from where it was: pushed at full strength again, a caught pleat would jump by 1 cm.
 - **Where nothing was found to go back for a tenth of a second**, it is looked for once a step only, instead of ten times, and
   after each time in vain half as often, down to about once a second: such cloth mostly stays as it is, and the search costs
-  time. The T-shirt, whose sleeves stay through its body, took 2 ms a step for it on Windows.
+  time. The T-shirt, whose sleeves stay through its body, took 2 ms a step for it on Windows. Whether several lines together cut
+  something off needs a look at much more cloth: after a time in vain that is asked once a step.
 - **Two panels that go through each other keep the speed they have together**, and lose what they have past each other. So
   they still fall, and what squeezes them does not drive them further through. A panel through itself keeps all of its speed
   at first, so that a pressed fold can draw itself out, and loses it once pushing it out has not helped for about a second,
@@ -36,6 +37,7 @@ could not draw it out: two crossed sheets hung in the air. And the push gets wea
   gets faster past the cloth it is with than it was, beside what falling gives it. Moving cloth out sets it down elsewhere
   and stretches the cloth round it. That stretch then drew itself together and threw the layers apart: a band over a seam
   folded to 170 degrees, through itself by a hair for one step, went from 2 to 11 cm/s and was not at rest after 4 s.
+  This is left out once no part was found for a tenth of a second: such cloth is moved less and less, and rests as well.
 - While seams are drawn shut nothing of this is done, and between two garments whose order is known decision 0131 decides.
 
 Tried, and not kept: to let the piece that goes back pass freely through all of the other cloth. It changed nothing, and
@@ -57,5 +59,5 @@ at 22 of 24 distances.
   So does a tangle that does not come apart: a belt round a tube 1.5 times as wide, with particles 1 cm apart, still moves
   at 3 cm/s after sewing (middle of 8 distances) where it stood still before.
 - `tests/scenes/sheet-through-a-sheet.twintail` shows it: open it and press Play.
-- Cloth that stays through itself, as at the armholes of the T-shirt, costs 4 % of a step on one core for its speed and the
-  way out. While it is sewn it costs nothing.
+- Cloth that stays through itself, as at the armholes of the T-shirt, costs about 0.1 ms a step in the second after it was
+  sewn, and next to nothing later. While it is sewn it costs nothing.

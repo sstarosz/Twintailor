@@ -1319,7 +1319,7 @@ void WrongParts::know(const Particles& cloth, std::span<const std::array<uint32_
         if (to == from + 1) openSides_.push_back(open[from]);
     }
     panels_ = count == 0 ? 0 : *std::ranges::max_element(cloth.panelOf) + 1;
-    held_.assign(count, 0), group_.assign(count, none_), after_.assign(count, none_), atCut_.assign(count, 0), atEnd_.assign(count, 0), before_.assign(count, none_);
+    held_.assign(count, 0), apart_.assign(count, 0), group_.assign(count, none_), after_.assign(count, none_), atCut_.assign(count, 0), atEnd_.assign(count, 0), before_.assign(count, none_);
     atEdge_.assign(count, 0);
     for (const auto& [a, b] : openSides_) atEdge_[a] = atEdge_[b] = 1;
     piece_.assign(count, none_);
@@ -1333,7 +1333,7 @@ void WrongParts::know(const Particles& cloth, std::span<const std::array<uint32_
     tryAgain();
 }
 
-void WrongParts::tryAgain() { ways_.clear(), passedBy_ = inVain_ = 0, eager_.assign(panels_, 1.0), leastIn_.assign(panels_, std::numeric_limits<double>::infinity()); }
+void WrongParts::tryAgain() { ways_.clear(), passedBy_ = inVain_ = linesTogether_ = 0, eager_.assign(panels_, 1.0), leastIn_.assign(panels_, std::numeric_limits<double>::infinity()); }
 
 uint32_t WrongParts::rootOf(uint32_t line) {
     while (line_[line] != line) line = line_[line] = line_[line_[line]];
@@ -1355,6 +1355,7 @@ void WrongParts::own(uint32_t point) {
     if (group_[point] != none_ || atEnd_[point] != 0) return;
     const auto group = static_cast<uint32_t>(groups_.size());
     group_[point] = group, after_[point] = none_, touched_.push_back(point);
+    ++apart_[piece_[point]];
     groups_.push_back({.into = group, .next = point, .last = point, .piece = piece_[point], .area = around_[point], .holds = held_[point] != 0});
 }
 
@@ -1362,6 +1363,7 @@ void WrongParts::join(uint32_t one, uint32_t other) {
     Group& into = groups_[one];
     Group& from = groups_[other];
     from.into = one;
+    --apart_[from.piece];
     into.area += from.area, into.holds = into.holds || from.holds;
     if (from.next == none_) return;
     (into.next == none_ ? into.next : after_[into.last]) = from.next;
@@ -1459,7 +1461,7 @@ bool WrongParts::findSmallest(std::span<const std::array<uint32_t, 3>> faces, st
             if (!groups_[g].holds && !groups_[g].over && (least == none_ || groups_[g].area < groups_[least].area)) least = g;
         if (least == none_) return false;
         // Nothing is cut off where all of the piece of cloth has met again round the ends of the line.
-        if (std::ranges::none_of(way_, [&](uint32_t g) { return g != least && groups_[g].piece == groups_[least].piece; })) {
+        if (apart_[groups_[least].piece] == 1) {
             groups_[least].over = true;
             continue;
         }
@@ -1484,8 +1486,17 @@ bool WrongParts::findSmallest(std::span<const std::array<uint32_t, 3>> faces, st
 // cloth. So they fall into two kinds, and the kind that is smaller in all goes back.
 bool WrongParts::findSmallerKind(std::span<const std::array<uint32_t, 3>> faces, std::span<const Through> through, std::span<const uint32_t> line) {
     begin(faces, through, line);
+    // All of them grow by turns, so that those that are not cut off from each other soon meet. A piece of cloth that has met
+    // again as a whole is not cut: no more of it is looked at.
+    const auto grows = [&](uint32_t g) { return groups_[g].into == g && groups_[g].next != none_ && apart_[groups_[g].piece] > 1; };
+    way_.clear();
     for (uint32_t g = 0; g < groups_.size(); ++g)
-        while (groups_[g].into == g && groups_[g].next != none_) lookRound(groups_[g].next);
+        if (grows(g)) way_.push_back(g);
+    while (!way_.empty()) {
+        for (const uint32_t g : way_)
+            if (grows(g)) lookRound(groups_[g].next);
+        std::erase_if(way_, [&](uint32_t g) { return !grows(g); });
+    }
     beside_.clear();
     for (const uint32_t k : line) {
         const uint32_t a = groupOf(pointOf_[through[k].a]), b = groupOf(pointOf_[through[k].b]);
@@ -1566,6 +1577,7 @@ void WrongParts::keep(const Particles& cloth, std::span<const std::array<uint32_
 }
 
 void WrongParts::forgetTheCut() {
+    for (const Group& group : groups_) apart_[group.piece] = 0;
     for (const uint32_t i : touched_) group_[i] = none_;
     for (const uint32_t i : ends_) atEnd_[i] = 0;
     for (const auto& [a, b] : cut_) atCut_[a] = atCut_[b] = 0;
@@ -1620,8 +1632,10 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
         inLines_.resize(kept);
     };
     eachLine([&](std::span<const uint32_t> line) { return findSmallest(faces, through, line); });
-    if (!inLines_.empty()) {
-        // Then all the lines between the same two pieces of cloth together: a belt is cut in two only by two of them.
+    // Then all the lines between the same two pieces of cloth together: a belt is cut in two only by two of them. For that much
+    // cloth is looked at: after a time in vain it is done once a step.
+    linesTogether_ -= std::min(times, linesTogether_);
+    if (!inLines_.empty() && linesTogether_ == 0) {
         line_.swap(alone_);
         line_.resize(through.size());
         const auto pieces = [&](uint32_t k) {
@@ -1630,7 +1644,13 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
         };
         std::ranges::sort(inLines_, {}, [&](uint32_t k) { return std::tuple{pieces(k), k}; });
         for (std::size_t n = 0; n < inLines_.size(); ++n) line_[inLines_[n]] = n > 0 && pieces(inLines_[n]) == pieces(inLines_[n - 1]) ? line_[inLines_[n - 1]] : inLines_[n];
-        eachLine([&](std::span<const uint32_t> line) { return findSmallerKind(faces, through, line); });
+        bool found = false;
+        eachLine([&](std::span<const uint32_t> line) {
+            const bool one = findSmallerKind(faces, through, line);
+            found = found || one;
+            return one;
+        });
+        linesTogether_ = found ? 0 : inAStep;
         line_.swap(alone_);
         std::ranges::sort(inLines_, {}, [&](uint32_t k) { return std::pair{line_[k], k}; });
     }
@@ -3524,12 +3544,17 @@ void Solver::findNearThrough(bool anew) {
     }
     for (const uint32_t i : crossed_) movesWith_[i] = firstOf(movesWith_, i);
     std::ranges::sort(crossed_);
-    constexpr int rings = 2;  // of triangles round it: so far the cloth is stretched by moving it out
+    // Not where moving it out has long been in vain: it is moved less and less there, and is held.
+    const int rings = contact_.knowsNoPart() ? 0 : 2;  // of triangles round it: so far the cloth is stretched by moving it out
     std::size_t from = 0;
     for (int ring = 0; ring < rings; ++ring)
         for (const std::size_t to = nearThrough_.size(); from < to; ++from)
             for (const uint32_t face : contact_.facesAt(nearThrough_[from]))
                 for (const uint32_t i : contact_.faces()[face]) add(i, nearThrough_[from]);
+    if (rings == 0) {
+        for (const uint32_t i : nearThrough_) isNearThrough_[i] = 0;
+        nearThrough_.clear();
+    }
     for (const uint32_t i : nearThrough_) nearWith_[i] = firstOf(nearWith_, i);
     speedNearThrough_.resize(nearThrough_.size());
 }
