@@ -25,6 +25,7 @@ could not draw it out: two crossed sheets hung in the air. And the push gets wea
 - **A piece that does not get smaller is moved less and less**, by a hundredth each time, and left alone after half a second.
   What holds it would push it to and fro for good. This is kept panel by panel. A hand that lets go begins it anew.
   An opened project and undo go on from where it was: pushed at full strength again, a caught pleat would jump by 1 cm.
+  How long a part was looked for in vain, and the least that was found, are kept too: else it is looked for at another moment.
 - **Where nothing was found to go back for a tenth of a second**, it is looked for once a step only, instead of ten times, and
   after each time in vain half as often, down to about once a second: such cloth mostly stays as it is, and the search costs
   time. The T-shirt, whose sleeves stay through its body, took 2 ms a step for it on Windows. Whether several lines together cut

@@ -1601,7 +1601,6 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
     ways_.assign(through.size(), {});
     // Where nothing was found to go back for a tenth of a second, the cloth mostly stays as it is for good: from then on it
     // is looked at once a step, and after each time in vain half as often, down to about once a second.
-    constexpr int rarest = 6;
     static_assert(inAStep == subSteps / roomEvery);
     if (++passedBy_ < (inVain_ < longInVain ? 1 : inAStep << (inVain_ - longInVain))) return;
     const int times = std::exchange(passedBy_, 0);

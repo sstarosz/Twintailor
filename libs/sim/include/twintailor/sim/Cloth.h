@@ -14,6 +14,7 @@
 //
 // Lengths are cm, time is seconds, weight is grams.
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -41,6 +42,10 @@ struct Going {
     double eagerness = 1.0;
     // The same, panel by panel, of a part of it that is known to be on the wrong side; none: 1.
     std::vector<double> eagernessOfParts{};
+    // Panel by panel, the least of it that was ever found on the wrong side, in square cm; infinite: none was. And how many
+    // times such a part was looked for in vain, was passed by since, and is still not looked for by several lines together.
+    std::vector<double> leastOfParts{};
+    std::array<int, 3> lookedForParts{};
     // Where each particle was when near cloth was last searched for, and how many cm round it: how far a particle may go in
     // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
     std::vector<std::vector<Vec3>> searchedAt{};

@@ -125,8 +125,13 @@ public:
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
     void tryAgain();
-    double eagerness(std::size_t panel) const { return panel < eager_.size() ? eager_[panel] : 1.0; }
-    void setEagerness(std::span<const double> ofPanels) { std::ranges::copy(ofPanels.first(std::min(ofPanels.size(), eager_.size())), eager_.begin()); }
+    // What it knows from before, for cloth that is made again: Going's last three.
+    void remembered(std::vector<double>& eager, std::vector<double>& least, std::array<int, 3>& looked) const { eager = eager_, least = leastIn_, looked = {inVain_, passedBy_, linesTogether_}; }
+    void remember(std::span<const double> eager, std::span<const double> least, const std::array<int, 3>& looked) {
+        std::ranges::copy(eager.first(std::min(eager.size(), eager_.size())), eager_.begin());
+        std::ranges::copy(least.first(std::min(least.size(), leastIn_.size())), leastIn_.begin());
+        inVain_ = std::clamp(looked[0], 0, longInVain + rarest), passedBy_ = std::clamp(looked[1], 0, inAStep << rarest), linesTogether_ = std::clamp(looked[2], 0, inAStep);
+    }
 
 private:
     uint32_t rootOf(uint32_t line);
@@ -159,6 +164,7 @@ private:
     std::vector<double> wrongIn_, leastIn_, eager_;  // of each panel: how much of it is to go back, the least that ever was, and how much it is moved: less while that does not get less
     std::vector<Way> ways_;
     static constexpr int inAStep = 10, longInVain = 6 * inAStep;
+    static constexpr int rarest = 6;      // so many times the wait gets twice as long
     int linesTogether_ = 0;               // how many looks more several lines are not taken together
     int inVain_ = 0, passedBy_ = 0;       // how many times nothing was found to go back, and how many times it was not looked for since
     // While it is looked for:
@@ -217,9 +223,10 @@ public:
     }
     void sewAnew();                          // the seams begin to be drawn in
     double eagerness() const { return eagerness_; }
-    double eagernessOfParts(std::size_t panel) const { return wrongParts_.eagerness(panel); }
+    const WrongParts& parts() const { return wrongParts_; }
+    WrongParts& parts() { return wrongParts_; }
     bool knowsNoPart() const { return wrongParts_.inVain(); }  // that is on the wrong side, and does not look for one all the time any more
-    void setEagerness(double eagerness, std::span<const double> ofParts) { eagerness_ = eagerness, wrongParts_.setEagerness(ofParts); }
+    void setEagerness(double eagerness) { eagerness_ = eagerness; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
     void tryAgain() { eagerness_ = 1.0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
@@ -333,8 +340,9 @@ public:
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
     double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
-    double eagernessOfParts(std::size_t panel) const { return contact_.eagernessOfParts(panel); }  // Going::eagernessOfParts
-    void setEagerness(double eagerness, std::span<const double> ofParts) { contact_.setEagerness(eagerness, ofParts); }
+    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    const WrongParts& parts() const { return contact_.parts(); }
+    WrongParts& parts() { return contact_.parts(); }
     void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
     void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }
