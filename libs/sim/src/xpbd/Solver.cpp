@@ -1573,10 +1573,11 @@ void WrongParts::forgetTheCut() {
 
 void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides, std::span<const std::array<uint32_t, 2>> sideFaces, std::span<const Through> through) {
     ways_.assign(through.size(), {});
-    // Where nothing was found to go back for a tenth of a second, the cloth mostly stays as it is for good: it is looked at
-    // only once a step from then on.
-    constexpr int inAStep = subSteps / roomEvery, longInVain = 6 * inAStep;
-    if (++passedBy_ < (inVain_ < longInVain ? 1 : inAStep)) return;
+    // Where nothing was found to go back for a tenth of a second, the cloth mostly stays as it is for good: from then on it
+    // is looked at once a step, and after each time in vain half as often, down to about once a second.
+    constexpr int rarest = 6;
+    static_assert(inAStep == subSteps / roomEvery);
+    if (++passedBy_ < (inVain_ < longInVain ? 1 : inAStep << (inVain_ - longInVain))) return;
     const int times = std::exchange(passedBy_, 0);
     wrongIn_.assign(panels_, 0.0);
     std::ranges::fill(held_, 0);
@@ -1643,7 +1644,7 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
         else eager_[panel] *= std::pow(lessEach, times);
         if (eager_[panel] == 1.0 && wrongIn_[panel] == 0.0) leastIn_[panel] = std::numeric_limits<double>::infinity();
     }
-    inVain_ = std::ranges::all_of(ways_, [](const Way& way) { return way.what == Goes::Unknown; }) ? std::min(inVain_ + 1, longInVain) : 0;
+    inVain_ = std::ranges::all_of(ways_, [](const Way& way) { return way.what == Goes::Unknown; }) ? std::min(inVain_ + 1, longInVain + rarest) : 0;
 }
 
 void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces) {
@@ -3471,44 +3472,42 @@ uint32_t firstOf(std::vector<uint32_t>& with, uint32_t i) {
 // order is known, it keeps all of its speed: slowed, it would be left behind.
 void Solver::slowWhereThrough() {
     // A panel through itself keeps its own speed at first, so that a pressed fold can draw itself out, and loses it as moving
-    // it out does not help. Two panels do not: squeezed together, as between an arm and a side, they would go further through
-    // each other.
-    constexpr double from = 0.3, whole = 0.06;  // of how much tangled cloth is moved out
+    // it out does not help: soon where it is not known which part is to go back. There it is moved out by guess, and what
+    // holds it, as the seam of an armhole, would throw it to and fro. Two panels do not keep it: squeezed together, as
+    // between an arm and a side, they would go further through each other.
+    const bool known = !contact_.knowsNoPart();
+    const double from = known ? 0.3 : 1.0, whole = known ? 0.06 : 0.88;  // of how much tangled cloth is moved out
     const double rub = std::clamp((from - contact_.eagerness()) / (from - whole), 0.0, 1.0);
-    movesWith_.resize(cloth_.at.size());
-    speedOfAll_.resize(cloth_.at.size());
-    crossed_.clear();
-    for (const Through& one : contact_.goThrough()) {
-        const std::array<uint32_t, 3>& t = contact_.faces()[one.face];
-        if (cloth_.isSewn(one.a) || cloth_.isSewn(t[0]) || cloth_.wornOver(one.a, t[0]) != 0) continue;
-        const std::array<uint32_t, 5> who{one.a, one.b, t[0], t[1], t[2]};
-        if (cloth_.panelOf[one.a] == cloth_.panelOf[t[0]]) {
-            if (rub > 0.0) slowPast(who, rub);
-            continue;
+    if (rub > 0.0)
+        for (const Through& one : contact_.goThrough()) {
+            const std::array<uint32_t, 3>& t = contact_.faces()[one.face];
+            if (cloth_.panelOf[one.a] == cloth_.panelOf[t[0]] && losesSpeed(one)) slowPast({one.a, one.b, t[0], t[1], t[2]}, rub);
         }
-        for (const uint32_t i : who) movesWith_[i] = i, speedOfAll_[i] = {}, crossed_.push_back(i);
-    }
-    if (crossed_.empty()) return;
-    const auto first = [&](uint32_t i) { return firstOf(movesWith_, i); };
-    for (std::size_t n = 0; n < crossed_.size(); n += 5)
-        for (std::size_t k = 1; k < 5; ++k) movesWith_[first(crossed_[n + k])] = first(crossed_[n]);
-    std::ranges::sort(crossed_);
-    crossed_.erase(std::ranges::unique(crossed_).begin(), crossed_.end());
     // All that hangs together by crossings goes on at one speed, that of its weight. What stands still stops it.
+    for (const uint32_t i : crossed_) speedOfAll_[i] = {};
     for (const uint32_t i : crossed_) {
-        SpeedOfAll& all = speedOfAll_[first(i)];
+        SpeedOfAll& all = speedOfAll_[movesWith_[i]];
         if (cloth_.lightness[i] == 0.0) all.held = true;
         else all.push = all.push + cloth_.speed[i] * (1.0 / cloth_.lightness[i]), all.weight += 1.0 / cloth_.lightness[i];
     }
     for (const uint32_t i : crossed_)
-        if (const SpeedOfAll& all = speedOfAll_[first(i)]; cloth_.lightness[i] != 0.0) cloth_.speed[i] = all.held ? Vec3{} : all.push * (1.0 / all.weight);
+        if (const SpeedOfAll& all = speedOfAll_[movesWith_[i]]; cloth_.lightness[i] != 0.0) cloth_.speed[i] = all.held ? Vec3{} : all.push * (1.0 / all.weight);
 }
 
-void Solver::findNearThrough() {
+// Not while seams are drawn shut, nor between two garments whose order is known.
+bool Solver::losesSpeed(const Through& one) const {
+    const uint32_t other = contact_.faces()[one.face][0];
+    return !cloth_.isSewn(one.a) && !cloth_.isSewn(other) && cloth_.wornOver(one.a, other) == 0;
+}
+
+void Solver::findNearThrough(bool anew) {
+    const auto same = [](const Through& a, const Through& b) { return a.a == b.a && a.b == b.b && a.face == b.face; };
+    if (!anew && std::ranges::equal(contact_.goThrough(), nearThroughOf_, same)) return;
+    nearThroughOf_.assign(contact_.goThrough().begin(), contact_.goThrough().end());
     for (const uint32_t i : nearThrough_) isNearThrough_[i] = 0;
-    nearThrough_.clear();
+    nearThrough_.clear(), crossed_.clear();
     isNearThrough_.resize(cloth_.at.size(), 0);
-    nearWith_.resize(cloth_.at.size());
+    nearWith_.resize(cloth_.at.size()), movesWith_.resize(cloth_.at.size()), speedOfAll_.resize(cloth_.at.size());
     // Each place by itself, so that cloth elsewhere has no say in it.
     const auto add = [&](uint32_t i, uint32_t with) {
         if (std::exchange(isNearThrough_[i], char{1}) == 0) nearThrough_.push_back(i), nearWith_[i] = i;
@@ -3516,9 +3515,15 @@ void Solver::findNearThrough() {
     };
     for (const Through& one : contact_.goThrough()) {
         const std::array<uint32_t, 3>& t = contact_.faces()[one.face];
-        if (cloth_.panelOf[one.a] == cloth_.panelOf[t[0]] || cloth_.isSewn(one.a) || cloth_.isSewn(t[0]) || cloth_.wornOver(one.a, t[0]) != 0) continue;
-        for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) add(i, i == one.a ? i : one.a);
+        if (cloth_.panelOf[one.a] == cloth_.panelOf[t[0]] || !losesSpeed(one)) continue;
+        for (const uint32_t i : {one.a, one.b, t[0], t[1], t[2]}) {
+            if (isNearThrough_[i] == 0) crossed_.push_back(i), movesWith_[i] = i;
+            add(i, one.a);
+            movesWith_[firstOf(movesWith_, i)] = firstOf(movesWith_, one.a);
+        }
     }
+    for (const uint32_t i : crossed_) movesWith_[i] = firstOf(movesWith_, i);
+    std::ranges::sort(crossed_);
     constexpr int rings = 2;  // of triangles round it: so far the cloth is stretched by moving it out
     std::size_t from = 0;
     for (int ring = 0; ring < rings; ++ring)
@@ -3527,7 +3532,6 @@ void Solver::findNearThrough() {
                 for (const uint32_t i : contact_.faces()[face]) add(i, nearThrough_[from]);
     for (const uint32_t i : nearThrough_) nearWith_[i] = firstOf(nearWith_, i);
     speedNearThrough_.resize(nearThrough_.size());
-    speedOfAll_.resize(cloth_.at.size());
 }
 
 void Solver::findSpeedOfPlaces() {
@@ -3618,7 +3622,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
             contact_.findCrossings(cloth_);
             lap(StepPart::Crossings);
             contact_.moveOut(cloth_);
-            findNearThrough();
+            findNearThrough(sub == 0);
             lap(StepPart::MoveOut);
             contact_.measureRoom(cloth_, now.touching);
             lap(StepPart::Room);

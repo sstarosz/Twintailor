@@ -123,6 +123,7 @@ public:
         double eager = 0.0;
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
+    bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
     void tryAgain();
     double eagerness(std::size_t panel) const { return panel < eager_.size() ? eager_[panel] : 1.0; }
     void setEagerness(std::span<const double> ofPanels) { std::ranges::copy(ofPanels.first(std::min(ofPanels.size(), eager_.size())), eager_.begin()); }
@@ -157,6 +158,7 @@ private:
     // What is found:
     std::vector<double> wrongIn_, leastIn_, eager_;  // of each panel: how much of it is to go back, the least that ever was, and how much it is moved: less while that does not get less
     std::vector<Way> ways_;
+    static constexpr int inAStep = 10, longInVain = 6 * inAStep;
     int inVain_ = 0, passedBy_ = 0;       // how many times nothing was found to go back, and how many times it was not looked for since
     // While it is looked for:
     std::vector<uint32_t> line_, alone_, inLines_, way_, before_;
@@ -214,6 +216,7 @@ public:
     void sewAnew();                          // the seams begin to be drawn in
     double eagerness() const { return eagerness_; }
     double eagernessOfParts(std::size_t panel) const { return wrongParts_.eagerness(panel); }
+    bool knowsNoPart() const { return wrongParts_.inVain(); }  // that is on the wrong side, and does not look for one all the time any more
     void setEagerness(double eagerness, std::span<const double> ofParts) { eagerness_ = eagerness, wrongParts_.setEagerness(ofParts); }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
@@ -458,7 +461,8 @@ private:
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
     void slowWhereThrough();
-    void findNearThrough();       // where two panels go through each other, and round there
+    bool losesSpeed(const Through& one) const;
+    void findNearThrough(bool anew);  // where two panels go through each other, and round there; `anew` also where that is as before
     void findSpeedOfPlaces();     // what the cloth at each such place has together
     void noteSpeedNearThrough();
     void gainNoSpeedNearThrough(const Now& now);
@@ -709,6 +713,7 @@ private:
     std::vector<uint32_t> nearThrough_, nearWith_;  // those and the cloth round them, since the last look; and of each: the first of its place
     std::vector<double> speedNearThrough_;       // how fast each of them was past its place when the sub-step began
     std::vector<char> isNearThrough_;
+    std::vector<Through> nearThroughOf_;            // of what they were found
     std::vector<uint32_t> joined_;      // the particles that are one point with others, point after point
     std::vector<uint32_t> joinedEnds_;  // where each point's end in it
     std::vector<uint32_t> joinedWith_;                          // of each particle, as they are put together: another of its point, or itself

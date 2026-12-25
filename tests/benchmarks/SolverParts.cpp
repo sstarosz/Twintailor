@@ -89,7 +89,7 @@ struct SolverParts {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach, now.touching); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
-            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_); s.findNearThrough(); }, Changes::Places, third},
+            {"untangle", [](Solver& s, const Now& now) { static_cast<void>(s.contact_.isOld(s.cloth_, now.touching)); s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_); s.findNearThrough(true); }, Changes::Places, third},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching); }, Changes::Room, third},
             {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver&, const Now& now, int sub) { return sub % 3 == 0 && now.field; }},
             {"speed near cloth that is through", [](Solver& s, const Now&) { s.noteSpeedNearThrough(); }, Changes::Nothing},
