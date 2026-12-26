@@ -215,7 +215,7 @@ class SelfContact {
 public:
     using Through = xpbd::Through;
     // The mesh, by its particles, and which of its sides are creases, the lower particle first.
-    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased);
+    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased, std::vector<std::array<uint32_t, 2>> shortOfShut = {});
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
                    const std::atomic<bool>* stop = nullptr);
@@ -289,7 +289,7 @@ private:
     AtParticles facesAt_;                         // of each particle, those it is a corner of
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
-    std::vector<std::array<uint32_t, 2>> creased_;  // the sides that are creases
+    std::vector<std::array<uint32_t, 2>> shortOfShut_;  // the sides that are creases, but for those pressed shut or nearly
     std::vector<char> hasCrease_;                   // of each panel
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
@@ -580,6 +580,7 @@ private:
         double give = 0.0;
         uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
         bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
+        bool shut = false;  // a crease pressed so far that its two layers lie on each other, or nearly: they may touch
     };
     struct Thread {
         uint32_t a = 0, b = 0;

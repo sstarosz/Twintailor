@@ -11,6 +11,7 @@
 #include <ranges>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -824,6 +825,37 @@ TEST_CASE("pleats that fold from flat never go through themselves beside their c
     std::printf("      pleats folded from flat: at most %zu triangles through each other\n", most);
     EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
     EXPECT((most == 0), "no cloth goes through cloth at any time");
+}
+
+TEST_CASE("a fold pressed shut that ends inside its panel keeps its two halves out of each other")
+{
+    // Two narrow pleats, pressed from the upper edge down to 12 cm above the lower one.
+    int through = 0;
+    for (const double angle : {174.0, 180.0})
+        for (const auto& [particles, thickness, weight] : {std::tuple{1.625, 0.05, 120.0}, {1.7, 0.1, 220.0}, {1.775, 0.1, 220.0}, {1.925, 0.05, 120.0}}) {
+            Document doc;
+            const FabricId fabric = doc.add(Fabric{.name = "cloth", .thickness = thickness, .weight = weight});
+            const PanelId panel = doc.add(Panel{.name = "strip", .fabric = fabric});
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 24_cm});
+            for (const auto& [at, turn] : {std::pair{6.0, -angle}, {9.5, angle}, {14.5, angle}, {18.0, -angle}}) {
+                const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 12_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+                doc.add(panel, Crease{.line = line.line(), .angle = turn});
+            }
+            doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+            Cloth cloth(mesh, arranged(doc, mesh));
+            const std::vector<Vec2>& flat = mesh.panels[0].points;
+            const double top = std::ranges::max(flat, {}, &Vec2::y).y;
+            for (uint32_t i = 0; i < flat.size(); ++i)
+                if (flat[i].y > top - 0.01) cloth.pin(0, i);
+            Body nothing;
+            nothing.floor = noGround;
+            run(cloth, nothing, 4.0);
+            REQUIRE(cloth.sound());
+            through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
+        }
+    std::printf("      folds pressed shut that end inside their panel: %d of 8 strips go through themselves\n", through);
+    EXPECT(through == 0, "no half of a fold goes through the other");
 }
 
 TEST_CASE("pleats pressed shut, or nearly, hang from a band without going through themselves at their folds")

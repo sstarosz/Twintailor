@@ -26,7 +26,8 @@ It showed only once cloth near cloth could go as fast as it falls; the speed lim
 
 - Neighbours in a panel are looked at only where the cloth is folded between them
   ([0150](0150-neighbours-are-passed-by-while-flat.md)). Beside a crease that divides a panel the search lists them always,
-  with the room of the wedge and no friction: 0150 passes them by only where a crease ends inside a panel.
+  with the room of the wedge and no friction: 0150 passes them by only where a crease ends inside a panel,
+  and is pressed short of shut (170 degrees).
 
 ## Tried and left
 
@@ -61,3 +62,7 @@ A strip with four pleats sewn to a band, particles 2 to 2.95 cm apart, goes thro
 611's own test passes unchanged. Tried and left: 611's way in here, without waiting for the seams (as many failed as in "this before");
 the second change also for a panel stitched onto another: the waistband of the Pleated skirt then went through it at 4 of 12
 distances, 0 without.
+
+One part of 611 had been lost by this and is back since 26 December: a crease pressed to 170 degrees or more that ends inside its
+panel. The panel is one layer then, as both sides of the crease go on into each other round its end, so its two halves were
+neighbours across a crease and passed by. Hung strips with four such creases went through themselves at 18 of 48 starts, now at 0.

@@ -190,6 +190,9 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, c
     }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
+    // Degrees. Beyond the crease's own triangles nothing turns the cloth: pressed further than this its two sides are so near
+    // each other there that they meet. They were seen to from 172 degrees on, with particles 2 cm apart.
+    constexpr double nearlyShut = 170.0;
     // A fold turns as far as it is asked, but no further than its two layers can lie on each other: shut, they
     // lie a layer apart and the fold between them, so each of its two triangles leans as far as its own far
     // corner stands from the line. A fold open wider than that leans nothing.
@@ -276,7 +279,8 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, c
                         const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
                                                            std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
+                        const double turn = turnOf(turned, stands, panel.layerGap);
+                        hinges_.push_back({.a = first + along[0], .b = first + along[1], .left = first + along[2], .right = first + far, .turn = turn, .hold = line.holdAt((sideFrom + sideTo) * 0.5), .shut = std::abs(turned) >= nearlyShut || std::abs(turn) < std::abs(radians(turned))});
                     } else {
                         link(folds_, seen->second, far);
                         const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
@@ -553,10 +557,13 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, c
     seamFoldEnds_.insert(seamFoldEnds_.end(), plainEnds.begin(), plainEnds.end());
 
     if (stop && *stop) return;
-    std::vector<std::array<uint32_t, 2>> creased;
-    for (const Hinge& hinge : hinges_)
-        if (hinge.sewnA == none && !hinge.beside) creased.push_back({std::min(hinge.a, hinge.b), std::max(hinge.a, hinge.b)});
-    contact_.know(cloth_, std::move(faces), std::move(creased));
+    std::vector<std::array<uint32_t, 2>> creased, shortOfShut;
+    for (const Hinge& hinge : hinges_) {
+        if (hinge.sewnA != none || hinge.beside) continue;
+        creased.push_back({std::min(hinge.a, hinge.b), std::max(hinge.a, hinge.b)});
+        if (!hinge.shut) shortOfShut.push_back(creased.back());
+    }
+    contact_.know(cloth_, std::move(faces), std::move(creased), std::move(shortOfShut));
     if (stop && *stop) return;
     readyContact(stop);
     if (stop && *stop) return;
@@ -1813,7 +1820,7 @@ void WrongParts::find(const Particles& cloth, std::span<const std::array<uint32_
     inVain_ = std::ranges::all_of(ways_, [](const Way& way) { return way.what == Goes::Unknown; }) ? std::min(inVain_ + 1, longInVain + rarest) : 0;
 }
 
-void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased) {
+void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased, std::vector<std::array<uint32_t, 2>> shortOfShut) {
     faces_ = std::move(faces);
     farAhead_.assign(cloth.at.size(), 0.0);  // it goes nowhere yet and has gone nowhere, and may be searched as it is laid
     moved_.assign(cloth.at.size(), 0.0);
@@ -1839,9 +1846,9 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     for (std::size_t side = 0; side < sides_.size(); ++side)
         if (sideFaces_[side][1] != none && !std::ranges::binary_search(creased, sides_[side])) layer_[layerOf(sideFaces_[side][0])] = layerOf(sideFaces_[side][1]);
     for (uint32_t face = 0; face < layer_.size(); ++face) layer_[face] = layerOf(face);
-    creased_ = std::move(creased);
     hasCrease_.assign(cloth.heldUp.size(), 0);
-    for (const std::array<uint32_t, 2>& side : creased_) hasCrease_[cloth.panelOf[side[0]]] = 1;
+    for (const std::array<uint32_t, 2>& side : creased) hasCrease_[cloth.panelOf[side[0]]] = 1;
+    shortOfShut_ = std::move(shortOfShut);
     double all = 0.0;
     for (const std::array<uint32_t, 2>& side : sides_) all += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
     facesAt_ = AtParticles::of(cloth.flat.size(), faces_);
@@ -1932,12 +1939,13 @@ void SelfContact::lookAmong(const Particles& cloth, const std::vector<std::array
             if (std::min(alongWithAThird[one * panels_ + other], alongWithAThird[other * panels_ + one]) >= oneSeamFrom) inOneSeam_[one * panels_ + other] = InOneSeam::Clear;
     // A particle's neighbours in its panel are most of what is near it, and are passed by while the cloth lies flat between
     // them: in a heap it folds, and one goes through the other. Those of what it is sewn to are always passed by, as
-    // no pattern says how near the two may come. But a panel stitched to itself away from its edges, as a pleat is, lies in
-    // layers there: what is beside the stitch in the one is kept off the other.
+    // no pattern says how near the two may come. Nor are those across the end of a crease that stops inside its panel, unless it is
+    // pressed shut: that lays the cloth beyond its triangles on itself. But a panel stitched to itself away from its edges, as a
+    // pleat is, lies in layers there: what is beside the stitch in the one is kept off the other.
     std::vector<char> atEdge(count, 0);
     for (std::size_t side = 0; side < sides_.size(); ++side)
         if (sideFaces_[side][1] == none) atEdge[sides_[side][0]] = atEdge[sides_[side][1]] = 1;
-    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, creased_, layer_, atEdge}, passedBy, frozen, stop);
+    Nearby made(faces_, sides_, InPattern{cloth.flat, cloth.panelOf, nextDoor * typicalSide_, sewnFirst, sewnTo, true, shortOfShut_, layer_, atEdge}, passedBy, frozen, stop);
     if (stop && *stop) return;
     if (nearby_) made.useListsOf(*nearby_);
     nearby_ = std::move(made);
