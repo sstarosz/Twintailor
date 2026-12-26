@@ -575,6 +575,11 @@ label on GitHub.
     10 ms on average for the T-shirt, 15 ms for the T-shirt and trousers, 12 ms for the pleated skirt, 56 ms for
     the fitted shirt and trousers and 94 ms for the School uniform, on a processor with 8 cores. Finer particles and a fabric
     5 mm thick take longer.
+  - A step takes longer than before cloth had room along its way ([0132](decisions/0132-cloth-has-room-along-its-way.md)): over
+    the first two seconds of the T-shirt by a third (10.5 ms, before 7.9), of the Shared base by 23 %, of the fitted shirt and
+    trousers by 13 %. From the fourth to the fifth second it is 6, 8 and 15 %, and 1 % for the School uniform; for the other samples
+    within about 9 %, some of them faster. In the T-shirt the cause is that cloth now goes at its real speed: it swings
+    faster after Play, so near cloth is searched for at more steps. What the other two lose has not been traced.
   - Where a garment stays through another, as the School uniform's shirt through its jacket at a shoulder, it is pushed out
     by 4 mm and drawn back again and again. Each push has all near cloth searched anew, up to four times a step, and the step
     then takes about twice as long. At other particle distances nothing is caught there, and it does not.
@@ -656,7 +661,7 @@ label on GitHub.
   - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings, at the armholes and the
     shoulders, where the inner one is pressed between the body and the outer one. A pull by hand brings it back under.
   - Under the arms the School uniform's jacket goes through its own sleeves, and in some runs at more places than before cloth had
-    room along its way (0132): 39 after 8 seconds in one, 13 to 26 in four others, where it was 16. Over 24 sizes of particles
+    room along its way (0132): 44 and 39 after 8 seconds in two, 13 to 26 in four others, where it was 16. Over 24 sizes of particles
     it is fewer after 4 seconds, 26 on average where it was 32. The cloth is pinched there between the arm and the side.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
