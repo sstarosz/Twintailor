@@ -1168,12 +1168,30 @@ void Solver::slowBending(uint32_t panel) {
     }
     const Row atHand = held < count ? change[held] : Row{0.0F, 0.0F, 0.0F, 1.0F};
     const __m128 back = _mm_setr_ps(atHand[0] / atHand[3], atHand[1] / atHand[3], atHand[2] / atHand[3], 1.0F);
+    // Threads that rub on each other turn no cloth as a whole. The pulls along `out` do, a little, where it is bent tightly, so that
+    // turn is taken off again. Where a particle is held still, what holds it takes it.
+    const bool isHeld = std::ranges::any_of(slowing.particles, [&](uint32_t particle) { return cloth_.lightness[particle] == 0.0; });
+    Vec3 weighed{};
+    double heavy = 0.0;
+    for (std::size_t row = 0; row < count && !isHeld; ++row) {
+        const double mass = 1.0 / cloth_.lightness[slowing.particles[row]];
+        weighed = weighed + (cloth_.at[slowing.particles[row]] - middle) * mass, heavy += mass;
+    }
+    const Vec3 centre = isHeld ? middle : middle + weighed * (1.0 / heavy);
+    Vec3 turn{};
+    HardToTurn hard;
     for (std::size_t row = 0; row < count; ++row) {
-        if (cloth_.lightness[slowing.particles[row]] == 0.0) continue;
+        const uint32_t particle = slowing.particles[row];
+        if (cloth_.lightness[particle] == 0.0) continue;
         Row its{};
         _mm_storeu_ps(its.data(), _mm_sub_ps(load(change[row]), _mm_mul_ps(back, _mm_set1_ps(change[row][3]))));
-        cloth_.speed[slowing.particles[row]] = cloth_.speed[slowing.particles[row]] + Vec3{its[0], its[1], its[2]};
+        const Vec3 gained{its[0], its[1], its[2]}, from = cloth_.at[particle] - centre;
+        cloth_.speed[particle] = cloth_.speed[particle] + gained;
+        if (!isHeld) turn = turn + cross(from, gained) * (1.0 / cloth_.lightness[particle]), hard.add(from, 1.0 / cloth_.lightness[particle]);
     }
+    if (isHeld) return;
+    const Vec3 fast = hard.turnedBy(turn);
+    for (const uint32_t particle : slowing.particles) cloth_.speed[particle] = cloth_.speed[particle] - cross(fast, cloth_.at[particle] - centre);
 }
 
 void Solver::solve(std::span<const Bend> bends) {
@@ -2921,12 +2939,12 @@ void SelfContact::takeBounce(Particles& cloth, double h) {
     pushedAt_.clear();
 }
 
-void SelfContact::HardToTurn::add(Vec3 from, double mass) {
+void HardToTurn::add(Vec3 from, double mass) {
     const double all = dot(from, from);
     x = x + (Vec3{all, 0.0, 0.0} - from * from.x) * mass, y = y + (Vec3{0.0, all, 0.0} - from * from.y) * mass, z = z + (Vec3{0.0, 0.0, all} - from * from.z) * mass;
 }
 
-Vec3 SelfContact::HardToTurn::turnedBy(Vec3 turn) const {
+Vec3 HardToTurn::turnedBy(Vec3 turn) const {
     const double solves = dot(x, cross(y, z)), size = x.x + y.y + z.z;
     if (solves <= 1e-9 * size * size * size) return {};  // all in one line: it does not turn
     return (cross(y, z) * turn.x + cross(z, x) * turn.y + cross(x, y) * turn.z) * (1.0 / solves);

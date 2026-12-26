@@ -51,7 +51,9 @@ The tries were made with the bending of pull request 566 ([0142](0142-a-bend-has
   not 143 (right: 145). Every third sub-step was too seldom as well: of two sleeves drawn shut one over the other, 30 of 128
   starts ended with cloth through cloth, with every sub-step 63 of 384, and 46 of 384 without this change.
 - Solved twice over in each sub-step, for the shape that the cloth has now, it ends no better (52 of 384) and costs more.
-- A folded piece that falls freely turns 2.8 degrees a second, 3.0 before this.
+- The pulls along the way out of the cloth turned a tightly folded piece that falls freely, by 3 degrees a second. Friction between
+  its threads can't, so what they turn the panel by as a whole is taken off again. Then it does not turn. A panel with a
+  particle held still is left as it is.
 - It costs more than before: a step is 5 % longer in the School uniform and in the Fitted shirt and trousers, 9 % in the T-shirt
   and trousers and 11 % in the Pleated skirt (Windows). For one large panel it takes about as long as the old damping; in a
   garment it no longer runs along with each strip's other work.

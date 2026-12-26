@@ -198,6 +198,13 @@ private:
     std::vector<uint32_t> ends_, touched_;
 };
 
+struct HardToTurn {
+    Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
+    void add(Vec3 from, double mass);
+    Vec3 turnedBy(Vec3 turn) const;  // how fast it turns with so much turn in it
+    Vec3 turnIn(Vec3 fast) const { return {dot(x, fast), dot(y, fast), dot(z, fast)}; }  // and how much is in it when it turns so fast
+};
+
 // The part that keeps cloth from cloth: finds what is near what, moves cloth that goes through cloth back out of it,
 // and pushes off each other what touches.
 //
@@ -338,12 +345,6 @@ private:
     std::vector<Vec3> wayOut_;                    // of each particle
     std::vector<char> fromAnother_;               // of each particle: whether what it is through, or is gone through by, is another panel
     // moveTanglesAsOne()'s: cloth that goes through each other in one place.
-    struct HardToTurn {
-        Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
-        void add(Vec3 from, double mass);
-        Vec3 turnedBy(Vec3 turn) const;  // how fast it turns with so much turn in it
-        Vec3 turnIn(Vec3 fast) const { return {dot(x, fast), dot(y, fast), dot(z, fast)}; }  // and how much is in it when it turns so fast
-    };
     struct Tangle {
         Vec3 middle, moving;    // its middle, and how fast that goes
         Vec3 free;              // and would go, if nothing had held it
