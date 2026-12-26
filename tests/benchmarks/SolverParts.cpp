@@ -138,6 +138,7 @@ struct SolverParts {
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},
+            {"no speed from putting layers in order", [](Solver& s, const Now& now) { s.takeSpeedOfOrder(now.h); }, Changes::Speeds},
             {"bounce", [](Solver& s, const Now& now) { s.contact_.takeBounce(s.cloth_, now.h); }, Changes::Speeds},
             {"tangles as one", [](Solver& s, const Now&) { s.contact_.moveTanglesAsOne(s.cloth_); }, Changes::Speeds},
             {"loose cloth goes on", [](Solver& s, const Now& now) { s.contact_.keepGoing(s.cloth_, std::max(0.0, 1.0 - s.behaviour_.airDrag * now.h)); }, Changes::Speeds},
