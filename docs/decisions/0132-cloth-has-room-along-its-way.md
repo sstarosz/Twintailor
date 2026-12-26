@@ -48,6 +48,8 @@ one it is folded on: a pleat pressed flat could go through itself beside its fol
   contact. The first is now 3 at most, at 41 particle distances from 1.6 to 2.4 cm (21 before this decision), the second nothing.
   Cloth that hangs from a pin or a hand, lies on something, or is held up for its seams gets nothing back: it has given it to
   them. Nor does cloth that is set to pass through itself.
+  Getting it back takes no particle over the solver's top speed: a corner of a sheet that was pulled twelve times its length
+  was thrown at 617 cm a second. What that takes from it all of the cloth gets.
 - The hand goes evenly to where it leads, through all the sub-steps of a step. Before, it was there in the first few, at 3 m
   a second, and waited: cloth that keeps up with it was jerked through the cloth it lay on.
 - The particle a hand holds has room along the hand's way. Counted as one that stands still, it fell behind any hand faster
