@@ -1,6 +1,3 @@
-// Unit tests of TableCorners.cpp: where the corners lie on the table, and which
-// a click or a box takes.
-
 #include <algorithm>
 
 #include <catch2/catch_test_macros.hpp>

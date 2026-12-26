@@ -1,8 +1,4 @@
 #pragma once
-// Internal: the geometry of an edge, be it straight, an arc or a free curve,
-// and the searches over the edges of an outline. Included only by core/*.cpp.
-//
-//   const Vec2 halfway = outline::pointAt(pattern, edge, 0.5);
 
 #include <cstddef>
 #include <optional>

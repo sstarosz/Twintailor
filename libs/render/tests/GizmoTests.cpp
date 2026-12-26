@@ -1,6 +1,3 @@
-// Unit tests of Gizmo.cpp: taking hold of the move, rotate and scale gizmos'
-// handles, and what a drag on each does.
-
 #include <cmath>
 #include <numbers>
 

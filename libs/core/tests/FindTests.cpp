@@ -1,5 +1,3 @@
-// Unit tests of core/Find.h: one of many, by what it carries.
-
 #include <array>
 #include <stdexcept>
 

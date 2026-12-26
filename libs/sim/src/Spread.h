@@ -9,9 +9,10 @@
 
 namespace twintailor::sim {
 
-// All the cores but one, which is left for the window.
+// All the cores but one, which is left for the window. The system is asked once: on Linux an answer takes microseconds, and a
+// step of the cloth asks thousands of times.
 inline std::size_t threadsToUse() {
-    const unsigned cores = std::thread::hardware_concurrency();
+    static const unsigned cores = std::thread::hardware_concurrency();
     return cores > 2 ? cores - 1 : 1;
 }
 

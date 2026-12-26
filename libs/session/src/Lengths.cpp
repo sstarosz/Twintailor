@@ -14,15 +14,18 @@ namespace twintailor::session {
 
 namespace {
 
-// The length of an edge, with the formula that sets it as text: none when the length
-// was typed in as a number, or when a later operation (a cut) has changed it.
-EdgeLength lengthOf(const Edge& edge, const Pattern& pattern, const Document& doc, const Result& shapes, PanelId panel) {
-    EdgeLength found{.edge = edge.name, .length = pattern.length(edge.name), .formula = {}};
-    const std::optional<LengthSetting> setting = lengthSetBy(doc, shapes, panel, edge.name);
-    if (!setting) return found;
-    const Expr formula = fields(doc.get(setting->operation))[setting->field.index].value;
+// Writes the formula that sets a length beside it, as text: none when the length was typed in as a number.
+template <class Length>
+void sayFormula(Length& found, const LengthSetting& setting, const Document& doc) {
+    const Expr formula = fields(doc.get(setting.operation))[setting.field.index].value;
     if (!asNumber(formula)) found.formula = formatExpr(formula, doc);
     if (const std::optional<Param> named = asParameter(formula); named && doc.contains(*named)) found.named = doc.get(*named).name;
+}
+
+// The length of an edge. It has no formula when a later operation (a cut) has changed it.
+EdgeLength lengthOf(const Edge& edge, const Pattern& pattern, const Document& doc, const Result& shapes, PanelId panel) {
+    EdgeLength found{.edge = edge.name, .length = pattern.length(edge.name), .formula = {}};
+    if (const std::optional<LengthSetting> setting = lengthSetBy(doc, shapes, panel, edge.name)) sayFormula(found, *setting, doc);
     return found;
 }
 
@@ -94,11 +97,7 @@ std::vector<LineLength> lineLengthsOf(const Document& doc, const Result& shapes,
     for (const InternalLine& line : shapes[panel].lines) {
         if (!line.startCorner) continue;
         LineLength found{.line = line.name, .length = length(line.end - line.start), .formula = {}};
-        if (const std::optional<LengthSetting> setting = lineLengthSetBy(doc, shapes, panel, line.name)) {
-            const Expr set = fields(doc.get(setting->operation))[setting->field.index].value;
-            if (!asNumber(set)) found.formula = formatExpr(set, doc);
-            if (const std::optional<Param> named = asParameter(set); named && doc.contains(*named)) found.named = doc.get(*named).name;
-        }
+        if (const std::optional<LengthSetting> setting = lineLengthSetBy(doc, shapes, panel, line.name)) sayFormula(found, *setting, doc);
         lengths.push_back(std::move(found));
     }
     return lengths;

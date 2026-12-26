@@ -1,5 +1,3 @@
-// Unit tests of Tools.h: what each tool is called and what the help line says of it.
-
 #include <cstddef>
 #include <set>
 #include <string>

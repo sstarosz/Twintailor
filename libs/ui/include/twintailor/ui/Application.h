@@ -3,9 +3,6 @@
 // otherwise end the program without a word, is handed to whoever can still
 // save the work.
 //
-//   ui::Application app(argc, argv);
-//   app.handleErrors([&](const QString& error) { window.cannotGoOn(error); });
-//
 // Inheritance, where nothing else will do: Qt hands every event to
 // QApplication::notify, and only an override of it sees what escapes one.
 

@@ -1,5 +1,4 @@
 #pragma once
-// Internal: how an Expr is stored. Included only by core/*.cpp.
 
 #include <memory>
 

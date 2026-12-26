@@ -81,6 +81,34 @@ TEST_CASE("a sewn edge that a point, a dart or the foot of a dart inside the pan
     }
 }
 
+// #596
+TEST_CASE("a sewn edge divided in a panel holds the anchor of its mirrored copy and of its mirrored half too")
+{
+    for (const bool copy : {true, false}) {
+        INFO((copy ? "a mirrored copy" : "a half that is mirrored in the panel"));
+        Document doc;
+        const PanelId leg = doc.add(Panel{.name = "leg"});
+        const OpRef<Rect> rect = doc.add(leg, Rect{.width = 30_cm, .height = 80_cm});
+        PanelId other = leg;
+        EdgeRef edge = rect.right();
+        if (copy) {
+            other = doc.add(Panel{.name = "other leg"});
+            doc.add(other, Instance{.source = leg, .mirrored = true});
+        } else {
+            edge = doc.add(leg, Mirror{.across = rect.left()}).image(rect.right());
+        }
+        const PanelId facing = doc.add(Panel{.name = "facing"});
+        const OpRef<Rect> strip = doc.add(facing, Rect{.width = 80_cm, .height = 4_cm});
+        doc.add(Seam::between({other, edge}, {facing, strip.top()}));
+        const Pattern before = evaluate(doc)[other];
+        doc.add(leg, AddPoint{.at = {rect.right(), 8_cm}, .measured = AddPoint::Measured::FromStart});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const Vec2 anchor{-3, 40};
+        EXPECT((length(anchorAfterChange(doc, other, before, shapes[other], anchor) - anchor) < 1e-9), "no outline changed, so it stays");
+    }
+}
+
 TEST_CASE("a seam that sews a panel to itself alone, as a dart's legs, does not move its anchor when the dart changes")
 {
     Document doc;
@@ -701,6 +729,7 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     const ClothMesh partCloth = meshOf(inside, evaluate(inside), {.particleDistance = 2_cm});
     EXPECT((!partCloth.panels[0].creases.empty() && !partCloth.panels[0].creases[0].across), "a line that ends inside is not across the panel");
     double wide = 0.0, narrow = 1e9;
-    for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
+    const Placement laid = arranged(inside, partCloth);
+    for (const Vec3& p : laid[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
 }

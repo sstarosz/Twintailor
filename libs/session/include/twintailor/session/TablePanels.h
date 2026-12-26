@@ -1,8 +1,4 @@
 #pragma once
-// The panels as they lie on the table: whether a box takes one. A box takes what
-// it touches, panels here as the edges (TableEdges) and seams (TableSeams).
-//
-//   if (boxTouches(shapeOnTable, pressed, pointer)) touched.push_back(panel);
 
 #include "twintailor/core/Math.h"
 

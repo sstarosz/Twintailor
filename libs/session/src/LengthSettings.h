@@ -1,8 +1,4 @@
 #pragma once
-// Private to the library: what sets an edge's length, so that it can be typed.
-//
-//   if (std::optional<LengthSetting> s = lengthSetBy(doc, shapes, panel, edge))
-//       typeInto(s->operation, s->field);
 
 #include <optional>
 #include <vector>

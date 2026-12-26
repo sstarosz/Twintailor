@@ -1,8 +1,5 @@
 #pragma once
 // One of many, by the handle or name it carries.
-//
-//   const Edge* top = findBy(pattern.edges, rect.top(), &Edge::name);
-//   const Edge& edge = orThrow(top, "no such edge");
 
 #include <algorithm>
 #include <memory>

@@ -2,10 +2,6 @@
 // Timing for the performance tests: how long things take, judged against
 // what they took before.
 //
-//   perf::Report report(argc, argv);
-//   report.time("mesh a skirt", 8.0, [&] { meshOf(doc, shapes); });
-//   return report.finish();
-//
 // Machines differ, so times are not compared directly. Each run first times
 // a fixed piece of arithmetic, the yardstick, and every measurement is
 // expressed in yardsticks. Those are what the baseline file holds.
@@ -69,10 +65,6 @@ inline double yardstickMilliseconds() {
 // The times of a run of frames, one by one. What a drag feels like is its slow
 // frames, not its average and not its best: one frame in twenty that takes
 // three times as long is what a lag is.
-//
-//   perf::Frames frames;
-//   for (...) frames.add(perf::bestMilliseconds([&] { oneFrame(); }, 1));
-//   report.frames("dragging a corner", 16.0, frames);
 class Frames {
 public:
     void add(double milliseconds) { times_.push_back(milliseconds); }
@@ -183,7 +175,7 @@ public:
                 return 1;
             }
             std::ofstream file(baselinePath_, std::ios::trunc);
-            file << "# Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.\n";
+            file << "# Times in yardsticks (see tests/benchmarks/Perf.h). Written by --update; do not edit by hand.\n";
             for (const Measured& m : measured_) file << m.name << '\t' << m.units << '\n';
             std::printf("baseline written to %s\n", baselinePath_.c_str());
             return file ? 0 : 1;

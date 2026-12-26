@@ -1,11 +1,4 @@
 #pragma once
-// The lengths of a panel's edges, as the table labels them: the number, and
-// the formula that sets it when one does (shown in the formula colour). A
-// length typed as a plain number, or changed by a later operation (a cut),
-// has no formula. A length that is a parameter alone (NameLength) is named by it.
-//
-//   for (const session::EdgeLength& l : session::lengthsOf(doc, shapes, panel))
-//       label(l.edge, l.length, l.named.empty() ? l.formula : l.named);
 
 #include <string>
 #include <vector>

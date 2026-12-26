@@ -1,6 +1,4 @@
 #pragma once
-// Internal: changing a whole outline. Included only by core/*.cpp.
-//
 // Every function that returns a Problem either succeeds or says why not, and
 // may then leave the pattern half-changed, so callers work on a copy.
 

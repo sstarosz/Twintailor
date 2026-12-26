@@ -1,14 +1,4 @@
 #pragma once
-// The bar that opens on the table, by an edge's label, when its length has just been named: a field with
-// the name it was given ("length1") selected for typing over. Enter takes the name typed; Escape, a click
-// elsewhere or leaving the field keeps the name it has. A name that cannot be used is said on a line
-// under the field, and the bar stays open.
-// It only reports; whoever owns the document decides (it is a rename in the same undo step as the naming).
-//
-//   auto* card = new NameCard(table);
-//   connect(card, &NameCard::chosen, [&](QString name) { ...; card->showProblem(why); });
-//   connect(card, &NameCard::kept, [&] { ... });
-//   card->open("length1");
 
 #include <QFrame>
 

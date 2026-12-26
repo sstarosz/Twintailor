@@ -1,10 +1,4 @@
 #pragma once
-// Document in, geometry out. Recomputes everything on every call:
-// no cache, no dirty flags, no threads.
-//
-//   Result shapes = evaluate(doc);
-//   shapes[skirt].length(skirtRect.top());   // a panel's outline
-//   shapes[waist];                           // a parameter's value
 
 #include <algorithm>
 #include <cmath>

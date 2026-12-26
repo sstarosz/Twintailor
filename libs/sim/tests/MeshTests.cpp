@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -148,6 +149,22 @@ TEST_CASE("the particles inside a panel fill it, none nearer its outline than 0.
         EXPECT((mesh.problem.empty() && nearest >= 0.6 * distance), "no particle inside is nearer the outline than that");
         EXPECT((longestSide(mesh) < 2.0 * distance), "and none is missing: no triangle is much larger than asked");
     }
+}
+
+TEST_CASE("the particles inside a panel are numbered along its longer side")
+{
+    Document doc;
+    const PanelId wide = doc.add(Panel{.name = "wide"});
+    doc.add(wide, Rect{.width = 60_cm, .height = 30_cm});
+    const PanelId high = doc.add(Panel{.name = "high"});
+    doc.add(high, Rect{.width = 30_cm, .height = 60_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    // Those on the outline and in the rows beside it come first: less than half.
+    const auto inOrder = [&](PanelId panel, double Vec2::*along) {
+        const std::vector<Vec2>& points = cloth.find(panel)->points;
+        return points.size() > 400 && std::ranges::is_sorted(points | std::views::drop(points.size() / 2), {}, along);
+    };
+    EXPECT((inOrder(wide, &Vec2::x) && inOrder(high, &Vec2::y)), "each lies beside the ones before and after it");
 }
 
 TEST_CASE("sewn edges pair up")
@@ -836,6 +853,34 @@ TEST_CASE("a seam along a pleated edge is sewn through the layers of each pleat:
     EXPECT((hidden >= 10 && sewn == hidden), "no particle of the pleated edge inside a pleat is left unsewn");
 }
 
+TEST_CASE("a pleat beside the end of its panel is sewn to the cloth of the next panel that it lies under, round the band's two ends only where they are sewn together")
+{
+    // Pleats 3 cm deep whose faces are 3 cm wide: 1.5 cm of the last one's layers lies under its own panel, and 1.5 cm under the next.
+    for (const bool closed : {true, false}) {
+        Document doc;
+        const PanelId left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"}), band = doc.add(Panel{.name = "band"});
+        const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 9_cm, .height = 20_cm}), rightRect = doc.add(right, Rect{.width = 9_cm, .height = 20_cm}), bandRect = doc.add(band, Rect{.width = 18_cm, .height = 4_cm});
+        doc.add(left, Pleats{.edge = leftRect.top(), .count = 3, .depth = 3_cm});
+        doc.add(right, Pleats{.edge = rightRect.top(), .count = 3, .depth = 3_cm});
+        if (closed) doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+        const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({left, leftRect.top()}, false), SeamStretch::whole({right, rightRect.top()}, false)}});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const auto leftIndex = static_cast<uint32_t>(cloth.find(left) - cloth.panels.data()), rightIndex = static_cast<uint32_t>(cloth.find(right) - cloth.panels.data());
+        const double layer = apartWhenTouching(doc.get(FabricId{}).thickness, doc.get(FabricId{}).thickness);
+        const auto sewnUnder = [&](uint32_t shows, uint32_t under) {
+            return std::ranges::count_if(cloth.stitches, [&](const Stitch& stitch) {
+                return stitch.panelA == shows && stitch.panelB == under && stitch.seam == seam && (std::abs(stitch.under - layer) < 1e-9 || std::abs(stitch.under - 2.0 * layer) < 1e-9);
+            });
+        };
+        const auto one = sewnUnder(leftIndex, rightIndex), two = sewnUnder(rightIndex, leftIndex);
+        std::printf("      pleats of two panels on a band %s: %td and %td stitches through layers go from one panel to the other\n", closed ? "sewn round" : "that is open", one, two);
+        EXPECT((std::max(one, two) >= 4), "the two layers of the pleat at the side seam are sewn to the next panel, at their inner fold and on the way to it");
+        EXPECT((std::min(one, two) == (closed ? std::max(one, two) : 0)), "so are those where the ends of a closed band meet; with the band open nothing lies over them");
+    }
+}
+
 TEST_CASE("a cut that one side of a seam has and the other is too near a cut of its own to take sews no particle to two places")
 {
     // The cloth that shows of each pleat is 3 cm wide and its layers 2.5 cm deep: they end half a centimetre
@@ -1037,4 +1082,22 @@ TEST_CASE("a seam sewn anew to part of an edge that keeps its particles starts a
     EXPECT_NEAR(first, 10.0, 1e-6);
     EXPECT_NEAR(last, 26.0, 1e-6);
     EXPECT((now.stitches.size() == 9 && now.find(pocket)->along(pocketRect.top())->points.size() == 9), "and the whole of the other edge is sewn between");
+}
+
+TEST_CASE("cloth through the layer it is sewn under is counted where a seam laps, not where two edges meet or layers only touch")
+{
+    // A triangle at the back of another, one corner sewn to it. `behind`: how far the corners not sewn lie behind it.
+    const auto counted = [](double under, double lap, double behind) {
+        ClothMesh mesh;
+        for (int p = 0; p < 2; ++p) mesh.panels.emplace_back().triangles = {{0, 1, 2}};
+        mesh.stitches.push_back({.panelA = 0, .pointA = 0, .panelB = 1, .pointB = 0, .seam = {}, .under = under, .lap = lap});
+        const Placement now{{{0, 0, 0}, {4, 0, 0}, {0, 4, 0}}, {{1, 1, -0.3}, {2, 1, -behind}, {1, 2, -behind}}};
+        REQUIRE(crossings(mesh, now) == 0);
+        return crossingPairs(mesh, now, CrossingAt::Lap).size();
+    };
+    EXPECT(counted(0.3, 0.0, -0.3) == 1, "a layer held under another that comes out through it");
+    EXPECT(counted(0.0, 1.0, -0.3) == 1, "and one that laps under it");
+    EXPECT(counted(0.3, 1.0, 0.3) == 0, "a layer that lies under the other as it should goes through nothing");
+    EXPECT(counted(0.3, 1.0, -0.005) == 0, "one that touches it does not either");
+    EXPECT(counted(0.0, 0.0, -0.3) == 0, "two edges sewn to each other meet there");
 }

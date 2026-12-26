@@ -1,5 +1,3 @@
-// Unit tests of Lengths.cpp: the lengths the table labels, and which a formula sets.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

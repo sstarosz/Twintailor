@@ -1,6 +1,3 @@
-// Unit tests of TableSeams.cpp: where the seams lie on the table, and which a
-// click or a box takes.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

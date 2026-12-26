@@ -1,4 +1,4 @@
-# Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.
+# Times in yardsticks (see tests/benchmarks/Perf.h). Written by --update; do not edit by hand.
 frame, table only, nothing changing	0.000301799
 frame, both views, nothing changing	0.000352099
 3D view orbited (drawn off screen and read back)	0.506357

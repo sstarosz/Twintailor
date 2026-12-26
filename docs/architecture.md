@@ -71,6 +71,7 @@ and the 3D renderer displays the arranged or draped cloth.
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
+| `tests/scenes/` | Project files that show one thing each, to open in the window; `SceneTests` opens and plays them all | |
 | `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
 
 Never make `core` depend on anything, never put drawing in `core`, `sim` or
@@ -189,8 +190,7 @@ there is now is `xpbd::Solver`.
   unfinished edit and cloth in motion wait. In that copy, and nowhere else, the
   avatar is in a file of its own.
 - **The file format is held in place by kept texts** in
-  `core/tests/FileTests.cpp`, each read and written back to the letter. Until
-  0.1 is released a change of the format may change them; from then on files
+  `core/tests/FileTests.cpp`, each read and written back to the letter. Files
   that were saved keep opening, the texts are never changed, and a new kind of
   line gets a case with a text of its own
   ([decision 0031](decisions/0031-no-earlier-file-before-0-1.md)).
@@ -266,14 +266,15 @@ there is now is `xpbd::Solver`.
 - **On a symmetric panel** (mirrors applied last), what is done on a mirrored
   side is done on the drawn side, the mirrored way (`drawnSide`,
   `acrossTheMirrors`).
-- **A card on the table never covers what it sets.** Every card is put by
+- **A card on the table is a `Card`,** which has the look, the buttons and what
+  Enter, Escape and a click elsewhere do. It never covers what it sets: every card is put by
   `TableView::placeBeside`, which is given the thing the card sets (a dart, a
   point) and moves the card to another side of it where the view's border
   would push the card over it. A new card passes what it sets, and is added to
   the test "a card on the table never covers what it sets".
 - **A button is one of three, made one way.** On the shelf and its two bars, a
   `QAction`; small, in a row of a dock, `smallButton` (`libs/ui/src/Icons.h`);
-  on a card on the table, a `QToolButton` styled by `theme::cardButtons`. Every
+  on a card on the table, one made by `Card::addButton`. Every
   button lights under the pointer and is faint when switched off; the tests
   "every kind of button is lit under the pointer" and "a switched-off button
   looks switched off" sweep them. Menus, tabs and tree rows light the same way
@@ -310,7 +311,10 @@ there is now is `xpbd::Solver`.
   the anchor with the sewn edges that kept their length, and the draped cloth
   is carried over by the same anchor. A sewn edge or a crease that a change moves
   in the panel keeps its place in the drape, and the cloth between shares the new
-  width; only a free edge grows outwards. A moved anchor is a change of shape,
+  width; only a free edge grows outwards. An edge that a point, a dart or a cut divides keeps its
+  place as a whole, all its pieces one after the other (`EdgeParticles::whole`), and pleats that come or go
+  are laid folded over the cloth that hung there (`spotsBefore`). A new operation gets a line in
+  `tests/integration/DrapeThroughOperationsTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**
@@ -341,7 +345,7 @@ The budgets and the measured times are in
   changes only how the outlines are meshed (`Touches::MeshOnly`), only when it
   stands still or is let go; and a 3D
   view redraws only when `Session::sceneVersion()` or its camera changed.
-  Anything new that a 3D view shows must bump `sceneVersion_` when it changes.
+  Anything new that a 3D view shows must make it go up when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a
   `render::Scene` when what it shows changed and does not change it after it is
   drawn; the camera and the gizmo are handed over beside it

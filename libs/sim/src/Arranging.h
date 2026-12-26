@@ -44,4 +44,12 @@ std::optional<Fan> fanOf(const PanelMesh& flat);
 // the root and the point when it does going round the apex.
 Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap, const std::optional<Fan>& fan = std::nullopt);
 
+// All of a panel's points laid with these creases folded: where they lie, and how high above the back. With
+// `flatOnItself`, for creases turned right back, above the cloth under each.
+struct Folded {
+    std::vector<Vec2> at;
+    std::vector<double> height;
+};
+Folded foldedAlong(const PanelMesh& flat, std::span<const CreaseLine> creases, const std::optional<Fan>& fan, bool flatOnItself);
+
 } // namespace twintailor::sim

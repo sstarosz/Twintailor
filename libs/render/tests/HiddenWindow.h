@@ -1,10 +1,4 @@
 #pragma once
-// A window that is never shown, and Vulkan's surface on it, for the tests that
-// draw into a window. Windows only.
-//
-//   const tests::HiddenWindow window(instance, 400, 300);  // goes after what draws into it
-//   renderer.swapchainFor(window.surface());
-//   window.resize(500, 300);
 
 #include "Card.h"
 

@@ -1,7 +1,4 @@
 #pragma once
-// Commands that sew (Commands.h).
-//
-//   session.run(AddSeam{Seam::between({front, rect.right()}, {back, other.left()})});
 
 #include <cstddef>
 #include <expected>
@@ -42,9 +39,7 @@ struct SetSeam {
     SeamId seam;
     Seam value;
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A seam switched on or off (Seam::on).
@@ -54,9 +49,7 @@ struct SwitchSeam {
     SeamId seam;
     bool on{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // How a seam folds the cloth, each number that is given: how far (Seam::fold), in degrees, 180 right back
@@ -72,9 +65,7 @@ struct FoldSeam {
     std::optional<double> hold{};
     bool pulled = false;  // as SetField::pulled
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 struct RemoveSeam {
@@ -82,9 +73,8 @@ struct RemoveSeam {
 
     SeamId seam;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Instances sewn as the panels they follow are sewn, for seams made on a source

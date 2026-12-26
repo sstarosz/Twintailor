@@ -1,7 +1,4 @@
 #pragma once
-// Commands that add panels like others and remove panels (Commands.h).
-//
-//   const auto made = session.run(DuplicatePanels{.panels = {front}, .how = Follow::Instance});
 
 #include <cstddef>
 #include <expected>
@@ -70,9 +67,8 @@ struct DeletePanels {
 
     std::vector<PanelId> panels;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 } // namespace twintailor::session

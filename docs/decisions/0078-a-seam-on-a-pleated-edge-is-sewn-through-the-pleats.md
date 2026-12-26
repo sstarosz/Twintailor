@@ -27,7 +27,7 @@ thickness apart, and what is drawn then shows now one layer, now the other.
 - **Only in one panel** (changed by [0082](0082-a-pleat-a-split-goes-through-is-stitched-across-its-pieces.md)). A pleat a split goes through has its layers in two panels, and no seam is sewn
   through them. Sewing them was tried four ways and each left more cloth through cloth: the pieces of a split
   are laid one by one, so the two halves of the pleat do not start folded into each other.
-- **The layers are sewn as far as their panel goes.** A pleat near the side of its panel has its layers
+- **The layers are sewn as far as their panel goes** (changed 25 December 2026, below). A pleat near the side of its panel has its layers
   under the next panel too. Following the cloth that shows over the seam between the two was tried: over the
   sample's range of pleats it left as much cloth through cloth, and a skirt with a slanted hem no longer
   came to rest.
@@ -66,3 +66,16 @@ apart, of triangles that do not match, cross between their particles.
 - Tried and dropped: the order on every second or third sub-step (the cloth did not rest), the order of
   the cloth that shows against the triangles of the layers under it as well (it did not rest), and a
   fold held off its cloth by the whole of two thick layers (a 5 mm fabric did not rest).
+
+## Changed 25 December 2026: the layers are sewn on under the next panel
+
+- Where the panel ends before the pleat does, the layers left over lie under the next panel. They hung loose there, and at the corner
+  where two pleated panels and the two ends of their band meet, the pleat's inner fold came through the next panel.
+- **They are sewn to the cloth of the next panel that the same seam sews beside theirs**, a layer and two layers under it. From the seam's
+  last part to its first only where the band's two ends are sewn to each other: round an open band nothing lies over them.
+- It was tried on 9 December and dropped, with the solver of that day. Asked again (Linux): two pleated panels on a closed band round a
+  plain cone, 61 particle distances from 2 to 2.6 cm: seams still open after 1.5 s at 2 (before 47).
+- The Pleated skirt sample, 192 drapes: the inner fold through the front's corner in none (before 13). With its hem on a slant twice as
+  steep, 360 drapes: none (before 15). The waistband folds over as often as before (15 and 32, before 14 and 35).
+- What was feared then, a skirt with a slanted hem that does not come to rest, does not happen more often: 192 drapes with the steeper
+  hem, after 7 s faster than 2 cm/s: 21, before 18.

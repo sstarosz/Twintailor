@@ -3,12 +3,6 @@
 // folder of its own, so that a crash loses little. The pattern's own file is
 // never touched.
 //
-//   Autosave autosave(folder);                        // UTF-8, there already, used by no one else
-//   autosave.update(session, seconds, title, path);   // each frame
-//   autosave.forget();                                // saved, or thrown away
-//   ...
-//   auto copy = readRecovery(folder);                 // what a run that stopped left there
-//
 // A change is a command, a finished drag or typing, undo and redo, and what
 // else a file would hold: what is hidden, deactivated and frozen, the body's looks, and the
 // cloth once it comes to rest. While the cloth runs or is pulled, only a
@@ -48,6 +42,7 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder);
 
 class Autosave {
 public:
+    // `folder`, in UTF-8, is there already and used by no one else.
     // `waitSeconds`: how long until a copy that could not be written is tried
     // again, and until what an unfinished edit has changed is copied all the same.
     explicit Autosave(std::string folder, double waitSeconds = 30.0);

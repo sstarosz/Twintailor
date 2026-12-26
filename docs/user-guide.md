@@ -232,9 +232,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels: a stand (`collar` long, `collar_stand` high, its ends `collar_stand_curve` higher
   than its middle, so that its top is shorter than the neckline) sewn round the neckline, its two
   ends sewn to each other at the centre front as a buttoned collar's are, and a leaf
-  sewn to the stand's top and turned down over it by that seam's fold of 170°, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
+  sewn to the stand's top and turned down over it by that seam's fold of 95°, from where it rolls down by itself, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
   its points. The leaf's sewn edge is curved, `collar_curve` deep at the back, so that its free edge is longer
-  than the stand and it can lie down on the shoulders; with 0 it is cut straight and bunches up. Both have particles 1 cm apart, finer than the body's.
+  than the stand and it can lie down on the shoulders; with 0 it is cut straight and bunches up. Both have particles 1 cm apart, finer than the body's, and are cut from a fabric of
+  their own, Interlined Poplin: a shirt's cloth with interlining fused to it, many times stiffer.
   The Fitted shirt and trousers sample wears it over the Trousers sample's: its hem is wider, to go round them.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
@@ -351,8 +352,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   pleats topstitched over the hips are. 0 cm sews nothing; as far as the hip line holds the pleats
   flat over the hips; longer than the panel is all the way to the hem. It needs no hip line. The table
   draws the stitches as a blue dashed thread along each pleat's fold, with a bar where they end. Under
-  its stitches a pleat hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
-  inside. At least 1 cm of cloth shows between two
+  its stitches a pleat hangs free, so it opens where the hips or a step pull it open. In 3D the outside has the fabric's colour for
+  its front, the inside the one for its back. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
   why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
@@ -647,7 +648,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   and the other panels keep their drape, at rest. The seams between them are
   drawn closed again. It is an undo step too. Select every panel and it is a
   Reset of all.
-- **Which cloth is worn over which**: a panel's **Worn > Order** in the
+- **Which cloth is worn over which**: when a garment is sewn, the cloth works out
+  by itself which one is worn over the other: the one laid outside, or, where
+  they are laid partly through each other, the one put on later. It keeps them so
+  as they drape. To start a garment outside another without moving it,
+  a panel's **Worn > Order** in the
   Attribute Editor says which cloth it is worn over: 0 next to the body (the
   default), 1 over that, and so on up to 9. Select a jacket's panels, type 1,
   and all of them are worn over the shirt's 0; one undo step. A panel starts
@@ -660,7 +665,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   or a copy is worn as its source is. The order is saved with the file.
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. Its seams and creases stay where they hang and the cloth between
-  them gets wider or narrower; a free hem grows downwards. A panel that cannot
+  them gets wider or narrower; a free hem grows downwards. A line, a point or a
+  cut leaves the cloth where it hangs, and new pleats are laid folded on it. A panel that cannot
   be made into cloth for a while (its creases
   cross, say) comes back as it hung when the shape is put right.
   The pieces of a split panel are one cloth to this: switch the cut off and
@@ -675,8 +681,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Sewing in stages**: draped cloth keeps its weight and its friction while a
   new seam is drawn closed, so what hangs stays where it is. Sew a part, play
   until it rests, add the next seam and play again: for a long edge, sew it
-  in parts, each dragged along the outline with a Sew tool. Only cloth that has
-  not been sewn yet is held nearly weightless while its seams close.
+  in parts, each dragged along the outline with a Sew tool. Cloth that has
+  not been sewn yet is held up where it is arranged until its threads are drawn in, at
+  most a third of a second; then it has its weight.
 - **Under the floor, or in the body**: a panel arranged or moved under the
   floor is lifted as a whole to stand on it when the cloth next plays. Cloth
   moved into the body is put outside it. Neither throws it into the air.
@@ -704,8 +711,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   neckline, a sleeve's cap, a slanted edge or round a circle or a ring, is bent
   about one radius, from its widest part.
 - **Front and back**: a panel's front is the side the table shows, drawn in
-  the panel's colour; its back is a darker, cooler shade of it (grey cloth
-  and violet instances alike). A panel that has not been
+  the colour its fabric has for the front; its back has the fabric's colour for the
+  back, a darker, cooler shade of the front's until one is chosen. A panel that has not been
   turned in space has its front towards +z, where the body faces.
 - **Instances in violet**: in 3D an instance looks like other cloth. View >
   Instances in violet draws instances violet, as the table always does. The

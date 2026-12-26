@@ -1,11 +1,6 @@
 #pragma once
 // The cloth probe's sheet: a picture of every draped case and one page that shows them with their numbers,
 // beside those of another run if one is named, so that two builds can be compared by eye.
-//
-//   Sheet sheet{.name = "main", .columns = {"ms/step", "crossings"}, .cases = {}};
-//   writePng(folder / "skirt.png", pictureOf(mesh, start, cloth.positions()));
-//   sheet.cases.push_back({.label = "skirt", .picture = "skirt.png", .views = {}, .numbers = {"14.0", "179"}});
-//   write(sheet, folder, otherRunsFolder);   // folder/sheet.html, and folder/sheet.txt for a later run to read
 
 #include <cstdint>
 #include <filesystem>

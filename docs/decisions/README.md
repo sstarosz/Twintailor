@@ -157,9 +157,17 @@ Write "reason not recorded" rather than guessing one.
 | 0129 | [The help line gets nothing new](0129-the-help-line-gets-nothing-new.md) | 22 December 2026 |
 | 0130 | [One field for several values](0130-one-field-for-several-values.md) | 23 December 2026 |
 | 0131 | [The cloth knows which garment is worn over which](0131-the-cloth-knows-which-garment-is-worn-over-which.md) | 23 December 2026 |
+| 0132 | [Cloth has its room along its way, and a touch changes both pieces](0132-cloth-has-room-along-its-way.md) | 22 December 2026 |
 | 0133 | [Each garment is sewn by itself](0133-each-garment-is-sewn-by-itself.md) | 23 December 2026 |
 | 0134 | [Cloth bends across a seam as beside it](0134-cloth-bends-across-a-seam-as-beside-it.md) | 23 December 2026 |
 | 0135 | [A frozen panel keeps still and is touched](0135-a-frozen-panel-keeps-still-and-is-touched.md) | 23 December 2026 |
 | 0139 | [The bends of a panel are slowed together](0139-the-bends-of-a-panel-are-slowed-together.md) | 23 December 2026 |
+| 0141 | [Beside a crease cloth keeps the room its fold leaves](0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) | 23 December 2026 |
+| 0142 | [A bend has its fabric's stiffness](0142-a-bend-has-its-fabric-s-stiffness.md) | 23 December 2026 |
 | 0143 | [Cloth rests in a narrow gap of the body, and comes out of the body calmly](0143-cloth-in-a-narrow-gap-and-out-of-the-body.md) | 23 December 2026 |
 | 0144 | [Cloth with an arm right through it is led off the arm](0144-cloth-with-an-arm-through-it-is-led-off.md) | 23 December 2026 |
+| 0150 | [Neighbours in a panel are passed by only while the cloth is flat between them](0150-neighbours-are-passed-by-while-flat.md) | 24 December 2026 |
+| 0153 | [The particles of a panel are numbered along it](0153-the-particles-of-a-panel-are-numbered-along-it.md) | 24 December 2026 |
+| 0158 | [Scenes to open are kept in the repository and played by a test](0158-scenes-to-open-are-kept-as-tests.md) | 24 December 2026 |
+| 0160 | [The cloth finds which part of it is on the wrong side](0160-the-cloth-finds-which-part-is-on-the-wrong-side.md) | 25 December 2026 |
+| 0161 | [The way out of the body is known at any depth](0161-the-way-out-is-known-at-any-depth.md) | 25 December 2026 |

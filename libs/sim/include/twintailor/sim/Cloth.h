@@ -14,11 +14,15 @@
 //
 // Lengths are cm, time is seconds, weight is grams.
 
+#include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/SceneState.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
@@ -30,11 +34,39 @@ namespace xpbd {
 class Solver;
 }
 
+// What cloth has beside its places, without which it would slip as it is played on.
+struct Going {
+    // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
+    // too: what pulls and what holds it push a particle to and fro between sub-steps.
+    std::vector<std::vector<Vec3>> speeds;
+    // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
+    double eagerness = 1.0;  // of a panel through itself; the rest of what came of it:
+    PushedOut pushedOut{};
+    // The same, panel by panel, of a part of it that is known to be on the wrong side; none: 1.
+    std::vector<double> eagernessOfParts{};
+    // Panel by panel, the least of it that was ever found on the wrong side, in square cm; infinite: none was. And how many
+    // times such a part was looked for in vain, was passed by since, and is still not looked for by several lines together.
+    std::vector<double> leastOfParts{};
+    std::array<int, 3> lookedForParts{};
+    // Where each particle was when near cloth was last searched for, and how many cm round all of them: how far a particle may go in
+    // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
+    std::vector<std::vector<SearchedFrom>> searchedAt{};
+    double searchedWithin = 0.0;
+    // Panel by panel, the particles that their room beside other cloth stopped last: they go on as fast as the cloth beside them.
+    std::vector<std::vector<StoppedParticle>> stopped{};
+    // Of each panel, the one that names those it goes on with, as they go through each other; none: it goes on alone.
+    std::vector<std::optional<uint32_t>> goesWith{};
+    // Panel by panel, where each particle was when the skin under the cloth was last looked for. Cloth rests on what was found
+    // there: a tight skirt that finds it anew a little further on slips. None: it is looked for where the cloth is.
+    std::vector<std::vector<Vec3>> skinFoundAt{};
+};
+
 class Cloth {
 public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
-    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {});
+    // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
+    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {}, const std::atomic<bool>* stop = nullptr);
     Cloth(const Cloth& other);
     Cloth& operator=(const Cloth& other);
     Cloth(Cloth&&) noexcept;
@@ -42,11 +74,14 @@ public:
     ~Cloth();
 
     // A cloth draped before, back as it was (undo brings a drape back): its
-    // particles where `positions` puts them, at rest, `time` seconds on. With
-    // `sewn` its seams count as closed already, and all of it as draped; else
-    // they are drawn in again, and the panels in `draped` (see draped()) keep
-    // their weight and friction meanwhile.
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped = {});
+    // particles where `positions` puts them, going on as `going` says, `time` seconds on. With
+    // `sewn` its seams count as closed already; else they are drawn in again,
+    // and the panels in `draped` (see draped()) keep their weight and friction
+    // meanwhile. Sewn, and with no list given, all of it counts as draped; one
+    // that a list leaves out never hung, and is sewn when it first takes part.
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped,
+                         const Going& going = {});
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going = {});
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.
@@ -91,7 +126,8 @@ public:
     // from there, and its seams are drawn closed again where they are open. A new cloth leaves
     // none out. A hold on a panel that is left out ends.
     // A frozen panel stands still in the same way, but other cloth rests on it and hangs from its seams.
-    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {});
+    // `stop` is as for step().
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {}, const std::atomic<bool>* stop = nullptr);
 
     // Moves time on by a sixtieth of a second. A panel that was put under the
     // floor (arranged, carried or brought back there) is first lifted as a
@@ -99,10 +135,12 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    void step(const Body& body);
+    // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
+    void step(const Body& body, const std::atomic<bool>* stop = nullptr);
 
-    // Where the cloth is. resumed() takes such positions back.
+    // Where the cloth is, and what it goes on with. resumed() takes both back.
     const Placement& positions() const;
+    void going(Going& into) const;
     double time() const;
     // How fast the fastest particle went over the last step, in cm per second, from where it was to where
     // it is: near zero once the cloth has come to rest.
@@ -117,6 +155,7 @@ public:
     // part when a sewing ended. Draped cloth keeps its weight and friction,
     // also while a new seam is drawn closed; continued() carries it over.
     std::vector<uint32_t> draped() const;
+    bool isDraped(uint32_t panel) const;  // whether it is one of them
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.

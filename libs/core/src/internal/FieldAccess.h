@@ -1,5 +1,4 @@
 #pragma once
-// Internal: writable access to an operation's formula fields and references.
 
 #include <cstddef>
 #include <utility>

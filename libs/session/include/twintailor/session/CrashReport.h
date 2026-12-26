@@ -3,11 +3,6 @@
 // log of what it did, a dump if it crashed (CrashDump.h), and the report made of
 // them at the next start. All of it stays on this computer.
 //
-//   ActionLog log(actionLogIn(run), "Twintailor 0.1.0");  // `run`: a folder that is there
-//   log.note("Play");                                    // "   12.40 s  Play"
-//   ...the program stops...
-//   auto report = keepCrashReport(run, reports, "2026-11-28 12-30-05");
-//
 // A line is written before the thing is done, so after a crash the last one says
 // what was being done. A line holds what was done, or an error's words: no name
 // of a panel or of a file, but for what an error itself says.

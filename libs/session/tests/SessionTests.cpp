@@ -1,13 +1,12 @@
-// Unit tests of Session.cpp: what is worked out from the document, and kept
-// up to date with it.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,6 +14,7 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/File.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Simulation.h"
@@ -103,6 +103,85 @@ TEST_CASE("the mesh is made again only when the outlines change")
     session.update();
     EXPECT(session.meshesMade() == made + 2, "so does a new particle distance of the panel");
     EXPECT(session.mesh()->panels[0].points.size() < particles, "and a coarser one makes fewer particles");
+}
+
+TEST_CASE("left alone for a while, fine cloth has its first step ready for Play, and Play never waits for one being worked out")
+{
+    Skirt start;
+    start.doc.setParticleDistance(start.panel, 0.5);
+    Session session(start.doc, Threading::OwnThread);
+    const auto clock = [] { return std::chrono::steady_clock::now(); };
+    const auto since = [&](std::chrono::steady_clock::time_point then) { return std::chrono::duration<double, std::milli>(clock() - then).count(); };
+    const auto frames = [&](auto done) {
+        for (const auto began = clock(); !done() && since(began) < 60000.0;) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(done());
+    };
+    const auto waited = [&](double pause) {  // from Play to the first step, `pause` ms after the last change
+        const auto changed = clock();
+        frames([&] { return since(changed) > pause; });
+        const auto played = clock();
+        session.simulate(true);
+        const double told = since(played);
+        frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
+        return std::pair{since(played), told};
+    };
+    frames([&] { return session.meshesMade() == 1 && session.bodyReady(); });
+    const double notReady = waited(0.0).first;
+    const double step = session.cloth().step.whole();
+    session.run(ResetCloth{});
+    const auto [halfWay, told] = waited(500.0 + step / 3.0);
+    session.run(ResetCloth{});
+    const double ready = waited(1000.0 + 5.0 * notReady).first;
+    std::printf("      Play to the first step: %.0f ms, %.0f ms with it half worked out, %.0f ms with it ready\n", notReady, halfWay, ready);
+    session.run(ResetCloth{});
+    const auto reset = clock();
+    frames([&] { return since(reset) > 500.0 + step / 3.0; });
+    REQUIRE(session.undo());
+    session.update();
+    const auto undone = clock();
+    session.simulate(true);
+    const double heldUp = since(undone);
+    std::printf("      Play after the drape was brought back: %.0f ms, a step takes %.0f ms\n", heldUp, step);
+    EXPECT((heldUp < step / 2.0), "nor does a drape brought back meanwhile wait for it");
+    EXPECT((ready < notReady / 2.0), "it is there at once");
+    EXPECT((told < step / 3.0), "and pressed while it is being worked out, Play does not hold the window up");
+}
+
+TEST_CASE("a pattern opened over one that was made ready and never played has its own first step ready for Play")
+{
+    Skirt start;
+    start.doc.setParticleDistance(start.panel, 0.5);
+    Session session(start.doc, Threading::OwnThread);
+    const auto clock = [] { return std::chrono::steady_clock::now(); };
+    const auto since = [&](std::chrono::steady_clock::time_point then) { return std::chrono::duration<double, std::milli>(clock() - then).count(); };
+    const auto frames = [&](auto done) {
+        for (const auto began = clock(); !done() && since(began) < 60000.0;) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        REQUIRE(done());
+    };
+    const auto waited = [&](double pause) {
+        const auto changed = clock();
+        frames([&] { return since(changed) > pause; });
+        const auto played = clock();
+        session.simulate(true);
+        frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
+        return since(played);
+    };
+    frames([&] { return session.meshesMade() == 1 && session.bodyReady(); });
+    const double notReady = waited(0.0);
+    const double alone = 1000.0 + 5.0 * notReady;
+    session.run(ResetCloth{});
+    const auto reset = clock();
+    frames([&] { return since(reset) > alone; });
+    REQUIRE(session.open(start.doc));
+    const double ready = waited(alone);
+    std::printf("      Play to the first step: %.0f ms, %.0f ms in a pattern opened and left alone\n", notReady, ready);
+    EXPECT((ready < notReady / 2.0), "it is there at once");
 }
 
 TEST_CASE("on its own thread the mesh is made in the background and catches up")
@@ -393,6 +472,69 @@ TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or t
     REQUIRE(!session.cloth().open.empty());
     session.run(ResetCloth{});
     EXPECT(session.cloth().open.empty(), "no cloth, no open seam");
+}
+
+TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a project that was opened, changed or undone meanwhile")
+{
+    // Two sleeves on an arm. The first is draped; the second lies through it, its edges nearly together.
+    Document doc;
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "arm.obj", .surface = tests::limb({0, 100, -40}, {0, 100, 40}, 5, 5, 48)}));
+    const Param longer = doc.add(Parameter{.name = "longer", .value = 24_cm});
+    const auto sleeve = [&](const char* name, double round, double wrap) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * round, .height = longer});
+        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100.0 - round * 360.0 / wrap, 0}, .tilt = 90, .wrap = wrap});
+        return panel;
+    };
+    sleeve("shirt", 6.3, 311);
+    const PanelId jacket = sleeve("jacket", 6.5, 357);
+    Session first(doc, Threading::OneStepPerAdvance);
+    const auto awaitBody = [](Session& session) {
+        for (int i = 0; i < 3000 && !session.bodyReady(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10)), session.update();
+        return session.bodyReady();
+    };
+    first.setPanelActive(jacket, false);
+    first.update();
+    REQUIRE(awaitBody(first));
+    first.simulate(true);
+    frames(first, 122);
+    first.simulate(false);
+    first.update();
+    const std::vector<std::uint32_t> shirtOnly{0};
+    REQUIRE((!first.cloth().sewing && first.cloth().draped == shirtOnly));
+    const std::string saved = toText(first.document(), first.state());
+
+    enum class Meanwhile { Nothing, Changed, Undone };
+    for (const Meanwhile what : {Meanwhile::Nothing, Meanwhile::Changed, Meanwhile::Undone}) {
+        const auto read = fromText(saved);
+        const SavedScene* opened = std::get_if<SavedScene>(&read);
+        REQUIRE(opened);
+        Session session({}, Threading::OneStepPerAdvance);
+        session.open(opened->document, opened->state);
+        session.update();
+        REQUIRE(awaitBody(session));
+        if (what != Meanwhile::Nothing) {
+            REQUIRE(tests::change(session, [&](Document& changed) { changed.set(longer, Expr(24.5)); }));
+            session.update();
+        }
+        if (what == Meanwhile::Undone) {
+            REQUIRE(session.undo());
+            session.update();
+        }
+        REQUIRE(session.clothShown());
+        EXPECT((session.cloth().draped == shirtOnly), "what never hung is not said to have");
+        // Below the arm, where both hang: how far the second is under the first, which it is worn over.
+        const auto under = [&] {
+            const auto lowest = [&](std::size_t panel) { return std::ranges::min(session.cloth().positions[panel], {}, &Vec3::y).y; };
+            return lowest(0) - lowest(1);
+        };
+        const double laid = under();
+        session.setPanelActive(jacket, true);
+        session.simulate(true);
+        frames(session, 150);
+        EXPECT((laid < -0.5 && !session.cloth().sewing && under() > 0.0), "laid through the first, the second is worn over it");
+    }
 }
 
 TEST_CASE("a draped panel moved in space takes its drape along; nothing starts again")
@@ -891,6 +1033,41 @@ TEST_CASE("a panel of the Fitted shirt and trousers carried to another start mov
     REQUIRE(session.run(ResetCloth{}));
     session.update();
     EXPECT(othersMoved(*sleeve) == 0.0, "Reset puts them back where they started");
+}
+
+TEST_CASE("played before the mesh of the last change is there, the cloth waits for it, also when a frozen panel had kept its particles")
+{
+    Pair two;
+    for (const PanelId panel : {two.start.panel, two.other}) two.start.doc.setParticleDistance(panel, 0.6);
+    Session session(two.start.doc, Threading::OwnThread);
+    const auto frame = [&] {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    };
+    // Plays at once, and says whether the cloth was of no other mesh than the pattern gives.
+    const auto playedRight = [&] {
+        const sim::ClothMesh right = sim::meshOf(session.document(), session.editor().shapes());
+        session.simulate(true);
+        for (int i = 0; i < 5000 && !(session.clothShown() && session.cloth().time > 0.0); ++i) {
+            frame();
+            if (!session.clothShown()) continue;
+            for (std::size_t p = 0; p < right.panels.size(); ++p)
+                if (session.cloth().mesh->panels[p].points != right.panels[p].points) return false;
+        }
+        return session.clothShown() && session.cloth().time > 0.0;
+    };
+    for (int i = 0; i < 5000 && !(session.meshesMade() == 1 && session.bodyReady()); ++i) frame();
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.5); }));
+    EXPECT(playedRight(), "just after a change it starts on the mesh of that change");
+
+    session.simulate(false);
+    session.setPanelFrozen(two.start.panel, true);
+    const std::uint64_t made = session.meshesMade();
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.7); }));
+    for (int i = 0; i < 5000 && session.meshesMade() == made; ++i) frame();
+    REQUIRE(session.mesh()->panels[0].points != sim::meshOf(session.document(), session.editor().shapes()).panels[0].points);
+    session.run(ResetCloth{});
+    EXPECT(playedRight(), "and just after a Reset not on the particles that the frozen panel had kept");
 }
 
 TEST_CASE("undone twice before the cloth has told of the first, each state keeps its own drape")
@@ -1604,6 +1781,42 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated
     session.open(session.document(), SceneState{});
     EXPECT((!session.clothShown() && session.panelActive(two.other) && session.bodyPresent() && !session.bodySeeThrough()),
            "a state that says nothing shows everything, with no cloth");
+}
+
+TEST_CASE("cloth that goes through cloth moves on from a file exactly as it would have without")
+{
+    // Two sheets sewn together at their upper edges stand through each other, and fall into a heap. They are of one garment: of two
+    // it is worked out anew which is worn over which.
+    Skirt start;
+    const PanelId other = start.doc.add(Panel{.name = "other"});
+    const OpRef<Rect> rect = start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
+    start.doc.arrange(other, Arrangement{.placed = true, .at = {3, 141, 43}, .turn = 50.0});
+    start.doc.add(Seam::between({start.panel, start.rect.top()}, {other, rect.top()}));
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    SceneState left;
+    const auto isStopped = [&] { return std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); }); };
+    const auto goTogether = [&] { return std::ranges::all_of(left.drape->panels, [](const DrapedPanel& panel) { return panel.goesWith.has_value(); }); };
+    bool found = false;
+    for (int look = 0; look < 120 && !found; ++look) {
+        frames(session, 5);
+        session.simulate(false);
+        session.update();
+        left = session.state();
+        REQUIRE((left.drape && left.drape->panels.size() == 2));
+        found = look > 17 && isStopped() && goTogether();
+        if (!found) session.simulate(true);
+    }
+    REQUIRE(found);  // some of it is stopped by the room it has, and the two go on together
+
+    const std::variant<SavedScene, FileError> read = fromText(toText(session.document(), left));
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    Session again({}, Threading::OneStepPerAdvance);
+    again.open(std::get<SavedScene>(read).document, std::get<SavedScene>(read).state);
+    EXPECT((again.state() == left), "all of it is there");
+    for (Session* one : {&session, &again}) one->simulate(true), frames(*one, 40);
+    EXPECT(session.cloth().time == again.cloth().time, "as long after,");
+    EXPECT(furthest(session.cloth().positions, again.cloth().positions) == 0.0, "every particle is at the same place");
 }
 
 TEST_CASE("unsaved is the document, what is hidden and frozen, the body's looks and the cloth, until put back or saved")

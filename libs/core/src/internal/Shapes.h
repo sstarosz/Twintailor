@@ -1,8 +1,5 @@
 #pragma once
-// Internal: the outlines a panel starts as, made by an operation `op` from its
-// numbers, which are within its fields' limits. Included only by core/*.cpp.
-//
-//   Pattern band = outline::rectangle(op, 76.0, 4.0);
+// The numbers are within their fields' limits.
 
 #include "twintailor/core/Ids.h"
 

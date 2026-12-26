@@ -1,5 +1,3 @@
-// Unit tests of Commands.h: what every command is, and the edits they are run in.
-
 #include <array>
 #include <string>
 #include <variant>

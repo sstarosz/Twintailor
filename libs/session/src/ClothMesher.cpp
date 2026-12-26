@@ -77,8 +77,7 @@ bool ClothMesher::remesh(const Editor& editor, bool now, const KeptPanels& kept)
             changed = true;
         }
     }
-    const bool letGo = std::ranges::any_of(meshed_.kept, [&](PanelId panel) { return !std::ranges::contains(kept.panels, panel); });
-    if (!making_.mesh.valid() && (letGo || behind(editor.meshVersion())) && (wait || !stillDragged(editor))) {
+    if (!making_.mesh.valid() && (keepsMoreThan(kept) || behind(editor.meshVersion())) && (wait || !stillDragged(editor))) {
         // The work has its own copies; nothing is shared with it but the outlines, which never change.
         making_.of = stateOf(editor, kept);
         try {
@@ -91,6 +90,10 @@ bool ClothMesher::remesh(const Editor& editor, bool now, const KeptPanels& kept)
         changed |= takeIfMade(doc, wait);
     }
     return changed;
+}
+
+bool ClothMesher::keepsMoreThan(const KeptPanels& kept) const {
+    return std::ranges::any_of(meshed_.kept, [&](PanelId panel) { return !std::ranges::contains(kept.panels, panel); });
 }
 
 ClothMesher::Of ClothMesher::stateOf(const Editor& editor, const KeptPanels& kept) { return {.version = editor.meshVersion(), .shapes = editor.shapesVersion(), .kept = kept.panels}; }

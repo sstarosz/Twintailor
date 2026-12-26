@@ -1,9 +1,4 @@
 #pragma once
-// Private to the library: what a drag of corners and handles comes to, which
-// the commands and Drafting share.
-//
-//   const auto moving = movableCorners(doc, shapes, corners, {1.0, 0.0});
-//   if (!moving) say(moving.error());  // a formula places them
 
 #include <expected>
 #include <optional>

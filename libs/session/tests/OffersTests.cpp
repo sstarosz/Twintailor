@@ -1,6 +1,3 @@
-// Unit tests of Offers.cpp: what the "Add operation" list offers, and what
-// an operation added from it starts as.
-
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,8 +1,4 @@
 #pragma once
-// Internal: what core asks of a Document beyond its verbs: putting things into
-// it under ids that were chosen earlier, which only reading a file needs, and
-// going through its parameters, which evaluation does. Included only by
-// core/*.cpp.
 
 #include <algorithm>
 #include <utility>

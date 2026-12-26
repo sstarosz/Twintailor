@@ -1,5 +1,3 @@
-// Unit tests of MeasureCommands.cpp: measuring the body and keeping what was measured.
-
 #include <cmath>
 #include <memory>
 #include <numbers>

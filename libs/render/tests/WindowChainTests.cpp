@@ -1,6 +1,3 @@
-// Unit tests of WindowChain.cpp: when a window's swapchain is made anew. On a
-// window that is never shown; Windows only, and skipped where there is no Vulkan.
-
 #ifdef _WIN32
 
 #include <memory>

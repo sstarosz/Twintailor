@@ -1,7 +1,4 @@
 #pragma once
-// Commands on a panel's layers (Commands.h).
-//
-//   session.run(SwitchLayer{layer, false});
 
 #include <cstddef>
 #include <expected>
@@ -29,9 +26,8 @@ struct AddLayer {
     PanelId panel;
     Offer offer{};
 
-    using Done = Added;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Unfinished}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Added, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A layer removed. What used something it made shows a problem; a dart goes with the seam
@@ -41,9 +37,8 @@ struct RemoveLayer {
 
     OpId layer;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A layer switched on or off: one that is off stays, and is skipped.
@@ -53,9 +48,8 @@ struct SwitchLayer {
     OpId layer;
     bool on{};
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A layer named for what it is for ("Neck point"), shown on its card and where it is used: "Point of
@@ -66,9 +60,7 @@ struct RenameLayer {
     OpId layer;
     std::string name;
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A layer moved to place `to` among its panel's layers, the oldest being 0. The
@@ -79,9 +71,8 @@ struct MoveLayer {
     OpId layer;
     std::size_t to{};
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // What a layer uses (an edge, a corner, a line, a panel) set to another. The first edge chosen for a
@@ -94,9 +85,7 @@ struct SetReference {
     ReferenceId reference;  // from references(doc.get(layer))
     Reference value;
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Which side of its line a cut keeps.
@@ -106,9 +95,7 @@ struct SetCutSide {
     OpRef<Cut> layer;
     Cut::Side keep{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // How a Point layer's place on its edge is measured: in cm from the edge's start or its end, or as a
@@ -120,9 +107,7 @@ struct SetPointMeasure {
     OpRef<AddPoint> layer;
     AddPoint::Measured measured{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Which way knife pleats are turned, or that they are box pleats or inverted ones. Refused, with why,
@@ -133,9 +118,7 @@ struct SetPleatKind {
     OpRef<Pleats> layer;
     Pleats::Kind kind{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Whether a dart's legs are straight, concave or convex. Made concave, a bow that is a plain number and
@@ -146,9 +129,7 @@ struct SetDartLegs {
     OpRef<Dart> layer;
     Dart::Legs legs{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Whether a mirror is applied after every other layer of its panel.
@@ -158,9 +139,7 @@ struct SetMirrorLast {
     OpRef<Mirror> layer;
     bool last{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Whether an instance is the mirror image of its source, and whether it is an exact copy of it.
@@ -171,9 +150,7 @@ struct SetInstance {
     bool mirrored{};
     bool exact{};
 
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Every formula of a panel's layers replaced by the number it comes to. Refused,
@@ -186,7 +163,6 @@ struct BakePanel {
     struct Done {
         std::size_t replaced = 0;
     };
-    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

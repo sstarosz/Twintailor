@@ -1,6 +1,3 @@
-// Unit tests of TableGizmo.cpp: the table's rotate and scale gizmos:
-// which handle is under the pointer and what dragging it does.
-
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>

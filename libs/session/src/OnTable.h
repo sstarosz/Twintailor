@@ -1,9 +1,4 @@
 #pragma once
-// Private to the library: a panel's edge where the table has it, and whether a
-// box on the table reaches a line.
-//
-//   const std::vector<Vec2> along = onTable(doc.get(panel), shape, shape.edge(name));
-//   if (reaches(along, pressed, pointer)) taken.push_back(name);
 
 #include <span>
 #include <vector>

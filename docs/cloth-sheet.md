@@ -80,7 +80,8 @@ them. Each is about 2.4 MB: the files are written unpacked.
 | --- | --- |
 | ms/step | how long a step of the cloth takes on average |
 | fastest cm/s | how fast the fastest particle still moves at the end: near 0 is at rest |
-| crossings | pairs of triangles that pass through each other |
+| crossings | pairs of triangles that pass through each other; those with corners sewn together are passed over |
+| lapped | such pairs passed over where a seam holds one layer under another, as a skirt's top under its waistband; layers that only touch are not counted |
 | at start | the same as the cloth was arranged, before it moved |
 | in body | particles inside the body |
 | widest stitch cm | how far apart the two sides of the widest stitch are |

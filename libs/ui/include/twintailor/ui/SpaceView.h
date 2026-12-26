@@ -1,35 +1,7 @@
 #pragma once
-// The 3D view: the body, the cloth and the floor, drawn with our own Vulkan
-// renderer (libs/render). The camera works as Maya's: Alt with the left
-// button orbits, with the middle button pans, with the right button dollies;
-// the wheel dollies too. F frames what is selected, the panels and seams lit
-// amber (render::Scene::chosen), or everything where nothing is.
-//
-// A click with the left button picks the panel under it (or none, on the
-// body or the floor; through a see-through body, the panel behind it); with Shift or Ctrl it joins the selected
-// panels, or goes out of them. With Move (W), Rotate (E) or Scale (R) the selected
-// panel shows that gizmo (render/Gizmo): arrows and squares move it, rings
-// turn it, handles scale it; Ctrl moves in whole centimetres, turns in steps
-// of 15° and scales in steps of 10 %. With Move, dragging the selected panel
-// itself carries it too. Select (Q) shows no gizmo and only selects. While the
-// cloth plays, dragging it pulls it by the particle under the mouse,
-// whatever the tool; paused it stands still,
-// and Move carries the selected panel, drape and all (session::clothDrag). With
-// Measure (T) a click is for the body under it, with Shift across a limb. With
-// any other tool a press on the cloth reports the spot pressed, which gets a
-// blue dot (render::SceneOptions::clothSpot). The
-// view only reports these; the main window hands them to session::Drafting.
-// While one button holds something another changes nothing, and Escape reports
-// that the drag of a panel or of the cloth is taken back.
-//
 // Where the system lets Vulkan draw into a window, the picture goes straight
 // to the screen. Where it does not (the off-screen platform the tests use),
-// the same picture is drawn off screen and painted. Without Vulkan at all,
-// the view says why.
-//
-//   space->show(session, drafting.tool, {.selected = panel, .mesh = true});  // each frame; draws only what changed
-//   connect(space, &SpaceView::gestured, [&](const session::Gesture& g) { ... });
-//   space->showTime(seconds, sewing);
+// the same picture is drawn off screen and painted.
 
 #include <QWidget>
 #include <cstdint>
@@ -187,6 +159,7 @@ private:
         Vec3 by;               // the last move reported
         render::Turn turn;          // the last turn reported
         session::Factors scale;     // the last scale reported
+        bool started = false;       // the drag has been reported to begin
     };
     std::optional<Carrying> carrying_;
     // What such a drag reports: all of it so far, as the gizmo's mode has it.
@@ -195,10 +168,10 @@ private:
     struct Pulling {
         render::ClothHit held;
         Vec3 to;  // where the hand was last reported
+        bool started = false;
     };
     std::optional<Pulling> pulling_;
-    bool pullingStarted_ = false;
-    bool carryingStarted_ = false;  // the drag of the gizmo has been reported to begin
+    void letGo();
     std::optional<render::GizmoHandle> hovered_;
 };
 

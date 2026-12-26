@@ -1,5 +1,3 @@
-// Unit tests of Curves.cpp: the geometry of edges, through evaluate().
-
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>

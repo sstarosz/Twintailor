@@ -2,9 +2,6 @@
 // A rounded limb as triangles, for tests that need a surface made in memory: a
 // ball of one radius at one end, a ball of the other at the other end, and
 // everything between them. With both ends in one place it is a ball.
-//
-//   const BodySurface ball = tests::limb({0, 50, 0}, {0, 50, 0}, 15, 15);
-//   const sim::Body body = sim::bodyFrom(ball);
 
 #include <algorithm>
 #include <cmath>

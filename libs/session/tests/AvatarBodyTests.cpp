@@ -1,6 +1,3 @@
-// Unit tests of AvatarBody.cpp: the avatar followed, made ready in the
-// background, and another shown in its place.
-
 #include <chrono>
 #include <memory>
 #include <thread>

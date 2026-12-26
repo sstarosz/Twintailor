@@ -1,5 +1,3 @@
-// Unit tests of Drafting.cpp: the edit a drag or a typed length is made in.
-
 #include <algorithm>
 #include <cmath>
 

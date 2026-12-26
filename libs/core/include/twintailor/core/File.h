@@ -1,19 +1,7 @@
 #pragma once
-// A document as text, for saving and opening files, with how the scene was
-// left: the draped cloth and what was hidden, deactivated or frozen. Everything the
-// document and the scene hold is written, and reading gives back equal ones:
-// the same ids, formulas, references, seams and avatar. The file stands on its
-// own: it names no other file.
-//
-//   std::string text = toText(doc);
-//   auto read = fromText(text);          // a SavedScene, or what is wrong and on which line
-//
-//   save(doc, "skirt.twintail", state);  // empty on success, else why not
-//   auto opened = open("skirt.twintail");
-//
-// The format is one thing per line; its first line carries a version number, and
-// its last says that the file is whole: one that lost its end is not opened.
-// Paths are UTF-8, whatever the system's own code page is.
+// The first line carries a version number, and the last says that the file is
+// whole: one that lost its end is not opened. Paths are UTF-8, whatever the
+// system's own code page is.
 
 #include <cstddef>
 #include <filesystem>

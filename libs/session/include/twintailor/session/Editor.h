@@ -1,28 +1,5 @@
 #pragma once
-// The document as it is edited. Every change goes through here, so that it
-// can be undone and redone, and so that a change which would break something
-// that works now is refused instead of made.
-//
-//   Editor editor(std::move(doc));
-//   auto done = editor.run(SetField{.field = waist, .value = 80_cm});
-//   if (!done) show(done.error());   // why it was refused, in words
-//   editor.undo();
-//
-// A change is made as a command, by itself or in an edit (Commands.h). A
-// Session holds the editor of the document that is open and hands it out for
-// reading: there, commands are run by the session.
-//
-// A panel gets its place in space once: the first time it has an outline,
-// in the same step as that change, it stands where the 2D table has it then
-// (sim::firstPlace). From then on the table and space are separate: moving or
-// turning a panel on the table does not move it in space.
-//
-// When a panel's outline changes, its sewn edges stay where they are, in
-// space and on the table: its anchor (Arrangement::anchor) and its place on
-// the table move with them, so a longer skirt grows at the hem in both views.
-// A change made by dragging the outline itself (Grows::WhereDragged) moves
-// neither, nor does a length typed on the table for a panel without seams
-// (Grows::InPlaceUnlessSewn).
+// Changes to the open document go through its Session, which hands this out for reading.
 
 #include <cstdint>
 #include <expected>
@@ -79,9 +56,9 @@ public:
     // Runs a command, and hands back what it has to tell; or why it cannot be
     // done, and then the document is as it was.
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(const C& command) {
-        typename C::Done done{};
-        return handedBack(alone(verbOf(command, done), command.rules()), done);
+    Answer<C> run(const C& command) {
+        Answer<C> answer;
+        return handedBack(alone(verbOf(command, answer), rulesOf(command)), answer);
     }
     // Changes the document through `verb`: any change at all, for tests (the
     // program runs commands). Returns why it was refused, if it was; then the
@@ -95,17 +72,17 @@ public:
     Edit begin();
     // Adds a command to the edit.
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(Edit edit, const C& command) {
-        typename C::Done done{};
-        return handedBack(added(edit, verbOf(command, done), command.rules()), done);
+    Answer<C> run(Edit edit, const C& command) {
+        Answer<C> answer;
+        return handedBack(added(edit, verbOf(command, answer), rulesOf(command)), answer);
     }
     // Runs a command in place of the preview before it: on the document as it
     // was before the first preview since the edit began or since the last run in
     // it. A preview that cannot be done leaves the one before.
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> preview(Edit edit, const C& command) {
-        typename C::Done done{};
-        return handedBack(shown(edit, verbOf(command, done), command.rules()), done);
+    Answer<C> preview(Edit edit, const C& command) {
+        Answer<C> answer;
+        return handedBack(shown(edit, verbOf(command, answer), rulesOf(command)), answer);
     }
     std::expected<void, std::string> change(Edit edit, const std::function<void(Document&)>& verb, ChangeRules rules = {});
     // An undo step for the edit though the document stays as it is: what changes
@@ -138,19 +115,24 @@ private:
     using Verb = std::function<std::expected<void, std::string>(Document&, const Result& before)>;
 
     template <DocumentChange C>
-    static Verb verbOf(const C& command, C::Done& done) {
-        return [&command, &done](Document& doc, const Result& before) -> std::expected<void, std::string> {
-            std::expected<typename C::Done, std::string> made = command.apply(doc, before);
-            if (!made) return std::unexpected(std::move(made.error()));
-            done = std::move(*made);
+    static Verb verbOf(const C& command, Answer<C>& answer) {
+        return [&command, &answer](Document& doc, const Result& before) -> std::expected<void, std::string> {
+            answer = command.apply(doc, before);
+            if (!answer) return std::unexpected(answer.error());
             return {};
         };
     }
 
+    template <DocumentChange C>
+    static constexpr ChangeRules rulesOf(const C& command) {
+        if constexpr (requires { command.rules(); }) return command.rules();
+        else return {};
+    }
+
     template <class Done>
-    static std::expected<Done, std::string> handedBack(std::expected<void, std::string> made, Done& done) {
+    static std::expected<Done, std::string> handedBack(std::expected<void, std::string> made, std::expected<Done, std::string>& answer) {
         if (!made) return std::unexpected(std::move(made.error()));
-        return std::move(done);
+        return std::move(answer);
     }
 
     // A verb run by itself, added to an edit, or shown as an edit's preview.

@@ -1,5 +1,3 @@
-// Unit tests of Math.h: the vector maths every library shares.
-
 #include <array>
 #include <span>
 

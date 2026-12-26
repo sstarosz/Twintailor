@@ -2,10 +2,6 @@
 // Private to the library: the cloth mesh of the editor's outlines, and where
 // its particles are arranged in space.
 //
-//   const bool remeshed = mesher.remesh(editor, false);  // each frame
-//   mesher.arrange(editor.document(), remeshed);
-//   draw(*mesher.mesh(), mesher.arranged());
-//
 // With Threading::OwnThread a mesh is made in the background: the last one made
 // is held until the next is done. It never names a panel the document no longer
 // has: if the next cannot be made, the one before goes on without that panel.
@@ -44,7 +40,6 @@ struct KeptPanels {
 class ClothMesher {
 public:
     explicit ClothMesher(Threading threading) : threading_(threading) {}
-    void setThreading(Threading threading) { threading_ = threading; }
 
     // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
     // Made again too when a panel need not keep its particles any more.
@@ -63,6 +58,8 @@ public:
     bool failed(std::uint64_t version) const { return failed_ == version; }
     // Whether the mesh is still of an earlier state than this one.
     bool behind(std::uint64_t version) const { return meshed_.version != version; }
+    // Whether the mesh has particles kept for panels that need not keep them any more: another is made then.
+    bool keepsMoreThan(const KeptPanels& kept) const;
 
     const std::shared_ptr<const sim::ClothMesh>& mesh() const { return mesh_; }
     std::uint64_t made() const { return made_; }  // how many meshes have been made
@@ -94,7 +91,7 @@ private:
     Making making_;
     std::uint64_t seen_ = 0;  // the newest state seen, and since when
     std::chrono::steady_clock::time_point seenAt_;
-    Threading threading_;
+    const Threading threading_;
     std::optional<std::uint64_t> failed_;  // the state no mesh could be made of
     std::optional<std::string> problem_;
 };

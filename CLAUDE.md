@@ -84,8 +84,8 @@ These are goals. Where the program falls short of them is in
 
 ## Style
 
-- Names are plain words for what a thing is (`placedNow`, `carriedFrom_`,
-  `nearness_`), not abbreviations or pattern names. Members end in `_`.
+- Names are plain words for what a thing is (`shownMesh`, `clothSpot`,
+  `sewingNow`), not abbreviations or pattern names. Members end in `_`.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in
@@ -143,8 +143,9 @@ These are goals. Where the program falls short of them is in
   it found, and each set-up that ends worse is explained or fixed. It blocks
   nothing; the owner weighs it
   ([decision 0123](docs/decisions/0123-a-change-of-the-solver-is-rated-beside-main.md)).
-- **Speed never changes the result.** A change that makes the solver faster gives the same drape; one that does not
-  is a change of the physics and is proposed as that
+- **Speed never changes the result.** A slow computer makes the same steps as a fast one. A change that makes the solver
+  faster may move the drape by a few percent more than chance does, and says how much; one that moves it more is a change of
+  the physics and is proposed as that
   ([decision 0128](docs/decisions/0128-speed-never-changes-the-result.md)).
 - **The solver aims at true cloth physics**, not at one garment's symptom. No
   quick fixes.
@@ -195,6 +196,10 @@ These are goals. Where the program falls short of them is in
   description, and a new feature has one in `CHANGELOG.md`
   ([pictures](docs/pull-requests-and-follow-ups.md#pull-requests-pictures-of-what-the-window-shows)).
   One that adds set-ups to the physics rating has labelled pictures of them.
+- A pull request whose effect needs a special pattern to be seen brings one
+  ready to open: a sample that shows it, else a scene in `tests/scenes/`, which
+  a test opens and plays from then on
+  ([scenes](docs/pull-requests-and-follow-ups.md#pull-requests-a-scene-to-open)).
 - Each pull request also gets its program built in the
   `NonDestructiveClothCad-issues` worktree (the pull request's commit checked
   out there) and copied to `out\pr-<number>\`, so that the owner can try it

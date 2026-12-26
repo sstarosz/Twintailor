@@ -1,5 +1,3 @@
-// Unit tests of TablePanels.cpp: which panels a box takes.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"

@@ -1,5 +1,3 @@
-// Unit tests of ClothMesher.cpp: when the mesh is made again and arranged again.
-
 #include <chrono>
 #include <thread>
 
@@ -62,7 +60,7 @@ TEST_CASE("a particle distance dragged is meshed when it stands still or is let 
 
     const Edit drag = editor.begin();
     for (int move = 1; move <= 30; ++move) {
-        REQUIRE(editor.preview(drag, SetParticleDistance{{panel}, Expr(2.0 - 0.05 * move)}));
+        REQUIRE(editor.preview(drag, SetParticleDistance{{panel}, Expr((40 - move) / 20.0)}));
         mesher.remesh(editor, false);
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }

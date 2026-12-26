@@ -1,14 +1,5 @@
 #pragma once
-// The graphics card as the renderer uses it: Vulkan started, one card chosen,
-// one queue, and one list of commands at a time; and what lives in the card's
-// memory. What fails throws, as Vulkan-Hpp does.
-//
-//   Card card;
-//   if (std::expected<void, std::string> opened = card.open(false); !opened) ...
-//   Buffer staging;
-//   staging.fit(card, bytes, vk::BufferUsageFlagBits::eTransferSrc);
-//   card.submit([&](const vk::raii::CommandBuffer& commands) { commands.copyBuffer(...); });
-//   card.waitUntilDone();
+// What fails throws, as Vulkan-Hpp does.
 
 #include <cstdint>
 #include <expected>

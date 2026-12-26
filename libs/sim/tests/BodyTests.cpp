@@ -1,9 +1,12 @@
 // Unit tests of Body.cpp: bodies the cloth rests on, made of surfaces.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -153,6 +156,40 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
     const double overlapping = bodyFrom(limbs).field->steepest();
     std::printf("      steepest: %.2f for a cube, %.2f for overlapping limbs\n", clean, overlapping);
     EXPECT((overlapping > 1.5), "overlapping surfaces: the distance jumps where they cross, and the cloth asks the body every time");
+}
+
+TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
+{
+    // An upright trunk 24 cm thick: 4 cm in from the skin and deeper, the way out was thought to be up.
+    const DistanceField field(tests::limb({0, 40, 0}, {0, 160, 0}, 12, 12, 96));
+    for (const double from : {11.0, 9.0, 7.0, 5.0, 3.0, 1.5})
+        for (int k = 0; k < 12; ++k) {
+            const double angle = 2.0 * pi * k / 12 + 0.1;
+            const Vec3 aside{std::cos(angle), 0, std::sin(angle)};
+            const Contact contact = field.contact(Vec3{0, 100.3, 0} + aside * from);
+            EXPECT(std::abs(contact.distance + (12.0 - from)) < 0.25, "how deep it is");
+            EXPECT(dot(contact.outward, aside) > 0.95, "and out is aside, not up");
+        }
+    EXPECT(field.steepest() < 1.1, "and nowhere does the distance jump");
+}
+
+TEST_CASE("a large surface that is inside out has a grid too, and one called off at any time is nothing")
+{
+    BodySurface ball = tests::limb({0, 40, 0}, {0, 40, 0}, 40, 40, 48);
+    const Vec3 middle{0, 40, 0};
+    const auto begun = std::chrono::steady_clock::now();
+    const double whole = DistanceField(ball).contact(middle).distance;
+    const auto takes = std::chrono::steady_clock::now() - begun;
+    EXPECT((whole < -38.0 && whole > -40.0), "the middle is as deep as the ball is round");
+    // From at once until after it is done, however fast the machine is.
+    for (int stops = 0; stops < 16; ++stops) {
+        Progress progress;
+        std::jthread later([&] { std::this_thread::sleep_for(takes * stops / 12), progress.stop = true; });
+        const double said = DistanceField(ball, &progress).contact(middle).distance;
+        EXPECT((said > 1e6 || said == whole), "all of it or nothing");
+    }
+    for (std::array<uint32_t, 3>& t : ball.triangles) std::swap(t[1], t[2]);
+    EXPECT(DistanceField(ball).contact(middle).distance < -3.0, "its middle is inside all the same");
 }
 
 TEST_CASE("a point that is no number is far from every body")

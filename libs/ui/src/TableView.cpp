@@ -1,7 +1,3 @@
-// What the table shows and how it is looked at: the panels placed on it, the
-// fit, the grid's step, what is where, and the keys. Then the mouse, the
-// drawing tools, choosing a reference, typing a length and painting.
-
 #include "twintailor/ui/TableView.h"
 
 #include <QElapsedTimer>
@@ -140,6 +136,26 @@ std::optional<AlongLine> notchOf(const QPolygonF& line) {
     return placeAlong(line, 0.2);
 }
 
+// Where a label stands beside `at`, on the side `outward` points to.
+QRectF boxBeside(const QPainter& p, QPointF at, QPointF outward, const QString& text) {
+    const QSizeF size = QFontMetricsF(p.font()).size(0, text) + QSizeF(8, 4);
+    const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
+    return {at + outward * away - QPointF(size.width() / 2, size.height() / 2), size};
+}
+// Takes the place for a label, unless another has it: two edges lying on top of each other would print one over the other.
+bool takePlace(std::vector<QRectF>& taken, const QRectF& box) {
+    if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) return false;
+    taken.push_back(box);
+    return true;
+}
+void writeInBox(QPainter& p, const QRectF& box, int opacity, const QColor& colour, const QString& text) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(20, 21, 23, opacity));
+    p.drawRoundedRect(box, 3, 3);
+    p.setPen(colour);
+    p.drawText(box, Qt::AlignCenter, text);
+}
+
 // The side of a line, on the screen, that a label goes on: the one that is up, or for a line that runs
 // up the screen, the right one. `across` is the line's direction on the screen.
 QPointF lineSideways(QPointF across) {
@@ -248,14 +264,14 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     setFocusPolicy(Qt::ClickFocus);
     // The bar a length is typed in, by the edge's label. It is made at once and only shown when it is wanted.
     card_ = new LengthCard(this);
-    connect(card_, &LengthCard::edited, this, [this](const QString& text) {
+    connect(card_, &LengthCard::edited, this, [this](FieldId, const QString& text) {
         if (typing_) emit lengthEdited(typing_->operation, typing_->field, text);
     });
-    connect(card_, &LengthCard::committed, this, [this](const QString& text) {
+    connect(card_, &LengthCard::kept, this, [this] {
         const std::optional<session::Outcome::LengthField> was = typing_;
         typing_.reset();
         update();
-        if (was) emit lengthCommitted(was->operation, was->field, text);
+        if (was) emit lengthCommitted(was->operation, was->field, card_->field()->text());
     });
     connect(card_, &LengthCard::cancelled, this, [this] {
         typing_.reset();
@@ -264,24 +280,16 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     });
     nameCard_ = new NameCard(this);
     pleatsCard_ = new PleatsCard(this);
-    // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
-    connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
-    connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
     dartCard_ = new DartCard(this);
-    connect(dartCard_, &DartCard::kept, this, qOverload<>(&TableView::update));
-    connect(dartCard_, &DartCard::cancelled, this, qOverload<>(&TableView::update));
     creaseCard_ = new CreaseCard(this);
-    connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
-    connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
     shapeCard_ = new ShapeCard(this);
-    connect(shapeCard_, &ShapeCard::kept, this, qOverload<>(&TableView::update));
-    connect(shapeCard_, &ShapeCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
-    connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
-    connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
     cornerCard_ = new CornerCard(this);
-    connect(cornerCard_, &CornerCard::kept, this, qOverload<>(&TableView::update));
-    connect(cornerCard_, &CornerCard::cancelled, this, qOverload<>(&TableView::update));
+    for (const Card* card : cards()) {
+        // The card goes as what it sets is kept or taken back: what is under it is the pattern as it is now.
+        connect(card, &Card::kept, this, qOverload<>(&TableView::update));
+        connect(card, &Card::cancelled, this, qOverload<>(&TableView::update));
+    }
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -464,12 +472,7 @@ void TableView::showClothSpot(std::optional<session::ClothSpot> spot) {
 
 void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
-    pleatsCard_->leave();  // and the pleats as they are
-    pointCard_->leave();   // and a point where it is
-    cornerCard_->leave();  // and a corner
-    dartCard_->leave();    // and a dart as it is
-    creaseCard_->leave();  // and a crease
-    shapeCard_->leave();   // and a shape just drawn
+    for (Card* card : cards()) card->leave();  // and what a card sets as it is
     cutting_.reset();      // and nothing is cut
     pasting_ = false;
     drag_.reset();
@@ -930,10 +933,9 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         card_->cancel();  // a click elsewhere leaves it, and does what it was going to do
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
-    pleatsCard_->leave();  // the same for pleats being set: they stay as they are
-    dartCard_->leave();    // and for a dart
-    creaseCard_->leave();  // and for a crease
-    shapeCard_->leave();   // and for a shape just drawn
+    // The same for what a card sets, but for a point that is pressed: it is dragged under its card.
+    for (Card* card : cards())
+        if (card != pointCard_ || !onThePointBeingSet(event->position())) card->leave();
     if (cutting_) {
         // The click that chooses the piece that stays; off the panel it cuts nothing.
         const Cutting cutting = *cutting_;
@@ -944,8 +946,6 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         update();
         return;
     }
-    if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
-    cornerCard_->leave();  // and a corner being placed
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -2405,6 +2405,16 @@ QString arrowFor(QPointF way) {
 
 } // namespace
 
+void TableView::openBeside(Card& card, CardPlace place) {
+    placeCard(card, place);
+    cardPlaces_.insert_or_assign(&card, std::move(place));
+    update();
+}
+
+void TableView::placeCard(Card& card, const CardPlace& place) {
+    if (card.isOpen() && card.isVisible()) placeBeside(card, toScreen(place.by), place.outward, place.clearOf);
+}
+
 void TableView::openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown) {
     if (const Drawn* d = drawnOf(what.edge.panel); d && d->pattern.contains(what.edge.edge)) {
         const Edge& edge = d->pattern.edge(what.edge.edge);
@@ -2444,34 +2454,27 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
         }
     }
     // By the point as it is now, on the side away from the panel; where it is gone, by the pointer.
-    pointCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
-        pointCardPlace_->by = d->pattern.position(corner);
+        place.by = d->pattern.position(corner);
         for (const Edge& edge : d->pattern.edges)
-            if (d->pattern.vertices[edge.end].name == corner) pointCardPlace_->outward = stepAway(*this, d->pattern, edge);
-        pointCardPlace_->clearOf.push_back(Bounds{pointCardPlace_->by, pointCardPlace_->by});  // the card does not cover the point
+            if (d->pattern.vertices[edge.end].name == corner) place.outward = stepAway(*this, d->pattern, edge);
+        place.clearOf.push_back(Bounds{place.by, place.by});  // the card does not cover the point
     }
     pointCard_->open(what, shown);
-    placePointCard();
-    update();
+    openBeside(*pointCard_, std::move(place));
 }
 
 void TableView::openCorner(const session::Outcome::CornerField& what) {
     // By the corner, on the side away from the panel, as the point's card is.
-    cornerCardPlace_ = CardPlace{what.at, QPointF(0, -1)};
+    CardPlace place{what.at, QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.corner)) {
         for (const Edge& edge : d->pattern.edges)
-            if (d->pattern.vertices[edge.end].name == what.corner) cornerCardPlace_->outward = stepAway(*this, d->pattern, edge);
+            if (d->pattern.vertices[edge.end].name == what.corner) place.outward = stepAway(*this, d->pattern, edge);
     }
-    cornerCardPlace_->clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
+    place.clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
     cornerCard_->open(what, fieldText(what.at.x, Unit::Length), fieldText(what.at.y, Unit::Length));
-    placeCornerCard();
-    update();
-}
-
-void TableView::placeCornerCard() {
-    if (!cornerCard_->what() || !cornerCard_->isVisible() || !cornerCardPlace_) return;
-    placeBeside(*cornerCard_, toScreen(cornerCardPlace_->by), cornerCardPlace_->outward, cornerCardPlace_->clearOf);
+    openBeside(*cornerCard_, std::move(place));
 }
 
 void TableView::showPointMeasure(std::optional<PointMeasure> measure) {
@@ -2499,7 +2502,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         // Inside the panel, where the edges' own lengths are not written.
         const QPointF way = along / far;
         QPointF in(-way.y(), way.x());
-        if (pointCardPlace_ && QPointF::dotProduct(in, pointCardPlace_->outward) > 0.0) in = -in;
+        if (const auto placed = cardPlaces_.find(pointCard_); placed != cardPlaces_.end() && QPointF::dotProduct(in, placed->second.outward) > 0.0) in = -in;
         const QPointF a = from + in * 12.0, b = place + in * 12.0;
         p.setPen(QPen(measure, 1.5));
         p.drawLine(a, b);
@@ -2523,61 +2526,49 @@ void TableView::paintPointMeasure(QPainter& p) const {
     p.drawEllipse(point, 9.0, 9.0);
 }
 
-void TableView::placePointCard() {
-    if (!pointCard_->what() || !pointCard_->isVisible() || !pointCardPlace_) return;
-    placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward, pointCardPlace_->clearOf);
-}
-
 void TableView::openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown) {
     // By the middle of the dart's opening as it is now, on the side away from its tip; where it is gone, by the pointer.
-    dartCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.layer.start()) && d->pattern.contains(what.layer.end()) && d->pattern.contains(what.layer.tip())) {
-        dartCardPlace_->by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
-        const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(what.layer.tip()));
-        if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) dartCardPlace_->outward = out / far;
+        place.by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
+        const QPointF out = toScreen(place.by) - toScreen(d->pattern.position(what.layer.tip()));
+        if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) place.outward = out / far;
         // The card covers no part of the dart, of the panel's other darts or of their images on a mirrored panel.
         const auto boxOf = [](Vec2 start, Vec2 tip, Vec2 end, Vec2 tail) { return *bounds(std::array{start, tip, end, tail}); };
         const Vec2 tip = d->pattern.position(what.layer.tip());
-        dartCardPlace_->clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), tip, d->pattern.position(what.layer.end()), d->pattern.contains(what.layer.tail()) ? d->pattern.position(what.layer.tail()) : tip));
-        for (const Drawn::DrawnDart& dart : d->darts) dartCardPlace_->clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
+        place.clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), tip, d->pattern.position(what.layer.end()), d->pattern.contains(what.layer.tail()) ? d->pattern.position(what.layer.tail()) : tip));
+        for (const Drawn::DrawnDart& dart : d->darts) place.clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
     }
     dartCard_->open(what, shown);
-    placeDartCard();
-    update();
-}
-
-void TableView::placeDartCard() {
-    if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
-    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward, dartCardPlace_->clearOf);
+    openBeside(*dartCard_, std::move(place));
 }
 
 void TableView::openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown) {
     // By the middle of the line as it is now, beside it, covering none of it; where it is gone, by the pointer.
-    creaseCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    CardPlace place{toTable(pointer_), QPointF(0, -1)};
     const Drawn* d = drawnOf(what.line.panel);
     if (const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, what.line.line) : std::vector<Vec2>{}; along.size() >= 2) {
         const QPolygonF onTheScreen = onScreen(along);
         const AlongLine middle = placeAlong(onTheScreen, 0.5);
-        creaseCardPlace_->by = toTable(middle.at);
-        creaseCardPlace_->outward = lineSideways(middle.ahead);
-        creaseCardPlace_->clearOf.push_back(*bounds(along));
+        place.by = toTable(middle.at);
+        place.outward = lineSideways(middle.ahead);
+        place.clearOf.push_back(*bounds(along));
     }
     creaseCard_->open(what, shown);
-    placeCreaseCard();
-    update();
+    openBeside(*creaseCard_, std::move(place));
 }
 
 void TableView::openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown) {
-    shapeCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, 1)};
+    CardPlace place{toTable(pointer_), QPointF(0, 1)};
     if (const Drawn* d = drawnOf(what.panel)) {
         if (const std::optional<Bounds> box = bounds(d->pattern)) {
-            shapeCardPlace_->by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
-            shapeCardPlace_->outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
-            shapeCardPlace_->clearOf.push_back(*box);
+            place.by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
+            place.outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
+            place.clearOf.push_back(*box);
         }
     }
     shapeCard_->open(what, shown);
-    placeShapeCard();
+    openBeside(*shapeCard_, std::move(place));
 }
 
 void TableView::paintShapeMeasure(QPainter& p) const {
@@ -2639,16 +2630,6 @@ std::optional<QPointF> TableView::placeOf(const std::variant<PanelEdge, session:
             }
         },
         about);
-}
-
-void TableView::placeShapeCard() {
-    if (!shapeCard_->what() || !shapeCard_->isVisible() || !shapeCardPlace_) return;
-    placeBeside(*shapeCard_, toScreen(shapeCardPlace_->by), shapeCardPlace_->outward, shapeCardPlace_->clearOf);
-}
-
-void TableView::placeCreaseCard() {
-    if (!creaseCard_->what() || !creaseCard_->isVisible() || !creaseCardPlace_) return;
-    placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
 }
 
 std::optional<Cut::Side> TableView::sideOfCut(QPointF screen) const {
@@ -3253,43 +3234,22 @@ void TableView::paintEvent(QPaintEvent*) {
     std::vector<QRectF> taken;
     const bool ownLabels = chosen() && (!picking() || pickingCorners() || typing_);
     if (const Drawn* d = chosen(); ownLabels) {
-        const QFontMetricsF metrics(p.font());
+        const auto write = [&](const auto& l, QPointF at, QPointF outward, auto& labels, const auto& of) {
+            const QString text = lengthText(l.length, l.formula, l.named);
+            const QRectF box = clearOfNames(boxBeside(p, at, outward, text), outward);
+            if (!takePlace(taken, box)) return;
+            labels.emplace_back(box, of);
+            writeInBox(p, box, 200, l.formula.empty() ? theme::text : theme::formula, text);
+        };
         for (const session::EdgeLength& l : d->lengths) {
             if (!d->pattern.contains(l.edge)) continue;
             const Edge& edge = d->pattern.edge(l.edge);
-            const QString text = lengthText(l.length, l.formula, l.named);
-            const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
-            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-            const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-            const QRectF box = clearOfNames(QRectF(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size), outward);
-            // Two edges lying on top of each other would print one label over the other.
-            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-            taken.push_back(box);
-            lengthLabels_.emplace_back(box, l.edge);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(20, 21, 23, 200));
-            p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() ? theme::text : theme::formula);
-            p.drawText(box, Qt::AlignCenter, text);
+            write(l, toScreen(midpoint(d->pattern, edge)), stepAway(*this, d->pattern, edge), lengthLabels_, l.edge);
         }
         // The distance between the ends of each line, beside its middle, on the side that is up on the screen.
         for (const session::LineLength& l : d->lineLengths) {
             const auto line = std::ranges::find(d->pattern.lines, l.line, &InternalLine::name);
-            if (line == d->pattern.lines.end()) continue;
-            const QString text = lengthText(l.length, l.formula, l.named);
-            const QPointF at = toScreen(topOfLine(*line)), across = toScreen(line->end) - toScreen(line->start);
-            const QPointF aside = lineSideways(across);
-            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-            const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
-            const QRectF box = clearOfNames(QRectF(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size), aside);
-            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-            taken.push_back(box);
-            lineLabels_.emplace_back(box, l.line);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(20, 21, 23, 200));
-            p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() ? theme::text : theme::formula);
-            p.drawText(box, Qt::AlignCenter, text);
+            if (line != d->pattern.lines.end()) write(l, toScreen(topOfLine(*line)), lineSideways(toScreen(line->end) - toScreen(line->start)), lineLabels_, l.line);
         }
     }
 
@@ -3422,11 +3382,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeEditor();  // the labels have their places now
     placeNameCard();
     placePleatsCard();
-    placePointCard();
-    placeCornerCard();
-    placeDartCard();
-    placeCreaseCard();
-    placeShapeCard();
+    for (const auto& [card, place] : cardPlaces_) placeCard(*card, place);
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
@@ -3594,7 +3550,7 @@ void TableView::paintSeamFolds(QPainter& p) const {
     }
 }
 
-void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) const {
+void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) {
     longerSides_.clear();
     p.setPen(theme::uneven);
     for (std::size_t which = 0; which < seams_.size(); ++which) {
@@ -3691,23 +3647,17 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
             strokeSegments(p, onScreen(along), false);
         }
     };
-    for (const session::TableEdge& edge : edges_) {
-        if ((!box || box->adds) && std::ranges::contains(chosenEdges_, edge.side)) {
-            cased(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap), edge.along);
-        }
-        if (pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side))) {
-            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), edge.along);
-        }
-    }
-    // The lines inside the panels as the edges: the selected ones amber, the one a click would take lit over them.
-    for (const session::TableLine& line : lines_) {
-        if ((!box || box->adds) && std::ranges::contains(chosenLines_, line.line)) {
-            cased(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap), line.along);
-        }
-        if (pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line))) {
-            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), line.along);
-        }
-    }
+    // The selected ones amber, and the one a click would take lit over them; the lines inside the panels as the edges.
+    const auto light = [&](const std::vector<Vec2>& along, bool chosen, bool taken, const QPen& asChosen) {
+        if ((!box || box->adds) && chosen) cased(asChosen, along);
+        if (taken) cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), along);
+    };
+    for (const session::TableEdge& edge : edges_)
+        light(edge.along, std::ranges::contains(chosenEdges_, edge.side), pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side)),
+              QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap));
+    for (const session::TableLine& line : lines_)
+        light(line.along, std::ranges::contains(chosenLines_, line.line), pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line)),
+              QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
 }
 
 // A label over a panel's name would hide it: the label steps further out the way it already stands from its
@@ -3724,7 +3674,6 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
     // Held and moving, the table has a frame's time for the panel alone: the other lengths come back when it is let go.
     const bool everyEdge = lengthsShown_ && !(drag_ && drag_->moved);
     if (!everyEdge && chosenEdges_.empty()) return;
-    const QFontMetricsF metrics(p.font());
     double total = 0.0;
     std::optional<QRectF> last;
     // The selected edges first, so that their labels are not the ones left out where two meet.
@@ -3736,19 +3685,10 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 if (selected != selectedEdges || (!selected && !everyEdge) || !d.pattern.contains(l.edge)) continue;
                 const Edge& edge = d.pattern.edge(l.edge);
                 const QString text = lengthText(l.length, l.formula, l.named);
-                const QPointF at = toScreen(midpoint(d.pattern, edge)), outward = stepAway(*this, d.pattern, edge);
-                const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-                const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-                const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
-                // Two edges lying on top of each other would print one label over the other.
-                if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
-                taken.push_back(box);
+                const QRectF box = boxBeside(p, toScreen(midpoint(d.pattern, edge)), stepAway(*this, d.pattern, edge), text);
+                if (!takePlace(taken, box)) continue;
                 edgeLabels_.emplace_back(box, PanelEdge{d.panel, l.edge});
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(20, 21, 23, selected ? 235 : 215));
-                p.drawRoundedRect(box, 3, 3);
-                p.setPen(selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula);
-                p.drawText(box, Qt::AlignCenter, text);
+                writeInBox(p, box, selected ? 235 : 215, selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula, text);
                 if (selected) {
                     total += l.length;
                     last = box;
@@ -3756,16 +3696,11 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
             }
         }
     // The total stands under the last selected edge's label, so that it is read where the eye is.
-    if (last && std::ranges::count_if(chosenEdges_, [&](const PanelEdge&) { return true; }) > 1) {
+    if (last && chosenEdges_.size() > 1) {
         const QString text = QString::fromStdString("In all " + formatValue(total, Unit::Length));
-        const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-        const QRectF box(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
-        edgeTotal_ = box;
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(20, 21, 23, 240));
-        p.drawRoundedRect(box, 3, 3);
-        p.setPen(theme::selected);
-        p.drawText(box, Qt::AlignCenter, text);
+        const QSizeF size = QFontMetricsF(p.font()).size(0, text) + QSizeF(8, 4);
+        edgeTotal_ = QRectF(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
+        writeInBox(p, *edgeTotal_, 240, theme::selected, text);
     }
 }
 

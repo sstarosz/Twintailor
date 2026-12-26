@@ -48,6 +48,13 @@ private:
     std::function<void(bool)> pointed_;
 };
 
+// A widget of the row that shows `id`; null if none does.
+template <class Row, class Id, class Part>
+Part* partOf(const std::vector<Row>& rows, Id id, Id Row::*key, Part* Row::*part) {
+    const Row* row = findBy(rows, id, key);
+    return row ? row->*part : nullptr;
+}
+
 } // namespace
 
 ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
@@ -142,35 +149,12 @@ void ParametersPanel::showMeasurements(const Document& doc) {
     }
 }
 
-QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->name : nullptr;
-}
-
-QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->length : nullptr;
-}
-
-QLineEdit* ParametersPanel::easeField(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->ease : nullptr;
-}
-
-QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->lie : nullptr;
-}
-
-QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->place : nullptr;
-}
-
-QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->bin : nullptr;
-}
+QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::name); }
+QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::length); }
+QLineEdit* ParametersPanel::easeField(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::ease); }
+QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::lie); }
+QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::place); }
+QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::bin); }
 
 void ParametersPanel::show(const Document& doc, const Result& shapes) {
     showMeasurements(doc);
@@ -204,7 +188,7 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             connect(copy, &QToolButton::clicked, this, [this, parameter] { emit duplicateRequested(parameter); });
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this parameter. Formulas that use it show a problem until they are changed.", this);
             bin->setObjectName("removeParameter");
-            connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
+            connect(bin, &QToolButton::clicked, this, [this, parameter] { emit removeRequested(parameter); });
             auto* uses = new QLabel(this);
             uses->setObjectName("parameterUses");
             uses->setStyleSheet(theme::textColour(theme::quiet));
@@ -245,21 +229,12 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
     }
 }
 
-ValueField* ParametersPanel::field(Param parameter) const {
-    const Row* row = findBy(rows_, parameter, &Row::parameter);
-    return row ? row->field : nullptr;
-}
-
-QLineEdit* ParametersPanel::nameField(Param parameter) const {
-    const Row* row = findBy(rows_, parameter, &Row::parameter);
-    return row ? row->name : nullptr;
-}
+ValueField* ParametersPanel::field(Param parameter) const { return partOf(rows_, parameter, &Row::parameter, &Row::field); }
+QLineEdit* ParametersPanel::nameField(Param parameter) const { return partOf(rows_, parameter, &Row::parameter, &Row::name); }
 
 QString ParametersPanel::problemShown(Param parameter) const {
     const Row* row = findBy(rows_, parameter, &Row::parameter);
     return row ? row->problem->text() : QString();
 }
-
-void ParametersPanel::remove(Param parameter) { emit removeRequested(parameter); }
 
 } // namespace twintailor::ui

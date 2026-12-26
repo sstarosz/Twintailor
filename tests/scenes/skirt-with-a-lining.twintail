@@ -1,0 +1,28 @@
+twintailor 5
+next 17
+parameter 3 "waist" n 66
+parameter 4 "fullness" n 1.4 unit none
+parameter 5 "length" n 30
+fabric 0 "Cotton Poplin" 0.1 209 212 219 physics 200 5 0.35 stretch 1 2 1.2 damping 30
+fabric 1 "Skirt" 0.05 70 110 190 physics 150 5 0.35 stretch 1 2 1.2 damping 30
+fabric 2 "Lining" 0.03 200 60 60 physics 100 5 0.35 stretch 1 2 1.2 damping 30
+panel 6 "waistband" 0 0 -0 0
+arrange 0 108 10.804226244065093 0 0 0 352
+panelfabric 1
+op 9 Rect 1 2 p 3 n 4 0 0
+panel 7 "lining" 0 78 -0 0
+arrange 0 90 14.105916741691129 0 0 0 359
+panelfabric 2
+op 10 Rect 1 2 * p 3 p 4 p 5 0 0
+panel 8 "skirt" 0 182.39999999999998 -0 0
+arrange 0 90 15.305916741691128 0 0 0 342.04461244597104
+panelfabric 1
+op 11 Rect 1 2 * p 3 p 4 p 5 0 0
+seam 12 1 6 e 9 1 0 0 e 9 1 0 1 1 1 6 e 9 3 0 1 e 9 3 0 0 0
+seam 13 1 7 e 10 1 0 0 e 10 1 0 1 1 1 7 e 10 3 0 1 e 10 3 0 0 0
+seam 14 1 8 e 11 1 0 0 e 11 1 0 1 1 1 8 e 11 3 0 1 e 11 3 0 0 0
+seam 15 1 6 e 9 0 0 0 e 9 0 0 1 1 1 7 e 10 2 0 1 e 10 2 0 0 0
+seam 16 1 6 e 9 0 0 0 e 9 0 0 1 1 1 8 e 11 2 0 1 e 11 2 0 0 0
+still 6
+ground off
+end

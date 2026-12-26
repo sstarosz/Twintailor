@@ -1,6 +1,3 @@
-// Unit tests of TableEdges.cpp: where the edges and the lines inside the panels lie on
-// the table, and which a click or a box takes.
-
 #include <algorithm>
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,16 +1,4 @@
 #pragma once
-// What a person does on the table and in the 3D view, and what it changes in
-// the document: the rules every window shares. A view only reports a gesture
-// (a corner dragged, an edge clicked with the Point tool, a panel turned by
-// the gizmo in 3D); Drafting decides, and runs commands in the session, so that
-// every change can be undone and one that would break the pattern is refused. A
-// drag is one edit (Session::begin), committed as it ends. It also keeps the
-// tool in use, the selection mode, what is selected and the drags in progress.
-//
-//   Drafting drafting;
-//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, {2.0, 0.0}, DragPhase::Begin});
-//   if (!done.notice.empty()) say(done.notice);
-//
 // On a symmetric panel (mirrors applied last), what is done on a mirrored side
 // is done on the drawn side, the mirrored way.
 
@@ -617,7 +605,7 @@ private:
     std::optional<Edit> dragged_, typed_;
 
     // The new panels become the selection; the help line says how they were sewn.
-    std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&);
+    std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&, std::optional<Edit> edit = {});
     // The new panel becomes the selection.
     void draw(Session&, const AddPanel&, Outcome&);
     bool draggingCorners_ = false;  // a drag of corners that began with one that can move

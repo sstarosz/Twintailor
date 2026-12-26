@@ -1,10 +1,4 @@
 #pragma once
-// Commands on the measurements of the body (Commands.h): each is measured as it
-// is made or changed, and the length is kept in the document.
-//
-//   const auto made = session.run(AddMeasurement{.spots = {spot}, .lie = TapeLie::Level});
-//   const auto leg = session.run(AddMeasurement{.spots = {hip, knee}, .lie = TapeLie::Along});
-//   if (made) say(session.document().get(made->measurement).length);
 
 #include <expected>
 #include <string>
@@ -46,9 +40,8 @@ struct PlaceMeasurement {
     std::vector<SurfaceSpot> spots;
     TapeLie lie = TapeLie::Level;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A measurement given another name, by the rules of AddParameter (formulas use
@@ -59,9 +52,8 @@ struct RenameMeasurement {
     MeasurementId measurement;
     std::string name;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // The room a measurement has for a garment: a formula that uses it gets its length with this ease
@@ -75,9 +67,8 @@ struct EaseMeasurement {
     double amount = 0.0;
     bool inPercent = false;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A measurement removed. A formula that used it has no value; that is shown, not
@@ -87,9 +78,8 @@ struct RemoveMeasurement {
 
     MeasurementId measurement;
 
-    using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .touches = Touches::Measurements}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 } // namespace twintailor::session

@@ -1,5 +1,4 @@
 #pragma once
-// A computed 2D outline. Produced by evaluate(); plain output data.
 
 #include <array>
 #include <cstdint>

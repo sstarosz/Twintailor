@@ -1,7 +1,4 @@
 #pragma once
-// Unit literals. Lengths are stored in centimetres, angles in degrees.
-//
-//   70_cm    5_mm    25_deg
 
 namespace twintailor {
 

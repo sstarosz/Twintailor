@@ -2,8 +2,6 @@
 
 // How the cloth is run: on a thread of its own, or one step at a time. A
 // header of its own, so that what only chooses it needs none of the cloth.
-//
-//   Session session(document, Threading::OneStepPerAdvance);
 
 namespace twintailor::session {
 

@@ -3,10 +3,6 @@
 // same renderer, with no window. What only the 3D view shows (the shading at a fold, a sharp crease, the two
 // sides of the cloth, cloth through cloth at a seam) is seen in them, and not in the sheet's own picture.
 // They need a graphics card: render::Renderer::create says why there is none.
-//
-//   auto renderer = render::Renderer::create({});
-//   auto views = probes::writeViews(**renderer, document, state, probes::usualViews(), folder, "skirt");
-//   if (views) sheetCase.views = *views;   // skirt-front.png, skirt-side.png, ...
 
 #include <expected>
 #include <filesystem>

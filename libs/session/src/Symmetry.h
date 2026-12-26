@@ -3,9 +3,6 @@
 // stands in a mirror's image stands for something on the drawn side, and is
 // worked on there. A panel may have more than one such mirror, as a quarter of
 // a pattern does.
-//
-//   const DrawnCorner drawn = drawnSide(doc, panel, shown);
-//   const Vec2 by = acrossTheMirrors(doc, shapes, panel, moved, drawn.through, shapes[panel].position(drawn.corner));
 
 #include <optional>
 #include <vector>

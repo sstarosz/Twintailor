@@ -1,13 +1,4 @@
 #pragma once
-// What the 3D view shows, as plain data: lit surfaces of triangles, and lines.
-// How it is seen is a View (render/Camera), and what is drawn in front of it,
-// as the gizmo is, is a list of surfaces handed over beside it. It knows nothing
-// of Vulkan or windows: the Renderer draws it, tests read it, and
-// render/Picking finds what is under the mouse in it.
-//
-//   auto scene = std::make_shared<render::Scene>();
-//   scene->surfaces.push_back({.points = ..., .normals = ..., .triangles = ..., .colour = {0.8F, 0.8F, 0.8F}});
-//   renderer.draw(scene, camera.view(size));
 
 #include <algorithm>
 #include <cstdint>
@@ -32,9 +23,6 @@ struct Point {
 // Geometry that stays as it was made, such as a body's: made once and shared by
 // every scene that shows it. The renderer hands it to the graphics card once,
 // not with every scene, and keeps it there while anything holds the shape.
-//
-//   auto shape = std::make_shared<const render::Shape>(render::Shape{.points = ..., .normals = ..., .triangles = ...});
-//   scene.surfaces.push_back({.colour = grey, .shape = shape});
 struct Shape {
     std::vector<Point> points{};
     std::vector<Point> normals{};            // one per point
@@ -75,7 +63,6 @@ struct Surface {
 
     // The geometry that is drawn and picked, wherever it is held.
     const std::vector<Point>& shownPoints() const { return shape ? shape->points : points; }
-    const std::vector<Point>& shownNormals() const { return shape ? shape->normals : normals; }
     const std::vector<std::uint32_t>& shownTriangles() const { return shape ? shape->triangles : triangles; }
     // How many particles each layer of a panel's shows.
     std::size_t particles() const { return (points.size() - between.size()) / std::max(sides, 1U); }

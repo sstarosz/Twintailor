@@ -1,0 +1,22 @@
+twintailor 5
+next 11
+fabric 0 "Cotton Poplin" 0.1 209 212 219 physics 200 5 0.35 stretch 1 2 1.2 damping 30
+fabric 1 "shirt" 0.03 209 212 219 physics 120 3 0.35 weft 2 stretch 1 2 1.2 damping 30
+fabric 2 "jacket" 0.1 209 212 219 physics 210 10.6 0.35 weft 7.6 stretch 1 2 1.2 damping 30
+panel 3 "arm" 0 0 -0 0
+arrange 0 125 0 0 -90 0 356
+panelfabric 0
+op 4 Rect 1 2 n 31.1159265358979 n 60 0 0
+panel 5 "shirt sleeve" 0 43.1159265358979 -0 0 1
+arrange 0 127.3 0 0 -90 0 310.6849315068493
+panelfabric 1
+op 6 Rect 1 2 n 39.584067435231354 n 24 0 0
+panel 8 "jacket sleeve" 0 94.69999397112926 -0 0 1
+arrange 0 128.57 0 0 -90 0 275.98599766627774
+panelfabric 2
+op 9 Rect 1 2 n 41.28052746816984 n 24 0 0
+seam 7 1 5 e 6 1 0 0 e 6 1 0 1 1 1 5 e 6 3 0 1 e 6 3 0 0 0
+seam 10 1 8 e 9 1 0 0 e 9 1 0 1 1 1 8 e 9 3 0 1 e 9 3 0 0 0
+still 3
+body hidden
+end

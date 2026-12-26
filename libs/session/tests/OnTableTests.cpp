@@ -1,6 +1,3 @@
-// Unit tests of OnTable.cpp: a panel's edge where the table has it, and whether
-// a box on the table reaches a line.
-
 #include <array>
 
 #include <catch2/catch_test_macros.hpp>

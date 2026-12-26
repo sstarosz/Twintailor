@@ -1,6 +1,3 @@
-// Unit tests of LayerCommands.cpp: what adding, removing, switching and moving
-// layers, their choices and baking do to the work.
-
 #include <cmath>
 #include <string>
 

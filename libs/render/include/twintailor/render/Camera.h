@@ -1,17 +1,5 @@
 #pragma once
-// Where the 3D view is seen from: a camera that turns about a point, as Maya's
-// does (orbit, pan (track) and dolly, and frame a box), and the view it gives
-// a picture of one size. The view says how space lands in that picture, and the
-// renderer, the picking and the gizmo all read it. In cm and degrees; y is up
-// and the body faces +z, so the camera starts in front of it. A place in a
-// picture is in its own pixels, from the top left, y down.
-//
-//   render::OrbitCamera camera;
-//   camera.frame({.min = {-30, 0, -20}, .max = {30, 180, 20}}, {1200, 900});
-//   camera.orbit(dx, dy);                              // pixels the mouse moved
-//   const render::View view = camera.view({1200, 900});
-//   std::optional<render::PicturePoint> drawn = render::pictureOf(view, point);
-//   render::Ray ray = render::rayThrough(view, {600, 450});
+// In cm and degrees. A place in a picture is in its own pixels, from the top left, y down.
 
 #include <array>
 #include <cstddef>

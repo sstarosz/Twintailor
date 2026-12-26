@@ -1,7 +1,4 @@
 #pragma once
-// For tests: a line drawn between two places on edges, as the Line tool does it.
-//
-//   const OpRef<LineBetween> across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
 
 #include <optional>
 

@@ -1,5 +1,3 @@
-// Where a gizmo's parts are, as a view sees it.
-
 #include <algorithm>
 #include <cmath>
 

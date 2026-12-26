@@ -24,6 +24,8 @@ the air alone leaves 0.4 of its swing. It had left:
 - The hand holds a particle that the factors take for free. What a pull on it does is solved beside the rest, and taken off
   so that it stays still. Left out, stiff cloth shook itself apart in the hand. Factors made anew would cost time and
   memory each time the hand takes hold.
+- A narrow piece held up for its seams, and what is sewn to it, is slowed by the same solve, as if its damping took a second.
+  Its numbers are made anew when it is let go and when it is sewn.
 - Loose cloth starts with a stir of at most a tenth of a millimetre a second, the same at every run.
 - A bend is slowed as hard as its fabric's stiffness says, in the way out of the cloth at that place. Before, only what went
   along the way it was bent already was slowed. Nearly flat cloth has hardly one, and lost less than half of what it should;
@@ -41,7 +43,7 @@ How much of what beam theory says a damping takes from a small swing (a hanging 
 
 ## Why
 
-The tries were made with the bending of pull request 566, whose cloth is softer than main's.
+The tries were made with the bending of pull request 566 ([0142](0142-a-bend-has-its-fabric-s-stiffness.md)), which main has now.
 
 - More goes over the bends one after another do not help: conjugate gradients needed 250 of them a step at 1 cm, and at
   0.5 cm still more.

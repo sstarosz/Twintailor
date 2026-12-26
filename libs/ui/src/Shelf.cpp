@@ -269,6 +269,4 @@ QAction* Shelf::layout(ViewLayout which) const {
     return nullptr;
 }
 
-int Shelf::tabCount() const { return tabs_->count(); }
-
 } // namespace twintailor::ui

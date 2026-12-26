@@ -1,12 +1,4 @@
 #pragma once
-// The edges as they lie on the table, and the lines inside the panels, and which of them a click or a box
-// takes.
-//
-//   const std::vector<TableEdge> edges = tableEdges(doc, shapes);
-//   if (const std::optional<PanelEdge> edge = edgeAt(edges, pointer, reach)) drafting.handle(session, SelectEdges{{*edge}});
-//   const std::vector<TableLine> lines = tableLines(doc, shapes);
-//   if (const std::optional<PanelLine> line = lineAt(lines, pointer, reach)) drafting.handle(session, SelectEdges{.lines = {*line}});
-//   const LitByLayer lit = litBy(doc, shapes, pointedLayer);  // drawn lit on the table
 
 #include <optional>
 #include <span>

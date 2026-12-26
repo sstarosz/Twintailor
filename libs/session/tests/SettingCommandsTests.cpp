@@ -1,6 +1,3 @@
-// Unit tests of SettingCommands.cpp: names and settings, parameters, fields, a
-// panel's place by its numbers, and the avatar.
-
 #include <array>
 #include <memory>
 #include <string>

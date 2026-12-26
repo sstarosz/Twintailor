@@ -403,15 +403,15 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
         if (pulling_ && movedFromPress_) {
             if (const std::optional<Vec3> by = render::acrossTheView(view(), pulling_->held.at, inPicture(pressedAt_), inPicture(at))) {
                 pulling_->to = pulling_->held.at + *by;
-                const session::DragPhase phase = pullingStarted_ ? session::DragPhase::Continue : session::DragPhase::Begin;
-                pullingStarted_ = true;
+                const session::DragPhase phase = pulling_->started ? session::DragPhase::Continue : session::DragPhase::Begin;
+                pulling_->started = true;
                 emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, phase);
             }
         }
         if (carrying_ && movedFromPress_) {
             const bool snapping = keys & Qt::ControlModifier;
             const render::PicturePoint from = inPicture(pressedAt_), to = inPicture(at);
-            const session::DragPhase phase = carryingStarted_ ? session::DragPhase::Continue : session::DragPhase::Begin;
+            const session::DragPhase phase = carrying_->started ? session::DragPhase::Continue : session::DragPhase::Begin;
             bool taken = false;  // the hand is somewhere the handle can follow
             switch (carrying_->gizmo.mode) {
             case session::GizmoMode::Move:
@@ -429,7 +429,7 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
                 break;
             }
             if (taken) {
-                carryingStarted_ = true;
+                carrying_->started = true;
                 emit gestured(reportOf(*carrying_, phase));
             }
         }
@@ -442,18 +442,13 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
 void SpaceView::release(Qt::MouseButton button) {
     if (hand_ == Hand::None || button != held_) return;
     if (hand_ == Hand::Pick) {
-        if (carrying_ && carryingStarted_) emit gestured(reportOf(*carrying_, session::DragPhase::End));
-        else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
+        if (carrying_ && carrying_->started) emit gestured(reportOf(*carrying_, session::DragPhase::End));
+        else if (pulling_ && pulling_->started) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
         else if (session::measuring(tool_)) {
             if (!movedFromPress_) emit gestured(session::MeasureAt{render::bodyAt(*scene_, view(), inPicture(pressedAt_)), lie_, more_});
         } else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)), joins_ ? session::Pick::Toggle : session::Pick::Replace);
     }
-    hand_ = Hand::None;
-    carrying_.reset();
-    carryingStarted_ = false;
-    pulling_.reset();
-    pullingStarted_ = false;
-    redraw();
+    letGo();
 }
 
 session::Gesture SpaceView::reportOf(const Carrying& held, session::DragPhase phase) {
@@ -465,14 +460,16 @@ session::Gesture SpaceView::reportOf(const Carrying& held, session::DragPhase ph
     return session::ScalePanel{held.panel, held.scale.x, held.scale.y, phase};
 }
 
-void SpaceView::cancel() {
-    if (hand_ != Hand::Pick) return;  // the camera's drags change nothing that could be taken back
+void SpaceView::letGo() {
     hand_ = Hand::None;
     carrying_.reset();
-    carryingStarted_ = false;
     pulling_.reset();
-    pullingStarted_ = false;
     redraw();
+}
+
+void SpaceView::cancel() {
+    if (hand_ != Hand::Pick) return;  // the camera's drags change nothing that could be taken back
+    letGo();
 }
 
 void SpaceView::wheel(double steps) {
@@ -486,7 +483,7 @@ void SpaceView::key(QKeyCombination pressed) {
             camera_.frame(*scene_->chosen, pictureSize());
             redraw();
         } else frame();
-    } else if (pressed == QKeyCombination(Qt::Key_Escape) && (carryingStarted_ || pullingStarted_)) emit gestured(session::CancelDrag{});
+    } else if (pressed == QKeyCombination(Qt::Key_Escape) && ((carrying_ && carrying_->started) || (pulling_ && pulling_->started))) emit gestured(session::CancelDrag{});
     else emit keyed(pressed);
 }
 

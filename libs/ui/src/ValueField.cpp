@@ -106,12 +106,12 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     for (const Param parameter : doc.parameters())
         if (doc.get(parameter).unit == unit_) parameters_ << QString::fromStdString(doc.get(parameter).name);
     const std::optional<Param> alone = asParameter(value);
-    parameter_ = alone ? QString::fromStdString(doc.get(*alone).name) : QString();
+    parameter_ = alone && doc.contains(*alone) ? QString::fromStdString(doc.get(*alone).name) : QString();
     // The formula whole, which a narrow field may cut, and what it comes to; and what a number typed changes,
     // when that is the parameter itself.
     QString tip;
     if (!number) tip = text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString());
-    if (alone) tip += "\nA number typed here changes " + parameter_ + ".";
+    if (!parameter_.isEmpty()) tip += "\nA number typed here changes " + parameter_ + ".";
     showText(text, number, worked, tip);
     mark(*this, "formula", !number.has_value());
     mark(*this, "mixed", false);

@@ -1,30 +1,5 @@
 #pragma once
-// A field for one number or formula. Its text is the number alone, "26", and
-// its unit, "cm", "°" or "%", is written right after it, "26 cm", where it
-// cannot be typed over; a number typed with another unit, "4 mm",
-// is read in that unit. A formula shows as "= chest / 4" in teal, with what
-// it comes to written right after it, "= chest / 4 (26 cm)", and as the tooltip. A number is dragged left or right to change it (Shift: faster,
-// Alt: finer); a click opens it for typing, as does any click on a formula.
-// Enter takes what was typed and Escape puts the value back; both close the
-// field, so the next press drags again. A drag stops at the field's limits,
-// and a count moves in whole numbers; a number typed past them is left to be
-// refused. The menu of a field that shows a
-// formula offers "Formula to number": the number the formula has now is typed;
-// and "Use a parameter" lists the parameters of the field's unit: one chosen is typed.
-// The tooltip holds the formula whole, and over a field that is a parameter alone
-// says that a number typed there changes the parameter.
-// A text too long for the field, as a card's long parameter name, is shown whole in its tooltip.
-// What is typed is reported as text: whoever owns the document reads it
-// (parseValue) and says if it was not taken. A drag is reported as numbers,
-// in the field's unit, from its beginning to its end. As in Maya, once the number
-// moves the pointer is hidden and held still, so a drag has no screen's edge; on
-// release it shows again where it was pressed.
-//
-//   auto* width = new ValueField(Unit::Length);
-//   width->show(rect.width, doc, shapes);
-//   connect(width, &ValueField::typed, [&](QString text) { ... width->refuse(why); });
-//   connect(width, &ValueField::dragged, [&](double value, session::DragPhase phase) { ... });
-//   distance->show(2.0);  // a number only: no document is needed
+// Once a dragged number moves, the pointer is hidden and held still, so that a drag has no screen's edge.
 
 #include <QLineEdit>
 #include <QStringList>

@@ -1,5 +1,3 @@
-// Taking hold of a panel's gizmo and dragging it.
-
 #include "twintailor/render/Gizmo.h"
 
 #include <algorithm>

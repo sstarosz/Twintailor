@@ -1,5 +1,3 @@
-// Unit tests of LengthCommands.cpp: an edge's length of its own.
-
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>

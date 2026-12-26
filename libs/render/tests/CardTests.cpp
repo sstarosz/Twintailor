@@ -1,6 +1,3 @@
-// Unit tests of Card.cpp: handing commands to the graphics card, and its
-// memory. Skipped where there is no Vulkan.
-
 #include <memory>
 #include <stdexcept>
 

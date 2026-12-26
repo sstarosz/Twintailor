@@ -1058,8 +1058,8 @@ std::string sewnAsOn(std::size_t seams, std::size_t panels, const std::string& s
 
 } // namespace
 
-std::vector<PanelId> Drafting::add(Session& session, const DuplicatePanels& command, Outcome& outcome) {
-    const std::expected<DuplicatePanels::Done, std::string> made = session.run(command);
+std::vector<PanelId> Drafting::add(Session& session, const DuplicatePanels& command, Outcome& outcome, std::optional<Edit> edit) {
+    const Answer<DuplicatePanels> made = edit ? session.run(*edit, command) : session.run(command);
     if (!taken(made, outcome)) return {};
     selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
     if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, command.panels.size(), session.document().get(command.panels.front()).name, command.how);
@@ -1166,16 +1166,8 @@ Outcome Drafting::on(Session& session, const PastePanel& g) {
                                           : "The panels that were copied are gone. Select a panel and press Ctrl+C again.");
         return outcome;
     }
-    const DuplicatePanels paste{.panels = copied_, .how = Follow::Copy, .at = g.at};
-    if (!g.at) {
-        add(session, paste, outcome);
-        return outcome;
-    }
-    const std::expected<DuplicatePanels::Done, std::string> made = session.run(dragIn(session), paste);
-    if (!taken(made, outcome)) return outcome;
-    selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
-    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, paste.panels.size(), session.document().get(paste.panels.front()).name, Follow::Copy);
-    carried_ = Carried{made->panels.front(), made->panels, *g.at, 0.0};
+    const std::vector<PanelId> made = add(session, {.panels = copied_, .how = Follow::Copy, .at = g.at}, outcome, g.at ? std::optional(dragIn(session)) : std::nullopt);
+    if (g.at && !made.empty()) carried_ = Carried{made.front(), made, *g.at, 0.0};
     return outcome;
 }
 

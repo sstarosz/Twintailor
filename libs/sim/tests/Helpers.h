@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <ranges>
 #include <set>
 #include <utility>
 #include <vector>
@@ -69,23 +70,30 @@ struct TriangleOf {
     std::size_t triangle = 0;
 };
 
+enum class CrossingAt {
+    NoStitch,  // triangles that share a corner, or have corners sewn together, are passed over: they meet there
+    Lap,       // only those passed over so where a stitch holds one layer under another, as a skirt's top under its
+               // waistband: these two lie on each other and do not meet. Layers that only touch are left out.
+};
+
 // The pairs of the cloth's triangles that pass through each other, a side of one through the other: none when no
-// cloth has gone through cloth. Triangles that share a corner, or have corners sewn together, are passed over:
-// they meet there.
-inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now) {
-    // Each corner as one place of the cloth: points sewn together are one.
-    std::map<std::pair<std::size_t, uint32_t>, std::pair<std::size_t, uint32_t>> joined;
-    const auto placeOf = [&](std::pair<std::size_t, uint32_t> point) {
-        for (auto found = joined.find(point); found != joined.end() && found->second != point; found = joined.find(point)) point = found->second;
+// cloth has gone through cloth.
+inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now, CrossingAt which = CrossingAt::NoStitch) {
+    // Each corner as one place of the cloth: points sewn together are one, and in the second those sewn edge to edge.
+    using Point = std::pair<std::size_t, uint32_t>;
+    std::array<std::map<Point, Point>, 2> joined;
+    const auto placeOf = [&](Point point, std::size_t by) {
+        for (auto found = joined[by].find(point); found != joined[by].end() && found->second != point; found = joined[by].find(point)) point = found->second;
         return point;
     };
-    for (const Stitch& stitch : mesh.stitches) {
-        const auto a = placeOf({stitch.panelA, stitch.pointA}), b = placeOf({stitch.panelB, stitch.pointB});
-        if (a != b) joined[a] = b;
-    }
+    for (const Stitch& stitch : mesh.stitches)
+        for (std::size_t by = 0; by < (stitch.under == 0.0 && stitch.lap == 0.0 ? 2 : 1); ++by) {
+            const Point a = placeOf({stitch.panelA, stitch.pointA}, by), b = placeOf({stitch.panelB, stitch.pointB}, by);
+            if (a != b) joined[by][a] = b;
+        }
     struct Triangle {
         std::array<Vec3, 3> at;
-        std::array<std::pair<std::size_t, uint32_t>, 3> place;
+        std::array<std::array<Point, 3>, 2> place;
         TriangleOf of;
     };
     std::vector<Triangle> all;
@@ -95,7 +103,7 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
             const auto& t = mesh.panels[p].triangles[n];
             Triangle triangle;
             triangle.of = {p, n};
-            for (int k = 0; k < 3; ++k) triangle.at[k] = now[p][t[k]], triangle.place[k] = placeOf({p, t[k]});
+            for (int k = 0; k < 3; ++k) triangle.at[k] = now[p][t[k]], triangle.place[0][k] = placeOf({p, t[k]}, 0), triangle.place[1][k] = placeOf({p, t[k]}, 1);
             for (int k = 0; k < 3; ++k) cell = std::max(cell, length(triangle.at[(k + 1) % 3] - triangle.at[k]));
             all.push_back(triangle);
         }
@@ -110,6 +118,19 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         const double v = (acac * dot(ab, x) - abac * dot(ac, x)) / whole, w = (abab * dot(ac, x) - abac * dot(ab, x)) / whole;
         return v > 1e-9 && w > 1e-9 && v + w < 1.0 - 1e-9;
     };
+    const auto shareAPlace = [](const Triangle& s, const Triangle& t, std::size_t by) {
+        return std::ranges::any_of(s.place[by], [&](const Point& place) { return std::ranges::contains(t.place[by], place); });
+    };
+    // How far one of the two would have to move to be free of the other.
+    const auto deep = [](const Triangle& s, const Triangle& t) {
+        const auto past = [](const Triangle& one, const Triangle& other) {
+            const Vec3 facing = normalized(cross(other.at[1] - other.at[0], other.at[2] - other.at[0]));
+            const auto [behind, inFront] = std::ranges::minmax(one.at | std::views::transform([&](Vec3 corner) { return dot(corner - other.at[0], facing); }));
+            return std::min(-behind, inFront);
+        };
+        return std::min(past(s, t), past(t, s));
+    };
+    constexpr double touching = 0.01;  // cm
     std::map<std::array<std::int64_t, 3>, std::vector<std::size_t>> cells;
     const auto cellOf = [cell](double v) { return static_cast<std::int64_t>(std::floor(v / cell)); };
     for (std::size_t i = 0; i < all.size(); ++i) {
@@ -123,12 +144,12 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         for (std::size_t m = 0; m < in.size(); ++m)
             for (std::size_t n = m + 1; n < in.size(); ++n) {
                 const Triangle &s = all[in[m]], &t = all[in[n]];
-                const auto shared = std::ranges::count_if(s.place, [&](const auto& place) { return std::ranges::contains(t.place, place); });
-                if (shared != 0 || crossing.contains(std::minmax(in[m], in[n]))) continue;
+                const bool wanted = which == CrossingAt::NoStitch ? !shareAPlace(s, t, 0) : shareAPlace(s, t, 0) && !shareAPlace(s, t, 1);
+                if (!wanted || crossing.contains(std::minmax(in[m], in[n]))) continue;
                 bool crosses = false;
                 for (int k = 0; k < 3 && !crosses; ++k)
                     crosses = through(s.at[k], s.at[(k + 1) % 3], t) || through(t.at[k], t.at[(k + 1) % 3], s);
-                if (crosses) crossing.insert(std::minmax(in[m], in[n]));
+                if (crosses && (which == CrossingAt::NoStitch || deep(s, t) > touching)) crossing.insert(std::minmax(in[m], in[n]));
             }
     std::vector<std::pair<TriangleOf, TriangleOf>> pairs;
     for (const auto& [one, other] : crossing) pairs.emplace_back(all[one].of, all[other].of);

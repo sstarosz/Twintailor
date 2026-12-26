@@ -1,24 +1,4 @@
 #pragma once
-// One open document and everything worked out from it: the outlines, the
-// cloth mesh, where the panels are in space, the body, and the cloth in
-// motion. It knows nothing of windows: a window shows what it holds and
-// hands it what the user did. The window and the tests both use it.
-//
-//   Session session(std::move(doc));
-//   session.run(SetField{.field = waist, .value = 80_cm});  // a command (Commands.h), one undo step
-//   session.undo();
-//   session.simulate(true);
-//   ...each frame:
-//   session.update();
-//   draw(session.shownMesh(), session.shownPositions(), session.bodySurface());
-//
-// The document is changed by commands run here, and in no other way: the
-// editor that holds it is handed out for reading.
-//
-// A change pauses the cloth: a command (also as it is previewed, so a drag
-// pauses it as it begins), undo, redo and what takes part. It is simulated
-// again when it is told to. Pulling the cloth does not pause it.
-//
 // What it hands out stays valid until the next call that changes it; the
 // mesh is shared, so a view may keep it as long as it likes.
 
@@ -41,6 +21,7 @@ struct BodySurface;
 
 namespace twintailor::sim {
 struct ClothMesh;
+struct Going;
 struct Obj;
 enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
@@ -65,7 +46,7 @@ public:
     // the cloth is run only as a preview; the particle is let go when its edit
     // is over.
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(const C& command) {
+    Answer<C> run(const C& command) {
         noteCommand(C::logName);
         auto done = editor_.run(command);
         if (done) pauseForChange();
@@ -74,14 +55,14 @@ public:
     }
     Edit begin();
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> run(Edit edit, const C& command) {
+    Answer<C> run(Edit edit, const C& command) {
         noteCommand(C::logName);
         auto done = editor_.run(edit, command);
         if (done) pauseForChange();
         return done;
     }
     template <DocumentChange C>
-    std::expected<typename C::Done, std::string> preview(Edit edit, const C& command) {
+    Answer<C> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
         auto done = editor_.preview(edit, command);
         if (done) pauseForChange();
@@ -226,8 +207,6 @@ public:
     // Whether there is cloth to show: started and not reset.
     bool clothShown() const;
     const ClothNews& cloth() const;
-    // How the cloth runs; changing it resets the cloth.
-    void setThreading(Threading threading);
 
     // What to draw in space: the cloth when there is some, else the panels
     // where they are arranged. The positions belong to that mesh.
@@ -270,7 +249,8 @@ private:
     void dropCloth();  // stops the cloth and forgets it: no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
-    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped);
+    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped,
+                    sim::Going going);
     bool clothAsSaved() const;
     void forgetTheGone();
     void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither

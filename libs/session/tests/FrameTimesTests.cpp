@@ -1,6 +1,3 @@
-// Unit tests of FrameTimes.cpp: how far apart a view's pictures are, how long
-// a frame's work takes, the cloth's steps part by part, and the lines shown.
-
 #include <string>
 #include <vector>
 

@@ -35,6 +35,7 @@ inline constexpr double noGround = -1000.0;
 struct Body {
     std::shared_ptr<const DistanceField> field{};  // how far the points around its surface are from it
     double floor = 0.0;                          // the height of the floor, in cm; noGround: the ground is off
+    friend bool operator==(const Body&, const Body&) = default;
 };
 
 // How far a point is from the body's surface; negative inside. Large and
@@ -62,8 +63,8 @@ struct Progress {
 // How far any point near a surface is from it, worked out once on a grid so
 // that asking is quick, and in a narrow gap from either side of it.
 // Exact within 4 cm of the surface (further for a body
-// so large that its grid is coarse); further away it only says which side the
-// point is on. Working it out uses all the cores but one, and takes seconds for
+// so large that its grid is coarse) and all the way inside it; further outside it only says that the
+// point is there. Working it out uses all the cores but one, and takes seconds for
 // a surface of millions of triangles. Called off (Progress::stop), or for a
 // surface larger than 100 km, it holds nothing and every point is far from it.
 class DistanceField {
@@ -81,6 +82,7 @@ public:
 private:
     // The distances near the surface; false if it was called off.
     bool measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);
+    bool measureDeep(const BodySurface& surface, std::span<const uint32_t> nearest, Progress* progress);  // and those deeper inside
     void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
     template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;
@@ -92,11 +94,11 @@ private:
     double steepest_ = 0.0;
     int nx_ = 0, ny_ = 0, nz_ = 0;
     std::vector<float> distance_;
-    struct Round {
-        std::size_t point = 0;  // of the grid
-        float by = 0.0F;        // how much nearer the skin is
-    };
-    std::vector<Round> rounds_;  // by their points
+    // How much nearer the skin is at some of the grid's points, by those points: a bit of each point says whether it is one of
+    // them, and beside each 64 of these is how many there are before them.
+    std::vector<float> rounds_;
+    std::vector<uint64_t> isRound_;
+    std::vector<uint32_t> roundsBefore_;
     // The cells with a gap in them between two parts of the skin, by their lowest corners, and how far each of the
     // two is from each corner.
     std::vector<std::size_t> gapCells_;

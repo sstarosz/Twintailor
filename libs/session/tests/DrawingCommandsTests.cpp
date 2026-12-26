@@ -1,6 +1,3 @@
-// Unit tests of DrawingCommands.cpp: what drawing, shaping, cutting and
-// mirroring do to the work, run as a script or a test would run them.
-
 #include <cmath>
 #include <string>
 

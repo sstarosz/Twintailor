@@ -1,7 +1,5 @@
 #pragma once
-// Strong handles. Each is a distinct type, so a panel can't be passed where
-// a parameter is expected. The document hands them out; ids are unique in a
-// document and never reused.
+// Ids are unique in a document and never reused.
 
 #include <cstddef>
 #include <cstdint>

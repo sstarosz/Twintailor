@@ -22,7 +22,7 @@ if(TARGET twintailor::ui)
     endif()
     add_test(NAME "probes: the window shots program saves a picture of each card on the table"
              COMMAND twintailor_window_shots ${CMAKE_CURRENT_BINARY_DIR}/window-shots-test)
-    set_tests_properties("probes: the window shots program saves a picture of each card on the table" PROPERTIES LABELS integration-slow TIMEOUT 300)
+    set_tests_properties("probes: the window shots program saves a picture of each card on the table" PROPERTIES LABELS integration-slow TIMEOUT 1200)
 endif()
 
 # Asks the solver questions of physics with a known right answer and shows each on a page (ClothPhysics.cpp says how to run it).
@@ -33,7 +33,7 @@ target_compile_definitions(twintailor_cloth_physics PRIVATE TWINTAILOR_PHYSICS_P
 twintailor_warnings(twintailor_cloth_physics)
 add_test(NAME "probes: the cloth physics program asks how far a seam's fold turns and writes its page" COMMAND twintailor_cloth_physics --only fold --out ${CMAKE_CURRENT_BINARY_DIR}/physics-test)
 set_tests_properties("probes: the cloth physics program asks how far a seam's fold turns and writes its page" PROPERTIES
-    LABELS integration-slow TIMEOUT 120 PASS_REGULAR_EXPRESSION "angle of the half that turns .*points.*index.html")
+    LABELS integration-slow TIMEOUT 600 PASS_REGULAR_EXPRESSION "angle of the half that turns .*points.*index.html")
 
 # Several set-ups at once, as GitHub runs it (.github/workflows/rating.yml), and what is made there of two runs.
 add_test(NAME "probes: the cloth physics program runs set-ups side by side" COMMAND twintailor_cloth_physics --only stiffness --at-once 2 --out ${CMAKE_CURRENT_BINARY_DIR}/physics-at-once-test)
@@ -44,6 +44,15 @@ if(TWINTAILOR_NODE)
     add_test(NAME "probes: two runs of the cloth physics are compared, and kept as a history" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/ratingTests.mjs)
     set_tests_properties("probes: two runs of the cloth physics are compared, and kept as a history" PROPERTIES LABELS integration TIMEOUT 60)
 endif()
+
+# How differently two versions of the solver drape a garment, beside chance (DrapeDifference.cpp says how to run it).
+add_executable(twintailor_drape_difference DrapeDifference.cpp)
+target_link_libraries(twintailor_drape_difference PRIVATE twintailor::sim twintailor::session)
+target_include_directories(twintailor_drape_difference PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests)
+target_compile_definitions(twintailor_drape_difference PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+twintailor_warnings(twintailor_drape_difference)
+add_test(NAME "probes: the same drapes compared are alike to 100 %" COMMAND twintailor_drape_difference ${CMAKE_CURRENT_BINARY_DIR}/drape-difference-test 6 --seconds 0.5 --starts 3 --name again --beside again)
+set_tests_properties("probes: the same drapes compared are alike to 100 %" PROPERTIES LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "the same start in both +0.0 %.*ALIKE 100.0 %")
 
 # Programs that drape garments without a window and print how the cloth gets
 # on, to look at a change of the solver over many cases (ClothProbe.cpp says

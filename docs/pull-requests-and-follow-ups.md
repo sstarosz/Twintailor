@@ -62,6 +62,29 @@ follows `.github/pull_request_template.md`:
   [`decisions/`](decisions/README.md); one that changes a rule changes
   [`architecture.md`](architecture.md).
 
+## Pull requests: a scene to open
+
+Where the effect of a pull request is seen only on a special pattern, the owner
+gets that pattern ready to open, and never has to build it
+([decision 0158](decisions/0158-scenes-to-open-are-kept-as-tests.md)):
+
+- A new feature is shown in a sample (File > Samples), new or changed, where one
+  fits.
+- Anything else, such as a fault that is fixed, gets a scene: a project file in
+  `tests/scenes/`, named after what is seen (`cloth-in-a-heap.twintail`).
+
+The pull request says which file to open, what to press, and what is seen on
+`main` and on the branch.
+
+A scene is as small as shows the effect, a few panels, and holds no avatar.
+Where only an avatar shows it, the file is handed over beside the pull request
+and not kept. The test `scenes:` (`tests/integration/SceneTests.cpp`) finds every
+file in the folder by itself, opens it and plays one second of it. It says that
+the file still opens and its cloth is not lost, not that the drape is right:
+a fault of the solver also gets a test of its own beside the solver, or a set-up
+in the [physics rating](cloth-physics.md). A scene that no longer shows anything
+is deleted.
+
 ## Pull requests: pictures of what the window shows
 
 A pull request that changes what the window shows carries pictures: before

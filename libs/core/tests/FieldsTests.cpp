@@ -1,5 +1,3 @@
-// Unit tests of Fields.cpp: operations seen without knowing their type: fields, limits, references.
-
 #include <stdexcept>
 #include <utility>
 #include <variant>
