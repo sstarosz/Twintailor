@@ -130,6 +130,7 @@ public:
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
+    bool isMovedOut(std::size_t panel) const;               // what is on the wrong side of this one, as far as it is known
     void nothingIsThrough();
     void tryAgain();
     // What it knows from before, for cloth that is made again: Going's last three.

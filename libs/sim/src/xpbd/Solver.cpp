@@ -1467,6 +1467,8 @@ void WrongParts::know(const Particles& cloth, std::span<const std::array<uint32_
     tryAgain();
 }
 
+bool WrongParts::isMovedOut(std::size_t panel) const { return !inVain() && eager_[panel] >= leftAlone; }
+
 void WrongParts::tryAgain() { ways_.clear(), passedBy_ = inVain_ = linesTogether_ = 0, eager_.assign(panels_, 1.0), leastIn_.assign(panels_, std::numeric_limits<double>::infinity()); }
 
 uint32_t WrongParts::rootOf(uint32_t line) {
@@ -2792,7 +2794,9 @@ void SelfContact::findTangles(const Particles& cloth) {
     if (through_.empty() || std::ranges::find(tangled_, 1) == tangled_.end()) return;
     tangleOf_.resize(cloth.at.size());
     std::ranges::iota(tangleOf_, uint32_t{0});
-    const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i); };  // cloth being sewn keeps its speed
+    // Cloth being sewn keeps its speed. So does a panel through itself while the part of it that is on the wrong side is moved
+    // out: a pressed fold draws itself out by it.
+    const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i) && (fromAnother_[i] != 0 || !wrongParts_.isMovedOut(cloth.panelOf[i])); };
     for (const Through& one : through_) {
         if (!isOfOne(one.a)) continue;  // or a hand leads it through
         for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]})

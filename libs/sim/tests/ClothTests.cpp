@@ -2557,6 +2557,38 @@ TEST_CASE("cloth caught on the wrong side goes on as it hung when it is made aga
     EXPECT(apart < 0.001, "and stay as they are");
 }
 
+TEST_CASE("a pressed pleat whose lower half starts on the wrong side draws itself out")
+{
+    // It is held at its upper edge alone, and half way down its layers go through each other.
+    Body air;
+    air.floor = noGround;
+    int free = 0;
+    const std::vector<double> distances{1.55, 1.7, 1.85, 2.0, 2.15, 2.3};
+    for (const double particles : distances) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "pleat"});
+        const OpRef<Rect> cloth = doc.add(panel, Rect{.width = 26_cm, .height = 24_cm});
+        for (const auto& [x, angle] : {std::pair{10.0, -180.0}, std::pair{16.0, 180.0}}) {
+            const auto line = doc.add(panel, LineBetween{.from = cloth.bottomLeft(), .fromOffset = {Expr(x), 0_cm}, .to = cloth.topLeft(), .toOffset = {Expr(x), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = Expr(angle)});
+        }
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Placement at(1);
+        for (const Vec2 spot : mesh.panels[0].points) {
+            const double folded = std::clamp((spot.x - 10.0) / 6.0, 0.0, 1.0), order = 0.5 * std::clamp((spot.y - 10.0) / 5.0, -1.0, 1.0);
+            at[0].push_back({spot.x - 12.0 * folded, 100.0 + spot.y, -2.0 * order * folded});
+        }
+        Cloth hangs(mesh, at);
+        for (uint32_t i = 0; i < at[0].size(); ++i)
+            if (mesh.panels[0].points[i].y > 24.0 - 0.01) hangs.pin(0, i);
+        REQUIRE(crossings(mesh, at) > 0);
+        run(hangs, air, 6.0);
+        free += crossings(mesh, hangs.positions()) == 0 ? 1 : 0;
+    }
+    std::printf("      caught pleats that are free after 6 seconds: %d of %zu\n", free, distances.size());
+    EXPECT(free == static_cast<int>(distances.size()), "none stays caught");
+}
+
 TEST_CASE("two sheets through each other fall, and do not hang in the air")
 {
     Body air;
