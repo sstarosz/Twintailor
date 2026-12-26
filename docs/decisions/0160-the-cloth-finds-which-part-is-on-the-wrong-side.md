@@ -76,8 +76,9 @@ Written on main, this met other rules for crossed cloth in the pull request that
 - **How crossed cloth moves on** is not as above. Cloth that is through each other in one place moves on as one piece, with
   the speed and the turn it has together, and what it loses goes to the rest of its garment. The rule above, which let two panels keep only
   the speed they have together, is out: both do the same, and stacks of sheets come apart as often with either.
-  A panel through itself keeps all of its speed while its part on the wrong side is moved out, as above: a caught pleat came free at
-  10 of 48 particle distances without that, and does at all 48 with it, as on main.
+  A panel with creases that goes through itself keeps all of its speed while its part on the wrong side is moved out, as above:
+  a caught pleat came free at 10 of 48 particle distances without that, and does at all 48 with it, as on main. One without
+  creases does not: a worn sleeve, crumpled under a tight one in fine cloth, then stayed through itself at 6 of 8, not at 2.
 - **Moving cloth out does not throw it** stays, and now what one particle loses all cloth at that place gets back. Without that,
   two sheets through each other fell 89 cm in half a second, not 97.
 - **Cloth pressed through again each time it is out** is moved less and less too. It was begun anew each time all was clear, and
