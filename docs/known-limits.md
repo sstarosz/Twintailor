@@ -579,7 +579,9 @@ label on GitHub.
     by 4 mm and drawn back again and again. Each push has all near cloth searched anew, up to four times a step, and the step
     then takes about twice as long. At other particle distances nothing is caught there, and it does not.
   - Cloth held by one row of particles bends too easily right there, as the held row resists only half of the bend: a flap 4 cm
-    long hangs 1.1 to 1.3 times as far as a beam of its stiffness, and 1.7 times with particles 2 cm apart. Held further in, it is right.
+    long hangs 1.1 to 1.3 times as far as a beam of its stiffness, and 1.7 times with particles 2 cm apart (13 mm, where the beam
+    hangs 8). It is so where cloth is pinned along a line, or beside a frozen panel's edge. Held further in, it is right. The
+    cure is that the held row resists the whole bend.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
@@ -797,9 +799,9 @@ label on GitHub.
   changes, as it does with a new line: a tube stretched by half on a cone climbs 0.5 to 2.7 cm. It does so when only the
   order of its triangles is another. The lengths of cloth are not worked out to the end in a step, and the order decides
   what is left; worked through twelve times as often, the tube moves 0.1 cm by the mean, but a step takes far longer.
-- A drape opened from a file and played still moves a little where it is pressed on the avatar: the solver finds the
-  planes that keep the cloth off the skin anew, a little differently. In most samples by less than 0.2 cm, at a cuff on
-  a hand of the Fitted shirt by 0.6 cm and in the School uniform by up to 0.9 cm.
+- A drape opened from a file and played goes on as it would have, to the last digit, in 12 of the 15 samples. The Fitted
+  shirt, alone and with trousers, and the School uniform jump somewhere in the first step, by 1.4, 0.7 and 2.8 cm at most;
+  the two shirts do so at a cuff on a hand. The likely cause: what is caught on the body and led off it is not saved.
 - A tight seam goes to and fro by half a centimetre within a step, and is held back there as far as the latest search
   for near cloth looked, though nothing is near. So a tight skirt may slip by up to 2.3 cm when that search is made
   again. With a look further round the particles that go so far, no skirt slipped so, and 9 of 15 tight ones that slide

@@ -85,6 +85,11 @@ struct SolverParts {
         const Work right = [](Solver& s, const Now&) { s.putOnRightSides(); };
         const Work skin = [](Solver& s, const Now&) { s.keepToPlanes(); };
         const auto planes = [](const Solver&, const Now& now, int) { return now.field != nullptr; };
+        const auto isLifted = std::make_shared<bool>(false);
+        const Work leaders = [](Solver& s, const Now&) { s.lookAtLeaders(); };
+        const Work lift = [isLifted](Solver& s, const Now&) { *isLifted = s.liftOffSkin(); };
+        const Work back = [](Solver& s, const Now&) { s.putBack(); };
+        const auto lifted = [isLifted](const Solver&, const Now& now, int) { return now.field != nullptr && *isLifted; };
         return {
             {"wrong sides of garments", [](Solver& s, const Now&) { s.markWrongSides(); }, Changes::Nothing, third},
             {"held up for seams", [](Solver& s, const Now&) { for (uint32_t panel = 0; panel < s.cloth_.heldUp.size(); ++panel) s.cloth_.heldUp[panel] = s.isHeldUp(panel) ? 1 : 0; }, Changes::Nothing, third},
@@ -92,7 +97,9 @@ struct SolverParts {
             {"search: boxes", [](Solver& s, const Now&) { s.contact_.enclose(s.cloth_); }, Changes::Nothing, old},
             {"search: pairs", [](Solver& s, const Now& now) { s.contact_.find(s.cloth_, now.reach, now.touching); }, Changes::Nothing, old},
             {"search: order", [](Solver& s, const Now& now) { s.contact_.list(s.cloth_, now.reach); }, Changes::Nothing, old},
-            {"untangle", [](Solver& s, const Now&) { s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_); s.findNearThrough(true); }, Changes::Places, third},
+            {"untangle", [](Solver& s, const Now& now) { s.contact_.findCrossings(s.cloth_); s.contact_.moveOut(s.cloth_, now.field, s.fromBody()); }, Changes::Places, third},
+            {"near what is through, anew", [](Solver& s, const Now&) { s.findNearThrough(true); }, Changes::Nothing, [](const Solver&, const Now&, int sub) { return sub == 0; }},
+            {"near what is through", [](Solver& s, const Now&) { s.findNearThrough(false); }, Changes::Nothing, [](const Solver&, const Now&, int sub) { return sub > 0 && sub % 3 == 0; }},
             {"search: room", [](Solver& s, const Now& now) { s.contact_.measureRoom(s.cloth_, now.touching); }, Changes::Room, third},
             {"planes on the skin", [](Solver& s, const Now& now) { s.findPlanes(now); }, Changes::Nothing, [](const Solver&, const Now& now, int sub) { return sub % 3 == 0 && now.field; }},
             {"speed near cloth that is through", [](Solver& s, const Now&) { s.noteSpeedNearThrough(); }, Changes::Nothing},
@@ -109,19 +116,25 @@ struct SolverParts {
             {"layers in order", [](Solver& s, const Now&) { s.keepLayersInOrder(false); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub > 0; }},
             {"layers in order, all", [](Solver& s, const Now&) { s.keepLayersInOrder(true); }, Changes::Places, [](const Solver&, const Now&, int sub) { return sub == 0; }},
             {"stay in room", stay},
+            {"lifted off the skin", lift, Changes::Places, planes},
             {"cloth off cloth", apart},
             {"right sides of garments", right},
+            {"put back", back, Changes::Places, lifted},
             {"off the skin", skin, Changes::Places, planes},
             {"stitches after that", last},
+            {"led through the body", leaders, Changes::Nothing},
             {"body", body},
             {"lengths again", onStrips(lengths)},
             {"lengths again, borders", onBorders(lengths)},
             {"stitches again", hold},
             {"stay in room again", stay},
+            {"lifted off the skin again", lift, Changes::Places, planes},
             {"cloth off cloth again", apart},
             {"right sides of garments again", right},
+            {"put back again", back, Changes::Places, lifted},
             {"off the skin again", skin, Changes::Places, planes},
             {"stitches again after that", last},
+            {"led through the body again", leaders, Changes::Nothing},
             {"body again", body},
             {"friction", onStrips([](Solver& s, std::size_t p, const Now&) { s.holdBack(s.pieces_[p].particles); })},
             {"speed", onStrips([](Solver& s, std::size_t p, const Now& now) { s.takeSpeed(p, now); }), Changes::Speeds},

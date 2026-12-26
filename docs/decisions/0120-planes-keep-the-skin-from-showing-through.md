@@ -17,6 +17,10 @@ triangles had skin showing through after four seconds.
 - The planes come from the grid of distances to the body, not from the skin's triangles: an avatar may have two
   million. Between its points the grid cuts narrow rounds off; `DistanceField::contactOnRounds` puts that right, and only
   the planes ask it. Used for every particle, it stretched the cloth in the T-shirt's armpit.
+- What decides the planes is where each particle was when they were found, and nothing else. They are found again under the
+  triangles at a particle that went 2 mm, or further where the skin is far. Those places are saved with the drape: a tight
+  skirt that was opened again rested on other planes than before, and slipped. Found anew in every step instead, they made
+  the step of a garment that lies on the body up to twice as long.
 - A plane's push holds the cloth back by friction as the body's does. The two sides of a seam share
   it: held back apart from each other, they opened a seam that was pulled hard.
 - Planes start once every stitch is within 2 cm, 0.3 to 0.6 seconds after Play, also if one stays a little open. While the

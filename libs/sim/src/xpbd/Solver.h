@@ -51,6 +51,7 @@
 #include "Touching.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/SceneState.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
@@ -512,6 +513,8 @@ public:
     void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
     void wentOn(std::vector<std::vector<StoppedParticle>>& stopped, std::vector<std::optional<uint32_t>>& goesWith) const;  // Going::stopped, goesWith
     void goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped, const std::vector<std::optional<uint32_t>>& goesWith);
+    void skinFound(std::vector<std::vector<Vec3>>& at) const;  // Going::skinFoundAt
+    void findSkinFirst(const std::vector<std::vector<Vec3>>& at);
     const WrongParts& parts() const { return contact_.parts(); }
     WrongParts& parts() { return contact_.parts(); }
     Put put(std::size_t panel) const { return put_[panel]; }
@@ -680,7 +683,7 @@ private:
     bool isSewn(std::size_t piece) const { return cloth_.beingSewn[pieces_[piece].panel] != 0; }
     bool keepsOffSkin(std::size_t piece) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
-    void findSkin(std::size_t piece, const DistanceField& field);
+    void findSkin(std::size_t piece, const DistanceField& field);  // under those of its triangles that isFoundAgain() names
     void measureFromEdge();
     bool isDeepInside(uint32_t i) const;
     void lead(uint32_t a, uint32_t b, double longest);
@@ -812,8 +815,7 @@ private:
     };
     struct OverSkin {
         std::array<uint32_t, 3> who{};
-        std::array<Vec3, 3> foundAt{};  // where its corners were when its planes were found,
-        double goodFor = -1.0;          // and how far they may go from there before that is done again
+        double goodFor = -1.0;          // how far its corners may go from skinFoundAt_ before its planes are found again; less than 0: they are not found yet
         uint32_t places = 1;            // each of its sides is cut into so many parts, to look at the places between
         uint32_t planes = 0;            // how many of nearSkin_ are its, after those of the triangles before it
         double longest = 0.0;           // cm: its longest side in the flat pattern
@@ -821,6 +823,17 @@ private:
         bool letGo = false;  // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
+    // Of each particle: where it was when the planes under its triangles were found, and nothing but that decides them. So it is
+    // all that must be kept of them for cloth to go on as it would have. And of each panel, whether that is known.
+    std::vector<Vec3> skinFoundAt_;
+    std::vector<std::uint8_t> skinIsFound_;
+    struct SkinAt {
+        Contact nearest{}, onRounds{};
+        bool isKnown = false;
+    };
+    std::vector<SkinAt> skinAt_;                         // and what the body says there, once it was asked
+    std::vector<std::uint8_t> movedOn_;                  // findPlanes()'s: of each particle, whether it is somewhere else now
+    bool isFoundAgain(const OverSkin& one) const { return one.goodFor < 0.0 || (movedOn_[one.who[0]] | movedOn_[one.who[1]] | movedOn_[one.who[2]]) != 0; }
     std::vector<Vec3> lifted_;                           // of each particle: how far liftOffSkin() moved it, until it is put back
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::vector<std::vector<Plane>> nearSkinNext_;       // where the next are written, before the two change places

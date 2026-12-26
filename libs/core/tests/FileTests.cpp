@@ -242,6 +242,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     moving.drape->panels[0].eagernessOfParts = 1.0 / 9.0;
     moving.drape->panels[0].stopped = {{.particle = 2, .asked = {1.0 / 3.0, 0, -1e-9}}};
     moving.drape->panels[0].goesWith = front;
+    moving.drape->panels[0].skinFoundAt = {{1.23, 0, -4.5}, {}, {0, 1.0 / 3.0, 2}};
     moving.drape->panels[0].leastOfParts = 100.0 / 3.0;
     moving.drape->lookedForParts = {66, 639, 10};
     moving.drape->searchedWithin = 1.3;
@@ -263,6 +264,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((std::holds_alternative<SavedScene>(fromText(start + "drape 1 0 1 searched 1.3\n" + cloth.substr(cloth.find("cloth")) + "f 0 1 2\nn 0 0 1\nn 0 0 1\nn 0 0 1\n"))), "so does one with where near cloth was searched for,");
     EXPECT((problem(cloth + "f 0 1 2\nn 0 0 1\n").line == 3 && problem("drape 1 0 0 searched 0\n").line == 3), "but not for a part of it, or within nothing");
     EXPECT((problem(cloth + "f 0 1 2\nr 3 0 0 1\n").line == 9), "nor with a particle stopped that is not there");
+    EXPECT((problem(cloth + "f 0 1 2\nk 0 0 1\n").line == 3 && problem(cloth + "f 0 1 2\nk 0 0 1\nk 0 0 1\nk 0 0 1\nk 0 0 1\n").line == 12), "or with the skin looked for under a part of it, or under more than it");
     EXPECT((problem("drape 1 0 0 eager 2\n").line == 3 && problem("drape 1 0 0 eager\n").line == 3 && problem("drape 1 0 0 slow 1\n").line == 3), "or pushed out harder than can be, or in a way not known");
     EXPECT((problem("drape 1 0 0 pushed 2 0 0 0 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0 -1 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0\n").line == 3), "nor one panel out of another, or so many times as cannot be");
     EXPECT((problem("drape 1 0 1\ncloth 1 0 0 0 0 eager 2\n").line == 4), "nor can a part of a panel's cloth be");

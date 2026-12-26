@@ -697,6 +697,7 @@ SceneState Session::state() const {
         if (p < cloth.going.leastOfParts.size() && std::isfinite(cloth.going.leastOfParts[p])) drape.panels.back().leastOfParts = cloth.going.leastOfParts[p];
         if (p < cloth.going.speeds.size() && cloth.going.speeds[p].size() == at.size()) drape.panels.back().speed = cloth.going.speeds[p];
         if (p < cloth.going.searchedAt.size() && cloth.going.searchedAt[p].size() == at.size()) drape.panels.back().searchedAt = cloth.going.searchedAt[p];
+        if (p < cloth.going.skinFoundAt.size() && cloth.going.skinFoundAt[p].size() == at.size()) drape.panels.back().skinFoundAt = cloth.going.skinFoundAt[p];
         if (p < cloth.going.stopped.size()) drape.panels.back().stopped = cloth.going.stopped[p];
         if (p < cloth.going.goesWith.size() && cloth.going.goesWith[p] && document().contains(panels[*cloth.going.goesWith[p]].panel)) drape.panels.back().goesWith = panels[*cloth.going.goesWith[p]].panel;
     }
@@ -738,7 +739,7 @@ void Session::hang(const SavedDrape& drape) {
     sim::Going going{.speeds = std::vector<std::vector<Vec3>>(mesh->panels.size()), .eagerness = drape.eagerness, .pushedOut = drape.pushedOut};
     going.eagernessOfParts.assign(mesh->panels.size(), 1.0), going.leastOfParts.assign(mesh->panels.size(), std::numeric_limits<double>::infinity());
     going.searchedAt.resize(mesh->panels.size()), going.searchedWithin = drape.searchedWithin;
-    going.stopped.resize(mesh->panels.size()), going.goesWith.resize(mesh->panels.size());
+    going.stopped.resize(mesh->panels.size()), going.goesWith.resize(mesh->panels.size()), going.skinFoundAt.resize(mesh->panels.size());
     std::vector<std::size_t> otherwise;  // panels meshed differently now
     std::vector<std::uint32_t> draped;   // panels whose cloth has hung
     // Files of earlier versions say it only while seams were closing: closed, what took part had hung.
@@ -756,7 +757,7 @@ void Session::hang(const SavedDrape& drape) {
         if (same) positions[p] = thenAt[old], going.speeds[p] = thenGoing.speeds[old], going.searchedAt[p] = thenGoing.searchedAt[old], going.eagernessOfParts[p] = thenGoing.eagernessOfParts[old], going.leastOfParts[p] = thenGoing.leastOfParts[old];
         else otherwise.push_back(p);
         if (!same || saved == drape.panels.end()) continue;
-        going.stopped[p] = saved->stopped;
+        going.stopped[p] = saved->stopped, going.skinFoundAt[p] = saved->skinFoundAt;
         if (const auto with = std::ranges::find(mesh->panels, saved->goesWith, &sim::PanelMesh::panel); with != mesh->panels.end()) going.goesWith[p] = static_cast<std::uint32_t>(with - mesh->panels.begin());
     }
     // Carried over, the cloth crosses elsewhere: what is on the wrong side is looked for at once.

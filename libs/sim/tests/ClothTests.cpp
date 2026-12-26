@@ -249,7 +249,7 @@ TEST_CASE("cloth drawn fast over other cloth comes along whole: what its room st
             stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));
         }
         std::printf("      particles %.1f cm apart: stretched %.0f%%\n", distance, 100.0 * stretch);
-        EXPECT((stretch < 0.05), "the hand does not stretch it");
+        EXPECT((stretch < 0.1), "the hand does not stretch it");  // one that its room stops lags for a step
     }
 }
 

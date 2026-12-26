@@ -369,6 +369,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, c
         if (firstOf_[p] != none && given.speed[p].size() == positions_[p].size()) std::ranges::copy(given.speed[p], cloth_.speed.begin() + firstOf_[p]);
     cloth_.own = cloth_.lightness;
     out_.assign(mesh.panels.size(), 0);
+    skinFoundAt_.assign(cloth_.at.size(), Vec3{}), skinIsFound_.assign(mesh.panels.size(), 0), movedOn_.assign(cloth_.at.size(), 0), skinAt_.assign(cloth_.at.size(), {});
     frozen_.assign(mesh.panels.size(), 0);
     sewAgain();
     cloth_.draped.assign(cloth_.at.size(), 0);
@@ -867,6 +868,19 @@ void Solver::goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopp
         for (const auto& [i, asked] : stopped[p])
             if (firstOf_[p] != none && i < positions_[p].size()) all.push_back({firstOf_[p] + i, asked});
     contact_.goOnAsItWent(all, goesWith);
+}
+
+void Solver::skinFound(std::vector<std::vector<Vec3>>& at) const {
+    at.resize(positions_.size());
+    for (std::size_t p = 0; p < positions_.size(); ++p) {
+        at[p].clear();
+        if (skinIsFound_[p] != 0) at[p].assign(skinFoundAt_.begin() + firstOf_[p], skinFoundAt_.begin() + firstOf_[p] + std::ssize(positions_[p]));
+    }
+}
+
+void Solver::findSkinFirst(const std::vector<std::vector<Vec3>>& at) {
+    for (std::size_t p = 0; p < at.size() && p < positions_.size(); ++p)
+        if (firstOf_[p] != none && !at[p].empty() && at[p].size() == positions_[p].size()) std::ranges::copy(at[p], skinFoundAt_.begin() + firstOf_[p]), skinIsFound_[p] = 1;
 }
 
 void Solver::drape(uint32_t panel) {
@@ -3247,28 +3261,16 @@ void Solver::restOnBody(std::span<const uint32_t> of, const DistanceField* field
 void Solver::findSkin(std::size_t piece, const DistanceField& field) {
     std::vector<OverSkin>& all = overSkin_[piece];
     const double least = fromBody() * partOfFromBody;
-    if (out_[pieces_[piece].panel] != 0) {
-        if (nearSkin_[piece].empty()) return;
-        nearSkin_[piece].clear();
-        for (OverSkin& one : all) one.goodFor = -1.0, one.planes = 0;  // found anew once the panel takes part again
-        return;
-    }
-    const auto asksAgain = [&](const OverSkin& one) {
-        double moved = 0.0;
-        for (std::size_t k = 0; k < 3; ++k) moved = std::max(moved, dot(cloth_.at[one.who[k]] - one.foundAt[k], cloth_.at[one.who[k]] - one.foundAt[k]));
-        return one.goodFor < 0.0 || moved > one.goodFor * one.goodFor;
-    };
-    if (std::ranges::none_of(all, asksAgain)) return;
+    if (std::ranges::none_of(all, [&](const OverSkin& one) { return isFoundAgain(one); })) return;
     std::vector<Plane>& planes = nearSkinNext_[piece];
     planes.clear();
     auto was = nearSkin_[piece].begin();
     for (OverSkin& one : all) {
         const auto from = std::exchange(was, was + one.planes);
         const std::size_t first = planes.size();
-        if (!asksAgain(one)) planes.insert(planes.end(), from, was);
+        if (!isFoundAgain(one)) planes.insert(planes.end(), from, was);
         else {
-            const std::array<Vec3, 3> at{cloth_.at[one.who[0]], cloth_.at[one.who[1]], cloth_.at[one.who[2]]};
-            one.foundAt = at;
+            const std::array<Vec3, 3> at{skinFoundAt_[one.who[0]], skinFoundAt_[one.who[1]], skinFoundAt_[one.who[2]]};
             const Vec3 middle = (at[0] + at[1] + at[2]) * (1.0 / 3.0);
             const double round = std::sqrt(std::max({dot(at[0] - middle, at[0] - middle), dot(at[1] - middle, at[1] - middle), dot(at[2] - middle, at[2] - middle)}));
             const double clear = field.contact(middle).distance - round - least;
@@ -3279,8 +3281,10 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
             std::array<double, 3> cornersAt{};
             if (clear < 2.0 * planeGoodFor)
                 for (std::size_t k = 0; k < 3; ++k) {
-                    const Contact corner = field.contact(at[k]);
-                    outAtCorners = outAtCorners + corner.outward, cornersAt[k] = corner.distance;
+                    // Asked once for all the triangles round it, most of what is asked.
+                    SkinAt& corner = skinAt_[one.who[k]];
+                    if (!corner.isKnown) corner = {.nearest = field.contact(at[k]), .onRounds = field.contactOnRounds(at[k]), .isKnown = true};
+                    outAtCorners = outAtCorners + corner.nearest.outward, cornersAt[k] = corner.nearest.distance;
                 }
             if (clear < 2.0 * planeGoodFor)
                 for (uint32_t i = 0; i <= one.places; ++i)
@@ -3288,7 +3292,10 @@ void Solver::findSkin(std::size_t piece, const DistanceField& field) {
                         const uint32_t k = one.places - i - j;
                         const std::array<double, 3> share{static_cast<double>(i) / one.places, static_cast<double>(j) / one.places, static_cast<double>(k) / one.places};
                         const Vec3 place = at[0] * share[0] + at[1] * share[1] + at[2] * share[2];
-                        const Contact contact = field.contactOnRounds(place);
+                        const Contact contact = i == one.places   ? skinAt_[one.who[0]].onRounds
+                                                : j == one.places ? skinAt_[one.who[1]].onRounds
+                                                : k == one.places ? skinAt_[one.who[2]].onRounds
+                                                                  : field.contactOnRounds(place);
                         if (contact.distance > least + 1.5 * planeGoodFor) continue;
                         const bool elsewhere = dot(contact.outward, outAtCorners) < facesAlike;
                         through = through || contact.distance < -tooDeep || (elsewhere && contact.distance < 0.0);
@@ -3451,10 +3458,41 @@ void Solver::keepOffSkin(std::size_t piece, Lift lift) {
 bool Solver::keepsOffSkin(std::size_t piece) const { return areSeamsNearlyShut(pieces_[piece].panel); }
 
 void Solver::findPlanes(const Now& now) {
+    // To a tenth of a millimetre: near enough beside planeGoodFor, and short in a file.
+    const auto near = [](Vec3 at) { return Vec3{std::round(at.x * 100.0) / 100.0, std::round(at.y * 100.0) / 100.0, std::round(at.z * 100.0) / 100.0}; };
+    const auto isLookedFor = [&](std::size_t piece) { return keepsOffSkin(piece) && skinIsFound_[pieces_[piece].panel] != 0; };
+    for (std::size_t panel = 0; panel < skinIsFound_.size(); ++panel) {
+        if (firstOf_[panel] == none) continue;
+        if (out_[panel] != 0 && skinIsFound_[panel] != 0) {  // found anew once the panel takes part again
+            skinIsFound_[panel] = 0;
+            for (std::size_t piece = 0; piece < pieces_.size(); ++piece) {
+                if (pieces_[piece].panel != panel) continue;
+                nearSkin_[piece].clear();
+                for (OverSkin& one : overSkin_[piece]) one.goodFor = -1.0, one.planes = 0;
+            }
+        }
+        if (out_[panel] == 0 && skinIsFound_[panel] == 0 && areSeamsNearlyShut(static_cast<uint32_t>(panel))) {
+            for (std::size_t i = firstOf_[panel]; i < firstOf_[panel] + positions_[panel].size(); ++i) skinFoundAt_[i] = near(cloth_.at[i]), skinAt_[i].isKnown = false;
+            skinIsFound_[panel] = 1;
+        }
+    }
     for (const std::vector<uint32_t>* some : {&strips_, &borders_})
         onEach(*some, [&](std::size_t piece, PartTimes&) {
-            if (keepsOffSkin(piece)) findSkin(piece, *now.field);
+            if (!isLookedFor(piece)) return;
+            if (std::ranges::any_of(overSkin_[piece], [](const OverSkin& one) { return one.goodFor < 0.0; })) findSkin(piece, *now.field);  // where the cloth was
+            for (const OverSkin& one : overSkin_[piece])
+                if (std::ranges::any_of(one.who, [&](uint32_t i) { const Vec3 went = cloth_.at[i] - skinFoundAt_[i]; return dot(went, went) > one.goodFor * one.goodFor; }))
+                    for (const uint32_t i : one.who) movedOn_[i] = 1;
         });
+    if (std::ranges::contains(movedOn_, std::uint8_t{1})) {
+        for (std::size_t i = 0; i < movedOn_.size(); ++i)
+            if (movedOn_[i] != 0) skinFoundAt_[i] = near(cloth_.at[i]), skinAt_[i].isKnown = false;
+        for (const std::vector<uint32_t>* some : {&strips_, &borders_})
+            onEach(*some, [&](std::size_t piece, PartTimes&) {
+                if (isLookedFor(piece)) findSkin(piece, *now.field);
+            });
+        std::ranges::fill(movedOn_, std::uint8_t{0});
+    }
     findCaught();
 }
 
@@ -4137,11 +4175,11 @@ Solver::Now Solver::startStep(const Body& body) {
     const bool isShown = !clearance_.empty() && !skin_ && body.field;
     clearance_.assign(cloth_.at.size(), outOfReach);
     offSkin_.assign(cloth_.at.size(), fromBody());
-    // Found anew in every step: kept from one to the next, a plane was one more thing to remember. Cloth that was opened again,
-    // or undone, rested on other planes than before, and a skirt slipped up its cone.
-    for (std::vector<OverSkin>& of : overSkin_)
-        for (OverSkin& one : of) one.goodFor = -1.0, one.planes = 0;
     if (skin_ != body.field) {
+        if (skin_) std::ranges::fill(skinIsFound_, std::uint8_t{0});  // cloth made anew keeps where it was found: it goes on on the same body
+        for (std::vector<OverSkin>& of : overSkin_)
+            for (OverSkin& one : of) one.goodFor = -1.0, one.planes = 0;
+        for (SkinAt& one : skinAt_) one.isKnown = false;
         skin_ = body.field;
         nearSkin_.resize(overSkin_.size()), nearSkinNext_.resize(overSkin_.size());
         lifted_.assign(cloth_.at.size(), {});
@@ -4742,12 +4780,12 @@ void Solver::lap(StepPart part) {
 void Solver::lapTogether() {
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     const double took = std::chrono::duration<double, std::milli>(now - lapFrom_).count();
-    lapFrom_ = now;
     PartTimes all{};
     double whole = 0.0;
     for (const PartTimes& times : partTimes_)
         for (std::size_t k = 0; k < stepParts; ++k) all[k] += times[k], whole += times[k];
-    if (whole <= 0.0) return;
+    if (whole <= 0.0) return;  // the lap() after it counts it
+    lapFrom_ = now;
     for (std::size_t k = 0; k < stepParts; ++k) lastStep_.milliseconds[k] += took * all[k] / whole;
 }
 

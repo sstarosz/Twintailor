@@ -56,6 +56,7 @@ struct DrapedPanel {
     std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
     std::vector<StoppedParticle> stopped{};  // sim::Going::stopped
     std::optional<PanelId> goesWith{};       // sim::Going::goesWith
+    std::vector<Vec3> skinFoundAt{};         // per particle, sim::Going::skinFoundAt; none: not known
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 

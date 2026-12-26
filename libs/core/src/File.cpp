@@ -238,7 +238,8 @@ void write(std::string& out, const Avatar& avatar) {
 // if that is not 1, "least" and DrapedPanel::leastOfParts if that is known, "with" and DrapedPanel::goesWith if it goes
 // with one, then a line for each, one for how fast
 // each particle goes ("s") and one for where it was when near cloth was last
-// searched for and how much further round it ("n"), and one for each that was stopped ("r"): without them the cloth would slip when it is played on.
+// searched for and how much further round it ("n"), and one for each that was stopped ("r"), and one for where each was
+// when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
 void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
@@ -272,6 +273,8 @@ void write(std::string& out, const SceneState& state) {
         if (cloth.searchedAt.size() == particles)
             for (const auto& [at, further] : cloth.searchedAt) add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
         for (const auto& [particle, asked] : cloth.stopped) add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
+        if (cloth.skinFoundAt.size() == particles)
+            for (const Vec3& at : cloth.skinFoundAt) add(out, "k {} {} {}\n", at.x, at.y, at.z);
     }
 }
 
@@ -567,7 +570,7 @@ struct ReadingDrape {
         if (drape.panels.empty()) return true;
         const DrapedPanel& latest = drape.panels.back();
         const auto allOrNone = [&](const auto& some) { return some.empty() || some.size() == particles; };
-        return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) && allOrNone(latest.searchedAt);
+        return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) && allOrNone(latest.searchedAt) && allOrNone(latest.skinFoundAt);
     }
 };
 
@@ -645,6 +648,7 @@ private:
             {"s", &Reader::readSpeed},
             {"n", &Reader::readSearchedAt},
             {"r", &Reader::readStopped},
+            {"k", &Reader::readSkinFoundAt},
             {"avatar", &Reader::readAvatar},
             {"import", &Reader::readAvatarImport},
             {"v", &Reader::readAvatarPoint},
@@ -1045,6 +1049,12 @@ private:
         SearchedFrom from{.at = words.vec3()};
         if (!words.done()) from.further = words.real();
         state_.drape->panels.back().searchedAt.push_back(from);
+    }
+
+    void readSkinFoundAt(Words& words) {
+        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().skinFoundAt.size() == drape_.particles)
+            throw Problem{"the skin was looked for under a particle more than the cloth has"};
+        state_.drape->panels.back().skinFoundAt.push_back(words.vec3());
     }
 
     void readStopped(Words& words) {

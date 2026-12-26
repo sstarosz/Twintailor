@@ -56,6 +56,9 @@ struct Going {
     std::vector<std::vector<StoppedParticle>> stopped{};
     // Of each panel, the one that names those it goes on with, as they go through each other; none: it goes on alone.
     std::vector<std::optional<uint32_t>> goesWith{};
+    // Panel by panel, where each particle was when the skin under the cloth was last looked for. Cloth rests on what was found
+    // there: a tight skirt that finds it anew a little further on slips. None: it is looked for where the cloth is.
+    std::vector<std::vector<Vec3>> skinFoundAt{};
 };
 
 class Cloth {
