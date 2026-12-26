@@ -103,3 +103,24 @@ falls on a light one, which sinks in a heap; before this change it went through 
   Tried: from when each stitch has been within 2 cm on. No gain: the skirt at 174 degrees 21 of 48, with less room asked 23, as decided 26.
 - Not done: the same across a seam that folds the cloth shut. Tried, it left such a seam as it was (19 of 40 particle distances with all pleats
   shut, before 17), and pushing cloth apart there while it is tangled made it worse.
+
+## Added 26 December 2026: across a seam that asks for no fold they are looked at too
+
+**Replaces** the point "Across a seam nothing changes" above, for such seams. Across a seam with a fold it stays as it was.
+
+- A tube whose hem is turned up already went through itself at 8 of 60 particle distances from 1.9 to 2.1 cm. Six times that began
+  where the tube's side seam meets the crease of the hem: a triangle on one side of the seam went through one on the other.
+  Twice the tube folded onto itself along its seam. Nothing was looked at there.
+- Where a seam asks for no fold the cloth goes on as inside a panel ([0134](0134-cloth-bends-across-a-seam-as-beside-it.md)), so the two sides do have a common pattern:
+  the one beyond the seam laid flat beside the other, as the seam joins it on. Measured in that, neighbours across the seam are passed by while the cloth is flat
+  between them and looked at once it folds, and they are not asked to be further apart than 0.8 of what they are there.
+- What shares a particle, or a point of the seam, is passed by always, as inside a panel.
+- They are asked for a whole layer of room, not for the wedge of a fold: no fold is pressed there, and with the wedge's room 8 of
+  60 went on failing, as the stitches have the last word in a sub-step and pull the two through what little room is left.
+
+What follows, on Linux:
+
+- The hem goes through itself at 1 of those 60 distances, and at none of 24 from 1.55 to 2.5 cm (before 6). At 6 of the 60 a part of it ends
+  inside the tube, which twists under it, with nothing through anything: the rating counts that as wrong too.
+- A sheet of two halves that sinks in a heap whose folds run aslant to its seam goes through itself at 1 of 24 distances, before at 9.
+  The same sheet of one piece does at 3.

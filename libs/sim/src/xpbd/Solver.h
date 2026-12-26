@@ -215,7 +215,7 @@ class SelfContact {
 public:
     using Through = xpbd::Through;
     // The mesh, by its particles, and which of its sides are creases, the lower particle first.
-    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased, std::vector<std::array<uint32_t, 2>> shortOfShut = {});
+    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased, std::vector<std::array<uint32_t, 2>> shortOfShut = {}, std::vector<SewnSides> seams = {});
     // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
                    const std::atomic<bool>* stop = nullptr);
@@ -281,6 +281,8 @@ public:
 private:
     friend struct SolverParts;
     template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
+    // The same for a pair with the cloth laid flat, across a seam too: how near the two are there.
+    Nearest nearestLaidFlat(const Touch& touch) const;
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
     const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
     std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;
@@ -293,6 +295,7 @@ private:
     std::vector<char> hasCrease_;                   // of each panel
     std::vector<char> drawsItselfOut_;              // of each panel: whether it has one and goes through itself
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
+    std::vector<SewnSides> seams_;                // that ask for no fold
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels to a third along some way, and how they lay
     std::vector<InOneSeam> inOneSeam_;            // of each two panels, when that began
