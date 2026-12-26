@@ -1935,12 +1935,12 @@ TEST_CASE("a hanging strip loses its swing as fast as its fabric's damping says"
     // 12 cm of card held at its top and let swing a little. By beam theory it swings 3.29 times a second, and a damping of
     // 10 % takes 2.37 a second from the logarithm of its swing: the damping's time times what the bending has of the swing's
     // stiffness, over twice its mass. What the air takes is measured with no damping and left out.
-    const auto dies = [](double particleDistance, double damping) {
+    const auto dies = [](double particleDistance, double damping, Expr wide = 6_cm) {
         constexpr double tall = 12.0, aside = 0.3;
         Document doc;
         doc.set(FabricId{}, Fabric{.weight = 200.0, .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = damping});
         const PanelId panel = doc.add(Panel{.name = "strip"});
-        doc.add(panel, Rect{.width = 6_cm, .height = 16_cm});
+        doc.add(panel, Rect{.width = wide, .height = 16_cm});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
         const std::vector<Vec2>& flat = mesh.panels[0].points;
         Placement bent(1);
@@ -1972,6 +1972,10 @@ TEST_CASE("a hanging strip loses its swing as fast as its fabric's damping says"
         std::printf("      with %.1f cm between particles the damping takes %.2f a second (right: 2.37)\n", distance, takes);
         EXPECT((takes > 0.7 * 2.37 && takes < 1.3 * 2.37), "what its fabric says, within a third");
     }
+    // 36 cm wide, it has so many particles that it is slowed in four parts.
+    const double narrow = dies(0.7, 10.0) - dies(0.7, 0.0), wide = dies(0.7, 10.0, 36_cm) - dies(0.7, 0.0, 36_cm);
+    std::printf("      36 cm wide, it takes %.2f a second, and 6 cm wide %.2f\n", wide, narrow);
+    EXPECT(std::abs(wide - narrow) < 0.1 * narrow, "a wide strip loses its swing as a narrow one does");
 }
 
 TEST_CASE("a fabric's damping stills a strip of card as soon, whatever the particles' distance")
@@ -2032,7 +2036,8 @@ TEST_CASE("a flat panel of soft cloth stood upright on the floor folds down unde
 
 TEST_CASE("stiff cloth with much damping, led by the hand and held, stays whole and comes to hang from it")
 {
-    for (const double distance : {1.0, 1.2, 1.5, 1.8, 2.0, 2.2}) {
+    // With 0.6 cm it is slowed in several parts.
+    for (const double distance : {0.6, 1.0, 1.2, 1.5, 1.8, 2.0, 2.2}) {
         Document doc;
         doc.set(FabricId{}, Fabric{.weight = 50.0, .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0, .damping = 200.0});
         const PanelId panel = doc.add(Panel{.name = "card"});

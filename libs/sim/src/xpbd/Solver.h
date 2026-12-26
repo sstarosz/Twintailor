@@ -568,7 +568,7 @@ private:
         float hard = 0.0F;
     };
     void readySlowing(double seconds);  // of a sub-step
-    void slowBending(uint32_t panel);  // takes from the cloth's speed what the friction of its threads does as it bends
+    void slowBending();  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
     // flat pattern.
@@ -793,8 +793,20 @@ private:
     // Strips are worked on side by side, or borders, each by itself: work(piece, times). Nothing in it touches another
     // one's particles, so the cloth moves exactly as if they were worked on one after another.
     using PartTimes = std::array<double, stepParts>;
+    // A watch of its own for each one's part of the work.
+    struct Laps {
+        PartTimes& times;
+        std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now();
+        void lap(StepPart part) {
+            const std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
+            times[static_cast<std::size_t>(part)] += std::chrono::duration<double, std::milli>(at - std::exchange(from, at)).count();
+        }
+    };
     template <class Work>
     void onEach(const std::vector<uint32_t>& pieces, const Work& work);
+    // The same for `count` things that have so many particles: work(n, times).
+    template <class Work>
+    void sideBySide(std::size_t count, std::size_t particles, const Work& work);
     // The time of work side by side, added to its parts as they shared it.
     void lapTogether();
     std::vector<PartTimes> partTimes_;  // of each piece, the last time some were worked on
@@ -912,16 +924,35 @@ private:
             std::size_t before = 0, after = 0;  // where its entries end, after those of the line before
             float overDiagonal = 0.0F;
         };
-        double slowness = 0.0;            // in this step; none: it is not slowed
-        std::vector<double> madeFor;      // each particle's lightness when the numbers were worked out
-        std::vector<uint32_t> particles;  // of each row
-        std::vector<Slowed> bends;
-        std::vector<Line> lines;
-        std::vector<Entry> before, after;  // the same numbers twice: row by row, and column by column
-        // slowBending()'s, of each row: its place, its speed, and what pulls at it and then changes it.
-        std::vector<Row> place, speed, change;
+        // Some of a panel, whose particles have nothing to do with those of another part: only with the particles between two
+        // parts, which are a part of their own, the last.
+        struct Part {
+            std::vector<uint32_t> particles;  // of each row: its own, then those between that they have to do with
+            std::vector<uint32_t> between;    // of each of these last: its row in the last part
+            std::vector<double> mass;         // of its own
+            std::vector<Slowed> bends;
+            std::vector<Line> lines;
+            std::vector<Entry> before, after;  // the same numbers twice: row by row, and column by column
+            // slowBending()'s, of each row: its place, its speed, and what pulls at it and then changes it.
+            std::vector<Row> place, speed, change;
+            // What it gains, summed up: about the panel's `middle`.
+            Vec3 push, turn, weighed;
+            HardToTurn hard;
+        };
+        double slowness = 0.0;        // in this step; none: it is not slowed
+        std::vector<double> madeFor;  // each particle's lightness when the numbers were worked out
+        bool pinned = false;          // some particle was held still then
+        double heavy = 0.0;           // all its masses
+        uint32_t middle = 0;          // a particle: places are taken from it, as a float is coarse far off
+        // What slowBending() takes off again: what a pull at the hand did, and how fast the panel turned about its centre.
+        Vec3 atHand, fast, centre;
+        std::vector<Part> parts;      // one, or several and what is between them
     };
     std::vector<Slowing> slowing_;  // of each panel
+    struct PartOfPanel {
+        uint32_t panel = 0, part = 0;
+    };
+    std::vector<PartOfPanel> slowed_;  // what slowBending() works on side by side
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
     // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the
     // triangle on either side, kept apart as folds_ keeps those inside a panel, and the two triangles, kept
@@ -974,17 +1005,22 @@ private:
 };
 
 template <class Work>
-void Solver::onEach(const std::vector<uint32_t>& pieces, const Work& work) {
-    if (pieces.empty()) return;
+void Solver::sideBySide(std::size_t count, std::size_t particles, const Work& work) {
+    if (count == 0) return;
     constexpr std::size_t few = 512;  // particles: their work is done sooner than other threads join it
-    partTimes_.assign(pieces.size(), PartTimes{});
-    const auto one = [&](std::size_t n) { work(std::size_t{pieces[n]}, partTimes_[n]); };
+    partTimes_.assign(count, PartTimes{});
+    const auto one = [&](std::size_t n) { work(n, partTimes_[n]); };
+    if (particles < few)
+        for (std::size_t n = 0; n < count; ++n) one(n);
+    else spread(count, one, WhenBusy::WorkAlone);
+    lapTogether();
+}
+
+template <class Work>
+void Solver::onEach(const std::vector<uint32_t>& pieces, const Work& work) {
     std::size_t particles = 0;
     for (const uint32_t piece : pieces) particles += pieces_[piece].particles.size();
-    if (particles < few)
-        for (std::size_t n = 0; n < pieces.size(); ++n) one(n);
-    else spread(pieces.size(), one, WhenBusy::WorkAlone);
-    lapTogether();
+    sideBySide(pieces.size(), particles, [&](std::size_t n, PartTimes& times) { work(std::size_t{pieces[n]}, times); });
 }
 
 } // namespace twintailor::sim::xpbd

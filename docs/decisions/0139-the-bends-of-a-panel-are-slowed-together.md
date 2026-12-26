@@ -21,6 +21,9 @@ the air alone leaves 0.4 of its swing. It had left:
 - What all the bends of a panel pull at its particles is turned into the speeds they lose together, by a solve for each
   panel, every sub-step. The factors of it are made once, and again when other particles are pinned; what is too
   little to count is left out of them.
+- One solve for a large panel would keep one core at it while the others wait. A panel of 700 particles or more is cut across into
+  parts of at least 350 that are solved side by side, and the particles over each cut are solved between the two halves of that
+  work. How many parts there are depends on the panel alone, so that it moves the same on any computer and beside any other cloth.
 - The hand holds a particle that the factors take for free. What a pull on it does is solved beside the rest, and taken off
   so that it stays still. Left out, stiff cloth shook itself apart in the hand. Factors made anew would cost time and
   memory each time the hand takes hold.
@@ -54,9 +57,10 @@ The tries were made with the bending of pull request 566 ([0142](0142-a-bend-has
 - The pulls along the way out of the cloth turned a tightly folded piece that falls freely, by 3 degrees a second. Friction between
   its threads can't, so what they turn the panel by as a whole is taken off again. Then it does not turn. A panel with a
   particle held still is left as it is.
-- It costs more than before: a step is 5 % longer in the School uniform and in the Fitted shirt and trousers, 9 % in the T-shirt
-  and trousers and 11 % in the Pleated skirt (Windows). For one large panel it takes about as long as the old damping; in a
-  garment it no longer runs along with each strip's other work.
+- It costs more than before, as one core does four to five times the old damping's work. Before panels were cut, a step on Windows
+  was 5 to 22 % longer in the first two seconds and 44 % in the Waistband and skirt, where one core slowed a panel of 1904 particles. Cut
+  into parts, the damping of that sample takes 2.0 ms a step for 3.3 on three threads (Linux; the old one 1.0). Smaller parts gain nothing
+  more: what lies between them grows.
 - The rows of the solve are filled up to 12 numbers with nothings, so that the processor guesses where each ends, and four
   bends are worked out at a time. Neither changes the order of a sum, so the drape is the same to the last bit, and the
   damping takes about a fifth to a quarter less time (five samples, one core, Linux; the times above are from before that).
