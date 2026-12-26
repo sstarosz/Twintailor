@@ -608,13 +608,11 @@ label on GitHub.
     through itself at its folds, also where the crease is a gentle one
     ([decision 0141](decisions/0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) says what was tried).
     A seam that folds the cloth right back is not looked at across.
-  - A pleated skirt with particles finer than about 1.1 cm goes through itself more often than with coarser ones: a few big
-    tangles, at the pleats' tops and where they are pressed. Of 40 particle distances from 0.97 to 1.8 cm it does at 22, most
-    of the places at the finest.
+  - A pleated skirt sewn to its band still goes through itself at 6 of 40 particle distances from 0.97 to 1.8 cm.
   - A side seam of a circle skirt can fold shut along its length like a fin, its two sides lying on each other, and stay so:
     at 8 of 36 particle distances. No cloth goes through cloth there, but a step takes about a tenth longer.
   - Loose pieces that are pressed through each other, and cannot come apart where they are, tremble for 3 seconds before they
-    are left alone: three sheets hung in a gap of 5 mm between two arms, at up to 84 cm a second.
+    are left alone: three sheets hung in a gap of 5 mm between two arms, at up to 70 cm a second.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth that is through cloth goes back by its smaller part ([0160](decisions/0160-the-cloth-finds-which-part-is-on-the-wrong-side.md)).
     That is a guess: if more than half of a piece is through, the rest follows it. A sheet crumpled through its own folds
@@ -700,7 +698,8 @@ label on GitHub.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
   to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
-  A waistband can still fold over while it is sewn, more so over a loose shirt.
+  A waistband can still fold over while it is sewn, more so over a loose shirt: the School uniform's does in part or whole at
+  3 of 24 particle distances from 1.7 to 2.3 cm.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3

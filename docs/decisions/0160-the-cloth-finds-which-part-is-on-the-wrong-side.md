@@ -87,4 +87,4 @@ Written on main, this met other rules for crossed cloth in the pull request that
   go through each other, is saved too: without it 1 of 6 caught pleats went on otherwise. Forgetting it at each step was tried and
   is worse: a jacket's front over a shirt then flaps at 60 cm/s for good.
 
-Three to five sheets that start through each other and fall on the floor come apart at 18 of 18 stacks with this, 14 without it.
+Three to five sheets that start through each other and fall on the floor come apart at 36 of 36 stacks with this; hung, at 33.
