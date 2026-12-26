@@ -3781,6 +3781,43 @@ TEST_CASE("a sleeve sewn under a worn one that is hardly wider goes under it, an
     EXPECT(places <= 30, "the worn sleeve comes over the new one, and is not crumpled through itself");
 }
 
+TEST_CASE("a narrow band drawn down to a sheet stands up from the seam once it is shut: it does not fly on past the edge and turn over")
+{
+    static constexpr double height = 3.0;  // cm: how far the band stands up
+    int over = 0, tried = 0;
+    for (const double gap : {8.0, 12.0, 16.0})
+        for (const double particles : {1.2, 1.35, 1.5, 1.65, 1.8, 1.95, 2.1}) {
+            Document doc;
+            const PanelId band = doc.add(Panel{.name = "band"}), sheet = doc.add(Panel{.name = "sheet"});
+            const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 30_cm, .height = Expr(height)}), rect = doc.add(sheet, Rect{.width = 30_cm, .height = 40_cm});
+            doc.add(Seam::between({band, bandRect.bottom()}, {sheet, rect.top()}));
+            // The sheet hangs lower, and further out, as a skirt is laid round the hips.
+            doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+            doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 150.0 - height / 2.0 - gap - 20.0, 6}});
+            const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+            Cloth cloth(mesh, arranged(doc, mesh));
+            const auto edge = [&](bool upper) {
+                double sum = 0.0;
+                int points = 0;
+                for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i)
+                    if (const double y = mesh.panels[0].points[i].y; upper ? y > height - 1e-6 : y < 1e-6) sum += cloth.positions()[0][i].y, ++points;
+                return sum / points;
+            };
+            Body nothing;
+            nothing.floor = noGround;
+            double least = 1.0;
+            for (int step = 0; step < 24; ++step) {
+                cloth.step(nothing);
+                least = std::min(least, (edge(true) - edge(false)) / height);
+            }
+            REQUIRE(!cloth.sewing());
+            ++tried;
+            over += least < 0.3 ? 1 : 0;
+        }
+    std::printf("      a band drawn down to a sheet: %d of %d turn over\n", over, tried);
+    EXPECT(over <= 5, "hardly one turns over");
+}
+
 TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from its seam: it does not fold over on its way to the body and stay caught under the skirt", "[slow]")
 {
     const Body body = bodyFrom(tests::limb({0, 135, 0}, {0, 70, 0}, 3.0, 20.0, 48));

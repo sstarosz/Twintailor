@@ -4248,6 +4248,9 @@ bool Solver::isAnySlowed() const {
 
 void Solver::moveFreely(std::size_t piece, const Now& now) {
     const double falls = isHeldUp(pieces_[piece].panel) ? 0.0 : gravity * now.h;
+    // Nor does it fly on by itself: a waistband drawn down to its skirt went past the edge, which turned it over.
+    constexpr double stillAfter = 0.1;  // seconds
+    const double keeps = isHeldStill(pieces_[piece].panel) ? std::exp(-now.h / stillAfter) : 1.0;
     for (const uint32_t i : pieces_[piece].particles) {
         cloth_.pushedApart[i] = {};
         cloth_.pushedOut[i] = {};
@@ -4258,6 +4261,7 @@ void Solver::moveFreely(std::size_t piece, const Now& now) {
             cloth_.at[i] = cloth_.at[i] + cloth_.held->each;
         }
         if (cloth_.lightness[i] == 0.0) continue;
+        cloth_.speed[i] = cloth_.speed[i] * keeps;
         cloth_.speed[i].y -= falls;
         cloth_.free[i] = cloth_.speed[i];
         cloth_.at[i] = cloth_.at[i] + cloth_.speed[i] * now.h;
