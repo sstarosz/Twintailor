@@ -577,6 +577,8 @@ label on GitHub.
   - Where a garment stays through another, as the School uniform's shirt through its jacket at a shoulder, it is pushed out
     by 4 mm and drawn back again and again. Each push has all near cloth searched anew, up to four times a step, and the step
     then takes about twice as long. At other particle distances nothing is caught there, and it does not.
+  - Cloth held by one row of particles bends too easily right there, as the held row resists only half of the bend: a flap 4 cm
+    long hangs 1.1 to 1.3 times as far as a beam of its stiffness, and 1.7 times with particles 2 cm apart. Held further in, it is right.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
