@@ -207,6 +207,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 
 | Set up | Right answer | From |
 | --- | --- | --- |
+| Three to five sheets with small tilts that start through each other and fall on the floor, 36 random stacks | they come apart and lie on each other; today 5 of the 16 worst do not | the solver at real speed, 25 December 2026 |
+| Two or three panels arranged in exactly one place, upright, that fall in a heap | they start a layer apart, and none goes through another | the Mirrored sleeve sample, 25 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
 | A garment sewn on the avatar, looked at from the first moment | no skin shows through; today it can until every stitch is within 2 cm, 0.3 to 0.6 s | [known limits](known-limits.md) |
 | Cloth sewn on a body and at rest, looked at for 5 s after its seams are shut | nothing moves it again: no jump in its speed when a part of the solver starts or stops | the owner, 22 December 2026 |
@@ -240,6 +242,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A pleated piece sewn under a flat band with room behind it, and with a body close behind it | the pleats' tops lie behind the band and nowhere come through it; `crossings` does not count that, `lapped` in the cloth probe does, and no set-up has such a seam today | the exported mesh, 24 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
 | A tight waistband sewn over a loose shirt, and a hand that then pulls the shirt out of it | the shirt hangs over the band and nothing pushes it back under | cloth of one garment through another, 23 December 2026 |
+| A hand that draws a sheet over cloth at 300 cm/s stops at once, holds it for half a second and lets go, with 16 particle distances from 1.6 to 2.35 cm | the sheet swings on and lies on the other; today some end with a corner of what is under the hand through it | the hand, 23 December 2026 |
 | A sheet on a slope of 17 degrees of cloth, for 10 s | friction holds up to 19.3 degrees, so it stays; today it creeps 0.7 to 1.9 mm | weak spots, 23 December 2026 |
 | A box with sharp edges under a sheet | no edge shows through; today 13 triangles do with 2 cm particles and 2 with 1 cm | weak spots, 23 December 2026 |
 | A sheet hung between two arms 4 mm apart | it hangs still in the middle of the gap, where cloth keeps half of the gap off both arms (decision 0143) | the review of the weak spots, 23 December 2026 |

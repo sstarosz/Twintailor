@@ -1,0 +1,44 @@
+twintailor 5
+next 21
+panel 1 "one sheet" 0 0 -0 0
+arrange -60 220 0 0 90 0 0
+panelfabric 0
+op 2 Rect 1 2 n 40 n 40 0 0
+panel 3 "lower of two" 0 52 -0 0
+arrange 0 220 0 0 90 0 0
+panelfabric 0
+op 4 Rect 1 2 n 40 n 40 0 0
+panel 5 "upper of two" 0 104 -0 0
+arrange 0 221 0 0 90 0 0
+panelfabric 0
+op 6 Rect 1 2 n 40 n 40 0 0
+panel 7 "level" 0 156 -0 0
+arrange 60 220 0 0 90 0 0
+panelfabric 0
+op 8 Rect 1 2 n 40 n 40 0 0
+panel 9 "through it" 0 208 -0 0
+arrange 60 220.3 0 0 0 0 0
+panelfabric 0
+op 10 Rect 1 2 n 30 n 30 0 0
+panel 11 "lower bar" 0 250 -0 0
+arrange 130 150 -31 0 -90 0 0
+panelfabric 0
+op 12 Rect 1 2 n 30 n 2 0 0
+panel 13 "lower cloth" 0 292 -0 0
+arrange 130 150 0 0 -90 0 0
+panelfabric 0
+op 14 Rect 1 2 n 30 n 60 0 0
+panel 16 "upper bar" 0 334 -0 0
+arrange 130 150.6 -31 0 -90 0 0
+panelfabric 0
+op 17 Rect 1 2 n 30 n 2 0 0
+panel 18 "upper cloth" 0 376 -0 0
+arrange 130 150.6 0 0 -90 0 0
+panelfabric 0
+op 19 Rect 1 2 n 30 n 60 0 0
+seam 15 1 11 e 12 0 0 0 e 12 0 0 1 1 1 13 e 14 2 0 1 e 14 2 0 0 0
+seam 20 1 16 e 17 0 0 0 e 17 0 0 1 1 1 18 e 19 2 0 1 e 19 2 0 0 0
+still 11
+still 16
+body hidden
+end

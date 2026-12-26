@@ -35,6 +35,7 @@ struct Crumpled {
     std::vector<std::array<uint32_t, 3>> faces;
     std::vector<std::array<uint32_t, 2>> sides;
     std::vector<char> leftOut;
+    std::vector<uint32_t> layer;  // of each triangle, if the pattern has a crease
 
     explicit Crumpled(uint32_t across, double flatness = 1.0)
     {
@@ -57,19 +58,32 @@ struct Crumpled {
         sheet.assign(at.size(), 0);
         leftOut.assign(at.size(), 0);
     }
+    // A crease up the pattern at `x`.
+    void creaseAt(double x)
+    {
+        crease = x;
+        for (const std::array<uint32_t, 3>& f : faces) layer.push_back((flat[f[0]].x + flat[f[1]].x + flat[f[2]].x) / 3.0 < x ? 0 : 1);
+    }
+    double crease = std::numeric_limits<double>::infinity();
     [[nodiscard]] std::vector<Touch> found(double reach) const 
     {
-        Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}}, leftOut);
+        Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}, false, {}, layer}, leftOut);
         const std::span<const Touch> near = nearby.within(at, reach);
         return {near.begin(), near.end()};
     }
     [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const
     {
         const auto apart = [&](std::initializer_list<uint32_t> ones, std::initializer_list<uint32_t> others) {
+            // Beside a crease two that lie on either side of it are no neighbours, though near in the pattern.
+            const auto on = [&](double side) {
+                const auto in = [&](uint32_t i) { return side * (flat[i].x - crease) >= 0.0; };
+                return std::ranges::all_of(ones, in) && std::ranges::all_of(others, in);
+            };
+            const bool oneLayer = on(-1.0) || on(1.0);
             for (const uint32_t a : ones)
                 for (const uint32_t b : others) {
                     const Vec2 way = flat[a] - flat[b];
-                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || dot(way, way) < 1.5 * 1.5) return false;
+                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || (oneLayer && dot(way, way) < 1.5 * 1.5)) return false;
                 }
             return true;
         };
@@ -162,6 +176,11 @@ TEST_CASE("the search finds just the pairs that trying every pair finds")
     expectAll(partly, 0.7, "cloth with particles left out");
 
     expectAll(Crumpled(16, 0.0), 0.7, "cloth pressed into a thin ring");
+
+    Crumpled creased = cloth;
+    creased.creaseAt(9.0);
+    expectAll(creased, 0.7, "cloth with a crease");
+    EXPECT((creased.found(0.7).size() > cloth.found(0.7).size()), "beside its crease more may touch than in cloth without one");
 }
 
 // #248
@@ -192,16 +211,16 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
     EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
 }
 
-TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not, and across one pressed shut they are said to be")
+TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not")
 {
     const Crumpled cloth(22);
     // A crease along a line of particles across the sheet: every side whose two ends lie on it.
     const double line = cloth.flat[cloth.flat.size() / 2].x;
-    std::vector<PressedSide> creased, shut;
+    std::vector<std::array<uint32_t, 2>> creased;
     for (const std::array<uint32_t, 2>& side : cloth.sides)
-        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back({side[0], side[1], false}), shut.push_back({side[0], side[1], true});
+        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back(side);
     REQUIRE(creased.size() > 5);
-    const auto neighbours = [&](const std::vector<PressedSide>& creases) {
+    const auto neighbours = [&](const std::vector<std::array<uint32_t, 2>>& creases) {
         Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true, creases}, cloth.leftOut);
         const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
         std::vector<Touch> only{found.begin(), found.end()};
@@ -220,9 +239,6 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     std::erase_if(expected, across);
     EXPECT((!expected.empty() && expected.size() < all.size()), "some neighbours lie across the crease, some do not");
     EXPECT((neighbours(creased) == expected), "those across it are passed by, and no others");
-    const std::vector<Touch> atShut = neighbours(shut);
-    EXPECT((atShut == all), "pressed shut it hides none");
-    EXPECT(std::ranges::all_of(atShut, [&](const Touch& touch) { return touch.acrossACrease == across(touch); }), "those across it are known, and no others");
 }
 
 TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
@@ -230,7 +246,7 @@ TEST_CASE("the search passes by a pair that is frozen on both sides, and no othe
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
     std::fill_n(frozen.begin(), frozen.size() / 2, char{1});
-    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}}, cloth.leftOut, frozen);
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, {}}, cloth.leftOut, frozen);
     const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
     const std::vector<Touch> all = cloth.foundInTurn(1.5);
     std::vector<Touch> expected = all;
@@ -258,7 +274,7 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
     std::fill_n(frozen.begin(), frozen.size() / 4, char{1});
-    const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}};
+    const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}, {}};
     Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen), some(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen);
     const std::span<const Touch> all = whole.within(cloth.at, reach);
     some.enclose(cloth.at);
@@ -286,9 +302,9 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
         return touch.apart >= close && touch.apart - moved[most(0, first)] - moved[most(first, 4)] < near;
     });
     EXPECT((!expected.empty()), "some of the rest may have come near");
-    EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, near), expected)), "and is found, in the same order");
+    EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, std::vector<double>(moved.size(), 0.0), near), expected)), "and is found, in the same order");
 
-    std::vector<double> nearest(cloth.at.size(), reach);
+    std::vector<double> nearest(cloth.at.size(), std::numeric_limits<double>::infinity());
     for (const Touch& touch : all)
         for (const uint32_t i : touch.who) nearest[i] = std::min(nearest[i], touch.apart);
     for (uint32_t i = 0; i < cloth.at.size(); ++i) REQUIRE((some.nearestTo(i, cloth.at) == nearest[i]));
@@ -347,7 +363,7 @@ TEST_CASE("what is sewn together passes by each other's neighbours")
     std::vector<uint32_t> sewnFirst(cloth.at.size() + 1, 2), sewnTo{further, 0};
     sewnFirst.front() = 0;
     std::fill_n(sewnFirst.begin() + 1, further, 1U);
-    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo}, cloth.leftOut);
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo, {}}, cloth.leftOut);
     const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
     const auto nextTo = [&](uint32_t i, uint32_t to) { return dot(cloth.flat[i] - cloth.flat[to], cloth.flat[i] - cloth.flat[to]) < 1.5 * 1.5; };
     std::vector<Touch> expected = cloth.foundInTurn(1.5);
