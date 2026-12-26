@@ -1840,6 +1840,8 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
         if (sideFaces_[side][1] != none && !std::ranges::binary_search(creased, sides_[side])) layer_[layerOf(sideFaces_[side][0])] = layerOf(sideFaces_[side][1]);
     for (uint32_t face = 0; face < layer_.size(); ++face) layer_[face] = layerOf(face);
     creased_ = std::move(creased);
+    hasCrease_.assign(cloth.heldUp.size(), 0);
+    for (const std::array<uint32_t, 2>& side : creased_) hasCrease_[cloth.panelOf[side[0]]] = 1;
     double all = 0.0;
     for (const std::array<uint32_t, 2>& side : sides_) all += length(cloth.flat[side[1]] - cloth.flat[side[0]]);
     facesAt_ = AtParticles::of(cloth.flat.size(), faces_);
@@ -2794,9 +2796,11 @@ void SelfContact::findTangles(const Particles& cloth) {
     if (through_.empty() || std::ranges::find(tangled_, 1) == tangled_.end()) return;
     tangleOf_.resize(cloth.at.size());
     std::ranges::iota(tangleOf_, uint32_t{0});
-    // Cloth being sewn keeps its speed. So does a panel through itself while the part of it that is on the wrong side is moved
-    // out: a pressed fold draws itself out by it.
-    const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i) && (fromAnother_[i] != 0 || !wrongParts_.isMovedOut(cloth.panelOf[i])); };
+    // Cloth being sewn keeps its speed. So does a panel with creases that goes through itself, while the part of it that is on
+    // the wrong side is moved out: a pressed fold draws itself out by it. One without, crumpled under other cloth, would be
+    // driven further through itself.
+    const auto drawsItselfOut = [&](uint32_t i) { return fromAnother_[i] == 0 && hasCrease_[cloth.panelOf[i]] != 0 && wrongParts_.isMovedOut(cloth.panelOf[i]); };
+    const auto isOfOne = [&](uint32_t i) { return tangled_[i] != 0 && !cloth.isSewn(i) && !drawsItselfOut(i); };
     for (const Through& one : through_) {
         if (!isOfOne(one.a)) continue;  // or a hand leads it through
         for (const uint32_t i : {one.b, faces_[one.face][0], faces_[one.face][1], faces_[one.face][2]})

@@ -290,6 +290,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<std::array<uint32_t, 2>> creased_;  // the sides that are creases
+    std::vector<char> hasCrease_;                   // of each panel
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels to a third along some way, and how they lay
