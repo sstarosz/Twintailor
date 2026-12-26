@@ -14,6 +14,8 @@
 
 #include "xpbd/Solver.h"
 #include "Expect.h"
+#include "Limb.h"
+#include "twintailor/sim/Body.h"
 
 using namespace twintailor;
 using namespace twintailor::sim;
@@ -241,6 +243,32 @@ TEST_CASE("what a seam draws through the cloth it is sewn to counts as through, 
     };
     EXPECT(isThrough(1), "its threads are still drawn in: left alone there, it was pushed off the cloth it is through, and stayed");
     EXPECT(isThrough(0), "and once they are in");
+}
+
+TEST_CASE("cloth that is moved out of other cloth is not moved into the body it lies on")
+{
+    // One particle of the upper sheet is through the lower one, which lies on a round of the body.
+    const Body body = bodyFrom(tests::limb({-60, -40.15, 2.5}, {60, -40.15, 2.5}, 40.0, 40.0, 96));
+    constexpr double offBody = 0.15;
+    const auto deepest = [&](const DistanceField* field) {
+        TwoSheets sheets;
+        Particles& cloth = sheets.cloth;
+        for (std::size_t i = across * across; i < cloth.at.size(); ++i) cloth.at[i].y = i == across * across + across + 1 ? -0.1 : 0.2;
+        sheets.contact.isOld(cloth, touching, 0.0);
+        sheets.contact.enclose(cloth);
+        sheets.contact.find(cloth, 1.0);
+        sheets.contact.list(cloth, 1.0);
+        sheets.contact.findCrossings(cloth);
+        const std::vector<Vec3> from = cloth.at;
+        sheets.contact.moveOut(cloth, field, offBody);
+        double most = 0.0;  // how much further into the room the body asks for than it was
+        for (std::size_t i = 0; i < from.size(); ++i) most = std::max(most, std::min(offBody, body.field->contact(from[i]).distance) - body.field->contact(cloth.at[i]).distance);
+        return most;
+    };
+    const double without = deepest(nullptr), with = deepest(body.field.get());
+    std::printf("      moved out of other cloth, it comes %.4f cm nearer to the body than it may, and %.4f where the body is told of\n", without, with);
+    REQUIRE(without > 0.005);
+    EXPECT(with < 0.0005, "the body would push it out again, and through the cloth it was moved out of");
 }
 
 TEST_CASE("cloth that is pressed through cloth again each time it is out is left alone in the end")

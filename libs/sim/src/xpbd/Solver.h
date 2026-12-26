@@ -130,7 +130,6 @@ public:
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
-    bool isMovedOut(std::size_t panel) const;               // what is on the wrong side of this one, as far as it is known
     void nothingIsThrough();
     void tryAgain();
     // What it knows from before, for cloth that is made again: Going's last three.
@@ -204,7 +203,7 @@ private:
 //   if (contact.isOld(cloth, touching, untilNext))                 // every few sub-steps
 //       contact.enclose(cloth), contact.find(cloth, reach), contact.list(cloth, reach);
 //   contact.findCrossings(cloth);
-//   contact.moveOut(cloth);
+//   contact.moveOut(cloth, body, offBody);
 //   contact.measureRoom(cloth, touching);
 //   contact.keepInRoom(cloth);                                     // in every one
 //   contact.pushApart(cloth);
@@ -227,7 +226,7 @@ public:
     void find(const Particles& cloth, double reach, double touching = std::numeric_limits<double>::infinity());  // told how near cloth touches, it lists less
     void list(const Particles& cloth, double reach);
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
-    void moveOut(Particles& cloth);              // and that moved back out of it
+    void moveOut(Particles& cloth, const DistanceField* body = nullptr, double offBody = 0.0);  // and that moved back out of it, but not nearer to the body than so much
     void moveLayersTogether(const Particles& cloth);  // moveOut()'s: how far it is moved, so that the layers of one garment keep apart
     void measureRoom(const Particles& cloth, double touching);  // how far each particle may go for now, and what could touch
     // `joined`: the particles that are one point with others, point after point, and where in it each point ends.
@@ -291,6 +290,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     std::vector<std::array<uint32_t, 2>> shortOfShut_;  // the sides that are creases, but for those pressed shut or nearly
     std::vector<char> hasCrease_;                   // of each panel
+    std::vector<char> drawsItselfOut_;              // of each panel: whether it has one and goes through itself
     std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels to a third along some way, and how they lay
@@ -686,7 +686,10 @@ private:
     void lead(uint32_t a, uint32_t b, double longest);
     void findCaught();                        // the corners of triangles that are caught in the body
     void keepToPlanes();                      // no part of a triangle is under one of its planes
-    void keepOffSkin(std::size_t piece);
+    enum class Lift : std::uint8_t { ForGood, ForNow };
+    void keepOffSkin(std::size_t piece, Lift lift);
+    bool liftOffSkin();                       // the same for now, where garments are worn over each other: whether it did
+    void putBack();                           // what that lifted
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
     void readyContact(const std::atomic<bool>* stop = nullptr);  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
@@ -818,6 +821,7 @@ private:
         bool letGo = false;  // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
+    std::vector<Vec3> lifted_;                           // of each particle: how far liftOffSkin() moved it, until it is put back
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::vector<std::vector<Plane>> nearSkinNext_;       // where the next are written, before the two change places
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on

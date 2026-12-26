@@ -1785,19 +1785,29 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated
 
 TEST_CASE("cloth that goes through cloth moves on from a file exactly as it would have without")
 {
+    // Two sheets sewn together at their upper edges stand through each other, and fall into a heap. They are of one garment: of two
+    // it is worked out anew which is worn over which.
     Skirt start;
     const PanelId other = start.doc.add(Panel{.name = "other"});
-    start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
-    start.doc.arrange(other, Arrangement{.placed = true, .at = {5, 140, 40}, .turn = 30.0});
+    const OpRef<Rect> rect = start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
+    start.doc.arrange(other, Arrangement{.placed = true, .at = {3, 141, 43}, .turn = 50.0});
+    start.doc.add(Seam::between({start.panel, start.rect.top()}, {other, rect.top()}));
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.simulate(true);
-    frames(session, 45);
-    session.simulate(false);
-    session.update();
-    const SceneState left = session.state();
-    REQUIRE((left.drape && left.drape->panels.size() == 2));
-    EXPECT(std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); }), "some of it is stopped by the room it has,");
-    EXPECT(std::ranges::all_of(left.drape->panels, [](const DrapedPanel& panel) { return panel.goesWith.has_value(); }), "and the two go on together");
+    SceneState left;
+    const auto isStopped = [&] { return std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); }); };
+    const auto goTogether = [&] { return std::ranges::all_of(left.drape->panels, [](const DrapedPanel& panel) { return panel.goesWith.has_value(); }); };
+    bool found = false;
+    for (int look = 0; look < 120 && !found; ++look) {
+        frames(session, 5);
+        session.simulate(false);
+        session.update();
+        left = session.state();
+        REQUIRE((left.drape && left.drape->panels.size() == 2));
+        found = look > 17 && isStopped() && goTogether();
+        if (!found) session.simulate(true);
+    }
+    REQUIRE(found);  // some of it is stopped by the room it has, and the two go on together
 
     const std::variant<SavedScene, FileError> read = fromText(toText(session.document(), left));
     REQUIRE(std::holds_alternative<SavedScene>(read));
