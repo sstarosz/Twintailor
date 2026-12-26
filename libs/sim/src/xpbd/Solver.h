@@ -707,6 +707,7 @@ private:
     // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
+    void takeSpeedOfOrder(double seconds);  // and they do not fly on by that
     void findGarments();
     void findWhatIsWornOver();   // which garment is over which, when sewing begins
     void findWrongSides();       // which cloth lies on the wrong side of another garment, at the start of a step
@@ -765,6 +766,15 @@ private:
     std::vector<uint32_t> nearestUnder_;  // of each particle: the nearest triangle of the garments worn under its own, at the latest look
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
+    // keepLayersInOrder()'s, for takeSpeedOfOrder(): what it moved apart in this sub-step, and by how much in all.
+    struct PutInOrder {
+        std::array<uint32_t, 4> who{};
+        std::array<double, 4> share{};  // of the way each goes along `way`; less than nothing: against it
+        Vec3 way;
+        double by = 0.0;
+        double all = 0.0;  // how light they are together
+    };
+    std::vector<PutInOrder> putInOrder_;
     std::vector<double> says_;                     // of each thread: how much it says of the order just now, 0 to 1
     std::vector<std::vector<uint32_t>> nearIn_;    // what each stretch of the pairs finds
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <ranges>
 #include <string_view>
 #include <thread>
@@ -1851,10 +1852,16 @@ TEST_CASE("cloth pulled many times its length comes back whole, whatever its siz
                 Body nothing;
                 nothing.floor = noGround;
                 run(cloth, nothing, 0.7);
+                const std::vector<Vec3> was = cloth.positions()[0];
+                cloth.step(nothing);
                 whole += cloth.sound();
-                fastest = std::max(fastest, cloth.fastest());
+                // Beside the fall of the whole sheet, which nothing holds.
+                std::vector<Vec3> went;
+                for (std::size_t i = 0; i < was.size(); ++i) went.push_back(cloth.positions()[0][i] - was[i]);
+                const Vec3 fall = std::accumulate(went.begin(), went.end(), Vec3{}) * (1.0 / static_cast<double>(went.size()));
+                for (const Vec3& of : went) fastest = std::max(fastest, 60.0 * length(of - fall));
             }
-        std::printf("      pulled %.0f times as wide and %.0f times as high: %d of 8 whole\n", longer.x, longer.y, whole);
+        std::printf("      pulled %.0f times as wide and %.0f times as high: %d of 8 whole, the fastest goes %.0f cm/s beside the sheet\n", longer.x, longer.y, whole, fastest);
         EXPECT(whole == 8, "every position of every sheet is still a number");
         EXPECT(fastest < 600.0, "and none is thrown away");
     }
@@ -4560,6 +4567,50 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
+TEST_CASE("a layer that a stitch puts back in its order is put back there, and not thrown past it")
+{
+    // A small sheet is sewn behind the middle of a larger one that is held still, and lies through it all round the stitch.
+    // Moved back within a sub-step, it had the speed of that way: it flew 2 cm on, and the edge of a pleat below its last
+    // stitch was thrown, fell back and was thrown again, for good.
+    Body nothing;
+    nothing.floor = noGround;
+    Behaviour alone;  // only the stitch moves the small sheet
+    alone.collidesWithItself = false;
+    constexpr double behind = 0.15;
+    double furthest = 0.0, stillThrough = 0.0;
+    for (const double through : {0.1, 0.2})
+        for (const double distance : {1.0, 1.5, 2.0}) {
+            Document doc;
+            for (const double wide : {10.0, 6.0}) {
+                const PanelId panel = doc.add(Panel{.name = "sheet"});
+                doc.add(panel, Rect{.width = wide, .height = wide});
+                doc.arrange(panel, Arrangement{.placed = true, .at = {0, 50, 0}});
+            }
+            ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+            std::array<uint32_t, 2> middle{};
+            Placement at(2);
+            for (std::size_t k = 0; k < 2; ++k) {
+                const std::vector<Vec2>& points = mesh.panels[k].points;
+                const double half = k == 0 ? 5.0 : 3.0;
+                middle[k] = static_cast<uint32_t>(std::ranges::min_element(points, {}, [&](Vec2 point) { return std::hypot(point.x - half, point.y - half); }) - points.begin());
+                for (const Vec2 point : points) {
+                    const Vec2 from = point - points[middle[k]];
+                    at[k].push_back({from.x, 50.0 + from.y, k == 0 ? 0.0 : (behind + through) * std::min(1.0, length(from) / distance) - behind});
+                }
+            }
+            mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = middle[0], .panelB = 1, .pointB = middle[1], .seam = {}, .under = behind});
+            Cloth cloth(mesh, at, alone);
+            for (uint32_t point = 0; point < at[0].size(); ++point) cloth.pin(0, point);
+            cloth.step(nothing);
+            for (const Vec3& p : cloth.positions()[1]) furthest = std::max(furthest, -p.z);
+            for (const uint32_t point : std::views::iota(0U, static_cast<uint32_t>(at[1].size())))
+                if (length(mesh.panels[1].points[point] - mesh.panels[1].points[middle[1]]) < 1.5 * distance) stillThrough = std::max(stillThrough, cloth.positions()[1][point].z);
+        }
+    std::printf("      after a step the furthest is %.2f cm behind, and beside the stitch none is more than %.2f cm through\n", furthest, stillThrough);
+    EXPECT(furthest < 0.6, "it stops about where the stitch holds it");
+    EXPECT(stillThrough < 0.1, "and beside the stitch it is back, or nearly");
+}
+
 TEST_CASE("a stitch through layers does not jump from saying which is on top to saying nothing as the cloth folds a hair more there")
 {
     // A small sheet is sewn behind the middle of a larger one that is folded there and held still, and lies through it beside
@@ -4606,6 +4657,50 @@ TEST_CASE("a stitch through layers does not jump from saying which is on top to 
     std::printf("      0.05 degrees more of a fold change a step by at most %.2f cm; the furthest goes %.2f cm\n", jump, furthest);
     EXPECT(furthest > 1.0, "where it says it, the stitch moves the layer back behind the cloth");
     EXPECT(jump < 1.0, "and it stops saying so little by little");
+}
+
+TEST_CASE("two layers sewn together along a row are not moved by where their sides, nearly side by side, happen to cross")
+{
+    // A sheet is sewn behind another of the same mesh that is held still, by two neighbouring particles, and lies through it
+    // beside them. Their sides lie almost along each other, so a hair more of a turn moves the place where two of them cross
+    // from one end to the other. Pushed whole wherever that was, the edge of a stitched-down pleat trembled for good.
+    Document doc;
+    for (int k = 0; k < 2; ++k) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 50, 0}});
+    }
+    ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const std::vector<Vec2>& points = mesh.panels[0].points;
+    const auto nearest = [&](Vec2 to) { return static_cast<uint32_t>(std::ranges::min_element(points, {}, [&](Vec2 at) { return std::hypot(at.x - to.x, at.y - to.y); }) - points.begin()); };
+    const uint32_t first = nearest({5.0, 5.0}), second = nearest({points[first].x, points[first].y + 2.0});
+    constexpr double behind = 0.15, through = 0.1;
+    for (const uint32_t point : {first, second}) mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = point, .panelB = 1, .pointB = point, .seam = {}, .under = behind});
+    Behaviour alone;  // only the stitches move the sheet behind
+    alone.collidesWithItself = false;
+    Body nothing;
+    nothing.floor = noGround;
+    std::vector<Vec3> before;
+    double jump = 0.0;
+    for (double degrees = -3.0; degrees < 3.0; degrees += 0.05) {
+        const double turn = degrees * std::numbers::pi / 180.0;
+        Placement at(2);
+        for (const Vec2 point : points) {
+            const Vec2 from = point - points[first];
+            at[0].push_back({from.x, 50.0 + from.y, 0.0});
+            const double beside = std::min(length(from), length(point - points[second]));
+            at[1].push_back({from.x * std::cos(turn) - from.y * std::sin(turn) + 0.02, 50.0 + from.x * std::sin(turn) + from.y * std::cos(turn), through * std::min(1.0, beside) - behind * (1.0 - std::min(1.0, beside))});
+        }
+        Cloth cloth(mesh, at, alone);
+        for (uint32_t point = 0; point < at[0].size(); ++point) cloth.pin(0, point);
+        cloth.step(nothing);
+        std::vector<Vec3> went;
+        for (std::size_t i = 0; i < at[1].size(); ++i) went.push_back(cloth.positions()[1][i] - at[1][i]);
+        for (std::size_t i = 0; i < before.size(); ++i) jump = std::max(jump, length(went[i] - before[i]));
+        before = std::move(went);
+    }
+    std::printf("      0.05 degrees more of a turn change a step by at most %.3f cm\n", jump);
+    EXPECT(jump < 0.05, "a hair more of a turn changes next to nothing");
 }
 
 TEST_CASE("pleats pressed flat and sewn into a band come to rest", "[slow]")

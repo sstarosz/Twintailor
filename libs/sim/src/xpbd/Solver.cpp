@@ -468,6 +468,7 @@ Solver::Solver(const ClothMesh& mesh, const Drape& given, Behaviour behaviour, c
         const auto same = [](const Layered& one) { return std::pair{one.particle, one.face}; };
         std::ranges::stable_sort(layered_, {}, same);
         layered_.erase(std::ranges::unique(layered_, {}, same).begin(), layered_.end());
+        putInOrder_.reserve(layered_.size() + layeredSides_.size());
     }
     if (stop && *stop) return;
     // A seam that folds the cloth: where two neighbours on one side's outline are sewn to two neighbours on
@@ -1427,6 +1428,7 @@ Vec3 between(const std::vector<Vec3>& at, const std::array<uint32_t, 4>& who, co
 
 
 
+constexpr double leastMoved = 1e-4;      // cm: moved out less than this, cloth is left as it is; else what stays through cloth is looked through at every step for good
 constexpr double knownPart = 3.0;       // times: how much further cloth is moved out where it is known which part goes back
 constexpr double lessEach = 0.99;       // how much less a part is moved, from one time to the next, while there is not less of it than ever
 constexpr double moreAgain = 1.002;     // and how much more again while none is on the wrong side
@@ -2394,7 +2396,8 @@ void SelfContact::moveOut(Particles& cloth, const DistanceField* body, double of
         constexpr double whereKnown = 6.0;
         const char wrong = cloth.wrongSide.empty() ? char{0} : cloth.wrongSide[i];
         const double far = goesFar_[i] > 0.0 ? knownPart * outAtATime * typicalSide_ * goesFar_[i] : wrong == 0 ? most : wrong == comesOut ? whereKnown * outAtATime * typicalSide_ : whereKnown * most;
-        push_[i] = wayOut_[i] * (far / std::max(asked, 1.0));
+        const double by = far * std::min(asked, 1.0);
+        if (by >= leastMoved) push_[i] = wayOut_[i] * (by / asked);
     }
     moveLayersTogether(cloth);
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
@@ -3545,6 +3548,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     // they have. The others, most of them in cloth at rest, cost one look a step.
     constexpr double sure = 0.03;  // cm
     constexpr double twoSteps = 2.0 * stepSeconds;
+    putInOrder_.clear();
     if (layered_.empty() && layeredSides_.empty()) return;
     // How much each stitch says of the order just now: nothing if it is open, or on a fold, where the cloth has no one way
     // (findFront) and no side to stay on, and more the flatter the cloth is there. Switched on and off at a limit, what it
@@ -3558,10 +3562,16 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     // whole up to there and not at all past it, layers that other cloth keeps out of order were thrown to and fro for good.
     const auto within = [](double in) { return std::min(1.0, 4.0 * in); };
     constexpr double partBack = 0.75;  // of the way back into order at a time: all of it at once, the cloth does not rest
-    const auto moved = [&](uint32_t particle, Vec3 by) { cloth_.at[particle] = cloth_.at[particle] + by; };
     constexpr double apartAtLeast = 0.05;  // cm: two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
     const auto apartOf = [&](const Thread& thread) { return std::min(std::abs(thread.under) / 2.0, apartAtLeast); };
     constexpr double nearly = 0.3;  // cm, and of a side: this near to lying over each other out of order, a pair is looked at every time
+    const auto setApart = [&](const std::array<uint32_t, 4>& who, const std::array<double, 4>& share, Vec3 way, double push) {
+        double all = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) all += share[k] * share[k] * cloth_.lightness[who[k]];
+        if (all <= 0.0) return;
+        for (std::size_t k = 0; k < 4; ++k) cloth_.at[who[k]] = cloth_.at[who[k]] + way * (push * share[k] * cloth_.lightness[who[k]] / all);
+        putInOrder_.push_back({who, share, way, push, all});
+    };
     // Whether the two sides lie over each other, or nearly; out of order, they are moved apart if `moves` says so.
     const auto sides = [&](const LayeredSides& one, bool moves) {
         if (says_[one.thread] <= 0.0) return false;
@@ -3584,13 +3594,12 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
             if (short_ <= -std::min(nearly, sure + twoSteps * std::max(nearing, 0.0))) return false;
         }
         if (!moves || short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
-        const double push = partBack * short_ * within(std::min({s, 1.0 - s, t, 1.0 - t})) * says_[one.thread] * notTooFar;
-        const std::array<double, 4> share{1.0 - s, s, 1.0 - t, t};
-        const std::array<uint32_t, 4> who{one.under[0], one.under[1], one.over[0], one.over[1]};
-        double all = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) all += share[k] * share[k] * cloth_.lightness[who[k]];
-        if (all <= 0.0) return true;
-        for (std::size_t k = 0; k < 4; ++k) moved(who[k], up * ((k < 2 ? -1.0 : 1.0) * push * share[k] * cloth_.lightness[who[k]] / all));
+        // Where two that are nearly side by side cross, as the two rows of a stitched-down pleat are, a hair decides: a turn by one
+        // degree moves it by a quarter of a side. Pushed whole there, the edge of the pleat trembled for good.
+        constexpr double crossing = 0.09;  // square of the sine of the angle between them from which on it is sure where: 17 degrees
+        const double howSure = std::min(1.0, det / (crossing * uu * oo));
+        const double push = partBack * short_ * within(std::min({s, 1.0 - s, t, 1.0 - t})) * says_[one.thread] * notTooFar * howSure;
+        setApart({one.under[0], one.under[1], one.over[0], one.over[1]}, {s - 1.0, -s, 1.0 - t, t}, up, push);
         return true;
     };
     // The same of a particle and a triangle.
@@ -3620,12 +3629,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
         }
         if (!moves || short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
         const double push = partBack * short_ * within(std::min({b0, b1, b2})) * says_[one.thread] * sameWay;
-        const std::array<double, 3> share{b0, b1, b2};
-        double all = cloth_.lightness[one.particle];
-        for (std::size_t k = 0; k < 3; ++k) all += share[k] * share[k] * cloth_.lightness[one.face[k]];
-        if (all <= 0.0) return true;
-        moved(one.particle, facing * (side * push * cloth_.lightness[one.particle] / all));
-        for (std::size_t k = 0; k < 3; ++k) moved(one.face[k], facing * (-side * push * share[k] * cloth_.lightness[one.face[k]] / all));
+        setApart({one.particle, one.face[0], one.face[1], one.face[2]}, {side, -side * b0, -side * b1, -side * b2}, facing, push);
         return true;
     };
     if (lookAtAll) {
@@ -3646,6 +3650,19 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     }
     for (const uint32_t n : layeredSidesNow_) sides(layeredSides_[n], true);
     for (const uint32_t n : layeredNow_) particle(layered_[n], true);
+}
+
+// Two layers put back in their order a millimetre at once would fly on by that: the edge of a pleat below its last stitch was
+// thrown, fell back out of order and was thrown again, for good. So what is left of it as speed at the end of the sub-step is
+// taken away. What only answered to the pull of folds and lengths has left none: layers that lean on their order rest so.
+void Solver::takeSpeedOfOrder(double seconds) {
+    for (const PutInOrder& one : putInOrder_) {
+        double parting = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) parting += one.share[k] * dot(cloth_.speed[one.who[k]], one.way);
+        const double lost = std::clamp(parting, 0.0, one.by / seconds);
+        if (lost == 0.0) continue;
+        for (std::size_t k = 0; k < 4; ++k) cloth_.speed[one.who[k]] = cloth_.speed[one.who[k]] - one.way * (lost * one.share[k] * cloth_.lightness[one.who[k]] / one.all);
+    }
 }
 
 // Of each panel, the garment it is of: the first of the panels that seams join it to.
@@ -4709,6 +4726,7 @@ void Solver::step(const Body& body, const std::atomic<bool>* stop) {
             takeSpeed(piece, now);
             laps.lap(StepPart::Speed);
         });
+        takeSpeedOfOrder(now.h);
         if (behaviour_.collidesWithItself) contact_.takeBounce(cloth_, now.h), contact_.moveTanglesAsOne(cloth_), contact_.keepGoing(cloth_, std::max(0.0, 1.0 - behaviour_.airDrag * now.h));
         lap(StepPart::Speed);
         if (isAnySlowed())

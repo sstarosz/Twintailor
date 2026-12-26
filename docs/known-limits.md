@@ -601,9 +601,6 @@ label on GitHub.
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
-  - The Flared pleated skirt with its pleats stitched down 40 cm, in place of the sample's length, ends with its waistband through the
-    skirt, at about 100 places, from 12 of 16 starts that differ by hundredths of a millimetre. Two particles there can go
-    a few tenths of a millimetre to and fro for good.
   - The number of crossings changes much with small changes: the order in which
     pairs are pushed apart, how often near cloth is looked for. The same
     pleated skirt ended with 5 to 160 crossings in such trials.
@@ -633,6 +630,10 @@ label on GitHub.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
   - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: a curtain pushed into
     another so in 4 of 12 trials with 1 to 2 cm between particles, at one to twenty places, and a sheet drawn over itself in 3.
+  - A loose sheet pulled to many times its size and let go draws itself together slowly: pulled to 12 times in 0.6 to 0.7 s, where
+    it would in 0.1 s if it did not look out for itself, and it took 0.4 s before cloth had room along its way (0132). Until
+    then it also falls at a third to a half of its speed. Each particle has room for so much way at once, and the pull uses it
+    up. Stretched by a tenth, as cloth in use is, it is back in 0.02 s.
   - A loose sheet that a hand draws by one place at 2 to 3 m a second can leave a part behind, stretched to twice its length and
     more, where it folds onto itself behind the hand: at 4 of 48 speeds. Below 2 m a second it did at none.
   - A draped piece made much longer at once starts with its new cloth through itself, and can stay so: a skirt made 20 cm
@@ -654,6 +655,9 @@ label on GitHub.
     ([decision 0125](decisions/0125-two-layers-lie-as-far-apart-as-those-two-are-thick.md)).
   - Garments of thin fabrics worn over each other (the School uniform sample) can keep crossings, at the armholes and the
     shoulders, where the inner one is pressed between the body and the outer one. A pull by hand brings it back under.
+  - Under the arms the School uniform's jacket goes through its own sleeves, and in some runs at more places than before cloth had
+    room along its way (0132): 39 after 8 seconds in one, 13 to 26 in four others, where it was 16. Over 24 sizes of particles
+    it is fewer after 4 seconds, 26 on average where it was 32. The cloth is pinched there between the arm and the side.
 - A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
   band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
   to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
