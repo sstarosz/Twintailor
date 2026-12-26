@@ -574,6 +574,9 @@ label on GitHub.
     10 ms on average for the T-shirt, 15 ms for the T-shirt and trousers, 12 ms for the pleated skirt, 56 ms for
     the fitted shirt and trousers and 94 ms for the School uniform, on a processor with 8 cores. Finer particles and a fabric
     5 mm thick take longer.
+  - Where a garment stays through another, as the School uniform's shirt through its jacket at a shoulder, it is pushed out
+    by 4 mm and drawn back again and again. Each push has all near cloth searched anew, up to four times a step, and the step
+    then takes about twice as long. At other particle distances nothing is caught there, and it does not.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
