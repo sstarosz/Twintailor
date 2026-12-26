@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -284,8 +285,11 @@ void DistanceField::findRounds(const BodySurface& surface) {
             for (int j = 0; i + j <= parts; ++j)
                 if (i != parts && j != parts && i + j != 0) look(a + (b - a) * (static_cast<double>(i) / parts) + (c - a) * (static_cast<double>(j) / parts));
     }
-    for (std::size_t i = 0; i < outBy.size(); ++i)
-        if (outBy[i] > 0.0F) rounds_.push_back({i, outBy[i]});
+    isRound_.assign(outBy.size() / 64 + 1, 0), roundsBefore_.assign(isRound_.size(), 0);
+    for (std::size_t i = 0; i < outBy.size(); ++i) {
+        if (i % 64 == 0) roundsBefore_[i / 64] = static_cast<uint32_t>(rounds_.size());
+        if (outBy[i] > 0.0F) isRound_[i / 64] |= uint64_t{1} << (i % 64), rounds_.push_back(outBy[i]);
+    }
 }
 
 // Every grid point within the band of a triangle gets its distance to the
@@ -552,8 +556,9 @@ Contact DistanceField::contact(Vec3 point) const {
 
 Contact DistanceField::contactOnRounds(Vec3 point) const {
     return contactBy(point, [this](std::size_t i) {
-        const auto round = std::ranges::lower_bound(rounds_, i, {}, &Round::point);
-        return static_cast<double>(distance_[i]) - (round != rounds_.end() && round->point == i ? round->by : 0.0F);
+        if (isRound_.empty()) return static_cast<double>(distance_[i]);
+        const uint64_t bits = isRound_[i / 64], bit = uint64_t{1} << (i % 64);
+        return static_cast<double>(distance_[i]) - ((bits & bit) != 0 ? rounds_[roundsBefore_[i / 64] + static_cast<std::size_t>(std::popcount(bits & (bit - 1)))] : 0.0F);
     });
 }
 

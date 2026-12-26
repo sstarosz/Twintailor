@@ -22,6 +22,9 @@ loses its force while seams close, and why one has to wait for it.
   not slowed: a jacket's body and sleeve then went through each other at the armhole at 56 places, not 32 (mean of 40), and the
   walls of a box of card at 22 places on their way, not 6 (mean of 24). Nor is a piece that its seam gathers, as a ruffle, or
   folds: it has to turn as fast as the seam draws it in.
+- Such a piece also loses the speed it has within 0.1 s. It has no weight, so nothing else slows it: a waistband drawn down to its
+  skirt at 1 m a second went past the edge, which turned it over. A band 3 cm wide, drawn 8 to 16 cm to a sheet, turned over at 15 of
+  21 starts, now at 3. Its seams shut as soon as before, because the seam draws it anew in every sub-step.
 - From then on they have their weight, also when a seam elsewhere, or one of their own, stays open.
 - All other cloth has its weight from the first moment.
 

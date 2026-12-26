@@ -94,11 +94,11 @@ private:
     double steepest_ = 0.0;
     int nx_ = 0, ny_ = 0, nz_ = 0;
     std::vector<float> distance_;
-    struct Round {
-        std::size_t point = 0;  // of the grid
-        float by = 0.0F;        // how much nearer the skin is
-    };
-    std::vector<Round> rounds_;  // by their points
+    // How much nearer the skin is at some of the grid's points, by those points: a bit of each point says whether it is one of
+    // them, and beside each 64 of these is how many there are before them.
+    std::vector<float> rounds_;
+    std::vector<uint64_t> isRound_;
+    std::vector<uint32_t> roundsBefore_;
     // The cells with a gap in them between two parts of the skin, by their lowest corners, and how far each of the
     // two is from each corner.
     std::vector<std::size_t> gapCells_;

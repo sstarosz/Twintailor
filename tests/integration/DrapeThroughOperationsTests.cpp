@@ -42,6 +42,7 @@ namespace {
 struct Shaping {
     double length = 30.0;    // cm
     double fullness = 1.2;   // the skirt's width at its top, of the band's length
+    double above = 6.0, below = 14.7;  // the cone's radius at its top and at its foot, in cm
 };
 
 struct Skirt {
@@ -64,7 +65,7 @@ struct Skirt {
         doc.arrange(front, Arrangement{.placed = true, .at = {0, 52, 11.5}, .wrap = 175});
         doc.arrange(back, Arrangement{.placed = true, .at = {0, 52, -11.5}, .turn = 180, .wrap = 175});
         doc.arrange(band, Arrangement{.placed = true, .at = {0, 69.5, 8.7}, .wrap = 358});
-        doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "cone", .surface = tests::limb({0, 79, 0}, {0, 27, 0}, 6, 14.7, 48)}));
+        doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "cone", .surface = tests::limb({0, 79, 0}, {0, 27, 0}, shaping.above, shaping.below, 48)}));
         layOutOnTheTable(doc);
     }
 };
@@ -258,9 +259,6 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
     }
 }
 
-// The layers of new pleats go through each other here and there as they come to rest, at 56 to 130 places in one skirt
-// and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
-// They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
 // The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
 // ones (they slip without their speed, and when near cloth is searched for anew) and loose ones that go through themselves (they jump when that is pushed out at
 // full strength again).
@@ -290,12 +288,16 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
     CHECK(redone / still < 0.1);
 }
 
+// The layers of new pleats go through each other here and there as they come to rest, at none to 84 places in one skirt
+// and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
+// They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
+// They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
 TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one", "[slow]")
 {
     std::size_t through = 0, skirts = 0;
     for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0})
         for (const bool atTheHem : {false, true}) {
-            Hanging in(Shaping{.length = length, .fullness = 1.0});
+            Hanging in(Shaping{.length = length, .fullness = 1.0, .above = 7.0, .below = 8.5});
             done(in.session, AddPleats{in.skirt.back, atTheHem ? in.skirt.whole.bottom() : in.skirt.whole.top()});
             in.play(2.0);
             const Shape after = shapeOf(in.session);
@@ -304,7 +306,7 @@ TEST_CASE("pleats folded into skirts that hang go through themselves at far fewe
         }
     const double mean = static_cast<double>(through) / static_cast<double>(skirts);
     std::printf("      pleats folded into %zu skirts: %.0f places through cloth in each, by the mean\n", skirts, mean);
-    CHECK(mean < 140.0);
+    CHECK(mean < 80.0);
 }
 
 TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when it is cut and when its side is pulled")

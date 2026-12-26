@@ -85,6 +85,16 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
   came out crumpled through itself.
 - **Cloth in a heap no longer goes through itself**, and layers that touch come
   to rest instead of shaking.
+- **Cloth falls and slides as fast as it should**: near other cloth it went no
+  faster than about 1 m a second. Pulled in 3D it follows the pointer evenly,
+  without jerks.
+- **A sleeve sewn over or under another lies smooth within a second or two**, where
+  it lay crumpled through itself.
+- **Cloth is as stiff as its fabric says**: it was up to a third too stiff, and now
+  droops and folds more softly.
+- **Pleats hang still**, thick and tightly folded ones too.
+- **Panels arranged in one place** start a layer apart, and no longer fall through
+  each other. Sheets that start through each other come apart more often.
 - **A lining stays inside its skirt** nearly everywhere, where it came out through
   the folds in many places.
 - **A waistband stays up while it is sewn**: it could fold over on its way to the
