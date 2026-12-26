@@ -55,7 +55,8 @@ struct InPattern {
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
     bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
-    std::span<const std::array<uint32_t, 2>> creased{};  // the sides on creases pressed short of shut: neighbours of one layer on either side of one, as where it ends, are passed by
+    // The sides on creases pressed short of shut. Neighbours of one layer on either side of one, as where it ends, are passed by.
+    std::span<const std::array<uint32_t, 2>> creased{};
     // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
     // beside the crease between them, so they are neighbours there only where they have a particle in common. Empty: no creases.
     std::span<const uint32_t> layer{};
