@@ -2161,6 +2161,11 @@ double SelfContact::atLeastApart(const Touch& touch) const {
     return touch.apart - (touch.sides ? std::max(one, between) + other : one + std::max(between, other));
 }
 
+// Drawn to its seam, cloth has to find its way past what lies beside the seam's other side: kept from it, some seams never shut.
+bool SelfContact::isDrawnTogether(const Particles& cloth, const Touch& touch) {
+    return touch.seam != Touch::noSeam && cloth.isSewn(touch.who[0]);
+}
+
 Nearest SelfContact::nearestLaidFlat(const Touch& touch) const {
     if (touch.seam == Touch::noSeam) return nearestOf(touch, flatAt_);
     return nearestOf({.who = {0, 1, 2, 3}, .sides = touch.sides}, nearby_->laidFlat(touch, flatAt_));
@@ -2228,6 +2233,7 @@ void SelfContact::findCrossings(const Particles& cloth) {
     throughIn_.ready(parts, sides_.size());
     // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
     const auto lookAtPair = [&](const Touch& pair, Finds<Through>::Into& found) {
+        if (isDrawnTogether(cloth, pair)) return;
         if (lookAtSide_[pair.which[0]] == 0 && lookAtSide_[pair.which[1]] == 0) return;
         const std::array<uint32_t, 4>& who = pair.who;
         for (const uint32_t face : sideFaces_[pair.which[1]])
@@ -2456,7 +2462,7 @@ void SelfContact::moveLayersTogether(const Particles& cloth) {
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         for (const Touch& touch : near.subspan(from, to - from)) {
             const std::array<uint32_t, 4>& who = touch.who;
-            if ((isMoved_[who[0]] | isMoved_[who[1]] | isMoved_[who[2]] | isMoved_[who[3]]) == 0) continue;
+            if ((isMoved_[who[0]] | isMoved_[who[1]] | isMoved_[who[2]] | isMoved_[who[3]]) == 0 || isDrawnTogether(cloth, touch)) continue;
             const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
             if (garmentOf_[its] != garmentOf_[theirs]) continue;
             if (tangled_[who[0]] != 0 && tangled_[who[3]] != 0) continue;  // through each other already
@@ -2617,6 +2623,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         std::vector<Wall> walls = std::move(wallsIn_[stretch]);
         std::vector<std::array<uint32_t, 2>> goTogether = std::move(goTogetherIn_[stretch]);
         const auto look = [&](const Touch& touch) {
+            if (isDrawnTogether(cloth, touch)) return;
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
             const double atLeast = atLeastApart(touch);

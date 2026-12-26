@@ -117,10 +117,15 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - What shares a particle, or a point of the seam, is passed by always, as inside a panel.
 - They are asked for a whole layer of room, not for the wedge of a fold: no fold is pressed there, and with the wedge's room 8 of
   60 went on failing, as the stitches have the last word in a sub-step and pull the two through what little room is left.
+- Only once the seams of the garment are shut. Drawn to its seam, cloth has to find its way past what lies there.
 
 What follows, on Linux:
 
-- The hem goes through itself at 1 of those 60 distances, and at none of 24 from 1.55 to 2.5 cm (before 6). At 6 of the 60 a part of it ends
-  inside the tube, which twists under it, with nothing through anything: the rating counts that as wrong too.
+- The hem goes through itself at none of those 60 distances, and at none of 24 from 1.55 to 2.5 cm (before 6). At 2 of the 60 and 5 of the
+  24 a part of it ends inside the tube, which twists under it, with nothing through anything: the rating counts that as wrong too.
 - A sheet of two halves that sinks in a heap whose folds run aslant to its seam goes through itself at 1 of 24 distances, before at 9.
   The same sheet of one piece does at 3.
+
+Tried, and not kept: to look at them while the seams are drawn shut too. A T-shirt then went through itself at 10 places and not 19 (mean of 48
+starts; 23 before), but its seams took 0.51 seconds to shut and not 0.38, and at 2 of the 48 starts they were not shut after 2 seconds.
+From when all stitches are within 2 cm: 20 places, and one start that did not shut.

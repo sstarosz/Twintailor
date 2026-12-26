@@ -281,6 +281,7 @@ public:
 private:
     friend struct SolverParts;
     template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
+    static bool isDrawnTogether(const Particles& cloth, const Touch& touch);  // by a seam that is not shut yet, on either side of which they lie
     // The same for a pair with the cloth laid flat, across a seam too: how near the two are there.
     Nearest nearestLaidFlat(const Touch& touch) const;
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
