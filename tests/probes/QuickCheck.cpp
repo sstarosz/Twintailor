@@ -6,7 +6,8 @@
 // A few samples are draped from several starts. For each, out/check has a picture of the two versions one above the other, as
 // the sample opens and close up where the fault is, with the places marked. The verdict says where to look first.
 //
-//   twintailor_quick_check out/check 15 skirt.twintail --starts 4 --seconds 3 --name mine --beside main   (other garments)
+//   twintailor_quick_check out/check 15 --name mine --beside main   (the School uniform, for 8 seconds: does it come to rest?)
+//   twintailor_quick_check out/check 13 skirt.twintail --starts 4 --seconds 3 --name mine --beside main   (other garments)
 //   twintailor_quick_check out/check --name again --beside main --from 100   (main once more, from other starts: how much is chance)
 
 #include <algorithm>
@@ -75,6 +76,8 @@ struct Garment {
     unsigned starts = 4;
     double others = 0.0;   // seconds of cloth from the other starts, where a fault shows sooner; 0: as many
     std::optional<Pull> pull{};
+    unsigned nearby = 1;   // the first so many starts have the sample's own particles, each but the first moved by a hair
+    bool untilCalm = false;  // it is played long enough to hang still
 };
 
 // The Pleated skirt's waistband folds over at a few starts of a hundred, within half a second: many short ones.
@@ -83,6 +86,8 @@ const std::vector<Garment> usual{
     {.scene = "9", .seconds = 2.0, .starts = 6},
     {.scene = "12", .seconds = 1.5, .starts = 4, .pull = Pull{.panel = "left cuff", .by = {-6.0, 22.0, 6.0}}},
 };
+// Garments worn over each other, until they hang still: minutes, so it is played only when it is asked for.
+const Garment uniform{.scene = "15", .seconds = 8.0, .starts = 8, .nearby = 4, .untilCalm = true};
 
 // ---- What is seen ----
 
@@ -109,6 +114,7 @@ struct Seen {
     double throughCloth = 0.0, throughLap = 0.0, skinShows = 0.0;  // places
     double fastest = 0.0;     // cm/s
     double sewnAfter = 0.0;   // seconds; as long as it was played, if it was not sewn by then
+    double stillMoves = 0.0;  // cm/s: the fastest particle, on average over the last quarter of the time
     double top = 0.0;         // cm above the floor
     double size = 1.0;        // of its particles, beside the sample's own
     bool whole = true;        // no particle was lost
@@ -121,6 +127,7 @@ constexpr double turnedOver = 100.0;
 // where it stands up.
 constexpr double standsUp = 125.0;
 constexpr double shareThatShows = 0.15;
+constexpr double calm = 2.0;  // cm/s: slower than that a garment looks still
 constexpr double narrow = 10.0;  // cm, on average across its longest edge
 
 double lengthOf(const PanelMesh& panel, const EdgeParticles& edge) {
@@ -237,9 +244,9 @@ void findCrossings(ClothMesh mesh, Placement at, const BodySurface& skin, Seen& 
     }
 }
 
-Seen lookAt(const Document& doc, const ClothMesh& mesh, const Cloth& cloth, const BodySurface& skin, double sewnAfter, double size, bool pulled) {
+Seen lookAt(const Document& doc, const ClothMesh& mesh, const Cloth& cloth, const BodySurface& skin, double sewnAfter, double stillMoves, double size, bool pulled) {
     Seen seen;
-    seen.fastest = cloth.fastest(), seen.sewnAfter = sewnAfter, seen.size = size, seen.whole = cloth.sound();
+    seen.fastest = cloth.fastest(), seen.sewnAfter = sewnAfter, seen.stillMoves = stillMoves, seen.size = size, seen.whole = cloth.sound();
     const Placement& at = cloth.positions();
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         seen.pieces.push_back({.at = at[p], .triangles = mesh.panels[p].triangles, .thin = isNarrow(mesh.panels[p])});
@@ -260,17 +267,24 @@ struct Played {
 
 // Start 0 is the garment as it opens. The others have their particles nearer together or further apart, by up to a fifth:
 // another mesh, so that a fault that hangs on where particles happen to lie shows at some of them.
-double sizeOf(unsigned start) {
+double sizeOf(unsigned start, unsigned nearby) {
     double whole = 0.0;
-    return start == 0 ? 1.0 : 0.8 + 0.4 * std::modf(start * 0.6180339887498949, &whole);
+    return start < nearby ? 1.0 : 0.8 + 0.4 * std::modf(start * 0.6180339887498949, &whole);
 }
 
 Played play(const Garment& garment, Document doc, const Body& body, const BodySurface& skin, unsigned start) {
-    const double size = sizeOf(start);
-    if (start > 0)
+    const double size = sizeOf(start, garment.nearby);
+    if (size != 1.0)
         for (const PanelId panel : doc.panels()) doc.setParticleDistance(panel, size * doc.get(panel).particleDistance.value_or(defaultParticleDistance));
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Placement opened = arranged(doc, mesh);
+    if (start > 0 && size == 1.0) {
+        std::mt19937_64 numbers(start);
+        const auto aHair = [&] { return 0.003 * (static_cast<double>(numbers() >> 11) * 0x1p-52 - 1.0); };  // cm, up to
+        for (std::vector<Vec3>& panel : opened)
+            for (Vec3& at : panel) at = at + Vec3{aHair(), aHair(), aHair()};
+    }
+    Cloth cloth(mesh, opened);
     std::vector<uint32_t> leftOut, frozen;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.inactive, mesh.panels[p].panel)) leftOut.push_back(p);
@@ -279,17 +293,21 @@ Played play(const Garment& garment, Document doc, const Body& body, const BodySu
     Played played;
     double stepping = 0.0;  // seconds of the clock
     int steps = 0;
-    double sewnAfter = -1.0;
+    double sewnAfter = -1.0, lately = 0.0;
+    int stepsLately = 0;
     const auto run = [&](double until, auto&& before) {
+        const double late = until - 0.25 * (until - cloth.time());
+        lately = 0.0, stepsLately = 0;
         while (cloth.time() < until - 1e-6 && cloth.sound()) {
             before();
             const Clock::time_point began = Clock::now();
             cloth.step(body);
             stepping += secondsSince(began), ++steps;
             if (sewnAfter < 0.0 && !cloth.sewing()) sewnAfter = cloth.time();
+            if (cloth.time() > late) lately += cloth.fastest(), ++stepsLately;
         }
     };
-    const auto look = [&](bool pulled) { played.looks.push_back(lookAt(doc, mesh, cloth, skin, sewnAfter < 0.0 ? cloth.time() : sewnAfter, size, pulled)); };
+    const auto look = [&](bool pulled) { played.looks.push_back(lookAt(doc, mesh, cloth, skin, sewnAfter < 0.0 ? cloth.time() : sewnAfter, lately / std::max(stepsLately, 1), size, pulled)); };
     run(start == 0 || garment.others == 0.0 ? garment.seconds : garment.others, [] {});
     look(false);
     if (garment.pull) {
@@ -339,7 +357,7 @@ void write(const std::filesystem::path& path, const Look& look) {
         for (const Piece& piece : seen.pieces) keeping::writeAll(out, piece.at), keeping::writeAll(out, piece.triangles), keeping::write(out, piece.thin);
         keeping::writeAll(out, seen.marks);
         keeping::writeAll(out, std::vector<char>(seen.turnedSeam.begin(), seen.turnedSeam.end()));
-        for (const double number : {seen.turned, seen.throughCloth, seen.throughLap, seen.skinShows, seen.fastest, seen.sewnAfter, seen.top, seen.size, seen.whole ? 1.0 : 0.0}) keeping::write(out, number);
+        for (const double number : {seen.turned, seen.throughCloth, seen.throughLap, seen.skinShows, seen.fastest, seen.sewnAfter, seen.stillMoves, seen.top, seen.size, seen.whole ? 1.0 : 0.0}) keeping::write(out, number);
     }
 }
 std::optional<Look> read(const std::filesystem::path& path) {
@@ -358,7 +376,7 @@ std::optional<Look> read(const std::filesystem::path& path) {
         double whole = 0.0;
         if (!keeping::readAll(in, seen.marks) || !keeping::readAll(in, seam)) return std::nullopt;
         seen.turnedSeam.assign(seam.begin(), seam.end());
-        for (double* const number : {&seen.turned, &seen.throughCloth, &seen.throughLap, &seen.skinShows, &seen.fastest, &seen.sewnAfter, &seen.top, &seen.size, &whole})
+        for (double* const number : {&seen.turned, &seen.throughCloth, &seen.throughLap, &seen.skinShows, &seen.fastest, &seen.sewnAfter, &seen.stillMoves, &seen.top, &seen.size, &whole})
             if (!keeping::read(in, *number)) return std::nullopt;
         seen.whole = whole != 0.0;
     }
@@ -561,7 +579,7 @@ struct Finding {
     std::string text;
 };
 
-std::vector<Finding> judge(const Look& now, const std::optional<Look>& before, const std::string& other) {
+std::vector<Finding> judge(const Look& now, const std::optional<Look>& before, const std::string& other, bool untilCalm) {
     std::vector<Finding> findings;
     const auto valuesOf = [](const Look& look, auto what) {
         std::vector<double> values;
@@ -610,9 +628,26 @@ std::vector<Finding> judge(const Look& now, const std::optional<Look>& before, c
     places("cloth goes through cloth", [](const Seen& seen) { return seen.throughCloth; });
     places("a layer goes through the one sewn over it", [](const Seen& seen) { return seen.throughLap; });
     places("the skin shows", [](const Seen& seen) { return seen.skinShows; });
+    if (untilCalm) {
+        const auto says = [&](const Look& look) {
+            std::string speeds;
+            for (const Seen& seen : look.starts) speeds += std::format("{}{:.0f}", speeds.empty() ? "" : " ", seen.stillMoves);
+            return std::format("{} of {} starts ({} cm/s)", std::ranges::count_if(look.starts, [](const Seen& seen) { return seen.stillMoves > calm; }), look.starts.size(), speeds);
+        };
+        // By how many times faster, not by how much: one start that shakes would outweigh all others.
+        const auto times = [](const Seen& seen) { return std::log(0.1 + seen.stillMoves); };
+        std::string text = "does not come to rest at " + says(now);
+        int rank = 0;
+        if (before) {
+            text += "; " + other + ": " + says(*before);
+            const double chance = chanceOf(valuesOf(*before, times), valuesOf(now, times));
+            rank = chance < worse ? 2 : chance < 0.2 ? 1 : 0;
+        }
+        findings.push_back({rank, text});
+    }
     const Seen& opens = now.starts[0];
     const Seen* const opened = before ? &before->starts[0] : nullptr;
-    if (opens.fastest > 10.0 && (!opened || opens.fastest > 2.0 * opened->fastest))
+    if (!untilCalm && opens.fastest > 10.0 && (!opened || opens.fastest > 2.0 * opened->fastest))
         findings.push_back({1, std::format("some cloth still moves at {:.0f} cm/s as it opens{}", opens.fastest, opened ? std::format("; {}: {:.0f}", other, opened->fastest) : "")});
     if (opened) {
         if (std::abs(opens.top - opened->top) > 2.0) findings.push_back({1, std::format("its top is at {:.0f} cm above the floor; {}: {:.0f}", opens.top, other, opened->top)});
@@ -711,6 +746,7 @@ int main(int argc, char** argv) {
         else if (word.starts_with("--")) return std::fprintf(stderr, "%s is not understood. The first lines of QuickCheck.cpp say how to run it.\n", argv[i]), 1;
         else if (folder.empty()) folder = word;
         else if (const auto known = std::ranges::find(usual, word, &Garment::scene); known != usual.end()) garments.push_back(*known);
+        else if (word == uniform.scene) garments.push_back(uniform);
         else garments.push_back({.scene = std::string(word)});
     }
     if (folder.empty()) return std::fprintf(stderr, "Name a folder for the pictures: twintailor_quick_check out/check --name main\n"), 1;
@@ -754,7 +790,7 @@ int main(int argc, char** argv) {
             if (!beside.empty()) before = read(pathOf(beside));
             for (const auto& [there, version] : {std::pair{now.has_value(), &name}, std::pair{beside.empty() || before.has_value(), &beside}})
                 if (!there) return std::fprintf(stderr, "%s is not there: run the program of %s first.\n", pathOf(*version).string().c_str(), version->c_str()), 1;
-            const std::vector<Finding> findings = judge(*now, before, beside);
+            const std::vector<Finding> findings = judge(*now, before, beside, garment.untilCalm);
             const std::string what = title + (which == 0 ? "" : std::format(", {} s after its {} was pulled up and let go", garment.pull->after, garment.pull->panel));
             const std::filesystem::path picture = folder / std::format("{}.{}.png", of, name);
             const Canvas canvas = pictureOf(what, *now, name, before, beside, findings, skin, which == 0 ? "as it opens" : "after the pull");

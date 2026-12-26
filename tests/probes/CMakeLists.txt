@@ -43,6 +43,8 @@ find_program(TWINTAILOR_NODE node)
 if(TWINTAILOR_NODE)
     add_test(NAME "probes: two runs of the cloth physics are compared, and kept as a history" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/ratingTests.mjs)
     set_tests_properties("probes: two runs of the cloth physics are compared, and kept as a history" PROPERTIES LABELS integration TIMEOUT 60)
+    add_test(NAME "probes: the check before a hand-over says which steps are slower than main's" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/beforeHandOverTests.mjs)
+    set_tests_properties("probes: the check before a hand-over says which steps are slower than main's" PROPERTIES LABELS integration TIMEOUT 60)
 endif()
 
 # How differently two versions of the solver drape a garment, beside chance (DrapeDifference.cpp says how to run it).
@@ -54,7 +56,7 @@ twintailor_warnings(twintailor_drape_difference)
 add_test(NAME "probes: the same drapes compared are alike to 100 %" COMMAND twintailor_drape_difference ${CMAKE_CURRENT_BINARY_DIR}/drape-difference-test 6 --seconds 0.5 --starts 3 --name again --beside again)
 set_tests_properties("probes: the same drapes compared are alike to 100 %" PROPERTIES LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "the same start in both +0.0 %.*ALIKE 100.0 %")
 
-# The check of a minute with pictures before a program is handed over (QuickCheck.cpp says how to run it).
+# Pictures of a few garments beside main's, for beforeHandOver.mjs and by itself (QuickCheck.cpp says how to run it).
 add_executable(twintailor_quick_check QuickCheck.cpp Sheet.cpp Sheet.h Labels.h)
 target_link_libraries(twintailor_quick_check PRIVATE twintailor::sim twintailor::session)
 target_include_directories(twintailor_quick_check PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests)
