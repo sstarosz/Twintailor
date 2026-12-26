@@ -703,8 +703,7 @@ label on GitHub.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
   to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
-  A waistband can still fold over while it is sewn, more so over a loose shirt: the School uniform's does in part or whole at
-  3 of 24 particle distances from 1.7 to 2.3 cm.
+  A narrow band that is drawn to its cloth from the side can still turn over while it is sewn: one 3 cm wide at 3 of 21 starts.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3
