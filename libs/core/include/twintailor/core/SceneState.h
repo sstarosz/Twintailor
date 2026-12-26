@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -9,6 +10,31 @@
 #include "twintailor/core/Math.h"
 
 namespace twintailor {
+
+// Where a particle was when near cloth was last searched for, and how many cm further than round slow cloth: for what moves fast.
+struct SearchedFrom {
+    Vec3 at{};
+    double further = 0.0;
+    friend bool operator==(const SearchedFrom&, const SearchedFrom&) = default;
+};
+
+// A particle that the room it has beside other cloth stopped, and how far it would have gone, in cm.
+struct StoppedParticle {
+    std::uint32_t particle = 0;
+    Vec3 asked{};
+    friend bool operator==(const StoppedParticle&, const StoppedParticle&) = default;
+};
+
+// What came of pushing cloth that goes through cloth out again. Each first of panels that go through themselves, then of one through
+// another.
+struct PushedOut {
+    static constexpr std::uint32_t notYet = std::numeric_limits<std::uint32_t>::max();
+    double between = 1.0;                              // SavedDrape::eagerness of one panel through another
+    std::array<std::uint32_t, 2> fewest{notYet, notYet};  // crossings that were left, at the least
+    std::array<std::uint32_t, 2> inVain{};                // times in a row that left no fewer
+    std::uint32_t leftSome = 0;                           // times in a row that left any
+    friend bool operator==(const PushedOut&, const PushedOut&) = default;
+};
 
 // The cloth of one panel as it hung: its particles, each where it is in the
 // panel's own flat coordinates and where it is in space, and the triangles
@@ -27,7 +53,10 @@ struct DrapedPanel {
     double eagernessOfParts = 1.0;  // sim::Going::eagernessOfParts
     std::optional<double> leastOfParts{};  // sim::Going::leastOfParts; none: infinite
     std::vector<Vec3> speed{};  // per particle, in cm per second; none: at rest
-    std::vector<Vec3> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
+    std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
+    std::vector<StoppedParticle> stopped{};  // sim::Going::stopped
+    std::optional<PanelId> goesWith{};       // sim::Going::goesWith
+    std::vector<Vec3> skinFoundAt{};         // per particle, sim::Going::skinFoundAt; none: not known
     friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 
@@ -35,6 +64,7 @@ struct SavedDrape {
     double time = 0.0;    // seconds of cloth time
     bool sewing = false;  // its seams were still closing
     double eagerness = 1.0;  // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
+    PushedOut pushedOut{};        // and what came of that
     double searchedWithin = 0.0;  // sim::Going::searchedWithin
     std::array<int, 3> lookedForParts{};  // sim::Going::lookedForParts
     std::vector<DrapedPanel> panels;

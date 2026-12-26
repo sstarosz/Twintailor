@@ -30,7 +30,7 @@
 // for moves no particle further at a time than up to a plane between it and the
 // cloth it may touch, along which it slides freely, so that cloth which is not
 // through cloth does not go through it (after Chen, Diaz, Yuksel: Divide and Truncate).
-// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a crease pressed short of shut, are passed by.
+// What a stitch holds, and a particle's neighbours in its panel while the cloth lies flat between them, or across a pressed crease, are passed by.
 //
 // The body pushes out particles; between them, where the skin is rounder than a triangle, planes keep it under the cloth.
 
@@ -50,6 +50,8 @@
 #include "Spread.h"
 #include "Touching.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/SceneState.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
@@ -75,6 +77,8 @@ struct Particles {
     bool isSewn(std::size_t particle) const { return beingSewn[panelOf[particle]] != 0; }
     std::vector<Vec2> flat;          // where it is in its panel's flat pattern
     std::vector<uint8_t> draped;     // one: it is not held up while its seams are drawn in
+    std::vector<uint8_t> heldUp;     // of each panel: one: it is, just now
+    std::vector<Vec3> free;          // the speed it began this sub-step with, before anything held it
     std::vector<Vec3> pushedApart;   // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;     // and how far the body and the floor pushed it out
     std::vector<double> pressed;     // and how far in all, whichever way
@@ -82,8 +86,11 @@ struct Particles {
         uint32_t particle;
         double lightness;  // what it had before it was taken hold of
         Vec3 to;
+        Vec3 each{};       // how far the hand takes it in each sub-step of this step
     };
     std::optional<Held> held;
+    // What it has when no hand holds it: a hand moves cloth, a pin does not.
+    double lightnessOf(std::size_t particle) const { return held && held->particle == particle ? held->lightness : lightness[particle]; }
     // Garments worn over each other: of each two panels, 1 when the first is worn over the second, -1 when under it, 0 when
     // that is not known or they are one garment. None: no garment is worn over another.
     std::vector<signed char> worn;
@@ -124,6 +131,7 @@ public:
     };
     std::span<const Way> ways() const { return ways_; }  // of each place where cloth goes through cloth
     bool inVain() const { return inVain_ >= longInVain; }  // for a tenth of a second nothing was found to go back
+    void nothingIsThrough();
     void tryAgain();
     // What it knows from before, for cloth that is made again: Going's last three.
     void remembered(std::vector<double>& eager, std::vector<double>& least, std::array<int, 3>& looked) const { eager = eager_, least = leastIn_, looked = {inVain_, passedBy_, linesTogether_}; }
@@ -134,6 +142,7 @@ public:
     }
 
 private:
+    void comesClear(std::size_t panel, int times);
     uint32_t rootOf(uint32_t line);
     uint32_t groupOf(uint32_t point);
     void own(uint32_t point);
@@ -192,44 +201,77 @@ private:
 // The part that keeps cloth from cloth: finds what is near what, moves cloth that goes through cloth back out of it,
 // and pushes off each other what touches.
 //
-//   const double moved = contact.search(cloth, touching, reach);   // every few sub-steps
+//   if (contact.isOld(cloth, touching, untilNext))                 // every few sub-steps
+//       contact.enclose(cloth), contact.find(cloth, reach), contact.list(cloth, reach);
 //   contact.findCrossings(cloth);
-//   contact.moveOut(cloth);
+//   contact.moveOut(cloth, body, offBody);
 //   contact.measureRoom(cloth, touching);
 //   contact.keepInRoom(cloth);                                     // in every one
 //   contact.pushApart(cloth);
+//   contact.takeBounce(cloth, h);                                  // once each has its speed
+//   contact.moveTanglesAsOne(cloth);
+//   contact.keepGoing(cloth, keep);
 class SelfContact {
 public:
     using Through = xpbd::Through;
-    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces);  // the mesh, by its particles
-    // Which of its particles take part, which are sewn to each other, and the sides on a crease: before the first
-    // search, and when it changes.
+    // The mesh, by its particles, and which of its sides are creases, the lower particle first.
+    void know(const Particles& cloth, std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> creased, std::vector<std::array<uint32_t, 2>> shortOfShut = {});
+    // Which of its particles take part, and which are sewn to each other: before the first search, and when it changes.
     void lookAmong(const Particles& cloth, const std::vector<std::array<uint32_t, 2>>& sewn, const std::vector<char>& passedBy, const std::vector<char>& frozen = {},
-                   const std::vector<PressedSide>& creased = {}, const std::atomic<bool>* stop = nullptr);
+                   const std::atomic<bool>* stop = nullptr);
 
     // Whether the list of what is near what is too old to tell what may touch. Then it is made anew, in three parts.
-    bool isOld(const Particles& cloth, double touching);
-    void enclose(const Particles& cloth);
+    // It is asked again `seconds` later; until then the cloth goes on as it does.
+    bool isOld(const Particles& cloth, double touching, double seconds);
+    void enclose(const Particles& cloth, std::span<const double> further = {});  // told how much further round each it looks, or it finds that by how fast each is
     void find(const Particles& cloth, double reach, double touching = std::numeric_limits<double>::infinity());  // told how near cloth touches, it lists less
     void list(const Particles& cloth, double reach);
     void findCrossings(const Particles& cloth);  // where cloth that moved goes through cloth,
-    void moveOut(Particles& cloth);              // and that moved back out of it
+    void moveOut(Particles& cloth, const DistanceField* body = nullptr, double offBody = 0.0);  // and that moved back out of it, but not nearer to the body than so much
+    void moveLayersTogether(const Particles& cloth);  // moveOut()'s: how far it is moved, so that the layers of one garment keep apart
     void measureRoom(const Particles& cloth, double touching);  // how far each particle may go for now, and what could touch
-    void keepInRoom(Particles& cloth);
-    void pushApart(Particles& cloth) const;
+    // `joined`: the particles that are one point with others, point after point, and where in it each point ends.
+    void keepInRoom(Particles& cloth, std::span<const uint32_t> joined = {}, std::span<const uint32_t> ends = {});
+    void pushApart(Particles& cloth);
+    void takeBounce(Particles& cloth, double h);  // out of its speed, once it has the speed of this sub-step
+    void moveTanglesAsOne(Particles& cloth);      // and what goes through each other keeps the speed it has together
+    // Last: loose cloth goes on as a whole as it began the sub-step, slowed only to `keep` of that by the air.
+    void keepGoing(Particles& cloth, double keep);
 
+    // Until its room is measured again, unless another layer of cloth is near it. By its seam it is let go past its own
+    // garment too: the pieces it is sewn to are always near, and held by them the seam would hang open for good.
+    void letGoOf(std::size_t particle, bool byItsSeam) {
+        if (particle < room_.size() && (besideLayer_[particle] & ~static_cast<int>(byItsSeam ? Beside::ItsGarment : Beside::Nothing)) == 0) room_[particle] = std::numeric_limits<double>::infinity();
+    }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
         if (particle < roomFrom_.size()) roomFrom_[particle] = roomFrom_[particle] + by;
     }
     void sewAnew();                          // the seams begin to be drawn in
-    double eagerness() const { return eagerness_; }
+    void triedSoFar(double& eagerness, PushedOut& pushed) const {
+        eagerness = tried_[0].eagerness;
+        pushed = {.between = tried_[1].eagerness, .fewest = {tried_[0].fewest, tried_[1].fewest}, .inVain = {tried_[0].inVain, tried_[1].inVain}, .leftSome = inVain_};
+    }
+    void goOnTrying(double eagerness, const PushedOut& pushed) {
+        tried_ = {Tried{eagerness, pushed.fewest[0], pushed.inVain[0]}, Tried{pushed.between, pushed.fewest[1], pushed.inVain[1]}};
+        inVain_ = pushed.leftSome;
+    }
+    // Those that their room stopped last, one by one, and which panel names those that this one goes on with.
+    template <class Each>
+    void eachStopped(const Each& each) const {
+        for (const std::vector<StoppedParticle>& stopped : stoppedIn_)
+            for (const auto& [particle, asked] : stopped) each(particle, asked);
+    }
+    std::optional<uint32_t> goesWith(std::size_t panel) const {
+        return panel < noWalls_.size() && noWalls_[panel] != 0 ? std::optional(groupOf_[panel]) : std::nullopt;
+    }
+    void goOnAsItWent(const std::vector<StoppedParticle>& stopped, std::span<const std::optional<uint32_t>> goesWith);
     const WrongParts& parts() const { return wrongParts_; }
     WrongParts& parts() { return wrongParts_; }
-    bool knowsNoPart() const { return wrongParts_.inVain(); }  // that is on the wrong side, and does not look for one all the time any more
-    void setEagerness(double eagerness) { eagerness_ = eagerness; }
     const std::vector<Vec3>& searchedAt() const { return searchedAt_; }  // where the cloth was at the latest search; none: not searched yet
     double searchedWithin() const { return searchedWithin_; }
-    void tryAgain() { eagerness_ = 1.0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
+    const std::vector<double>& searchedFurther() const { return further_; }  // and how much further round each
+    void tryAgain() { tried_ = {}, inVain_ = 0, wrongParts_.tryAgain(); }  // tangled cloth is moved out at full strength again
+    bool knowsNoPart() const { return wrongParts_.inVain(); }  // that is on the wrong side, and does not look for one all the time any more
     bool tangled(std::size_t particle) const { return particle < tangled_.size() && tangled_[particle] != 0; }
     std::span<const Through> goThrough() const { return through_; }  // what findCrossings() found
     std::span<const std::array<uint32_t, 3>> faces() const { return faces_; }
@@ -239,7 +281,6 @@ public:
 private:
     friend struct SolverParts;
     template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
-    static bool isInTheMaking(const Particles& cloth, const Touch& touch);
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
     const std::array<uint32_t, 2>& facesOf(uint32_t a, uint32_t b) const;  // the triangles the side a-b is a side of
     std::optional<Vec3> goesThrough(const Particles& cloth, uint32_t a, uint32_t b, uint32_t face) const;
@@ -248,6 +289,10 @@ private:
     AtParticles facesAt_;                         // of each particle, those it is a corner of
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
+    std::vector<std::array<uint32_t, 2>> shortOfShut_;  // the sides that are creases, but for those pressed shut or nearly
+    std::vector<char> hasCrease_;                   // of each panel
+    std::vector<char> drawsItselfOut_;              // of each panel: whether it has one and goes through itself
+    std::vector<uint32_t> layer_;  // of each triangle: from one crease to the next (InPattern::layer)
     std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
     enum class InOneSeam : uint8_t { No, Clear, Crossed };  // whether a seam joins two panels to a third along some way, and how they lay
     std::vector<InOneSeam> inOneSeam_;            // of each two panels, when that began
@@ -264,14 +309,85 @@ private:
     std::vector<Vec3> untangledAt_;               // where each particle was when findCrossings() last looked at it
     std::vector<char> lookAt_, lookAtSide_;       // of each particle, then of each side: whether it looks at it now
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
+    std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
-    double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
+    enum class Beside : std::uint8_t { Nothing = 0, ItsGarment = 1, Another = 2 };
+    std::vector<std::uint8_t> besideLayer_;       // of each particle: whether the search found another panel near it, or a fold of its own: of its garment, of another, or both
+    uint32_t inVain_ = 0;                         // how many times in a row tangled cloth was moved out and some was left
+    // What came of moving tangled cloth out, since the last time it was tried anew:
+    struct Tried {
+        double eagerness = 1.0;                                          // how much of its way out it is moved: less while it does not come out
+        uint32_t fewest = PushedOut::notYet;                             // crossings whose way out is guessed that were left, at the least
+        uint32_t inVain = 0;                                             // times in a row that left no fewer
+    };
+    std::array<Tried, 2> tried_{};  // of panels through themselves, and of one through another
     // findCrossings()'s and moveOut()'s, kept so that they make no new ones each time:
     std::vector<Vec3> facing_;                    // of each triangle, as long as twice its area
     Finds<Through> throughIn_;
     Finds<uint32_t> folded_;                      // of the listed pairs, the sides that are neighbours
     std::vector<Through> through_;                // all of it
+    std::vector<Vec3> push_, pushAlone_;          // of each particle: how far it is moved out this time, and what it would be moved by itself
+    struct MovedLayers {
+        std::array<uint32_t, 4> who;
+        std::array<double, 4> share;
+        Vec3 way;
+        double apart = 0.0, whole = 0.0;
+    };
+    std::vector<std::vector<MovedLayers>> movedLayers_;  // near each other in one garment, one of them moved out; what each stretch of the pairs found
+    std::vector<char> isMoved_;                   // of each particle: whether it is moved out this time
     std::vector<Vec3> wayOut_;                    // of each particle
+    std::vector<char> fromAnother_;               // of each particle: whether what it is through, or is gone through by, is another panel
+    // moveTanglesAsOne()'s: cloth that goes through each other in one place.
+    struct HardToTurn {
+        Vec3 x, y, z;  // how hard something is to turn about its middle, row by row
+        void add(Vec3 from, double mass);
+        Vec3 turnedBy(Vec3 turn) const;  // how fast it turns with so much turn in it
+        Vec3 turnIn(Vec3 fast) const { return {dot(x, fast), dot(y, fast), dot(z, fast)}; }  // and how much is in it when it turns so fast
+    };
+    struct Tangle {
+        Vec3 middle, moving;    // its middle, and how fast that goes
+        Vec3 free;              // and would go, if nothing had held it
+        Vec3 turn, freeTurn;    // how fast it turns, about which way, and would turn
+        HardToTurn hard;
+        double heavy = 0.0;
+        uint32_t panel = 0;     // of one of its particles
+        bool stands = false;    // a particle of it stands still
+    };
+    struct OfTangle {
+        uint32_t particle, tangle;
+    };
+    std::vector<OfTangle> ofTangle_;   // the particles that are of a tangle, each with its tangle's number
+    std::vector<Tangle> tangles_;
+    std::vector<uint32_t> tangleOf_;   // of each particle, one before it in its tangle, or itself: the first
+    std::vector<uint32_t> numberOf_;   // of each such first particle: its tangle's number
+    struct Whole {
+        Vec3 middle, moving;  // its middle, and how fast that goes
+        Vec3 turn;            // how fast it turns, about which way
+        Vec3 back, turnBack;  // the speed and the turn it gets back of what its tangles lost
+        HardToTurn hard;
+        double heavy = 0.0;
+        bool tangled = false;
+        bool held = false;  // it hangs from a particle that stands still, or lies on the body or the floor
+        bool isLoose() const { return tangled && !held; }
+    };
+    std::vector<uint32_t> wholeOf_;                    // of each panel: the first of those it hangs together with
+    std::vector<Whole> wholes_;                        // of each such first panel
+    std::vector<uint32_t> heldBy_;                     // of each such first panel: a particle that held it when that was last looked for
+    std::vector<std::array<uint32_t, 2>> sewnPanels_;  // two that a seam joins
+    std::vector<uint32_t> garmentOf_;                  // of each panel: one of those that seams join with it, the same for all of them
+    // keepGoing()'s: cloth near each other.
+    struct Loose {
+        Vec3 middle, from;  // where its middle is, and where that was before this sub-step
+        Vec3 moving, turn;  // what it lost of its speed and of its turn
+        HardToTurn hard;
+        double heavy = 0.0;
+        bool held = false;
+    };
+    std::vector<uint32_t> nearOf_;      // of each panel: the first of those that are near each other or sewn together
+    std::vector<Loose> loose_;          // of each such first panel
+    std::vector<std::vector<std::array<uint32_t, 2>>> nearPanels_;  // list()'s: which come near each other in each stretch of the pairs
+    void findTangles(const Particles& cloth);
+    void measureWholes(const Particles& cloth);
     WrongParts wrongParts_;                       // the parts of it that are to go back
     std::vector<double> goesFar_;
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -280,10 +396,27 @@ private:
         std::array<double, 4> share{};
         double least = 0.0;
         std::optional<Vec3> away;  // from the second to the first; none at a corner or an end, that slides past
+        // Of one panel, on either side of a crease: the fold holds them to each other, and they cannot rub. A crease pressed
+        // flat pulls them together as hard as they are pushed apart, in every sub-step. With friction as strong as that push
+        // a pleat turned to and fro for ever.
+        bool besideCrease = false;
     };
-    // A wall between the two of a pair that may touch, where room was found: `way` points from the second to the
-    // first, `apart` of them. Each moves towards the other only as far as its share of `apart`, shared as far as
-    // each would move, and `beyond` more for a particle further from the wall than the nearest point.
+    std::vector<std::vector<Touching>> touchingIn_;  // what each stretch of the pairs finds
+    // How far apart they were pushed in this sub-step, in cm, one list after another; and those that were, which are few.
+    std::vector<double> pushed_;
+    struct Pushed {
+        std::size_t place = 0;
+        const Touching* which = nullptr;
+    };
+    std::vector<Pushed> pushedAt_, pushedInOrder_;  // as they were pushed, and in the order of the pairs
+    std::vector<Vec3> ahead_;                     // how far each particle goes, and which way, before room is found again
+    std::vector<double> farAhead_;                // how far that is
+    std::vector<double> further_;                 // how much further round each the search looked
+    double goodFor_ = 0.0;                        // cm each may go until the search is made again, beside that
+    std::vector<double> room_;                    // how far from that way each particle may be
+    // A wall between the two of a pair that may meet, where room was found: `way` points from the second to the first,
+    // which are `apart` along it. Each moves towards the other only as far as its share of `apart`, shared as far as each
+    // would move, and `beyond` more for a particle further from the wall than the nearest one of its side.
     struct Wall {
         std::array<uint32_t, 4> who{};
         Vec3 way;
@@ -291,21 +424,56 @@ private:
         std::array<double, 4> beyond{};
         bool sides = false;
     };
-    // What each stretch of the pairs finds near when room is found, kept so that no new lists are made each time.
-    struct Near {
-        std::vector<Touching> touching;
-        std::vector<Wall> walls;
-        std::vector<std::pair<std::array<uint32_t, 4>, double>> held;  // pairs with no wall, that get the room they have, and how much
-        std::vector<std::pair<uint32_t, double>> reached;  // walls that hold cloth back just now, and how much of each the first may go
+    std::vector<double> goneSquared_;  // of each particle, the square of how far it has gone since room was measured
+    // Across each triangle where room is measured, and how long that is: many pairs ask it of the same triangle.
+    struct Across {
+        Vec3 way;
+        double size = 0.0;
     };
-    std::vector<Near> nearIn_;
-    std::vector<double> room_;           // how far each particle may go from where it was when room was found
+    std::vector<Across> acrossFace_;  // of every triangle, or empty where few are asked for
+    Across acrossOf(const Particles& cloth, std::size_t face) const;
+    Wall wallBetween(const Particles& cloth, const Touch& touch, const Nearest& nearest) const;
+    std::vector<std::vector<Wall>> wallsIn_;  // what each stretch of the pairs finds
+    // Two with no wall between them, `apart` where room was found: neither comes nearer the other than that lets it.
+    struct Together {
+        std::array<uint32_t, 4> who{};
+        double apart = 0.0;
+        bool sides = false;
+    };
+    std::vector<Together> together_;
+    std::vector<std::vector<Together>> togetherIn_;  // measureRoom()'s, kept so that it makes no new ones each time: what each stretch of the pairs finds of them
+    std::vector<std::vector<uint32_t>> mayStopTogether_;   // keepInRoom()'s: those of the two that may stop something just now
+    std::vector<std::vector<const Wall*>> mayStopWall_;
+    // Of each particle, what its room was found with: it is no more than `most`, and the way to the nearest cloth less the rest.
+    struct RoomFrom {
+        double most = 0.0, moved = 0.0, ahead = 0.0;
+    };
+    std::vector<RoomFrom> roomFoundWith_;
     std::vector<char> atLeastRoom_;      // of each: one while it may have more
     std::vector<uint32_t> asked_;        // those whose room is worked out just now
-    double leastRoom_ = 0.0, movedAtRoom_ = 0.0;  // what room was found with: the least there is, and how far the one that moved most had moved
-    std::vector<double> partOfWay_;      // and how much of the way it went it may go just now
+    double leastRoom_ = 0.0, movedAtRoom_ = 0.0, aheadAtRoom_ = 0.0;  // the least there is, and how far the one that moved most had moved, and the fastest goes on
+    std::vector<uint32_t> joinedOf_;     // list()'s, of each particle: the group of its panel
     std::vector<char> tangledPanel_;     // of each panel: whether some of it goes through cloth just now
-    std::vector<Vec3> roomFrom_, went_;  // where each particle was when room was found, and how it went from there
+    // Of each panel: whether some of it is kept apart by balls, without a wall, and the panel that names those it is so with;
+    // goOnTogether() moves them on together, and those that go different ways are found by measureRoom().
+    std::vector<char> noWalls_, differ_;
+    std::vector<std::vector<std::array<uint32_t, 2>>> goTogetherIn_;  // measureRoom()'s: two panels that do, as each stretch of the pairs finds them
+    std::vector<double> nearestNoSide_;  // cm, of each particle: the nearest it is to cloth with no way between them
+    std::vector<uint32_t> groupOf_;
+    struct Group {
+        Vec3 moving;
+        double heavy = 0.0;
+        double least = std::numeric_limits<double>::infinity();  // how far ahead the slowest of its particles goes
+        bool stands = false;
+    };
+    std::vector<Group> groups_;
+    double seconds_ = 0.0;  // how long it is until room is measured again
+    void goOnTogether(const Particles& cloth, std::span<const char> which, double more);
+    std::vector<Vec3> roomFrom_;
+    std::vector<std::vector<StoppedParticle>> stoppedIn_;  // keepInRoom()'s: those that their room stopped, of each stretch of the particles
+    void goOnWithCloth(const Particles& cloth, double seconds);
+    std::vector<Vec3> gone_;     // keepInRoom()'s: how far each particle would go from there,
+    std::vector<double> part_;   // and how much of that it may
 };
 
 // What each of these is for is said at Cloth, which hands them on.
@@ -339,12 +507,16 @@ public:
     const Behaviour& behaviour() const { return behaviour_; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
-    double eagerness() const { return contact_.eagerness(); }  // Going::eagerness
-    void setEagerness(double eagerness) { contact_.setEagerness(eagerness); }
+    void triedSoFar(double& eagerness, PushedOut& pushed) const { contact_.triedSoFar(eagerness, pushed); }  // Going::eagerness, pushedOut
+    void goOnTrying(double eagerness, const PushedOut& pushed) { contact_.goOnTrying(eagerness, pushed); }
+    void searched(std::vector<std::vector<SearchedFrom>>& at, double& within) const;  // Going::searchedAt
+    void searchFirst(const std::vector<std::vector<SearchedFrom>>& at, double within);  // in the next step, as it was searched then
+    void wentOn(std::vector<std::vector<StoppedParticle>>& stopped, std::vector<std::optional<uint32_t>>& goesWith) const;  // Going::stopped, goesWith
+    void goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped, const std::vector<std::optional<uint32_t>>& goesWith);
+    void skinFound(std::vector<std::vector<Vec3>>& at) const;  // Going::skinFoundAt
+    void findSkinFirst(const std::vector<std::vector<Vec3>>& at);
     const WrongParts& parts() const { return contact_.parts(); }
     WrongParts& parts() { return contact_.parts(); }
-    void searched(std::vector<std::vector<Vec3>>& at, double& within) const;  // Going::searchedAt
-    void searchFirst(const std::vector<std::vector<Vec3>>& at, double within);  // in the next step, as it was searched then
     Put put(std::size_t panel) const { return put_[panel]; }
     double closedAfterAChange() const;  // how open a stitch carried over from this cloth may be and still count as closed
 
@@ -355,7 +527,7 @@ public:
     void neverHung(uint32_t panel);  // it takes no part yet; cloth with nothing left to sew counts as draped when it is made
 
 private:
-    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp: runs each part of a step by itself
+    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp, which runs each part of a step by itself, and ConservationTests.cpp
     struct Link {
         uint32_t a = 0, b = 0;
         double rest = 0.0;
@@ -453,6 +625,7 @@ private:
     // The step, part by part, in the order they are done. What holds for the whole of a step:
     struct Now {
         double h = 0.0;                        // how long a sub-step is, in seconds
+        double untilNext = 0.0;                // and how long it is until near cloth is measured again
         const DistanceField* field = nullptr;  // the body's, if there is one
         double nearing = 1.0;                  // how much nearer the body can come for each cm a particle moves
         double standing = 0.0;                 // how high a particle is that rests on the floor
@@ -461,6 +634,7 @@ private:
     };
     Now startStep(const Body& body);
     bool isHeldUp(uint32_t panel) const;
+    bool isAnySlowed() const;  // whether slowBending() has anything to do
     void findCovered();
     bool isHeldStill(uint32_t panel) const;  // held up, and not let flap
     void moveFreely(std::size_t piece, const Now& now);  // and the held particle towards the hand
@@ -472,13 +646,10 @@ private:
     void findJoined();  // which particles are one point through this step
     void joinPlaces();  // each such point's particles are at one place, as heavy as all of them
     void joinSpeeds();
-    void slowWhereThrough();
-    bool losesSpeed(const Through& one) const;
     void findNearThrough(bool anew);  // where two panels go through each other, and round there; `anew` also where that is as before
     void findSpeedOfPlaces();     // what the cloth at each such place has together
     void noteSpeedNearThrough();
     void gainNoSpeedNearThrough(const Now& now);
-    void slowPast(const std::array<uint32_t, 5>& who, double part);
     void pushApart();   // cloth off cloth, each such point as one
     void holdBack(std::span<const uint32_t> of);
     void takeSpeed(std::size_t piece, const Now& now);  // from how far its particles have moved
@@ -500,6 +671,7 @@ private:
     void solve(std::span<const Weave> weaves);
     void solve(std::span<const Link> links);
     void share(std::vector<Bend>& bends, double stepSquared) const;
+    [[nodiscard]] double bendingArea(const Bend& bend) const;
     void solve(std::span<const Bend> bends);  // brings each pair of triangles nearer to one plane
     void solve(std::span<const Hinge> hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
@@ -511,16 +683,21 @@ private:
     bool isSewn(std::size_t piece) const { return cloth_.beingSewn[pieces_[piece].panel] != 0; }
     bool keepsOffSkin(std::size_t piece) const;  // whether planes keep the cloth between its particles off the skin now
     void findPlanes(const Now& now);          // those under the triangles that moved
-    void findSkin(std::size_t piece, const DistanceField& field);
+    void findSkin(std::size_t piece, const DistanceField& field);  // under those of its triangles that isFoundAgain() names
     void measureFromEdge();
+    bool isDeepInside(uint32_t i) const;
     void lead(uint32_t a, uint32_t b, double longest);
     void findCaught();                        // the corners of triangles that are caught in the body
     void keepToPlanes();                      // no part of a triangle is under one of its planes
-    void keepOffSkin(std::size_t piece);
+    enum class Lift : std::uint8_t { ForGood, ForNow };
+    void keepOffSkin(std::size_t piece, Lift lift);
+    bool liftOffSkin();                       // the same for now, where garments are worn over each other: whether it did
+    void putBack();                           // what that lifted
 
     bool standsStill(uint32_t panel) const { return out_[panel] != 0 || frozen_[panel] != 0; }
-    void readyContact(const std::atomic<bool>* stop = nullptr);
-    void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void readyContact(const std::atomic<bool>* stop = nullptr);  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
+    void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape
+    void layApart(std::span<const char> atEdge);  // `atEdge`: of each particle, whether it lies on the outline of its panel
     void show();  // positions_ from at_
 
     // The seams.
@@ -588,7 +765,7 @@ private:
     std::vector<uint32_t> nearestUnder_;  // of each particle: the nearest triangle of the garments worn under its own, at the latest look
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
-    std::vector<char> says_;                       // of each thread: whether it says an order just now
+    std::vector<double> says_;                     // of each thread: how much it says of the order just now, 0 to 1
     std::vector<std::vector<uint32_t>> nearIn_;    // what each stretch of the pairs finds
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
@@ -617,6 +794,7 @@ private:
     Particles cloth_;
     SelfContact contact_;
     std::vector<Vec3> searchFirstAt_;  // searchFirst(), until the next step
+    std::vector<double> searchFirstFurther_;
     double searchFirstWithin_ = 0.0;
     int substeps_ = 30;  // substeps()
     double time_ = 0.0;
@@ -637,8 +815,7 @@ private:
     };
     struct OverSkin {
         std::array<uint32_t, 3> who{};
-        std::array<Vec3, 3> foundAt{};  // where its corners were when its planes were found,
-        double goodFor = -1.0;          // and how far they may go from there before that is done again
+        double goodFor = -1.0;          // how far its corners may go from skinFoundAt_ before its planes are found again; less than 0: they are not found yet
         uint32_t places = 1;            // each of its sides is cut into so many parts, to look at the places between
         uint32_t planes = 0;            // how many of nearSkin_ are its, after those of the triangles before it
         double longest = 0.0;           // cm: its longest side in the flat pattern
@@ -646,10 +823,22 @@ private:
         bool letGo = false;  // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> overSkin_;        // of each piece: its triangles
+    // Of each particle: where it was when the planes under its triangles were found, and nothing but that decides them. So it is
+    // all that must be kept of them for cloth to go on as it would have. And of each panel, whether that is known.
+    std::vector<Vec3> skinFoundAt_;
+    std::vector<std::uint8_t> skinIsFound_;
+    struct SkinAt {
+        Contact nearest{}, onRounds{};
+        bool isKnown = false;
+    };
+    std::vector<SkinAt> skinAt_;                         // and what the body says there, once it was asked
+    std::vector<std::uint8_t> movedOn_;                  // findPlanes()'s: of each particle, whether it is somewhere else now
+    bool isFoundAgain(const OverSkin& one) const { return one.goodFor < 0.0 || (movedOn_[one.who[0]] | movedOn_[one.who[1]] | movedOn_[one.who[2]]) != 0; }
+    std::vector<Vec3> lifted_;                           // of each particle: how far liftOffSkin() moved it, until it is put back
     std::vector<std::vector<Plane>> nearSkin_;           // of each piece: all their planes, one after another
     std::vector<std::vector<Plane>> nearSkinNext_;       // where the next are written, before the two change places
     std::shared_ptr<const DistanceField> skin_;          // the body the planes were found on
-    std::vector<std::uint8_t> caught_;                   // of each particle: at a triangle that goes right through the body
+    std::vector<std::uint8_t> caught_;                   // of each particle: 1 at a triangle that goes right through the body, 2 where that is pulled long
     struct Led {
         uint32_t by = 0xFFFFFFFFU;  // the particle that leads it through the body; none: it is not led
         Vec3 out{};          // and which way is out where that one lies
@@ -714,15 +903,14 @@ private:
     std::vector<Bend> seamBends_;
     std::vector<SeamFoldEnds> seamFoldEnds_;
     std::vector<Thread> threads_;
-    // Particles of two panels that go through each other, and what moves on together of them.
+    // Where two panels go through each other, and round there.
     struct SpeedOfAll {
         Vec3 push{};  // speed times weight
         double weight = 0.0;
-        bool held = false;
+        Vec3 lost{};  // of push
     };
-    std::vector<uint32_t> crossed_, movesWith_;  // those, and of each particle: another that it moves with, or itself
-    std::vector<SpeedOfAll> speedOfAll_;         // of the first of those that move together
-    std::vector<uint32_t> nearThrough_, nearWith_;  // those and the cloth round them, since the last look; and of each: the first of its place
+    std::vector<uint32_t> nearThrough_, nearWith_;  // the particles there since the last look; and of each: the first of its place
+    std::vector<SpeedOfAll> speedOfAll_;         // of the first of each place
     std::vector<double> speedNearThrough_;       // how fast each of them was past its place when the sub-step began
     std::vector<char> isNearThrough_;
     std::vector<Through> nearThroughOf_;            // of what they were found

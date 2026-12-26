@@ -1783,6 +1783,42 @@ TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated
            "a state that says nothing shows everything, with no cloth");
 }
 
+TEST_CASE("cloth that goes through cloth moves on from a file exactly as it would have without")
+{
+    // Two sheets sewn together at their upper edges stand through each other, and fall into a heap. They are of one garment: of two
+    // it is worked out anew which is worn over which.
+    Skirt start;
+    const PanelId other = start.doc.add(Panel{.name = "other"});
+    const OpRef<Rect> rect = start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
+    start.doc.arrange(other, Arrangement{.placed = true, .at = {3, 141, 43}, .turn = 50.0});
+    start.doc.add(Seam::between({start.panel, start.rect.top()}, {other, rect.top()}));
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    SceneState left;
+    const auto isStopped = [&] { return std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); }); };
+    const auto goTogether = [&] { return std::ranges::all_of(left.drape->panels, [](const DrapedPanel& panel) { return panel.goesWith.has_value(); }); };
+    bool found = false;
+    for (int look = 0; look < 120 && !found; ++look) {
+        frames(session, 5);
+        session.simulate(false);
+        session.update();
+        left = session.state();
+        REQUIRE((left.drape && left.drape->panels.size() == 2));
+        found = look > 17 && isStopped() && goTogether();
+        if (!found) session.simulate(true);
+    }
+    REQUIRE(found);  // some of it is stopped by the room it has, and the two go on together
+
+    const std::variant<SavedScene, FileError> read = fromText(toText(session.document(), left));
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    Session again({}, Threading::OneStepPerAdvance);
+    again.open(std::get<SavedScene>(read).document, std::get<SavedScene>(read).state);
+    EXPECT((again.state() == left), "all of it is there");
+    for (Session* one : {&session, &again}) one->simulate(true), frames(*one, 40);
+    EXPECT(session.cloth().time == again.cloth().time, "as long after,");
+    EXPECT(furthest(session.cloth().positions, again.cloth().positions) == 0.0, "every particle is at the same place");
+}
+
 TEST_CASE("unsaved is the document, what is hidden and frozen, the body's looks and the cloth, until put back or saved")
 {
     Pair two;

@@ -147,9 +147,8 @@ label on GitHub.
 - A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
   layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
   asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
-- Pleats folded 180 degrees lie flat and hardly show, and cloth lying on cloth so does not always come to rest: two
-  knife pleats go on moving at 3 cm/s with particles 1.5 cm apart, and rest at 1 and 2 cm. And a step of the Pleated skirt takes about three times as long. The
-  pleated samples fold theirs 140 and 145 degrees.
+- Pleats folded 180 degrees lie flat and hardly show, and a step of the Pleated skirt takes about three times as long with
+  them. The pleated samples fold theirs 140 and 145 degrees.
 
 ### Pleats
 
@@ -199,6 +198,13 @@ label on GitHub.
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
+- A few particles of cloth wedged in a fold at the armpit can tremble: the T-shirt over trousers can still move at a little
+  more than 1 cm/s after 6 seconds, at some particle distances. A particle pressed between the
+  arm and the next layer is stopped by the room it has, which grows and shrinks as the fold beside it moves.
+- A pleated skirt whose pleats are stitched down can, seldom, go on trembling beside its waistband: the Flared pleated skirt
+  sample did in 1 of 80 starts, at 1 cm a second after 12 seconds.
+- Where a cuff closes round the wrist one particle at its seam can go on jumping by a quarter of a millimetre: the
+  body's nearest side changes under it. The Fitted shirt and trousers sample does so in 1 of 24 trials.
 - A skirt with stitched-down pleats takes some seconds to rest: the Pleated skirt sample moves 1 cm a second
   after 3 seconds and is still after 6. It shows a ridge across it at the hip line,
   where the stitches end. Box pleats stitched down still pass through themselves (see above).
@@ -506,7 +512,9 @@ label on GitHub.
   - A panel activated over draped cloth is sewn over it, but not one that hung before: activated for a moment, deactivated,
     and activated again after the project was opened, it has no order where it lies through the other.
   - Cloth pinned right through a frozen piece can shake there for good, at some particle distances.
-  - What is much wider than the garment over it goes inside, but crumples there and can go through itself.
+  - What is much wider than the garment over it goes inside, but crumples there and can go through itself. A sleeve put on
+    under a worn one that is hardly wider leaves the worn one through itself beside its seam, where it folds: at a few places
+    at one particle distance in ten, and at some thirty places at one start of thirty.
 - A panel worn over other cloth starts with each particle moved out as far
   as it needs, along the way the cloth under it faces, and the moves smoothed
   over the panel: so the panel is bent a little at the start (a front moved
@@ -543,9 +551,16 @@ label on GitHub.
 
 ## SOL: cloth solver
 
-- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. A hung sheet with an
-  arm of 4 to 8 cm through it still stays caught in 6 of 108 runs, its triangles pulled long, and with an arm of 3 cm in half of
-  them. An arm through the middle of a panel is led to the nearest edge too.
+- Cloth that starts with an arm through it, near its edge, comes off the arm in the first 1.5 seconds. Of 960 hung sheets with an
+  arm of 4 to 12 cm through each, at random places, 9 stay caught, their triangles pulled long. With an arm of exactly 3, 5 or 7 cm
+  they all do, and with one a fifth of a millimetre thicker or thinner they do not. An arm through the middle of a panel is led to
+  the nearest edge too.
+- A shirt laid 2 to 4 cm to one side can stay caught in a shoulder or an armpit, stretched to twice its length and more. Lay it
+  nearer to the middle, or pull it out by hand.
+- Cloth stretched over a body, a tight tube on a cone, can slip when a change makes it again as it was: by more than a millimetre at
+  15 of 384 starts, at some of them by more than a centimetre.
+- Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
+  loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
   it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
   still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
@@ -553,11 +568,20 @@ label on GitHub.
   uniform, and one of the Thigh-high stockings. The planes do not
   free cloth that was caught between the arm and the side.
 - What keeps cloth from cloth has these limits:
+  - Loose cloth that falls fast, as a garment does whose body is taken away, takes up to twice the time of cloth that lies
+    still: what it may meet is looked for as far ahead as it goes.
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
     10 ms on average for the T-shirt, 15 ms for the T-shirt and trousers, 12 ms for the pleated skirt, 56 ms for
     the fitted shirt and trousers and 94 ms for the School uniform, on a processor with 8 cores. Finer particles and a fabric
     5 mm thick take longer.
+  - Where a garment stays through another, as the School uniform's shirt through its jacket at a shoulder, it is pushed out
+    by 4 mm and drawn back again and again. Each push has all near cloth searched anew, up to four times a step, and the step
+    then takes about twice as long. At other particle distances nothing is caught there, and it does not.
+  - Cloth held by one row of particles bends too easily right there, as the held row resists only half of the bend: a flap 4 cm
+    long hangs 1.1 to 1.3 times as far as a beam of its stiffness, and 1.7 times with particles 2 cm apart (13 mm, where the beam
+    hangs 8). It is so where cloth is pinned along a line, or beside a frozen panel's edge. Held further in, it is right. The
+    cure is that the held row resists the whole bend.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
     particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
     about a second (measured before the particles were spread evenly).
@@ -568,7 +592,8 @@ label on GitHub.
     School uniform 29, the fitted shirt 6, the T-shirt body, the trousers, and the T-shirt and trousers none.
   - A lining sewn to the same edge as its skirt comes through it at a few places where both are gathered: at 10 when they are 1.4
     times as wide as the band, at 17 when 1.5 times. A narrow piece sewn along the edge of another, as a facing or an elastic, still
-    goes through it: beside a seam nothing keeps the two apart.
+    goes through it: beside a seam nothing keeps the two apart. So does the corner of a waistband that folds down on its skirt
+    where the side seam meets it.
   - The pleated skirt sample ends with no crossings but 78 at its lapped seams, where its top comes through the
     waistband, mostly by less than 1 mm, and the School uniform with 70 there. Strips pleated and sewn to a band
     in the air have none. A few small places show a pleat's inner layer just under the band, or cloth
@@ -576,6 +601,9 @@ label on GitHub.
     the pleat's layers. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
+  - The Flared pleated skirt with its pleats stitched down 40 cm, in place of the sample's length, ends with its waistband through the
+    skirt, at about 100 places, from 12 of 16 starts that differ by hundredths of a millimetre. Two particles there can go
+    a few tenths of a millimetre to and fro for good.
   - The number of crossings changes much with small changes: the order in which
     pairs are pushed apart, how often near cloth is looked for. The same
     pleated skirt ended with 5 to 160 crossings in such trials.
@@ -583,14 +611,16 @@ label on GitHub.
     ([0116](decisions/0116-seams-pull-hard-and-planes-keep-cloth-apart.md)), but not cloth that already goes
     through other cloth, and not close to a seam, so it can still go through then. A particle and the cloth
     beside what it is sewn to pass each other by. So a narrow piece sewn onto other cloth, as a placket or an
-    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a crease
-    pressed short of shut and that just across it: a sheet with such creases in a heap can go through itself at its folds, also where
-    the crease is a gentle one. A crease pressed shut or nearly (170 to 180 degrees, less in fine or thick cloth) is looked at
-    on both sides once the panel's seams are shut. What went through there while it was sewn often stays so. With every pleat of the
-    Pleated skirt sample at 180 degrees the skirt goes through itself in 44 of 72 drapes, 18 places on average (before 35 of 36, 76
-    places), at 174 degrees in 37 of 72. A pleated strip that starts 25 cm from its band does in 7 of 50 (before 25), one with a
-    second seam along a pleat in 15 of 50 (before 32). The samples' pleats have 140 degrees. A seam with such a fold is not looked at: in the Pleated skirt sample the red pleat's seam went through its fold in
-    one drape of nine while it had 180 degrees.
+    elastic, can go through it: all of it lies near its seam. The same goes for the cloth close to a pressed
+    crease and that just across it: whatever is pressed with creases, pleats or a creased sheet in a heap, can go
+    through itself at its folds, also where the crease is a gentle one
+    ([decision 0141](decisions/0141-beside-a-crease-cloth-keeps-the-room-of-its-fold.md) says what was tried).
+    A seam that folds the cloth right back is not looked at across.
+  - A pleated skirt sewn to its band still goes through itself at 6 of 40 particle distances from 0.97 to 1.8 cm.
+  - A side seam of a circle skirt can fold shut along its length like a fin, its two sides lying on each other, and stay so:
+    at 8 of 36 particle distances. No cloth goes through cloth there, but a step takes about a tenth longer.
+  - Loose pieces that are pressed through each other, and cannot come apart where they are, tremble for 3 seconds before they
+    are left alone: three sheets hung in a gap of 5 mm between two arms, at up to 70 cm a second.
   - Cloth that nearly touches other cloth moves towards it slowly.
   - Cloth that is through cloth goes back by its smaller part ([0160](decisions/0160-the-cloth-finds-which-part-is-on-the-wrong-side.md)).
     That is a guess: if more than half of a piece is through, the rest follows it. A sheet crumpled through its own folds
@@ -601,7 +631,18 @@ label on GitHub.
   - Where a garment comes to rest can depend on a centimetre of its start: in the Fitted shirt and trousers one side of
     the collar can turn up. Reset the cloth, move the collar a little and press Play again.
   - A loose cloth that lies on a body slides off it when the body rises, as an arm lifted 15 cm in a second.
-  - Cloth drawn very fast over itself (300 cm a second) can stay tangled.
+  - Cloth drawn very fast (300 cm a second) over itself, or into other cloth, can stay tangled: a curtain pushed into
+    another so in 4 of 12 trials with 1 to 2 cm between particles, at one to twenty places, and a sheet drawn over itself in 3.
+  - A loose sheet that a hand draws by one place at 2 to 3 m a second can leave a part behind, stretched to twice its length and
+    more, where it folds onto itself behind the hand: at 4 of 48 speeds. Below 2 m a second it did at none.
+  - A draped piece made much longer at once starts with its new cloth through itself, and can stay so: a skirt made 20 cm
+    longer so in 4 of 48 trials, at 14 to 63 places. Made 5 cm longer, it did in none.
+  - A crease that shuts fast on a loose sheet can go through it: in 3 of 12 starts, with the sheet 2 mm from its edges
+    ("a crease that shuts on a loose sheet leaves no cloth through cloth" in ConservationTests.cpp, a test known to fail).
+  - Cloth that starts pressed together by a fifth springs out at 5 to 6 m a second in the first step, and can go through
+    itself beside a seam: a sleeve pushed up an arm so in 4 of 48 trials, at 8 to 19 places.
+  - Loose cloth that touches other cloth close to a third piece that hangs from something can lose speed as if the third one
+    held it: in 1 of 20 trials 91 cm a second.
   - After a hand has led cloth through cloth and let go while it was half
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
@@ -665,9 +706,7 @@ label on GitHub.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
   to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
   weight, so a seam added to it has to close against it.
-  A waistband can still fold over while it is sewn, more so over a loose shirt.
-- Cloth with 2 cm between its particles falls no faster than about 3 m a second, and layers close to each other
-  fall slower still.
+  A narrow band that is drawn to its cloth from the side can still turn over while it is sewn: one 3 cm wide at 3 of 21 starts.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3
@@ -690,6 +729,8 @@ label on GitHub.
 - The ready fabrics' damping is an estimate. It slows bending alone, not
   stretching, and not the fold of a seam. A real fabric also keeps a little of a
   bend for good; here it goes back all the way.
+- Cloth on particles 2 cm apart is a little too stiff where it curves tighter than about 5 cm: a strip that should point
+  75 degrees down from an edge points 65 down. With 1 cm it points 72 down.
 - Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
   poplin look alike in a pleated skirt. Finer particles show more, and are slower.
 - The ready fabrics' weight, thickness and stiffness are near measured ones, but for the silk's, the denim's and the
@@ -712,6 +753,7 @@ label on GitHub.
   a piece larger than that is brought over in several pulls, and a hand that
   leads far stretches the cloth it holds. The hand cannot push other cloth
   aside. The body still stops the cloth under the hand.
+  Cloth pushed into other cloth at 3 m a second can stay tangled with it after the hand lets go; at 1 m a second it does not.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
   rest. The seams between a reset panel and the others are drawn closed again
   from where the panels are, so a reset panel arranged far from them may pull
@@ -757,9 +799,9 @@ label on GitHub.
   changes, as it does with a new line: a tube stretched by half on a cone climbs 0.5 to 2.7 cm. It does so when only the
   order of its triangles is another. The lengths of cloth are not worked out to the end in a step, and the order decides
   what is left; worked through twelve times as often, the tube moves 0.1 cm by the mean, but a step takes far longer.
-- A drape opened from a file and played still moves a little where it is pressed on the avatar: the solver finds the
-  planes that keep the cloth off the skin anew, a little differently. In most samples by less than 0.2 cm, at a cuff on
-  a hand of the Fitted shirt by 0.6 cm and in the School uniform by up to 0.9 cm.
+- A drape opened from a file and played goes on as it would have, to the last digit, in 12 of the 15 samples. The Fitted
+  shirt, alone and with trousers, and the School uniform jump somewhere in the first step, by 1.4, 0.7 and 2.8 cm at most;
+  the two shirts do so at a cuff on a hand. The likely cause: what is caught on the body and led off it is not saved.
 - A tight seam goes to and fro by half a centimetre within a step, and is held back there as far as the latest search
   for near cloth looked, though nothing is near. So a tight skirt may slip by up to 2.3 cm when that search is made
   again. With a look further round the particles that go so far, no skirt slipped so, and 9 of 15 tight ones that slide
