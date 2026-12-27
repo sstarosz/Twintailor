@@ -44,7 +44,7 @@ AvatarImport stoodOn(const Bounds3& own,
     // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
     const Frame frame(how);
     const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
-    const Bounds3 box = *bounds(corners);
+    const Bounds3 box = bounds(corners).value_or(Bounds3{});
     how.moved = {-box.middle().x, -box.min.y, -box.middle().z};
     return how;
 }

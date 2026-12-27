@@ -98,6 +98,8 @@ These are goals. Where the program falls short of them is in
 - clang-tidy (`.clang-tidy`) reads all C++: the libraries, the program, the tests
   and the probes. A finding is mended, not switched off; where it is wrong, a
   `NOLINTNEXTLINE(check)` with the reason stands above that one line.
+- `_WIN32` only where standard C++ and Qt have no way to do it: GitHub's
+  clang-tidy does not read what is under it.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in
@@ -146,7 +148,8 @@ These are goals. Where the program falls short of them is in
   `x64-win-msvc2026-analyze` (its static analyzer, on the library files among
   them),
   each as `cmake --preset <name>` and `cmake --build --preset <name>`. The
-  normal build does not run clang-tidy, and CI does
+  normal build does not run clang-tidy, and CI does, on Linux: what is under
+  `_WIN32` only these presets read
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](docs/decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
 - **A change to the simulator (`libs/sim`) comes with proof that the cloth is not

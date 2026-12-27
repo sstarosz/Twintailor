@@ -120,9 +120,9 @@ void reachIntoImage(SymmetryAxis& axis,
     if (std::ranges::any_of(ends, [&](Vec2 end) { return std::abs(cross(end - start, own)) >= tolerance; })) {
         return;
     }
-    const auto [first, last] = std::ranges::minmax(ends, {}, [&](Vec2 end) { return dot(end - start, own); });
-    axis.start = first;
-    axis.end = last;
+    const auto [first, last] = std::ranges::minmax_element(ends, {}, [&](Vec2 end) { return dot(end - start, own); });
+    axis.start = *first;
+    axis.end = *last;
 }
 
 }  // namespace
@@ -289,7 +289,8 @@ Problem setLineLength(Pattern& pattern,
     std::array<std::optional<std::size_t>, 2> corners;
     const std::array<const std::optional<CornerRef>*, 2> ends{&drawn.startCorner, &drawn.endCorner};
     for (std::size_t i = 0; i < 2; ++i) {
-        const InnerPoint* point = ends[i]->has_value() ? findBy(pattern.points, **ends[i], &InnerPoint::name) : nullptr;
+        const std::optional<CornerRef>& end = *ends[i];
+        const InnerPoint* point = end ? findBy(pattern.points, *end, &InnerPoint::name) : nullptr;
         if (!point || !point->anchor || length(point->offset) > tolerance) {
             continue;
         }
@@ -298,13 +299,14 @@ Problem setLineLength(Pattern& pattern,
             corners[i] = static_cast<std::size_t>(found - pattern.vertices.begin());
         }
     }
-    if (!corners[0] || !corners[1]) {
+    const auto [first, second] = corners;
+    if (!first || !second) {
         return "this line has an end that is not a corner of the outline, so there is nothing to move. Draw it from a point on one edge to a point on another (Point tool, then Line tool).";
     }
-    if (corners[0] == corners[1]) {
+    if (*first == *second) {
         return "the two ends of the line are the same corner";
     }
-    const Vec2 start = pattern.vertices[*corners[0]].position, end = pattern.vertices[*corners[1]].position;
+    const Vec2 start = pattern.vertices[*first].position, end = pattern.vertices[*second].position;
     const double now = length(end - start);
     if (now < tolerance) {
         return "the line has no length to stretch: its two ends are in the same place";
@@ -313,8 +315,8 @@ Problem setLineLength(Pattern& pattern,
     const double growth = wanted - now;
     const double startShare = keeping == SetLength::Keeping::Start ? 0.0 : keeping == SetLength::Keeping::End ? 1.0 : 0.5;
     return moveCorners(pattern, {
-                                    {*corners[0], along * (-growth * startShare)},
-                                    {*corners[1], along * (growth * (1.0 - startShare))},
+                                    {*first, along * (-growth * startShare)},
+                                    {*second, along * (growth * (1.0 - startShare))},
                                 });
 }
 
@@ -1477,8 +1479,10 @@ Problem pleat(Pattern& pattern,
                     if (std::abs(side) < tolerance) {
                         continue;
                     }
-                    if (const double before = last ? cross(out, *last - place) : side; (before > 0.0) != (side > 0.0)) {
-                        crosses = crosses || dot(*last + (point - *last) * (before / (before - side)) - place, out) > tolerance;
+                    if (last) {
+                        const double before = cross(out, *last - place);
+                        crosses = crosses || ((before > 0.0) != (side > 0.0) &&
+                                              dot(*last + (point - *last) * (before / (before - side)) - place, out) > tolerance);
                     }
                     last = point;
                 }
@@ -1522,7 +1526,8 @@ Problem pleat(Pattern& pattern,
         // round as the arc's end, and half of what the ring leaves open beyond that.
         const double turn = fan ? -2.0 * depth / fan->radius : 0.0;
         const double placed = fan ? fanFrom - inserts[k].at / fan->radius : 0.0;
-        const double swept = fan ? radians(-pattern.edges[index].arc->sweep) : 0.0;  // with the cloth put in so far
+        const std::optional<Arc>& arc = pattern.edges[index].arc;
+        const double swept = arc ? radians(-arc->sweep) : 0.0;  // with the cloth put in so far
         const double beyond = swept - (fan ? inserts[k].at / fan->radius : 0.0) + (2.0 * pi - swept) / 2.0;
         const auto past = [&](Vec2 p) {
             if (!fan) {

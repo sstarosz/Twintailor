@@ -355,7 +355,7 @@ std::variant<Expr, TextError> parseValue(std::string_view text,
             *value = Expr(*number / 100.0);
         }
     }
-    if (TextError* problem = std::get_if<TextError>(&read)) {
+    if (auto* problem = std::get_if<TextError>(&read)) {
         problem->position += start;
     }
     return read;

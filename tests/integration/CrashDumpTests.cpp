@@ -8,8 +8,6 @@
 #include <optional>
 #include <string>
 
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 // After windows.h, which it needs.
 #include <dbghelp.h>

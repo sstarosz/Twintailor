@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "Arranging.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Normals.h"
@@ -63,8 +64,7 @@ std::string groupName(const std::string& name,
 
 // The unit of the avatar's file, as the first line names it.
 std::string unitName(double cm) {
-    const auto unit = std::ranges::find(fileUnits, cm, &FileUnit::cm);
-    if (unit != fileUnits.end()) {
+    if (const FileUnit* unit = findBy(fileUnits, cm, &FileUnit::cm)) {
         return std::string(unit->name);
     }
     return std::format("1 unit = {}", formatValue(cm, Unit::Length));

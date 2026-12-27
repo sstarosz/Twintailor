@@ -43,6 +43,9 @@ if(MSVC)
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
 endif()
 
+# What Windows' header leaves out, wherever it is included: its macros min and max, and what is seldom used.
+add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+
 # Each product and each sum is rounded by itself, as MSVC does it. GCC and Clang may round both at once for processors
 # that can, as Ubuntu's GCC does on GitHub, and meshes and drapes then differ from Windows' by more than they need to.
 if(NOT MSVC)

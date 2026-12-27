@@ -1,5 +1,3 @@
-#ifdef _WIN32
-
 #include <memory>
 
 #include <catch2/catch_test_macros.hpp>
@@ -77,5 +75,3 @@ TEST_CASE("a window's pictures that could not be made are made afresh the next t
     chain.make(*card, {400, 300});
     EXPECT(!chain.images.empty(), "made");
 }
-
-#endif

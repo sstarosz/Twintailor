@@ -67,8 +67,9 @@ vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
 
 `x64-linux-clang` is the same with Clang. The benchmarks' limits and baselines
 are those of MSVC on the owner's PC: on another machine compare a branch with
-`main`, not with them. There is no package to hand out and no clang-tidy preset
-for Linux.
+`main`, not with them. There is no package to hand out for Linux.
+clang-tidy has no preset there: `-DTWINTAILOR_CLANG_TIDY=CHANGED` turns it on, as
+below.
 
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own:
@@ -155,7 +156,10 @@ Windows stays the measure. It differs from Windows' run in this:
 - The window's tests see one font, Liberation Sans, which is as wide as Arial. With
   the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
   ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.
-- clang-tidy does not run ([#561](https://github.com/sstarosz/Twintailor/issues/561)).
+- clang-tidy and its static analyzer run here, and not on Windows. What only
+  Windows compiles they do not read: the code under `_WIN32` (saving a file, the
+  crash dump, `--version` in a console) and the tests of the crash dump and of
+  drawing into a window. The two Windows presets read that.
 
 The Vulkan SDK is named by its number and each action by its commit, with the
 version in a comment, so that a commit is built the same way on another day.

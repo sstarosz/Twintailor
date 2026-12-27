@@ -885,8 +885,9 @@ SceneState Session::state() const {
         if (p < cloth.going.stopped.size()) {
             drape.panels.back().stopped = cloth.going.stopped[p];
         }
-        if (p < cloth.going.goesWith.size() && cloth.going.goesWith[p] && document().contains(panels[*cloth.going.goesWith[p]].panel)) {
-            drape.panels.back().goesWith = panels[*cloth.going.goesWith[p]].panel;
+        if (const auto with = p < cloth.going.goesWith.size() ? cloth.going.goesWith[p] : std::nullopt;
+            with && document().contains(panels[*with].panel)) {
+            drape.panels.back().goesWith = panels[*with].panel;
         }
     }
     if (!drape.panels.empty()) {
@@ -983,7 +984,7 @@ void Session::hang(const SavedDrape& drape) {
         const sim::Cloth carried = sim::Cloth::continued(*mesh, mesher.arranged(), old, then);
         sim::Going carriedGoing;
         carried.going(carriedGoing);
-        for (std::size_t p : otherwise) {
+        for (const std::size_t p : otherwise) {
             positions[p] = carried.positions()[p];
             going.speeds[p] = std::move(carriedGoing.speeds[p]);
         }

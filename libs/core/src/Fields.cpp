@@ -471,7 +471,7 @@ void remapReferences(OpData& operation,
         },
         operation);
     // The cut of an offcut is no reference the window can change, so it is not in that list.
-    if (Offcut* offcut = std::get_if<Offcut>(&operation)) {
+    if (auto* offcut = std::get_if<Offcut>(&operation)) {
         remap(offcut->of.id);
     }
 }

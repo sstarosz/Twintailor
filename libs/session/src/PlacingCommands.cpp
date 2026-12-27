@@ -45,12 +45,13 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc,
     }
     if (last) {
         if (const Scale* scale = std::get_if<Scale>(&doc.get(*last))) {
-            if (!asNumber(scale->x) || !asNumber(scale->y)) {
+            const std::optional<double> x = asNumber(scale->x), y = asNumber(scale->y);
+            if (!x || !y) {
                 return std::unexpected("the scale of " + name + " is set by a formula. Change it in the Attribute Editor.");
             }
             part.layer = *last;
-            part.baseA = *asNumber(scale->x);
-            part.baseB = *asNumber(scale->y);
+            part.baseA = *x;
+            part.baseB = *y;
             return part;
         }
     }

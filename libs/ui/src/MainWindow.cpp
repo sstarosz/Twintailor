@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QPixmap>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -201,10 +202,9 @@ MainWindow::MainWindow(session::Threading threading,
                        QWidget* parent)
     : QMainWindow(parent), m_session(Document{}, threading) {
     showTitle("untitled");
-#ifndef Q_OS_WIN
-    // The largest picture alone: under Wayland the edge of a small one is shown in false colours.
-    setWindowIcon(QIcon(":/icon/twintailor-256.png"));
-#endif
+    // On Windows there is no such picture, and the window takes the icon of the program's file. The largest picture
+    // alone: under Wayland the edge of a small one is shown in false colours.
+    setWindowIcon(QPixmap(":/icon/twintailor-256.png"));
     resize(1600, 940);
     setDockNestingEnabled(true);
 

@@ -14,6 +14,7 @@ struct Bezier;
 struct Curve;
 class Document;
 struct Edge;
+struct Offset;
 struct Pattern;
 struct Result;
 }  // namespace twintailor
@@ -21,6 +22,10 @@ struct Result;
 namespace twintailor::session {
 
 struct PanelCorner;
+
+// `was` moved on by `by`. One set by a formula stays as it is.
+Offset movedOn(const Offset& was,
+               Vec2 by);
 
 struct MovingCorner {
     PanelId panel;

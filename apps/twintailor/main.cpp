@@ -2,17 +2,14 @@
 //
 //   twintailor            opens the window
 //   twintailor --version  says which build it is, and ends
+#include <cstdio>
 #include <string>
 #include <string_view>
 
 #include <QString>
 
 #ifdef _WIN32
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#else
-#include <cstdio>
 #endif
 
 #include "twintailor/ui/Run.h"
@@ -24,26 +21,16 @@ namespace {
 // a window has no console of its own: output sent to a file or a pipe is
 // there already, and for one typed in a console that console is borrowed.
 void print(const std::string& line) {
-#ifdef _WIN32
-    const auto write = [](HANDLE to, const std::string& text) {
-        DWORD written = 0;
-        return to != nullptr && to != INVALID_HANDLE_VALUE &&
-               WriteFile(to, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
-    };
-    if (write(GetStdHandle(STD_OUTPUT_HANDLE), line + "\r\n")) {
+    if (std::puts(line.c_str()) >= 0 && std::fflush(stdout) == 0) {
         return;
     }
-    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
-        return;  // started from nothing that could show it
+#ifdef _WIN32
+    std::FILE* console = nullptr;
+    if (AttachConsole(ATTACH_PARENT_PROCESS) && freopen_s(&console, "CONOUT$", "w", stdout) == 0) {
+        // The console did not wait for the program: its prompt is on this line already.
+        std::puts(("\n" + line).c_str());
+        std::fflush(stdout);
     }
-    auto* const console = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    // The console did not wait for the program: its prompt is on this line already.
-    write(console, "\r\n" + line + "\r\n");
-    if (console != INVALID_HANDLE_VALUE) {
-        CloseHandle(console);
-    }
-#else
-    std::puts(line.c_str());
 #endif
 }
 

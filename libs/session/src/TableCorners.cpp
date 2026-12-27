@@ -54,7 +54,7 @@ std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners,
 std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners,
                                    Vec2 corner,
                                    Vec2 opposite) {
-    const Bounds box = *bounds(std::array{corner, opposite});
+    const Bounds box = bounds(std::array{corner, opposite}).value_or(Bounds{});
     std::vector<TableCorner> taken;
     std::ranges::copy_if(corners, std::back_inserter(taken), [&](const TableCorner& one) {
         return one.at.x >= box.min.x && one.at.x <= box.max.x && one.at.y >= box.min.y && one.at.y <= box.max.y;
