@@ -21,7 +21,7 @@ namespace {
 
 // Uses up the stack: each call keeps a block that the next one is added to.
 int deeper(int depth) {
-    std::array<volatile char, 4096> kept;
+    std::array<volatile char, 4096> kept{};
     kept[0] = static_cast<char>(depth);
     if (depth < 0) {
         return 0;  // never: said so that the compiler lets the calls be

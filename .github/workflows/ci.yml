@@ -243,7 +243,7 @@ jobs:
           }
 
       - name: Check the code
-        run: cmake --build --preset x64-win-msvc2026-tidy
+        run: cmake --build --preset x64-win-msvc2026-tidy -- -k 0  # all findings, not only the first file's
 
   # clang-tidy's static analyzer alone. It reads the library files among those
   # the job above reads.
