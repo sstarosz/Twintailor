@@ -31,15 +31,15 @@ jobs:
         run: git ls-files '*.cpp' '*.h' | xargs "$(pipx environment --value PIPX_BIN_DIR)/clang-format" --dry-run --Werror
 
   linux-gcc:
-    name: Linux GCC, ${{ matrix.tests }} tests
+    name: "Linux GCC: ${{ matrix.tests }}"
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - tests: unit
-            labels: unit
-          - tests: all other
-            labels: integration|release|rating|tools
+        include:  # two halves, about as long as each other; a new folder of tests/ goes into one of them
+          - tests: unit, solver, rating
+            labels: unit|solver|rating
+          - tests: garments, safety, window, release, tools
+            labels: garments|safety|window|release|tools
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:

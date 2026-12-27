@@ -127,8 +127,8 @@ To run the same tests locally:
     ctest --preset x64-win-msvc2026-ci
 
 `.github/workflows/linux.yml` does the same on Ubuntu 26.04, in jobs of its own
-beside the Windows ones: GCC builds everything and runs the tests, the unit tests and
-all others on a runner each (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything, in Debug,
+beside the Windows ones: GCC builds everything and runs the tests, half of
+them on a runner each, chosen by label (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything, in Debug,
 while clang-tidy reads it.
 A job of a minute checks the layout of the code. A release does not wait for
 this workflow. It tells whether the program works on Linux;
