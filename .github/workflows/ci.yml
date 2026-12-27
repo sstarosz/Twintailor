@@ -101,14 +101,6 @@ jobs:
         with:
           arch: x64
 
-      - name: Show the tools in use
-        shell: pwsh
-        run: |
-          "VCPKG_ROOT=$env:VCPKG_ROOT"
-          (Get-Command cl.exe).Source
-          (Get-Command cmake).Source; cmake --version | Select-Object -First 1
-          (Get-Command ninja).Source; ninja --version
-
       - name: Configure
         shell: pwsh
         run: cmake --preset x64-win-msvc2026 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
@@ -116,12 +108,8 @@ jobs:
       - name: Build
         run: cmake --build --preset x64-win-msvc2026-release
 
-      - name: Show what sccache kept and what it compiled
-        shell: bash
-        run: ${SCCACHE_PATH} --show-stats
-
       - name: Test
-        run: ctest --preset x64-win-msvc2026-ci --output-junit ${{ github.workspace }}\test-results.xml
+        run: ctest --preset x64-win-msvc2026-ci
 
       # What is handed out: installed into a folder of its own, checked (what
       # is in it, and the installed program is started once), and zipped.
@@ -150,11 +138,3 @@ jobs:
             ${{ github.workspace }}\package\${{ inputs.package }}.zip
             ${{ github.workspace }}\package\${{ inputs.package }}-symbols.zip
           if-no-files-found: error
-
-      - name: Keep the test results
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: test-results
-          path: ${{ github.workspace }}\test-results.xml
-          if-no-files-found: ignore

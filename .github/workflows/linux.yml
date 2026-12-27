@@ -3,8 +3,8 @@
 # a release is made from. A workflow of its own, so that a release (release.yml
 # calls ci.yml) does not wait for Linux.
 #
-# With GCC the tests are run, in two halves on two runners: on one they would
-# take longer than the Windows job. With Clang everything is only built, for
+# With GCC the tests are run, the unit and the integration tests on a runner
+# each: on one they would take longer than the Windows job. With Clang everything is only built, for
 # its warnings, and read by clang-tidy. How the code is laid out is checked here too.
 #
 # The renderer's tests run here: Mesa's lavapipe draws with the processor. On
@@ -45,17 +45,11 @@ jobs:
         run: git ls-files '*.cpp' '*.h' | xargs "$(pipx environment --value PIPX_BIN_DIR)/clang-format" --dry-run --Werror
 
   linux-gcc:
-    name: Linux, GCC, Release, ${{ matrix.tests }}
-    # One half names tests and the other is all but those, so that no test can be in neither. Not by number: Catch2
-    # lists its tests in another order each time.
+    name: Linux GCC, ${{ matrix.tests }} tests
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - tests: avatar and window tests
-            which: --tests-regex
-          - tests: all other tests
-            which: --exclude-regex
+        tests: [unit, integration]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
@@ -94,14 +88,6 @@ jobs:
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
-      - name: Show the tools in use
-        run: |
-          g++ --version | head -1
-          cmake --version | head -1
-          ninja --version
-          dpkg-query -W qt6-base-dev libvulkan-dev mesa-vulkan-drivers
-          fc-match sans
-
       # The runner's image has vcpkg; its versions come from builtin-baseline in vcpkg.json.
       - name: Configure
         run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
@@ -109,19 +95,8 @@ jobs:
       - name: Build
         run: cmake --build --preset x64-linux-gcc-release
 
-      - name: Show what sccache kept and what it compiled
-        run: ${SCCACHE_PATH} --show-stats
-
       - name: Test
-        run: ctest --preset x64-linux-gcc-ci ${{ matrix.which }} "^(avatar|qt):" --output-junit "$GITHUB_WORKSPACE/test-results.xml"
-
-      - name: Keep the test results
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: test-results-linux${{ matrix.which }}
-          path: ${{ github.workspace }}/test-results.xml
-          if-no-files-found: ignore
+        run: ctest --preset x64-linux-gcc-ci -L ${{ matrix.tests }}
 
   # Clang builds everything, for its warnings, with clang-tidy's checks on all C++; and apart from them its static
   # analyzer reads the libraries. Both in Debug. What only Windows compiles is not read here (docs/building.md).
