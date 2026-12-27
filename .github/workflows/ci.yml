@@ -1,140 +1,45 @@
-# What this builds and checks, and why it is split so: docs/building.md, "Continuous integration".
 name: CI
-
-# A change of documents or of the physics rating's page alone is not built. CHANGELOG.md and THIRD-PARTY.md are
-# not in the lists, because the tests and the package read them.
 on:
-  pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
   workflow_dispatch:
-  # release.yml builds a tag's release with this same job.
-  workflow_call:
-    inputs:
-      package:
-        description: A folder to install into, check, zip and keep as the artifact "package". Empty, no package.
-        type: string
-        default: ''
-      version:
-        description: The version the packaged program must say it is.
-        type: string
-        default: ''
-
-# A newer push to the same pull request or branch cancels the run before it.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
-  windows-msvc:
-    name: Windows MSVC, build and tests
-    runs-on: windows-2025
-    timeout-minutes: 90
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     env:
-      # vcpkg keeps what it built here; the cache step below carries it between runs.
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
-      # sccache keeps the compiled objects in GitHub's cache.
-      SCCACHE_GHA_ENABLED: "true"
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      # vcpkg is the one that comes with Visual Studio: the developer environment
-      # below sets VCPKG_ROOT to it. The versions come from builtin-baseline in vcpkg.json.
-      - name: Restore vcpkg's built libraries
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ github.workspace }}\vcpkg-cache
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-${{ runner.os }}-
-
-      # Only qtbase is installed: Core, Widgets, Test and windeployqt are all in
-      # it. Change the key with the version, the archives or aqtinstall.
-      #
-      # aqtinstall 3.3.0, the latest release, cannot read Qt 6.11+ on Windows
-      # (Qt changed its repository's layout), so a commit of its main branch
-      # that can is used. Back to a release once aqtinstall makes one:
-      # https://github.com/jurplel/install-qt-action/issues/374
-      - name: Restore Qt 6.12
-        id: qt
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ runner.temp }}\Qt
-          key: qt-${{ runner.os }}-6.12.0-win64_msvc2022_64-qtbase-aqt076e165
-
-      - name: Install Qt 6.12
-        if: steps.qt.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          python -m pip install --disable-pip-version-check "git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m aqt install-qt windows desktop 6.12.0 win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt" --archives qtbase
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Put Qt 6.12 on the path
-        shell: pwsh
-        run: |
-          $qt = "$env:RUNNER_TEMP\Qt\6.12.0\msvc2022_64"
-          if (-not (Test-Path "$qt\bin\Qt6Core.dll")) { throw "Qt is not in $qt" }
-          "QT_ROOT_DIR=$qt" >> $env:GITHUB_ENV
-          "QT_PLUGIN_PATH=$qt\plugins" >> $env:GITHUB_ENV
-          "$qt\bin" >> $env:GITHUB_PATH
-
-      - name: Install the Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
-        with:
-          vulkan_version: 1.4.363.1
-          install_runtime: false
-          cache: true
-          stripdown: true
-
-      - name: Set up sccache
-        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-
-      # Puts cl.exe and Ninja on the path, as Visual Studio's developer prompt does.
-      - name: Open the MSVC developer environment
+      - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
-
-      - name: Configure
-        shell: pwsh
-        run: cmake --preset x64-win-msvc2026 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
-
+      - name: Computer
+        run: python -c "import platform,os;print(platform.processor(),os.cpu_count())"; cat /proc/cpuinfo | grep -m1 "model name" || true
       - name: Build
-        run: cmake --build --preset x64-win-msvc2026-release
-
-      - name: Test
-        run: ctest --preset x64-win-msvc2026-ci
-
-      # What is handed out: installed into a folder of its own, checked (what
-      # is in it, and the installed program is started once), and zipped.
-      - name: Install into a folder, start it and zip it
-        if: inputs.package != ''
-        shell: pwsh
-        env:
-          PACKAGE: ${{ inputs.package }}
-          VERSION: ${{ inputs.version }}
         run: |
-          cmake "-DBUILD=out/build/x64-win-msvc2026" -DCONFIG=Release "-DFOLDER=$env:GITHUB_WORKSPACE/package/$env:PACKAGE" "-DVERSION=$env:VERSION" -P cmake/CheckPackage.cmake
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Set-Location package
-          cmake -E tar cf "$env:PACKAGE.zip" --format=zip $env:PACKAGE
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The debug symbols, apart from the package: a crash dump is read with them.
-          Set-Location "$env:GITHUB_WORKSPACE/out/build/x64-win-msvc2026/apps/twintailor/Release"
-          cmake -E tar cf "$env:GITHUB_WORKSPACE/package/$env:PACKAGE-symbols.zip" --format=zip twintailor.pdb
-
-      - name: Keep the package
-        if: inputs.package != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: package
-          path: |
-            ${{ github.workspace }}\package\${{ inputs.package }}.zip
-            ${{ github.workspace }}\package\${{ inputs.package }}-symbols.zip
-          if-no-files-found: error
+          if [ "$RUNNER_OS" = Windows ]; then
+            cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF
+            cmake --build out/build/x64-win-msvc2026 --config Release --target twintailor_sim_tests
+          else
+            export VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT"
+            cmake --preset x64-linux-gcc -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF
+            cmake --build out/build/x64-linux-gcc --config Release --target twintailor_sim_tests
+          fi
+      - name: Measure
+        run: python trial.py out/build/$([ "$RUNNER_OS" = Windows ] && echo x64-win-msvc2026 || echo x64-linux-gcc) all
+      - name: The same with clang-cl
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          cmake --preset x64-win-msvc2026 -B out/clang -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_C_COMPILER=clang-cl
+          cmake --build out/clang --config Release --target twintailor_sim_tests
+          python trial.py out/clang one

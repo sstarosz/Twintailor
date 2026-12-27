@@ -3,8 +3,11 @@
 //
 //   spread(pieces.size(), [&](std::size_t i) { read(pieces[i]); });
 
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <thread>
 
 namespace twintailor::sim {
@@ -12,7 +15,7 @@ namespace twintailor::sim {
 // All the cores but one, which is left for the window. The system is asked once: on Linux an answer takes microseconds, and a
 // step of the cloth asks thousands of times.
 inline std::size_t threadsToUse() {
-    static const unsigned cores = std::thread::hardware_concurrency();
+    static const unsigned cores = std::getenv("TRIAL_ONE") != nullptr ? 1 : std::thread::hardware_concurrency();
     return cores > 2 ? cores - 1 : 1;
 }
 
@@ -20,6 +23,19 @@ inline std::size_t threadsToUse() {
 enum class WhenBusy : std::uint8_t {
     StartThreads,  // for work far longer than starting a thread takes, half a millisecond
     WorkAlone,     // on the caller's thread
+};
+
+// Trial only: what a program spent its time on, written at its end to the file TRIAL_STATS names.
+struct Trial {
+    std::atomic<long long> stepNs{0}, steps{0}, particleSteps{0}, fieldNs{0}, fields{0}, started{0};
+    std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now();
+    ~Trial();
+};
+extern Trial trial;
+struct TrialWatch {
+    std::atomic<long long>& into;
+    std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now();
+    ~TrialWatch() { into += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - from).count(); }
 };
 
 // Calls call(work, 0) ... call(work, count - 1): what spread() hands its work to.

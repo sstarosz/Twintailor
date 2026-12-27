@@ -9,7 +9,41 @@
 
 #include <immintrin.h>
 
+#include <ctime>
+#include <fstream>
+#include <iterator>
+#include <string>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace twintailor::sim {
+Trial trial;
+Trial::~Trial() {
+    const char* file = std::getenv("TRIAL_STATS");
+    if (file == nullptr || steps + fields == 0) {
+        return;
+    }
+#ifdef _WIN32
+    FILETIME a, b, k, u;
+    GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u);
+    const auto s = [](FILETIME t) { return static_cast<double>((static_cast<unsigned long long>(t.dwHighDateTime) << 32) | t.dwLowDateTime) * 1e-7; };
+    const double cpu = s(k) + s(u);
+    std::string line = GetCommandLineA();
+#else
+    const double cpu = static_cast<double>(std::clock()) / CLOCKS_PER_SEC;
+    std::ifstream cmd("/proc/self/cmdline");
+    std::string line((std::istreambuf_iterator<char>(cmd)), {});
+#endif
+    std::string clean;
+    for (char c : line) { clean += c == '\0' || c == '\n' || c == '\r' || c == '\t' ? ' ' : c; }
+    const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+    std::string out = std::to_string(wall) + "\t" + std::to_string(cpu) + "\t" + std::to_string(stepNs * 1e-9) + "\t" + std::to_string(steps.load()) + "\t" +
+                      std::to_string(particleSteps.load()) + "\t" + std::to_string(fieldNs * 1e-9) + "\t" + std::to_string(fields.load()) + "\t" + std::to_string(started.load()) + "\t" + clean + "\n";
+    std::ofstream(file, std::ios::app | std::ios::binary).write(out.data(), static_cast<std::streamsize>(out.size()));
+}
+
 namespace {
 
 // One call of spread(): its pieces are taken one after another by whoever works on it.
@@ -133,8 +167,9 @@ private:
 
 }  // namespace
 
-CoresAwake::CoresAwake() { ++keptAwake; }
-CoresAwake::~CoresAwake() { --keptAwake; }
+namespace { const bool trialSleeps = std::getenv("TRIAL_SLEEP") != nullptr; }
+CoresAwake::CoresAwake() { keptAwake += trialSleeps ? 0 : 1; }
+CoresAwake::~CoresAwake() { keptAwake -= trialSleeps ? 0 : 1; }
 
 void spreadOverWorkers(std::size_t count,
                        void (*call)(const void*, std::size_t),
@@ -152,6 +187,7 @@ void spreadOverWorkers(std::size_t count,
         } else {
             std::vector<std::jthread> others;
             for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) {
+                ++trial.started;
                 others.emplace_back([&] { job.take(); });
             }
             job.take();

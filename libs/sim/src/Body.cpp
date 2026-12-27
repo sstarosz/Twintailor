@@ -92,6 +92,8 @@ Contact between(const DistanceAt& at,
 DistanceField::DistanceField(const BodySurface& surface,
                              Progress* progress)
     : m_cell(finestCell), m_band(usualBand) {
+    const TrialWatch watch{trial.fieldNs};
+    ++trial.fields;
     if (surface.points.empty() || surface.triangles.empty()) {
         return;
     }

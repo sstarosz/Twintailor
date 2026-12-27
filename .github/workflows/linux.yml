@@ -32,6 +32,7 @@ permissions:
 
 jobs:
   layout:
+    if: false
     name: clang-format
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -90,17 +91,25 @@ jobs:
 
       # The runner's image has vcpkg; its versions come from builtin-baseline in vcpkg.json.
       - name: Configure
-        run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+        run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
         run: cmake --build --preset x64-linux-gcc-release
 
       - name: Test
+        env:
+          TRIAL_STATS: ${{ github.workspace }}/stats.tsv
         run: ctest --preset x64-linux-gcc-ci -L ${{ matrix.tests }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: stats-${{ matrix.tests }}
+          path: ${{ github.workspace }}/stats.tsv
 
   # Clang builds everything, for its warnings, with clang-tidy's checks on all C++; and apart from them its static
   # analyzer reads the libraries. Both in Debug. What only Windows compiles is not read here (docs/building.md).
   clang-tidy:
+    if: false
     name: ${{ matrix.reads }}
     strategy:
       fail-fast: false

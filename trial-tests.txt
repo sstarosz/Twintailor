@@ -1,0 +1,20 @@
+sim:cloth dropped on a frozen panel stays on it, and the frozen panel does not move
+sim:cloth pinned through a frozen sleeve worn over it comes to rest there: nothing can give, and it is not pushed for good
+sim:a waistband sewn to a pleated skirt over a loose shirt stands up from its seam: it does not fold over on its way to the body and stay caught under the skirt
+sim:a pressed pleat whose lower half starts on the wrong side draws itself out
+sim:a sleeve sewn askew round a frozen one, laid partly through it, comes out of it after its seam has met
+sim:two sleeves drawn shut at once, one over the other, end one inside the other, at nearly any distance between particles
+sim:deep pleats that hang still from a band go nowhere through it: layers a stitch holds on one spot are not counted as cloth through cloth
+sim:each panel bends as its own fabric does, whatever the others are cut from: a heavier one sags more, a stiffer one less
+sim:sheets arranged in one place start a layer apart, and fall in a heap without going through each other; sheets side by side stay where they are
+sim:a sleeve switched on over one that hangs already is worn over it, also when it is laid through it with its edges together
+sim:a sleeve down an arm made much longer starts with its new cloth stretched little
+sim:cloth that starts with a thin arm through it comes off it too, whatever the arm's width, its distance from the edge and the particles' distance
+sim:cloth pulled many times its length comes back whole, whatever its size and particle distance
+sim:a sleeve sewn round an arm that wears another ends over it wherever it was laid, also one narrower than the one worn, whose seam stays shut meanwhile
+sim:cloth stretched over a body stays where it rests when it is made again as it is
+sim:a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there
+sim:a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance
+sim:pleats of thick cloth come to rest on their band, however far apart the particles are
+sim:a tube sewn round a body does not fold through itself where its side seams end
+sim:pleats pressed shut, or nearly, hang from a band without going through themselves at their folds

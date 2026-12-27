@@ -6533,6 +6533,8 @@ void Solver::gainNoSpeedNearThrough(const Now& now) {
 
 void Solver::step(const Body& body,
                   const std::atomic<bool>* stop) {
+    const TrialWatch watch{trial.stepNs};
+    ++trial.steps, trial.particleSteps += static_cast<long long>(m_cloth.at.size());
     const CoresAwake awake;  // through all the parts of the step
     const Now now = startStep(body);
     // A watch of its own for each panel's part of the work.
