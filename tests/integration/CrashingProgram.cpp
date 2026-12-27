@@ -3,6 +3,7 @@
 //
 //   twintailor_crashing_program <where the dump goes, or "-"> <how>
 
+#include <array>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -20,7 +21,7 @@ namespace {
 
 // Uses up the stack: each call keeps a block that the next one is added to.
 int deeper(int depth) {
-    volatile char kept[4096];
+    std::array<volatile char, 4096> kept;
     kept[0] = static_cast<char>(depth);
     if (depth < 0) {
         return 0;  // never: said so that the compiler lets the calls be
@@ -56,8 +57,8 @@ int main(int argc,
     } else if (how == "stack") {
         return deeper(argc);
     } else if (how == "argument") {
-        char two[2];
-        strcpy_s(two, sizeof two, argv[2]);  // far too long: the C runtime refuses it
+        std::array<char, 2> two{};
+        strcpy_s(two.data(), two.size(), argv[2]);  // far too long: the C runtime refuses it
     }
     return 0;  // "nothing"
 }

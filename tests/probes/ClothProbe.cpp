@@ -362,7 +362,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
                        .pinned = {plate},
                        .bodyShown = false};
     }
-    if (const auto* const strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
+    if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
         PanelId band;
         Document document = documentOf(*strip, band);
         sim::Body nothing;
