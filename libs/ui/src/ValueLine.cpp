@@ -135,7 +135,8 @@ void ValueLine::mouseMoveEvent(QMouseEvent* event) {
     }
     const std::optional<double> before = m_pointed;
     point(*event);
-    if (!m_press || !(event->buttons() & Qt::LeftButton)) {
+    const std::optional<double> now = m_pointed;
+    if (!m_press || !now || !(event->buttons() & Qt::LeftButton)) {
         return;
     }
     if (!m_press->moving) {
@@ -143,9 +144,9 @@ void ValueLine::mouseMoveEvent(QMouseEvent* event) {
             return;
         }
         m_press->moving = true;
-        emit m_field.dragged(*m_pointed, session::DragPhase::Begin);
-    } else if (m_pointed != before) {
-        emit m_field.dragged(*m_pointed, session::DragPhase::Continue);
+        emit m_field.dragged(*now, session::DragPhase::Begin);
+    } else if (now != before) {
+        emit m_field.dragged(*now, session::DragPhase::Continue);
     }
 }
 
@@ -155,7 +156,11 @@ void ValueLine::mouseReleaseEvent(QMouseEvent* event) {
     }
     Press was = std::move(*m_press);
     m_press.reset();
-    const double value = *std::exchange(m_pointed, std::nullopt);
+    const std::optional<double> pointed = std::exchange(m_pointed, std::nullopt);
+    if (!pointed) {
+        return;
+    }
+    const double value = *pointed;
     QToolTip::hideText();
     showNow(std::move(was.after));
     if (was.moving) {

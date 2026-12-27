@@ -515,7 +515,7 @@ void AttributeEditor::show(const Document& doc,
     m_particlesSection->setVisible(!p.construction);
     m_distanceLine->showValues(each([&](PanelId of) { return doc.get(of).particleDistance.value_or(defaultParticleDistance); }));
 
-    rebuildSeams(doc, shapes, *panel);
+    rebuildSeams(doc, shapes, panel);
 }
 
 void AttributeEditor::showLook(const Fabric& fabric) {
