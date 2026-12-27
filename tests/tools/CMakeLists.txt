@@ -78,6 +78,6 @@ if(TARGET Qt6::QOffscreenIntegrationPlugin)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>" "${platforms}"
         COMMENT "Putting Qt's off-screen platform next to twintailor_window_shots")
 endif()
-twintailor_check("the window shots program saves a picture of each card on the table" SLOW
-    COMMAND twintailor_window_shots ${out}/window-shots
-    PROPERTIES TIMEOUT 1200)
+twintailor_check("the window shots program saves the pictures of a card"
+    COMMAND twintailor_window_shots ${out}/window-shots pleats
+    PRINTS "2 pictures saved")

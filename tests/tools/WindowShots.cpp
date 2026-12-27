@@ -2,7 +2,7 @@
 // it opens and after one of its numbers is pulled far, and the Developer dock
 // after two seconds of cloth, also with the cloth coloured by the pairs its
 // search looked at, saved as PNG files to
-// look at a change of the window by eye. It checks nothing; one short run is a
+// look at a change of the window by eye. It checks nothing; a run of one scene is a
 // test that the program still works.
 //
 //   twintailor_window_shots <folder> [scene]   the one scene of that name, or all

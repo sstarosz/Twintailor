@@ -17,6 +17,7 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QIcon>
 #include <QFocusEvent>
@@ -31,6 +32,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QProgressBar>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QCursor>
@@ -5596,6 +5598,18 @@ TEST_CASE("each sample opens on its avatar, found from any folder; one that cann
 
 namespace {
 
+// Whether a file dialog has been open for a moment. Closed while its thread that reads the folder still starts, on Windows
+// it waits 5 seconds for that thread, which waits for it.
+bool openForAMoment(QFileDialog* files) {
+    static QPointer<QFileDialog> seen;
+    static QElapsedTimer since;
+    if (seen != files) {
+        seen = files;
+        since.start();
+    }
+    return since.elapsed() > 50;
+}
+
 // Answers the window's questions as they come, as a person would: clicks `with`
 // in a message box, and closes a file dialog without choosing a file.
 class Answering {
@@ -5610,7 +5624,7 @@ public:
                 } else {
                     box->reject();  // a box without that button: the test sees what did not happen
                 }
-            } else if (auto* files = qobject_cast<QFileDialog*>(modal)) {
+            } else if (auto* files = qobject_cast<QFileDialog*>(modal); files && openForAMoment(files)) {
                 ++m_fileDialogs;
                 m_fileFilters = files->nameFilters();
                 files->reject();
@@ -6168,7 +6182,7 @@ TEST_CASE("each file dialog starts in the folder of the last file of its kind, a
         Start start;
         QTimer look;
         QObject::connect(&look, &QTimer::timeout, [&] {
-            if (auto* files = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) {
+            if (auto* files = qobject_cast<QFileDialog*>(QApplication::activeModalWidget()); files && openForAMoment(files)) {
                 start.folder = files->directory().canonicalPath();
                 if (!files->selectedFiles().isEmpty()) {
                     start.name = QFileInfo(files->selectedFiles().front()).fileName();
