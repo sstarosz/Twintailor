@@ -49,6 +49,7 @@ find_program(TWINTAILOR_NODE node)
 
 add_subdirectory(integration/garments)
 add_subdirectory(integration/safety)
+add_subdirectory(integration/solver)
 if(TWINTAILOR_BUILD_UI)
     add_subdirectory(integration/window)
 endif()

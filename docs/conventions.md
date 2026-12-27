@@ -60,6 +60,7 @@ Older code has more comments. They are brought in line when the code around them
 
   | Folder | Run it when you changed | Holds |
   | --- | --- | --- |
+  | `integration/solver/` | `core`, `sim` | how cloth moves, on simple pieces with a known right answer |
   | `integration/garments/` | `core`, `sim`, `session` | whole garments on the avatar, and project files that show one thing each (`scenes/`) |
   | `integration/safety/` | `core`, `session` | saving, recovery copies, crashes, damaged files, no memory left |
   | `integration/window/` | anything the window uses | the window driven through its widgets, without a screen |
