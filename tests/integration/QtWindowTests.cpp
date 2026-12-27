@@ -114,10 +114,7 @@ QT_END_NAMESPACE
 namespace {
 
 // A panel's inside filled in amber, the selection's colour, over what it was before.
-bool filled(QColor now,
-            QColor before) {
-    return now != before && now.red() - now.blue() > before.red() - before.blue() + 50;
-}
+bool filled(QColor now, QColor before) { return now != before && now.red() - now.blue() > before.red() - before.blue() + 50; }
 
 // What a widget shows, drawn four times as large: a thin line or letter has pixels of its own colour wherever it falls
 // between the pixels of the screen, which the fonts and the sizes of the docks decide.
@@ -218,8 +215,7 @@ struct Window {
 };
 
 // Types into a field and presses Enter, as a person does.
-void type(QLineEdit* field,
-          const QString& text) {
+void type(QLineEdit* field, const QString& text) {
     REQUIRE(field != nullptr);
     field->setFocus();
     field->setText(text);
@@ -232,8 +228,7 @@ void pressEnter(QWidget* field) {
 }
 
 // Types into the box that opens on the table over an edge's length, and presses Enter.
-void typeOnTable(TableView* table,
-                 const QString& text) {
+void typeOnTable(TableView* table, const QString& text) {
     REQUIRE(table->lengthEditor() != nullptr);
     type(table->lengthEditor(), text);
     pressEnter(table->lengthEditor());
@@ -248,8 +243,7 @@ void settle(Window& w) {
 }
 
 template <class T>
-OpId first(const Document& doc,
-           PanelId panel) {
+OpId first(const Document& doc, PanelId panel) {
     for (OpId op : doc.operations(panel)) {
         if (std::holds_alternative<T>(doc.get(op))) {
             return op;
@@ -261,8 +255,7 @@ OpId first(const Document& doc,
 
 }  // namespace
 
-TEST_CASE("the window opens with its shelf, docks and two views",
-          "[qt]") {
+TEST_CASE("the window opens with its shelf, docks and two views", "[qt]") {
     const Window w;
     EXPECT((w.window.shelf()->findChild<QTabBar*>()->count() == 2), "the shelf has its Draft and Sew tabs");
     // #32
@@ -313,8 +306,7 @@ TEST_CASE("undo, play and reset sit in a row under the menu; the tools and view 
     }
 }
 
-TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole panels, the body, the panel's formulas and place",
-          "[qt]") {
+TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole panels, the body, the panel's formulas and place", "[qt]") {
     const Window w;
     Shelf& shelf = *w.window.shelf();
     const QToolBar* draft = nullptr;
@@ -352,8 +344,7 @@ TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole pan
     EXPECT((groups[5] == std::vector<QAction*>{shelf.bake(), shelf.placeFromTable()}), "and last the panel's formulas and place");
 }
 
-TEST_CASE("the toolbox keeps the tools on top and the view layouts at the bottom; the two views share the middle in half",
-          "[qt]") {
+TEST_CASE("the toolbox keeps the tools on top and the view layouts at the bottom; the two views share the middle in half", "[qt]") {
     Window w;
     const Shelf& shelf = *w.window.shelf();
     const QWidget* scale = shelf.toolbox()->widgetForAction(shelf.action(Tool::Scale));
@@ -376,8 +367,7 @@ TEST_CASE("the toolbox keeps the tools on top and the view layouts at the bottom
     EXPECT((half()), "and half again when put side by side again");
 }
 
-TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or in its list of layers",
-          "[qt]") {
+TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or in its list of layers", "[qt]") {
     Window w;
     AttributeEditor& editor = *w.window.attributes();
     const auto scrolls = [&](QScrollArea* area) {
@@ -399,8 +389,7 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
 
 // #36
 #ifndef Q_OS_WIN
-TEST_CASE("the window carries Twintailor's icon where the system does not take it from the program's file",
-          "[qt]") {
+TEST_CASE("the window carries Twintailor's icon where the system does not take it from the program's file", "[qt]") {
     const Window w;
     const QIcon icon = w.window.windowIcon();
     REQUIRE(!icon.isNull());
@@ -409,8 +398,7 @@ TEST_CASE("the window carries Twintailor's icon where the system does not take i
 }
 #endif
 
-TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample",
-          "[qt][slow]") {
+TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt][slow]") {
     Window w;
     AttributeEditor& editor = *w.window.attributes();
     const auto scrolls = [&](QScrollArea* area) {
@@ -439,8 +427,7 @@ TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section 
     }
 }
 
-TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it keeps its state until Reset",
-          "[qt]") {
+TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it keeps its state until Reset", "[qt]") {
     Window w;
     const QAction* simulate = w.window.shelf()->simulate();
     EXPECT((simulate->shortcut() == QKeySequence("Space")), "Space is the simulation's key");
@@ -464,8 +451,7 @@ TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it k
     EXPECT((w.window.session().cloth().time > time), "and starts again where it was");
 }
 
-TEST_CASE("Reset is undone from the window, and a redone one stops the cloth",
-          "[qt]") {
+TEST_CASE("Reset is undone from the window, and a redone one stops the cloth", "[qt]") {
     Window w;
     const session::Session& session = w.window.session();
     QAction* simulate = w.window.shelf()->simulate();
@@ -492,8 +478,7 @@ TEST_CASE("Reset is undone from the window, and a redone one stops the cloth",
            "redone, the cloth is off and the button offers to play");
 }
 
-TEST_CASE("a chosen panel's operations show as layers, newest on top",
-          "[qt]") {
+TEST_CASE("a chosen panel's operations show as layers, newest on top", "[qt]") {
     const Window w;
     const PanelId front = w.panel("front");
     w.window.outliner()->choose(front);
@@ -505,8 +490,7 @@ TEST_CASE("a chosen panel's operations show as layers, newest on top",
     EXPECT((std::holds_alternative<Bezier>(w.doc().get(layers[1]))), "below the mirror, the newest step");
 }
 
-TEST_CASE("every layer shows its fields until it is closed with a click on its name",
-          "[qt]") {
+TEST_CASE("every layer shows its fields until it is closed with a click on its name", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -522,8 +506,7 @@ TEST_CASE("every layer shows its fields until it is closed with a click on its n
     EXPECT((editor.isOpen(armhole)), "a second click opens it again");
 }
 
-TEST_CASE("a layer is switched off with its eye, and undo brings it back",
-          "[qt]") {
+TEST_CASE("a layer is switched off with its eye, and undo brings it back", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -534,8 +517,7 @@ TEST_CASE("a layer is switched off with its eye, and undo brings it back",
     EXPECT((w.doc().enabled(armhole)), "undo switches it on again");
 }
 
-TEST_CASE("values are typed with or without their unit; what does not read is refused",
-          "[qt]") {
+TEST_CASE("values are typed with or without their unit; what does not read is refused", "[qt]") {
     const Window w;
     const Param chest = w.parameter("chest");
     ValueField* field = w.window.parameters()->field(chest);
@@ -604,8 +586,7 @@ TEST_CASE(
     EXPECT((unitDrawn(unitEnd, 1.0) == 0), "while another formula is typed, only its unit is written beside it");
 }
 
-TEST_CASE("an open layer's fields show their units; a change that breaks the panel is refused",
-          "[qt]") {
+TEST_CASE("an open layer's fields show their units; a change that breaks the panel is refused", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -652,8 +633,7 @@ TEST_CASE("an open layer's fields show their units; a change that breaks the pan
     EXPECT((!note->isVisible()), "the next change takes it away");
 }
 
-TEST_CASE("placement is typed in space; the views can be laid out",
-          "[qt]") {
+TEST_CASE("placement is typed in space; the views can be laid out", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -676,8 +656,7 @@ TEST_CASE("placement is typed in space; the views can be laid out",
     EXPECT((w.window.space()->isVisible() && w.window.table()->isVisible()), "side by side brings both back");
 }
 
-TEST_CASE("simulate runs the cloth; copy and instance add a panel beside",
-          "[qt]") {
+TEST_CASE("simulate runs the cloth; copy and instance add a panel beside", "[qt]") {
     Window w;
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 20; ++i) {
@@ -719,9 +698,7 @@ struct Table : Window {
     }
     TableView* table() const { return window.table(); }
     // Where a panel's corner is on the table: the one farthest along (x, y).
-    Vec2 corner(PanelId panel,
-                double x,
-                double y) const {
+    Vec2 corner(PanelId panel, double x, double y) const {
         const Pattern& shape = window.session().editor().shapes()[panel];
         const Panel& placed = doc().get(panel);
         Vec2 best{};
@@ -745,28 +722,18 @@ struct Table : Window {
     }
 };
 
-void send(QWidget* widget,
-          QEvent::Type type,
-          QPointF at,
-          Qt::MouseButton button,
-          Qt::MouseButtons held,
-          Qt::KeyboardModifiers keys) {
+void send(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held, Qt::KeyboardModifiers keys) {
     QMouseEvent event(type, at, widget->mapToGlobal(at), button, held, keys);
     QApplication::sendEvent(widget, &event);
 }
 
-void click(TableView* table,
-           QPointF at,
-           Qt::KeyboardModifiers keys = {}) {
+void click(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, keys);
     send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
 }
 
 // Presses, moves there in a few steps, and lets go, as a hand does.
-void drag(TableView* table,
-          QPointF from,
-          QPointF to,
-          Qt::KeyboardModifiers keys = {}) {
+void drag(TableView* table, QPointF from, QPointF to, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, keys);
     for (int i = 1; i <= 5; ++i) {
         send(table, QEvent::MouseMove, from + (to - from) * (i / 5.0), Qt::NoButton, Qt::LeftButton, keys);
@@ -774,12 +741,7 @@ void drag(TableView* table,
     send(table, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, keys);
 }
 
-QPointF by(QPointF at,
-           TableView* table,
-           double xCm,
-           double yCm) {
-    return at + QPointF(xCm * table->scale(), -yCm * table->scale());
-}
+QPointF by(QPointF at, TableView* table, double xCm, double yCm) { return at + QPointF(xCm * table->scale(), -yCm * table->scale()); }
 
 }  // namespace
 
@@ -814,8 +776,7 @@ TEST_CASE(
     (void)rect;
 }
 
-TEST_CASE("a layer that cannot be done says why in red under its panel, with the layer's name",
-          "[qt]") {
+TEST_CASE("a layer that cannot be done says why in red under its panel, with the layer's name", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -830,8 +791,7 @@ TEST_CASE("a layer that cannot be done says why in red under its panel, with the
     table->grab();  // drawn under the panel
 }
 
-TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the grid",
-          "[qt]") {
+TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the grid", "[qt]") {
     const Table w;
     const PanelId plain = w.panel("plain");
     const Panel was = w.doc().get(plain);
@@ -858,8 +818,7 @@ TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the
     EXPECT((!w.window.selection().panel), "a click on the empty table selects nothing");
 }
 
-TEST_CASE("a corner is dragged on the table; one held by a formula stays and says why",
-          "[qt]") {
+TEST_CASE("a corner is dragged on the table; one held by a formula stays and says why", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -881,8 +840,7 @@ TEST_CASE("a corner is dragged on the table; one held by a formula stays and say
            "and the help line says which parameter, and where it is changed");
 }
 
-TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first moved along; Ctrl snaps the other",
-          "[qt]") {
+TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first moved along; Ctrl snaps the other", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -914,8 +872,7 @@ TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first mo
            "Ctrl snaps x to the grid; y stays");
 }
 
-TEST_CASE("Shift-drag selects corners in a box; dragging one moves them together",
-          "[qt]") {
+TEST_CASE("Shift-drag selects corners in a box; dragging one moves them together", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -962,8 +919,7 @@ TEST_CASE(
     EXPECT((!w.window.selection().panel && w.window.selection().corners.empty()), "a click on empty table chooses nothing");
 }
 
-TEST_CASE("a double-click on an edge opens its length for typing",
-          "[qt]") {
+TEST_CASE("a double-click on an edge opens its length for typing", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -991,8 +947,7 @@ TEST_CASE("a double-click on an edge opens its length for typing",
            "a length that does not read changes nothing, is said on the bar, and the bar stays");
 }
 
-TEST_CASE("a double-click on an edge nothing sets gives it a length of its own; as a formula it holds the edge's corners",
-          "[qt]") {
+TEST_CASE("a double-click on an edge nothing sets gives it a length of its own; as a formula it holds the edge's corners", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -1033,28 +988,19 @@ TEST_CASE("a double-click on an edge nothing sets gives it a length of its own; 
 
 namespace {
 
-void choose(Table& w,
-            Tool tool) {
-    w.window.shelf()->action(tool)->trigger();
-}
+void choose(Table& w, Tool tool) { w.window.shelf()->action(tool)->trigger(); }
 
-Vec2 between(Vec2 a,
-             Vec2 b,
-             double along) {
-    return {a.x + (b.x - a.x) * along, a.y + (b.y - a.y) * along};
-}
+Vec2 between(Vec2 a, Vec2 b, double along) { return {a.x + (b.x - a.x) * along, a.y + (b.y - a.y) * along}; }
 
 template <class T>
-bool lastIs(const Document& doc,
-            PanelId panel) {
+bool lastIs(const Document& doc, PanelId panel) {
     const std::vector<OpId> operations = doc.operations(panel);
     return !operations.empty() && std::holds_alternative<T>(doc.get(operations.back()));
 }
 
 }  // namespace
 
-TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last three show a gizmo, in both views",
-          "[qt]") {
+TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last three show a gizmo, in both views", "[qt]") {
     Table w;
     w.window.select(w.panel("plain"));
     for (const auto& [tool, key] :
@@ -1082,8 +1028,7 @@ TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last th
     EXPECT((w.window.shelf()->tool() == Tool::Select && !space.gizmo() && !w.table()->gizmo()), "Q: back to Select, no gizmo");
 }
 
-TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first moved along; Ctrl snaps the other",
-          "[qt]") {
+TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first moved along; Ctrl snaps the other", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -1133,8 +1078,7 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
            "with Move, a drag of the panel up with Shift goes up only");
 }
 
-TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, the scale handle scales it",
-          "[qt]") {
+TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, the scale handle scales it", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -1194,8 +1138,7 @@ TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, t
     EXPECT((w.doc().operations(plain).size() == layers && w.width(plain) == 30.0), "undo takes the layer away");
 }
 
-TEST_CASE("Rectangle, Circle and Ring are dragged out; each new panel is selected",
-          "[qt]") {
+TEST_CASE("Rectangle, Circle and Ring are dragged out; each new panel is selected", "[qt]") {
     Table w;
     TableView* table = w.table();
     choose(w, Tool::Rectangle);
@@ -1224,8 +1167,7 @@ TEST_CASE("Rectangle, Circle and Ring are dragged out; each new panel is selecte
     EXPECT((w.doc().panels().size() == 4), "each is one undo step");
 }
 
-TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose circle is dragged; Free curve gives it handles",
-          "[qt]") {
+TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose circle is dragged; Free curve gives it handles", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1333,8 +1275,7 @@ TEST_CASE(
 }
 
 // #304
-TEST_CASE("the Crease tool folds the cloth along a line with a click, and along the same line again the other way",
-          "[qt]") {
+TEST_CASE("the Crease tool folds the cloth along a line with a click, and along the same line again the other way", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1388,8 +1329,7 @@ TEST_CASE("the Crease tool folds the cloth along a line with a click, and along 
     EXPECT((fold() && std::abs(fold()->angle - 180.0) < 1e-9), "a click away from every line changes nothing");
 }
 
-TEST_CASE("a line starts anywhere inside a panel, a second one starts from where it ends, and Select drags an end",
-          "[qt]") {
+TEST_CASE("a line starts anywhere inside a panel, a second one starts from where it ends, and Select drags an end", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1428,8 +1368,7 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
 }
 
 // #336
-TEST_CASE("an end of a line is dragged onto a corner, off it again in the edge mode, and onto an edge",
-          "[qt]") {
+TEST_CASE("an end of a line is dragged onto a corner, off it again in the edge mode, and onto an edge", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1473,8 +1412,7 @@ TEST_CASE("an end of a line is dragged onto a corner, off it again in the edge m
     EXPECT((w.doc().operations(plain).size() == layers + 1), "which gets a corner there, once for the whole drag");
 }
 
-TEST_CASE("the Length tool takes a line: its label is shown, the distance between its ends is typed, and the sides bend",
-          "[qt]") {
+TEST_CASE("the Length tool takes a line: its label is shown, the distance between its ends is typed, and the sides bend", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1509,8 +1447,7 @@ TEST_CASE("the Length tool takes a line: its label is shown, the distance betwee
     EXPECT_NEAR((across()), (30.0), "one undo takes it back");
 }
 
-TEST_CASE("a trousers leg's knee width: a line from side to side, then its length typed, and the leg is as wide there",
-          "[qt]") {
+TEST_CASE("a trousers leg's knee width: a line from side to side, then its length typed, and the leg is as wide there", "[qt]") {
     // A leg as the trousers sample draws it: a rectangle with its hem narrower than its top, so both sides slant.
     Document leg;
     const Param knee = leg.add(Parameter{.name = "knee", .value = 24_cm});
@@ -1560,8 +1497,7 @@ TEST_CASE("a trousers leg's knee width: a line from side to side, then its lengt
     static_cast<void>(knee);
 }
 
-TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge",
-          "[qt]") {
+TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1607,8 +1543,7 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
 }
 
 // #337
-TEST_CASE("a corner with a free curve's handle on it is dragged by its corner, and the handle beside it is still taken",
-          "[qt]") {
+TEST_CASE("a corner with a free curve's handle on it is dragged by its corner, and the handle beside it is still taken", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1639,8 +1574,7 @@ TEST_CASE("a corner with a free curve's handle on it is dragged by its corner, a
            "a press nearer to the handle than to the corner takes the handle");
 }
 
-TEST_CASE("after a split the handle of the line, which is now the edge, follows the pointer and stays where it is put",
-          "[qt]") {
+TEST_CASE("after a split the handle of the line, which is now the edge, follows the pointer and stays where it is put", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1675,8 +1609,7 @@ TEST_CASE("after a split the handle of the line, which is now the edge, follows 
     EXPECT((shape().lines.size() == 1), "no line is made or lost");
 }
 
-TEST_CASE("Sew joins two edges once; Mirror reflects a panel across a straight edge",
-          "[qt]") {
+TEST_CASE("Sew joins two edges once; Mirror reflects a panel across a straight edge", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain"), driven = w.panel("driven");
@@ -1716,8 +1649,7 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
 }
 
 // #204
-TEST_CASE("in the corner mode a double-click on a corner opens its card; with Shift it is two clicks",
-          "[qt]") {
+TEST_CASE("in the corner mode a double-click on a corner opens its card; with Shift it is two clicks", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -1780,8 +1712,7 @@ TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner
     EXPECT((table->lengthEditor() != nullptr), "the second click opens a box on the table to type that length");
 }
 
-TEST_CASE("the Length tool on the shelf gives a clicked edge a length of its own; what it keeps is chosen in its layer",
-          "[qt]") {
+TEST_CASE("the Length tool on the shelf gives a clicked edge a length of its own; what it keeps is chosen in its layer", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -1816,8 +1747,7 @@ TEST_CASE("the Length tool on the shelf gives a clicked edge a length of its own
     EXPECT((std::get<SetLength>(w.doc().get(set)).keeping == SetLength::Keeping::Middle), "undo takes the choice back");
 }
 
-TEST_CASE("a length is typed on the table with a live preview; Enter keeps it and Escape takes all of it back",
-          "[qt]") {
+TEST_CASE("a length is typed on the table with a live preview; Enter keeps it and Escape takes all of it back", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -1961,8 +1891,7 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
 }
 
 // #190
-TEST_CASE("a free curve's length is shown on the table as it is typed, before Enter, and Escape takes it back",
-          "[qt]") {
+TEST_CASE("a free curve's length is shown on the table as it is typed, before Enter, and Escape takes it back", "[qt]") {
     Window w;
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "curved"});
@@ -1986,8 +1915,7 @@ TEST_CASE("a free curve's length is shown on the table as it is typed, before En
     EXPECT_NEAR((shape().length(rect.top())), (was), "Escape puts it back as it was");
 }
 
-TEST_CASE("something else done while a length is typed closes the bar, and each stays an undo step of its own",
-          "[qt]") {
+TEST_CASE("something else done while a length is typed closes the bar, and each stays an undo step of its own", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -2009,8 +1937,7 @@ TEST_CASE("something else done while a length is typed closes the bar, and each 
     EXPECT((bottom() == 30.0 && !w.window.shelf()->undo()->isEnabled()), "and one for the length");
 }
 
-TEST_CASE("an anchor chosen on an edge that has its own length is part of the edit, and Escape takes it back",
-          "[qt]") {
+TEST_CASE("an anchor chosen on an edge that has its own length is part of the edit, and Escape takes it back", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -2075,8 +2002,7 @@ TEST_CASE("giving up an edge's own length is refused on the table where the shap
     EXPECT_NEAR((w.window.session().editor().shapes()[plain].length(rect.top())), (12.0), "typing still works on it");
 }
 
-TEST_CASE("the bar closes when the length it is for is undone",
-          "[qt]") {
+TEST_CASE("the bar closes when the length it is for is undone", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -2092,8 +2018,7 @@ TEST_CASE("the bar closes when the length it is for is undone",
            "undoing the length it is for closes the bar, which has nothing left to type into");
 }
 
-TEST_CASE("a longer length moves the end that is not kept, not the whole drawing",
-          "[qt]") {
+TEST_CASE("a longer length moves the end that is not kept, not the whole drawing", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -2132,8 +2057,7 @@ TEST_CASE("a longer length moves the end that is not kept, not the whole drawing
     EXPECT_NEAR((onTable(rect.bottomRight()).x), (rightWas.x + 5.0), "as much");
 }
 
-TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new document closes the bar",
-          "[qt]") {
+TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new document closes the bar", "[qt]") {
     Table w;
     {
         Document doc;
@@ -2181,8 +2105,7 @@ TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new do
     EXPECT((table->lengthEditor() == nullptr), "a new document closes the bar");
 }
 
-TEST_CASE("a layer's edge is chosen again by clicking it on the table",
-          "[qt]") {
+TEST_CASE("a layer's edge is chosen again by clicking it on the table", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -2208,8 +2131,7 @@ TEST_CASE("a layer's edge is chosen again by clicking it on the table",
     EXPECT((references(w.doc().get(mirror))[0].value == across), "and undo takes the choice back");
 }
 
-TEST_CASE("the cloth mesh can be drawn over the panels",
-          "[qt]") {
+TEST_CASE("the cloth mesh can be drawn over the panels", "[qt]") {
     Table w;
     EXPECT((!w.table()->meshShown()), "it is not shown at first");
     w.window.shelf()->mesh()->setChecked(true);
@@ -2224,8 +2146,7 @@ TEST_CASE("the cloth mesh can be drawn over the panels",
 
 // ---- The 3D view ----
 
-TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it cannot",
-          "[qt]") {
+TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it cannot", "[qt]") {
     Window w;
     if (w.window.space()->drawing() == SpaceView::Drawing::Nothing) {
         EXPECT((!w.window.space()->problem().isEmpty()), "without Vulkan the view says why");
@@ -2259,8 +2180,7 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     EXPECT((amberPixels() > before + 20), "the selected panel is drawn with amber over it");
 }
 
-TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames everything",
-          "[qt]") {
+TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames everything", "[qt]") {
     Window w;
     SpaceView* space = w.window.space();
     if (space->drawing() == SpaceView::Drawing::Nothing) {
@@ -2298,8 +2218,7 @@ TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames every
            "F frames everything again, from where the camera looks");
 }
 
-TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame everything does not",
-          "[qt]") {
+TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame everything does not", "[qt]") {
     Window w;
     TableView* table = w.window.table();
     SpaceView* space = w.window.space();
@@ -2377,22 +2296,19 @@ TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame e
 namespace {
 
 // Where a point of the picture is in the view's own coordinates, as press() takes them.
-QPointF onView(const SpaceView& space,
-               render::PicturePoint at) {
+QPointF onView(const SpaceView& space, render::PicturePoint at) {
     const double scale = space.inPicture({1.0, 1.0}).x;
     return {at.x / scale, at.y / scale};
 }
 
-void click(SpaceView& space,
-           QPointF at) {
+void click(SpaceView& space, QPointF at) {
     space.press(at, Qt::LeftButton, {});
     space.release(Qt::LeftButton);
 }
 
 }  // namespace
 
-TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries it along one axis",
-          "[qt]") {
+TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries it along one axis", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     w.window.select(std::nullopt);
@@ -2468,9 +2384,7 @@ std::pair<PanelId, render::PicturePoint> frontPanel(const Window& w) {
     return {front, *middle};
 }
 
-void dragBy(Window& w,
-            QPointF from,
-            QPointF by) {
+void dragBy(Window& w, QPointF from, QPointF by) {
     SpaceView& space = *w.window.space();
     space.press(from, Qt::LeftButton, {});
     for (int step = 1; step <= 5; ++step) {
@@ -2481,8 +2395,7 @@ void dragBy(Window& w,
 
 }  // namespace
 
-TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale gizmo scales its shape",
-          "[qt]") {
+TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale gizmo scales its shape", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const auto [front, middle] = frontPanel(w);
@@ -2567,8 +2480,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
     EXPECT((w.doc().get(front).arrangement.at.x == before.at.x), "scaling is shape: the panel's place stays");
 }
 
-TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is pulled instead",
-          "[qt]") {
+TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is pulled instead", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const auto [front, middle] = frontPanel(w);
@@ -2750,8 +2662,7 @@ TEST_CASE(
     EXPECT((!w.window.helpLine().contains("Playing")), "after Reset the help line no longer says that it plays");
 }
 
-TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is no Pull tool",
-          "[qt]") {
+TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is no Pull tool", "[qt]") {
     Table w;
     w.window.activateWindow();
     QApplication::processEvents();
@@ -2771,8 +2682,7 @@ TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is n
 }
 
 // #77
-TEST_CASE("Shift+H deactivates the selected panels and the table draws them faded; Shift+H again activates them",
-          "[qt]") {
+TEST_CASE("Shift+H deactivates the selected panels and the table draws them faded; Shift+H again activates them", "[qt]") {
     Table w;
     w.window.activateWindow();
     QApplication::processEvents();
@@ -2810,8 +2720,7 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
 }
 
 // #211
-TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them, and the table draws them frosted",
-          "[qt]") {
+TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them, and the table draws them frosted", "[qt]") {
     Table w;
     w.window.activateWindow();
     QApplication::processEvents();
@@ -2864,8 +2773,7 @@ TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them,
     EXPECT(!session.panelFrozen(plain), "and another click unfreezes it");
 }
 
-TEST_CASE("the button of an Outliner's row under the pointer is lit, and no other",
-          "[qt]") {
+TEST_CASE("the button of an Outliner's row under the pointer is lit, and no other", "[qt]") {
     const Table w;
     Outliner& outliner = *w.window.outliner();
     QTreeWidgetItem* row = nullptr;
@@ -2983,8 +2891,7 @@ TEST_CASE(
     EXPECT((dotted(secondOnTable) && !dotted(firstOnTable) && dotsIn3D() == 1), "another spot pressed takes the dot");
 }
 
-TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work about where it stands",
-          "[qt]") {
+TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work about where it stands", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const session::Session& session = w.window.session();
@@ -3099,17 +3006,14 @@ struct Hem {
     }
 };
 
-std::size_t indexOf(const Document& doc,
-                    PanelId panel,
-                    OpId op) {
+std::size_t indexOf(const Document& doc, PanelId panel, OpId op) {
     const std::vector<OpId> made = doc.operations(panel);
     return static_cast<std::size_t>(std::ranges::find(made, op) - made.begin());
 }
 
 }  // namespace
 
-TEST_CASE("layers are dragged to a new place, are removed, show their problem, and undo brings them back",
-          "[qt]") {
+TEST_CASE("layers are dragged to a new place, are removed, show their problem, and undo brings them back", "[qt]") {
     Window w;
     const Hem hem;
     w.window.open(hem.doc, "hem");
@@ -3135,8 +3039,7 @@ TEST_CASE("layers are dragged to a new place, are removed, show their problem, a
     EXPECT((w.doc().contains(hem.line)), "undo brings the layer back");
 }
 
-TEST_CASE("a layer dragged by its name leaves a gap where it will land, and moves when let go",
-          "[qt]") {
+TEST_CASE("a layer dragged by its name leaves a gap where it will land, and moves when let go", "[qt]") {
     Window w;
     const Hem hem;
     w.window.open(hem.doc, "hem");
@@ -3167,8 +3070,7 @@ TEST_CASE("a layer dragged by its name leaves a gap where it will land, and move
     EXPECT((editor.layersShown().front() == hem.line), "and the line is the top layer");
 }
 
-TEST_CASE("a step is looked back at; the table changes nothing meanwhile, and Escape shows all steps",
-          "[qt]") {
+TEST_CASE("a step is looked back at; the table changes nothing meanwhile, and Escape shows all steps", "[qt]") {
     Window w;
     const Hem hem;
     w.window.open(hem.doc, "hem");
@@ -3194,8 +3096,7 @@ TEST_CASE("a step is looked back at; the table changes nothing meanwhile, and Es
     EXPECT((!w.window.viewedStep().has_value()), "the last step is the panel as it is");
 }
 
-TEST_CASE("an open layer offers its choices: the side a cut keeps, a mirror applied last, an instance mirrored and its source",
-          "[qt]") {
+TEST_CASE("an open layer offers its choices: the side a cut keeps, a mirror applied last, an instance mirrored and its source", "[qt]") {
     Window w;
     Hem hem;
     const PanelId other = hem.doc.add(Panel{.name = "other"});
@@ -3238,8 +3139,7 @@ TEST_CASE("an open layer offers its choices: the side a cut keeps, a mirror appl
     EXPECT((std::get<Instance>(w.doc().get(follows)).source == other), "the instance now follows the other panel");
 }
 
-TEST_CASE("a mirror can be applied in its place instead of last",
-          "[qt]") {
+TEST_CASE("a mirror can be applied in its place instead of last", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -3252,8 +3152,7 @@ TEST_CASE("a mirror can be applied in its place instead of last",
     EXPECT((!std::get<Mirror>(w.doc().get(mirror)).appliedLast), "unticked, the mirror runs in its place");
 }
 
-TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, deleted in the Outliner, and undone",
-          "[qt]") {
+TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, deleted in the Outliner, and undone", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -3284,8 +3183,7 @@ TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, 
     EXPECT((w.doc().contains(seam) && w.doc().get(seam) == twisted), "undo brings it back as it was");
 }
 
-TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; selecting a panel lets it go",
-          "[qt]") {
+TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; selecting a panel lets it go", "[qt]") {
     Window w;
     Outliner& outliner = *w.window.outliner();
     const std::vector<SeamId> listed = outliner.seamsShown();
@@ -3348,8 +3246,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     EXPECT(w.doc().contains(listed[0]), "undo brings it back");
 }
 
-TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the simulation, leaving the selection alone",
-          "[qt]") {
+TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the simulation, leaving the selection alone", "[qt]") {
     Window w;
     Outliner& outliner = *w.window.outliner();
     const PanelId front = w.panel("front"), back = w.panel("back");
@@ -3522,8 +3419,7 @@ TEST_CASE(
     EXPECT((selected() == std::vector<PanelId>{d}), "a plain click selects only that panel");
 }
 
-TEST_CASE("View > See-through body and the button on the body's row draw the body see-through, and back",
-          "[qt]") {
+TEST_CASE("View > See-through body and the button on the body's row draw the body see-through, and back", "[qt]") {
     Window w;
     Outliner& outliner = *w.window.outliner();
     const PanelId front = w.panel("front");
@@ -3582,8 +3478,7 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
            "it is saved with a pattern: a new one shows the body solid");
 }
 
-TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them all; the selection stays",
-          "[qt]") {
+TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them all; the selection stays", "[qt]") {
     Window w;
     Outliner& outliner = *w.window.outliner();
     const std::vector<SeamId> listed = outliner.seamsShown();
@@ -3637,8 +3532,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
            "its row still says so after the rows are made again");
 }
 
-TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an even one does not",
-          "[qt]") {
+TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an even one does not", "[qt]") {
     Window w;
     Document doc;
     const PanelId wide = doc.add(Panel{.name = "wide"});
@@ -3661,8 +3555,7 @@ TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an e
     EXPECT((!colourOf(even).contains(theme::uneven.name())), "10 cm sewn to 10 cm is not");
 }
 
-TEST_CASE("a change of a number updates the docks in place: seam cards, layer summaries and Outliner rows are not made again",
-          "[qt]") {
+TEST_CASE("a change of a number updates the docks in place: seam cards, layer summaries and Outliner rows are not made again", "[qt]") {
     Window w;
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 60_cm});
@@ -3720,8 +3613,7 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
 }
 
 // #333
-TEST_CASE("on and off are told apart in the Outliner: an off panel's row is drawn in the off colour, and its switch dim",
-          "[qt]") {
+TEST_CASE("on and off are told apart in the Outliner: an off panel's row is drawn in the off colour, and its switch dim", "[qt]") {
     Table w;
     Outliner& outliner = *w.window.outliner();
     const PanelId plain = w.panel("plain");
@@ -3765,8 +3657,7 @@ TEST_CASE("on and off are told apart in the Outliner: an off panel's row is draw
     EXPECT((rowOf(plain)->foreground(0).color() != theme::switchedOff), "activated again, its row is drawn as before");
 }
 
-TEST_CASE("a panel is renamed, made base only and deleted in the Outliner",
-          "[qt]") {
+TEST_CASE("a panel is renamed, made base only and deleted in the Outliner", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -3787,8 +3678,7 @@ TEST_CASE("a panel is renamed, made base only and deleted in the Outliner",
     EXPECT((w.doc().panels().size() == before - 1 && !w.window.selection().panel), "Delete removes the panel and the selection");
 }
 
-TEST_CASE("a panel's particle distance is set in the Attribute Editor, for that panel only; its counts are shown",
-          "[qt]") {
+TEST_CASE("a panel's particle distance is set in the Attribute Editor, for that panel only; its counts are shown", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     const PanelId back = w.panel("back");
@@ -3813,8 +3703,7 @@ TEST_CASE("a panel's particle distance is set in the Attribute Editor, for that 
     EXPECT((!w.doc().get(front).particleDistance), "undo gives the default back");
 }
 
-TEST_CASE("a number of a panel's place that is refused leaves its field marked",
-          "[qt]") {
+TEST_CASE("a number of a panel's place that is refused leaves its field marked", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -3825,8 +3714,7 @@ TEST_CASE("a number of a panel's place that is refused leaves its field marked",
            "a formula that comes to no number changes nothing, and the field says so");
 }
 
-TEST_CASE("the shelf gives a mirrored instance and bakes the selected panel",
-          "[qt]") {
+TEST_CASE("the shelf gives a mirrored instance and bakes the selected panel", "[qt]") {
     Window w;
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -3879,8 +3767,7 @@ TEST_CASE(
     EXPECT((w.doc().panels().size() == 2 && w.doc().enabled(mirror.id)), "undo makes the front whole again");
 }
 
-TEST_CASE("the shelf instances every selected panel with its seams, and sews an instance as its source later",
-          "[qt]") {
+TEST_CASE("the shelf instances every selected panel with its seams, and sews an instance as its source later", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -3916,8 +3803,7 @@ TEST_CASE("the shelf instances every selected panel with its seams, and sews an 
     EXPECT((w.doc().seams().size() == 3), "one undo takes it back");
 }
 
-TEST_CASE("a parameter is renamed, refused a name that cannot be typed, and removed with its problem shown",
-          "[qt]") {
+TEST_CASE("a parameter is renamed, refused a name that cannot be typed, and removed with its problem shown", "[qt]") {
     Window w;
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -3955,8 +3841,7 @@ TEST_CASE("a parameter is renamed, refused a name that cannot be typed, and remo
     EXPECT((w.doc().contains(waist) && parameters.problemShown(hip).isEmpty()), "undo brings it back, and the problem goes");
 }
 
-TEST_CASE("Add operation offers a shape for an empty panel, then changes; one needing an edge asks for it",
-          "[qt]") {
+TEST_CASE("Add operation offers a shape for an empty panel, then changes; one needing an edge asks for it", "[qt]") {
     Window w;
     Document doc;
     const PanelId piece = doc.add(Panel{.name = "piece"});
@@ -3988,9 +3873,7 @@ namespace {
 // Presses a field, moves the mouse sideways in steps with the button held, and lets go.
 // The mouse moved sideways in steps while its button is held on a field, as the system sends it: the pointer goes
 // with the mouse, unless the field hides it and holds it still, and then each move starts from where it is held.
-void pullField(QWidget& field,
-               std::span<const double> steps,
-               Qt::KeyboardModifiers keys = {}) {
+void pullField(QWidget& field, std::span<const double> steps, Qt::KeyboardModifiers keys = {}) {
     QPoint pointer = field.mapToGlobal(QPoint(10, 5));
     QCursor::setPos(field.screen(), pointer);
     const auto send = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
@@ -4006,8 +3889,7 @@ void pullField(QWidget& field,
     send(QEvent::MouseButtonRelease, pointer, Qt::LeftButton, Qt::NoButton);
 }
 
-void dragField(QWidget& field,
-               double pixels) {
+void dragField(QWidget& field, double pixels) {
     const std::array<double, 5> steps{pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0};
     pullField(field, steps);
 }
@@ -4015,8 +3897,7 @@ void dragField(QWidget& field,
 }  // namespace
 
 // #21
-TEST_CASE("a field that holds a number only shows it without a document, takes no formula, and stops a pull at its limits",
-          "[qt]") {
+TEST_CASE("a field that holds a number only shows it without a document, takes no formula, and stops a pull at its limits", "[qt]") {
     Window w;
     ValueField alone(Unit::Length);
     alone.show(2.5);
@@ -4081,8 +3962,7 @@ TEST_CASE(
     EXPECT((width() == was), "and one undo takes all of it back");
 }
 
-TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth, and the help line says how to go on (#137)",
-          "[qt]") {
+TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth, and the help line says how to go on (#137)", "[qt]") {
     Table w;
     const session::Session& session = w.window.session();
     QAction* simulate = w.window.shelf()->simulate();
@@ -4153,8 +4033,7 @@ TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth,
     EXPECT(w.window.helpLine().startsWith("Paused:"), "paused by hand");
 }
 
-TEST_CASE("a number is dragged sideways to change it, as one undo step; a formula is not dragged",
-          "[qt]") {
+TEST_CASE("a number is dragged sideways to change it, as one undo step; a formula is not dragged", "[qt]") {
     Window w;
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -4174,8 +4053,7 @@ TEST_CASE("a number is dragged sideways to change it, as one undo step; a formul
     EXPECT((!asNumber(w.doc().get(hip).value).has_value()), "a formula stays a formula: it is typed, not dragged");
 }
 
-TEST_CASE("a layer's number pulled past its limit reads the limit, with no problem (#341)",
-          "[qt]") {
+TEST_CASE("a layer's number pulled past its limit reads the limit, with no problem (#341)", "[qt]") {
     Window w;
     Document doc;
     const PanelId band = doc.add(Panel{.name = "band"});
@@ -4196,8 +4074,7 @@ TEST_CASE("a layer's number pulled past its limit reads the limit, with no probl
 }
 
 // #340
-TEST_CASE("the pointer on a layer's card lights on the table what the layer does, until it leaves the card",
-          "[qt]") {
+TEST_CASE("the pointer on a layer's card lights on the table what the layer does, until it leaves the card", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -4234,8 +4111,7 @@ TEST_CASE("the pointer on a layer's card lights on the table what the layer does
     EXPECT((lit.edges.size() == 1), "it stays lit while the pointer is on the card");
 }
 
-TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)",
-          "[qt]") {
+TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]") {
     Window w;
     Document doc;
     const Param neck = doc.add(Parameter{.name = "neck_width", .value = 14_cm});
@@ -4269,8 +4145,7 @@ TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it
 }
 
 // #457
-TEST_CASE("a card's field too narrow for a long parameter name shows it whole in its tooltip, before the card's own words",
-          "[qt]") {
+TEST_CASE("a card's field too narrow for a long parameter name shows it whole in its tooltip, before the card's own words", "[qt]") {
     application();
     ValueField field(Unit::Length);
     field.setToolTip("Type a length.");
@@ -4343,8 +4218,7 @@ TEST_CASE(
     EXPECT((asParameter(fields(w.doc().get(rect))[0].value) == seam), "and Ctrl+Z puts shoulder_seam_length back");
 }
 
-TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)",
-          "[qt]") {
+TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)", "[qt]") {
     Window w;
     Document doc;
     const Param depth = doc.add(Parameter{.name = "neck_depth", .value = 8_cm});
@@ -4363,9 +4237,7 @@ TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (
 namespace {
 
 // Presses one key on a widget, with the text it types.
-void press(QWidget& widget,
-           Qt::Key key,
-           const QString& text = {}) {
+void press(QWidget& widget, Qt::Key key, const QString& text = {}) {
     QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, text);
     QApplication::sendEvent(&widget, &down);
     QKeyEvent up(QEvent::KeyRelease, key, Qt::NoModifier, text);
@@ -4373,8 +4245,7 @@ void press(QWidget& widget,
 }
 
 // Clicks a field open (everything selected, so typing replaces it) and types keys.
-void typeKeys(ValueField& field,
-              const QString& keys) {
+void typeKeys(ValueField& field, const QString& keys) {
     dragField(field, 0.0);
     REQUIRE(field.hasFocus());
     for (QChar key : keys) {
@@ -4405,8 +4276,7 @@ struct Band {
 // The tool keys and Space are shortcuts of the whole window (Shelf), so a box
 // that is typed in has to take them itself. QTest hands a key to Qt's
 // shortcuts first, as the system's keys go; an event sent to a widget skips them.
-TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth stays paused and the tool as it was",
-          "[qt]") {
+TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth stays paused and the tool as it was", "[qt]") {
     Table w;
     w.window.activateWindow();
     QApplication::processEvents();
@@ -4496,8 +4366,7 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
 // On a desktop the window is active, and Qt gives a clicked widget focus
 // before the press reaches it; a field that took that focus typed instead of
 // dragging. Off-screen the window is not active unless asked, which hid this.
-TEST_CASE("a number is dragged in an active window too; a click without a drag opens it for typing",
-          "[qt]") {
+TEST_CASE("a number is dragged in an active window too; a click without a drag opens it for typing", "[qt]") {
     const Band b;
     dragField(b.field(), 50.0);
     EXPECT_NEAR(b.value(), 75.0, "the press starts a drag, not typing");
@@ -4509,8 +4378,7 @@ TEST_CASE("a number is dragged in an active window too; a click without a drag o
     EXPECT_NEAR(b.value(), 75.0, "and changes nothing");
 }
 
-TEST_CASE("Enter takes a typed number and closes the field, so the next press drags again",
-          "[qt]") {
+TEST_CASE("Enter takes a typed number and closes the field, so the next press drags again", "[qt]") {
     const Band b;
     typeKeys(b.field(), "80");
     press(b.field(), Qt::Key_Return);
@@ -4521,8 +4389,7 @@ TEST_CASE("Enter takes a typed number and closes the field, so the next press dr
     EXPECT_NEAR(b.value(), 85.0, "the next press drags");
 }
 
-TEST_CASE("Escape puts back what was shown and closes the field, changing nothing",
-          "[qt]") {
+TEST_CASE("Escape puts back what was shown and closes the field, changing nothing", "[qt]") {
     const Band b;
     typeKeys(b.field(), "90");
     press(b.field(), Qt::Key_Escape);
@@ -4536,8 +4403,7 @@ TEST_CASE("Escape puts back what was shown and closes the field, changing nothin
 // A mark is only restyled when it changes; this checks that the marks still
 // follow the value. That less restyling happens is not measured here: a
 // custom QStyle cannot be put on a field while the window uses a style sheet.
-TEST_CASE("a field's refused mark stays until the value is shown again",
-          "[qt]") {
+TEST_CASE("a field's refused mark stays until the value is shown again", "[qt]") {
     const Band b;
     ValueField& field = b.field();
     type(&field, "not a number");
@@ -4549,8 +4415,7 @@ TEST_CASE("a field's refused mark stays until the value is shown again",
     EXPECT((!field.property("refused").toBool() && field.text() == "75"), "and the value shown again clears the mark");
 }
 
-TEST_CASE("the body is hidden in 3D and taken out of the simulation together; the table's grid can be hidden",
-          "[qt]") {
+TEST_CASE("the body is hidden in 3D and taken out of the simulation together; the table's grid can be hidden", "[qt]") {
     Window w;
     w.window.showBody(false);
     EXPECT((!w.window.session().bodyPresent()), "the body is hidden");
@@ -4592,8 +4457,7 @@ std::vector<int> gridColumns(TableView* table) {
 
 }  // namespace
 
-TEST_CASE("the table's floor is kept, and drawn again when the view or the grid changes",
-          "[qt]") {
+TEST_CASE("the table's floor is kept, and drawn again when the view or the grid changes", "[qt]") {
     const Table w;
     TableView* table = w.table();
     const std::vector<int> before = gridColumns(table);
@@ -4614,8 +4478,7 @@ TEST_CASE("the table's floor is kept, and drawn again when the view or the grid 
 
 // ---- Lengths, seam ends, placing from the table, hints ----
 
-TEST_CASE("the selected panel's lengths are labelled on the table; a double-click on one opens it for typing",
-          "[qt]") {
+TEST_CASE("the selected panel's lengths are labelled on the table; a double-click on one opens it for typing", "[qt]") {
     Table w;
     const PanelId driven = w.panel("driven");
     w.window.select(driven);
@@ -4637,8 +4500,7 @@ TEST_CASE("the selected panel's lengths are labelled on the table; a double-clic
     EXPECT((w.table()->lengthLabels().empty()), "with nothing selected nothing is labelled");
 }
 
-TEST_CASE("the ends of a seam's edges that meet are linked; turning a side round crosses the links",
-          "[qt]") {
+TEST_CASE("the ends of a seam's edges that meet are linked; turning a side round crosses the links", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain"), driven = w.panel("driven");
@@ -4654,8 +4516,7 @@ TEST_CASE("the ends of a seam's edges that meet are linked; turning a side round
     EXPECT((!(table->seamLinks()[0].second == wentTo)), "turned round, each end goes to the other end");
 }
 
-TEST_CASE("a seam the cloth could not close says so on its card, which keeps its height, until the cloth is reset",
-          "[qt]") {
+TEST_CASE("a seam the cloth could not close says so on its card, which keeps its height, until the cloth is reset", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -4703,8 +4564,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     EXPECT((w.window.attributes()->openShown(seam).isEmpty() && state() == "even"), "after Reset there is nothing to say");
 }
 
-TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the second is; the links show it before the second",
-          "[qt]") {
+TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the second is; the links show it before the second", "[qt]") {
     Window w;  // the T-shirt body
     TableView* table = w.window.table();
     const PanelId front = w.panel("front"), back = w.panel("back");
@@ -4808,8 +4668,7 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves the Outliner its height",
-          "[qt]") {
+TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves the Outliner its height", "[qt]") {
     Window w;
     w.window.resize(1500, 900);
     w.window.tick();
@@ -4832,8 +4691,7 @@ TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves t
     EXPECT((!scroll->horizontalScrollBar()->isVisible()), "and only up and down");
 }
 
-TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip",
-          "[qt]") {
+TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]") {
     Window w;
     w.window.resize(900, 700);  // narrow docks
     const Param armhole = w.parameter("armhole_depth");
@@ -4865,8 +4723,7 @@ TEST_CASE("a parameter's name that does not fit shows its start, and whole in it
     EXPECT((atStart()), "and the new name shows its start");
 }
 
-TEST_CASE("a panel is placed in space again where the table has it",
-          "[qt]") {
+TEST_CASE("a panel is placed in space again where the table has it", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -4881,8 +4738,7 @@ TEST_CASE("a panel is placed in space again where the table has it",
     EXPECT((w.doc().get(plain).arrangement.at.x == 250.0), "and undo puts it back");
 }
 
-TEST_CASE("an empty table says how to start; the grid's step is written in its corner",
-          "[qt]") {
+TEST_CASE("an empty table says how to start; the grid's step is written in its corner", "[qt]") {
     Window w;
     w.window.open(Document{}, "empty");
     EXPECT((w.window.helpLine().contains("table is empty")), "an empty document says how to draw the first panel");
@@ -4900,24 +4756,18 @@ TEST_CASE("an empty table says how to start; the grid's step is written in its c
 namespace {
 
 // A key sent to a widget, as the keyboard does to the one that has the focus.
-void pressKey(QWidget* widget,
-              Qt::Key key,
-              Qt::KeyboardModifiers keys = {}) {
+void pressKey(QWidget* widget, Qt::Key key, Qt::KeyboardModifiers keys = {}) {
     QKeyEvent down(QEvent::KeyPress, key, keys);
     QApplication::sendEvent(widget, &down);
 }
 
-void moveOver(TableView* table,
-              QPointF at) {
-    send(table, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {});
-}
+void moveOver(TableView* table, QPointF at) { send(table, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {}); }
 
 bool canUndo(Window& w) { return w.window.shelf()->undo()->isEnabled(); }
 
 }  // namespace
 
-TEST_CASE("Delete on the table takes the selected panel, or the corners the Point tool added; each is one undo step",
-          "[qt]") {
+TEST_CASE("Delete on the table takes the selected panel, or the corners the Point tool added; each is one undo step", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -5015,8 +4865,7 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
            "Ctrl+D puts a copy of the selected panel beside it, selected");
 }
 
-TEST_CASE("a pasted panel is refused once the copied one is gone, and nothing is copied in a new document",
-          "[qt]") {
+TEST_CASE("a pasted panel is refused once the copied one is gone, and nothing is copied in a new document", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -5039,8 +4888,7 @@ TEST_CASE("a pasted panel is refused once the copied one is gone, and nothing is
     EXPECT((w.window.helpLine().contains("Nothing to copy")), "Ctrl+C with no panel selected says so");
 }
 
-TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected panel, as on the table",
-          "[qt]") {
+TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected panel, as on the table", "[qt]") {
     Window w;
     SpaceView* space = w.window.space();
     const PanelId front = w.panel("front");
@@ -5067,8 +4915,7 @@ TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected
            "with nothing selected it says so");
 }
 
-TEST_CASE("a wear order typed in the Attribute Editor is given to every selected panel, and one not whole is refused",
-          "[qt]") {
+TEST_CASE("a wear order typed in the Attribute Editor is given to every selected panel, and one not whole is refused", "[qt]") {
     const Table w;
     const PanelId plain = w.panel("plain");
     const PanelId driven = w.panel("driven");
@@ -5121,8 +4968,7 @@ TEST_CASE("a particle distance typed or dragged is given to every selected panel
     EXPECT((of(plain) == 2.0 && of(driven) == 2.0), "and is one undo step");
 }
 
-TEST_CASE("the line under a field whose values differ gives one of them, or a number between, to every selected panel",
-          "[qt]") {
+TEST_CASE("the line under a field whose values differ gives one of them, or a number between, to every selected panel", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     const PanelId driven = w.panel("driven");
@@ -5179,8 +5025,7 @@ TEST_CASE("the line under a field whose values differ gives one of them, or a nu
     EXPECT((w.window.session().editor().step() == step && of(plain) == 1.0 && of(driven) == 2.0), "a pull is one undo step");
 }
 
-TEST_CASE("the grain and the wear order of several panels are shown and given on a line as well",
-          "[qt]") {
+TEST_CASE("the grain and the wear order of several panels are shown and given on a line as well", "[qt]") {
     const Table w;
     const PanelId plain = w.panel("plain");
     const PanelId driven = w.panel("driven");
@@ -5205,8 +5050,7 @@ TEST_CASE("the grain and the wear order of several panels are shown and given on
     EXPECT((w.doc().get(plain).wearOrder == 1 && w.doc().get(driven).wearOrder == 1), "between the dots a wear order is a whole number");
 }
 
-TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches",
-          "[qt]") {
+TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches", "[qt]") {
     Table w;
     Document row;
     for (int i = 0; i < 3; ++i) {
@@ -5289,8 +5133,7 @@ void openRow(Table& w) {
 }
 
 // Where a panel's own middle is on the table, turned and placed.
-Vec2 tableMiddle(const Table& w,
-                 PanelId panel) {
+Vec2 tableMiddle(const Table& w, PanelId panel) {
     const std::optional<Bounds> box = bounds(w.window.session().editor().shapes()[panel]);
     const Panel& placed = w.doc().get(panel);
     const Vec2 own = turned(Vec2{(box->min.x + box->max.x) / 2, (box->min.y + box->max.y) / 2}, placed.angle);
@@ -5299,8 +5142,7 @@ Vec2 tableMiddle(const Table& w,
 
 }  // namespace
 
-TEST_CASE("several selected panels are dragged together, as one undo step; a click on one selects it alone",
-          "[qt]") {
+TEST_CASE("several selected panels are dragged together, as one undo step; a click on one selects it alone", "[qt]") {
     Table w;
     openRow(w);
     TableView* table = w.table();
@@ -5348,8 +5190,7 @@ TEST_CASE("several selected panels are dragged together, as one undo step; a cli
            "a click on a selected panel selects only it, and moves nothing");
 }
 
-TEST_CASE("several selected panels are turned and scaled together about the middle of the group, and duplicated with Ctrl+D",
-          "[qt]") {
+TEST_CASE("several selected panels are turned and scaled together about the middle of the group, and duplicated with Ctrl+D", "[qt]") {
     Table w;
     openRow(w);
     TableView* table = w.table();
@@ -5401,8 +5242,7 @@ TEST_CASE("several selected panels are turned and scaled together about the midd
     EXPECT((w.doc().panels().size() == 3), "one undo takes both copies away");
 }
 
-TEST_CASE("a box dragged with one panel selected takes its corners if it touches only that panel, and panels otherwise",
-          "[qt]") {
+TEST_CASE("a box dragged with one panel selected takes its corners if it touches only that panel, and panels otherwise", "[qt]") {
     Table w;
     openRow(w);
     TableView* table = w.table();
@@ -5423,8 +5263,7 @@ TEST_CASE("a box dragged with one panel selected takes its corners if it touches
 namespace {
 
 // The picture's pixel at a place in the widget, which the picture may have in more pixels.
-QColor pixelAt(const QImage& picture,
-               QPointF at) {
+QColor pixelAt(const QImage& picture, QPointF at) {
     const double ratio = picture.devicePixelRatio();
     return picture.pixelColor(static_cast<int>(std::lround(at.x() * ratio)), static_cast<int>(std::lround(at.y() * ratio)));
 }
@@ -5434,8 +5273,7 @@ bool greenish(const QColor& c) { return c.green() > c.red() + 30 && c.green() > 
 
 }  // namespace
 
-TEST_CASE("the origin is drawn on the grid, x in red and y in green, and moves with the view; without the grid it is not drawn",
-          "[qt]") {
+TEST_CASE("the origin is drawn on the grid, x in red and y in green, and moves with the view; without the grid it is not drawn", "[qt]") {
     Window w;
     w.window.open(Document{}, "empty");  // nothing to frame: the origin is in the middle of the table
     TableView* table = w.window.table();
@@ -5464,8 +5302,7 @@ TEST_CASE("the origin is drawn on the grid, x in red and y in green, and moves w
 
 // ---- Files, the avatar, and random input ----
 
-TEST_CASE("every sample saves and opens unchanged; a file that cannot be read says why",
-          "[qt]") {
+TEST_CASE("every sample saves and opens unchanged; a file that cannot be read says why", "[qt]") {
     Window w;
     // A folder of its own to write in, beside the program: a place that is
     // certainly writable (some machines keep programs from writing in the
@@ -5489,8 +5326,7 @@ TEST_CASE("every sample saves and opens unchanged; a file that cannot be read sa
            "a place that cannot be written says why");
 }
 
-TEST_CASE("each sample opens on its avatar, found from any folder; one that cannot be read leaves the body",
-          "[qt]") {
+TEST_CASE("each sample opens on its avatar, found from any folder; one that cannot be read leaves the body", "[qt]") {
     Window w;
     const auto avatarName = [&] { return w.doc().avatar() ? w.doc().avatar()->name : std::string(); };
     EXPECT((avatarName() == "avatarV1.obj"), "the T-shirt is draped on the project's avatar");
@@ -5547,22 +5383,17 @@ private:
     QTimer m_timer;
 };
 
-void choose(Window& w,
-            const char* menuItem) {
+void choose(Window& w, const char* menuItem) {
     auto* action = w.window.findChild<QAction*>(menuItem);
     REQUIRE(action != nullptr);
     action->trigger();
 }
 
-void setChest(Window& w,
-              const QString& to) {
-    type(w.window.parameters()->field(w.parameter("chest")), to);
-}
+void setChest(Window& w, const QString& to) { type(w.window.parameters()->field(w.parameter("chest")), to); }
 
 }  // namespace
 
-TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sample and closing; Cancel keeps all of it",
-          "[qt][slow]") {
+TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sample and closing; Cancel keeps all of it", "[qt][slow]") {
     Window w;
     EXPECT((!w.window.isWindowModified() && w.window.windowTitle().startsWith("6. T-shirt body[*]")), "a sample just opened is saved");
 
@@ -5612,8 +5443,7 @@ TEST_CASE("a changed pattern shows '*' and is asked about before New, Open, a sa
     }
 }
 
-TEST_CASE("a saved pattern is offered by Open, opens, and is saved where it is",
-          "[qt][slow]") {
+TEST_CASE("a saved pattern is offered by Open, opens, and is saved where it is", "[qt][slow]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-opened-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5642,8 +5472,7 @@ TEST_CASE("a saved pattern is offered by Open, opens, and is saved where it is",
     EXPECT((!w.window.isWindowModified() && QString::fromUtf8(saved.readAll()).contains("108")), "Save writes to the same file");
 }
 
-TEST_CASE("saved as a file, the pattern takes its name and loses the '*'; Save in the question writes it before going on",
-          "[qt]") {
+TEST_CASE("saved as a file, the pattern takes its name and loses the '*'; Save in the question writes it before going on", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-saving-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5697,8 +5526,7 @@ QString cubeFile(const QTemporaryDir& folder) {
 
 }  // namespace
 
-TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, and the drape on it",
-          "[qt]") {
+TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, and the drape on it", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-avatars-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5740,8 +5568,7 @@ TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, an
     EXPECT((!w.window.shelf()->simulate()->isChecked() && !w.window.session().simulating()), "Play is up after an undo of the avatar");
 }
 
-TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth starts by itself when it is ready",
-          "[qt]") {
+TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth starts by itself when it is ready", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-waiting-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5789,8 +5616,7 @@ TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth 
     EXPECT((!w.window.session().simulating() && !w.window.helpLine().startsWith("Playing")), "taken back, it stays back");
 }
 
-TEST_CASE("the file holds the avatar: it opens on its body wherever it is, with the OBJ file gone",
-          "[qt]") {
+TEST_CASE("the file holds the avatar: it opens on its body wherever it is, with the OBJ file gone", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-onefile-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5861,8 +5687,7 @@ struct Choosing {
         cancel = buttons->button(QDialogButtonBox::Cancel);
     }
     // As a person picks from a list.
-    static void pick(QComboBox* list,
-                     const QString& text) {
+    static void pick(QComboBox* list, const QString& text) {
         const int at = list->findText(text);
         REQUIRE(at >= 0);
         list->setCurrentIndex(at);
@@ -5894,8 +5719,7 @@ std::pair<double, double> shown(Window& w) { return reachOf(w.window.session().s
 
 }  // namespace
 
-TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess; Cancel changes nothing, OK is one undo step",
-          "[qt]") {
+TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess; Cancel changes nothing, OK is one undo step", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-import-XXXXXX");
     REQUIRE(folder.isValid());
@@ -5943,8 +5767,7 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
     EXPECT((w.doc().avatar() == before && w.window.session().editor().step() == played), "one step back, to the Play before it");
 }
 
-TEST_CASE("in the avatar dialog the unit is how the file is read; a scale or a height resizes the body and leaves the unit",
-          "[qt]") {
+TEST_CASE("in the avatar dialog the unit is how the file is read; a scale or a height resizes the body and leaves the unit", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-scale-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6004,8 +5827,7 @@ TEST_CASE("in the avatar dialog the unit is how the file is read; a scale or a h
     EXPECT_NEAR(reach(w.doc()).second, 170.0, "that tall");
 }
 
-TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the hand; closing it gives the window back",
-          "[qt]") {
+TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the hand; closing it gives the window back", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-held-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6060,8 +5882,7 @@ TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the 
     EXPECT((w.window.close() && !w.window.session().previewingBody()), "and it closes");
 }
 
-TEST_CASE("each file dialog starts in the folder of the last file of its kind, also the next time the program runs",
-          "[qt][slow]") {
+TEST_CASE("each file dialog starts in the folder of the last file of its kind, also the next time the program runs", "[qt][slow]") {
     application();  // the folders below are beside the program
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-folder-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6141,8 +5962,7 @@ TEST_CASE("each file dialog starts in the folder of the last file of its kind, a
     EXPECT(startOf(w, "bodyAvatar").folder == assets, "a folder that has gone since is not offered");
 }
 
-TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and is remembered",
-          "[qt]") {
+TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and is remembered", "[qt]") {
     application();  // the folder below is beside the program
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-violet-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6182,8 +6002,7 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
     EXPECT(!w.window.findChild<QAction*>("markInstances")->isChecked(), "and off is remembered");
 }
 
-TEST_CASE("an avatar file that cannot be read opens no dialog and says why",
-          "[qt]") {
+TEST_CASE("an avatar file that cannot be read opens no dialog and says why", "[qt]") {
     Window w;
     const std::shared_ptr<const Avatar> before = w.doc().avatar();
     w.window.chooseAvatar("no/such/avatar.obj");
@@ -6191,8 +6010,7 @@ TEST_CASE("an avatar file that cannot be read opens no dialog and says why",
     EXPECT((w.doc().avatar() == before && !w.window.isWindowModified()), "and the body stays");
 }
 
-TEST_CASE("the '*' follows what the file holds: looking leaves it saved; the body's looks, hiding, freezing and the cloth do not",
-          "[qt]") {
+TEST_CASE("the '*' follows what the file holds: looking leaves it saved; the body's looks, hiding, freezing and the cloth do not", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     const session::Session& session = w.window.session();
@@ -6245,8 +6063,7 @@ TEST_CASE("the '*' follows what the file holds: looking leaves it saved; the bod
     EXPECT((!w.window.isWindowModified()), "and undone it is as saved");
 }
 
-TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, and the body's looks",
-          "[qt]") {
+TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, and the body's looks", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-left-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6317,8 +6134,7 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     EXPECT((session.cloth().time > time && most == 0.0 && w.window.isWindowModified()), "it runs on from there, but for the frozen panel");
 }
 
-TEST_CASE("what is typed in a field is saved, without Enter; what cannot be taken stops the save",
-          "[qt]") {
+TEST_CASE("what is typed in a field is saved, without Enter; what cannot be taken stops the save", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-typed-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6360,8 +6176,7 @@ TEST_CASE("what is typed in a field is saved, without Enter; what cannot be take
     EXPECT((asNumber(w.doc().get(w.parameter("chest")).value) == 108.0), "the pattern has it");
 }
 
-TEST_CASE("names with any letters are saved and opened as they are; a save that fails leaves the old file",
-          "[qt]") {
+TEST_CASE("names with any letters are saved and opened as they are; a save that fails leaves the old file", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-names-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6399,8 +6214,7 @@ TEST_CASE("names with any letters are saved and opened as they are; a save that 
 
 // ---- Recovery copies ----
 
-TEST_CASE("unsaved work is copied, and what a run that stopped left is offered at the next start",
-          "[qt]") {
+TEST_CASE("unsaved work is copied, and what a run that stopped left is offered at the next start", "[qt]") {
     application();
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-recovery-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6505,8 +6319,7 @@ TEST_CASE("unsaved work is copied, and what a run that stopped left is offered a
     }
 }
 
-TEST_CASE("a run that ends in an error leaves a crash report with what was done, offered at the next start",
-          "[qt]") {
+TEST_CASE("a run that ends in an error leaves a crash report with what was done, offered at the next start", "[qt]") {
     application();
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-report-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6584,8 +6397,7 @@ struct Handling {
 };
 
 // Types into a field and presses Enter, as a key event that Qt delivers.
-void enter(QLineEdit* field,
-           const QString& text) {
+void enter(QLineEdit* field, const QString& text) {
     REQUIRE(field != nullptr);
     field->setFocus();
     field->setText(text);
@@ -6600,8 +6412,7 @@ void breakAfter(QLineEdit* field) {
 
 }  // namespace
 
-TEST_CASE("an error in a change nothing handles copies the unsaved work at once, says so, and the window is to end",
-          "[qt]") {
+TEST_CASE("an error in a change nothing handles copies the unsaved work at once, says so, and the window is to end", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-broken-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6641,8 +6452,7 @@ TEST_CASE("an error in a change nothing handles copies the unsaved work at once,
     EXPECT((session::hasRecovery((recovery + "/" + runs.front()).toStdString())), "and the copy stays for the next start");
 }
 
-TEST_CASE("an error with nothing unsaved, or with no copy to be had, says which",
-          "[qt]") {
+TEST_CASE("an error with nothing unsaved, or with no copy to be had, says which", "[qt]") {
     application();
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-broken-XXXXXX");
     REQUIRE(folder.isValid());
@@ -6677,8 +6487,7 @@ TEST_CASE("an error with nothing unsaved, or with no copy to be had, says which"
     }
 }
 
-TEST_CASE("every sample meshes; random clicks, drags and keys on both views and the shelf find no crash",
-          "[qt][slow]") {
+TEST_CASE("every sample meshes; random clicks, drags and keys on both views and the shelf find no crash", "[qt][slow]") {
     Window w;
     w.window.shelf()->mesh()->setChecked(true);
     std::mt19937 random(12345);
@@ -6744,8 +6553,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
     }
 }
 
-TEST_CASE("the layers scroll on their own, apart from the rest of the Attribute Editor",
-          "[qt]") {
+TEST_CASE("the layers scroll on their own, apart from the rest of the Attribute Editor", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -6759,8 +6567,7 @@ TEST_CASE("the layers scroll on their own, apart from the rest of the Attribute 
     EXPECT((list->minimumHeight() > 0), "which keeps some height of its own");
 }
 
-TEST_CASE("the choice of what a length keeps can be changed through the list's own keys, on the T-shirt, the cloth running",
-          "[qt]") {
+TEST_CASE("the choice of what a length keeps can be changed through the list's own keys, on the T-shirt, the cloth running", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -6786,8 +6593,7 @@ TEST_CASE("the choice of what a length keeps can be changed through the list's o
     }
 }
 
-TEST_CASE("the list in the length bar is opened and an entry chosen with the mouse, as a person does",
-          "[qt]") {
+TEST_CASE("the list in the length bar is opened and an entry chosen with the mouse, as a person does", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -6830,8 +6636,7 @@ TEST_CASE("the list in the length bar is opened and an entry chosen with the mou
     EXPECT((w.window.selection().panels() == std::vector<PanelId>{plain}), "and the panel is still chosen");
 }
 
-TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribute Editor",
-          "[qt]") {
+TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribute Editor", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -6897,8 +6702,7 @@ TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribu
            "and Escape takes it all back");
 }
 
-TEST_CASE("carrying a panel in 3D does not paint the table again, for nothing on it moved; moving it on the table does",
-          "[qt]") {
+TEST_CASE("carrying a panel in 3D does not paint the table again, for nothing on it moved; moving it on the table does", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -6925,8 +6729,7 @@ TEST_CASE("carrying a panel in 3D does not paint the table again, for nothing on
     EXPECT((paints > 0), "a panel moved on the table is painted where it is now");
 }
 
-TEST_CASE("the window ticks once for every picture its screen shows, after it was stopped too",
-          "[qt]") {
+TEST_CASE("the window ticks once for every picture its screen shows, after it was stopped too", "[qt]") {
     // Off screen the screen says 60 Hz, which was the fixed tick before: this
     // checks that the window follows its screen; the rule for other rates is
     // checked in FrameTimesTests, and 240 Hz on the owner's screen by hand.
@@ -7032,8 +6835,7 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     w.window.shelf()->simulate()->setChecked(false);
 }
 
-TEST_CASE("the status bar's help line gives way to the pointer's place; nothing overlaps",
-          "[qt]") {
+TEST_CASE("the status bar's help line gives way to the pointer's place; nothing overlaps", "[qt]") {
     Window w;
     auto* help = w.window.findChild<QLabel*>("helpLine");
     auto* pointer = w.window.findChild<QLabel*>("pointerAt");
@@ -7059,9 +6861,7 @@ TEST_CASE("the status bar's help line gives way to the pointer's place; nothing 
 
 namespace {
 
-std::size_t trianglesOf(const sim::ClothMesh& mesh,
-                        const std::string& without = {},
-                        const Document* doc = nullptr) {
+std::size_t trianglesOf(const sim::ClothMesh& mesh, const std::string& without = {}, const Document* doc = nullptr) {
     std::size_t triangles = 0;
     for (const sim::PanelMesh& panel : mesh.panels) {
         if (!doc || doc->get(panel.panel).name != without) {
@@ -7078,16 +6878,13 @@ std::size_t trianglesOf(const sim::ClothMesh& mesh,
 namespace {
 
 // A key pressed on a widget, as Qt delivers it.
-void pressKey(QWidget* widget,
-              int key,
-              const QString& text = {}) {
+void pressKey(QWidget* widget, int key, const QString& text = {}) {
     QKeyEvent pressed(QEvent::KeyPress, key, Qt::NoModifier, text);
     QApplication::sendEvent(widget, &pressed);
 }
 
 // Typed letter by letter over what is selected.
-void typeKeys(QWidget* widget,
-              const QString& text) {
+void typeKeys(QWidget* widget, const QString& text) {
     for (const QChar letter : text) {
         pressKey(widget, 0, QString(letter));
     }
@@ -7138,8 +6935,7 @@ struct Lists : Window {
 
 }  // namespace
 
-TEST_CASE("the wheel over a list of the Attribute Editor scrolls the dock and changes nothing, until the list is clicked",
-          "[qt]") {
+TEST_CASE("the wheel over a list of the Attribute Editor scrolls the dock and changes nothing, until the list is clicked", "[qt]") {
     Lists w;
     for (const char* name : {"keeps", "keep", "panelReference"}) {
         INFO(name);
@@ -7180,8 +6976,7 @@ TEST_CASE("the wheel over a list of the Attribute Editor scrolls the dock and ch
     EXPECT((std::get<SetLength>(w.doc().get(w.set)).keeping == SetLength::Keeping::Start), "the next entry is chosen");
 }
 
-TEST_CASE("the wheel over the length bar changes nothing, not over its list and not over its words",
-          "[qt]") {
+TEST_CASE("the wheel over the length bar changes nothing, not over its list and not over its words", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -7203,8 +6998,7 @@ TEST_CASE("the wheel over the length bar changes nothing, not over its list and 
     EXPECT((table->lengthEditor() != nullptr), "which stays");
 }
 
-TEST_CASE("no card of the Attribute Editor is wider than the dock; what a length keeps is said in few words",
-          "[qt]") {
+TEST_CASE("no card of the Attribute Editor is wider than the dock; what a length keeps is said in few words", "[qt]") {
     Window w;
     choose(w, "fileSample6");
     w.waitForTheBody();
@@ -7244,8 +7038,7 @@ TEST_CASE("no card of the Attribute Editor is wider than the dock; what a length
     EXPECT((setLengths >= 4), "the trousers' set lengths were among them");
 }
 
-TEST_CASE("Enter in a parameter's name renames it and leaves the box; Escape keeps the old name and leaves it",
-          "[qt]") {
+TEST_CASE("Enter in a parameter's name renames it and leaves the box; Escape keeps the old name and leaves it", "[qt]") {
     Window w;
     w.window.activateWindow();  // as on a desktop: only there can a part of it have the focus
     QApplication::processEvents();
@@ -7280,8 +7073,7 @@ TEST_CASE("Enter in a parameter's name renames it and leaves the box; Escape kee
     EXPECT((w.window.helpLine().contains("letters")), "with why");
 }
 
-TEST_CASE("Enter in the Outliner's rename box renames and closes it; Escape closes it with the old name",
-          "[qt]") {
+TEST_CASE("Enter in the Outliner's rename box renames and closes it; Escape closes it with the old name", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     Outliner& outliner = *w.window.outliner();
@@ -7322,8 +7114,7 @@ TEST_CASE("Enter in the Outliner's rename box renames and closes it; Escape clos
     EXPECT((w.doc().get(front).name == "bodice" && box.isNull()), "Escape keeps the old name, and the box is gone");
 }
 
-TEST_CASE("File > Export OBJ writes the garment, says how many panels went where, and why when it cannot",
-          "[qt][slow]") {
+TEST_CASE("File > Export OBJ writes the garment, says how many panels went where, and why when it cannot", "[qt][slow]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-export-XXXXXX");
     REQUIRE(folder.isValid());
@@ -7366,8 +7157,7 @@ TEST_CASE("File > Export OBJ writes the garment, says how many panels went where
            "with nothing to write, the file is left as it was");
 }
 
-TEST_CASE("Export OBJ replaces a file that another program holds for a moment; one that stays held is left, and why is said",
-          "[qt]") {
+TEST_CASE("Export OBJ replaces a file that another program holds for a moment; one that stays held is left, and why is said", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-held-XXXXXX");
     REQUIRE(folder.isValid());
@@ -7408,8 +7198,7 @@ TEST_CASE("Export OBJ replaces a file that another program holds for a moment; o
 #endif
 }
 
-TEST_CASE("Export OBJ writes the pattern as it is, also with only the table shown; with nothing to export it is greyed",
-          "[qt]") {
+TEST_CASE("Export OBJ writes the pattern as it is, also with only the table shown; with nothing to export it is greyed", "[qt]") {
     Window w;
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-export-XXXXXX");
     REQUIRE(folder.isValid());
@@ -7432,8 +7221,7 @@ TEST_CASE("Export OBJ writes the pattern as it is, also with only the table show
     EXPECT(w.window.findChild<QAction*>("fileExportObj")->isEnabled(), "a garment has");
 }
 
-TEST_CASE("Help > About names the version, the commit and the licences",
-          "[qt]") {
+TEST_CASE("Help > About names the version, the commit and the licences", "[qt]") {
     const Window w;
     auto* item = w.window.findChild<QAction*>("helpAbout");
     REQUIRE(item != nullptr);
@@ -7449,8 +7237,7 @@ TEST_CASE("Help > About names the version, the commit and the licences",
 }
 
 // The README's walk through "A first garment": what it tells a new user to do must work.
-TEST_CASE("the README's first garment: the trousers drape, take a wider waist, and export",
-          "[qt]") {
+TEST_CASE("the README's first garment: the trousers drape, take a wider waist, and export", "[qt]") {
     Window w;
     choose(w, "fileSample6");
     w.waitForTheBody();
@@ -7474,8 +7261,7 @@ TEST_CASE("the README's first garment: the trousers drape, take a wider waist, a
 }
 
 // Numbers start again in every pattern, so its first panel and shape have those of the last one's.
-TEST_CASE("a layer of another pattern that has the same number is shown as what it is",
-          "[qt]") {
+TEST_CASE("a layer of another pattern that has the same number is shown as what it is", "[qt]") {
     Window w;
     // Opens a pattern of one panel with this shape, selects the panel and says what its layer's card is called.
     const auto cardOf = [&](auto shape) {
@@ -7501,9 +7287,7 @@ namespace {
 
 // Types into a field of an active window and stays in it: no Enter, as a hand
 // that goes for something else with the mouse.
-void startTyping(Window& w,
-                 QLineEdit* field,
-                 const QString& text) {
+void startTyping(Window& w, QLineEdit* field, const QString& text) {
     REQUIRE(field != nullptr);
     w.window.activateWindow();
     QApplication::processEvents();
@@ -7522,9 +7306,7 @@ void clickOn(QWidget* widget) {
     QApplication::processEvents();
 }
 
-QToolButton* buttonOfLayer(Window& w,
-                           OpId layer,
-                           const char* button) {
+QToolButton* buttonOfLayer(Window& w, OpId layer, const char* button) {
     const auto* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(layer.value));
     REQUIRE(card != nullptr);
     return card->findChild<QToolButton*>(button);
@@ -7540,8 +7322,7 @@ QToolButton* addParameterButton(Window& w) {
 }
 
 // The kind '+' offers: the menu it opened is closed and the kind chosen.
-void addKind(Window& w,
-             const QString& kind) {
+void addKind(Window& w, const QString& kind) {
     auto* kinds = w.window.parameters()->findChild<QMenu*>("parameterKinds");
     REQUIRE(kinds != nullptr);
     EXPECT((kinds->isVisible()), "'+' asks what kind of parameter it is");
@@ -7559,8 +7340,7 @@ void addKind(Window& w,
 }  // namespace
 
 // #344
-TEST_CASE("a parameter is made in Parameters as a length or a share, and shows its unit",
-          "[qt]") {
+TEST_CASE("a parameter is made in Parameters as a length or a share, and shows its unit", "[qt]") {
     Window w;
     const std::size_t parameters = w.doc().parameters().size();
     clickOn(addParameterButton(w));
@@ -7575,8 +7355,7 @@ TEST_CASE("a parameter is made in Parameters as a length or a share, and shows i
     EXPECT((w.doc().get(w.doc().parameters().back()).unit == Unit::Length), "a length is made too");
 }
 
-TEST_CASE("a number typed in a layer is taken before a click on another layer's eye or bin does anything",
-          "[qt]") {
+TEST_CASE("a number typed in a layer is taken before a click on another layer's eye or bin does anything", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -7600,8 +7379,7 @@ TEST_CASE("a number typed in a layer is taken before a click on another layer's 
 }
 
 // Not every change comes from a click: rows may be made again under a field that is typed in.
-TEST_CASE("rows made again while a number is typed in one report it afterwards, and nothing is lost",
-          "[qt]") {
+TEST_CASE("rows made again while a number is typed in one report it afterwards, and nothing is lost", "[qt]") {
     Window w;
     const PanelId front = w.panel("front");
     w.window.select(front);
@@ -7623,8 +7401,7 @@ TEST_CASE("rows made again while a number is typed in one report it afterwards, 
            "a parameter is added and the chest taken");
 }
 
-TEST_CASE("a parameter typed but not entered is kept when '+' or a bin is clicked",
-          "[qt]") {
+TEST_CASE("a parameter typed but not entered is kept when '+' or a bin is clicked", "[qt]") {
     Window w;
     const Param chest = w.parameter("chest");
     const std::size_t parameters = w.doc().parameters().size();
@@ -7642,8 +7419,7 @@ TEST_CASE("a parameter typed but not entered is kept when '+' or a bin is clicke
     EXPECT((!w.doc().contains(added) && asNumber(w.doc().get(chest).value) == 110.0), "a bin removes its parameter and the chest is kept");
 }
 
-TEST_CASE("Escape or a tool chosen while a panel is dragged on the table puts it back, with nothing to undo",
-          "[qt]") {
+TEST_CASE("Escape or a tool chosen while a panel is dragged on the table puts it back, with nothing to undo", "[qt]") {
     for (const bool escape : {true, false}) {
         Table w;
         const PanelId plain = w.panel("plain");
@@ -7668,8 +7444,7 @@ TEST_CASE("Escape or a tool chosen while a panel is dragged on the table puts it
     }
 }
 
-TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged puts the panel back",
-          "[qt]") {
+TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged puts the panel back", "[qt]") {
     for (const bool escape : {true, false}) {
         Window w;
         SpaceView& space = *w.window.space();
@@ -7702,8 +7477,7 @@ TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged p
     }
 }
 
-TEST_CASE("another button pressed and let go while the cloth is pulled changes nothing; its own button lets it go",
-          "[qt]") {
+TEST_CASE("another button pressed and let go while the cloth is pulled changes nothing; its own button lets it go", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const PanelId front = frontPanel(w).first;
@@ -7760,8 +7534,7 @@ TEST_CASE("another button pressed and let go while the cloth is pulled changes n
     EXPECT((!session.pulling()), "also when the other button is let go last");
 }
 
-TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
-          "[qt]") {
+TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const PanelId front = frontPanel(w).first;
@@ -7792,8 +7565,7 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     EXPECT((!session.pulling() && session.editor().step() == step), "the rest of the drag is over");
 }
 
-TEST_CASE("an instance's list of sources follows a rename of another panel",
-          "[qt]") {
+TEST_CASE("an instance's list of sources follows a rename of another panel", "[qt]") {
     Window w;
     const PanelId back = w.panel("back");
     w.window.select(w.panel("front"));
@@ -7816,8 +7588,7 @@ TEST_CASE("an instance's list of sources follows a rename of another panel",
     EXPECT((listed().contains("yoke") && !listed().contains("back")), "the list offers the panel by its new name");
 }
 
-TEST_CASE("Save waits while the length bar shows what cannot be used, and says why",
-          "[qt]") {
+TEST_CASE("Save waits while the length bar shows what cannot be used, and says why", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     const QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-length-XXXXXX");
@@ -7847,8 +7618,7 @@ TEST_CASE("Save waits while the length bar shows what cannot be used, and says w
     EXPECT((savedWidth() == 45.0 && w.window.helpLine() == "Saved."), "put right, it is saved");
 }
 
-TEST_CASE("a length is dragged from the number typed, whatever sign the system writes decimals with",
-          "[qt]") {
+TEST_CASE("a length is dragged from the number typed, whatever sign the system writes decimals with", "[qt]") {
     application();
     // The C library reads numbers the way the system's language writes them, once a program asks it to.
     struct Locale {
@@ -7871,8 +7641,7 @@ TEST_CASE("a length is dragged from the number typed, whatever sign the system w
     EXPECT((std::abs(dragged - 13.5) < 1e-9), "ten pixels on from 12.5 cm");
 }
 
-TEST_CASE("the 3D view says why it could not draw, once until it draws again",
-          "[qt]") {
+TEST_CASE("the 3D view says why it could not draw, once until it draws again", "[qt]") {
     const Window w;
     SpaceView& space = *w.window.space();
     const auto fail = [&] {
@@ -7893,8 +7662,7 @@ TEST_CASE("the 3D view says why it could not draw, once until it draws again",
 }
 
 // A field that is open for typing is dragged from the number in it, if it is a plain one in its own unit.
-TEST_CASE("only a plain number in the field's own unit is dragged from what is typed",
-          "[qt]") {
+TEST_CASE("only a plain number in the field's own unit is dragged from what is typed", "[qt]") {
     application();
     // The number a pull of ten pixels to the right gives, from `typed`; none if it gives nothing.
     const auto pulled = [](Unit unit, const char* typed) {
@@ -7946,8 +7714,7 @@ TEST_CASE("only a plain number in the field's own unit is dragged from what is t
     }
 }
 
-TEST_CASE("a layer whose whole formula was a parameter can still be looked at once the parameter is removed",
-          "[qt]") {
+TEST_CASE("a layer whose whole formula was a parameter can still be looked at once the parameter is removed", "[qt]") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
     const PanelId panel = doc.add(Panel{.name = "front"});
@@ -7967,8 +7734,7 @@ TEST_CASE("a layer whose whole formula was a parameter can still be looked at on
     EXPECT((w.window.attributes()->field(rect, id)->text() == "= width"), "and undo brings the parameter back");
 }
 
-TEST_CASE("a number typed for a panel is taken for it when another panel comes to be shown without a click",
-          "[qt]") {
+TEST_CASE("a number typed for a panel is taken for it when another panel comes to be shown without a click", "[qt]") {
     Window w;
     const PanelId front = w.panel("front"), back = w.panel("back");
     w.window.select(front);
@@ -8014,8 +7780,7 @@ TEST_CASE("a number typed for a panel is taken for it when another panel comes t
 namespace {
 
 // The header of a section of the Attribute Editor, by the title after its arrow.
-QPushButton* sectionHeader(Window& w,
-                           const QString& title) {
+QPushButton* sectionHeader(Window& w, const QString& title) {
     for (QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
         if (header->text().endsWith(title)) {
             return header;
@@ -8127,8 +7892,7 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
 }
 
 // #256: three layers only, so the list has nothing to scroll.
-TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, so the eye of the layer below stays",
-          "[qt]") {
+TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, so the eye of the layer below stays", "[qt]") {
     Window w;
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
@@ -8172,8 +7936,7 @@ TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, 
 }
 
 // #256
-TEST_CASE("switching any layer of any sample off and on moves no layer, with every section open",
-          "[qt][slow]") {
+TEST_CASE("switching any layer of any sample off and on moves no layer, with every section open", "[qt][slow]") {
     Window w;
     AttributeEditor& editor = *w.window.attributes();
     // Where each layer's eye is on screen, top first.
@@ -8247,10 +8010,7 @@ void* operator new(std::size_t size) {
     throw std::bad_alloc();
 }
 void operator delete(void* made) noexcept { giveBack(made); }
-void operator delete(void* made,
-                     std::size_t) noexcept {
-    giveBack(made);
-}
+void operator delete(void* made, std::size_t) noexcept { giveBack(made); }
 
 // #157
 TEST_CASE("a pattern or an avatar too large for memory is said in the help line; the pattern stays as it was, and the program goes on",
@@ -8320,10 +8080,7 @@ struct SewnRow : Window {
         window.tick();
     }
     TableView* table() const { return window.table(); }
-    QPointF at(double x,
-               double y) const {
-        return table()->toScreen({x, y});
-    }
+    QPointF at(double x, double y) const { return table()->toScreen({x, y}); }
     // On the first seam's left edge and the second one's right edge, away from the ends and their links;
     // a hair inside the panel, as a point exactly on the outline is inside or out by rounding.
     QPointF onFirst() const { return at(29.95, 15); }
@@ -8346,8 +8103,7 @@ struct SewnRow : Window {
     void unfold(SeamId seam) const { clickOn(card(seam)->findChild<QWidget*>("seamHead")); }
 };
 
-void hoverCard(QWidget* card,
-               QEvent::Type type) {
+void hoverCard(QWidget* card, QEvent::Type type) {
     QEvent event(type);
     QApplication::sendEvent(card, &event);
 }
@@ -8355,8 +8111,7 @@ void hoverCard(QWidget* card,
 }  // namespace
 
 // #80
-TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both views; in the panel mode it takes the panel",
-          "[qt]") {
+TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both views; in the panel mode it takes the panel", "[qt]") {
     SewnRow w;
     click(w.table(), w.onFirst());
     EXPECT((w.window.selection().panel == w.left && w.window.selection().seams.empty()), "in the panel mode, the panel");
@@ -8389,8 +8144,7 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
     EXPECT((w.window.selection().panel == w.middle && w.window.selection().seams.empty()), "back in the panel mode, a click takes a panel");
 }
 
-TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either side of the point chooses it",
-          "[qt]") {
+TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either side of the point chooses it", "[qt]") {
     SewnRow w;
     w.window.shelf()->action(Tool::Point)->trigger();
     click(w.table(), w.at(30, 10));
@@ -8407,8 +8161,7 @@ TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either sid
     EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first}), "and a click on the other side the same one");
 }
 
-TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown",
-          "[qt]") {
+TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown", "[qt]") {
     SewnRow w;
     w.seamMode();
     click(w.table(), w.onFirst());
@@ -8439,8 +8192,7 @@ TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner mar
 }
 
 // #79
-TEST_CASE("Delete removes the chosen seams, from the table, the 3D view and the Outliner, each time as one undo step",
-          "[qt]") {
+TEST_CASE("Delete removes the chosen seams, from the table, the 3D view and the Outliner, each time as one undo step", "[qt]") {
     SewnRow w;
     w.seamMode();
     const auto both = [&] {
@@ -8472,8 +8224,7 @@ TEST_CASE("Delete removes the chosen seams, from the table, the 3D view and the 
 }
 
 // #78
-TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twisted",
-          "[qt]") {
+TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twisted", "[qt]") {
     SewnRow w;
     w.seamMode();
     click(w.table(), w.onSecond());
@@ -8551,8 +8302,7 @@ TEST_CASE(
 
 // #335
 // #335
-TEST_CASE("a panel is filled solid: the grid does not show through it",
-          "[qt]") {
+TEST_CASE("a panel is filled solid: the grid does not show through it", "[qt]") {
     SewnRow w;
     w.window.select(std::nullopt);
     const QImage table = w.table()->grab().toImage();
@@ -8590,8 +8340,7 @@ TEST_CASE("an uneven seam says by its longer side how much longer it is, only wh
 }
 
 // #9
-TEST_CASE("while the pointer is on a seam's card the table lights that seam's two edges",
-          "[qt]") {
+TEST_CASE("while the pointer is on a seam's card the table lights that seam's two edges", "[qt]") {
     SewnRow w;
     w.window.select(w.middle);
     QWidget* card = w.card(w.second);
@@ -8612,8 +8361,7 @@ TEST_CASE("while the pointer is on a seam's card the table lights that seam's tw
     EXPECT(w.table()->pointedSeamEdges().empty(), "and so does the card going away");
 }
 
-TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to the panel mode",
-          "[qt]") {
+TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to the panel mode", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     const QWidget* seams = shelf.toolbox()->widgetForAction(shelf.action(session::SelectionMode::Seam));
@@ -8647,8 +8395,7 @@ TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to 
 }
 
 // #254
-TEST_CASE("a seam's card has a bin that removes that seam as one undo step",
-          "[qt]") {
+TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[qt]") {
     SewnRow w;
     const auto bin = [&](SeamId seam) {
         const QWidget* card = w.card(seam);
@@ -8679,8 +8426,7 @@ TEST_CASE("a seam's card has a bin that removes that seam as one undo step",
     EXPECT((!w.doc().contains(w.first) && w.window.selection().seams == std::vector<SeamId>{w.second}), "the other stays, and selected");
 }
 
-TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of that seam fold, and past a half turn is refused",
-          "[qt]") {
+TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of that seam fold, and past a half turn is refused", "[qt]") {
     SewnRow w;
     w.window.select(w.middle);
     w.unfold(w.second);
@@ -8764,8 +8510,7 @@ TEST_CASE(
     EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 100 % is refused: the seam holds as it did");
 }
 
-TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo step, and stop at their limits",
-          "[qt]") {
+TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo step, and stop at their limits", "[qt]") {
     SewnRow w;
     w.window.select(w.middle);
     w.unfold(w.second);
@@ -8791,8 +8536,7 @@ TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo 
 }
 
 // #253
-TEST_CASE("a seam is switched off and on with its card; off, it holds nothing and is drawn faded",
-          "[qt]") {
+TEST_CASE("a seam is switched off and on with its card; off, it holds nothing and is drawn faded", "[qt]") {
     SewnRow w;
     w.window.select(w.middle);
     const auto stitched = [&](SeamId seam) {
@@ -8850,19 +8594,13 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
 namespace {
 
 // A box held: pressed at one place and moved to others, the button still down.
-void press(TableView* table,
-           QPointF at,
-           Qt::KeyboardModifiers keys = {}) {
+void press(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, keys);
 }
-void pull(TableView* table,
-          QPointF to,
-          Qt::KeyboardModifiers keys = {}) {
+void pull(TableView* table, QPointF to, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, keys);
 }
-void letGo(TableView* table,
-           QPointF at,
-           Qt::KeyboardModifiers keys = {}) {
+void letGo(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
 }
 
@@ -8878,8 +8616,7 @@ std::optional<Selecting> held(TableView* table) {
     return std::nullopt;
 }
 
-QColor pixelAt(TableView* table,
-               QPointF at) {
+QColor pixelAt(TableView* table, QPointF at) {
     QApplication::processEvents();
     const QImage picture = table->grab().toImage();
     return QColor(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
@@ -8892,8 +8629,7 @@ bool lit(QColor c) { return c.red() > 150 && c.green() > 130 && c.red() > c.blue
 }  // namespace
 
 // #142
-TEST_CASE("an instance stands out from the table: outlined in violet, and filled with its cloth's colour as any panel",
-          "[qt]") {
+TEST_CASE("an instance stands out from the table: outlined in violet, and filled with its cloth's colour as any panel", "[qt]") {
     Window w;
     Document doc;
     const PanelId plain = doc.add(Panel{.name = "plain"});
@@ -8913,8 +8649,7 @@ TEST_CASE("an instance stands out from the table: outlined in violet, and filled
 }
 
 // #278, #279
-TEST_CASE("while a box is held the table lights what letting go selects, in every mode",
-          "[qt]") {
+TEST_CASE("while a box is held the table lights what letting go selects, in every mode", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     TableView* table = w.table();
@@ -9031,8 +8766,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
 // ---- Edges on the table ----
 
 // #201
-TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and a box takes the edges it touches",
-          "[qt]") {
+TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and a box takes the edges it touches", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     const PanelEdge top{w.left, EdgeRef(OpRef<Rect>(w.doc().operations(w.left)[0]).top())};
@@ -9102,8 +8836,7 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     EXPECT((!mode->isChecked() && w.window.selection().edges.empty()), "Move works on panels");
 }
 
-TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given a length or mirrored across at once",
-          "[qt]") {
+TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given a length or mirrored across at once", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     QAction* mode = shelf.action(session::SelectionMode::Edge);
@@ -9154,8 +8887,7 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
 // ---- Corners on the table ----
 
 // #271
-TEST_CASE("in the corner mode a corner of any panel is clicked and dragged without choosing the panel first",
-          "[qt]") {
+TEST_CASE("in the corner mode a corner of any panel is clicked and dragged without choosing the panel first", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     const OpRef<Rect> a(w.doc().operations(w.left)[0]), c(w.doc().operations(w.right)[0]);
@@ -9223,8 +8955,7 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
 // ---- Measuring the body ----
 
 // #250
-TEST_CASE("with the Measure tool a click on the body measures round it; the list under Parameters keeps it",
-          "[qt]") {
+TEST_CASE("with the Measure tool a click on the body measures round it; the list under Parameters keeps it", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const Shelf& shelf = *w.window.shelf();
@@ -9352,8 +9083,7 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
 }
 
 // #250
-TEST_CASE("a formula typed with a measurement's name follows it when the body is measured again",
-          "[qt]") {
+TEST_CASE("a formula typed with a measurement's name follows it when the body is measured again", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const ParametersPanel& panel = *w.window.parameters();
@@ -9392,8 +9122,7 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
 }
 
 // #212
-TEST_CASE("Reset the selected panels takes only their cloth off; the others keep their drape, and undo brings it back",
-          "[qt]") {
+TEST_CASE("Reset the selected panels takes only their cloth off; the others keep their drape, and undo brings it back", "[qt]") {
     Window w;
     const session::Session& session = w.window.session();
     QAction* resetSelected = w.window.shelf()->resetSelected();
@@ -9433,8 +9162,7 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
 }
 
-TEST_CASE("View > Body wireframe draws the avatar's triangles over it, and changes nothing that is saved",
-          "[qt]") {
+TEST_CASE("View > Body wireframe draws the avatar's triangles over it, and changes nothing that is saved", "[qt]") {
     Window w;
     auto* wire = w.window.findChild<QAction*>("bodyWire");
     REQUIRE(wire != nullptr);
@@ -9574,8 +9302,7 @@ TEST_CASE(
 }
 
 // #283
-TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool is chosen, until the View menu turns them off",
-          "[qt]") {
+TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool is chosen, until the View menu turns them off", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     const Shelf& shelf = *w.window.shelf();
@@ -9612,8 +9339,7 @@ TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool 
 }
 
 // #332
-TEST_CASE("a measurement's eye in the Outliner hides its tape, and the eye on Measurements hides them all; the selection stays",
-          "[qt]") {
+TEST_CASE("a measurement's eye in the Outliner hides its tape, and the eye on Measurements hides them all; the selection stays", "[qt]") {
     Window w;
     SpaceView& space = *w.window.space();
     Outliner& outliner = *w.window.outliner();
@@ -9675,8 +9401,7 @@ TEST_CASE("a measurement's eye in the Outliner hides its tape, and the eye on Me
     EXPECT((group->childCount() == 1 && group->child(0)->text(0) == "measure2"), "a measurement that is removed leaves the list");
 }
 
-TEST_CASE("Measure with one edge selected names its length; typed on the table or in Parameters it is the parameter that changes",
-          "[qt]") {
+TEST_CASE("Measure with one edge selected names its length; typed on the table or in Parameters it is the parameter that changes", "[qt]") {
     SewnRow w;
     const Shelf& shelf = *w.window.shelf();
     const OpRef<Rect> a(w.doc().operations(w.left)[0]);
@@ -9782,8 +9507,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     QApplication::sendEvent(w.table()->lengthEditor(), &escape);
 }
 
-TEST_CASE("every edge shows its length, in every mode; in the edge mode the selected ones are lit and several show their total",
-          "[qt]") {
+TEST_CASE("every edge shows its length, in every mode; in the edge mode the selected ones are lit and several show their total", "[qt]") {
     SewnRow w;
     w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
     w.table()->grab();
@@ -10056,8 +9780,7 @@ TEST_CASE("in the seam mode a click on a notch of the selected seam turns that s
     EXPECT((w.doc().get(w.second) == was), "one undo turns it back");
 }
 
-TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outline, moves that end in one undo step",
-          "[qt]") {
+TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outline, moves that end in one undo step", "[qt]") {
     using Handle = TableView::SeamHandle;
     SewnRow w;
     w.seamMode();
@@ -10341,8 +10064,7 @@ TEST_CASE(
 }
 
 // #100
-TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats moves in whole numbers",
-          "[qt]") {
+TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats moves in whole numbers", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -10377,8 +10099,7 @@ TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats 
            "the count is a whole number of pleats while it is pulled");
 }
 
-TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer",
-          "[qt]") {
+TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -10472,8 +10193,7 @@ TEST_CASE(
 }
 
 // #322
-TEST_CASE("a card opened again has only its first number selected, and a count that is pulled is whole",
-          "[qt]") {
+TEST_CASE("a card opened again has only its first number selected, and a count that is pulled is whole", "[qt]") {
     const Window w;
     PleatsCard& card = *w.window.table()->pleatsCard();
     PleatsCard::Shown shown;
@@ -10489,8 +10209,7 @@ TEST_CASE("a card opened again has only its first number selected, and a count t
     EXPECT((card.countField()->text() == "3"), "there is no part of a pleat");
 }
 
-TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed",
-          "[qt]") {
+TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed", "[qt]") {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -11172,8 +10891,7 @@ struct PleatedFront {
         send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
         settle(w);
     }
-    void key(QWidget* field,
-             Qt::Key which) {
+    void key(QWidget* field, Qt::Key which) {
         QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
         QApplication::sendEvent(field, &pressed);
         settle(w);
@@ -11269,8 +10987,7 @@ TEST_CASE(
         "a double-click on a line with no crease does what the Length tool does: this one, whose ends are not corners, says why its length cannot be set");
 }
 
-TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image",
-          "[qt]") {
+TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {
     Window w;
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
@@ -11424,8 +11141,7 @@ TEST_CASE(
     key(Qt::Key_Escape);
 }
 
-TEST_CASE("a choice from a list in a layer leaves the layers and the dock scrolled where they were, and the list with the focus",
-          "[qt]") {
+TEST_CASE("a choice from a list in a layer leaves the layers and the dock scrolled where they were, and the list with the focus", "[qt]") {
     Window w;
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
@@ -11791,8 +11507,7 @@ TEST_CASE(
            "the Attribute Editor changes how it is measured too, and the point stays");
 }
 
-TEST_CASE("a pleated panel split along a plain line down a pleat's inner fold: each piece shows only its own side of the pleats",
-          "[qt]") {
+TEST_CASE("a pleated panel split along a plain line down a pleat's inner fold: each piece shows only its own side of the pleats", "[qt]") {
     Window w;
     Document doc;
     const Vec2 at{10, 5};  // where the panel lies on the table: its lines go with it
@@ -12161,8 +11876,7 @@ TEST_CASE(
     EXPECT((w.doc().grainOf(left) == 30.0), "but not past half a turn");
 }
 
-TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enough to be seen, and a crease has its own colour",
-          "[qt]") {
+TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enough to be seen, and a crease has its own colour", "[qt]") {
     Window w;
     Document doc;
     doc.set(FabricId{}, Fabric{.front = {255, 255, 255}});
@@ -12239,8 +11953,7 @@ TEST_CASE(
            "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
 }
 
-TEST_CASE("while Shift holds a corner to an axis, the readout beside the pointer names it (#202)",
-          "[qt]") {
+TEST_CASE("while Shift holds a corner to an axis, the readout beside the pointer names it (#202)", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -12262,8 +11975,7 @@ TEST_CASE("while Shift holds a corner to an axis, the readout beside the pointer
     EXPECT((w.table()->readout().isEmpty()), "and nothing when nothing is dragged");
 }
 
-TEST_CASE("every kind of button is lit under the pointer (#135)",
-          "[qt]") {
+TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -12352,8 +12064,7 @@ TEST_CASE("every kind of button is lit under the pointer (#135)",
     EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
 }
 
-TEST_CASE("a layer's bar shows the number that says what it is, a size, and none for a point, a dart or a free curve",
-          "[qt]") {
+TEST_CASE("a layer's bar shows the number that says what it is, a size, and none for a point, a dart or a free curve", "[qt]") {
     Window w;
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
@@ -12376,8 +12087,7 @@ TEST_CASE("a layer's bar shows the number that says what it is, a size, and none
            "a point, a dart and a free curve show no number");
 }
 
-TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner",
-          "[qt]") {
+TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner", "[qt]") {
     const Window w;
     const QMenu* view = nullptr;
     for (const QAction* top : w.window.menuBar()->actions()) {
@@ -12393,8 +12103,7 @@ TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and
            "the body is shown or hidden on its row in the Outliner");
 }
 
-TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)",
-          "[qt]") {
+TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -12432,8 +12141,7 @@ TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)
     }
 }
 
-TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)",
-          "[qt]") {
+TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -12458,8 +12166,7 @@ TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and 
     }
 }
 
-TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#196)",
-          "[qt]") {
+TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#196)", "[qt]") {
     Table w;
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
@@ -12479,8 +12186,7 @@ TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#
            "two pictures for two things");
 }
 
-TEST_CASE("New, Open and Save are buttons beside Undo and Redo, the File menu's own actions",
-          "[qt]") {
+TEST_CASE("New, Open and Save are buttons beside Undo and Redo, the File menu's own actions", "[qt]") {
     const Window w;
     const Shelf& shelf = *w.window.shelf();
     const QList<QAction*> row = shelf.actionRow()->actions();
@@ -12499,8 +12205,7 @@ TEST_CASE("New, Open and Save are buttons beside Undo and Redo, the File menu's 
     EXPECT((w.doc().panels().empty()), "New starts a new pattern");
 }
 
-TEST_CASE("a switched-off button looks switched off",
-          "[qt]") {
+TEST_CASE("a switched-off button looks switched off", "[qt]") {
     const Window w;
     // How much of a picture is drawn: the sum of how solid its pixels are.
     const auto ink = [](const QIcon& which, QIcon::Mode mode) {
@@ -12578,8 +12283,7 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
     }
 }
 
-TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the lock of a base shape",
-          "[qt]") {
+TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the lock of a base shape", "[qt]") {
     Table w;
     w.window.select(w.panel("plain"));
     settle(w);
@@ -12604,8 +12308,7 @@ TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the
            "the shelf's Formulas to numbers is not drawn as the base shape's lock");
 }
 
-TEST_CASE("the buttons of every card on the table look alike",
-          "[qt]") {
+TEST_CASE("the buttons of every card on the table look alike", "[qt]") {
     const Table w;
     std::size_t looked = 0;
     for (const QToolButton* button : w.table()->findChildren<QToolButton*>()) {
@@ -12617,8 +12320,7 @@ TEST_CASE("the buttons of every card on the table look alike",
     EXPECT((looked > 10), "the cards are there with their buttons, shown or not");
 }
 
-TEST_CASE("the arrow of a button that opens a menu sits level with its words",
-          "[qt]") {
+TEST_CASE("the arrow of a button that opens a menu sits level with its words", "[qt]") {
     Table w;
     w.window.select(w.panel("plain"));
     QApplication::processEvents();
@@ -12688,8 +12390,7 @@ TEST_CASE(
     EXPECT((numbers(w.second) == 3), "and a third opens it");
 }
 
-TEST_CASE("the edge chosen for a Set length from the list keeps its length",
-          "[qt]") {
+TEST_CASE("the edge chosen for a Set length from the list keeps its length", "[qt]") {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
@@ -12702,8 +12403,7 @@ TEST_CASE("the edge chosen for a Set length from the list keeps its length",
            "it starts at the edge's own length");
 }
 
-TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring keeps both sides and four corners",
-          "[qt]") {
+TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring keeps both sides and four corners", "[qt]") {
     Window w;
     Document doc;
     const PanelId whole = doc.add(Panel{.name = "whole"});

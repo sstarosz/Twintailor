@@ -37,9 +37,7 @@ public:
     // Keeps the drape of a state (Editor::step); empty: the state has no cloth.
     // Only states that `editor`'s undo or redo can come to stay, and of those
     // the newest `kept`.
-    void keep(const Editor& editor,
-              std::uint64_t state,
-              std::optional<Drape> drape);
+    void keep(const Editor& editor, std::uint64_t state, std::optional<Drape> drape);
     // What is kept for a state; null: nothing, and the cloth there is stays.
     const std::optional<Drape>* of(std::uint64_t state) const;
     void clear() { m_drapes.clear(); }

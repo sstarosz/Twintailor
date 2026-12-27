@@ -13,13 +13,10 @@ using namespace twintailor::session::testing;
 
 namespace {
 
-static_assert(MoveCorners::rules().grows == Grows::WhereDragged,
-              "corners dragged leave the panel's own coordinates where they are");
+static_assert(MoveCorners::rules().grows == Grows::WhereDragged, "corners dragged leave the panel's own coordinates where they are");
 
 // Where the table has a corner.
-Vec2 onTable(const Editor& editor,
-             PanelId panel,
-             const CornerRef& corner) {
+Vec2 onTable(const Editor& editor, PanelId panel, const CornerRef& corner) {
     const Panel& placed = editor.document().get(panel);
     return turned(editor.shapes()[panel].position(corner), placed.angle) + placed.at;
 }

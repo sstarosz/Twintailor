@@ -25,9 +25,7 @@ OrbitCamera level() {
 }
 
 // A square facing the camera, `size` cm across, centred on (0, 100, z).
-Surface square(float size,
-               float z,
-               std::optional<PanelId> panel) {
+Surface square(float size, float z, std::optional<PanelId> panel) {
     const float h = size / 2.0F;
     return {.points = {{-h, 100.0F - h, z}, {h, 100.0F - h, z}, {h, 100.0F + h, z}, {-h, 100.0F + h, z}},
             .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},

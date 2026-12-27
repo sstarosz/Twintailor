@@ -32,9 +32,7 @@ inline std::string whyNoVulkan() {
 }
 
 // A square facing the camera, `size` cm across, at depth z.
-inline Surface square(float size,
-                      float z,
-                      Colour colour) {
+inline Surface square(float size, float z, Colour colour) {
     const float h = size / 2.0F;
     return {.points = {{-h, 100.0F - h, z}, {h, 100.0F - h, z}, {h, 100.0F + h, z}, {-h, 100.0F + h, z}},
             .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
@@ -44,8 +42,7 @@ inline Surface square(float size,
 
 // A camera level with what it looks at, in front of it, and its picture of
 // this size, lit from straight ahead.
-inline View facing(int width,
-                   int height) {
+inline View facing(int width, int height) {
     OrbitCamera camera;
     camera.pitch = 0.0;
     View view = camera.view({width, height});
@@ -53,16 +50,10 @@ inline View facing(int width,
     return view;
 }
 
-inline std::expected<Picture, std::string> draw(const Scene& scene,
-                                                const View& view,
-                                                const std::vector<Surface>& overlay = {}) {
+inline std::expected<Picture, std::string> draw(const Scene& scene, const View& view, const std::vector<Surface>& overlay = {}) {
     return renderer()->draw(std::make_shared<const Scene>(scene), view, overlay);
 }
-inline std::expected<Picture, std::string> draw(const Scene& scene,
-                                                int width,
-                                                int height) {
-    return draw(scene, facing(width, height));
-}
+inline std::expected<Picture, std::string> draw(const Scene& scene, int width, int height) { return draw(scene, facing(width, height)); }
 
 }  // namespace
 
@@ -78,14 +69,12 @@ namespace {
 BodySurface figure() { return tests::limb({0, 10, 0}, {0, 150, 0}, 10, 10); }
 
 // Puts a body made in memory into the session's document, as loading an avatar does.
-void putOn(session::Session& session,
-           const BodySurface& body) {
+void putOn(session::Session& session, const BodySurface& body) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(body, "figure.obj"))); },
                           {.touches = session::Touches::PlacementOnly}));
 }
 
-bool near(Colour a,
-          Colour b) {
+bool near(Colour a, Colour b) {
     return std::abs(a.red - b.red) < 0.02F && std::abs(a.green - b.green) < 0.02F && std::abs(a.blue - b.blue) < 0.02F;
 }
 

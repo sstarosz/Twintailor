@@ -18,9 +18,7 @@ void step(Editor& editor) {
 
 Drape at(double time) { return {.mesh = nullptr, .positions = {}, .time = time, .sewing = false, .inactive = {}}; }
 
-bool has(const Drapes& drapes,
-         std::uint64_t state,
-         double time) {
+bool has(const Drapes& drapes, std::uint64_t state, double time) {
     const std::optional<Drape>* kept = drapes.of(state);
     return kept && *kept && (*kept)->time == time;
 }

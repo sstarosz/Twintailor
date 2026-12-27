@@ -9,8 +9,7 @@
 
 namespace twintailor::sim {
 
-std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
-                                            const Placement& positions) {
+std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions) {
     // For every panel's particles, the faces around each added up.
     std::vector<std::vector<Vec3>> sums(mesh.panels.size());
     std::vector<std::uint32_t> first(mesh.panels.size() + 1, 0);  // where each panel's particles start among all

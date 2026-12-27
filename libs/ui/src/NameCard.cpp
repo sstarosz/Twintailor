@@ -103,8 +103,7 @@ void NameCard::keep() {
 
 void NameCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
-bool NameCard::eventFilter(QObject* watched,
-                           QEvent* event) {
+bool NameCard::eventFilter(QObject* watched, QEvent* event) {
     if (watched == m_field && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();
         if (key == Qt::Key_Escape) {

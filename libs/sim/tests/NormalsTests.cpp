@@ -37,10 +37,7 @@ Document bent(double apart = 0.0) {
     return doc;
 }
 
-bool same(Vec3 a,
-          Vec3 b) {
-    return length(a - b) < 1e-9;
-}
+bool same(Vec3 a, Vec3 b) { return length(a - b) < 1e-9; }
 
 }  // namespace
 

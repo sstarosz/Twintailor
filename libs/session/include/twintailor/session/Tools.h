@@ -109,8 +109,7 @@ enum class SelectionMode { Panel, Corner, Edge, Seam };
 
 // What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
 // chosen, and what can be done with it is said.
-constexpr const char* hintFor(SelectionMode mode,
-                              bool oneSeam = false) {
+constexpr const char* hintFor(SelectionMode mode, bool oneSeam = false) {
     if (mode == SelectionMode::Panel) {
         return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 2 chooses corners, 3 edges, 4 seams.";
     }
@@ -145,10 +144,7 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // Select (Q) too, is only a click.
 // With the Measure tools a drag does nothing: their clicks are for the body.
 enum class ClothDrag { Nothing, Carry, Pull };
-constexpr ClothDrag clothDrag(Tool tool,
-                              bool draped,
-                              bool playing,
-                              bool onSelected) {
+constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
     if (measuring(tool)) {
         return ClothDrag::Nothing;
     }

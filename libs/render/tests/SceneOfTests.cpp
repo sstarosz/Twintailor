@@ -31,15 +31,13 @@ namespace {
 BodySurface figure() { return tests::limb({0, 10, 0}, {0, 150, 0}, 10, 10); }
 
 // Puts a body made in memory into the session's document, as loading an avatar does.
-void putOn(session::Session& session,
-           const BodySurface& body) {
+void putOn(session::Session& session, const BodySurface& body) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(body, "figure.obj"))); },
                           {.touches = session::Touches::PlacementOnly}));
 }
 
 // Where a particle of a panel's surface is drawn: the middle of the cloth, between its two sides.
-Point middleOf(const Surface& surface,
-               std::size_t particle) {
+Point middleOf(const Surface& surface, std::size_t particle) {
     const std::size_t particles = surface.particles();
     const Point front = surface.points[particle], back = surface.points[particle + (surface.sides > 1 ? particles : 0)];
     return {(front.x + back.x) / 2, (front.y + back.y) / 2, (front.z + back.z) / 2};
@@ -59,9 +57,7 @@ struct TwoPanels {
 };
 
 // Whether the panel is lit as selected on both sides, which it is not in `plain`: amber, or the pale sand of a frozen one.
-bool lit(const Scene& scene,
-         const Scene& plain,
-         PanelId panel) {
+bool lit(const Scene& scene, const Scene& plain, PanelId panel) {
     const auto of = [&](const Scene& from) -> const Surface& {
         return *std::ranges::find(from.surfaces, std::optional(panel), &Surface::panel);
     };
@@ -654,8 +650,7 @@ struct CreasedSheet {
     }
 };
 
-CreasedSheet creasedSheet(Crease crease,
-                          double thickness = Fabric{}.thickness) {
+CreasedSheet creasedSheet(Crease crease, double thickness = Fabric{}.thickness) {
     Document doc;
     doc.set(FabricId{}, Fabric{.thickness = thickness});
     const PanelId panel = doc.add(Panel{.name = "sheet"});
@@ -1046,9 +1041,7 @@ struct Bent {
     PanelId flat, side, top;
     // `reversed`: the right panel faces the other way, and is sewn start to start.
     // `apart`: cm the right panel stands away from the seam. `lid`: with the one above.
-    explicit Bent(bool reversed = false,
-                  double apart = 0.0,
-                  bool lid = false) {
+    explicit Bent(bool reversed = false, double apart = 0.0, bool lid = false) {
         flat = doc.add(Panel{.name = "flat"});
         const OpRef<Rect> a = doc.add(flat, Rect{.width = 20_cm, .height = 20_cm});
         doc.arrange(flat, Arrangement{.placed = true, .at = {-10, 100, 0}});
@@ -1088,9 +1081,7 @@ std::vector<std::pair<Point, Point>> acrossTheSeams(const session::Session& sess
     return pairs;
 }
 
-bool same(Point a,
-          Point b,
-          float sign = 1.0F) {
+bool same(Point a, Point b, float sign = 1.0F) {
     return std::abs(a.x - sign * b.x) < 1e-4F && std::abs(a.y - sign * b.y) < 1e-4F && std::abs(a.z - sign * b.z) < 1e-4F;
 }
 

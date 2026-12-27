@@ -177,8 +177,7 @@ void printUse() {
                 session::samples().size());
 }
 
-std::optional<Request> requestFrom(int argc,
-                                   char** argv) {
+std::optional<Request> requestFrom(int argc, char** argv) {
     Request request;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -283,8 +282,7 @@ std::optional<Request> requestFrom(int argc,
     return request;
 }
 
-Document documentOf(const Strip& strip,
-                    PanelId& band) {
+Document documentOf(const Strip& strip, PanelId& band) {
     constexpr double pleated = 36.0, length = 40.0, bandHeight = 3.0, hangsAt = 150.0;
     const double depth = strip.inverted ? 1.0 : strip.box ? 2.0 : 3.0;
     constexpr int count = 6;
@@ -437,8 +435,7 @@ struct Look {
 };
 
 // How far each third of the creases is turned (Look::folded).
-std::array<std::optional<double>, 3> foldedOf(const sim::ClothMesh& mesh,
-                                              const sim::Placement& at) {
+std::array<std::optional<double>, 3> foldedOf(const sim::ClothMesh& mesh, const sim::Placement& at) {
     std::array<double, 3> turned{}, asked{};
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const sim::PanelMesh& panel = mesh.panels[p];
@@ -490,11 +487,7 @@ std::string inWords(const std::array<std::optional<double>, 3>& folded) {
     return words;
 }
 
-Look lookAt(const sim::Cloth& cloth,
-            const sim::ClothMesh& mesh,
-            const sim::Body& body,
-            const BodySurface* skin,
-            bool countCrossings) {
+Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body& body, const BodySurface* skin, bool countCrossings) {
     Look look;
     const sim::Placement& at = cloth.positions();
     for (const sim::Stitch& stitch : mesh.stitches) {
@@ -537,10 +530,7 @@ std::string stateOf(const sim::Cloth& cloth) {
 
 // The particles that moved most over the last step, each with where it is in the pattern and on the body: cloth
 // that does not come to rest shows here whether it is a few points or all of it, and where to look.
-void printMovers(const sim::ClothMesh& mesh,
-                 const sim::Placement& before,
-                 const sim::Placement& at,
-                 std::size_t most) {
+void printMovers(const sim::ClothMesh& mesh, const sim::Placement& before, const sim::Placement& at, std::size_t most) {
     struct Mover {
         std::size_t panel;
         uint32_t point;
@@ -569,13 +559,7 @@ void printMovers(const sim::ClothMesh& mesh,
 
 struct Csv {
     std::ofstream out;
-    void line(const std::string& label,
-              double t,
-              double average,
-              double worst,
-              const sim::Cloth& cloth,
-              const Look& look,
-              bool crossings) {
+    void line(const std::string& label, double t, double average, double worst, const sim::Cloth& cloth, const Look& look, bool crossings) {
         if (!out.is_open()) {
             return;
         }
@@ -604,8 +588,7 @@ struct Ending {
 };
 
 // The cloth as it hangs, as a file would keep it: what a session opens to show it.
-SavedDrape savedDrapeOf(const sim::ClothMesh& mesh,
-                        const sim::Cloth& cloth) {
+SavedDrape savedDrapeOf(const sim::ClothMesh& mesh, const sim::Cloth& cloth) {
     SavedDrape drape{.time = cloth.time(), .sewing = false, .panels = {}};
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const sim::PanelMesh& panel = mesh.panels[p];
@@ -836,8 +819,7 @@ Ending drape(const Request& request,
 
 // One line a case, the same in every build, so that two builds' tables can be laid side by side. "folded %" is
 // how far the cloth is turned at its creases, of what they ask: near the top, in the middle, near the bottom.
-void printEndings(const std::vector<Ending>& endings,
-                  bool crossings) {
+void printEndings(const std::vector<Ending>& endings, bool crossings) {
     std::size_t widest = 4;
     for (const Ending& ending : endings) {
         widest = std::max(widest, ending.label.size());
@@ -857,8 +839,7 @@ void printEndings(const std::vector<Ending>& endings,
 }
 
 // The run as its sheet has it: the numbers of the table at the end, as text.
-probes::Sheet sheetOf(const Request& request,
-                      const std::vector<Ending>& endings) {
+probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings) {
     probes::Sheet sheet{.name = request.name,
                         .columns = {"ms/step", "fastest cm/s", "crossings", "lapped", "at start", "in body", "skin through",
                                     "widest stitch cm", "stretch", "folded %", "state"},
@@ -886,8 +867,7 @@ probes::Sheet sheetOf(const Request& request,
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     try {
         const std::optional<Request> request = requestFrom(argc, argv);
         if (!request) {

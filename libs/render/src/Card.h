@@ -34,9 +34,7 @@ struct Card {
     // handed over, `after` is waited for all the same, so that it is free to be
     // signalled again.
     template <class Write>
-    void submit(Write write,
-                vk::Semaphore after = {},
-                vk::Semaphore then = {}) {
+    void submit(Write write, vk::Semaphore after = {}, vk::Semaphore then = {}) {
         try {
             waitUntilDone();
             m_commands.reset();
@@ -55,8 +53,7 @@ struct Card {
     void waitUntilDone();
 
 private:
-    void handOver(vk::Semaphore after,
-                  vk::Semaphore then);
+    void handOver(vk::Semaphore after, vk::Semaphore then);
     void waitFor(vk::Semaphore signalled) const;  // takes a signal, with no commands
 
     vk::raii::CommandPool m_pool{nullptr};
@@ -78,16 +75,11 @@ struct Buffer {
     void* mapped = nullptr;   // where the processor writes and reads it, if it can
 
     // A buffer of just this size in memory of this kind; nothing is mapped.
-    static Buffer of(const Card& card,
-                     vk::DeviceSize bytes,
-                     vk::BufferUsageFlags usage,
-                     vk::MemoryPropertyFlags kind);
+    static Buffer of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags kind);
     // Room for `needed` bytes that the processor can write: a bigger buffer
     // takes this one's place when it is too small. When none can be had it
     // throws, and there is no buffer.
-    void fit(const Card& card,
-             vk::DeviceSize needed,
-             vk::BufferUsageFlags usage);
+    void fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags usage);
 };
 
 // A picture in the card's own memory, and the view it is drawn through.
@@ -97,17 +89,10 @@ struct Image {
     vk::raii::ImageView view{nullptr};
 
     Image() = default;
-    Image(const Card& card,
-          vk::Extent2D extent,
-          vk::Format format,
-          vk::ImageUsageFlags usage,
-          vk::ImageAspectFlags aspect);
+    Image(const Card& card, vk::Extent2D extent, vk::Format format, vk::ImageUsageFlags usage, vk::ImageAspectFlags aspect);
 };
 
 // A view of the whole of a picture of one layer.
-vk::raii::ImageView viewOf(const Card& card,
-                           vk::Image image,
-                           vk::Format format,
-                           vk::ImageAspectFlags aspect);
+vk::raii::ImageView viewOf(const Card& card, vk::Image image, vk::Format format, vk::ImageAspectFlags aspect);
 
 }  // namespace twintailor::render

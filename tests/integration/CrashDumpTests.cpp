@@ -34,8 +34,7 @@ std::string emptyFolder(const char* name) {
 }
 
 // Runs the program that crashes; what it ended with.
-int crash(const std::string& dump,
-          const char* how) {
+int crash(const std::string& dump, const char* how) {
     const std::string command = std::string("\"\"") + TWINTAILOR_CRASHING_PROGRAM + "\" \"" + dump + "\" " + how + "\"";
     return std::system(command.c_str());
 }

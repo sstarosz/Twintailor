@@ -76,15 +76,11 @@ QString assetsFolder() { return QCoreApplication::applicationDirPath() + "/asset
 constexpr const char* patternFiles = "Patterns (*.twintail)";
 
 // A file named in a folder; the name alone where there is no folder to name.
-QString inFolder(const QString& folder,
-                 const QString& name) {
-    return folder.isEmpty() ? name : QDir(folder).filePath(name);
-}
+QString inFolder(const QString& folder, const QString& name) { return folder.isEmpty() ? name : QDir(folder).filePath(name); }
 
 // Whether a field is the length bar's or one of a card's on the table, which show what is typed in them already and
 // decide themselves when they are left.
-bool onTheTable(const TableView& table,
-                const QWidget* typing) {
+bool onTheTable(const TableView& table, const QWidget* typing) {
     return typing && (typing == table.lengthEditor() ||
                       std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
 }
@@ -103,9 +99,7 @@ constexpr const char* waitingHint = "Preparing the avatar. The cloth starts when
 // After a change has paused the cloth (Session).
 constexpr const char* pausedHint = "The change paused the cloth: press Space to play it again.";
 
-QDockWidget* makeDock(const QString& title,
-                      QWidget* content,
-                      QMainWindow* window) {
+QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* window) {
     auto* dock = new QDockWidget(title, window);
     dock->setObjectName(title);
     dock->setWidget(content);
@@ -114,8 +108,7 @@ QDockWidget* makeDock(const QString& title,
 }
 
 // What a point's card shows of its layer.
-PointCard::Shown shownPoint(const Document& doc,
-                            OpRef<AddPoint> layer) {
+PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
     const AddPoint& point = doc.get(layer);
     const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, doc); };
     const Pattern before = outlineBefore(doc, layer.id);
@@ -128,10 +121,7 @@ PointCard::Shown shownPoint(const Document& doc,
 
 // What a shape's card shows of its starting layer: every number, in the layer's order, a circle's radius as the
 // size it is typed as.
-ShapeCard::Shown shownShape(const Document& doc,
-                            OpId layer,
-                            session::RoundSize size,
-                            bool justDrawn) {
+ShapeCard::Shown shownShape(const Document& doc, OpId layer, session::RoundSize size, bool justDrawn) {
     const OpData& shape = doc.get(layer);
     const bool circle = std::holds_alternative<Circle>(shape);
     ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)),
@@ -185,10 +175,7 @@ std::optional<TableView::PointMeasure> pointMeasure(const session::Session& sess
 // A flag that is up for as long as this is there.
 class Raised {
 public:
-    explicit Raised(bool& flag)
-        : m_flag(flag),
-          m_was(std::exchange(flag,
-                              true)) {}
+    explicit Raised(bool& flag) : m_flag(flag), m_was(std::exchange(flag, true)) {}
     ~Raised() { m_flag = m_was; }
     Raised(const Raised&) = delete;
     Raised& operator=(const Raised&) = delete;
@@ -200,11 +187,7 @@ private:
 
 }  // namespace
 
-MainWindow::MainWindow(session::Threading threading,
-                       QWidget* parent)
-    : QMainWindow(parent),
-      m_session(Document{},
-                threading) {
+MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWindow(parent), m_session(Document{}, threading) {
     showTitle("untitled");
 #ifndef Q_OS_WIN
     // The largest picture alone: under Wayland the edge of a small one is shown in false colours.
@@ -403,8 +386,7 @@ Outliner::Body MainWindow::bodyNow() const {
             .seeThrough = m_session.bodySeeThrough()};
 }
 
-void MainWindow::startPicking(OpId layer,
-                              ReferenceId reference) {
+void MainWindow::startPicking(OpId layer, ReferenceId reference) {
     m_picking = Picking{layer, reference};
     useTool(Tool::Select);
     refresh();
@@ -578,9 +560,7 @@ void MainWindow::showMeshCounts() {
     m_attributes->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
 }
 
-bool MainWindow::answer(const std::expected<void, std::string>& done,
-                        ValueField* field,
-                        const QElapsedTimer* since) {
+bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField* field, const QElapsedTimer* since) {
     if (!done) {
         const QString why = QString::fromStdString(done.error());
         say("Not changed: " + why, true);
@@ -899,9 +879,7 @@ void MainWindow::stopPicking() {
 
 bool MainWindow::pausedByChange() const { return m_shelf->simulate()->isChecked() && !m_session.simulating() && m_session.clothShown(); }
 
-void MainWindow::noteProblem(const QString& why,
-                             const QWidget& over,
-                             QPoint at) {
+void MainWindow::noteProblem(const QString& why, const QWidget& over, QPoint at) {
     if (why.isEmpty() || !over.isVisible()) {
         return;
     }
@@ -929,8 +907,7 @@ void MainWindow::lightPointedLayer() {
     m_table->lightLayer(session::litBy(doc, m_viewUntil ? m_past : m_session.editor().shapes(), *m_layerPointed));
 }
 
-void MainWindow::say(const QString& words,
-                     bool problem) {
+void MainWindow::say(const QString& words, bool problem) {
     m_problemNote->hide();  // what was refused before is said no more
     QString line = words;
     if (pausedByChange()) {
@@ -1705,13 +1682,8 @@ void MainWindow::connectParts() {
 namespace {
 
 // A menu item that calls `does`; the same in every Qt 6.
-template <class Owner,
-          class Does>
-QAction* item(QMenu* menu,
-              const QString& text,
-              const QKeySequence& shortcut,
-              Owner* owner,
-              Does does) {
+template <class Owner, class Does>
+QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, Owner* owner, Does does) {
     QAction* action = menu->addAction(text);
     action->setShortcut(shortcut);
     QObject::connect(action, &QAction::triggered, owner, does);
@@ -1719,15 +1691,8 @@ QAction* item(QMenu* menu,
 }
 
 // One that is on or off, with a tick.
-template <class Owner,
-          class Does>
-QAction* switchItem(QMenu* menu,
-                    const QString& text,
-                    const char* name,
-                    bool on,
-                    const QString& tip,
-                    Owner* owner,
-                    Does does) {
+template <class Owner, class Does>
+QAction* switchItem(QMenu* menu, const QString& text, const char* name, bool on, const QString& tip, Owner* owner, Does does) {
     QAction* action = item(menu, text, {}, owner, does);
     action->setObjectName(name);
     action->setCheckable(true);
@@ -1908,8 +1873,7 @@ void MainWindow::buildMenus() {
 
 // A button of a dock or of the toolbar takes no focus, so a click on it would leave the field
 // typed in as it is, and change the pattern under it.
-bool MainWindow::eventFilter(QObject* watched,
-                             QEvent* event) {
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (watched == m_problemNote && event->type() == QEvent::MouseButtonPress) {
         m_problemNote->hide();
         return true;  // the click goes no further, to the table under it
@@ -1943,10 +1907,7 @@ bool MainWindow::takeWhatIsTyped() {
     return m_problemsSaid == before;
 }
 
-void MainWindow::typed(OpId layer,
-                       FieldId id,
-                       const QString& text,
-                       ValueField* field) {
+void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* field) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -1955,9 +1916,7 @@ void MainWindow::typed(OpId layer,
     }
 }
 
-void MainWindow::typed(const session::PanelField& place,
-                       const QString& text,
-                       ValueField* field) {
+void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
     if (!m_session.document().contains(place.panel)) {
         return;
     }
@@ -1967,9 +1926,7 @@ void MainWindow::typed(const session::PanelField& place,
     }
 }
 
-std::optional<Expr> MainWindow::read(const QString& text,
-                                     Unit unit,
-                                     ValueField* field) {
+std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {
     std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, m_session.document());
     // A field that holds a number only takes no formula, whatever it names.
     if (const Expr* typed = std::get_if<Expr>(&value); typed && field && field->numberOnly() && !asNumber(*typed)) {
@@ -1987,9 +1944,7 @@ std::optional<Expr> MainWindow::read(const QString& text,
     return std::get<Expr>(value);
 }
 
-void MainWindow::previewLength(OpId layer,
-                               FieldId id,
-                               const QString& text) {
+void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -2023,10 +1978,7 @@ void MainWindow::previewLength(OpId layer,
     refresh();
 }
 
-void MainWindow::setOnCard(Card& card,
-                           OpId layer,
-                           FieldId id,
-                           const QString& text) {
+void MainWindow::setOnCard(Card& card, OpId layer, FieldId id, const QString& text) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -2053,12 +2005,8 @@ void MainWindow::setOnCard(Card& card,
     }
 }
 
-template <class LayerCard,
-          class Command,
-          class Show>
-void MainWindow::chosenOn(LayerCard* card,
-                          Command command,
-                          Show show) {
+template <class LayerCard, class Command, class Show>
+void MainWindow::chosenOn(LayerCard* card, Command command, Show show) {
     if (!card->what() || !m_session.document().contains(card->what()->layer)) {
         return;
     }
@@ -2176,10 +2124,7 @@ QString MainWindow::endsSaid(SetLength::Keeping keeping) const {
     return m_table->anchorWord(keeping) + " end fixed · the other end moves";
 }
 
-Unit MainWindow::unitOf(OpId layer,
-                        FieldId id) const {
-    return fields(m_session.document().get(layer))[id.index].unit;
-}
+Unit MainWindow::unitOf(OpId layer, FieldId id) const { return fields(m_session.document().get(layer))[id.index].unit; }
 
 //----------------------------------------------------------------------------
 // Documents opened, saved and exported, and what the program remembers between
@@ -2193,9 +2138,7 @@ constexpr const char* markInstancesKey = "instancesInViolet";
 
 }  // namespace
 
-bool MainWindow::open(Document document,
-                      const QString& title,
-                      SceneState state) {
+bool MainWindow::open(Document document, const QString& title, SceneState state) {
     stopChoosing();
     // A document that names no body (a new one, or a file from before avatars were saved) takes the one shown.
     if (!document.avatar()) {
@@ -2399,8 +2342,7 @@ QString MainWindow::folderFor(Files files) const {
     return files == Files::Exports ? folderFor(Files::Patterns) : QString();
 }
 
-void MainWindow::rememberFolder(Files files,
-                                const QString& file) {
+void MainWindow::rememberFolder(Files files, const QString& file) {
     const QFileInfo chosen(file);
     if (!chosen.dir().exists()) {
         return;
@@ -2441,9 +2383,7 @@ std::expected<BodySurface, QString> readSurface(const QString& path) {
 }
 
 // A surface read from `path` as an avatar, named as the file is; or why there is none.
-std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurface& file,
-                                                                 const QString& path,
-                                                                 const AvatarImport& readAs) {
+std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurface& file, const QString& path, const AvatarImport& readAs) {
     try {
         return std::make_shared<const Avatar>(sim::avatarOf(file, QFileInfo(path).fileName().toStdString(), readAs));
     } catch (const std::bad_alloc&) {
@@ -2453,8 +2393,7 @@ std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurfa
 
 }  // namespace
 
-bool MainWindow::loadAvatar(const QString& path,
-                            const AvatarImport& readAs) {
+bool MainWindow::loadAvatar(const QString& path, const AvatarImport& readAs) {
     const std::optional<BodySurface> file = readChosenAvatar(path);
     if (!file) {
         return false;
@@ -2642,8 +2581,7 @@ MainWindow::~MainWindow() {
 
 // Each run keeps its copy in a folder of its own, and holds a lock there while
 // it runs: a folder whose lock can be taken is of a run that has stopped.
-void MainWindow::keepRecoveryIn(const QString& folder,
-                                double waitSeconds) {
+void MainWindow::keepRecoveryIn(const QString& folder, double waitSeconds) {
     const QString own = QDir(folder).absoluteFilePath(QUuid::createUuid().toString(QUuid::WithoutBraces));
     auto lock = std::make_unique<QLockFile>(own + "/running");
     lock->setStaleLockTime(0);  // only a program that has stopped gives its lock up, however old it is

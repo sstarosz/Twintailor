@@ -43,17 +43,14 @@ class ValueField;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(session::Threading threading = session::Threading::OwnThread,
-                        QWidget* parent = nullptr);
+    explicit MainWindow(session::Threading threading = session::Threading::OwnThread, QWidget* parent = nullptr);
     ~MainWindow() override;
 
     // Another document in the window, at once, with its scene as `state` leaves
     // it: the File menu asks first about unsaved changes, these do not. It
     // starts saved. False, with why in the help line: there is not enough memory
     // for it, and the document that was there stays.
-    bool open(Document document,
-              const QString& title,
-              SceneState state = {});
+    bool open(Document document, const QString& title, SceneState state = {});
     // A sample, on the body it is draped on (its avatar from assets/).
     void openSample(std::size_t index);
     // What the File and Body menus do once a file is chosen. Each says why in
@@ -66,8 +63,7 @@ public:
     bool exportObj(const QString& path);
     // An avatar from an OBJ file, read as `readAs` says; by default the file
     // is taken to be as the document is: cm, y up, facing +z.
-    bool loadAvatar(const QString& path,
-                    const AvatarImport& readAs = {});
+    bool loadAvatar(const QString& path, const AvatarImport& readAs = {});
     // What Body > Avatar from OBJ... does with the chosen file: opens the
     // AvatarDialog ("avatarImport") with a guess of its unit and axes, and
     // shows the body in 3D as it is chosen. Meanwhile only the dialog and the
@@ -132,8 +128,7 @@ public:
     QLabel* problemNote() const { return m_problemNote; }
     ViewLayout viewLayout() const { return m_layout; }
     // Every press of a mouse button in the program: what is typed is taken first.
-    bool eventFilter(QObject* watched,
-                     QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     // After cannotGoOn(), once its message has been read.
@@ -178,8 +173,7 @@ private:
     // it is there. Else the program's own avatars, the patterns' folder for
     // exports, and for patterns wherever the system starts (empty).
     QString folderFor(Files files) const;
-    void rememberFolder(Files files,
-                        const QString& file);
+    void rememberFolder(Files files, const QString& file);
     // The status line says it before the window stops to read or write a file.
     void sayAtOnce(const QString& words);
     // The status line's bar while the body is being made ready for the cloth
@@ -203,19 +197,14 @@ private:
     void stopChoosing();  // as Cancel, if an avatar is being chosen
     // Shows what came of a command or a change: the new state, or why not, in the
     // help line and on `field`. With `since`, how long it took, for View > Developer.
-    bool answer(const std::expected<void, std::string>& done,
-                ValueField* field = nullptr,
-                const QElapsedTimer* since = nullptr);
+    bool answer(const std::expected<void, std::string>& done, ValueField* field = nullptr, const QElapsedTimer* since = nullptr);
     template <class Done>
-    bool answer(const std::expected<Done, std::string>& done,
-                ValueField* field = nullptr,
-                const QElapsedTimer* since = nullptr) {
+    bool answer(const std::expected<Done, std::string>& done, ValueField* field = nullptr, const QElapsedTimer* since = nullptr) {
         return answer(done ? std::expected<void, std::string>{} : std::unexpected(done.error()), field, since);
     }
     // A command run as a number is dragged in a field: one edit (Commands.h), so one undo step.
     template <session::DocumentChange C>
-    void dragField(session::DragPhase phase,
-                   const C& command) {
+    void dragField(session::DragPhase phase, const C& command) {
         if (phase == session::DragPhase::Begin) {
             m_numberDragged = m_session.begin();
         }
@@ -230,17 +219,13 @@ private:
         }
     }
     // What was typed into a field that measures `unit`; empty, with the field marked, if it does not read.
-    std::optional<Expr> read(const QString& text,
-                             Unit unit,
-                             ValueField* field);
+    std::optional<Expr> read(const QString& text, Unit unit, ValueField* field);
     void refresh();
     std::optional<FabricId> chosenFabric() const;  // the one whose row is chosen in the Outliner
     void addFabric(const Fabric& fabric);
     // A length typed on the table, as it is typed: shown at once, in the edit the length is typed in
     // (Drafting::typingIn), so that Escape takes all of it back and Enter keeps it.
-    void previewLength(OpId layer,
-                       FieldId id,
-                       const QString& text);
+    void previewLength(OpId layer, FieldId id, const QString& text);
     void cancelLength();
     void takeBackTyping(bool keepChosen = true);  // what is typed on the table, all of its edit
     // What the bar says as it opens, and what keeping one end or the middle does to the edge.
@@ -249,17 +234,10 @@ private:
     Unit unitOf(OpId layer,
                 FieldId id) const;  // what a field of a layer measures
     // A number of the layer a card sets, as it is typed.
-    void setOnCard(Card& card,
-                   OpId layer,
-                   FieldId id,
-                   const QString& text);
+    void setOnCard(Card& card, OpId layer, FieldId id, const QString& text);
     // What is chosen with a button of a card. `show` puts what the layer has then on the card: refused, it is what it was.
-    template <class LayerCard,
-              class Command,
-              class Show>
-    void chosenOn(LayerCard* card,
-                  Command command,
-                  Show show);
+    template <class LayerCard, class Command, class Show>
+    void chosenOn(LayerCard* card, Command command, Show show);
     // A corner moved to where its card says on the table, in the typing edit.
     void setCorner();
     bool m_gesturing = false;  // a gesture is being handled: the bar may be reopened on something else
@@ -267,17 +245,11 @@ private:
     void closeTypingIfOver();
     QString m_lengthText;  // the text that is applied now
     // What was typed for a field of a layer, in the Attribute Editor (`field` shows a refusal) or on the table.
-    void typed(OpId layer,
-               FieldId id,
-               const QString& text,
-               ValueField* field);
+    void typed(OpId layer, FieldId id, const QString& text, ValueField* field);
     // What was typed for a number of a panel's place.
-    void typed(const session::PanelField& place,
-               const QString& text,
-               ValueField* field);
+    void typed(const session::PanelField& place, const QString& text, ValueField* field);
     // The help line. The first words after a change paused the cloth say so as well, and Play comes up.
-    void say(const QString& words,
-             bool problem = false);
+    void say(const QString& words, bool problem = false);
     bool pausedByChange() const;  // the session has paused the cloth, and Play does not show it yet
     void setViewLayout(ViewLayout layout);
     // Connects what each part reports to what it changes.
@@ -311,8 +283,7 @@ private:
     QSplitter* m_views;
     QLabel* m_help;
     QLabel* m_problemNote;
-    void noteProblem(const QString& why,
-                     const QWidget& over,
+    void noteProblem(const QString& why, const QWidget& over,
                      QPoint at);  // m_problemNote shown at `at` in `over`
     QLabel* m_pointerAt;          // where the pointer is on the table
     QProgressBar* m_preparing;
@@ -363,8 +334,7 @@ private:
     std::optional<Picking> m_picking;
     void stopPicking();
     // A layer's edge, corner or line is chosen next by a click on the table.
-    void startPicking(OpId layer,
-                      ReferenceId reference);
+    void startPicking(OpId layer, ReferenceId reference);
     std::uint64_t m_shownVersion = 0;
     std::uint64_t m_countedMesh = 0;  // the mesh the attribute editor's counts are of, and of which panels
     std::optional<PanelId> m_countedPanel;

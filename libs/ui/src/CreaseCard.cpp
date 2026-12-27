@@ -10,10 +10,7 @@
 
 namespace twintailor::ui {
 
-CreaseCard::CreaseCard(QWidget* parent)
-    : CardFor("crease",
-              {},
-              parent) {
+CreaseCard::CreaseCard(QWidget* parent) : CardFor("crease", {}, parent) {
     QHBoxLayout* numbers = addRow();
     m_angle = addNumber(
         numbers, Unit::Angle, "folded", "creaseAngle",
@@ -39,8 +36,7 @@ CreaseCard::CreaseCard(QWidget* parent)
     });
 }
 
-void CreaseCard::open(const session::Outcome::CreaseField& what,
-                      const Shown& shown) {
+void CreaseCard::open(const session::Outcome::CreaseField& what, const Shown& shown) {
     const std::vector<Field> limited = fields(Crease{});  // a pull stops at what the layer takes
     for (const auto& [field, id, text] :
          {std::tuple{m_angle, what.angle, shown.angle}, {m_hold, what.hold, shown.hold}, {m_opens, what.opens, shown.opens}}) {

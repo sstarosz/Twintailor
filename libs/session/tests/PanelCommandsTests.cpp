@@ -17,8 +17,7 @@ using namespace twintailor::session::testing;
 
 namespace {
 
-static_assert(DeletePanels::rules().ifItBreaks == IfItBreaks::Allow,
-              "what used a deleted panel shows a problem");
+static_assert(DeletePanels::rules().ifItBreaks == IfItBreaks::Allow, "what used a deleted panel shows a problem");
 
 }  // namespace
 
@@ -80,9 +79,7 @@ struct MirroredFront {
 };
 
 // Where the corners of a panel lie on the table.
-std::vector<Vec2> cornersOnTable(const Document& doc,
-                                 const Result& shapes,
-                                 PanelId panel) {
+std::vector<Vec2> cornersOnTable(const Document& doc, const Result& shapes, PanelId panel) {
     std::vector<Vec2> corners;
     for (const Vertex& corner : shapes[panel].vertices) {
         corners.push_back(turned(corner.position, doc.get(panel).angle) + doc.get(panel).at);
@@ -90,8 +87,7 @@ std::vector<Vec2> cornersOnTable(const Document& doc,
     return corners;
 }
 
-bool eachIsIn(const std::vector<Vec2>& these,
-              const std::vector<Vec2>& those) {
+bool eachIsIn(const std::vector<Vec2>& these, const std::vector<Vec2>& those) {
     return std::ranges::all_of(these, [&](Vec2 p) { return std::ranges::any_of(those, [&](Vec2 q) { return length(p - q) < 1e-6; }); });
 }
 

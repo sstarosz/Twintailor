@@ -31,12 +31,7 @@ constexpr Colour rimColour{0.97F, 0.98F, 1.0F, 1.0F};
 using Line = std::vector<Vec2>;  // a line of the grid through these points
 
 // Points along an ellipse from one angle to another, in degrees counter-clockwise from the right.
-Line arc(double cx,
-         double cy,
-         double rx,
-         double ry,
-         double from,
-         double to) {
+Line arc(double cx, double cy, double rx, double ry, double from, double to) {
     const int steps = std::max(4, static_cast<int>(std::ceil(std::abs(to - from) / 15.0)));
     Line points;
     for (int i = 0; i <= steps; ++i) {
@@ -45,8 +40,7 @@ Line arc(double cx,
     }
     return points;
 }
-Line joined(Line first,
-            const Line& then) {
+Line joined(Line first, const Line& then) {
     first.insert(first.end(), then.begin(), then.end());
     return first;
 }
@@ -95,10 +89,7 @@ struct Writing {
 };
 
 // A round dot, flat to the writing.
-void addDot(Surface& into,
-            const Writing& writing,
-            Vec2 at,
-            double radius) {
+void addDot(Surface& into, const Writing& writing, Vec2 at, double radius) {
     const auto first = static_cast<std::uint32_t>(into.points.size());
     into.points.push_back(pointOf(writing.at(at)));
     for (int i = 0; i < roundSides; ++i) {
@@ -110,10 +101,7 @@ void addDot(Surface& into,
 }
 
 // A line of the grid, `thickness` wide, with round ends and corners.
-void addLine(Surface& into,
-             const Writing& writing,
-             const Line& line,
-             double thickness) {
+void addLine(Surface& into, const Writing& writing, const Line& line, double thickness) {
     const double half = thickness / 2.0;
     for (std::size_t i = 0; i < line.size(); ++i) {
         addDot(into, writing, line[i], half);
@@ -135,8 +123,7 @@ void addLine(Surface& into,
     }
 }
 
-void put(std::vector<Surface>& overlay,
-         Surface surface) {
+void put(std::vector<Surface>& overlay, Surface surface) {
     if (surface.triangles.empty()) {
         return;
     }
@@ -145,16 +132,10 @@ void put(std::vector<Surface>& overlay,
 }
 
 // Whether a surface with this normal at `at` faces the eye.
-bool facesEye(const View& view,
-              Vec3 at,
-              const Point& normal) {
-    return dot(spaceOf(normal), normalized(view.eye - at)) > 0.0;
-}
+bool facesEye(const View& view, Vec3 at, const Point& normal) { return dot(spaceOf(normal), normalized(view.eye - at)) > 0.0; }
 
 // Space covered by one pixel of the screen's own scale, at the depth of a place; none behind the eye.
-std::optional<double> perPixelAt(const View& view,
-                                 Vec3 at,
-                                 double pixel) {
+std::optional<double> perPixelAt(const View& view, Vec3 at, double pixel) {
     const double depth = dot(at - view.eye, view.forward);
     if (depth <= 1e-3) {
         return std::nullopt;
@@ -164,10 +145,7 @@ std::optional<double> perPixelAt(const View& view,
 
 }  // namespace
 
-void addLabels(std::vector<Surface>& overlay,
-               const std::vector<Label>& labels,
-               const View& view,
-               double pixel) {
+void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, const View& view, double pixel) {
     for (const Label& label : labels) {
         if (label.places.empty() || label.text.empty()) {
             continue;
@@ -225,10 +203,7 @@ void addLabels(std::vector<Surface>& overlay,
     }
 }
 
-void addMarkers(std::vector<Surface>& overlay,
-                const std::vector<Marker>& markers,
-                const View& view,
-                double pixel) {
+void addMarkers(std::vector<Surface>& overlay, const std::vector<Marker>& markers, const View& view, double pixel) {
     for (const Marker& marker : markers) {
         const Vec3 at = spaceOf(marker.place);
         const std::optional<double> perPixel = perPixelAt(view, at, pixel);

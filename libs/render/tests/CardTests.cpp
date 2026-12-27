@@ -63,8 +63,7 @@ TEST_CASE("what commands that were not handed over were to wait for is free to b
 }
 
 // Tagged: asking for this much is an error to the validation layers too.
-TEST_CASE("a buffer that cannot be had leaves none, so that the next one asked for is made",
-          "[beyond-memory]") {
+TEST_CASE("a buffer that cannot be had leaves none, so that the next one asked for is made", "[beyond-memory]") {
     const std::unique_ptr<Card> card = openCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");

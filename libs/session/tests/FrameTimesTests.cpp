@@ -76,8 +76,7 @@ TEST_CASE("the window ticks once for every picture its screen shows") {
 
 namespace {
 
-sim::StepTimes aStep(double search,
-                     double edges) {
+sim::StepTimes aStep(double search, double edges) {
     sim::StepTimes step{.particles = 2925, .substeps = 30, .pairsLookedAt = 41200, .tangled = 3};
     step.milliseconds[static_cast<std::size_t>(sim::StepPart::Search)] = search;
     step.milliseconds[static_cast<std::size_t>(sim::StepPart::Edges)] = edges;

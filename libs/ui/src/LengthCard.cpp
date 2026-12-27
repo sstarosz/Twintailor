@@ -11,10 +11,7 @@
 
 namespace twintailor::ui {
 
-LengthCard::LengthCard(QWidget* parent)
-    : CardFor("length",
-              {},
-              parent) {
+LengthCard::LengthCard(QWidget* parent) : CardFor("length", {}, parent) {
     setStyleSheet(
         styleSheet() +
         QString("#lengthNumber QLineEdit { padding: 5px 4px 5px 10px; font-size: 16px; }"
@@ -47,8 +44,7 @@ LengthCard::LengthCard(QWidget* parent)
     });
 }
 
-void LengthCard::open(const session::Outcome::LengthField& what,
-                      const QString& text) {
+void LengthCard::open(const session::Outcome::LengthField& what, const QString& text) {
     m_what = what;
     m_caption->setText(QString::fromStdString(what.caption));
     const QString name = QString::fromStdString(what.parameterName);

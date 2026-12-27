@@ -11,10 +11,7 @@
 
 namespace twintailor::ui {
 
-ShapeCard::ShapeCard(QWidget* parent)
-    : CardFor("shape",
-              {},
-              parent) {
+ShapeCard::ShapeCard(QWidget* parent) : CardFor("shape", {}, parent) {
     m_row = addRow();
     // A circle's radius, its diameter or its circumference: which of the three its first number is.
     const auto choice = [&](const char* name, const char* text, const char* tip, session::RoundSize size) {
@@ -43,8 +40,7 @@ ShapeCard::ShapeCard(QWidget* parent)
     addApplyAndCancel(bar);
 }
 
-void ShapeCard::open(const session::Outcome::ShapeField& what,
-                     const Shown& shown) {
+void ShapeCard::open(const session::Outcome::ShapeField& what, const Shown& shown) {
     m_what.reset();
     // Each shape has numbers of its own, in its own units: they are made for it.
     for (const Entry& was : m_entries) {
@@ -90,8 +86,7 @@ void ShapeCard::showNumbers(const Shown& shown) {
     adjustSize();
 }
 
-bool ShapeCard::eventFilter(QObject* watched,
-                            QEvent* event) {
+bool ShapeCard::eventFilter(QObject* watched, QEvent* event) {
     // Tab goes round its numbers.
     if (const auto at = std::ranges::find_if(m_entries, [&](const Entry& entry) { return entry.field == watched; });
         at != m_entries.end() && event->type() == QEvent::KeyPress) {

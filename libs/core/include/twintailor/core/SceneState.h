@@ -15,16 +15,14 @@ namespace twintailor {
 struct SearchedFrom {
     Vec3 at{};
     double further = 0.0;
-    friend bool operator==(const SearchedFrom&,
-                           const SearchedFrom&) = default;
+    friend bool operator==(const SearchedFrom&, const SearchedFrom&) = default;
 };
 
 // A particle that the room it has beside other cloth stopped, and how far it would have gone, in cm.
 struct StoppedParticle {
     std::uint32_t particle = 0;
     Vec3 asked{};
-    friend bool operator==(const StoppedParticle&,
-                           const StoppedParticle&) = default;
+    friend bool operator==(const StoppedParticle&, const StoppedParticle&) = default;
 };
 
 // What came of pushing cloth that goes through cloth out again. Each first of panels that go through themselves, then of one through
@@ -35,8 +33,7 @@ struct PushedOut {
     std::array<std::uint32_t, 2> fewest{notYet, notYet};  // crossings that were left, at the least
     std::array<std::uint32_t, 2> inVain{};                // times in a row that left no fewer
     std::uint32_t leftSome = 0;                           // times in a row that left any
-    friend bool operator==(const PushedOut&,
-                           const PushedOut&) = default;
+    friend bool operator==(const PushedOut&, const PushedOut&) = default;
 };
 
 // The cloth of one panel as it hung: its particles, each where it is in the
@@ -60,8 +57,7 @@ struct DrapedPanel {
     std::vector<StoppedParticle> stopped{};  // sim::Going::stopped
     std::optional<PanelId> goesWith{};       // sim::Going::goesWith
     std::vector<Vec3> skinFoundAt{};         // per particle, sim::Going::skinFoundAt; none: not known
-    friend bool operator==(const DrapedPanel&,
-                           const DrapedPanel&) = default;
+    friend bool operator==(const DrapedPanel&, const DrapedPanel&) = default;
 };
 
 struct SavedDrape {
@@ -72,8 +68,7 @@ struct SavedDrape {
     double searchedWithin = 0.0;          // sim::Going::searchedWithin
     std::array<int, 3> lookedForParts{};  // sim::Going::lookedForParts
     std::vector<DrapedPanel> panels;
-    friend bool operator==(const SavedDrape&,
-                           const SavedDrape&) = default;
+    friend bool operator==(const SavedDrape&, const SavedDrape&) = default;
 };
 
 // How the scene was left. Saved in the file beside the pattern, but no part of
@@ -88,8 +83,7 @@ struct SceneState {
     bool bodySeeThrough = false;
     bool groundOff = false;           // no floor: the cloth may go below y = 0
     std::optional<SavedDrape> drape;  // none: the panels stand as they are arranged
-    friend bool operator==(const SceneState&,
-                           const SceneState&) = default;
+    friend bool operator==(const SceneState&, const SceneState&) = default;
 };
 
 }  // namespace twintailor

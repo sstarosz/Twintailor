@@ -52,15 +52,11 @@ public:
 
     // Makes ready, in the background, the cloth that start() would make of these and the first step it would take, so
     // that it moves at once. Nothing with Threading::OneStepPerAdvance, and nothing while there is a cloth.
-    void prepare(std::shared_ptr<const sim::ClothMesh> mesh,
-                 sim::Placement arranged,
-                 sim::Body body);
+    void prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
     // start() will be told something else: what is made ready is thrown away, and left if it is not done, so that nothing waits for it.
     void callOff();
     // A new cloth, starting where it is arranged.
-    void start(std::shared_ptr<const sim::ClothMesh> mesh,
-               sim::Placement arranged,
-               sim::Body body);
+    void start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
     void resume(std::shared_ptr<const sim::ClothMesh> mesh,
@@ -76,15 +72,11 @@ public:
     // the cloth has not taken yet when the next follow() comes is left out:
     // the next one carries the cloth over from where it is, so a drag does not
     // leave the cloth working through every pattern it passed.
-    void follow(std::shared_ptr<const sim::ClothMesh> mesh,
-                sim::Placement arranged,
-                std::vector<sim::Moved> moved);
+    void follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, std::vector<sim::Moved> moved);
     // Takes hold of a particle and leads it to `to` (see sim::Cloth::hold);
     // called again, leads it somewhere else. A new mesh ends the hold. While
     // it is held the cloth runs, though run(false) was said.
-    void hold(std::uint32_t panel,
-              std::uint32_t point,
-              Vec3 to);
+    void hold(std::uint32_t panel, std::uint32_t point, Vec3 to);
     void letGo();
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
     // `time` seconds on; `sewing`, `draped` and `going` (ClothNews) as they were then.
@@ -100,8 +92,7 @@ public:
     void setWatched(sim::Watched watched);
     // The panels that take no part and those that are frozen (see sim::Cloth::leaveOut); the others move.
     // Kept for every cloth from now on, until told otherwise.
-    void leaveOut(std::vector<PanelId> panels,
-                  std::vector<PanelId> frozen = {});
+    void leaveOut(std::vector<PanelId> panels, std::vector<PanelId> frozen = {});
     // Lets time pass, or holds the cloth still (unless a particle is held). Told to run, a cloth that rests
     // is stepped again.
     void run(bool on);
@@ -139,11 +130,8 @@ private:
     void drop(const char* why);
     void publish();
     void stepBack();
-    void tell(ClothNews& into,
-              const sim::Cloth& cloth) const;
-    void leaveThemOut(sim::Cloth& cloth,
-                      const sim::ClothMesh& mesh,
-                      const std::atomic<bool>* stop = nullptr) const;
+    void tell(ClothNews& into, const sim::Cloth& cloth) const;
+    void leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh, const std::atomic<bool>* stop = nullptr) const;
     bool stepOnce();
     void restIfStill();
     void wake();

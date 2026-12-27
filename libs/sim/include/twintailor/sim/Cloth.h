@@ -66,10 +66,7 @@ public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
     // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
-    Cloth(const ClothMesh& mesh,
-          const Placement& start,
-          Behaviour behaviour = {},
-          const std::atomic<bool>* stop = nullptr);
+    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {}, const std::atomic<bool>* stop = nullptr);
     Cloth(const Cloth& other);
     Cloth& operator=(const Cloth& other);
     Cloth(Cloth&&) noexcept;
@@ -88,11 +85,7 @@ public:
                          bool sewn,
                          const std::vector<uint32_t>& draped,
                          const Going& going = {});
-    static Cloth resumed(const ClothMesh& mesh,
-                         const Placement& positions,
-                         double time,
-                         bool sewn,
-                         const Going& going = {});
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going = {});
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.
@@ -120,8 +113,7 @@ public:
 
     // Holds a particle where it is now, for good; a hand that has hold of it
     // lets go. `panel` indexes the mesh's panels.
-    void pin(uint32_t panel,
-             uint32_t point);
+    void pin(uint32_t panel, uint32_t point);
 
     // Takes hold of a particle and leads it to `to`, as a hand pulling the
     // cloth: it goes there at no more than 3 m a second, and the cloth follows.
@@ -131,9 +123,7 @@ public:
     // One particle at a time; holding another lets go of the first. `panel`
     // indexes the mesh's panels; a particle that is not there is ignored, and
     // so is a place that is no number.
-    void hold(uint32_t panel,
-              uint32_t point,
-              Vec3 to);
+    void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
     bool holding() const;
 
@@ -144,9 +134,7 @@ public:
     // none out. A hold on a panel that is left out ends.
     // A frozen panel stands still in the same way, but other cloth rests on it and hangs from its seams.
     // `stop` is as for step().
-    void leaveOut(const std::vector<uint32_t>& panels,
-                  const std::vector<uint32_t>& frozen = {},
-                  const std::atomic<bool>* stop = nullptr);
+    void leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen = {}, const std::atomic<bool>* stop = nullptr);
 
     // Moves time on by a sixtieth of a second. A panel that was put under the
     // floor (arranged, carried or brought back there) is first lifted as a
@@ -155,8 +143,7 @@ public:
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
     // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
-    void step(const Body& body,
-              const std::atomic<bool>* stop = nullptr);
+    void step(const Body& body, const std::atomic<bool>* stop = nullptr);
 
     // Where the cloth is, and what it goes on with. resumed() takes both back.
     const Placement& positions() const;
@@ -204,8 +191,7 @@ private:
 
     explicit Cloth(std::unique_ptr<xpbd::Solver> solver);
     // continued() for the mesh this cloth was made of, its panels only carried through space.
-    Cloth carried(const ClothMesh& mesh,
-                  const std::vector<Moved>& moved) const;
+    Cloth carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const;
 
     std::unique_ptr<xpbd::Solver> m_solver;  // never none, but in a cloth that was moved from
     std::vector<Waiting> m_waiting;

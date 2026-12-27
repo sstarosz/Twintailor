@@ -16,8 +16,7 @@ using namespace twintailor::sim;
 namespace {
 
 // The spot in the middle of the triangle nearest a place.
-SurfaceSpot spotNear(const BodySurface& body,
-                     Vec3 place) {
+SurfaceSpot spotNear(const BodySurface& body, Vec3 place) {
     SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
     for (std::uint32_t t = 1; t < body.triangles.size(); ++t) {
         const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
@@ -29,10 +28,7 @@ SurfaceSpot spotNear(const BodySurface& body,
 }
 
 // Round a polygon of `sides` sides in a circle of this radius.
-double roundOf(double radius,
-               int sides) {
-    return 2.0 * sides * radius * std::sin(std::numbers::pi / sides);
-}
+double roundOf(double radius, int sides) { return 2.0 * sides * radius * std::sin(std::numbers::pi / sides); }
 
 }  // namespace
 

@@ -17,27 +17,23 @@
 namespace twintailor::keeping {
 
 template <class T>
-void write(std::ofstream& out,
-           const T& value) {
+void write(std::ofstream& out, const T& value) {
     static_assert(std::is_trivially_copyable_v<T>);
     out.write(reinterpret_cast<const char*>(&value), sizeof value);
 }
 template <class T>
-bool read(std::ifstream& in,
-          T& value) {
+bool read(std::ifstream& in, T& value) {
     static_assert(std::is_trivially_copyable_v<T>);
     return static_cast<bool>(in.read(reinterpret_cast<char*>(&value), sizeof value));
 }
 template <class T>
-void writeAll(std::ofstream& out,
-              const std::vector<T>& values) {
+void writeAll(std::ofstream& out, const std::vector<T>& values) {
     static_assert(std::is_trivially_copyable_v<T>);
     write(out, values.size());
     out.write(reinterpret_cast<const char*>(values.data()), static_cast<std::streamsize>(values.size() * sizeof(T)));
 }
 template <class T>
-bool readAll(std::ifstream& in,
-             std::vector<T>& values) {
+bool readAll(std::ifstream& in, std::vector<T>& values) {
     std::size_t count = 0;
     if (!read(in, count) || count > (std::size_t{1} << 28)) {
         return false;  // more is a damaged file
@@ -57,9 +53,7 @@ inline std::vector<uint32_t> byPlace(const sim::PanelMesh& panel) {
     return order;
 }
 
-inline void writePlaces(std::ofstream& out,
-                        const sim::ClothMesh& mesh,
-                        const sim::Placement& at) {
+inline void writePlaces(std::ofstream& out, const sim::ClothMesh& mesh, const sim::Placement& at) {
     write(out, mesh.panels.size());
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         std::vector<Vec2> flat;
@@ -70,8 +64,7 @@ inline void writePlaces(std::ofstream& out,
         writeAll(out, flat), writeAll(out, places);
     }
 }
-inline std::optional<sim::Placement> readPlaces(std::ifstream& in,
-                                                const sim::ClothMesh& mesh) {
+inline std::optional<sim::Placement> readPlaces(std::ifstream& in, const sim::ClothMesh& mesh) {
     std::size_t panels = 0;
     if (!read(in, panels) || panels != mesh.panels.size()) {
         return std::nullopt;

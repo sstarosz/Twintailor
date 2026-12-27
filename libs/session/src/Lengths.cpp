@@ -16,9 +16,7 @@ namespace {
 
 // Writes the formula that sets a length beside it, as text: none when the length was typed in as a number.
 template <class Length>
-void sayFormula(Length& found,
-                const LengthSetting& setting,
-                const Document& doc) {
+void sayFormula(Length& found, const LengthSetting& setting, const Document& doc) {
     const Expr formula = fields(doc.get(setting.operation))[setting.field.index].value;
     if (!asNumber(formula)) {
         found.formula = formatExpr(formula, doc);
@@ -29,11 +27,7 @@ void sayFormula(Length& found,
 }
 
 // The length of an edge. It has no formula when a later operation (a cut) has changed it.
-EdgeLength lengthOf(const Edge& edge,
-                    const Pattern& pattern,
-                    const Document& doc,
-                    const Result& shapes,
-                    PanelId panel) {
+EdgeLength lengthOf(const Edge& edge, const Pattern& pattern, const Document& doc, const Result& shapes, PanelId panel) {
     EdgeLength found{.edge = edge.name, .length = pattern.length(edge.name), .formula = {}};
     if (const std::optional<LengthSetting> setting = lengthSetBy(doc, shapes, panel, edge.name)) {
         sayFormula(found, *setting, doc);
@@ -43,10 +37,7 @@ EdgeLength lengthOf(const Edge& edge,
 
 }  // namespace
 
-std::optional<LengthSetting> lengthSetBy(const Document& doc,
-                                         const Result& shapes,
-                                         PanelId panel,
-                                         const EdgeRef& edge) {
+std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shapes, PanelId panel, const EdgeRef& edge) {
     if (!doc.contains(panel)) {
         return std::nullopt;
     }
@@ -89,10 +80,7 @@ std::optional<LengthSetting> lengthSetBy(const Document& doc,
     return std::nullopt;
 }
 
-std::optional<LengthSetting> lineLengthSetBy(const Document& doc,
-                                             const Result& shapes,
-                                             PanelId panel,
-                                             const LineRef& line) {
+std::optional<LengthSetting> lineLengthSetBy(const Document& doc, const Result& shapes, PanelId panel, const LineRef& line) {
     if (!doc.contains(panel) || !shapes[panel].contains(line)) {
         return std::nullopt;
     }
@@ -116,9 +104,7 @@ std::optional<LengthSetting> lineLengthSetBy(const Document& doc,
     return LengthSetting{*last, FieldId{0}};
 }
 
-std::vector<OpId> ownLengthsOf(const Document& doc,
-                               PanelId panel,
-                               const EdgeRef& drawn) {
+std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn) {
     std::vector<OpId> own;
     for (const OpId op : doc.operations(panel)) {
         if (const SetLength* set = std::get_if<SetLength>(&doc.get(op)); set && set->edge == drawn && doc.enabled(op)) {
@@ -128,9 +114,7 @@ std::vector<OpId> ownLengthsOf(const Document& doc,
     return own;
 }
 
-std::vector<EdgeLength> lengthsOf(const Document& doc,
-                                  const Result& shapes,
-                                  PanelId panel) {
+std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel) {
     std::vector<EdgeLength> lengths;
     if (!doc.contains(panel)) {
         return lengths;
@@ -146,9 +130,7 @@ std::vector<EdgeLength> lengthsOf(const Document& doc,
     return lengths;
 }
 
-std::vector<LineLength> lineLengthsOf(const Document& doc,
-                                      const Result& shapes,
-                                      PanelId panel) {
+std::vector<LineLength> lineLengthsOf(const Document& doc, const Result& shapes, PanelId panel) {
     std::vector<LineLength> lengths;
     if (!doc.contains(panel)) {
         return lengths;

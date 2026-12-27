@@ -73,11 +73,7 @@ constexpr bool actsForOthers = false;
 namespace twintailor::sim {
 
 // The library's own spreadOverWorkers, which CMakeLists.txt compiles into this program by this name.
-void spreadOverTheLibrarysWorkers(std::size_t count,
-                                  void (*call)(const void*,
-                                               std::size_t),
-                                  const void* work,
-                                  WhenBusy whenBusy);
+void spreadOverTheLibrarysWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy);
 
 namespace {
 
@@ -106,8 +102,7 @@ struct Recorder {
     std::thread::id caller{};
     PartTimes before{};
 
-    void endRound(Clock::time_point began,
-                  uint32_t pieces) {
+    void endRound(Clock::time_point began, uint32_t pieces) {
         const Clock::time_point now = Clock::now();
         PartTimes& by = to->parts.emplace_back(cloth->lastStep().milliseconds);  // nothing is put down during a round
         for (std::size_t k = 0; k < stepParts; ++k) {
@@ -119,12 +114,10 @@ struct Recorder {
 } recorder;
 
 struct TimedWork {
-    void (*call)(const void*,
-                 std::size_t);
+    void (*call)(const void*, std::size_t);
     const void* work;
     float* times;
-    static void one(const void* given,
-                    std::size_t i) {
+    static void one(const void* given, std::size_t i) {
         const auto& self = *static_cast<const TimedWork*>(given);
         const Clock::time_point from = Clock::now();
         self.call(self.work, i);
@@ -135,11 +128,7 @@ struct TimedWork {
 }  // namespace
 
 // Takes the library's place: every spread() comes here.
-void spreadOverWorkers(std::size_t count,
-                       void (*call)(const void*,
-                                    std::size_t),
-                       const void* work,
-                       WhenBusy whenBusy) {
+void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
     const bool timed = recorder.to && std::this_thread::get_id() == recorder.caller;
     if (!timed) {
         if (recorder.lastFirst) {
@@ -212,17 +201,14 @@ struct Places {
     bool sewing = false;
     std::vector<uint32_t> draped;
 };
-void write(const std::filesystem::path& path,
-           const ClothMesh& mesh,
-           const Cloth& cloth) {
+void write(const std::filesystem::path& path, const ClothMesh& mesh, const Cloth& cloth) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, cloth.time());
     keeping::write(out, cloth.sewing());
     keeping::writeAll(out, cloth.draped());
     keeping::writePlaces(out, mesh, cloth.positions());
 }
-std::optional<Places> read(const std::filesystem::path& path,
-                           const ClothMesh& mesh) {
+std::optional<Places> read(const std::filesystem::path& path, const ClothMesh& mesh) {
     std::ifstream in(path, std::ios::binary);
     Places places;
     if (!keeping::read(in, places.time) || !keeping::read(in, places.sewing) || !keeping::readAll(in, places.draped)) {
@@ -246,9 +232,7 @@ struct Kept {
 };
 
 // False if the run was not of the same pieces: then the least of each means nothing.
-bool keep(Kept& kept,
-          const Timed& run,
-          double whole) {
+bool keep(Kept& kept, const Timed& run, double whole) {
     kept.wholes.push_back(whole);
     if (kept.wholes.size() == 1) {
         kept.least = run;
@@ -283,12 +267,7 @@ std::uint64_t whereIs(const Cloth& cloth) {
 }
 
 // `run` is given only to keep its memory from run to run: growing would be timed.
-bool time(Kept& kept,
-          Timed& run,
-          const Cloth& start,
-          const Moment& moment,
-          const Body& body,
-          bool oneAfterAnother) {
+bool time(Kept& kept, Timed& run, const Cloth& start, const Moment& moment, const Body& body, bool oneAfterAnother) {
     Cloth cloth = start;
     recorder = {.cloth = &cloth, .oneAfterAnother = oneAfterAnother, .caller = std::this_thread::get_id()};
     for (int k = 0; k < moment.warmUp; ++k) {
@@ -316,9 +295,7 @@ bool time(Kept& kept,
 
 // Where the cloth is after the same steps with the pieces worked on in the other order. Pieces that share nothing give the
 // same cloth in any order; two that do would, on two cores, give another cloth now and then.
-std::uint64_t backwards(const Cloth& start,
-                        const Moment& moment,
-                        const Body& body) {
+std::uint64_t backwards(const Cloth& start, const Moment& moment, const Body& body) {
     Cloth cloth = start;
     recorder = {.lastFirst = true};
     for (int k = 0; k < moment.warmUp + moment.timed; ++k) {
@@ -331,8 +308,7 @@ std::uint64_t backwards(const Cloth& start,
 std::size_t threadsOf(unsigned cores) { return cores > 2 ? cores - 1 : 1; }  // as threadsToUse()
 
 // How long the pieces take on so many threads, each taking the next piece as it finishes one.
-double dealtOut(std::span<const float> pieces,
-                std::size_t threads) {
+double dealtOut(std::span<const float> pieces, std::size_t threads) {
     if (threads <= 1 || pieces.size() <= 1) {
         return std::accumulate(pieces.begin(), pieces.end(), 0.0);
     }
@@ -368,10 +344,7 @@ constexpr bool byPieces(std::size_t part) {
 
 // Adds up the rounds. The solver puts its time down to its parts now and then, between rounds: what has passed until then is
 // divided as it says, and what has passed since its last word waits for the next.
-Cost costOf(const Kept& kept,
-            int steps,
-            std::size_t threads,
-            bool asItTook) {
+Cost costOf(const Kept& kept, int steps, std::size_t threads, bool asItTook) {
     Cost cost;
     double shared = 0.0, sharedHere = 0.0,
            alone = 0.0;  // ms that wait: rounds, as they are dealt out and as they were timed, and one core's work
@@ -418,8 +391,7 @@ struct File {
 };
 
 constexpr std::uint64_t format = 1;
-void write(const std::filesystem::path& path,
-           const File& file) {
+void write(const std::filesystem::path& path, const File& file) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, format);
     keeping::write(out, file.cores);
@@ -458,8 +430,7 @@ double middleOf(std::vector<double> values) {
     return values[values.size() / 2];
 }
 
-std::string against(double now,
-                    double before) {
+std::string against(double now, double before) {
     return before > 0.0 ? std::format("{:+6.1f}%", 100.0 * (now / before - 1.0)) : std::string(7, ' ');
 }
 
@@ -547,8 +518,7 @@ std::optional<unsigned> numberIn(std::string_view text) {
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     const unsigned machine = std::thread::hardware_concurrency();
     std::filesystem::path folder;
     std::string name = "now", beside;

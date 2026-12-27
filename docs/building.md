@@ -108,21 +108,13 @@ with it.
 
 ### Layout of the code
 
-clang-format lays out every `.cpp` and `.h`, by `.clang-format`, and is run
-through a script that needs Node.js:
+clang-format lays out every `.cpp` and `.h`, by `.clang-format`:
 
-    node cmake/format.mjs                              # writes the files anew
-    node cmake/format.mjs --check                      # only names those that are laid out otherwise
+    git ls-files '*.cpp' '*.h' | xargs clang-format -i
 
-It wants clang-format 22, because another version lays out some lines
-otherwise: Visual Studio's, in `VC/Tools/Llvm/x64/bin`, or
-`pipx install clang-format==22.1.3`, on the path or named by the variable
-`CLANG_FORMAT`. CI runs the check with that version.
-
-Do not run clang-format by itself or let an editor format a file on save: with
-each parameter on its own line it also breaks `std::expected<void, std::string>`
-at the comma. The script keeps such a type in one piece
-([conventions](conventions.md#layout-and-names-of-the-code)).
+An editor that formats a file on save does the same. CI checks it with version
+22.1.3 (`pipx install clang-format==22.1.3`; Visual Studio has its own in
+`VC/Tools/Llvm/x64/bin`).
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

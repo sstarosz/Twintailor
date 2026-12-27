@@ -32,10 +32,7 @@ std::optional<double> leadingNumber(const QString& text) {
 
 }  // namespace
 
-PointCard::PointCard(QWidget* parent)
-    : CardFor("point",
-              "Point · Enter keeps · Esc takes the changes back",
-              parent) {
+PointCard::PointCard(QWidget* parent) : CardFor("point", "Point · Enter keeps · Esc takes the changes back", parent) {
     setStyleSheet(styleSheet() + QString("#pointMovedCaption { color: %1; padding: 0 4px; }").arg(theme::formula.name()));
 
     QHBoxLayout* bar = addRow();
@@ -82,8 +79,7 @@ PointCard::PointCard(QWidget* parent)
 
 ValueField* PointCard::placeField() const { return m_asShare->isHidden() ? m_inCm : m_asShare; }
 
-void PointCard::open(const session::Outcome::PointField& what,
-                     const Shown& shown) {
+void PointCard::open(const session::Outcome::PointField& what, const Shown& shown) {
     m_what = what;
     showNumbers(shown);
     openAt(*placeField());
@@ -127,8 +123,7 @@ void PointCard::showOtherMeasure() {
     placeField()->setNote(QString::fromStdString("(" + other + ")"));
 }
 
-double PointCard::stopped(const ValueField& field,
-                          double value) const {
+double PointCard::stopped(const ValueField& field, double value) const {
     return &field == m_inCm || &field == m_asShare ? placeWithin(value) : value;
 }
 

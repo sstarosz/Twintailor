@@ -95,11 +95,7 @@ void onAbort(int) { dumpHere(); }
 
 // So does the C runtime when it refuses an argument, and a call of a pure
 // virtual function. Both would end the program: they still do.
-void onRefusedArgument(const wchar_t*,
-                       const wchar_t*,
-                       const wchar_t*,
-                       unsigned,
-                       std::uintptr_t) {
+void onRefusedArgument(const wchar_t*, const wchar_t*, const wchar_t*, unsigned, std::uintptr_t) {
     dumpHere();
     std::abort();
 }

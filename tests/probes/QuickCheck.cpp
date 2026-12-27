@@ -130,8 +130,7 @@ constexpr double shareThatShows = 0.15;
 constexpr double calm = 2.0;     // cm/s: slower than that a garment looks still
 constexpr double narrow = 10.0;  // cm, on average across its longest edge
 
-double lengthOf(const PanelMesh& panel,
-                const EdgeParticles& edge) {
+double lengthOf(const PanelMesh& panel, const EdgeParticles& edge) {
     double length = 0.0;
     for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
         length += std::hypot(panel.points[edge.points[k + 1]].x - panel.points[edge.points[k]].x,
@@ -149,8 +148,7 @@ double widthOf(const PanelMesh& panel) {
 bool isNarrow(const PanelMesh& panel) { return widthOf(panel) > 0.0 && widthOf(panel) < narrow; }
 // Whether the point lies on a side of a narrow piece, not on its end or a corner: two waistbands joined end to end turn sharply
 // round a waist.
-bool isOnSideOfNarrow(const PanelMesh& panel,
-                      uint32_t point) {
+bool isOnSideOfNarrow(const PanelMesh& panel, uint32_t point) {
     return isNarrow(panel) && std::ranges::none_of(panel.edges, [&](const EdgeParticles& edge) {
                return std::ranges::contains(edge.points, point) && lengthOf(panel, edge) < 1.5 * widthOf(panel);
            });
@@ -160,9 +158,7 @@ bool isOnSideOfNarrow(const PanelMesh& panel,
 struct Inward {
     Vec3 along, in, front;
 };
-std::optional<Inward> inwardAt(const PanelMesh& panel,
-                               const std::vector<Vec3>& at,
-                               uint32_t point) {
+std::optional<Inward> inwardAt(const PanelMesh& panel, const std::vector<Vec3>& at, uint32_t point) {
     for (const EdgeParticles& edge : panel.edges) {
         const auto found = std::ranges::find(edge.points, point);
         if (found == edge.points.end() || edge.points.size() < 3) {
@@ -199,10 +195,7 @@ std::optional<Inward> inwardAt(const PanelMesh& panel,
     return std::nullopt;
 }
 
-void findTurnedSeams(const Document& doc,
-                     const ClothMesh& mesh,
-                     const Placement& at,
-                     Seen& seen) {
+void findTurnedSeams(const Document& doc, const ClothMesh& mesh, const Placement& at, Seen& seen) {
     struct Along {
         std::size_t turned = 0, all = 0;
         std::vector<Vec3> places;
@@ -244,9 +237,7 @@ void findTurnedSeams(const Document& doc,
 }
 
 // Where two triangles that pass through each other meet.
-Mark whereTheyMeet(const std::array<Vec3, 3>& one,
-                   const std::array<Vec3, 3>& other,
-                   Fault fault) {
+Mark whereTheyMeet(const std::array<Vec3, 3>& one, const std::array<Vec3, 3>& other, Fault fault) {
     std::vector<Vec3> met;
     for (const auto& [sides, face] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
         for (std::size_t k = 0; k < 3; ++k) {
@@ -267,10 +258,7 @@ Mark whereTheyMeet(const std::array<Vec3, 3>& one,
     return {.from = met.empty() ? middle : met.front(), .to = met.empty() ? middle : met.back(), .fault = fault};
 }
 
-void findCrossings(ClothMesh mesh,
-                   Placement at,
-                   const BodySurface& skin,
-                   Seen& seen) {
+void findCrossings(ClothMesh mesh, Placement at, const BodySurface& skin, Seen& seen) {
     const std::size_t body = mesh.panels.size();
     const auto cornersOf = [&](const testing::TriangleOf& of) {
         const auto& t = mesh.panels[of.panel].triangles[of.triangle];
@@ -337,17 +325,12 @@ struct Played {
 
 // Start 0 is the garment as it opens. The others have their particles nearer together or further apart, by up to a fifth:
 // another mesh, so that a fault that hangs on where particles happen to lie shows at some of them.
-double sizeOf(unsigned start,
-              unsigned nearby) {
+double sizeOf(unsigned start, unsigned nearby) {
     double whole = 0.0;
     return start < nearby ? 1.0 : 0.8 + 0.4 * std::modf(start * 0.6180339887498949, &whole);
 }
 
-Played play(const Garment& garment,
-            Document doc,
-            const Body& body,
-            const BodySurface& skin,
-            unsigned start) {
+Played play(const Garment& garment, Document doc, const Body& body, const BodySurface& skin, unsigned start) {
     const double size = sizeOf(start, garment.nearby);
     if (size != 1.0) {
         for (const PanelId panel : doc.panels()) {
@@ -423,11 +406,7 @@ Played play(const Garment& garment,
 }
 
 // The other starts go side by side, a core each. The first goes alone, so that its steps can be timed.
-std::vector<Played> playAll(const Garment& garment,
-                            const Document& doc,
-                            const Body& body,
-                            const BodySurface& skin,
-                            unsigned from) {
+std::vector<Played> playAll(const Garment& garment, const Document& doc, const Body& body, const BodySurface& skin, unsigned from) {
     std::vector<Played> all(garment.starts);
     all[0] = play(garment, doc, body, skin, 0);
     std::atomic<unsigned> next{1};
@@ -451,8 +430,7 @@ struct Look {
     double step = 0.0;
 };
 
-void write(const std::filesystem::path& path,
-           const Look& look) {
+void write(const std::filesystem::path& path, const Look& look) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, look.step), keeping::write(out, look.starts.size());
     for (const Seen& seen : look.starts) {
@@ -524,32 +502,22 @@ Rgb colourOf(Fault fault) {
 struct Canvas {
     int width = 0, height = 0;
     std::vector<uint8_t> pixels;
-    Canvas(int wide,
-           int high)
-        : width(wide),
-          height(high),
-          pixels(static_cast<std::size_t>(wide) * static_cast<std::size_t>(high) * 4,
-                 255) {
+    Canvas(int wide, int high)
+        : width(wide), height(high), pixels(static_cast<std::size_t>(wide) * static_cast<std::size_t>(high) * 4, 255) {
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
                 set(x, y, behind);
             }
         }
     }
-    void set(int x,
-             int y,
-             Rgb colour) {
+    void set(int x, int y, Rgb colour) {
         if (x < 0 || y < 0 || x >= width || y >= height) {
             return;
         }
         uint8_t* const at = &pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4];
         at[0] = static_cast<uint8_t>(colour.red), at[1] = static_cast<uint8_t>(colour.green), at[2] = static_cast<uint8_t>(colour.blue);
     }
-    void write(std::string_view text,
-               int left,
-               int top,
-               int large,
-               Rgb colour = words) {
+    void write(std::string_view text, int left, int top, int large, Rgb colour = words) {
         probes::writeWords(text, left, top, large, [&](int x, int y) { set(x, y, colour); });
     }
 };
@@ -571,10 +539,8 @@ struct Seeing {
     Vec3 middle;
 
     explicit Seeing(const Eye& eye)
-        : depth(static_cast<std::size_t>(tileWide) * tileHigh * finer * finer,
-                -1e18),
-          colour(depth.size(),
-                 behind),
+        : depth(static_cast<std::size_t>(tileWide) * tileHigh * finer * finer, -1e18),
+          colour(depth.size(), behind),
           scale(finer * tileWide / eye.wide),
           middle(eye.to) {
         const double yaw = eye.yaw * std::numbers::pi / 180.0, pitch = 8.0 * std::numbers::pi / 180.0;
@@ -588,10 +554,7 @@ struct Seeing {
                 dot(at - middle, toEye)};
     }
 
-    void draw(const std::vector<Vec3>& at,
-              const std::vector<std::array<uint32_t, 3>>& triangles,
-              Rgb front,
-              Rgb back) {
+    void draw(const std::vector<Vec3>& at, const std::vector<std::array<uint32_t, 3>>& triangles, Rgb front, Rgb back) {
         std::vector<Vec3> normals(at.size()), places;
         for (const auto& t : triangles) {
             const Vec3 normal = cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
@@ -644,9 +607,7 @@ struct Seeing {
         return place.z > depth[static_cast<std::size_t>(y) * finer * tileWide + static_cast<std::size_t>(x)] - 0.6;  // cm
     }
     // A dot, dimmed where cloth or the body lies in front of it.
-    void dot3(Vec3 place,
-              Rgb with,
-              double radius) {
+    void dot3(Vec3 place, Rgb with, double radius) {
         const double share = inFront(place) ? 1.0 : 0.35;
         for (int y = static_cast<int>(place.y - radius); y <= static_cast<int>(place.y + radius); ++y) {
             for (int x = static_cast<int>(place.x - radius); x <= static_cast<int>(place.x + radius); ++x) {
@@ -661,9 +622,7 @@ struct Seeing {
     }
 };
 
-Seeing seeingOf(const Seen& seen,
-                const BodySurface& skin,
-                const Eye& eye) {
+Seeing seeingOf(const Seen& seen, const BodySurface& skin, const Eye& eye) {
     Seeing seeing(eye);
     seeing.draw(skin.points, skin.triangles, bodyColour, bodyColour);
     for (const Piece& piece : seen.pieces) {
@@ -672,12 +631,7 @@ Seeing seeingOf(const Seen& seen,
     return seeing;
 }
 
-void paint(Canvas& canvas,
-           int left,
-           int top,
-           const Seen& seen,
-           const BodySurface& skin,
-           const Eye& eye) {
+void paint(Canvas& canvas, int left, int top, const Seen& seen, const BodySurface& skin, const Eye& eye) {
     Seeing seeing = seeingOf(seen, skin, eye);
     const double radius = finer * (eye.wide < 45.0 ? 2.6 : 1.5);
     std::vector<std::pair<Vec3, Fault>> dots;
@@ -706,8 +660,7 @@ void paint(Canvas& canvas,
 }
 
 // Where most marks lie close together, seen from the side that shows most of them.
-std::optional<Eye> closeUp(const Seen& seen,
-                           const BodySurface& skin) {
+std::optional<Eye> closeUp(const Seen& seen, const BodySurface& skin) {
     constexpr double wide = 32.0;
     const auto weight = [](const Mark& mark) {
         return mark.fault == Fault::TurnedOver ? 5.0 : mark.fault == Fault::ThroughLap ? 0.1 : 1.0;
@@ -757,8 +710,7 @@ std::size_t worstOf(const Look& look) {
 }
 
 // How often as large a difference of the means comes about when the starts are dealt out to the two versions at random.
-double chanceOf(const std::vector<double>& before,
-                const std::vector<double>& now) {
+double chanceOf(const std::vector<double>& before, const std::vector<double>& now) {
     std::vector<double> all(before);
     all.insert(all.end(), now.begin(), now.end());
     const auto more = [&] {
@@ -789,10 +741,7 @@ struct Finding {
     std::string text;
 };
 
-std::vector<Finding> judge(const Look& now,
-                           const std::optional<Look>& before,
-                           const std::string& other,
-                           bool untilCalm) {
+std::vector<Finding> judge(const Look& now, const std::optional<Look>& before, const std::string& other, bool untilCalm) {
     std::vector<Finding> findings;
     const auto valuesOf = [](const Look& look, auto what) {
         std::vector<double> values;
@@ -1012,8 +961,7 @@ std::optional<double> numberIn(const char* text) {
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     std::filesystem::path folder;
     std::string name = "now", beside;
     std::vector<Garment> garments;

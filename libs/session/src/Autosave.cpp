@@ -24,9 +24,7 @@ namespace {
 // The files of a copy: the pattern with its scene and the avatar, numbered, and
 // whose they are.
 constexpr std::string_view patternKind = "pattern-", avatarKind = "avatar-", ending = ".twintail";
-std::string numbered(const std::string& folder,
-                     std::string_view kind,
-                     std::uint64_t number) {
+std::string numbered(const std::string& folder, std::string_view kind, std::uint64_t number) {
     return std::format("{}/{}{}{}", folder, kind, number, ending);
 }
 constexpr std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
@@ -77,8 +75,7 @@ std::optional<std::uint64_t> newestIn(const std::string& folder) {
 }
 
 // Removes every file of every copy, but those of the copy `kept`.
-void removeCopies(const std::string& folder,
-                  std::optional<std::uint64_t> kept) {
+void removeCopies(const std::string& folder, std::optional<std::uint64_t> kept) {
     std::error_code ignored;
     for (const CopyFile& file : copyFilesIn(folder)) {
         if (!kept || file.number != *kept) {
@@ -130,19 +127,13 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
     return found;
 }
 
-Autosave::Autosave(std::string folder,
-                   double waitSeconds)
-    : m_folder(std::move(folder)),
-      m_wait(waitSeconds) {
+Autosave::Autosave(std::string folder, double waitSeconds) : m_folder(std::move(folder)), m_wait(waitSeconds) {
     for (const CopyFile& file : copyFilesIn(m_folder)) {
         m_numbers = std::max(m_numbers, file.number);
     }
 }
 
-std::optional<std::string> Autosave::update(const Session& session,
-                                            double now,
-                                            const std::string& title,
-                                            const std::string& path) {
+std::optional<std::string> Autosave::update(const Session& session, double now, const std::string& title, const std::string& path) {
     std::optional<std::string> problem = std::exchange(m_toTell, std::nullopt);
     if (m_writing.valid() && m_writing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         if (std::optional<std::string> failed = finished()) {
@@ -186,9 +177,7 @@ std::optional<std::string> Autosave::update(const Session& session,
     return problem;
 }
 
-void Autosave::write(const Session& session,
-                     const std::string& title,
-                     const std::string& path) {
+void Autosave::write(const Session& session, const std::string& title, const std::string& path) {
     if (m_writing.valid()) {
         if (std::optional<std::string> failed = finished()) {
             m_toTell = std::move(failed);
@@ -247,9 +236,7 @@ void Autosave::write(const Session& session,
                            });
 }
 
-std::expected<void, std::string> Autosave::writeNow(const Session& session,
-                                                    const std::string& title,
-                                                    const std::string& path) {
+std::expected<void, std::string> Autosave::writeNow(const Session& session, const std::string& title, const std::string& path) {
     write(session, title, path);
     const std::string failed = result();
     if (failed.empty()) {

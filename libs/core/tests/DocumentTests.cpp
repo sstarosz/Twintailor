@@ -256,16 +256,13 @@ struct Legs {
         doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
         doc.add(Seam{.a = {SeamStretch::whole({back, backRect.right()})}, .b = {SeamStretch::whole({front, frontRect.left()})}});
     }
-    PanelId instance(PanelId source,
-                     bool mirrored = true) {
+    PanelId instance(PanelId source, bool mirrored = true) {
         const PanelId panel = doc.add(Panel{.name = "instance"});
         doc.add(panel, Instance{.source = source, .mirrored = mirrored});
         return panel;
     }
     // Whether a seam joins these two whole edges, in this order: the start of `a` to the end of `b`, or to its start.
-    bool sewn(const PanelEdge& a,
-              const PanelEdge& b,
-              bool startToStart = false) const {
+    bool sewn(const PanelEdge& a, const PanelEdge& b, bool startToStart = false) const {
         const Seam wanted{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, startToStart)}};
         return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id) == wanted; });
     }

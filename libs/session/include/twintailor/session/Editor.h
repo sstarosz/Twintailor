@@ -64,8 +64,7 @@ public:
     // program runs commands). Returns why it was refused, if it was; then the
     // document is as it was. A verb that throws (a handle that no longer exists)
     // is refused with the exception's words.
-    std::expected<void, std::string> change(const std::function<void(Document&)>& verb,
-                                            ChangeRules rules = {});
+    std::expected<void, std::string> change(const std::function<void(Document&)>& verb, ChangeRules rules = {});
 
     // ---- Several changes in one undo step (Commands.h) ----
     // An edit that is open is committed first. Nothing is in the history until
@@ -73,8 +72,7 @@ public:
     Edit begin();
     // Adds a command to the edit.
     template <DocumentChange C>
-    Answer<C> run(Edit edit,
-                  const C& command) {
+    Answer<C> run(Edit edit, const C& command) {
         Answer<C> answer;
         return handedBack(added(edit, verbOf(command, answer), rulesOf(command)), answer);
     }
@@ -82,14 +80,11 @@ public:
     // was before the first preview since the edit began or since the last run in
     // it. A preview that cannot be done leaves the one before.
     template <DocumentChange C>
-    Answer<C> preview(Edit edit,
-                      const C& command) {
+    Answer<C> preview(Edit edit, const C& command) {
         Answer<C> answer;
         return handedBack(shown(edit, verbOf(command, answer), rulesOf(command)), answer);
     }
-    std::expected<void, std::string> change(Edit edit,
-                                            const std::function<void(Document&)>& verb,
-                                            ChangeRules rules = {});
+    std::expected<void, std::string> change(Edit edit, const std::function<void(Document&)>& verb, ChangeRules rules = {});
     // An undo step for the edit though the document stays as it is: what changes
     // with it is kept by its number (the session keeps the drape).
     void addStep(Edit edit);
@@ -120,8 +115,7 @@ private:
     using Verb = std::function<std::expected<void, std::string>(Document&, const Result& before)>;
 
     template <DocumentChange C>
-    static Verb verbOf(const C& command,
-                       Answer<C>& answer) {
+    static Verb verbOf(const C& command, Answer<C>& answer) {
         return [&command, &answer](Document& doc, const Result& before) -> std::expected<void, std::string> {
             answer = command.apply(doc, before);
             if (!answer) {
@@ -141,8 +135,7 @@ private:
     }
 
     template <class Done>
-    static std::expected<Done, std::string> handedBack(std::expected<void, std::string> made,
-                                                       std::expected<Done, std::string>& answer) {
+    static std::expected<Done, std::string> handedBack(std::expected<void, std::string> made, std::expected<Done, std::string>& answer) {
         if (!made) {
             return std::unexpected(std::move(made.error()));
         }
@@ -150,14 +143,9 @@ private:
     }
 
     // A verb run by itself, added to an edit, or shown as an edit's preview.
-    std::expected<void, std::string> alone(const Verb& verb,
-                                           ChangeRules rules);
-    std::expected<void, std::string> added(Edit edit,
-                                           const Verb& verb,
-                                           ChangeRules rules);
-    std::expected<void, std::string> shown(Edit edit,
-                                           const Verb& verb,
-                                           ChangeRules rules);
+    std::expected<void, std::string> alone(const Verb& verb, ChangeRules rules);
+    std::expected<void, std::string> added(Edit edit, const Verb& verb, ChangeRules rules);
+    std::expected<void, std::string> shown(Edit edit, const Verb& verb, ChangeRules rules);
     // Makes `verb`'s change to a copy of `from`, and takes it as the document if
     // all of it can be done; with `newStep` the document as it is now stays for undo.
     std::expected<void, std::string> make(const Document& from,
@@ -177,8 +165,7 @@ private:
     std::vector<Kept> m_undo, m_redo;
     static void makeRoom(std::vector<Kept>& steps);  // for one more
     // Makes the nearest state kept in `from` the document, and keeps the one there was in `to`; false: none is kept.
-    bool goTo(std::vector<Kept>& from,
-              std::vector<Kept>& to);
+    bool goTo(std::vector<Kept>& from, std::vector<Kept>& to);
     // What each preview of an edit starts from.
     struct PreviewFrom {
         Document document;

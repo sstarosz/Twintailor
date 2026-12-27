@@ -61,10 +61,7 @@ constexpr Colour selectedFrozenColour{1.0F, 0.95F, 0.68F};
 constexpr float seeThroughBodyAlpha = 0.35F;
 constexpr Colour bodyWireColour{0.05F, 0.06F, 0.08F, 0.6F};
 
-double length3(Point a,
-               Point b) {
-    return length(Vec3{b.x - a.x, b.y - a.y, b.z - a.z});
-}
+double length3(Point a, Point b) { return length(Vec3{b.x - a.x, b.y - a.y, b.z - a.z}); }
 
 Point normalOf(Vec3 sum) { return pointOf(length(sum) > 0.0 ? normalized(sum) : Vec3{0.0, 1.0, 0.0}); }
 
@@ -92,8 +89,7 @@ struct AlongEdge {
     std::vector<Vec3> places;
     std::vector<double> shares;
 };
-AlongEdge alongEdge(const session::Session& session,
-                    const PanelEdge& edge) {
+AlongEdge alongEdge(const session::Session& session, const PanelEdge& edge) {
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
     const sim::PanelMesh* panel = mesh.find(edge.panel);
@@ -118,8 +114,7 @@ AlongEdge alongEdge(const session::Session& session,
 }
 
 // A box grown to take a point in, made by the first.
-constexpr void include(std::optional<Bounds3>& box,
-                       Vec3 point) {
+constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
     if (box) {
         box->include(point);
     } else {
@@ -128,10 +123,7 @@ constexpr void include(std::optional<Bounds3>& box,
 }
 
 // The lines along sewn parts of edges, where the cloth has them.
-Lines edgeLinesOf(const session::Session& session,
-                  std::span<const SewnPart> parts,
-                  Colour colour,
-                  float width) {
+Lines edgeLinesOf(const session::Session& session, std::span<const SewnPart> parts, Colour colour, float width) {
     Lines edges{.points = {}, .colour = colour, .width = width, .lift = seamLift};
     for (const SewnPart& part : parts) {
         const AlongEdge along = alongEdge(session, part.edge);
@@ -146,9 +138,7 @@ Lines edgeLinesOf(const session::Session& session,
 }
 
 // Where a share of a side's whole length is, between the particles of the part it falls on.
-std::optional<Vec3> placeOnSide(const session::Session& session,
-                                std::span<const SewnPart> parts,
-                                double share) {
+std::optional<Vec3> placeOnSide(const session::Session& session, std::span<const SewnPart> parts, double share) {
     double total = 0.0;
     for (const SewnPart& part : parts) {
         total += part.length;
@@ -181,10 +171,7 @@ std::optional<Vec3> placeOnSide(const session::Session& session,
 // The seam being sewn on the table (SceneOptions::sewing), on the cloth as it is now: its first side's edges in
 // blue, its second's in green, and threads from places on the one to where they will meet the other, at even
 // shares of each side's length. A twisted seam's threads cross. Drawn last, to lie on top.
-void addSewing(Scene& scene,
-               const session::Session& session,
-               const Seam& seam,
-               float pixel) {
+void addSewing(Scene& scene, const session::Session& session, const Seam& seam, float pixel) {
     const Result& shapes = session.editor().shapes();
     const auto partsOfSide = [&](const std::vector<SeamStretch>& side) {
         std::vector<SewnPart> parts;
@@ -224,9 +211,7 @@ void addSewing(Scene& scene,
 // lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
 // is left out with the lines to it. A seam that is off holds nothing: it is
 // lined only while selected, along its edges, in amber.
-void addSeams(Scene& scene,
-              const session::Session& session,
-              const SceneOptions& options) {
+void addSeams(Scene& scene, const session::Session& session, const SceneOptions& options) {
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
@@ -309,9 +294,7 @@ void addSeams(Scene& scene,
 // The selected panel's lines on the cloth as it is now: the hip lines of its pleats (hipLinesOf) in the table's
 // teal, and the lines drawn inside it in grey. The cloth has no particles along a line: each piece of it that
 // crosses a triangle of the flat panel is drawn where the cloth has that triangle.
-void addPanelLines(Scene& scene,
-                   const session::Session& session,
-                   const SceneOptions& options) {
+void addPanelLines(Scene& scene, const session::Session& session, const SceneOptions& options) {
     if (!options.selected || !session.panelShown(*options.selected)) {
         return;
     }
@@ -383,9 +366,7 @@ void addPanelLines(Scene& scene,
 }
 
 // The tape of a measurement on the body, worked out once and kept.
-const BodyShape::Laid& laidOn(BodyShape& body,
-                              const std::vector<SurfaceSpot>& spots,
-                              TapeLie lie) {
+const BodyShape::Laid& laidOn(BodyShape& body, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
     const auto same = [&](const BodyShape::Laid& laid) { return laid.spots == spots && laid.lie == lie; };
     if (const auto found = std::ranges::find_if(body.tapes, same); found != body.tapes.end()) {
         return *found;
@@ -397,9 +378,7 @@ const BodyShape::Laid& laidOn(BodyShape& body,
 
 // Where the cloth has a spot of its flat panel now: between the particles of the flat triangle it is in, or, when
 // the outline has changed so that it is in none, at the particle nearest it.
-Vec3 onCloth(const sim::PanelMesh& panel,
-             const std::vector<Vec3>& placed,
-             Vec2 flat) {
+Vec3 onCloth(const sim::PanelMesh& panel, const std::vector<Vec3>& placed, Vec2 flat) {
     for (const auto& t : panel.triangles) {
         const std::array<Vec2, 3> corner{panel.points[t[0]], panel.points[t[1]], panel.points[t[2]]};
         const double area = cross(corner[1] - corner[0], corner[2] - corner[0]);
@@ -419,9 +398,7 @@ Vec3 onCloth(const sim::PanelMesh& panel,
 
 // The spot of the cloth pressed last: a plain blue dot where the cloth has it now, seen from either side, so that the dot
 // on the table says which side of the panel faces the eye.
-void addClothSpot(Scene& scene,
-                  const session::Session& session,
-                  const session::ClothSpot& spot) {
+void addClothSpot(Scene& scene, const session::Session& session, const session::ClothSpot& spot) {
     if (!session.panelShown(spot.panel)) {
         return;
     }
@@ -443,10 +420,7 @@ void addClothSpot(Scene& scene,
 }
 
 // The lines of a tape: its loop, or its path.
-void addTape(Scene& scene,
-             const BodyShape::Laid& laid,
-             Colour colour,
-             float width) {
+void addTape(Scene& scene, const BodyShape::Laid& laid, Colour colour, float width) {
     Lines lines{.points = {}, .colour = colour, .width = width, .lift = seamLift, .behind = tapeUnderCloth};
     const std::size_t pieces = laid.closed ? laid.round.size() : laid.round.size() - std::min<std::size_t>(laid.round.size(), 1);
     for (std::size_t i = 0; i < pieces; ++i) {
@@ -458,8 +432,7 @@ void addTape(Scene& scene,
 }
 
 // The way the body faces at a spot.
-Point faceOf(const BodyShape& body,
-             const SurfaceSpot& spot) {
+Point faceOf(const BodyShape& body, const SurfaceSpot& spot) {
     if (spot.triangle >= body.of->triangles.size()) {
         return {0.0F, 1.0F, 0.0F};
     }
@@ -468,10 +441,7 @@ Point faceOf(const BodyShape& body,
 }
 
 // A dot on every spot a tape along the skin goes through.
-void addEnds(Scene& scene,
-             const BodyShape& body,
-             const std::vector<SurfaceSpot>& spots,
-             Colour colour) {
+void addEnds(Scene& scene, const BodyShape& body, const std::vector<SurfaceSpot>& spots, Colour colour) {
     for (const SurfaceSpot& spot : spots) {
         if (const std::optional<Vec3> at = sim::placeOf(*body.of, spot)) {
             scene.markers.push_back({pointOf(*at), faceOf(body, spot), colour});
@@ -481,10 +451,7 @@ void addEnds(Scene& scene,
 
 // Where a tape's length is written: round a loop, anywhere on it; along a path, in its middle by length,
 // where the body must face the eye at both ends of the path.
-Label labelOf(const BodyShape& body,
-              const BodyShape::Laid& laid,
-              double length,
-              Colour colour) {
+Label labelOf(const BodyShape& body, const BodyShape::Laid& laid, double length, Colour colour) {
     Label label{.places = {}, .facing = {}, .text = std::format("{:.1f} cm", length), .colour = colour, .beside = Beside::Below};
     if (laid.round.empty()) {
         return label;
@@ -518,10 +485,7 @@ Label labelOf(const BodyShape& body,
 // A line round the body for every measurement asked for and not hidden that is placed on it, with its length
 // written beside it and a dot on each spot of one along the skin; and the spots clicked so far
 // for a tape along the skin.
-void addTapes(Scene& scene,
-              const session::Session& session,
-              const SceneOptions& options,
-              BodyShape& body) {
+void addTapes(Scene& scene, const session::Session& session, const SceneOptions& options, BodyShape& body) {
     const Document& doc = session.document();
     for (const MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
@@ -566,8 +530,7 @@ void addFloor(Scene& scene) {
 
 }  // namespace
 
-std::vector<Point> normalsOf(const std::vector<Point>& points,
-                             const std::vector<std::uint32_t>& triangles) {
+std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector<std::uint32_t>& triangles) {
     std::vector<Vec3> sums(points.size());
     const auto at = [&](std::uint32_t i) { return spaceOf(points[i]); };
     for (std::size_t t = 0; t + 2 < triangles.size(); t += 3) {
@@ -593,10 +556,7 @@ namespace {
 // between them; and the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
 // band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
 // caller, and so are the points beside creases.
-void addSides(Surface& surface,
-              const sim::PanelMesh& panel,
-              std::span<const Vec3> places,
-              std::span<const Vec3> normals) {
+void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
     const std::size_t particles = places.size();
     // Out of the panel, across its outline: the outline runs counter-clockwise seen from the front.
     std::vector<Vec3> outwards(particles);
@@ -644,8 +604,7 @@ struct Nose {
     double roundAt(double x) const { return turn > 0.0 ? std::max(0.0, 1.0 - x / reach) : 0.0; }
     // How far the cloth there on one side (0 the left, 1 the right) is drawn from where that side's flat face
     // would have it.
-    Vec3 liftAt(std::size_t side,
-                double x) const {
+    Vec3 liftAt(std::size_t side, double x) const {
         if (turn <= 0.0 || x >= reach) {
             return {};
         }
@@ -670,10 +629,7 @@ struct Nose {
 // seam with a fold is lit round in the same way: `sewn` says, for each particle, whether a shut stitch of one holds it,
 // and the cloth beside two such neighbours on the outline is lit as the panel lies there, up to the band. A
 // particle a stitch holds is drawn where it is, with the other cloth.
-void addSheets(Surface& surface,
-               const sim::PanelMesh& panel,
-               std::span<const Vec3> places,
-               std::span<const char> sewn) {
+void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const char> sewn) {
     const auto particles = static_cast<std::uint32_t>(places.size());
     struct Corner {
         std::uint32_t front, back;
@@ -965,10 +921,7 @@ namespace {
 // A panel's cloth coloured by what the steps watch: one surface for each colour of `heat`, with the
 // triangles whose hottest particle falls in it. A point of a layer shows particle k % particles(); one between
 // two particles, the hotter of them.
-void addWatched(Scene& scene,
-                const Surface& surface,
-                const std::vector<float>& values,
-                double top) {
+void addWatched(Scene& scene, const Surface& surface, const std::vector<float>& values, double top) {
     const std::size_t particles = surface.particles(), layered = surface.points.size() - surface.between.size();
     const auto valueAt = [&](std::uint32_t point) {
         if (point < layered) {
@@ -1010,9 +963,7 @@ FabricColour backOf(const Fabric& fabric) {
     return {byte(shade.red), byte(shade.green), byte(shade.blue)};
 }
 
-Scene sceneOf(const session::Session& session,
-              const SceneOptions& options,
-              BodyShape* body) {
+Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
 
     // A body being chosen is shown also while the avatar's is hidden: it is what is looked at.
@@ -1140,8 +1091,7 @@ Scene sceneOf(const session::Session& session,
     return scene;
 }
 
-std::optional<Bounds3> extentOf(const session::Session& session,
-                                const BodyShape* body) {
+std::optional<Bounds3> extentOf(const session::Session& session, const BodyShape* body) {
     std::optional<Bounds3> box =
         body && body->of == session.sharedBody() ? body->box : bounds(std::span<const Vec3>(session.shownBody().points));
     const std::vector<sim::PanelMesh>& panels = session.shownMesh().panels;

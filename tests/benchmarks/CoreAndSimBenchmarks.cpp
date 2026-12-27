@@ -63,8 +63,7 @@ Document manyPanels() {
 
 // A closed, smooth surface with about as many triangles as an avatar: an
 // egg 30 cm wide and 60 cm tall, standing at chest height.
-BodySurface egg(int around = 140,
-                int rings = 70) {
+BodySurface egg(int around = 140, int rings = 70) {
     BodySurface surface;
     for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
@@ -105,8 +104,7 @@ std::string objText(const BodySurface& surface) {
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     perf::Report report(argc, argv);
     if (!report.worthRunning()) {
         return 0;

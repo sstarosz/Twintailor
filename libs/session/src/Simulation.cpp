@@ -39,10 +39,7 @@ void Simulation::carryOut(const Work& work) {
     }
 }
 
-void Simulation::take(sim::Cloth cloth,
-                      std::shared_ptr<const sim::ClothMesh> mesh,
-                      std::optional<Held> held,
-                      std::optional<Ahead> ahead) {
+void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held, std::optional<Ahead> ahead) {
     m_ready.reset();
     m_ahead = std::move(ahead);
     m_cloth.emplace(std::move(cloth));
@@ -78,8 +75,7 @@ void Simulation::drop(const char* why) {
 }
 
 // Whatever is handed to the cloth may set it moving: it is stepped again.
-void Simulation::hand(std::function<void()> work,
-                      Kind kind) {
+void Simulation::hand(std::function<void()> work, Kind kind) {
     if (m_threading == Threading::OneStepPerAdvance) {
         wake();
         carryOut(work);
@@ -96,9 +92,7 @@ void Simulation::hand(std::function<void()> work,
     m_news.notify_all();
 }
 
-void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh,
-                         sim::Placement arranged,
-                         sim::Body body) {
+void Simulation::prepare(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body) {
     if (m_threading == Threading::OneStepPerAdvance) {
         return;
     }
@@ -139,9 +133,7 @@ void Simulation::callOff() {
     hand([this] { m_ready.reset(); });
 }
 
-void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh,
-                       sim::Placement arranged,
-                       sim::Body body) {
+void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body) {
     m_exists = true;
     hand([this, asked = ++m_asked, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
         m_made = asked;
@@ -176,9 +168,7 @@ void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh,
     });
 }
 
-void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh,
-                        sim::Placement arranged,
-                        std::vector<sim::Moved> moved) {
+void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, std::vector<sim::Moved> moved) {
     const Kind kind = moved.empty() ? Kind::Follow : Kind::FollowMoving;
     hand(
         [this, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
@@ -194,9 +184,7 @@ void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh,
         kind);
 }
 
-void Simulation::hold(std::uint32_t panel,
-                      std::uint32_t point,
-                      Vec3 to) {
+void Simulation::hold(std::uint32_t panel, std::uint32_t point, Vec3 to) {
     hand([this, panel, point, to] {
         if (!m_cloth) {
             return;
@@ -251,8 +239,7 @@ void Simulation::setWatched(sim::Watched watched) {
     });
 }
 
-void Simulation::leaveOut(std::vector<PanelId> panels,
-                          std::vector<PanelId> frozen) {
+void Simulation::leaveOut(std::vector<PanelId> panels, std::vector<PanelId> frozen) {
     hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
         if (panels != m_leftOut || frozen != m_frozen) {
             stepBack();
@@ -283,9 +270,7 @@ void Simulation::stepBack() {
 }
 
 // Tells a cloth which of its mesh's panels take no part, and which are frozen.
-void Simulation::leaveThemOut(sim::Cloth& cloth,
-                              const sim::ClothMesh& mesh,
-                              const std::atomic<bool>* stop) const {
+void Simulation::leaveThemOut(sim::Cloth& cloth, const sim::ClothMesh& mesh, const std::atomic<bool>* stop) const {
     const auto inMesh = [&mesh](const std::vector<PanelId>& panels) {
         std::vector<std::uint32_t> found;
         for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
@@ -323,8 +308,7 @@ void Simulation::stop() {
     });
 }
 
-void Simulation::tell(ClothNews& into,
-                      const sim::Cloth& cloth) const {
+void Simulation::tell(ClothNews& into, const sim::Cloth& cloth) const {
     into.positions = cloth.positions();
     cloth.going(into.going);
     into.time = cloth.time();

@@ -62,8 +62,7 @@ Locator::Found Locator::find(Vec2 spot) const {
     return {m_mesh.triangles[closest], weights(closest, spot)};
 }
 
-Locator::Found Locator::highest(Vec2 spot,
-                                std::span<const double> height) const {
+Locator::Found Locator::highest(Vec2 spot, std::span<const double> height) const {
     Found top;
     if (m_cells.empty()) {
         return top;
@@ -80,8 +79,7 @@ Locator::Found Locator::highest(Vec2 spot,
     return top;
 }
 
-Locator::Beyond Locator::beyond(const Found& nearest,
-                                Vec2 spot) const {
+Locator::Beyond Locator::beyond(const Found& nearest, Vec2 spot) const {
     Found on{.corners = nearest.corners};
     Vec2 there = spot;
     double apart = 1e300;
@@ -107,8 +105,7 @@ int Locator::columnOf(double x) const { return std::clamp(static_cast<int>((x - 
 
 int Locator::rowOf(double y) const { return std::clamp(static_cast<int>((y - m_box.min.y) / m_cell), 0, m_rows - 1); }
 
-std::array<double, 3> Locator::weights(uint32_t triangle,
-                                       Vec2 spot) const {
+std::array<double, 3> Locator::weights(uint32_t triangle, Vec2 spot) const {
     const auto& c = m_mesh.triangles[triangle];
     const Vec2 a = m_mesh.points[c[0]], b = m_mesh.points[c[1]], d = m_mesh.points[c[2]];
     const double whole = cross(b - a, d - a);

@@ -25,10 +25,7 @@ bool leavesCornersInPlace(const OpData& data) {
 
 // Whether a point was put on an edge that `corner` is an end of: moved from under it, the point
 // would move too. The edge is the one the point's layer got to work on, whatever divided it since.
-bool liesOnAnEdgeOf(const Document& doc,
-                    const OpRef<AddPoint>& layer,
-                    const AddPoint& point,
-                    const CornerRef& corner) {
+bool liesOnAnEdgeOf(const Document& doc, const OpRef<AddPoint>& layer, const AddPoint& point, const CornerRef& corner) {
     const Pattern saw = outlineBefore(doc, layer.id);
     if (!saw.contains(point.at.edge)) {
         return false;
@@ -44,10 +41,7 @@ bool liesOnAnEdgeOf(const Document& doc,
 // moves no other, so that ends it too, unless those points are dragged `together` with it and are
 // put where they belong afterwards. Nothing: the drag gets an Adjust point of its own.
 using Mover = std::variant<std::monostate, OpRef<AdjustPoint>, OpRef<AddPoint>>;
-Mover moverOf(const Document& doc,
-              PanelId panel,
-              const CornerRef& corner,
-              bool together) {
+Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool together) {
     const std::vector<OpId> operations = doc.operations(panel);
     for (const OpId op : operations | std::views::reverse) {
         if (!doc.enabled(op)) {
@@ -92,11 +86,7 @@ Mover moverOf(const Document& doc,
 // The tip of a dart inside the panel, taken more than 1 cm to the side of the dart's middle line,
 // turns the dart about its widest place, to lean as far as the tip was taken, to a tenth of a degree;
 // nearer the line than that it only makes the dart deeper or less deep.
-void moveDart(Document& doc,
-              const Pattern& shape,
-              const OpRef<Dart>& layer,
-              const CornerRef& corner,
-              Vec2 by) {
+void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
     const Dart dart = doc.get(layer);
     const std::optional<double> width = asNumber(dart.width), height = asNumber(dart.height), depth = asNumber(dart.depth),
                                 place = asNumber(dart.at.along);
@@ -195,8 +185,7 @@ struct Dependents {
     bool any = false;
     bool allMoving = true;
 };
-Dependents dependentsOf(const Document& doc,
-                        const std::vector<MovingCorner>& moving) {
+Dependents dependentsOf(const Document& doc, const std::vector<MovingCorner>& moving) {
     Dependents found;
     for (const MovingCorner& m : moving) {
         for (const OpId op : doc.operations(m.panel)) {
@@ -215,8 +204,7 @@ Dependents dependentsOf(const Document& doc,
 
 }  // namespace
 
-std::expected<Nothing, std::string> MoveCorners::apply(Document& doc,
-                                                       const Result& before) const {
+std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Result& before) const {
     const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, corners, by);
     if (!moving) {
         return std::unexpected(moving.error().empty() ? std::string("there is no such corner") : moving.error());
@@ -324,8 +312,7 @@ std::optional<DeleteCorners::Refusal> DeleteCorners::refusal(const Document& doc
     return std::nullopt;
 }
 
-std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc,
-                                                         const Result& before) const {
+std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result& before) const {
     if (const std::optional<Refusal> no = refusal(doc)) {
         return std::unexpected(no->why);
     }

@@ -13,8 +13,7 @@ namespace {
 class WheelPassedOn : public QObject {
 public:
     using QObject::QObject;
-    bool eventFilter(QObject* watched,
-                     QEvent* event) override {
+    bool eventFilter(QObject* watched, QEvent* event) override {
         const auto* list = qobject_cast<QWidget*>(watched);
         if (event->type() != QEvent::Wheel || !list || list->hasFocus()) {
             return false;

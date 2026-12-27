@@ -13,10 +13,7 @@ using namespace twintailor::session::testing;
 
 namespace {
 
-static_assert(SetKeeping{.layer = {},
-                         .grows = Grows::WhereDragged}
-                      .rules()
-                      .grows == Grows::WhereDragged,
+static_assert(SetKeeping{.layer = {}, .grows = Grows::WhereDragged}.rules().grows == Grows::WhereDragged,
               "a length's layer grows as it is told to");
 
 }  // namespace

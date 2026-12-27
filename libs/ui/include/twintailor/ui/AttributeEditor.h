@@ -47,8 +47,7 @@ public:
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         bool ground = true;
-        friend bool operator==(const SimulationNow&,
-                               const SimulationNow&) = default;
+        friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
     // The settings shown when no panel or seam is: the simulation's, or a fabric's.
     using Settings = std::variant<SimulationNow, Fabric>;
@@ -72,8 +71,7 @@ public:
     // frames late, so this is shown on its own.
     struct MeshCounts {
         std::size_t particles = 0, triangles = 0, stitches = 0, panels = 0;
-        friend bool operator==(const MeshCounts&,
-                               const MeshCounts&) = default;
+        friend bool operator==(const MeshCounts&, const MeshCounts&) = default;
     };
     void showMesh(std::optional<MeshCounts> counts);
     // The seams the cloth could not close, as it hangs now: each one's card
@@ -105,92 +103,54 @@ signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
-    void panelFabricChosen(twintailor::PanelId panel,
-                           std::optional<twintailor::FabricId> fabric);
+    void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
     // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
-    void coloursMoved(twintailor::FabricColour front,
-                      std::optional<twintailor::FabricColour> back);
+    void coloursMoved(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
     void colourPicked(bool kept);
     // Its colours, set at once; `back` none: a darker shade of the front.
-    void coloursChosen(twintailor::FabricColour front,
-                       std::optional<twintailor::FabricColour> back);
+    void coloursChosen(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
     // One of the shown fabric's numbers, typed or dragged.
-    void fabricTyped(twintailor::FabricNumber::Of number,
-                     QString text);
-    void fabricDragged(twintailor::FabricNumber::Of number,
-                       double value,
-                       twintailor::session::DragPhase phase);
-    void layerSwitched(twintailor::OpId layer,
-                       bool on);
+    void fabricTyped(twintailor::FabricNumber::Of number, QString text);
+    void fabricDragged(twintailor::FabricNumber::Of number, double value, twintailor::session::DragPhase phase);
+    void layerSwitched(twintailor::OpId layer, bool on);
     // A name typed for a layer on its bar; empty: called by its kind again.
-    void layerRenamed(twintailor::OpId layer,
-                      QString name);
+    void layerRenamed(twintailor::OpId layer, QString name);
     // A layer dragged to a place among the panel's operations (oldest first).
-    void layerMoved(twintailor::OpId layer,
-                    std::size_t to);
+    void layerMoved(twintailor::OpId layer, std::size_t to);
     void layerRemoved(twintailor::OpId layer);
     // Show the panel as of a step; empty: as it is now, with every step.
     void stepViewed(std::optional<twintailor::OpId> layer);
-    void fieldTyped(twintailor::OpId layer,
-                    twintailor::FieldId field,
-                    QString text);
+    void fieldTyped(twintailor::OpId layer, twintailor::FieldId field, QString text);
     // A number of a panel's place, in space or on the table.
-    void placeTyped(twintailor::session::PanelField place,
-                    QString text);
+    void placeTyped(twintailor::session::PanelField place, QString text);
     // The same fields dragged: the number, in the field's unit, and where in one drag it is.
-    void fieldDragged(twintailor::OpId layer,
-                      twintailor::FieldId field,
-                      double value,
-                      twintailor::session::DragPhase phase);
-    void placeDragged(twintailor::session::PanelField place,
-                      double value,
-                      twintailor::session::DragPhase phase);
+    void fieldDragged(twintailor::OpId layer, twintailor::FieldId field, double value, twintailor::session::DragPhase phase);
+    void placeDragged(twintailor::session::PanelField place, double value, twintailor::session::DragPhase phase);
     // A panel's number, typed or dragged: the window gives it to every selected panel.
-    void particleDistanceTyped(twintailor::PanelId panel,
-                               QString text);
-    void particleDistanceDragged(twintailor::PanelId panel,
-                                 double value,
-                                 twintailor::session::DragPhase phase);
-    void grainTyped(twintailor::PanelId panel,
-                    QString text);
-    void grainDragged(twintailor::PanelId panel,
-                      double value,
-                      twintailor::session::DragPhase phase);
-    void wearOrderTyped(twintailor::PanelId panel,
-                        QString text);
-    void wearOrderDragged(twintailor::PanelId panel,
-                          double value,
-                          twintailor::session::DragPhase phase);
+    void particleDistanceTyped(twintailor::PanelId panel, QString text);
+    void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
+    void grainTyped(twintailor::PanelId panel, QString text);
+    void grainDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
+    void wearOrderTyped(twintailor::PanelId panel, QString text);
+    void wearOrderDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     // A layer was opened or closed: show again.
     void layerOpened();
     // The name of an edge, corner or line a layer uses was clicked: choose another on the table.
-    void referenceClicked(twintailor::OpId layer,
-                          twintailor::ReferenceId reference);
+    void referenceClicked(twintailor::OpId layer, twintailor::ReferenceId reference);
     // A panel a layer uses (an instance's source) was chosen from the list.
-    void panelReferenceChosen(twintailor::OpId layer,
-                              twintailor::ReferenceId reference,
-                              twintailor::PanelId panel);
+    void panelReferenceChosen(twintailor::OpId layer, twintailor::ReferenceId reference, twintailor::PanelId panel);
     // The open layer's choices: which side a cut keeps, how a point's place is measured, which end a length
     // keeps, which way pleats turn, a mirror applied last, an instance mirrored.
-    void cutSideChosen(twintailor::OpId layer,
-                       twintailor::Cut::Side side);
-    void pointMeasureChosen(twintailor::OpId layer,
-                            twintailor::AddPoint::Measured measured);
-    void pleatKindChosen(twintailor::OpId layer,
-                         twintailor::Pleats::Kind kind);
-    void dartLegsChosen(twintailor::OpId layer,
-                        twintailor::Dart::Legs legs);
-    void lengthKeepingChosen(twintailor::OpId layer,
-                             twintailor::SetLength::Keeping keeping);
-    void mirrorLastChanged(twintailor::OpId layer,
-                           bool last);
-    void instanceChanged(twintailor::OpId layer,
-                         bool mirrored,
-                         bool exact);
+    void cutSideChosen(twintailor::OpId layer, twintailor::Cut::Side side);
+    void pointMeasureChosen(twintailor::OpId layer, twintailor::AddPoint::Measured measured);
+    void pleatKindChosen(twintailor::OpId layer, twintailor::Pleats::Kind kind);
+    void dartLegsChosen(twintailor::OpId layer, twintailor::Dart::Legs legs);
+    void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
+    void mirrorLastChanged(twintailor::OpId layer, bool last);
+    void instanceChanged(twintailor::OpId layer, bool mirrored, bool exact);
     void seamTurned(twintailor::SeamId seam);
     void seamRemoved(twintailor::SeamId seam);
-    void seamSwitched(twintailor::SeamId seam,
-                      bool on);
+    void seamSwitched(twintailor::SeamId seam, bool on);
     void seamFoldTyped(twintailor::SeamId seam,
                        const QString& text);  // how far a seam folds the cloth, as typed on its card
     void seamOpensTyped(twintailor::SeamId seam,
@@ -204,25 +164,19 @@ signals:
     // The pointer is on a layer's card, or (empty) has left it: the table lights what the layer does.
     void layerHovered(std::optional<twintailor::OpId> layer);
     // An operation chosen from the "+ Add operation" list.
-    void operationOffered(twintailor::PanelId panel,
-                          twintailor::session::Offer offer);
+    void operationOffered(twintailor::PanelId panel, twintailor::session::Offer offer);
 
 protected:
     bool eventFilter(QObject* watched,
                      QEvent* event) override;  // dragging a layer by its name, pointing at a seam's or a layer's card
 
 private:
-    void rebuildLayers(const Document& doc,
-                       const Result& shapes);
+    void rebuildLayers(const Document& doc, const Result& shapes);
     void pickColour(bool ofBack);
     void showLook(const Fabric& fabric);
-    void showPanelFabric(const Document& doc,
-                         PanelId panel);
+    void showPanelFabric(const Document& doc, PanelId panel);
     // The cards of the seams that touch `own`; with none, of the selected ones.
-    void rebuildSeams(const Document& doc,
-                      const Result& shapes,
-                      std::optional<PanelId> own,
-                      const std::vector<SeamId>& selected = {});
+    void rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected = {});
     void hover(std::optional<SeamId> seam);  // reported when it changes
     std::optional<SeamId> m_hovered;
     void hoverLayer(std::optional<OpId> layer);  // reported when it changes
@@ -233,8 +187,7 @@ private:
         std::size_t to;
         OpId above;
     };
-    std::optional<Drop> dropAt(OpId layer,
-                               int y) const;
+    std::optional<Drop> dropAt(OpId layer, int y) const;
     // A layer's row as shown: its card, its name, its summary, and the bar they are on, which is clicked and
     // dragged as the name is.
     struct LayerRow {

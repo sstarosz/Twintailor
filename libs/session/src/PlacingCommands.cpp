@@ -24,9 +24,7 @@ struct ScalePart {
     std::optional<Vec2> anchor;       // the anchor it is placed in space by, if one is said
 };
 
-std::expected<ScalePart, std::string> scalePartOf(const Document& doc,
-                                                  const Result& shapes,
-                                                  PanelId panel) {
+std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Result& shapes, PanelId panel) {
     const Panel& placed = doc.get(panel);
     ScalePart part{.panel = panel, .anchor = placed.arrangement.anchor};
     if (const std::optional<Bounds> box = bounds(shapes[panel])) {
@@ -83,15 +81,9 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc,
 }
 
 // A thousandth, so that the numbers stay readable.
-double times(double base,
-             double factor) {
-    return factor == 1.0 ? base : std::max(std::round(base * factor * 1000.0) / 1000.0, 0.001);
-}
+double times(double base, double factor) { return factor == 1.0 ? base : std::max(std::round(base * factor * 1000.0) / 1000.0, 0.001); }
 
-void scale(Document& doc,
-           const ScalePart& part,
-           double x,
-           double y) {
+void scale(Document& doc, const ScalePart& part, double x, double y) {
     if (!part.shape) {
         const OpRef<Scale> layer(part.layer ? *part.layer : doc.add(part.panel, Scale{}).id);
         doc.set(layer, &Scale::x, Expr(times(part.baseA, x)));
@@ -110,9 +102,7 @@ void scale(Document& doc,
 }
 
 // Where a panel starts a move or a turn in space from.
-std::expected<Arrangement, std::string> placeInSpace(const Document& doc,
-                                                     const Result& shapes,
-                                                     PanelId panel) {
+std::expected<Arrangement, std::string> placeInSpace(const Document& doc, const Result& shapes, PanelId panel) {
     const Panel& placed = doc.get(panel);
     if (placed.arrangement.placed) {
         return placed.arrangement;
@@ -126,16 +116,14 @@ std::expected<Arrangement, std::string> placeInSpace(const Document& doc,
 
 }  // namespace
 
-std::expected<Nothing, std::string> MovePanels::apply(Document& doc,
-                                                      const Result&) const {
+std::expected<Nothing, std::string> MovePanels::apply(Document& doc, const Result&) const {
     for (const PanelId panel : panels) {
         doc.place(panel, doc.get(panel).at + by);
     }
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> TurnPanels::apply(Document& doc,
-                                                      const Result& before) const {
+std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Result& before) const {
     for (const PanelId panel : panels) {
         static_cast<void>(doc.get(panel));  // each is there
     }
@@ -151,8 +139,7 @@ std::expected<Nothing, std::string> TurnPanels::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> ScalePanels::apply(Document& doc,
-                                                       const Result& before) const {
+std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Result& before) const {
     if (x == 1.0 && y == 1.0) {
         return Nothing{};
     }
@@ -239,8 +226,7 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc,
-                                                            const Result& before) const {
+std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc, const Result& before) const {
     std::expected<Arrangement, std::string> place = placeInSpace(doc, before, panel);
     if (!place) {
         return std::unexpected(std::move(place.error()));
@@ -251,8 +237,7 @@ std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc,
-                                                            const Result& before) const {
+std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc, const Result& before) const {
     const std::expected<Arrangement, std::string> place = placeInSpace(doc, before, panel);
     if (!place) {
         return std::unexpected(place.error());
@@ -263,8 +248,7 @@ std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> PlaceFromTable::apply(Document& doc,
-                                                          const Result&) const {
+std::expected<Nothing, std::string> PlaceFromTable::apply(Document& doc, const Result&) const {
     // No place of its own: the editor gives it one from the table.
     const Arrangement none{.anchor = doc.get(panel).arrangement.anchor};
     doc.arrange(panel, none);

@@ -53,8 +53,7 @@ struct SewnPart {
     double length = 0.0;      // cm
     std::size_t stretch = 0;  // which of its side's stretches it is a piece of, counted from 0
     bool backwards() const { return to < from; }
-    friend bool operator==(const SewnPart&,
-                           const SewnPart&) = default;
+    friend bool operator==(const SewnPart&, const SewnPart&) = default;
 };
 
 // A seam as it stands now: each side's stretches as the pieces of edges they
@@ -108,31 +107,26 @@ Result evaluate(const Document& doc);
 // so a seam sews what is left of an edge a cut made shorter. Empty if nothing of
 // an end's edge is on the outline. The Sew tool shows a stretch with it before
 // there is a seam.
-std::vector<SewnPart> partsOf(const Pattern& pattern,
-                              const SeamStretch& stretch);
+std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch);
 
 // A panel's outline as it is just before one of its operations runs: what
 // that operation gets to work on. A view uses it to offer the edges and
 // corners the operation could refer to. Empty if the operation is unknown.
-Pattern outlineBefore(const Document& doc,
-                      OpId operation);
+Pattern outlineBefore(const Document& doc, OpId operation);
 
 // The whole document as it was after one operation: the operations below
 // `last` in its panel count as switched off, except mirrors that are applied
 // last. A view uses it to step back through how a panel was made.
-Result evaluateUpTo(const Document& doc,
-                    OpId last);
+Result evaluateUpTo(const Document& doc, OpId last);
 
 // What a formula comes to, given a result's parameter values and measured
 // lengths. Empty if it uses a parameter that has no value or a measurement that
 // is gone, or divides by zero.
-std::optional<double> valueOf(const Expr& expr,
-                              const Result& result);
+std::optional<double> valueOf(const Expr& expr, const Result& result);
 
 // Replaces every formula in a panel's operations with the number it comes to
 // now, so the panel no longer depends on any parameter. Returns how many
 // fields were replaced. A formula that has no value (an error) is left alone.
-std::size_t bake(Document& doc,
-                 PanelId panel);
+std::size_t bake(Document& doc, PanelId panel);
 
 }  // namespace twintailor

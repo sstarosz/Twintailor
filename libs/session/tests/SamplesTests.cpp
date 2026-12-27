@@ -75,9 +75,7 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
 namespace {
 
 // Sets the parameter of that name, as one typed in the dock would.
-void setParameter(Document& doc,
-                  const std::string& name,
-                  double value) {
+void setParameter(Document& doc, const std::string& name, double value) {
     for (const Param parameter : doc.parameters()) {
         if (doc.get(parameter).name == name) {
             doc.set(parameter, value);
@@ -90,9 +88,7 @@ void setParameter(Document& doc,
 // The layer at that place in a panel's list, under its own kind, so that its
 // edges and corners can be named as the sample named them.
 template <class Op>
-OpRef<Op> layer(const Document& doc,
-                PanelId panel,
-                std::size_t at) {
+OpRef<Op> layer(const Document& doc, PanelId panel, std::size_t at) {
     const std::vector<OpId> layers = doc.operations(panel);
     REQUIRE(at < layers.size());
     REQUIRE(std::holds_alternative<Op>(doc.get(layers[at])));
@@ -419,9 +415,7 @@ namespace {
 // How far the outline turns where one edge ends and the next begins, in degrees: the
 // heading of the first's last piece against that of the second's first, each in pieces
 // no further than 0.01 mm from the true curve.
-double turnAt(const Pattern& pattern,
-              const EdgeRef& before,
-              const EdgeRef& after) {
+double turnAt(const Pattern& pattern, const EdgeRef& before, const EdgeRef& after) {
     const std::vector<Vec2> first = edgePoints(pattern, pattern.edge(before), 0.001_cm),
                             second = edgePoints(pattern, pattern.edge(after), 0.001_cm);
     const auto heading = [](Vec2 from, Vec2 to) { return std::atan2(to.y - from.y, to.x - from.x); };
@@ -592,10 +586,7 @@ Sides sidesOf(const Pattern& pattern) {
     return sides;
 }
 
-bool near(double a,
-          double b) {
-    return std::abs(a - b) < 1e-6;
-}
+bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 
 }  // namespace
 

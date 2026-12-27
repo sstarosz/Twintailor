@@ -30,8 +30,7 @@ struct Layered {
     }
 };
 
-double width(const Editor& editor,
-             PanelId panel) {
+double width(const Editor& editor, PanelId panel) {
     const Bounds box = *bounds(editor.shapes()[panel]);
     return box.max.x - box.min.x;
 }

@@ -23,10 +23,7 @@ namespace twintailor::sim::testing {
 
 // The document's outlines with one corner moved by `by` after the layers ran: an outline that crosses itself,
 // which no layer may make, for what meshing and the cloth do with one.
-inline Result crossed(const Document& doc,
-                      PanelId panel,
-                      const CornerRef& corner,
-                      Vec2 by) {
+inline Result crossed(const Document& doc, PanelId panel, const CornerRef& corner, Vec2 by) {
     Result shapes = evaluate(doc);
     for (PanelResult& result : shapes.panels) {
         if (result.panel == panel) {
@@ -61,8 +58,7 @@ inline double longestSide(const PanelMesh& mesh) {
 }
 
 // How much the most stretched triangle side has grown, as a part of its flat length.
-inline double worstStretch(const ClothMesh& mesh,
-                           const Placement& now) {
+inline double worstStretch(const ClothMesh& mesh, const Placement& now) {
     double worst = 0.0;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const auto& t : mesh.panels[p].triangles) {
@@ -202,16 +198,11 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
 }
 
 // How many there are.
-inline std::size_t crossings(const ClothMesh& mesh,
-                             const Placement& now) {
-    return crossingPairs(mesh, now).size();
-}
+inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) { return crossingPairs(mesh, now).size(); }
 
 // How many of the cloth's triangles the body's skin shows through, or that dip under it: the skin's own triangles are
 // looked at as one more panel.
-inline std::size_t skinThrough(ClothMesh mesh,
-                               Placement now,
-                               const BodySurface& skin) {
+inline std::size_t skinThrough(ClothMesh mesh, Placement now, const BodySurface& skin) {
     const std::size_t body = mesh.panels.size();
     mesh.panels.emplace_back().triangles = skin.triangles;
     now.push_back(skin.points);
@@ -226,9 +217,7 @@ inline std::size_t skinThrough(ClothMesh mesh,
     return through.size();
 }
 
-inline void run(Cloth& cloth,
-                const Body& body,
-                double seconds) {
+inline void run(Cloth& cloth, const Body& body, double seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
         cloth.step(body);
     }

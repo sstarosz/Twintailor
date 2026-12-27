@@ -17,8 +17,7 @@ std::string_view nameOf(Watched what) {
     return "";
 }
 
-double topOf(Watched what,
-             const std::vector<std::vector<float>>& values) {
+double topOf(Watched what, const std::vector<std::vector<float>>& values) {
     if (what == Watched::Stretch) {
         return 0.1;
     }

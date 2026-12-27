@@ -15,8 +15,6 @@ enum class Offer;
 inline constexpr double unchosenLength = 20.0;
 
 // Adds the offered operation at the end of the panel's operations.
-Added addOffered(Document& doc,
-                 PanelId panel,
-                 Offer offer);
+Added addOffered(Document& doc, PanelId panel, Offer offer);
 
 }  // namespace twintailor::session

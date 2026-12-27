@@ -58,17 +58,10 @@ struct Draped {
 };
 
 // The same on every machine and with every library: the standard library's distributions are not.
-double upTo(double most,
-            std::mt19937_64& numbers) {
-    return most * (static_cast<double>(numbers() >> 11) * 0x1p-52 - 1.0);
-}
+double upTo(double most, std::mt19937_64& numbers) { return most * (static_cast<double>(numbers() >> 11) * 0x1p-52 - 1.0); }
 
 // Start 0 is where the garment is arranged; the others are beside it.
-Draped drape(const ClothMesh& mesh,
-             Placement start,
-             const Body& body,
-             double seconds,
-             unsigned which) {
+Draped drape(const ClothMesh& mesh, Placement start, const Body& body, double seconds, unsigned which) {
     std::mt19937_64 numbers(which);
     if (which > 0) {
         for (std::size_t p = 0; p < start.size(); ++p) {
@@ -106,10 +99,7 @@ std::vector<Draped> drapeAll(const ClothMesh& mesh,
     return all;
 }
 
-void write(const std::filesystem::path& path,
-           const ClothMesh& mesh,
-           double seconds,
-           const std::vector<Draped>& all) {
+void write(const std::filesystem::path& path, const ClothMesh& mesh, double seconds, const std::vector<Draped>& all) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, seconds);
     keeping::write(out, all.size());
@@ -117,9 +107,7 @@ void write(const std::filesystem::path& path,
         keeping::write(out, one.fastest), keeping::write(out, one.crossings), keeping::writePlaces(out, mesh, one.at);
     }
 }
-std::optional<std::vector<Draped>> read(const std::filesystem::path& path,
-                                        const ClothMesh& mesh,
-                                        double seconds) {
+std::optional<std::vector<Draped>> read(const std::filesystem::path& path, const ClothMesh& mesh, double seconds) {
     std::ifstream in(path, std::ios::binary);
     double ran = 0.0;
     std::size_t count = 0;
@@ -143,10 +131,7 @@ std::optional<std::vector<Draped>> read(const std::filesystem::path& path,
 constexpr std::size_t allPanels = static_cast<std::size_t>(-1);
 
 // The share of the particles, of one panel or of all, that lie further apart than that in the two.
-double differing(const Placement& a,
-                 const Placement& b,
-                 double apart,
-                 std::size_t only) {
+double differing(const Placement& a, const Placement& b, double apart, std::size_t only) {
     std::size_t far = 0, all = 0;
     for (std::size_t p = 0; p < a.size(); ++p) {
         if (only != allPanels && only != p) {
@@ -169,8 +154,7 @@ struct Difference {
 // apart[i][k]: drapes i and k, the first half of them of one version and the other half of the other, from the same starts in the
 // same order. Where `dealt` says so, the two drapes of a start change places. Two drapes from the same start are not compared:
 // they go alike for a while, which two starts do not.
-Difference differenceOf(const std::vector<std::vector<double>>& apart,
-                        const std::vector<char>& dealt) {
+Difference differenceOf(const std::vector<std::vector<double>>& apart, const std::vector<char>& dealt) {
     const std::size_t starts = dealt.size();
     Difference sum;
     for (std::size_t s = 0; s < starts; ++s) {
@@ -187,8 +171,7 @@ Difference differenceOf(const std::vector<std::vector<double>>& apart,
     return {.first = sum.first / pairs, .second = sum.second / pairs, .between = sum.between / pairs};
 }
 
-double mean(const std::vector<Draped>& all,
-            auto what) {
+double mean(const std::vector<Draped>& all, auto what) {
     return std::accumulate(all.begin(), all.end(), 0.0,
                            [&](double sum, const Draped& one) { return sum + static_cast<double>(what(one)); }) /
            static_cast<double>(all.size());
@@ -200,10 +183,7 @@ struct Found {
     double byChance = 0.0;   // of what chance alone gives, 95 % is below this
     double chance = 0.0;     // the share of random deals that differ as much
 };
-Found find(const std::vector<Draped>& before,
-           const std::vector<Draped>& now,
-           double apartBy,
-           std::size_t panel) {
+Found find(const std::vector<Draped>& before, const std::vector<Draped>& now, double apartBy, std::size_t panel) {
     std::vector<const Draped*> all;
     for (const Draped& one : before) {
         all.push_back(&one);
@@ -298,8 +278,7 @@ std::optional<double> numberIn(const char* text) {
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     std::filesystem::path folder;
     std::string name = "now", beside;
     std::vector<std::string> scenes;

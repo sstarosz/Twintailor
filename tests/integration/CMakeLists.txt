@@ -112,11 +112,6 @@ endif()
 add_test(NAME "release: the workflows name exact tools"
     COMMAND ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/.github/workflows -P ${PROJECT_SOURCE_DIR}/cmake/CheckWorkflows.cmake)
 set_tests_properties("release: the workflows name exact tools" PROPERTIES LABELS integration)
-find_program(TWINTAILOR_NODE node)
-if(TWINTAILOR_NODE)
-    add_test(NAME "layout: types of several arguments stay in one piece" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/formatTests.mjs)
-    set_tests_properties("layout: types of several arguments stay in one piece" PROPERTIES LABELS integration TIMEOUT 60)
-endif()
 # Which files clang-tidy and its static analyzer read for a change (decision 0051):
 # "|" stands between files, as a ";" would split the command.
 function(analyzer_reads name changed expect)

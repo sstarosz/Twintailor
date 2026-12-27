@@ -23,41 +23,35 @@ namespace {
 //
 // Evaluate.cpp reads the fields' values in this same order.
 template <class Visit>
-std::string_view describe(Rect& op,
-                          Visit visit) {
+std::string_view describe(Rect& op, Visit visit) {
     visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
     visit("Height", op.height, Limits::moreThan(0.0), Unit::Length);
     return "Rectangle";
 }
 template <class Visit>
-std::string_view describe(Circle& op,
-                          Visit visit) {
+std::string_view describe(Circle& op, Visit visit) {
     visit("Radius", op.radius, Limits::moreThan(0.0), Unit::Length);
     visit("Sweep", op.sweep, Limits::moreThanUpTo(0.0, 360.0), Unit::Angle);
     return "Circle";
 }
 template <class Visit>
-std::string_view describe(RingSector& op,
-                          Visit visit) {
+std::string_view describe(RingSector& op, Visit visit) {
     visit("Inner length", op.innerLength, Limits::moreThan(0.0), Unit::Length);
     visit("Sweep", op.sweep, Limits::moreThanUpTo(0.0, 360.0), Unit::Angle);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
     return "Ring";
 }
 template <class Visit>
-std::string_view describe(Instance&,
-                          Visit) {
+std::string_view describe(Instance&, Visit) {
     return "Instance";
 }
 template <class Visit>
-std::string_view describe(Curve& op,
-                          Visit visit) {
+std::string_view describe(Curve& op, Visit visit) {
     visit("Bulge", op.bulge, Limits::any(), Unit::Length);
     return "Curve";
 }
 template <class Visit>
-std::string_view describe(Bezier& op,
-                          Visit visit) {
+std::string_view describe(Bezier& op, Visit visit) {
     visit("Start handle x", op.startHandle.x, Limits::any(), Unit::Length);
     visit("Start handle y", op.startHandle.y, Limits::any(), Unit::Length);
     visit("End handle x", op.endHandle.x, Limits::any(), Unit::Length);
@@ -65,14 +59,12 @@ std::string_view describe(Bezier& op,
     return "Free curve";
 }
 template <class Visit>
-std::string_view describe(Line& op,
-                          Visit visit) {
+std::string_view describe(Line& op, Visit visit) {
     visit("Angle", op.angle, Limits::any(), Unit::Angle);
     return "Angled line";
 }
 template <class Visit>
-std::string_view describe(LineBetween& op,
-                          Visit visit) {
+std::string_view describe(LineBetween& op, Visit visit) {
     visit("Start offset x", op.fromOffset.x, Limits::any(), Unit::Length);
     visit("Start offset y", op.fromOffset.y, Limits::any(), Unit::Length);
     visit("End offset x", op.toOffset.x, Limits::any(), Unit::Length);
@@ -82,32 +74,26 @@ std::string_view describe(LineBetween& op,
     return "Line";
 }
 template <class Visit>
-std::string_view describe(Offcut&,
-                          Visit) {
+std::string_view describe(Offcut&, Visit) {
     return "Offcut";
 }
 template <class Visit>
-std::string_view describe(Cut&,
-                          Visit) {
+std::string_view describe(Cut&, Visit) {
     return "Cut";
 }
 template <class Visit>
-std::string_view describe(Mirror&,
-                          Visit) {
+std::string_view describe(Mirror&, Visit) {
     return "Mirror";
 }
 template <class Visit>
-std::string_view describe(AdjustPoint& op,
-                          Visit visit) {
+std::string_view describe(AdjustPoint& op, Visit visit) {
     visit("Move x", op.dx, Limits::any(), Unit::Length);
     visit("Move y", op.dy, Limits::any(), Unit::Length);
     return "Adjust point";
 }
 // Not at the very ends of the edge: a point there would be a corner already present.
-template <class Op,
-          class Visit>
-void describePlace(Op& op,
-                   Visit& visit) {
+template <class Op, class Visit>
+void describePlace(Op& op, Visit& visit) {
     if (op.measured == AddPoint::Measured::Share) {
         visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
     } else {
@@ -116,35 +102,30 @@ void describePlace(Op& op,
     }
 }
 template <class Visit>
-std::string_view describe(AddPoint& op,
-                          Visit visit) {
+std::string_view describe(AddPoint& op, Visit visit) {
     describePlace(op, visit);
     visit("Move x", op.offset.x, Limits::any(), Unit::Length);
     visit("Move y", op.offset.y, Limits::any(), Unit::Length);
     return "Add point";
 }
 template <class Visit>
-std::string_view describe(Scale& op,
-                          Visit visit) {
+std::string_view describe(Scale& op, Visit visit) {
     visit("Scale x", op.x, Limits::moreThan(0.0), Unit::Fraction);
     visit("Scale y", op.y, Limits::moreThan(0.0), Unit::Fraction);
     return "Scale";
 }
 template <class Visit>
-std::string_view describe(SetLength& op,
-                          Visit visit) {
+std::string_view describe(SetLength& op, Visit visit) {
     visit("Length", op.length, Limits::moreThan(0.0), Unit::Length);
     return "Set length";
 }
 template <class Visit>
-std::string_view describe(SetLineLength& op,
-                          Visit visit) {
+std::string_view describe(SetLineLength& op, Visit visit) {
     visit("Length", op.length, Limits::moreThan(0.0), Unit::Length);
     return "Set line length";
 }
 template <class Visit>
-std::string_view describe(Pleats& op,
-                          Visit visit) {
+std::string_view describe(Pleats& op, Visit visit) {
     visit("Count", op.count, Limits::wholeBetween(1.0, 200.0), Unit::None);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
     visit("Hip line down", op.hipDown, Limits::between(0.0, 1000.0), Unit::Length);
@@ -157,8 +138,7 @@ std::string_view describe(Pleats& op,
 }
 
 template <class Visit>
-std::string_view describe(Crease& op,
-                          Visit visit) {
+std::string_view describe(Crease& op, Visit visit) {
     visit("Angle", op.angle, Limits::between(-180.0, 180.0), Unit::Angle);
     visit("Hold", op.hold, Limits::between(0.0, 1.0), Unit::Fraction);
     visit("Opens", op.opens, Limits::between(-180.0, 180.0), Unit::Angle);
@@ -166,8 +146,7 @@ std::string_view describe(Crease& op,
 }
 
 template <class Visit>
-std::string_view describe(Dart& op,
-                          Visit visit) {
+std::string_view describe(Dart& op, Visit visit) {
     describePlace(op, visit);
     visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
     visit("Height", op.height, Limits::moreThan(0.0), Unit::Length);
@@ -183,96 +162,76 @@ std::string_view describe(Dart& op,
 // order the window shows them. `visit(label, reference)` is called per slot.
 // A copy of a panel follows this list too (remapReferences).
 template <class Visit>
-void describeReferences(Rect&,
-                        Visit) {}
+void describeReferences(Rect&, Visit) {}
 template <class Visit>
-void describeReferences(Circle&,
-                        Visit) {}
+void describeReferences(Circle&, Visit) {}
 template <class Visit>
-void describeReferences(RingSector&,
-                        Visit) {}
+void describeReferences(RingSector&, Visit) {}
 template <class Visit>
-void describeReferences(Instance& op,
-                        Visit visit) {
+void describeReferences(Instance& op, Visit visit) {
     visit("Source panel", op.source);
 }
 template <class Visit>
-void describeReferences(Curve& op,
-                        Visit visit) {
+void describeReferences(Curve& op, Visit visit) {
     visit("Edge", op.edge);
 }
 template <class Visit>
-void describeReferences(Bezier& op,
-                        Visit visit) {
+void describeReferences(Bezier& op, Visit visit) {
     visit("Edge", op.edge);
 }
 template <class Visit>
-void describeReferences(Line& op,
-                        Visit visit) {
+void describeReferences(Line& op, Visit visit) {
     visit("From corner", op.from);
 }
 template <class Visit>
-void describeReferences(LineBetween& op,
-                        Visit visit) {
+void describeReferences(LineBetween& op, Visit visit) {
     visit("Start corner", op.from);
     visit("End corner", op.to);
 }
 template <class Visit>
-void describeReferences(Offcut&,
-                        Visit) {}
+void describeReferences(Offcut&, Visit) {}
 template <class Visit>
-void describeReferences(Cut& op,
-                        Visit visit) {
+void describeReferences(Cut& op, Visit visit) {
     visit("Along line", op.along);
 }
 template <class Visit>
-void describeReferences(Mirror& op,
-                        Visit visit) {
+void describeReferences(Mirror& op, Visit visit) {
     visit("Across edge", op.across);
 }
 template <class Visit>
-void describeReferences(AdjustPoint& op,
-                        Visit visit) {
+void describeReferences(AdjustPoint& op, Visit visit) {
     visit("Corner", op.corner);
 }
 template <class Visit>
-void describeReferences(AddPoint& op,
-                        Visit visit) {
+void describeReferences(AddPoint& op, Visit visit) {
     visit("Edge", op.at.edge);
 }
 template <class Visit>
-void describeReferences(Scale&,
-                        Visit) {}
+void describeReferences(Scale&, Visit) {}
 template <class Visit>
-void describeReferences(SetLength& op,
-                        Visit visit) {
+void describeReferences(SetLength& op, Visit visit) {
     visit("Edge", op.edge);
 }
 template <class Visit>
-void describeReferences(SetLineLength& op,
-                        Visit visit) {
+void describeReferences(SetLineLength& op, Visit visit) {
     visit("Line", op.line);
 }
 template <class Visit>
-void describeReferences(Pleats& op,
-                        Visit visit) {
+void describeReferences(Pleats& op, Visit visit) {
     visit("Edge", op.edge);
 }
 template <class Visit>
-void describeReferences(Crease& op,
-                        Visit visit) {
+void describeReferences(Crease& op, Visit visit) {
     visit("Line", op.line);
 }
 template <class Visit>
-void describeReferences(Dart& op,
-                        Visit visit) {
+void describeReferences(Dart& op, Visit visit) {
     visit("Edge", op.at.edge);
 }
 
 // What each operation type calls the edges and corners it creates, in the
 // order of its Edge and Corner enums.
-std::string_view edgeRoleName(const OpData& operation,
-                              uint16_t role) {
+std::string_view edgeRoleName(const OpData& operation, uint16_t role) {
     static constexpr auto rect = std::to_array<std::string_view>({"bottom edge", "right edge", "top edge", "left edge"});
     static constexpr auto ring = std::to_array<std::string_view>({"inner edge", "outer edge", "start side", "end side"});
     static constexpr auto circle = std::to_array<std::string_view>({"arc", "start side", "end side"});
@@ -297,8 +256,7 @@ std::string_view edgeRoleName(const OpData& operation,
     return "edge";
 }
 
-std::string_view cornerRoleName(const OpData& operation,
-                                uint16_t role) {
+std::string_view cornerRoleName(const OpData& operation, uint16_t role) {
     static constexpr auto rect =
         std::to_array<std::string_view>({"bottom-left corner", "bottom-right corner", "top-right corner", "top-left corner"});
     static constexpr auto ring =
@@ -337,17 +295,14 @@ std::string missing(OpId operation) { return operation == OpId{} ? "nothing chos
 
 // Whether every operation that made a name is still there: its own, and each
 // in its `via`.
-bool stillMade(OpId operation,
-               const std::vector<OpId>& via,
-               const Document& doc) {
+bool stillMade(OpId operation, const std::vector<OpId>& via, const Document& doc) {
     return doc.contains(operation) && std::ranges::all_of(via, [&](OpId passed) { return doc.contains(passed); });
 }
 
 // What a name's `via` says about it: each mirror it passed through, each cut
 // that left it as the far piece of its edge, and each added point it comes
 // after. Every one of them must still be there.
-std::string viaWords(const std::vector<OpId>& via,
-                     const Document& doc) {
+std::string viaWords(const std::vector<OpId>& via, const Document& doc) {
     std::string words;
     for (const OpId op : via) {
         const OpData& passed = doc.get(op);
@@ -368,22 +323,10 @@ std::string viaWords(const std::vector<OpId>& via,
 
 Limits Limits::any() { return {-std::numeric_limits<double>::infinity(), false, std::numeric_limits<double>::infinity(), false}; }
 Limits Limits::moreThan(double low) { return {low, false, std::numeric_limits<double>::infinity(), false}; }
-Limits Limits::moreThanUpTo(double low,
-                            double high) {
-    return {low, false, high, true};
-}
-Limits Limits::between(double low,
-                       double high) {
-    return {low, true, high, true};
-}
-Limits Limits::strictlyBetween(double low,
-                               double high) {
-    return {low, false, high, false};
-}
-Limits Limits::wholeBetween(double low,
-                            double high) {
-    return {low, true, high, true, true};
-}
+Limits Limits::moreThanUpTo(double low, double high) { return {low, false, high, true}; }
+Limits Limits::between(double low, double high) { return {low, true, high, true}; }
+Limits Limits::strictlyBetween(double low, double high) { return {low, false, high, false}; }
+Limits Limits::wholeBetween(double low, double high) { return {low, true, high, true, true}; }
 
 bool Limits::allows(double value) const {
     if (std::isnan(value)) {
@@ -426,9 +369,7 @@ std::vector<ReferenceField> references(const OpData& operation) {
     return result;
 }
 
-ReferenceChange setReferenceAt(OpData& operation,
-                               std::size_t index,
-                               const Reference& value) {
+ReferenceChange setReferenceAt(OpData& operation, std::size_t index, const Reference& value) {
     ReferenceChange outcome = ReferenceChange::NoSuchReference;
     std::size_t position = 0;
     std::visit(
@@ -449,8 +390,7 @@ ReferenceChange setReferenceAt(OpData& operation,
     return outcome;
 }
 
-void remapReferences(OpData& operation,
-                     const std::vector<std::pair<OpId, OpId>>& mapping) {
+void remapReferences(OpData& operation, const std::vector<std::pair<OpId, OpId>>& mapping) {
     const auto remap = [&](OpId& id) {
         if (const auto* pair = findBy(mapping, id, &std::pair<OpId, OpId>::first)) {
             id = pair->second;
@@ -477,24 +417,21 @@ void remapReferences(OpData& operation,
     }
 }
 
-std::string layerName(OpId operation,
-                      const Document& doc) {
+std::string layerName(OpId operation, const Document& doc) {
     const std::vector<OpId> siblings = doc.operations(doc.panelOf(operation));
     const auto place = std::ranges::find(siblings, operation) - siblings.begin();
     const std::string& own = doc.name(operation);
     return std::format("{}. {}", place + 1, own.empty() ? label(doc.get(operation)) : std::string_view(own));
 }
 
-std::string edgeName(const EdgeRef& edge,
-                     const Document& doc) {
+std::string edgeName(const EdgeRef& edge, const Document& doc) {
     if (!stillMade(edge.op, edge.via, doc)) {
         return {};
     }
     return std::format("{}{}", viaWords(edge.via, doc), edgeRoleName(doc.get(edge.op), edge.role));
 }
 
-std::string shortName(const CornerRef& corner,
-                      const Document& doc) {
+std::string shortName(const CornerRef& corner, const Document& doc) {
     if (!stillMade(corner.op, corner.via, doc)) {
         return {};
     }
@@ -506,8 +443,7 @@ std::string shortName(const CornerRef& corner,
     return std::format("{}{}", viaWords(corner.via, doc), role);
 }
 
-std::string nameOf(const Reference& reference,
-                   const Document& doc) {
+std::string nameOf(const Reference& reference, const Document& doc) {
     if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) {
         if (!stillMade(edge->op, edge->via, doc)) {
             return missing(edge->op);
@@ -582,8 +518,7 @@ std::vector<std::pair<Param, std::size_t>> fieldsUsing(const Document& doc) {
     return uses;
 }
 
-std::vector<Dimension> dimensions(const OpData& operation,
-                                  OpId id) {
+std::vector<Dimension> dimensions(const OpData& operation, OpId id) {
     // Field positions follow the order in describe() above.
     if (std::holds_alternative<Rect>(operation)) {
         const OpRef<Rect> rect(id);
@@ -596,8 +531,7 @@ std::vector<Dimension> dimensions(const OpData& operation,
     return {};
 }
 
-Expr* fieldAt(OpData& operation,
-              std::size_t index) {
+Expr* fieldAt(OpData& operation, std::size_t index) {
     Expr* found = nullptr;
     std::size_t position = 0;
     std::visit(

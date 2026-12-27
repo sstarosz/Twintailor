@@ -13,8 +13,7 @@ namespace twintailor {
 struct SurfaceSpot {
     std::uint32_t triangle = 0;
     double u = 0.0, v = 0.0;
-    friend bool operator==(const SurfaceSpot&,
-                           const SurfaceSpot&) = default;
+    friend bool operator==(const SurfaceSpot&, const SurfaceSpot&) = default;
 };
 
 // How a tape lies at a spot: level, as round a waist or a hip, or straight
@@ -42,8 +41,7 @@ struct Measurement {
 
     bool placed() const { return !spots.empty(); }
     double eased() const { return easeInPercent ? length * (1.0 + ease / 100.0) : length + ease; }
-    friend bool operator==(const Measurement&,
-                           const Measurement&) = default;
+    friend bool operator==(const Measurement&, const Measurement&) = default;
 };
 
 }  // namespace twintailor

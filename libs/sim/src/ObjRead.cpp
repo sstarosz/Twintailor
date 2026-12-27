@@ -22,9 +22,7 @@ namespace {
 // millions of lines, so nothing is copied for any of them.
 class ObjLine {
 public:
-    explicit ObjLine(std::string_view line)
-        : m_at(line.data()),
-          m_end(m_at + line.size()) {}
+    explicit ObjLine(std::string_view line) : m_at(line.data()), m_end(m_at + line.size()) {}
 
     // The next word; empty at the end of the line.
     std::string_view word() {
@@ -47,8 +45,7 @@ private:
 
 // The number a word begins with, a "+" before it or not; false if there is none.
 template <class Number>
-bool startsWith(std::string_view word,
-                Number& value) {
+bool startsWith(std::string_view word, Number& value) {
     if (word.starts_with('+')) {
         word.remove_prefix(1);
     }
@@ -57,8 +54,7 @@ bool startsWith(std::string_view word,
 
 // Calls each(line) for the lines of a text, one by one, until it says false.
 template <class Each>
-void forLines(std::string_view text,
-              const Each& each) {
+void forLines(std::string_view text, const Each& each) {
     while (!text.empty()) {
         const std::size_t newline = text.find('\n');
         if (!each(text.substr(0, newline))) {
@@ -89,8 +85,7 @@ void count(ObjPiece& piece) {
 
 // Reads a piece: its vertices into their places in `points`, which has room for
 // the whole file's, and its faces into its own triangles.
-void read(ObjPiece& piece,
-          std::vector<Vec3>& points) {
+void read(ObjPiece& piece, std::vector<Vec3>& points) {
     std::vector<uint32_t> corners;  // of the face being read
     std::size_t lineNumber = piece.linesBefore;
     std::size_t known = piece.pointsBefore;  // vertices up to this line

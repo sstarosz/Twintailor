@@ -36,18 +36,11 @@ inline constexpr std::array<std::array<std::uint8_t, 5>, 95> letters{{
     {0x00, 0x00, 0x7F, 0x00, 0x00}, {0x00, 0x41, 0x36, 0x08, 0x00}, {0x08, 0x04, 0x08, 0x10, 0x08},
 }};
 
-constexpr int widthOf(std::string_view words,
-                      int large) {
-    return static_cast<int>(words.size()) * 6 * large;
-}
+constexpr int widthOf(std::string_view words, int large) { return static_cast<int>(words.size()) * 6 * large; }
 
 // `paint(x, y)` colours one pixel. A sign that is not among the letters is left blank.
 template <class Paint>
-void writeWords(std::string_view words,
-                int left,
-                int top,
-                int large,
-                const Paint& paint) {
+void writeWords(std::string_view words, int left, int top, int large, const Paint& paint) {
     for (const char sign : words) {
         if (sign >= ' ' && sign <= '~') {
             for (int column = 0; column < 5; ++column) {

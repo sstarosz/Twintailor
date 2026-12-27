@@ -30,8 +30,7 @@ public:
     Found find(Vec2 spot) const;
     // Of a mesh folded flat, its layers over one another: the triangle over the spot that lies highest, by the height
     // of each point of the mesh; not `inside` where there is none.
-    Found highest(Vec2 spot,
-                  std::span<const double> height) const;
+    Found highest(Vec2 spot, std::span<const double> height) const;
 
     // A spot off the mesh is as far beyond the outline as `inside` is within it: value = 2 outline - inside, so
     // that cloth goes on there with its folds. One flat triangle carried on would turn away from its neighbours.
@@ -39,8 +38,7 @@ public:
         Found outline, inside;
         constexpr Vec3 blend(const Vec3* values) const { return outline.blend(values) * 2.0 - inside.blend(values); }
     };
-    Beyond beyond(const Found& nearest,
-                  Vec2 spot) const;
+    Beyond beyond(const Found& nearest, Vec2 spot) const;
 
 private:
     int columnOf(double x) const;

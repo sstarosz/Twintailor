@@ -36,8 +36,7 @@ std::vector<std::filesystem::path> scenes() {
 }
 
 // The furthest any of the cloth is from where it was, in cm; infinite once a place is no number.
-double furthestMoved(const sim::Placement& from,
-                     const sim::Placement& to) {
+double furthestMoved(const sim::Placement& from, const sim::Placement& to) {
     double furthest = 0.0;
     for (std::size_t panel = 0; panel < from.size(); ++panel) {
         for (std::size_t point = 0; point < from[panel].size(); ++point) {

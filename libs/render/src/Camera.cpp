@@ -16,8 +16,7 @@ constexpr double lightAbove = 0.4;                    // how far above the eye t
 // Width over height, never so narrow that nothing can be worked out.
 constexpr double aspectOf(ViewSize size) { return std::max(size.width / static_cast<double>(std::max(size.height, 1)), 0.01); }
 
-constexpr Matrix operator*(const Matrix& a,
-                           const Matrix& b) {
+constexpr Matrix operator*(const Matrix& a, const Matrix& b) {
     Matrix m;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
@@ -46,10 +45,7 @@ constexpr Matrix fromEye(const View& view) {
 }
 
 // Vulkan's picture: y runs down and depth from 0 to 1.
-Matrix perspective(double fieldOfView,
-                   double aspect,
-                   double nearPlane,
-                   double farPlane) {
+Matrix perspective(double fieldOfView, double aspect, double nearPlane, double farPlane) {
     const double focal = 1.0 / std::tan(radians(fieldOfView) / 2.0);
     Matrix m;
     m.at(0, 0) = static_cast<float>(focal / aspect);
@@ -62,15 +58,12 @@ Matrix perspective(double fieldOfView,
 
 }  // namespace
 
-void OrbitCamera::orbit(double dxPixels,
-                        double dyPixels) {
+void OrbitCamera::orbit(double dxPixels, double dyPixels) {
     yaw = std::remainder(yaw - dxPixels * 0.3, 360.0);
     pitch = std::clamp(pitch + dyPixels * 0.3, -89.0, 89.0);
 }
 
-void OrbitCamera::pan(double dxPixels,
-                      double dyPixels,
-                      double viewHeightPixels) {
+void OrbitCamera::pan(double dxPixels, double dyPixels, double viewHeightPixels) {
     const double perPixel = 2.0 * distance * std::tan(radians(fieldOfView) / 2.0) / std::max(viewHeightPixels, 1.0);
     const Axes screen = axesAlong(toEye() * -1.0);
     target = target - screen.right * (dxPixels * perPixel) + screen.up * (dyPixels * perPixel);
@@ -78,8 +71,7 @@ void OrbitCamera::pan(double dxPixels,
 
 void OrbitCamera::dolly(double factor) { distance = std::clamp(distance * factor, nearest, farthest); }
 
-void OrbitCamera::frame(const Bounds3& box,
-                        ViewSize size) {
+void OrbitCamera::frame(const Bounds3& box, ViewSize size) {
     constexpr double margin = 1.05;  // room around what is framed
     target = box.middle();
     const double radius = std::max(length(box.max - box.min) / 2.0, 1.0);
@@ -122,14 +114,12 @@ View OrbitCamera::view(ViewSize size) const {
     return view;
 }
 
-Ray rayThrough(const View& view,
-               PicturePoint at) {
+Ray rayThrough(const View& view, PicturePoint at) {
     return {view.eye, normalized(view.forward * view.focal + view.right * (at.x - view.size.width / 2.0) -
                                  view.up * (at.y - view.size.height / 2.0))};
 }
 
-std::optional<PicturePoint> pictureOf(const View& view,
-                                      Vec3 point) {
+std::optional<PicturePoint> pictureOf(const View& view, Vec3 point) {
     const Vec3 seen = point - view.eye;
     const double ahead = dot(seen, view.forward);
     if (ahead <= 1e-9) {

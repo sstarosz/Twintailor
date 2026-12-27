@@ -6,15 +6,12 @@
   struct keep plain names. clang-tidy checks it, except a private
   `static constexpr` member, which it cannot tell from a public one.
 - Every body of `if`, `else`, `for`, `while` and `do` stands in curly braces.
-- The parameters of a function stand one under another, also two short ones. The
-  arguments of a call stay on one line while they fit. A line is at most 140
-  characters.
-- clang-format 22 lays out all C++, through `node cmake/format.mjs`
-  ([how to run it](building.md#layout-of-the-code)). A script is needed because
-  clang-format's option for one parameter per line (`BinPackParameters:
-  AlwaysOnePerLine`) also breaks `std::expected<void, std::string>` at the comma,
-  in versions 21 to 23, and no option prevents it. When a version keeps such
-  types whole, the script can go.
+- The parameters of a function stand on one line while they fit, else one under
+  another. A line is at most 140 characters.
+- clang-format lays out all C++ ([how to run it](building.md#layout-of-the-code)).
+  Its setting for one parameter per line in short functions too
+  (`BinPackParameters: AlwaysOnePerLine`) is not used, because it also breaks
+  types such as `std::expected<void, std::string>` at the comma.
 - clang-tidy reads all C++. Some checks are not asked of the tests, benchmarks and
   probes; `cmake/Twintailor.cmake` says which and why.
 

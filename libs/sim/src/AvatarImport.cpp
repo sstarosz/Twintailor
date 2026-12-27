@@ -30,9 +30,7 @@ constexpr Vec3 directionOf(Axis axis) {
 // The file's directions that become the document's x, y and z.
 struct Frame {
     Vec3 right, up, facing;
-    constexpr explicit Frame(const AvatarImport& how)
-        : up(directionOf(how.up)),
-          facing(directionOf(how.facing)) {
+    constexpr explicit Frame(const AvatarImport& how) : up(directionOf(how.up)), facing(directionOf(how.facing)) {
         right = cross(up, facing);
     }
     constexpr Vec3 turn(Vec3 file) const { return {dot(file, right), dot(file, up), dot(file, facing)}; }
@@ -41,8 +39,7 @@ struct Frame {
 
 // `how` with `moved` set so that a surface whose faces lie in the box `own`, as
 // its file has it, stands on the floor in the middle of x and z.
-AvatarImport stoodOn(const Bounds3& own,
-                     AvatarImport how) {
+AvatarImport stoodOn(const Bounds3& own, AvatarImport how) {
     // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
     const Frame frame(how);
     const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
@@ -80,10 +77,7 @@ Vec3 sizeOf(const BodySurface& file) {
     return box.max - box.min;
 }
 
-double along(Vec3 size,
-             Axis axis) {
-    return std::abs(dot(size, directionOf(axis)));
-}
+double along(Vec3 size, Axis axis) { return std::abs(dot(size, directionOf(axis))); }
 
 Axis usualFacing(Axis up) {
     switch (up) {
@@ -114,13 +108,9 @@ AvatarImport guessImport(const BodySurface& file) {
     return stoodOn(own, how);
 }
 
-AvatarImport standing(const BodySurface& file,
-                      AvatarImport how) {
-    return stoodOn(boxOfFaces(file), how);
-}
+AvatarImport standing(const BodySurface& file, AvatarImport how) { return stoodOn(boxOfFaces(file), how); }
 
-BodySurface imported(const BodySurface& file,
-                     const AvatarImport& how) {
+BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     const Frame frame(how);
     BodySurface surface{.points = {}, .triangles = file.triangles};
     surface.points.reserve(file.points.size());
@@ -131,20 +121,12 @@ BodySurface imported(const BodySurface& file,
     return surface;
 }
 
-Avatar avatarOf(const BodySurface& file,
-                std::string name,
-                const AvatarImport& readAs) {
+Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs) {
     return {.name = std::move(name), .surface = imported(file, readAs), .readAs = readAs};
 }
 
-Vec3 inFile(const AvatarImport& how,
-            Vec3 point) {
-    return Frame(how).turnBack((point - how.moved) * (1.0 / how.cmPerUnit()));
-}
+Vec3 inFile(const AvatarImport& how, Vec3 point) { return Frame(how).turnBack((point - how.moved) * (1.0 / how.cmPerUnit())); }
 
-Vec3 directionInFile(const AvatarImport& how,
-                     Vec3 direction) {
-    return Frame(how).turnBack(direction);
-}
+Vec3 directionInFile(const AvatarImport& how, Vec3 direction) { return Frame(how).turnBack(direction); }
 
 }  // namespace twintailor::sim

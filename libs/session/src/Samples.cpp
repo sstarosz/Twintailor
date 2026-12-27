@@ -20,9 +20,7 @@ namespace {
 
 // A layer called for what it is for, as a pattern maker says it ("Neck point"), not by its kind.
 template <class Op>
-OpRef<Op> named(Document& doc,
-                OpRef<Op> layer,
-                std::string name) {
+OpRef<Op> named(Document& doc, OpRef<Op> layer, std::string name) {
     doc.rename(OpId(layer), std::move(name));
     return layer;
 }
@@ -239,8 +237,7 @@ Document tshirtBody() {
 // it. The right one is a mirrored instance. The cap is not measured from the
 // armhole: the default sizes make the two about as long. Right and left are
 // the wearer's: the left arm is at +x.
-void addSleeves(Document& doc,
-                const Shirt& shirt) {
+void addSleeves(Document& doc, const Shirt& shirt) {
     const Param bicep = doc.add(Parameter{.name = "bicep", .value = 32_cm});
     const Param length = doc.add(Parameter{.name = "sleeve_length", .value = 12_cm});  // under the arm
     const Param capHeight = doc.add(Parameter{.name = "cap_height", .value = 9_cm});
@@ -715,8 +712,7 @@ struct FlaredSkirt {
     Param waist, length, flare, pleats;
 };
 
-FlaredSkirt addFlaredPleatedSkirt(Document& doc,
-                                  Band made) {
+FlaredSkirt addFlaredPleatedSkirt(Document& doc, Band made) {
     const Param waist = doc.add(Parameter{.name = "waist", .value = 72_cm});
     const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
     const Param flare = doc.add(Parameter{.name = "flare", .value = 60_deg, .unit = Unit::Angle});
@@ -1049,8 +1045,7 @@ Document fittedShirtAndTrousers() {
 // A cropped jacket, open in front, to be worn over the fitted shirt: a back, a front for each side and two long
 // sleeves. A front is cut away from its point under the bust in a curve to the side seam, and the back has a notch in
 // the middle of its hem. The right front and the right sleeve are mirrored instances.
-void addCroppedJacket(Document& doc,
-                      FabricId fabric) {
+void addCroppedJacket(Document& doc, FabricId fabric) {
     const Param bust = doc.add(Parameter{.name = "jacket_bust", .value = 93_cm});        // its ease and the shirt under it included
     const Param backWidth = doc.add(Parameter{.name = "jacket_back", .value = 44_cm});   // narrower than the fronts, which hang open
     const Param waistIn = doc.add(Parameter{.name = "jacket_waist_in", .value = 4_cm});  // each side of the back, at its hem

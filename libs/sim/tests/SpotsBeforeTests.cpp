@@ -28,8 +28,7 @@ struct Sheet {
     PanelMesh mesh() const { return meshOf(doc, evaluate(doc)).panels[0]; }
 };
 
-std::vector<bool> sewnAlong(const PanelMesh& mesh,
-                            const std::vector<EdgeRef>& edges) {
+std::vector<bool> sewnAlong(const PanelMesh& mesh, const std::vector<EdgeRef>& edges) {
     std::vector<bool> sewn(mesh.points.size());
     for (const EdgeRef& edge : edges) {
         for (const uint32_t i : mesh.along(edge)->points) {
@@ -94,9 +93,7 @@ TEST_CASE("a crease that moves in its panel keeps its place in the drape") {
 namespace {
 
 // How far any point is from its own spot, the one it has on the flat panel.
-double furthestFromItself(const PanelMesh& now,
-                          const std::vector<EdgeRef>& sewn,
-                          const PanelMesh& was) {
+double furthestFromItself(const PanelMesh& now, const std::vector<EdgeRef>& sewn, const PanelMesh& was) {
     const std::vector<Spot> spots = spotsBefore(now, sewnAlong(now, sewn), was);
     double off = 0.0;
     for (std::size_t i = 0; i < spots.size(); ++i) {

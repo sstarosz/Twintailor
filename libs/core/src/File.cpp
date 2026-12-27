@@ -137,8 +137,7 @@ std::vector<long long> extras(const OpData& data) {
     }
     return {};
 }
-bool setExtras(OpData& data,
-               const std::vector<long long>& values) {
+bool setExtras(OpData& data, const std::vector<long long>& values) {
     // A point saved without how its place is measured is at a share of its edge.
     if (std::holds_alternative<AddPoint>(data) && values.empty()) {
         return true;
@@ -202,9 +201,7 @@ using Kind = ExprNode::Kind;
 // Appends to `out`, as std::format writes it: {} gives a number as the shortest
 // text that reads back as the same one, which every number in a file is.
 template <class... Values>
-void add(std::string& out,
-         std::format_string<Values...> format,
-         Values&&... values) {
+void add(std::string& out, std::format_string<Values...> format, Values&&... values) {
     std::format_to(std::back_inserter(out), format, std::forward<Values>(values)...);
 }
 
@@ -224,8 +221,7 @@ std::string quoted(const std::string& text) {
 }
 
 // A formula in prefix form: "+ p 3 n 1.5" is parameter 3 plus 1.5.
-void write(std::string& out,
-           const ExprNode& node) {
+void write(std::string& out, const ExprNode& node) {
     switch (node.kind) {
     case Kind::Number: add(out, " n {}", node.number); return;
     case Kind::Parameter: add(out, " p {}", node.parameter.value); return;
@@ -246,25 +242,19 @@ void write(std::string& out,
         write(out, *node.b);
     }
 }
-void write(std::string& out,
-           const Expr& expr) {
-    write(out, ExprAccess::node(expr));
-}
+void write(std::string& out, const Expr& expr) { write(out, ExprAccess::node(expr)); }
 
-void writeVia(std::string& out,
-              const std::vector<OpId>& via) {
+void writeVia(std::string& out, const std::vector<OpId>& via) {
     add(out, " {}", via.size());
     for (OpId op : via) {
         add(out, " {}", op.value);
     }
 }
-void write(std::string& out,
-           const EdgeRef& edge) {
+void write(std::string& out, const EdgeRef& edge) {
     add(out, " e {} {}", edge.op.value, edge.role);
     writeVia(out, edge.via);
 }
-void write(std::string& out,
-           const Reference& reference) {
+void write(std::string& out, const Reference& reference) {
     if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) {
         write(out, *edge);
     } else if (const CornerRef* corner = std::get_if<CornerRef>(&reference)) {
@@ -284,8 +274,7 @@ void write(std::string& out,
 // The avatar's lines come last: its name and how many points and triangles
 // follow, how its file was read (only if not as it was), then a line for each
 // point and triangle.
-void write(std::string& out,
-           const Avatar& avatar) {
+void write(std::string& out, const Avatar& avatar) {
     add(out, "avatar {} {} {}\n", quoted(avatar.name), avatar.surface.points.size(), avatar.surface.triangles.size());
     if (const AvatarImport& as = avatar.readAs; as != AvatarImport{}) {
         add(out, "import {} {} {} {} {} {} {}\n", as.unit, as.rescale, axisNames[std::to_underlying(as.up)],
@@ -311,8 +300,7 @@ void write(std::string& out,
 // each particle goes ("s") and one for where it was when near cloth was last
 // searched for and how much further round it ("n"), and one for each that was stopped ("r"), and one for where each was
 // when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
-void write(std::string& out,
-           const SceneState& state) {
+void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.inactive) {
         add(out, "frozen {}\n", panel.value);
     }
@@ -400,8 +388,7 @@ void write(std::string& out,
 
 }  // namespace
 
-std::string toText(const Document& doc,
-                   const SceneState& state) {
+std::string toText(const Document& doc, const SceneState& state) {
     std::string out = std::format("{} {}\nnext {}\n", programWord, formatVersion, DocumentAccess::nextId(doc));
     for (Param id : doc.parameters()) {
         const Parameter& parameter = doc.get(id);
@@ -531,16 +518,14 @@ std::string toText(const Document& doc,
 namespace {
 
 template <std::size_t... I>
-std::optional<OpData> emptyOperation(std::size_t index,
-                                     std::index_sequence<I...>) {
+std::optional<OpData> emptyOperation(std::size_t index, std::index_sequence<I...>) {
     std::optional<OpData> made;
     (void)((index == I ? (made.emplace(std::in_place_index<I>), true) : false) || ...);
     return made;
 }
 // Where `name` is among `names`: which type, unit or axis a file means by it.
 template <std::size_t N>
-std::optional<std::size_t> placeOf(const std::array<std::string_view, N>& names,
-                                   std::string_view name) {
+std::optional<std::size_t> placeOf(const std::array<std::string_view, N>& names, std::string_view name) {
     const auto found = std::ranges::find(names, name);
     if (found == names.end()) {
         return std::nullopt;
@@ -630,8 +615,7 @@ public:
     }
 
 private:
-    uint32_t idFrom(long long least,
-                    const char* otherwise) {
+    uint32_t idFrom(long long least, const char* otherwise) {
         const long long value = whole();
         if (value < least || value > 4000000000LL) {
             throw Problem{otherwise};
@@ -652,8 +636,7 @@ private:
 // deeper one is damage, and reading it could run out of stack.
 constexpr int deepestFormula = 1000;
 
-Expr readExpr(Words& words,
-              int depth = 0) {
+Expr readExpr(Words& words, int depth = 0) {
     if (depth > deepestFormula) {
         throw Problem{"a formula is nested too deeply"};
     }
@@ -779,9 +762,7 @@ AvatarImport readImport(Words& words) {
 }
 
 // Three of the first `count` particles or points.
-std::array<uint32_t, 3> readTriangle(Words& words,
-                                     std::size_t count,
-                                     const char* otherwise) {
+std::array<uint32_t, 3> readTriangle(Words& words, std::size_t count, const char* otherwise) {
     std::array<uint32_t, 3> triangle{};
     for (uint32_t& corner : triangle) {
         const long long point = words.whole();
@@ -850,8 +831,7 @@ public:
     }
 
 private:
-    void readFirstLine(const std::string& what,
-                       Words& words) {
+    void readFirstLine(const std::string& what, Words& words) {
         if (what != programWord) {
             throw Problem{"this is not a Twintailor file"};
         }
@@ -872,8 +852,7 @@ private:
     }
 
     // A line after the first, by the word it begins with.
-    void readLine(const std::string& what,
-                  Words& words) {
+    void readLine(const std::string& what, Words& words) {
         using Read = void (Reader::*)(Words&);
         static constexpr auto kinds = std::to_array<std::pair<std::string_view, Read>>({
             {"next", &Reader::readNext},
@@ -1535,8 +1514,7 @@ enum class Written : uint8_t { All, NotOpened, NotAll };
 // empty or half.
 #ifdef _WIN32
 
-Written writeToDisk(const std::filesystem::path& file,
-                    std::string_view text) {
+Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
     void* const opened = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) {
         return Written::NotOpened;
@@ -1554,15 +1532,13 @@ Written writeToDisk(const std::filesystem::path& file,
 }
 
 // Puts the file `from` in the place of `to` in one step, which the disk has when it returns.
-bool moveOver(const std::filesystem::path& from,
-              const std::filesystem::path& to) {
+bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to) {
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
 #else
 
-Written writeToDisk(const std::filesystem::path& file,
-                    std::string_view text) {
+Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
     const int opened = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (opened < 0) {
         return Written::NotOpened;
@@ -1581,8 +1557,7 @@ Written writeToDisk(const std::filesystem::path& file,
 }
 
 // Puts the file `from` in the place of `to` in one step, which the disk has when it returns.
-bool moveOver(const std::filesystem::path& from,
-              const std::filesystem::path& to) {
+bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to) {
     std::error_code failed;
     std::filesystem::rename(from, to, failed);
     if (failed) {
@@ -1601,8 +1576,7 @@ bool moveOver(const std::filesystem::path& from,
 // As moveOver. On Windows that fails while another program holds `to`, which may
 // be only for a moment, so it is tried again after growing waits, about half a
 // second in all.
-bool replaceFile(const std::filesystem::path& from,
-                 const std::filesystem::path& to) {
+bool replaceFile(const std::filesystem::path& from, const std::filesystem::path& to) {
     using std::chrono::milliseconds;
     bool moved = moveOver(from, to);
     for (milliseconds wait{1}; !moved && wait <= milliseconds{256}; wait *= 2) {
@@ -1616,8 +1590,7 @@ bool replaceFile(const std::filesystem::path& from,
 
 std::filesystem::path filePath(std::string_view utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
 
-std::string writeFile(const std::string& path,
-                      std::string_view text) {
+std::string writeFile(const std::string& path, std::string_view text) {
     const std::filesystem::path target = filePath(path);
     std::filesystem::path beside = target;
     beside += ".saving";
@@ -1637,11 +1610,7 @@ std::string writeFile(const std::string& path,
     return {};
 }
 
-std::string save(const Document& doc,
-                 const std::string& path,
-                 const SceneState& state) {
-    return writeFile(path, toText(doc, state));
-}
+std::string save(const Document& doc, const std::string& path, const SceneState& state) { return writeFile(path, toText(doc, state)); }
 
 std::variant<SavedScene, FileError> open(const std::string& path) {
     // All of it at once, into a string of its size: running out of memory is then

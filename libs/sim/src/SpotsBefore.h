@@ -18,8 +18,6 @@ struct Spot {
     Vec2 at;
     double above = 0.0;  // cm in front of the cloth there
 };
-std::vector<Spot> spotsBefore(const PanelMesh& now,
-                              const std::vector<bool>& sewn,
-                              const PanelMesh& was);
+std::vector<Spot> spotsBefore(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was);
 
 }  // namespace twintailor::sim

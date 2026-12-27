@@ -43,21 +43,13 @@ Box boxOf(const sim::Placement& at) {
     return box;
 }
 
-void set(Picture& picture,
-         int x,
-         int y,
-         uint8_t colour) {
+void set(Picture& picture, int x, int y, uint8_t colour) {
     if (x >= 0 && y >= 0 && x < picture.width && y < picture.height) {
         picture.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x)] = colour;
     }
 }
 
-void line(Picture& picture,
-          double x0,
-          double y0,
-          double x1,
-          double y1,
-          uint8_t colour) {
+void line(Picture& picture, double x0, double y0, double x1, double y1, uint8_t colour) {
     const int steps = static_cast<int>(std::max(std::abs(x1 - x0), std::abs(y1 - y0))) + 1;
     for (int k = 0; k <= steps; ++k) {
         set(picture, static_cast<int>(std::lround(x0 + (x1 - x0) * k / steps)), static_cast<int>(std::lround(y0 + (y1 - y0) * k / steps)),
@@ -66,10 +58,7 @@ void line(Picture& picture,
 }
 
 // A bar 10 cm long at the lower left of a part of the picture.
-void bar(Picture& picture,
-         int left,
-         int bottom,
-         double pixelsACm) {
+void bar(Picture& picture, int left, int bottom, double pixelsACm) {
     for (int thick = 0; thick < 3; ++thick) {
         line(picture, left + 8, bottom - 8 - thick, left + 8 + 10.0 * pixelsACm, bottom - 8 - thick, barColour);
     }
@@ -181,16 +170,13 @@ uint32_t crcOf(const std::string& bytes) {
     return ~crc;
 }
 
-void fourBytes(std::string& to,
-               uint32_t value) {
+void fourBytes(std::string& to, uint32_t value) {
     for (const int shift : {24, 16, 8, 0}) {
         to.push_back(static_cast<char>((value >> shift) & 0xFFU));
     }
 }
 
-void chunk(std::string& file,
-           const char* kind,
-           const std::string& data) {
+void chunk(std::string& file, const char* kind, const std::string& data) {
     fourBytes(file, static_cast<uint32_t>(data.size()));
     const std::string checked = kind + data;
     file += checked;
@@ -198,12 +184,7 @@ void chunk(std::string& file,
 }
 
 // A PNG of rows of bytes, as many a pixel as its kind of colour has (3: numbers of the palette, 2: red, green and blue).
-bool writePngOf(const std::filesystem::path& file,
-                int width,
-                int height,
-                char kind,
-                const std::string& palette,
-                std::string_view bytes) {
+bool writePngOf(const std::filesystem::path& file, int width, int height, char kind, const std::string& palette, std::string_view bytes) {
     std::string out("\x89PNG\r\n\x1a\n", 8);
     std::string header;
     fourBytes(header, static_cast<uint32_t>(width));
@@ -302,10 +283,7 @@ std::optional<Sheet> readSheet(const std::filesystem::path& folder) {
 }
 
 // One run's side of a case on the page: its numbers and its picture.
-void cell(std::ostream& page,
-          const Sheet& sheet,
-          const SheetCase& one,
-          const std::filesystem::path& picturesAt) {
+void cell(std::ostream& page, const Sheet& sheet, const SheetCase& one, const std::filesystem::path& picturesAt) {
     const auto at = [&](const std::string& file) { return inHtml((picturesAt / file).generic_string()); };
     page << "<td><div class=\"run\">" << inHtml(sheet.name) << "</div><table class=\"numbers\"><tr>";
     for (const std::string& column : sheet.columns) {
@@ -332,9 +310,7 @@ void cell(std::ostream& page,
 
 }  // namespace
 
-Picture pictureOf(const sim::ClothMesh& mesh,
-                  const sim::Placement& start,
-                  const sim::Placement& draped) {
+Picture pictureOf(const sim::ClothMesh& mesh, const sim::Placement& start, const sim::Placement& draped) {
     Box shown = boxOf(draped);
     const Box atStart = boxOf(start);
     shown.take(atStart.low), shown.take(atStart.high);
@@ -361,8 +337,7 @@ Picture pictureOf(const sim::ClothMesh& mesh,
     return picture;
 }
 
-bool writePng(const std::filesystem::path& file,
-              const Picture& picture) {
+bool writePng(const std::filesystem::path& file, const Picture& picture) {
     std::string palette(static_cast<std::size_t>(backFrom + shades) * 3, '\0');
     const auto colour = [&](std::size_t at, std::array<uint8_t, 3> rgb, double lit) {
         for (std::size_t k = 0; k < 3; ++k) {
@@ -378,10 +353,7 @@ bool writePng(const std::filesystem::path& file,
                       {reinterpret_cast<const char*>(picture.pixels.data()), picture.pixels.size()});
 }
 
-bool writePng(const std::filesystem::path& file,
-              int width,
-              int height,
-              std::span<const uint8_t> pixels) {
+bool writePng(const std::filesystem::path& file, int width, int height, std::span<const uint8_t> pixels) {
     std::string colours;
     colours.reserve(pixels.size() / 4 * 3);
     for (std::size_t k = 0; k + 3 < pixels.size(); k += 4) {

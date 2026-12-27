@@ -14,8 +14,7 @@ struct Vertex {
     CornerRef name;
     Vec2 position;
     bool seam = false;  // an end of a full ring's closing slit, which is not a corner of the cloth: not drawn, not picked
-    friend bool operator==(const Vertex&,
-                           const Vertex&) = default;
+    friend bool operator==(const Vertex&, const Vertex&) = default;
 };
 
 // A circular arc from an edge's start vertex to its end vertex.
@@ -23,8 +22,7 @@ struct Arc {
     Vec2 center;
     double radius = 0.0;
     double sweep = 0.0;  // degrees; positive is counter-clockwise
-    friend bool operator==(const Arc&,
-                           const Arc&) = default;
+    friend bool operator==(const Arc&, const Arc&) = default;
 };
 
 // A free curve (a cubic Bezier) from an edge's start vertex to its end
@@ -33,8 +31,7 @@ struct Arc {
 struct CubicCurve {
     Vec2 control1;
     Vec2 control2;
-    friend bool operator==(const CubicCurve&,
-                           const CubicCurve&) = default;
+    friend bool operator==(const CubicCurve&, const CubicCurve&) = default;
 };
 
 // An edge is straight unless it has an arc or a free curve; never both.
@@ -45,8 +42,7 @@ struct Edge {
     std::optional<Arc> arc{};
     std::optional<CubicCurve> cubic{};
     bool seam = false;  // a join that is not an edge of the cloth (a full ring's closing slit): not drawn, not measured
-    friend bool operator==(const Edge&,
-                           const Edge&) = default;
+    friend bool operator==(const Edge&, const Edge&) = default;
 };
 
 // An end of a line drawn by LineBetween, as a corner of its own that later lines
@@ -57,8 +53,7 @@ struct InnerPoint {
     Vec2 position;
     std::optional<CornerRef> anchor{};
     Vec2 offset{};
-    friend bool operator==(const InnerPoint&,
-                           const InnerPoint&) = default;
+    friend bool operator==(const InnerPoint&, const InnerPoint&) = default;
 };
 
 // How the cloth is pressed along an internal line (Crease): turned `angle` degrees there, positive
@@ -69,8 +64,7 @@ struct Fold {
     double angle = 0.0;
     double hold = 1.0;
     double opens = 0.0;
-    friend bool operator==(const Fold&,
-                           const Fold&) = default;
+    friend bool operator==(const Fold&, const Fold&) = default;
 };
 
 // A line drawn inside the outline. One drawn by LineBetween has its two ends
@@ -92,8 +86,7 @@ struct InternalLine {
     std::optional<CubicCurve> cubic{};  // its shape when it is highest nearer one end; without it, an arc
     std::vector<Vec2> flat{};           // empty, or its points from start to end on the flat panel when trued
     std::optional<Fold> fold{};         // set by a Crease layer: the cloth is pressed along the line
-    friend bool operator==(const InternalLine&,
-                           const InternalLine&) = default;
+    friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 
 // The line a Mirror operation reflected across.
@@ -101,8 +94,7 @@ struct SymmetryAxis {
     OpId mirror;
     Vec2 start;
     Vec2 end;
-    friend bool operator==(const SymmetryAxis&,
-                           const SymmetryAxis&) = default;
+    friend bool operator==(const SymmetryAxis&, const SymmetryAxis&) = default;
 };
 
 // A knife pleat as the cloth lies flat (a box pleat is two): the stretch of the
@@ -146,8 +138,7 @@ struct Pleat {
     std::array<LineRef, 2> folds{};
     std::array<Fold, 2> pressed{Fold{-180.0, 1.0, 0.0}, Fold{180.0, 1.0, 0.0}};
     std::array<bool, 2> creased{false, false};
-    friend bool operator==(const Pleat&,
-                           const Pleat&) = default;
+    friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 
 struct Pattern {
@@ -166,11 +157,9 @@ struct Pattern {
     const Edge& edge(const EdgeRef& edge) const;
     const InternalLine& line(LineRef line) const;
     // An edge's length along its curve, from its start as far as the share `upTo` of it.
-    double length(const EdgeRef& edge,
-                  double upTo = 1.0) const;
+    double length(const EdgeRef& edge, double upTo = 1.0) const;
     Vec2 position(const CornerRef& corner) const;
-    friend bool operator==(const Pattern&,
-                           const Pattern&) = default;
+    friend bool operator==(const Pattern&, const Pattern&) = default;
 };
 
 }  // namespace twintailor

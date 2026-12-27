@@ -21,9 +21,7 @@ struct Met {
     double u, v;  // the shares of its second and third corners where it is met
 };
 template <class Counts>
-std::optional<Met> nearestMet(const Scene& scene,
-                              const Ray& ray,
-                              const Counts& counts) {
+std::optional<Met> nearestMet(const Scene& scene, const Ray& ray, const Counts& counts) {
     std::optional<Met> nearest;
     for (std::size_t s = 0; s < scene.surfaces.size(); ++s) {
         const Surface& surface = scene.surfaces[s];
@@ -68,9 +66,7 @@ bool seen(const Surface& surface) { return !surface.nearestOnly || surface.panel
 
 }  // namespace
 
-std::optional<SurfaceSpot> bodyAt(const Scene& scene,
-                                  const View& view,
-                                  PicturePoint at) {
+std::optional<SurfaceSpot> bodyAt(const Scene& scene, const View& view, PicturePoint at) {
     // The body is the surface that shows no panel.
     const std::optional<Met> met = nearestMet(scene, rayThrough(view, at), [](const Surface& surface) { return !surface.panel; });
     if (!met) {
@@ -79,9 +75,7 @@ std::optional<SurfaceSpot> bodyAt(const Scene& scene,
     return SurfaceSpot{static_cast<std::uint32_t>(met->triangle), met->u, met->v};
 }
 
-std::optional<PanelId> panelAt(const Scene& scene,
-                               const View& view,
-                               PicturePoint at) {
+std::optional<PanelId> panelAt(const Scene& scene, const View& view, PicturePoint at) {
     const std::optional<Met> met = nearestMet(scene, rayThrough(view, at), seen);
     if (!met) {
         return std::nullopt;
@@ -89,9 +83,7 @@ std::optional<PanelId> panelAt(const Scene& scene,
     return scene.surfaces[met->surface].panel;
 }
 
-std::optional<ClothHit> clothAt(const Scene& scene,
-                                const View& view,
-                                PicturePoint at) {
+std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoint at) {
     const Ray ray = rayThrough(view, at);
     const std::optional<Met> met = nearestMet(scene, ray, seen);
     if (!met || !scene.surfaces[met->surface].panel) {
@@ -148,8 +140,7 @@ std::optional<ClothHit> clothAt(const Scene& scene,
     return hit;
 }
 
-std::optional<Vec2> flatOf(const sim::ClothMesh& mesh,
-                           const ClothHit& hit) {
+std::optional<Vec2> flatOf(const sim::ClothMesh& mesh, const ClothHit& hit) {
     const sim::PanelMesh* panel = mesh.find(hit.panel);
     if (!panel || std::ranges::any_of(hit.particles, [&](std::uint32_t p) { return p >= panel->points.size(); })) {
         return std::nullopt;
@@ -161,10 +152,7 @@ std::optional<Vec2> flatOf(const sim::ClothMesh& mesh,
     return flat;
 }
 
-std::optional<Vec3> acrossTheView(const View& view,
-                                  Vec3 held,
-                                  PicturePoint pressed,
-                                  PicturePoint now) {
+std::optional<Vec3> acrossTheView(const View& view, Vec3 held, PicturePoint pressed, PicturePoint now) {
     const std::optional<Vec3> from = onPlane(rayThrough(view, pressed), held, view.forward);
     const std::optional<Vec3> to = onPlane(rayThrough(view, now), held, view.forward);
     if (!from || !to) {

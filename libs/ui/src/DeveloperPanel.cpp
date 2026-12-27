@@ -80,8 +80,7 @@ QString count(std::size_t value) {
 }
 
 // The hottest colour's meaning, with its unit.
-QString topText(sim::Watched what,
-                double top) {
+QString topText(sim::Watched what, double top) {
     switch (what) {
     case sim::Watched::PairsLookedAt: return QString("%1 pairs").arg(count(static_cast<std::size_t>(std::lround(top))));
     case sim::Watched::PushedOffCloth:
@@ -94,8 +93,7 @@ QString topText(sim::Watched what,
 }
 
 // A strip of the colours of heat, coolest on the left.
-QPixmap heatStrip(int width,
-                  int height) {
+QPixmap heatStrip(int width, int height) {
     QPixmap strip(width, height);
     QPainter painter(&strip);
     const auto colours = static_cast<int>(render::heat.size());
@@ -107,8 +105,7 @@ QPixmap heatStrip(int width,
     return strip;
 }
 
-QLabel* quiet(const QString& text,
-              QWidget* parent) {
+QLabel* quiet(const QString& text, QWidget* parent) {
     auto* label = new QLabel(text, parent);
     label->setStyleSheet(theme::textColour(theme::quiet));
     return label;
@@ -126,15 +123,13 @@ public:
         setMinimumSize(300, 140);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
-    void showSteps(std::vector<sim::StepTimes> steps,
-                   std::vector<std::size_t> clothStarts) {
+    void showSteps(std::vector<sim::StepTimes> steps, std::vector<std::size_t> clothStarts) {
         m_steps = std::move(steps);
         m_clothStarts = std::move(clothStarts);
         update();
     }
     // Whether a group's parts are told apart, or stand as one.
-    void showParts(const sim::StepGroup& group,
-                   bool shown) {
+    void showParts(const sim::StepGroup& group, bool shown) {
         m_opened[indexOf(group)] = shown;
         update();
     }
@@ -360,8 +355,7 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     side->addStretch(1);
 }
 
-void DeveloperPanel::showScale(sim::Watched watching,
-                               double top) {
+void DeveloperPanel::showScale(sim::Watched watching, double top) {
     const QString text = watching == sim::Watched::Nothing ? QString("The cloth has its own colours.") : topText(watching, top);
     if (m_scale->text() != text) {
         m_scale->setText(text);
@@ -370,8 +364,7 @@ void DeveloperPanel::showScale(sim::Watched watching,
 
 sim::Watched DeveloperPanel::chosenWatch() const { return static_cast<sim::Watched>(m_watch->currentIndex()); }
 
-void DeveloperPanel::showTimes(const session::FrameTimes& times,
-                               const std::optional<session::FrameTimes::Cloth>& cloth) {
+void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth) {
     m_frames->setText(QString::fromStdString(times.text(cloth)));
     m_chart->showSteps(times.steps(), times.clothStarts());
     const session::FrameTimes::Times whole = times.ofSteps();

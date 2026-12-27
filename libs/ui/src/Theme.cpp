@@ -57,8 +57,7 @@ void apply(QApplication& app) {
 
 QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }
 
-QString cardButtons(const QString& card,
-                    const QString& apply) {
+QString cardButtons(const QString& card, const QString& apply) {
     // A chosen button is amber. The apply button looks as the others do, and turns amber under the pointer:
     // amber that is always on would read as chosen. One that is switched off is neither.
     // Its words lie on the cloth, which may be as pale as they are.

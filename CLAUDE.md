@@ -90,11 +90,9 @@ These are goals. Where the program falls short of them is in
   fields of a plain struct do not.
 - Curly braces always: also round one line after `if`, `else`, `for`, `while`
   and `do`.
-- Parameters of a function stand one under another, also two short ones; the
-  arguments of a call stay on one line while they fit.
-- clang-format lays out all C++, not you: run `node cmake/format.mjs` before a
-  commit, never clang-format by itself or an editor's format on save
-  ([how to get it](docs/building.md#layout-of-the-code)). GitHub stops a pull
+- Parameters that do not fit on one line stand one under another.
+- clang-format lays out all C++ (`.clang-format`): run it on the files you
+  changed ([how](docs/building.md#layout-of-the-code)). GitHub stops a pull
   request that is laid out otherwise.
 - clang-tidy (`.clang-tidy`) reads all C++: the libraries, the program, the tests
   and the probes. A finding is mended, not switched off; where it is wrong, a

@@ -6,17 +6,14 @@
 
 namespace twintailor::session {
 
-bool sewn(const Document& doc,
-          PanelId panel) {
+bool sewn(const Document& doc, PanelId panel) {
     return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).sews(panel); });
 }
 
 namespace {
 
 // The seam of the document, other than `except`, that sews what `seam` sews; none if there is none.
-std::optional<SeamId> sameAs(const Document& doc,
-                             const Seam& seam,
-                             std::optional<SeamId> except = std::nullopt) {
+std::optional<SeamId> sameAs(const Document& doc, const Seam& seam, std::optional<SeamId> except = std::nullopt) {
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         if (id == except || !sewn.sewsAs(seam)) {
@@ -27,24 +24,21 @@ std::optional<SeamId> sameAs(const Document& doc,
     return std::nullopt;
 }
 
-std::string alreadySewn(const Document& doc,
-                        SeamId there) {
+std::string alreadySewn(const Document& doc, SeamId there) {
     return doc.get(there).on ? "These edges are already sewn together this way."
                              : "These edges have this seam already, switched off. Switch it on with the button on its card.";
 }
 
 }  // namespace
 
-std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc,
-                                                         const Result&) const {
+std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
     if (const std::optional<SeamId> there = sameAs(doc, seam)) {
         return std::unexpected(alreadySewn(doc, *there));
     }
     return Done{doc.add(seam)};  // throws for a panel that is not there
 }
 
-std::expected<Nothing, std::string> SetSeam::apply(Document& doc,
-                                                   const Result&) const {
+std::expected<Nothing, std::string> SetSeam::apply(Document& doc, const Result&) const {
     static_cast<void>(doc.get(seam));  // it is there
     if (const std::optional<SeamId> there = sameAs(doc, value, seam)) {
         return std::unexpected(alreadySewn(doc, *there));
@@ -58,16 +52,14 @@ std::expected<Nothing, std::string> SetSeam::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SwitchSeam::apply(Document& doc,
-                                                      const Result&) const {
+std::expected<Nothing, std::string> SwitchSeam::apply(Document& doc, const Result&) const {
     Seam changed = doc.get(seam);
     changed.on = on;
     doc.set(seam, changed);
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> FoldSeam::apply(Document& doc,
-                                                    const Result&) const {
+std::expected<Nothing, std::string> FoldSeam::apply(Document& doc, const Result&) const {
     FoldSeam given = *this;
     if (pulled) {
         if (given.degrees) {
@@ -97,14 +89,12 @@ std::expected<Nothing, std::string> FoldSeam::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> RemoveSeam::apply(Document& doc,
-                                                      const Result&) const {
+std::expected<Nothing, std::string> RemoveSeam::apply(Document& doc, const Result&) const {
     doc.remove(seam);
     return Nothing{};
 }
 
-std::expected<SewInstances::Done, std::string> SewInstances::apply(Document& doc,
-                                                                   const Result&) const {
+std::expected<SewInstances::Done, std::string> SewInstances::apply(Document& doc, const Result&) const {
     std::vector<PanelId> followers;
     for (const PanelId panel : instances) {
         static_cast<void>(doc.get(panel));  // it is there

@@ -33,8 +33,7 @@ namespace {
 
 // Takes out what names something the document no longer has; how many went.
 template <class Id>
-std::size_t eraseGone(std::vector<Id>& list,
-                      const Document& doc) {
+std::size_t eraseGone(std::vector<Id>& list, const Document& doc) {
     return std::erase_if(list, [&](Id id) { return !doc.contains(id); });
 }
 
@@ -43,16 +42,13 @@ struct BodyInUse {
     bool present = true;
     bool ground = true;
     const sim::DistanceField* field = nullptr;
-    friend bool operator==(const BodyInUse&,
-                           const BodyInUse&) = default;
+    friend bool operator==(const BodyInUse&, const BodyInUse&) = default;
 };
 
 }  // namespace
 
 struct Session::State {
-    explicit State(Threading threading)
-        : mesher(threading),
-          simulation(std::make_unique<Simulation>(threading)) {}
+    explicit State(Threading threading) : mesher(threading), simulation(std::make_unique<Simulation>(threading)) {}
 
     std::optional<ActionLog> log;
     std::optional<std::pair<std::uint64_t, std::string_view>> previewed;  // the preview last noted: its edit and command
@@ -78,8 +74,7 @@ struct Session::State {
         BodyInUse body;
         std::vector<PanelId> inactive{}, frozen{};
         sim::Watched watched = sim::Watched::Nothing;
-        friend bool operator==(const Starting&,
-                               const Starting&) = default;
+        friend bool operator==(const Starting&, const Starting&) = default;
     };
     Starting starting;
     std::chrono::steady_clock::time_point changedAt;  // when it last became another
@@ -115,10 +110,7 @@ struct Session::State {
     }
 };
 
-Session::Session(Document document,
-                 Threading threading)
-    : m_editor(std::move(document)),
-      m_state(std::make_unique<State>(threading)) {
+Session::Session(Document document, Threading threading) : m_editor(std::move(document)), m_state(std::make_unique<State>(threading)) {
     followAvatar();
 }
 
@@ -126,10 +118,7 @@ Session::~Session() = default;
 
 // ---- The log -------------------------------------------------------------------------
 
-void Session::keepLog(std::string file,
-                      std::string heading) {
-    m_state->log.emplace(std::move(file), std::move(heading));
-}
+void Session::keepLog(std::string file, std::string heading) { m_state->log.emplace(std::move(file), std::move(heading)); }
 
 void Session::note(std::string_view what) {
     if (m_state->log) {
@@ -149,8 +138,7 @@ void Session::endLog() {
 
 void Session::noteCommand(std::string_view name) { note(name); }
 
-void Session::notePreview(Edit edit,
-                          std::string_view name) {
+void Session::notePreview(Edit edit, std::string_view name) {
     const std::pair shown{edit.number, name};
     if (!m_state->log || m_state->previewed == shown) {
         return;
@@ -402,8 +390,7 @@ void Session::dropCloth() {
     ++m_state->sceneVersion;
 }
 
-bool Session::preview(Edit edit,
-                      const PullCloth& pull) {
+bool Session::preview(Edit edit, const PullCloth& pull) {
     if (!m_editor.editing(edit)) {
         return false;
     }
@@ -627,9 +614,7 @@ namespace {
 
 // Puts `id` into the list or takes it out; whether that changed anything.
 template <class Id>
-bool keep(std::vector<Id>& list,
-          Id id,
-          bool in) {
+bool keep(std::vector<Id>& list, Id id, bool in) {
     if (std::ranges::contains(list, id) == in) {
         return false;
     }
@@ -645,8 +630,7 @@ bool keep(std::vector<Id>& list,
 
 // ---- Panels hidden, deactivated and frozen, seams and measurements hidden ---------------------------------
 
-void Session::setPanelShown(PanelId panel,
-                            bool shown) {
+void Session::setPanelShown(PanelId panel, bool shown) {
     if (!document().contains(panel) || !keep(m_state->scene.hidden, panel, !shown)) {
         return;
     }
@@ -657,8 +641,7 @@ void Session::setPanelShown(PanelId panel,
 bool Session::panelShown(PanelId panel) const { return !std::ranges::contains(m_state->scene.hidden, panel); }
 const std::vector<PanelId>& Session::hiddenPanels() const { return m_state->scene.hidden; }
 
-void Session::setPanelActive(PanelId panel,
-                             bool active) {
+void Session::setPanelActive(PanelId panel, bool active) {
     if (!document().contains(panel) || !keep(m_state->scene.inactive, panel, !active)) {
         return;
     }
@@ -669,8 +652,7 @@ void Session::setPanelActive(PanelId panel,
     tellWhatTakesPart(panel);
 }
 
-void Session::setPanelFrozen(PanelId panel,
-                             bool frozen) {
+void Session::setPanelFrozen(PanelId panel, bool frozen) {
     if (!document().contains(panel) || !keep(m_state->scene.frozen, panel, frozen)) {
         return;
     }
@@ -696,8 +678,7 @@ const std::vector<PanelId>& Session::inactivePanels() const { return m_state->sc
 bool Session::panelFrozen(PanelId panel) const { return std::ranges::contains(m_state->scene.frozen, panel); }
 const std::vector<PanelId>& Session::frozenPanels() const { return m_state->scene.frozen; }
 
-void Session::setSeamShown(SeamId seam,
-                           bool shown) {
+void Session::setSeamShown(SeamId seam, bool shown) {
     if (!document().contains(seam) || !keep(m_state->scene.hiddenSeams, seam, !shown)) {
         return;
     }
@@ -708,8 +689,7 @@ void Session::setSeamShown(SeamId seam,
 bool Session::seamShown(SeamId seam) const { return !std::ranges::contains(m_state->scene.hiddenSeams, seam); }
 const std::vector<SeamId>& Session::hiddenSeams() const { return m_state->scene.hiddenSeams; }
 
-void Session::setMeasurementShown(MeasurementId measurement,
-                                  bool shown) {
+void Session::setMeasurementShown(MeasurementId measurement, bool shown) {
     if (!document().contains(measurement) || !keep(m_state->scene.hiddenMeasurements, measurement, !shown)) {
         return;
     }
@@ -810,8 +790,7 @@ void Session::followAvatar() {
 //----------------------------------------------------------------------------
 // Another document, what is saved, and the export.
 
-bool Session::open(Document document,
-                   SceneState state) {
+bool Session::open(Document document, SceneState state) {
     note("Open a pattern");
     try {
         m_editor.replace(std::move(document));  // first: until it is done, nothing has changed

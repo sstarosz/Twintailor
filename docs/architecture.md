@@ -365,7 +365,7 @@ The budgets and the measured times are in
 - **Render's tests run under Vulkan's validation layers too**, where the SDK
   has them, and any report fails them: a picture that looks right does not say
   that Vulkan was used right.
-- **All C++ is laid out by clang-format** (`.clang-format`, `cmake/format.mjs`,
+- **All C++ is laid out by clang-format** (`.clang-format`,
   [conventions](conventions.md#layout-and-names-of-the-code)).
 - **All C++ is checked by clang-tidy** (`.clang-tidy`, decisions
   [0029](decisions/0029-clang-tidy-on-core.md),

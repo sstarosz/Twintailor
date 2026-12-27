@@ -52,9 +52,7 @@ namespace {
 // round caps is drawn so as well, flat, with a dot at each end and where the
 // line turns: a long curved edge 6 px wide at 4K costs 0.3 ms that way, against
 // 2.5 ms as a polyline and 1.4 ms as segments with round caps.
-void strokeSegments(QPainter& painter,
-                    const QPolygonF& points,
-                    bool closed) {
+void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
     QVector<QLineF> segments;
     segments.reserve(points.size());
     for (qsizetype i = 1; i < points.size(); ++i) {
@@ -106,15 +104,9 @@ void strokeSegments(QPainter& painter,
 
 constexpr double reach = 10.0;  // how close, in pixels, the pointer must be to take hold of something
 
-double distance(QPointF a,
-                QPointF b) {
-    return std::hypot(a.x() - b.x(), a.y() - b.y());
-}
+double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), a.y() - b.y()); }
 
-double roundTo(double value,
-               double step) {
-    return std::round(value / step) * step;
-}
+double roundTo(double value, double step) { return std::round(value / step) * step; }
 
 // A place on a line on the screen, and the way the line goes there, as a unit step.
 struct AlongLine {
@@ -122,8 +114,7 @@ struct AlongLine {
     QPointF ahead;
 };
 // The place a share of the way along a line on the screen, by length (0 its start, 1 its end).
-AlongLine placeAlong(const QPolygonF& line,
-                     double share) {
+AlongLine placeAlong(const QPolygonF& line, double share) {
     double total = 0.0;
     for (qsizetype i = 1; i < line.size(); ++i) {
         total += QLineF(line[i - 1], line[i]).length();
@@ -140,9 +131,7 @@ AlongLine placeAlong(const QPolygonF& line,
 }
 // A fold's angle written beside a place on its line, above and to the right of it, on a box of the table's colour,
 // so that a longer label ("180° − 20° = 160°") is read over the lines it crosses. In the pen's colour.
-void writeOnPlate(QPainter& p,
-                  QPointF at,
-                  const QString& text) {
+void writeOnPlate(QPainter& p, QPointF at, const QString& text) {
     const QFontMetricsF metrics(p.font());
     QRectF box(at + QPointF(5.0, -5.0 - metrics.ascent()), QSizeF(metrics.horizontalAdvance(text), metrics.height()));
     box.adjust(-3.0, -1.0, 3.0, 1.0);
@@ -150,18 +139,12 @@ void writeOnPlate(QPainter& p,
     p.drawText(box, Qt::AlignCenter, text);
 }
 // The same, with the middle of the words at `middle`.
-void writeAround(QPainter& p,
-                 QPointF middle,
-                 const QString& text) {
+void writeAround(QPainter& p, QPointF middle, const QString& text) {
     const QFontMetricsF metrics(p.font());
     writeOnPlate(p, middle + QPointF(-5.0 - metrics.horizontalAdvance(text) / 2.0, 5.0 + metrics.ascent() - metrics.height() / 2.0), text);
 }
 // What is said by the pointer, under it to the right.
-void writeByPointer(QPainter& p,
-                    QPointF pointer,
-                    const QString& text) {
-    writeOnPlate(p, pointer + QPointF(9.0, 27.0), text);
-}
+void writeByPointer(QPainter& p, QPointF pointer, const QString& text) { writeOnPlate(p, pointer + QPointF(9.0, 27.0), text); }
 // Where a seam's part shows which way it runs: a notch across it a fifth of the way from where it starts. None on
 // a part under 12 pixels on the screen.
 std::optional<AlongLine> notchOf(const QPolygonF& line) {
@@ -176,28 +159,20 @@ std::optional<AlongLine> notchOf(const QPolygonF& line) {
 }
 
 // Where a label stands beside `at`, on the side `outward` points to.
-QRectF boxBeside(const QPainter& p,
-                 QPointF at,
-                 QPointF outward,
-                 const QString& text) {
+QRectF boxBeside(const QPainter& p, QPointF at, QPointF outward, const QString& text) {
     const QSizeF size = QFontMetricsF(p.font()).size(0, text) + QSizeF(8, 4);
     const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
     return {at + outward * away - QPointF(size.width() / 2, size.height() / 2), size};
 }
 // Takes the place for a label, unless another has it: two edges lying on top of each other would print one over the other.
-bool takePlace(std::vector<QRectF>& taken,
-               const QRectF& box) {
+bool takePlace(std::vector<QRectF>& taken, const QRectF& box) {
     if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) {
         return false;
     }
     taken.push_back(box);
     return true;
 }
-void writeInBox(QPainter& p,
-                const QRectF& box,
-                int opacity,
-                const QColor& colour,
-                const QString& text) {
+void writeInBox(QPainter& p, const QRectF& box, int opacity, const QColor& colour, const QString& text) {
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(20, 21, 23, opacity));
     p.drawRoundedRect(box, 3, 3);
@@ -221,9 +196,7 @@ QPointF lineSideways(QPointF across) {
 
 // Where a table point is, as a unit step away from the edge's panel: the right of the edge as it runs,
 // since outlines go counter-clockwise.
-QPointF stepAway(const TableView& view,
-                 const Pattern& pattern,
-                 const Edge& edge) {
+QPointF stepAway(const TableView& view, const Pattern& pattern, const Edge& edge) {
     const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
     const double chord = std::max(std::hypot(b.x - a.x, b.y - a.y), 1e-9);
     const Vec2 middle = midpoint(pattern, edge);
@@ -233,9 +206,7 @@ QPointF stepAway(const TableView& view,
 }
 
 // A panel's pattern turned and moved to where the table has it.
-Pattern placedOnTable(const Pattern& own,
-                      double angle,
-                      Vec2 place) {
+Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     Pattern pattern = turned(own, angle);
     const auto moved = [&](Vec2 v) { return v + place; };
     for (Vertex& v : pattern.vertices) {
@@ -274,8 +245,7 @@ Pattern placedOnTable(const Pattern& own,
 
 // The points of a line inside the panel, or of a pleat's fold, from its start to its end; empty where the panel has
 // neither.
-std::vector<Vec2> pointsOfLine(const Pattern& pattern,
-                               LineRef name) {
+std::vector<Vec2> pointsOfLine(const Pattern& pattern, LineRef name) {
     for (const InternalLine& line : pattern.lines) {
         if (line.name == name) {
             return linePoints(line);
@@ -294,8 +264,7 @@ std::vector<Vec2> pointsOfLine(const Pattern& pattern,
 }
 
 // Whether a line has a crease to set: one of its own, or as a fold of a pleat.
-bool hasCrease(const Pattern& pattern,
-               LineRef name) {
+bool hasCrease(const Pattern& pattern, LineRef name) {
     for (const InternalLine& line : pattern.lines) {
         if (line.name == name) {
             return line.fold.has_value();
@@ -306,8 +275,7 @@ bool hasCrease(const Pattern& pattern,
 
 // A colour as a seam that is off has it: faded towards the table's colour, and solid, so that the panel's outline
 // does not shine through it.
-QColor fadedIfOff(const QColor& full,
-                  bool on) {
+QColor fadedIfOff(const QColor& full, bool on) {
     if (on) {
         return full;
     }
@@ -316,9 +284,7 @@ QColor fadedIfOff(const QColor& full,
 }
 
 // `colour` laid over `under` as if it let `share` of itself through, as one solid colour.
-QColor solidOver(const QColor& under,
-                 const QColor& colour,
-                 double share) {
+QColor solidOver(const QColor& under, const QColor& colour, double share) {
     const auto mixed = [&](int below, int above) { return static_cast<int>(std::lround(below + (above - below) * share)); };
     return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
 }
@@ -326,8 +292,7 @@ QColor solidOver(const QColor& under,
 // `colour` as it is drawn over `cloth`: itself where it can be read there, else so much darker over a pale cloth,
 // or lighter over a dark one, that it can. Their contrast is
 // then 3 to 1, WCAG's least for what is drawn.
-QColor readableOn(const QColor& cloth,
-                  const QColor& colour) {
+QColor readableOn(const QColor& cloth, const QColor& colour) {
     constexpr double contrast = 3.0;
     const auto linear = [](const QColor& c) {
         return std::array{std::pow(c.redF(), 2.2F), std::pow(c.greenF(), 2.2F), std::pow(c.blueF(), 2.2F)};
@@ -599,8 +564,7 @@ std::vector<std::pair<Vec2, Vec2>> TableView::seamLinks() const {
     return links;
 }
 
-bool TableView::isFilled(PanelId panel,
-                         const CornerRef& corner) const {
+bool TableView::isFilled(PanelId panel, const CornerRef& corner) const {
     return std::ranges::contains(m_corners, session::PanelCorner{panel, corner});
 }
 
@@ -772,8 +736,7 @@ QPolygonF TableView::onScreen(std::span<const Vec2> points) const {
     return screen;
 }
 
-double TableView::pixelsFrom(QPointF screen,
-                             std::span<const Vec2> shape) const {
+double TableView::pixelsFrom(QPointF screen, std::span<const Vec2> shape) const {
     const Vec2 at = toTable(screen);
     double off = shape.size() == 1 ? length(at - shape.front()) : 1e300;
     for (std::size_t i = 1; i < shape.size(); ++i) {
@@ -858,9 +821,7 @@ std::optional<TableView::GrainHeld> TableView::grainEndAt(QPointF screen) const 
     return std::nullopt;
 }
 
-void TableView::turnGrain(GrainHeld& held,
-                          QPointF to,
-                          bool snapping) {
+void TableView::turnGrain(GrainHeld& held, QPointF to, bool snapping) {
     const Drawn* d = drawnOf(held.panel);
     if (!d) {
         return;
@@ -900,8 +861,7 @@ bool TableView::drawsLinksOf(SeamId seam) const {
     return drawn && (m_allSeamsShown || isLit(seam) || m_seamNear == seam || std::ranges::contains(pointedSeams(), drawn));
 }
 
-bool TableView::drawnInFull(const session::TableSeam& seam,
-                            std::span<const session::TableSeam* const> pointed) const {
+bool TableView::drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const {
     if (m_allSeamsShown || isLit(seam.seam) || pickingSeams() || sewing() || m_seamNear == seam.seam) {
         return true;
     }
@@ -950,8 +910,7 @@ double TableView::gridStep() const {
     return step;
 }
 
-Vec2 TableView::snapped(Vec2 point,
-                        bool snapping) const {
+Vec2 TableView::snapped(Vec2 point, bool snapping) const {
     if (!snapping) {
         return point;
     }
@@ -959,8 +918,7 @@ Vec2 TableView::snapped(Vec2 point,
     return {roundTo(point.x, step), roundTo(point.y, step)};
 }
 
-void TableView::keyOverBox(const QKeyEvent& event,
-                           bool down) {
+void TableView::keyOverBox(const QKeyEvent& event, bool down) {
     const bool shift = event.key() == Qt::Key_Shift;
     if (!m_drag || m_drag->grab.kind != Grab::Kind::Box || (!shift && event.key() != Qt::Key_Control)) {
         return;
@@ -1091,9 +1049,7 @@ std::optional<TableView::Grab> TableView::lineEndAt(QPointF screen) const {
     return std::nullopt;
 }
 
-session::ClickedPlace TableView::lineEndGoes(Drag& drag,
-                                             QPointF screen,
-                                             Vec2 free) const {
+session::ClickedPlace TableView::lineEndGoes(Drag& drag, QPointF screen, Vec2 free) const {
     const Pattern& was = drag.patternWas;
     drag.onto.reset();
     std::optional<CornerRef> nearest;
@@ -1138,8 +1094,7 @@ session::ClickedPlace TableView::lineEndGoes(Drag& drag,
     return free;
 }
 
-std::optional<TableView::Grab> TableView::grabAt(QPointF screen,
-                                                 std::string& locked) const {
+std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& locked) const {
     locked.clear();
     const Drawn* d = chosen();
     if (!d) {
@@ -1408,10 +1363,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     update();
 }
 
-void TableView::dragTo(QPointF screen,
-                       bool snapping,
-                       bool oneAxis,
-                       bool released) {
+void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool released) {
     Drag& drag = *m_drag;
     if (!drag.moved && !released && distance(screen, drag.pressedOnScreen) < 3.0) {
         return;  // a click, so far
@@ -1812,8 +1764,7 @@ std::optional<session::Gesture> TableView::boxTakes() const {
     return session::SelectCorners{std::move(inside), how};
 }
 
-void TableView::clickOn(Vec2 at,
-                        bool adding) {
+void TableView::clickOn(Vec2 at, bool adding) {
     // A length stands on empty table beside its edge: a click on it, where no edge is, is not a click away from everything.
     // A drag that starts on one still draws its box.
     const QPointF screen = toScreen(at);
@@ -1952,8 +1903,7 @@ bool wholeEdge(const SeamStretch& stretch) {
 }
 
 // How far along a panel's outline a place is, counter-clockwise from the start of its first edge, in cm.
-double roundTheOutline(const Pattern& pattern,
-                       const OnEdge& place) {
+double roundTheOutline(const Pattern& pattern, const OnEdge& place) {
     double before = 0.0;
     for (const Edge& edge : pattern.edges) {
         if (edge.name == place.edge) {
@@ -1965,17 +1915,13 @@ double roundTheOutline(const Pattern& pattern,
 }
 
 // The stretch walked forwards round its panel's outline, or against it.
-SeamStretch walked(const SeamStretch& stretch,
-                   bool forwards) {
-    return stretch.forwards == forwards ? stretch : stretch.turned();
-}
+SeamStretch walked(const SeamStretch& stretch, bool forwards) { return stretch.forwards == forwards ? stretch : stretch.turned(); }
 
 // The way a stretch added to a side walks so that the seam is sewn straight: every outline runs counter-clockwise
 // and every panel lies front up on the table, so a straight seam's two sides run opposite ways round their panels.
 // Each stretch walks the way of the first of its side; the first of the second side, the other way from the first
 // side's. Empty for the very first stretch, whose way the click chooses.
-std::optional<bool> straightWay(const std::array<std::vector<SeamStretch>, 2>& sides,
-                                std::size_t side) {
+std::optional<bool> straightWay(const std::array<std::vector<SeamStretch>, 2>& sides, std::size_t side) {
     if (!sides[side].empty()) {
         return sides[side].front().forwards;
     }
@@ -1985,8 +1931,7 @@ std::optional<bool> straightWay(const std::array<std::vector<SeamStretch>, 2>& s
     return std::nullopt;
 }
 
-double lengthOf(const Pattern& pattern,
-                const SeamStretch& stretch) {
+double lengthOf(const Pattern& pattern, const SeamStretch& stretch) {
     double sum = 0.0;
     for (const SewnPart& part : partsOf(pattern, stretch)) {
         sum += part.length;
@@ -1996,9 +1941,7 @@ double lengthOf(const Pattern& pattern,
 
 // Whether a stretch starts where another ends round the same outline, so that the seam walks on from the one into
 // the other.
-bool walksOnInto(const Pattern& pattern,
-                 const SeamStretch& earlier,
-                 const SeamStretch& later) {
+bool walksOnInto(const Pattern& pattern, const SeamStretch& earlier, const SeamStretch& later) {
     if (!(earlier.panel == later.panel)) {
         return false;
     }
@@ -2014,9 +1957,7 @@ bool walksOnInto(const Pattern& pattern,
 }
 
 // Whether a stretch passes an edge.
-bool passes(const Pattern& pattern,
-            const SeamStretch& stretch,
-            const PanelEdge& edge) {
+bool passes(const Pattern& pattern, const SeamStretch& stretch, const PanelEdge& edge) {
     return stretch.panel == edge.panel &&
            std::ranges::any_of(partsOf(pattern, stretch), [&](const SewnPart& part) { return part.edge.edge == edge.edge; });
 }
@@ -2210,8 +2151,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     }
 }
 
-void TableView::pressWithTool(QPointF screen,
-                              bool snapping) {
+void TableView::pressWithTool(QPointF screen, bool snapping) {
     const Vec2 at = toTable(screen);
     switch (m_tool) {
     case Tool::Rectangle: m_drawFrom = snapped(at, snapping); break;
@@ -2289,13 +2229,9 @@ void TableView::pressWithTool(QPointF screen,
     update();
 }
 
-SeamStretch TableView::sewnFrom(const PanelEdge& edge,
-                                double along) {
-    return SeamStretch::whole(edge, along < 0.5);
-}
+SeamStretch TableView::sewnFrom(const PanelEdge& edge, double along) { return SeamStretch::whole(edge, along < 0.5); }
 
-session::TableSeam TableView::placedSeam(const std::vector<SeamStretch>& a,
-                                         const std::vector<SeamStretch>& b) const {
+session::TableSeam TableView::placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const {
     // The parts of the stretches on the panels as the table has them: the same names and lengths, turned and moved.
     const auto partsOfSide = [&](const std::vector<SeamStretch>& side) {
         std::vector<SewnPart> parts;
@@ -2438,8 +2374,7 @@ void TableView::take(const SeamStretch& stretch) {
     }
 }
 
-std::optional<OnEdge> TableView::outlinePlaceAt(const Drawn& d,
-                                                QPointF screen) const {
+std::optional<OnEdge> TableView::outlinePlaceAt(const Drawn& d, QPointF screen) const {
     const Edge* nearest = nullptr;
     double off = 1e300;
     for (const Edge& edge : d.pattern.edges) {
@@ -3034,8 +2969,7 @@ void TableView::showKeeping(SetLength::Keeping keeping) {
     update();
 }
 
-void TableView::typeLength(const session::Outcome::LengthField& what,
-                           const QString& text) {
+void TableView::typeLength(const session::Outcome::LengthField& what, const QString& text) {
     // The panel as it is when the bar first opens is what the preview is shown against.
     if (!m_card->isVisible()) {
         const Drawn* d = chosen();
@@ -3178,10 +3112,7 @@ void TableView::placeEditor() {
     placeBeside(*m_card, anchor, outward);
 }
 
-void TableView::placeBeside(QWidget& card,
-                            QPointF anchor,
-                            QPointF outward,
-                            std::span<const Bounds> clearOf) {
+void TableView::placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf) {
     const QSize size = card.size();
     // Where the card would be, beside a place on one side of it and pushed in from the view's border.
     const auto placed = [&](QPointF by, QPointF side) {
@@ -3236,22 +3167,19 @@ QString arrowFor(QPointF way) {
 
 }  // namespace
 
-void TableView::openBeside(Card& card,
-                           CardPlace place) {
+void TableView::openBeside(Card& card, CardPlace place) {
     placeCard(card, place);
     m_cardPlaces.insert_or_assign(&card, std::move(place));
     update();
 }
 
-void TableView::placeCard(Card& card,
-                          const CardPlace& place) {
+void TableView::placeCard(Card& card, const CardPlace& place) {
     if (card.isOpen() && card.isVisible()) {
         placeBeside(card, toScreen(place.by), place.outward, place.clearOf);
     }
 }
 
-void TableView::openPleats(const session::Outcome::PleatsField& what,
-                           PleatsCard::Shown shown) {
+void TableView::openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown) {
     if (const Drawn* d = drawnOf(what.edge.panel); d && d->pattern.contains(what.edge.edge)) {
         const Edge& edge = d->pattern.edge(what.edge.edge);
         const QPointF runs = toScreen(d->pattern.vertices[edge.end].position) - toScreen(d->pattern.vertices[edge.start].position);
@@ -3280,8 +3208,7 @@ void TableView::placePleatsCard() {
     placeBeside(*m_pleatsCard, anchor, outward);
 }
 
-void TableView::openPoint(const session::Outcome::PointField& what,
-                          PointCard::Shown shown) {
+void TableView::openPoint(const session::Outcome::PointField& what, PointCard::Shown shown) {
     const CornerRef corner = what.layer.corner();
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
         // The edge runs from its start through the point to the end of the piece after it.
@@ -3388,8 +3315,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
     p.drawEllipse(point, 9.0, 9.0);
 }
 
-void TableView::openDart(const session::Outcome::DartField& what,
-                         const DartCard::Shown& shown) {
+void TableView::openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown) {
     // By the middle of the dart's opening as it is now, on the side away from its tip; where it is gone, by the pointer.
     CardPlace place{toTable(m_pointer), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel);
@@ -3412,8 +3338,7 @@ void TableView::openDart(const session::Outcome::DartField& what,
     openBeside(*m_dartCard, std::move(place));
 }
 
-void TableView::openCrease(const session::Outcome::CreaseField& what,
-                           const CreaseCard::Shown& shown) {
+void TableView::openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown) {
     // By the middle of the line as it is now, beside it, covering none of it; where it is gone, by the pointer.
     CardPlace place{toTable(m_pointer), QPointF(0, -1)};
     const Drawn* d = drawnOf(what.line.panel);
@@ -3428,9 +3353,7 @@ void TableView::openCrease(const session::Outcome::CreaseField& what,
     openBeside(*m_creaseCard, std::move(place));
 }
 
-void TableView::openShape(const session::Outcome::ShapeField& what,
-                          const ShapeCard::Shown& shown,
-                          bool hangsDown) {
+void TableView::openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown) {
     CardPlace place{toTable(m_pointer), QPointF(0, 1)};
     if (const Drawn* d = drawnOf(what.panel)) {
         if (const std::optional<Bounds> box = bounds(d->pattern)) {
@@ -3829,19 +3752,11 @@ constexpr double spotRadius = 6.6;
 
 // A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
 // side is green.
-QColor seamColour(bool sideB,
-                  bool twoSides,
-                  bool on) {
-    return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on);
-}
+QColor seamColour(bool sideB, bool twoSides, bool on) { return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on); }
 
 // A notch: a short bar across a line, as a filled shape; `half` how far it reaches either side of the line, `thick`
 // how thick it is along it, in pixels.
-void addNotch(QPainterPath& path,
-              QPointF at,
-              QPointF ahead,
-              double half,
-              double thick) {
+void addNotch(QPainterPath& path, QPointF at, QPointF ahead, double half, double thick) {
     const QPointF across(-ahead.y(), ahead.x());
     path.addPolygon(QPolygonF{at + across * half + ahead * (thick / 2), at - across * half + ahead * (thick / 2),
                               at - across * half - ahead * (thick / 2), at + across * half - ahead * (thick / 2)});
@@ -3857,9 +3772,7 @@ double lengthOf(const std::vector<Vec2>& line) {
 }
 
 // The piece of a line between two distances along it from its start.
-std::vector<Vec2> between(const std::vector<Vec2>& line,
-                          double from,
-                          double to) {
+std::vector<Vec2> between(const std::vector<Vec2>& line, double from, double to) {
     std::vector<Vec2> piece;
     double walked = 0.0;
     for (std::size_t i = 1; i < line.size(); ++i) {
@@ -3926,9 +3839,7 @@ std::array<std::vector<std::vector<Vec2>>, 2> matchedPieces(const session::Table
 
 // What a length's label says: "30 cm", "35 cm  = waist / 2", and for a length that is a parameter alone,
 // which typing it changes, the parameter first: "hem = 30 cm".
-QString lengthText(double length,
-                   const std::string& formula,
-                   const std::string& named) {
+QString lengthText(double length, const std::string& formula, const std::string& named) {
     const std::string number = formatValue(length, Unit::Length);
     if (!named.empty()) {
         return QString::fromStdString(named + " = " + number);
@@ -3937,10 +3848,7 @@ QString lengthText(double length,
 }
 
 // A corner's square: filled when selected, in the formula colour when it cannot be dragged.
-void paintCorner(QPainter& painter,
-                 QPointF at,
-                 bool selected,
-                 bool locked) {
+void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
     const QColor colour = selected ? theme::selected : locked ? theme::formula : theme::text;
     painter.setPen(QPen(colour, 1.5));
     painter.setBrush(selected ? colour : theme::table);
@@ -4486,10 +4394,7 @@ void TableView::paintEvent(QPaintEvent*) {
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
-void TableView::paintPleats(QPainter& p,
-                            const Pattern& pattern,
-                            const QPolygonF& outline,
-                            const QColor& cloth) const {
+void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline, const QColor& cloth) const {
     const QColor hidden = solidOver(cloth, Qt::black, 0.38);  // between the two shades of the cloth a pleat hides
     const QColor mark = readableOn(hidden, QColor(196, 199, 206));
     // A piece split from a pleated panel has every pleat, to fold as the whole does: what is past its outline is the
@@ -4615,8 +4520,7 @@ std::optional<TableView::Held> TableView::held() const {
     return Held{std::move(*takes), m_drag.has_value() && m_drag->adds};
 }
 
-void TableView::paintTaken(QPainter& p,
-                           const session::SelectCorners& takes) const {
+void TableView::paintTaken(QPainter& p, const session::SelectCorners& takes) const {
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(theme::offered, 2.5));
     for (const auto& [panel, corner] : takes.corners) {
@@ -4691,8 +4595,7 @@ void TableView::paintSeamFolds(QPainter& p) const {
     }
 }
 
-void TableView::paintLongerSides(QPainter& p,
-                                 const std::vector<bool>& full) {
+void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) {
     m_longerSides.clear();
     p.setPen(theme::uneven);
     for (std::size_t which = 0; which < m_seams.size(); ++which) {
@@ -4729,10 +4632,7 @@ void TableView::paintLongerSides(QPainter& p,
     }
 }
 
-void TableView::paintSeamWays(QPainter& p,
-                              std::span<const session::TableSeam* const> seams,
-                              bool twoSides,
-                              bool on) const {
+void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const {
     using Part = session::TableSeam::Part;
     if (seams.empty()) {
         return;
@@ -4755,11 +4655,7 @@ void TableView::paintSeamWays(QPainter& p,
     }
 }
 
-void TableView::paintMatching(QPainter& p,
-                              const session::TableSeam& seam,
-                              bool twoSides,
-                              bool on,
-                              double width) const {
+void TableView::paintMatching(QPainter& p, const session::TableSeam& seam, bool twoSides, bool on, double width) const {
     if (m_allSeamsShown) {
         QColor thin = seamColour(false, twoSides, on);
         thin.setAlpha(150);
@@ -4795,8 +4691,7 @@ void TableView::paintMatching(QPainter& p,
     }
 }
 
-void TableView::paintCorners(QPainter& p,
-                             bool selectedStay) const {
+void TableView::paintCorners(QPainter& p, bool selectedStay) const {
     const Drawn* d = chosen();
     for (const session::TableCorner& corner : m_allCorners) {
         const bool onChosen = d && corner.panel == d->panel;
@@ -4809,8 +4704,7 @@ void TableView::paintCorners(QPainter& p,
     }
 }
 
-void TableView::paintEdges(QPainter& p,
-                           const std::optional<Held>& box) const {
+void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
     const session::SelectEdges* boxed = box ? std::get_if<session::SelectEdges>(&box->takes) : nullptr;
     // The one a click would take is wide and see-through, so that a selected edge shows under it.
     QColor offered = theme::offered;
@@ -4844,8 +4738,7 @@ void TableView::paintEdges(QPainter& p,
 
 // A label over a panel's name would hide it: the label steps further out the way it already stands from its
 // edge, a little at a time, until it is clear of every name, or as far as is sensible.
-QRectF TableView::clearOfNames(QRectF box,
-                               QPointF away) const {
+QRectF TableView::clearOfNames(QRectF box, QPointF away) const {
     const auto overName = [&] { return std::ranges::any_of(m_nameBoxes, [&](const auto& name) { return name.first.intersects(box); }); };
     for (int step = 0; step < 6 && overName(); ++step) {
         box.translate(away * (box.height() / 2.0));
@@ -4853,9 +4746,7 @@ QRectF TableView::clearOfNames(QRectF box,
     return box;
 }
 
-void TableView::paintEdgeLengths(QPainter& p,
-                                 std::vector<QRectF>& taken,
-                                 bool chosenIsLabelled) {
+void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool chosenIsLabelled) {
     m_edgeLabels.clear();
     m_edgeTotal.reset();
     // Held and moving, the table has a frame's time for the panel alone: the other lengths come back when it is let go.

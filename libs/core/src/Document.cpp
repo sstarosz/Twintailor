@@ -20,10 +20,8 @@ namespace {
 
 // The document keeps each kind of thing in a list of entries, each with its
 // `id`. The entry with this id, or nullptr.
-template <class Entries,
-          class Id>
-auto* find(Entries& entries,
-           Id id) {
+template <class Entries, class Id>
+auto* find(Entries& entries, Id id) {
     return findBy(entries, id, [](const auto& e) { return e.id; });
 }
 
@@ -31,8 +29,7 @@ auto* find(Entries& entries,
 // A loop of its own: every lookup of an operation comes here, and searching a
 // joined view of the panels' lists is three times as slow.
 template <class Panels>
-auto* findOperation(Panels& panels,
-                    OpId operation) {
+auto* findOperation(Panels& panels, OpId operation) {
     for (auto& p : panels) {
         if (auto* found = find(p.operations, operation)) {
             return found;
@@ -43,8 +40,7 @@ auto* findOperation(Panels& panels,
 
 // What a find found; throws for a handle the document doesn't hold.
 template <class Entry>
-Entry& known(Entry* entry,
-             const char* what) {
+Entry& known(Entry* entry, const char* what) {
     if (!entry) {
         unknown(what);
     }
@@ -52,10 +48,8 @@ Entry& known(Entry* entry,
 }
 
 // Removes the entry with this id; returns how many went, 0 or 1.
-template <class Entries,
-          class Id>
-std::size_t drop(Entries& entries,
-                 Id id) {
+template <class Entries, class Id>
+std::size_t drop(Entries& entries, Id id) {
     return std::erase_if(entries, [&](const auto& e) { return e.id == id; });
 }
 
@@ -70,12 +64,8 @@ auto idsOf(const Entries& entries) {
 
 // ---- PanelCopy --------------------------------------------------------------
 
-PanelCopy::PanelCopy(PanelId source,
-                     PanelId panel,
-                     std::vector<std::pair<OpId, OpId>> operations)
-    : m_source(source),
-      m_panel(panel),
-      m_operations(std::move(operations)) {}
+PanelCopy::PanelCopy(PanelId source, PanelId panel, std::vector<std::pair<OpId, OpId>> operations)
+    : m_source(source), m_panel(panel), m_operations(std::move(operations)) {}
 
 OpId PanelCopy::operator[](OpId original) const {
     return orThrow(findBy(m_operations, original, &std::pair<OpId, OpId>::first),
@@ -91,8 +81,7 @@ Document::PanelEntry& Document::entry(PanelId panel) { return known(find(m_panel
 
 Document::OperationEntry& Document::entry(OpId operation) { return known(findOperation(m_panels, operation), "operation"); }
 
-OpId Document::append(PanelId panel,
-                      OpData data) {
+OpId Document::append(PanelId panel, OpData data) {
     PanelEntry& p = entry(panel);
     const OpId id{m_nextId++};
     p.operations.push_back({id, std::move(data), true});
@@ -107,15 +96,9 @@ Param Document::add(Parameter parameter) {
     return id;
 }
 
-void Document::set(Param parameter,
-                   Expr value) {
-    entry(parameter).parameter.value = std::move(value);
-}
+void Document::set(Param parameter, Expr value) { entry(parameter).parameter.value = std::move(value); }
 
-void Document::rename(Param parameter,
-                      std::string name) {
-    entry(parameter).parameter.name = std::move(name);
-}
+void Document::rename(Param parameter, std::string name) { entry(parameter).parameter.name = std::move(name); }
 
 void Document::remove(Param parameter) {
     if (drop(m_parameters, parameter) == 0) {
@@ -131,8 +114,7 @@ PanelId Document::add(Panel panel) {
     return id;
 }
 
-PanelCopy Document::copy(PanelId source,
-                         Panel description) {
+PanelCopy Document::copy(PanelId source, Panel description) {
     // Copy the operations first: adding a panel may move the source in memory.
     std::vector<OperationEntry> operations = entry(source).operations;
 
@@ -153,40 +135,19 @@ PanelCopy Document::copy(PanelId source,
     return PanelCopy(source, id, std::move(mapping));
 }
 
-void Document::rename(PanelId panel,
-                      std::string name) {
-    entry(panel).panel.name = std::move(name);
-}
+void Document::rename(PanelId panel, std::string name) { entry(panel).panel.name = std::move(name); }
 
-void Document::place(PanelId panel,
-                     Vec2 at) {
-    entry(panel).panel.at = at;
-}
+void Document::place(PanelId panel, Vec2 at) { entry(panel).panel.at = at; }
 
-void Document::turn(PanelId panel,
-                    double degrees) {
-    entry(panel).panel.angle = degrees;
-}
+void Document::turn(PanelId panel, double degrees) { entry(panel).panel.angle = degrees; }
 
-void Document::arrange(PanelId panel,
-                       Arrangement arrangement) {
-    entry(panel).panel.arrangement = arrangement;
-}
+void Document::arrange(PanelId panel, Arrangement arrangement) { entry(panel).panel.arrangement = arrangement; }
 
-void Document::setConstruction(PanelId panel,
-                               bool construction) {
-    entry(panel).panel.construction = construction;
-}
+void Document::setConstruction(PanelId panel, bool construction) { entry(panel).panel.construction = construction; }
 
-void Document::setParticleDistance(PanelId panel,
-                                   std::optional<double> cm) {
-    entry(panel).panel.particleDistance = cm;
-}
+void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { entry(panel).panel.particleDistance = cm; }
 
-void Document::setWearOrder(PanelId panel,
-                            int order) {
-    entry(panel).panel.wearOrder = order;
-}
+void Document::setWearOrder(PanelId panel, int order) { entry(panel).panel.wearOrder = order; }
 
 void Document::remove(PanelId panel) {
     if (drop(m_panels, panel) == 0) {
@@ -206,8 +167,7 @@ namespace {
 
 // Throws for a side of no stretch; `known` throws for a panel the document doesn't hold.
 template <class Known>
-void check(const Seam& seam,
-           Known&& known) {
+void check(const Seam& seam, Known&& known) {
     if (seam.a.empty() || seam.b.empty()) {
         throw std::invalid_argument("twintailor::Document: a seam needs a stretch on each side");
     }
@@ -234,9 +194,7 @@ std::vector<PanelId> panelsOf(const Seam& seam) {
 // Whether two seams sew the same places together (Seam::sewsAs), with
 // `fits(panel of x, panel of y)` saying which panels count as the same.
 template <class Fits>
-bool sameSeam(const Seam& x,
-              const Seam& y,
-              Fits&& fits) {
+bool sameSeam(const Seam& x, const Seam& y, Fits&& fits) {
     const auto sameSide = [&](const std::vector<SeamStretch>& p, const std::vector<SeamStretch>& q) {
         return std::ranges::equal(p, q, [&](const SeamStretch& s, const SeamStretch& t) {
             return fits(s.panel, t.panel) && s.from == t.from && s.to == t.to && s.forwards == t.forwards;
@@ -249,9 +207,7 @@ bool sameSeam(const Seam& x,
 }
 
 // The seam with the stretches of one panel moved to another.
-Seam moved(Seam seam,
-           PanelId from,
-           PanelId to) {
+Seam moved(Seam seam, PanelId from, PanelId to) {
     for (std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
         for (SeamStretch& stretch : *side) {
             if (stretch.panel == from) {
@@ -285,8 +241,7 @@ SeamId Document::add(Seam seam) {
     return id;
 }
 
-void Document::set(SeamId seam,
-                   Seam value) {
+void Document::set(SeamId seam, Seam value) {
     check(value, [&](PanelId panel) { entry(panel); });
     known(find(m_seams, seam), "seam").seam = std::move(value);
 }
@@ -430,9 +385,7 @@ std::vector<SeamId> Document::sewAsOriginals(std::span<const PanelCopy> copies) 
 
 // ---- Operations -------------------------------------------------------------
 
-void Document::set(OpId operation,
-                   FieldId field,
-                   Expr value) {
+void Document::set(OpId operation, FieldId field, Expr value) {
     Expr* target = fieldAt(entry(operation).data, field.index);
     if (!target) {
         throw std::out_of_range("twintailor::Document: the operation has no such field");
@@ -440,9 +393,7 @@ void Document::set(OpId operation,
     *target = std::move(value);
 }
 
-void Document::set(OpId operation,
-                   ReferenceId reference,
-                   const Reference& value) {
+void Document::set(OpId operation, ReferenceId reference, const Reference& value) {
     switch (setReferenceAt(entry(operation).data, reference.index, value)) {
     case ReferenceChange::Done: return;
     case ReferenceChange::NoSuchReference: throw std::out_of_range("twintailor::Document: the operation has no such reference");
@@ -453,17 +404,10 @@ void Document::set(OpId operation,
 
 void Document::remove(OpId operation) { drop(entry(panelOf(operation)).operations, operation); }
 
-void Document::setEnabled(OpId operation,
-                          bool enabled) {
-    entry(operation).enabled = enabled;
-}
-void Document::rename(OpId operation,
-                      std::string name) {
-    entry(operation).name = std::move(name);
-}
+void Document::setEnabled(OpId operation, bool enabled) { entry(operation).enabled = enabled; }
+void Document::rename(OpId operation, std::string name) { entry(operation).name = std::move(name); }
 
-void Document::move(OpId operation,
-                    std::size_t index) {
+void Document::move(OpId operation, std::size_t index) {
     std::vector<OperationEntry>& ops = entry(panelOf(operation)).operations;
     if (index >= ops.size()) {
         throw std::out_of_range("twintailor::Document: move index is past the end of the panel");
@@ -485,10 +429,7 @@ FabricId Document::add(Fabric fabric) {
     return id;
 }
 
-void Document::set(FabricId fabric,
-                   Fabric value) {
-    known(find(m_fabrics, fabric), "fabric").fabric = std::move(value);
-}
+void Document::set(FabricId fabric, Fabric value) { known(find(m_fabrics, fabric), "fabric").fabric = std::move(value); }
 
 void Document::remove(FabricId fabric) {
     static_cast<void>(get(fabric));
@@ -503,8 +444,7 @@ void Document::remove(FabricId fabric) {
     }
 }
 
-void Document::setFabric(PanelId panel,
-                         std::optional<FabricId> fabric) {
+void Document::setFabric(PanelId panel, std::optional<FabricId> fabric) {
     if (fabric) {
         static_cast<void>(get(*fabric));
     }
@@ -531,10 +471,7 @@ FabricId Document::fabricOf(PanelId panel) const {
     return m_fabrics.front().id;
 }
 
-void Document::setGrain(PanelId panel,
-                        std::optional<double> grain) {
-    entry(panel).panel.grain = grain;
-}
+void Document::setGrain(PanelId panel, std::optional<double> grain) { entry(panel).panel.grain = grain; }
 
 double Document::grainOf(PanelId panel) const {
     bool mirrored = false;
@@ -574,8 +511,7 @@ MeasurementId Document::add(Measurement measurement) {
     return id;
 }
 
-void Document::set(MeasurementId measurement,
-                   Measurement value) {
+void Document::set(MeasurementId measurement, Measurement value) {
     known(find(m_measurements, measurement), "measurement").measurement = std::move(value);
 }
 

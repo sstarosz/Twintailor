@@ -6,10 +6,7 @@
 
 namespace twintailor::ui {
 
-CornerCard::CornerCard(QWidget* parent)
-    : CardFor("corner",
-              "Corner on the table · Enter keeps · Esc takes the changes back",
-              parent) {
+CornerCard::CornerCard(QWidget* parent) : CardFor("corner", "Corner on the table · Enter keeps · Esc takes the changes back", parent) {
     QHBoxLayout* bar = addRow();
     m_x = addNumber(
         bar, Unit::Length, "x", "cornerX",
@@ -24,9 +21,7 @@ CornerCard::CornerCard(QWidget* parent)
     addApplyAndCancel(bar);
 }
 
-void CornerCard::open(const session::Outcome::CornerField& what,
-                      const QString& x,
-                      const QString& y) {
+void CornerCard::open(const session::Outcome::CornerField& what, const QString& x, const QString& y) {
     put(m_x, {}, Limits::any(), x);
     put(m_y, {}, Limits::any(), y);
     m_what = what;

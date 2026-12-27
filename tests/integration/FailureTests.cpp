@@ -47,8 +47,7 @@ struct LongWinded : std::bad_alloc {
 // While there is one, nothing large can be had on any thread but this one.
 // Small things still can: the library's own bookkeeping for its threads.
 struct NoMemoryElsewhere {
-    explicit NoMemoryElsewhere(std::size_t from = 4096,
-                               bool longWinded = false) {
+    explicit NoMemoryElsewhere(std::size_t from = 4096, bool longWinded = false) {
         spared = true;
         tooLarge = from;
         wordy = longWinded;
@@ -118,10 +117,7 @@ void* operator new(std::size_t size) {
     throw std::bad_alloc();
 }
 void operator delete(void* made) noexcept { giveBack(made); }
-void operator delete(void* made,
-                     std::size_t) noexcept {
-    giveBack(made);
-}
+void operator delete(void* made, std::size_t) noexcept { giveBack(made); }
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -158,10 +154,7 @@ std::optional<std::string> told(Session& session) {
     return std::nullopt;
 }
 
-bool says(const std::optional<std::string>& news,
-          const char* words) {
-    return news && news->contains(words);
-}
+bool says(const std::optional<std::string>& news, const char* words) { return news && news->contains(words); }
 
 }  // namespace
 
@@ -470,8 +463,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
 }
 
 // #193
-TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on",
-          "[slow]") {
+TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on", "[slow]") {
     Square start;
     const PanelId second = start.doc.add(Panel{.name = "second", .at = {150, 0}});
     start.doc.add(second, Rect{.width = 50_cm, .height = 50_cm});

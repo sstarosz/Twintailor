@@ -28,8 +28,7 @@ struct Seen {
     double arrow = 0.0;     // cm: how long an arrow is
     Vec3 toEye;             // from the centre to the eye, of unit length
 };
-std::optional<Seen> seenFrom(const Gizmo& gizmo,
-                             const View& view);
+std::optional<Seen> seenFrom(const Gizmo& gizmo, const View& view);
 
 Vec3 ownZ(const Gizmo& gizmo);
 
@@ -38,10 +37,7 @@ std::vector<Vec3> directionsOf(const Gizmo& gizmo);
 
 // Where a straight handle ends in the picture; empty when it points so nearly
 // at the eye that it is too short to show or take hold of.
-std::optional<PicturePoint> tipOf(const Gizmo& gizmo,
-                                  const Seen& seen,
-                                  const View& view,
-                                  Vec3 direction);
+std::optional<PicturePoint> tipOf(const Gizmo& gizmo, const Seen& seen, const View& view, Vec3 direction);
 
 // A square handle between two axes a and b, coloured as the axis it faces, as in Maya.
 struct Plane {
@@ -54,9 +50,7 @@ struct Plane {
 std::vector<Plane> planesOf(const Gizmo& gizmo);
 
 // The square's corners in order.
-constexpr std::array<Vec3, 4> planeCorners(const Gizmo& gizmo,
-                                           const Seen& seen,
-                                           const Plane& plane) {
+constexpr std::array<Vec3, 4> planeCorners(const Gizmo& gizmo, const Seen& seen, const Plane& plane) {
     const Vec3 a = plane.a, b = plane.b;
     const Vec3 middle = gizmo.centre + (a + b) * (seen.arrow * 0.3);
     const double half = seen.arrow * 0.09;
@@ -64,8 +58,7 @@ constexpr std::array<Vec3, 4> planeCorners(const Gizmo& gizmo,
 }
 
 // A plane seen nearly edge on (within about 20 degrees) is too thin to show, and would lie over the arrows.
-bool planeShown(const Seen& seen,
-                const Plane& plane);
+bool planeShown(const Seen& seen, const Plane& plane);
 
 // The points of a ring about `axis`. A ring about an axis shows, as Maya's
 // do, only what is in front of the centre or a little behind it: seen edge on
@@ -75,10 +68,6 @@ struct Ring {
     std::vector<Vec3> points;
     bool closed = false;
 };
-Ring ringOf(const Gizmo& gizmo,
-            const Seen& seen,
-            Vec3 axis,
-            double radius,
-            bool frontOnly);
+Ring ringOf(const Gizmo& gizmo, const Seen& seen, Vec3 axis, double radius, bool frontOnly);
 
 }  // namespace twintailor::render

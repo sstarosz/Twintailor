@@ -6,16 +6,13 @@ namespace twintailor::tests {
 
 class HiddenWindow {
 public:
-    HiddenWindow(VkInstance instance,
-                 int width,
-                 int height);
+    HiddenWindow(VkInstance instance, int width, int height);
     ~HiddenWindow();
     HiddenWindow(const HiddenWindow&) = delete;
     HiddenWindow& operator=(const HiddenWindow&) = delete;
 
     VkSurfaceKHR surface() const { return m_surface; }
-    void resize(int width,
-                int height) const;
+    void resize(int width, int height) const;
 
 private:
     PFN_vkVoidFunction function(const char* name) const;

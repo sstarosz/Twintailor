@@ -32,8 +32,7 @@ struct ClothNews;
 
 class Session {
 public:
-    explicit Session(Document document = {},
-                     Threading threading = Threading::OwnThread);
+    explicit Session(Document document = {}, Threading threading = Threading::OwnThread);
     ~Session();  // a body still being worked out is given up
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
@@ -58,8 +57,7 @@ public:
     }
     Edit begin();
     template <DocumentChange C>
-    Answer<C> run(Edit edit,
-                  const C& command) {
+    Answer<C> run(Edit edit, const C& command) {
         noteCommand(C::logName);
         auto done = m_editor.run(edit, command);
         if (done) {
@@ -68,8 +66,7 @@ public:
         return done;
     }
     template <DocumentChange C>
-    Answer<C> preview(Edit edit,
-                      const C& command) {
+    Answer<C> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
         auto done = m_editor.preview(edit, command);
         if (done) {
@@ -82,8 +79,7 @@ public:
     // While it is held the cloth runs, even when it is not being simulated.
     // False: there is nothing to take hold of, the hold is over (a new mesh, a
     // reset), or the edit is.
-    bool preview(Edit edit,
-                 const PullCloth& pull);
+    bool preview(Edit edit, const PullCloth& pull);
     // Takes the cloth off and stops it, or of the panels it names only (the
     // others keep their drape, at rest). False: there was no cloth, or none of
     // those panels has any, and there is no undo step.
@@ -102,16 +98,14 @@ public:
     // `state` leaves it: its drape hangs again, paused. It starts saved.
     // False: there is not enough memory to work out its outlines, and the
     // document that was open stays, with its history and cloth.
-    bool open(Document document,
-              SceneState state = {});
+    bool open(Document document, SceneState state = {});
 
     // ---- The log of what is done (CrashReport.h) ----
     // From now on what is done here is noted in `file` before it is done:
     // commands (one that is previewed, once in its edit), undo and redo, the
     // cloth, what is hidden, deactivated and frozen, and what update() has to tell.
     // `heading` is the log's first line.
-    void keepLog(std::string file,
-                 std::string heading);
+    void keepLog(std::string file, std::string heading);
     // A line for something done outside the session, as saving a file.
     void note(std::string_view what);
     // The run ends as it should: the log's file goes, and nothing more is noted.
@@ -184,30 +178,25 @@ public:
     // again; it is saved with the file (state()). It is forgotten for a panel,
     // seam or measurement that is gone.
     // A hidden panel is not drawn in 3D; it takes part in the cloth as before.
-    void setPanelShown(PanelId panel,
-                       bool shown);
+    void setPanelShown(PanelId panel, bool shown);
     bool panelShown(PanelId panel) const;
     const std::vector<PanelId>& hiddenPanels() const;
     // A deactivated panel takes no part in the cloth: it stays where it is,
     // nothing touches it and its seams hold nothing (see sim::Cloth::leaveOut).
-    void setPanelActive(PanelId panel,
-                        bool active);
+    void setPanelActive(PanelId panel, bool active);
     bool panelActive(PanelId panel) const;
     const std::vector<PanelId>& inactivePanels() const;
     // A frozen panel stands where it is, and other cloth rests on it (see sim::Cloth::leaveOut). It is one or the
     // other: freezing a deactivated panel activates it, and deactivating a frozen one ends its freeze.
-    void setPanelFrozen(PanelId panel,
-                        bool frozen);
+    void setPanelFrozen(PanelId panel, bool frozen);
     bool panelFrozen(PanelId panel) const;
     const std::vector<PanelId>& frozenPanels() const;
     // A hidden seam has no lines in 3D; it sews as before.
-    void setSeamShown(SeamId seam,
-                      bool shown);
+    void setSeamShown(SeamId seam, bool shown);
     bool seamShown(SeamId seam) const;
     const std::vector<SeamId>& hiddenSeams() const;
     // A hidden measurement has no tape on the body in 3D; formulas use it as before.
-    void setMeasurementShown(MeasurementId measurement,
-                             bool shown);
+    void setMeasurementShown(MeasurementId measurement, bool shown);
     bool measurementShown(MeasurementId measurement) const;
     const std::vector<MeasurementId>& hiddenMeasurements() const;
 

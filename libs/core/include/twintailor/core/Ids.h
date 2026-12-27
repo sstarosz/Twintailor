@@ -11,39 +11,33 @@ namespace twintailor {
 
 struct Param {
     uint32_t value = 0;
-    friend bool operator==(Param,
-                           Param) = default;
+    friend bool operator==(Param, Param) = default;
 };
 
 struct PanelId {
     uint32_t value = 0;
-    friend bool operator==(PanelId,
-                           PanelId) = default;
+    friend bool operator==(PanelId, PanelId) = default;
 };
 
 struct OpId {
     uint32_t value = 0;
-    friend bool operator==(OpId,
-                           OpId) = default;
+    friend bool operator==(OpId, OpId) = default;
 };
 
 struct SeamId {
     uint32_t value = 0;
-    friend bool operator==(SeamId,
-                           SeamId) = default;
+    friend bool operator==(SeamId, SeamId) = default;
 };
 
 struct MeasurementId {
     uint32_t value = 0;
-    friend bool operator==(MeasurementId,
-                           MeasurementId) = default;
+    friend bool operator==(MeasurementId, MeasurementId) = default;
 };
 
 // 0 is the fabric a new document has; the others count with the rest.
 struct FabricId {
     uint32_t value = 0;
-    friend bool operator==(FabricId,
-                           FabricId) = default;
+    friend bool operator==(FabricId, FabricId) = default;
 };
 
 // A named edge or corner: the operation that created it plus that
@@ -56,35 +50,30 @@ struct EdgeRef {
     OpId op;
     uint16_t role = 0;
     std::vector<OpId> via{};
-    friend bool operator==(const EdgeRef&,
-                           const EdgeRef&) = default;
+    friend bool operator==(const EdgeRef&, const EdgeRef&) = default;
 };
 
 struct CornerRef {
     OpId op;
     uint16_t role = 0;
     std::vector<OpId> via{};
-    friend bool operator==(const CornerRef&,
-                           const CornerRef&) = default;
+    friend bool operator==(const CornerRef&, const CornerRef&) = default;
 };
 
 // The edge, or corner, an operation makes in a role of its Edge or Corner enum.
 template <class Role>
-EdgeRef edgeOf(OpId op,
-               Role role) {
+EdgeRef edgeOf(OpId op, Role role) {
     return {op, std::to_underlying(role)};
 }
 template <class Role>
-CornerRef cornerOf(OpId op,
-                   Role role) {
+CornerRef cornerOf(OpId op, Role role) {
     return {op, std::to_underlying(role)};
 }
 
 // What a name is called once its edge or corner has passed through `op`: the
 // image a mirror makes of it, or the further piece a cut or an added point does.
 template <class Name>
-Name passedThrough(Name name,
-                   OpId op) {
+Name passedThrough(Name name, OpId op) {
     name.via.push_back(op);
     return name;
 }
@@ -94,8 +83,7 @@ Name passedThrough(Name name,
 struct LineRef {
     OpId op;
     uint16_t fold = 0;
-    friend bool operator==(LineRef,
-                           LineRef) = default;
+    friend bool operator==(LineRef, LineRef) = default;
 };
 
 // An OpId that remembers its operation type. It inherits the operation's
@@ -113,8 +101,7 @@ struct OpRef : T::Names {
 // Which formula field of an operation: its position in fields().
 struct FieldId {
     std::size_t index = 0;
-    friend bool operator==(FieldId,
-                           FieldId) = default;
+    friend bool operator==(FieldId, FieldId) = default;
 };
 
 // What an operation works on.
@@ -123,15 +110,13 @@ struct FieldId {
 struct PanelEdge {
     PanelId panel;
     EdgeRef edge;
-    friend bool operator==(const PanelEdge&,
-                           const PanelEdge&) = default;
+    friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
 };
 // A line inside a panel, a pleat's fold too, with its panel, as an edge is named.
 struct PanelLine {
     PanelId panel;
     LineRef line;
-    friend bool operator==(const PanelLine&,
-                           const PanelLine&) = default;
+    friend bool operator==(const PanelLine&, const PanelLine&) = default;
 };
 
 using Reference = std::variant<EdgeRef, CornerRef, LineRef, PanelId>;
@@ -153,8 +138,7 @@ constexpr bool isChosen(const Reference& reference) {
 // Which reference of an operation: its position in references().
 struct ReferenceId {
     std::size_t index = 0;
-    friend bool operator==(ReferenceId,
-                           ReferenceId) = default;
+    friend bool operator==(ReferenceId, ReferenceId) = default;
 };
 
 }  // namespace twintailor

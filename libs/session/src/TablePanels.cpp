@@ -7,9 +7,7 @@
 
 namespace twintailor::session {
 
-bool boxTouches(const Pattern& placed,
-                Vec2 corner,
-                Vec2 opposite) {
+bool boxTouches(const Pattern& placed, Vec2 corner, Vec2 opposite) {
     std::vector<Vec2> around = outlinePoints(placed);
     if (around.empty()) {
         return false;

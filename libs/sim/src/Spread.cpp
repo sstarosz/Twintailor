@@ -15,8 +15,7 @@ namespace {
 // One call of spread(): its pieces are taken one after another by whoever works on it.
 struct Job {
     std::size_t count;
-    void (*call)(const void*,
-                 std::size_t);
+    void (*call)(const void*, std::size_t);
     const void* work;
     std::atomic<std::size_t> next{0};
     std::once_flag once{};
@@ -136,11 +135,7 @@ private:
 CoresAwake::CoresAwake() { ++keptAwake; }
 CoresAwake::~CoresAwake() { --keptAwake; }
 
-void spreadOverWorkers(std::size_t count,
-                       void (*call)(const void*,
-                                    std::size_t),
-                       const void* work,
-                       WhenBusy whenBusy) {
+void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
     Job job{count, call, work};
     if (count <= 1 || threadsToUse() <= 1) {
         job.take();

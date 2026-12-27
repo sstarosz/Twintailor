@@ -24,8 +24,7 @@ struct Behaviour {
 struct OpenSeam {
     SeamId seam;
     double widest = 0.0;  // its longest stitch: how far apart it stayed, in cm
-    friend bool operator==(const OpenSeam&,
-                           const OpenSeam&) = default;
+    friend bool operator==(const OpenSeam&, const OpenSeam&) = default;
 };
 
 // The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
@@ -94,8 +93,7 @@ inline constexpr std::size_t watchedKinds = 6;
 std::string_view nameOf(Watched what);  // in words, for a person
 // What the hottest colour on the cloth stands for: the most any particle has, with the stretch from 0 to
 // 10 % and tangled from 0 to 1, so that their colours mean the same from step to step.
-double topOf(Watched what,
-             const std::vector<std::vector<float>>& values);
+double topOf(Watched what, const std::vector<std::vector<float>>& values);
 
 // How long the latest step took, part by part, and how much it had to look at.
 struct StepTimes {

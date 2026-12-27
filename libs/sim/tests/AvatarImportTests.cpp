@@ -18,8 +18,7 @@ using namespace twintailor::sim;
 namespace {
 
 // A box from `low` to `high`, faces counter-clockwise seen from outside.
-BodySurface box(Vec3 low,
-                Vec3 high) {
+BodySurface box(Vec3 low, Vec3 high) {
     BodySurface surface;
     for (int i = 0; i < 8; ++i) {
         surface.points.push_back({i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z});
@@ -41,11 +40,7 @@ double volume(const BodySurface& surface) {
     return sum;
 }
 
-bool near(Vec3 a,
-          Vec3 b,
-          double within = 1e-9) {
-    return length(a - b) < within;
-}
+bool near(Vec3 a, Vec3 b, double within = 1e-9) { return length(a - b) < within; }
 
 }  // namespace
 

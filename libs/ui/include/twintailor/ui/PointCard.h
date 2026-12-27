@@ -28,8 +28,7 @@ public:
         QString fromEnd{};
     };
     // Shows the card for this point, its place selected for typing.
-    void open(const session::Outcome::PointField& what,
-              const Shown& shown);
+    void open(const session::Outcome::PointField& what, const Shown& shown);
     // While it is open, shows the point's numbers as the document has them, without saying they were typed or chosen:
     // after a drag of the point under the card, or a choice that was refused.
     void showNumbers(const Shown& shown);
@@ -46,8 +45,7 @@ signals:
     void measureChosen(twintailor::AddPoint::Measured measured);
 
 protected:
-    double stopped(const ValueField& field,
-                   double value) const override;
+    double stopped(const ValueField& field, double value) const override;
 
 private:
     void showOtherMeasure();

@@ -37,8 +37,7 @@ struct Crumpled {
     std::vector<char> leftOut;
     std::vector<uint32_t> layer;  // of each triangle, if the pattern has a crease
 
-    explicit Crumpled(uint32_t across,
-                      double flatness = 1.0) {
+    explicit Crumpled(uint32_t across, double flatness = 1.0) {
         std::mt19937 random(7);
         const auto upTo = [&](double most) { return most * static_cast<double>(random() % 10000) / 10000.0; };
         for (uint32_t y = 0; y < across; ++y) {
@@ -125,18 +124,14 @@ std::vector<Touch> sorted(std::vector<Touch> touches) {
     return touches;
 }
 
-void expectAll(const Crumpled& cloth,
-               double reach,
-               const std::string& which) {
+void expectAll(const Crumpled& cloth, double reach, const std::string& which) {
     const std::vector<Touch> inTurn = cloth.foundInTurn(reach);
     EXPECT((!inTurn.empty()), which + ": some of it is near");
     EXPECT((sorted(cloth.found(reach)) == sorted(inTurn)), which + ": each pair that is near is found, once");
 }
 
 // Of `stretches` that work at once, one finds as many as `most` and the others next to nothing.
-void find(Finds<uint32_t>& finds,
-          std::size_t stretches,
-          uint32_t most) {
+void find(Finds<uint32_t>& finds, std::size_t stretches, uint32_t most) {
     std::vector<std::jthread> threads;
     for (std::size_t stretch = 0; stretch < stretches; ++stretch) {
         threads.emplace_back([&finds, stretch, most] {

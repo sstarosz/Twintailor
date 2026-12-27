@@ -8,10 +8,7 @@
 
 namespace twintailor::tests {
 
-HiddenWindow::HiddenWindow(VkInstance instance,
-                           int width,
-                           int height)
-    : m_instance(instance) {
+HiddenWindow::HiddenWindow(VkInstance instance, int width, int height) : m_instance(instance) {
     const HWND window =
         CreateWindowExA(0, "STATIC", "", WS_POPUP, 0, 0, width, height, nullptr, nullptr, GetModuleHandleA(nullptr), nullptr);
     if (!window) {
@@ -31,8 +28,7 @@ HiddenWindow::~HiddenWindow() {
     DestroyWindow(static_cast<HWND>(m_window));
 }
 
-void HiddenWindow::resize(int width,
-                          int height) const {
+void HiddenWindow::resize(int width, int height) const {
     SetWindowPos(static_cast<HWND>(m_window), nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 

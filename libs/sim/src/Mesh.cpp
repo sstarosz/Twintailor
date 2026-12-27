@@ -46,8 +46,7 @@ double lengthOf(const std::vector<Vec2>& line) {
 // number above what an outline may have (and a length that is no number) comes
 // out as one more than that: a mistyped size must not be made particle by
 // particle, nor overflow the count.
-std::size_t piecesOf(double length,
-                     double distance) {
+std::size_t piecesOf(double length, double distance) {
     const double pieces = std::round(length / distance);
     if (!(pieces <= static_cast<double>(mostAlongTheOutline))) {
         return mostAlongTheOutline + 1;
@@ -56,8 +55,7 @@ std::size_t piecesOf(double length,
 }
 
 // The point a fraction of the line's length along it.
-Vec2 pointAlong(const std::vector<Vec2>& line,
-                double fraction) {
+Vec2 pointAlong(const std::vector<Vec2>& line, double fraction) {
     const double target = lengthOf(line) * fraction;
     double before = 0.0;
     for (std::size_t i = 1; i < line.size(); ++i) {
@@ -86,8 +84,7 @@ struct Outline {
     std::vector<OutlineEdge> edges;
 };
 
-Outline outlineOf(const Pattern& pattern,
-                  double distance) {
+Outline outlineOf(const Pattern& pattern, double distance) {
     Outline outline{distance, {}};
     for (const Edge& edge : pattern.edges) {
         if (edge.seam) {
@@ -117,8 +114,7 @@ bool tooLongToMesh(const Outline& outline) {
 }
 
 // `pieces` - 1 points spread evenly by length along a line, ends not included.
-std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line,
-                              std::size_t pieces) {
+std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces) {
     std::vector<Vec2> points;
     const double total = lengthOf(line);
     std::size_t segment = 1;
@@ -137,8 +133,7 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line,
 }
 
 // Where creases' lines meet an edge, as fractions of it, in order: their particles run from there.
-std::vector<double> foldCuts(const Pattern& pattern,
-                             const Edge& edge) {
+std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     std::vector<double> cuts;
     for (const InternalLine& line : pattern.lines) {
         if (!line.fold) {
@@ -156,9 +151,7 @@ std::vector<double> foldCuts(const Pattern& pattern,
 }
 
 // How far apart the panel's particles are: its own, or the default.
-double distanceOf(const Document& doc,
-                  PanelId panel,
-                  double fallback) {
+double distanceOf(const Document& doc, PanelId panel, double fallback) {
     return std::max(doc.contains(panel) ? doc.get(panel).particleDistance.value_or(fallback) : fallback, 0.05);
 }
 
@@ -166,8 +159,7 @@ double distanceOf(const Document& doc,
 struct EdgeKey {
     PanelId panel;
     EdgeRef edge;
-    friend bool operator==(const EdgeKey&,
-                           const EdgeKey&) = default;
+    friend bool operator==(const EdgeKey&, const EdgeKey&) = default;
 };
 
 // An edge of a panel that keeps its particles: where they lie, from its start to its end.
@@ -179,9 +171,7 @@ struct KeptEdge {
 
 // The edges of a panel with the particles it had; none if its outline is not the one it had them on, or a
 // crease ends on it where none of them is.
-std::vector<KeptEdge> keptEdges(const Pattern& pattern,
-                                const Outline& outline,
-                                const PanelMesh& was) {
+std::vector<KeptEdge> keptEdges(const Pattern& pattern, const Outline& outline, const PanelMesh& was) {
     // The sides of one triangle only are the outline.
     std::vector<std::pair<uint32_t, uint32_t>> sides;
     for (const auto& t : was.triangles) {
@@ -400,9 +390,7 @@ private:
         std::vector<Vec2> kept{};  // the particles of an edge that keeps them
     };
 
-    static Side sideOf(const std::vector<SewnPart>& parts,
-                       double length,
-                       const Result& shapes) {
+    static Side sideOf(const std::vector<SewnPart>& parts, double length, const Result& shapes) {
         Side side{parts, {}, {}, length};
         double sum = 0.0;
         for (const SewnPart& part : parts) {
@@ -413,18 +401,13 @@ private:
         return side;
     }
     // How far along the side a place of its part `i` is, as a share of the side's length.
-    static double shareAt(const Side& side,
-                          std::size_t i,
-                          double at) {
+    static double shareAt(const Side& side, std::size_t i, double at) {
         const SewnPart& part = side.parts[i];
         const double share = (side.before[i] + std::abs(at - part.from) * side.edgeLength[i]) / side.length;
         return between(side.meets, share, &Meeting::first, &Meeting::second);
     }
     using Meeting = std::pair<double, double>;
-    static double between(const std::vector<Meeting>& meets,
-                          double share,
-                          double Meeting::* from,
-                          double Meeting::* to) {
+    static double between(const std::vector<Meeting>& meets, double share, double Meeting::* from, double Meeting::* to) {
         if (meets.empty()) {
             return share;
         }
@@ -436,13 +419,11 @@ private:
         return a.*to + (b.*to - a.*to) * ((share - a.*from) / (b.*from - a.*from));
     }
     // How far along the side a share is, in cm.
-    static double alongAt(const Side& side,
-                          double share) {
+    static double alongAt(const Side& side, double share) {
         return between(side.meets, share, &Meeting::second, &Meeting::first) * side.length;
     }
     // The part of the side that a share of its length falls in, and the place on that part's edge.
-    static std::pair<std::size_t, double> placeAt(const Side& side,
-                                                  double share) {
+    static std::pair<std::size_t, double> placeAt(const Side& side, double share) {
         const double along = std::clamp(alongAt(side, share), 0.0, side.length);
         std::size_t i = 0;
         while (i + 1 < side.parts.size() && along > side.before[i] + side.parts[i].length) {
@@ -455,8 +436,7 @@ private:
     }
 
     // A seam on an edge that keeps its particles starts and ends at the nearest of them.
-    Side toKeptParticles(Side side,
-                         const Result& shapes) {
+    Side toKeptParticles(Side side, const Result& shapes) {
         for (SewnPart& part : side.parts) {
             const Cut* cut = findCut({part.edge.panel, part.edge.edge});
             if (!cut || cut->kept.empty()) {
@@ -553,9 +533,7 @@ private:
         Vec2 at;
         bool is(const Place& other) const { return panel == other.panel && length(at - other.at) < weld; }
     };
-    static Place placeOf(const Result& shapes,
-                         const SewnPart& part,
-                         double at) {
+    static Place placeOf(const Result& shapes, const SewnPart& part, double at) {
         const Pattern& pattern = shapes[part.edge.panel];
         return {part.edge.panel, pointAlong(edgePoints(pattern, pattern.edge(part.edge.edge)), at)};
     }
@@ -574,9 +552,7 @@ private:
         return met;
     }
     // Whether a side goes round and ends where it starts, as the edge of a waistband whose two ends are sewn together.
-    static bool closes(const Side& side,
-                       const Result& shapes,
-                       const std::vector<std::array<Place, 2>>& met) {
+    static bool closes(const Side& side, const Result& shapes, const std::vector<std::array<Place, 2>>& met) {
         const Place start = placeOf(shapes, side.parts.front(), side.parts.front().from),
                     end = placeOf(shapes, side.parts.back(), side.parts.back().to);
         return start.is(end) || std::ranges::any_of(met, [&](const std::array<Place, 2>& two) {
@@ -683,12 +659,7 @@ private:
 
     // The outline walked from a place on an edge for so many cm, along the edges or against them, as far as it
     // goes straight on: it ends at a corner.
-    static Side walkedFrom(const Pattern& pattern,
-                           PanelId panel,
-                           const EdgeRef& from,
-                           double at,
-                           bool forwards,
-                           double cm) {
+    static Side walkedFrom(const Pattern& pattern, PanelId panel, const EdgeRef& from, double at, bool forwards, double cm) {
         Side side{{}, {}, {}, 0.0};
         const std::size_t count = pattern.edges.size();
         std::size_t i = static_cast<std::size_t>(std::ranges::find(pattern.edges, from, &Edge::name) - pattern.edges.begin());
@@ -716,9 +687,7 @@ private:
         return side;
     }
 
-    Cut& cutOf(const EdgeKey& edge,
-               double length,
-               double distance) {
+    Cut& cutOf(const EdgeKey& edge, double length, double distance) {
         const auto found = std::ranges::find(m_cuts, edge, &Cut::edge);
         if (found != m_cuts.end()) {
             return *found;
@@ -730,8 +699,7 @@ private:
         return found == m_cuts.end() ? nullptr : &*found;
     }
     // Whether the cut is new: not as close as a quarter of the particle distance to one there.
-    static bool add(Cut& cut,
-                    double at) {
+    static bool add(Cut& cut, double at) {
         if (!cut.kept.empty()) {
             return false;
         }
@@ -748,8 +716,7 @@ private:
 
     // Each cut on a part of a seam, passed to the place on the other side that meets it, until no cut is new.
     // Those of kept particles only when told to.
-    void passCutsOn(const std::vector<Walk>& walks,
-                    bool keptToo) {
+    void passCutsOn(const std::vector<Walk>& walks, bool keptToo) {
         constexpr int mostPasses = 16;  // seams that sew an edge to itself further along could pass cuts on for ever
         bool more = true;
         for (int pass = 0; more && pass < mostPasses; ++pass) {
@@ -785,8 +752,7 @@ private:
     }
 
     // The pieces between cuts sewn together, as they are walked, and how many particles each group of them gets.
-    void countPieces(const std::vector<Walk>& walks,
-                     const std::vector<EdgeKey>& closed) {
+    void countPieces(const std::vector<Walk>& walks, const std::vector<EdgeKey>& closed) {
         std::vector<std::size_t> first;  // where each edge's pieces start among all pieces
         std::size_t count = 0;
         for (const Cut& cut : m_cuts) {
@@ -903,9 +869,7 @@ struct Segment {
 };
 
 // The part of a line between two fractions of its length, ends included.
-std::vector<Vec2> sliceOf(const std::vector<Vec2>& line,
-                          double from,
-                          double to) {
+std::vector<Vec2> sliceOf(const std::vector<Vec2>& line, double from, double to) {
     const double total = lengthOf(line);
     std::vector<Vec2> slice{pointAlong(line, from)};
     double before = 0.0;
@@ -933,19 +897,15 @@ double shareOf(uint64_t random) { return static_cast<double>(random >> 11U) * 0x
 // Things with a place, sorted into square cells, so that a place asks only the things near it.
 class Cells {
 public:
-    Cells(const Bounds& box,
-          double size)
+    Cells(const Bounds& box, double size)
         : m_origin(box.min),
           m_size(size),
           m_columns(across(box.max.x - box.min.x)),
           m_rows(across(box.max.y - box.min.y)),
-          m_first(m_columns * m_rows,
-                  none) {}
+          m_first(m_columns * m_rows, none) {}
 
     // A thing that reaches from `from` to `to`: it is in every cell the box around those two touches.
-    void add(Vec2 from,
-             Vec2 to,
-             uint32_t thing) {
+    void add(Vec2 from, Vec2 to, uint32_t thing) {
         const auto [left, bottom] = cellOf({std::min(from.x, to.x), std::min(from.y, to.y)});
         const auto [right, top] = cellOf({std::max(from.x, to.x), std::max(from.y, to.y)});
         for (std::size_t row = bottom; row <= top; ++row) {
@@ -959,9 +919,7 @@ public:
     }
     // Whether `close` is true of a thing in a cell no further than `reach` from `at`.
     template <class Close>
-    bool anyNear(Vec2 at,
-                 double reach,
-                 Close close) const {
+    bool anyNear(Vec2 at, double reach, Close close) const {
         const auto [left, bottom] = cellOf({at.x - reach, at.y - reach});
         const auto [right, top] = cellOf({at.x + reach, at.y + reach});
         for (std::size_t row = bottom; row <= top; ++row) {
@@ -1023,8 +981,7 @@ public:
           const std::vector<Segment>& folds,
           const Bounds& box,
           double distance)
-        : m_cells(box,
-                  distance),
+        : m_cells(box, distance),
           m_outlinePieces(boundary.size()),
           m_bottom(box.min.y),
           m_rowHeight(distance),
@@ -1047,17 +1004,13 @@ public:
     // The creases' pieces.
     std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(m_pieces); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
-    bool within(Vec2 p,
-                double reach,
-                double creaseReach) const {
+    bool within(Vec2 p, double reach, double creaseReach) const {
         return m_cells.anyNear(p, std::max(reach, creaseReach), [&](uint32_t i) {
             return distanceToSegment(p, m_pieces[i].first, m_pieces[i].second) < (i < m_outlinePieces ? reach : creaseReach);
         });
     }
     // How far from `from` the way `way` (of length 1) meets a piece, up to `reach`.
-    double across(Vec2 from,
-                  Vec2 way,
-                  double reach) const {
+    double across(Vec2 from, Vec2 way, double reach) const {
         double nearest = reach;
         m_cells.anyNear(from + way * (reach / 2.0), reach / 2.0, [&](uint32_t i) {
             const auto& [a, b] = m_pieces[i];
@@ -1104,11 +1057,7 @@ private:
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
 // over to a changed pattern keeps its particles there exactly (Cloth::continued).
-std::size_t spreadInside(std::vector<Vec2>& points,
-                         const Lines& lines,
-                         double distance,
-                         const Bounds& box,
-                         Vec2 anchor) {
+std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
     const double apart = keptApart * distance, off = keptOff * distance, offCreases = keptOffCreases * distance,
                  fromLines = std::max(keptFromLines * distance, apart);
     const std::size_t onLines = points.size();  // the outline's and the creases' particles
@@ -1361,9 +1310,7 @@ void smoothed(std::vector<Vec2>& points,
 // Numbers the particles inside a panel in the order in which they lie along its longer side. The solver shares them out to
 // the cores in strips across that side: each core then works on memory of its own. The triangles keep their order, which is
 // the order the solver works in: worked through from one end to the other, wrinkled cloth went through itself more often.
-void numberByPlace(PanelMesh& mesh,
-                   std::size_t firstFree,
-                   bool wide) {
+void numberByPlace(PanelMesh& mesh, std::size_t firstFree, bool wide) {
     std::vector<uint32_t> before(mesh.points.size()), now(before.size());
     std::ranges::iota(before, uint32_t{0});
     std::ranges::sort(before | std::views::drop(firstFree), {}, [&](uint32_t i) {
@@ -1760,8 +1707,7 @@ Creased withPleatsAsCreases(Result shapes) {
 }
 
 // The particles of a panel that lie on a line, from its start to its end.
-std::vector<uint32_t> particlesOn(const PanelMesh& panel,
-                                  const std::array<Vec2, 2>& line) {
+std::vector<uint32_t> particlesOn(const PanelMesh& panel, const std::array<Vec2, 2>& line) {
     std::vector<std::pair<double, uint32_t>> on;
     const Vec2 way = line[1] - line[0];
     const double size = length(way);
@@ -1782,10 +1728,7 @@ std::vector<uint32_t> particlesOn(const PanelMesh& panel,
 }
 
 // The mesh of shapes whose pleats are creases already.
-ClothMesh meshOfCreased(const Document& doc,
-                        const Result& shapes,
-                        const MeshSettings& settings,
-                        const std::vector<Tuck>& tucks) {
+ClothMesh meshOfCreased(const Document& doc, const Result& shapes, const MeshSettings& settings, const std::vector<Tuck>& tucks) {
     ClothMesh cloth;
     std::vector<Outline> outlines;  // as shapes.panels
     std::vector<PanelId> refused;   // too large by their own outlines
@@ -1987,9 +1930,7 @@ ClothMesh meshOfCreased(const Document& doc,
 
 }  // namespace
 
-ClothMesh meshOf(const Document& doc,
-                 const Result& shapes,
-                 const MeshSettings& settings) {
+ClothMesh meshOf(const Document& doc, const Result& shapes, const MeshSettings& settings) {
     const Creased creased = withPleatsAsCreases(shapes);
     ClothMesh cloth = meshOfCreased(doc, creased.shapes, settings, creased.tucks);
     // The arrangement lays the panel folded along the creases as they hang from the hip line.

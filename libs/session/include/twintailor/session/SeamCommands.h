@@ -27,8 +27,7 @@ struct AddSeam {
         SeamId seam;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc,
-                                           const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A seam changed as a whole: what it sews and which way, as one undo step (a
@@ -40,8 +39,7 @@ struct SetSeam {
     SeamId seam;
     Seam value;
 
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A seam switched on or off (Seam::on).
@@ -51,8 +49,7 @@ struct SwitchSeam {
     SeamId seam;
     bool on{};
 
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // How a seam folds the cloth, each number that is given: how far (Seam::fold), in degrees, 180 right back
@@ -68,8 +65,7 @@ struct FoldSeam {
     std::optional<double> hold{};
     bool pulled = false;  // as SetField::pulled
 
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 struct RemoveSeam {
@@ -78,8 +74,7 @@ struct RemoveSeam {
     SeamId seam;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Instances sewn as the panels they follow are sewn, for seams made on a source
@@ -96,8 +91,7 @@ struct SewInstances {
         std::size_t left = 0;   // how many were not, as the instance's edge is sewn to something else
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc,
-                                           const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
 }  // namespace twintailor::session

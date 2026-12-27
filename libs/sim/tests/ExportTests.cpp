@@ -95,11 +95,7 @@ struct Meshed {
     ClothMesh mesh;
     Placement positions;
     std::size_t particles = 0, triangles = 0;
-    explicit Meshed(const Document& doc)
-        : mesh(meshOf(doc,
-                      evaluate(doc))),
-          positions(arranged(doc,
-                             mesh)) {
+    explicit Meshed(const Document& doc) : mesh(meshOf(doc, evaluate(doc))), positions(arranged(doc, mesh)) {
         for (const PanelMesh& panel : mesh.panels) {
             particles += panel.points.size(), triangles += panel.triangles.size();
         }

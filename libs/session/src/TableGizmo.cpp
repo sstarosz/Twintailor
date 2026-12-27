@@ -14,16 +14,14 @@ namespace {
 constexpr double smallest = 0.01;  // a scale never goes below a hundredth
 
 // The unit direction an axis handle points along; for the square, the line between x and y.
-Vec2 directionOf(const TableGizmo& gizmo,
-                 TableHandle along) {
+Vec2 directionOf(const TableGizmo& gizmo, TableHandle along) {
     const Vec2 axis = along == TableHandle::AlongY  ? Vec2{0.0, 1.0}
                       : along == TableHandle::Plane ? Vec2{std::sqrt(0.5), std::sqrt(0.5)}
                                                     : Vec2{1.0, 0.0};
     return gizmo.mode == GizmoMode::Scale ? turned(axis, gizmo.angle) : axis;
 }
 
-constexpr bool insideQuad(Vec2 p,
-                          const std::array<Vec2, 4>& quad) {
+constexpr bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
     bool positive = false, negative = false;
     for (std::size_t i = 0; i < 4; ++i) {
         const Vec2 a = quad[i], b = quad[(i + 1) % 4];
@@ -36,9 +34,7 @@ constexpr bool insideQuad(Vec2 p,
 
 }  // namespace
 
-std::optional<Vec2> middleOfPanels(const Document& doc,
-                                   const Result& shapes,
-                                   const std::vector<PanelId>& panels) {
+std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels) {
     if (panels.size() == 1) {
         if (!doc.contains(panels.front())) {
             return std::nullopt;
@@ -72,8 +68,7 @@ std::optional<Vec2> middleOfPanels(const Document& doc,
     return all->middle();
 }
 
-Vec2 handleEnd(const TableGizmo& gizmo,
-               TableHandle along) {
+Vec2 handleEnd(const TableGizmo& gizmo, TableHandle along) {
     return gizmo.centre + directionOf(gizmo, along) * (tableArrowPixels * gizmo.cmPerPixel);
 }
 
@@ -85,8 +80,7 @@ std::array<Vec2, 4> planeCorners(const TableGizmo& gizmo) {
     return {corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)};
 }
 
-std::optional<TableHandle> handleAt(const TableGizmo& gizmo,
-                                    Vec2 at) {
+std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at) {
     const double reach = tableReachPixels * gizmo.cmPerPixel;
     const Vec2 off = at - gizmo.centre;
     if (gizmo.mode == GizmoMode::Rotate) {
@@ -114,9 +108,7 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo,
     return nearest;
 }
 
-double turnBy(const TableGizmo& gizmo,
-              Vec2 pressed,
-              Vec2 now) {
+double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now) {
     const Vec2 from = pressed - gizmo.centre, to = now - gizmo.centre;
     if (length(from) < 1e-12 || length(to) < 1e-12) {
         return 0.0;
@@ -124,10 +116,7 @@ double turnBy(const TableGizmo& gizmo,
     return degrees(angleOf(to) - angleOf(from));
 }
 
-Factors scaleBy(const TableGizmo& gizmo,
-                TableHandle handle,
-                Vec2 pressed,
-                Vec2 now) {
+Factors scaleBy(const TableGizmo& gizmo, TableHandle handle, Vec2 pressed, Vec2 now) {
     if (handle == TableHandle::Middle || handle == TableHandle::Ring) {
         const double pixels = (now.x - pressed.x) / gizmo.cmPerPixel;
         const double even = std::max(1.0 + pixels / 100.0, smallest);

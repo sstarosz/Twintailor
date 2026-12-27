@@ -30,12 +30,10 @@ public:
         std::optional<QString> lean{};
     };
     // Shows the card for this dart, its width selected for typing.
-    void open(const session::Outcome::DartField& what,
-              const Shown& shown);
+    void open(const session::Outcome::DartField& what, const Shown& shown);
     // Shows the kind of legs and their bow as the document has them, without saying the bow was typed;
     // the bow can be set only for curved legs.
-    void showLegs(Dart::Legs legs,
-                  const QString& bow);
+    void showLegs(Dart::Legs legs, const QString& bow);
     ValueField* widthField() const { return m_width; }
     ValueField* heightField() const { return m_height; }
     ValueField* depthField() const { return m_depth; }

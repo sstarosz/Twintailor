@@ -27,8 +27,7 @@ double lengthOf(const std::vector<Vec2>& line) {
 }
 
 // The point a fraction of the line's length along it.
-Vec2 pointAlong(const std::vector<Vec2>& line,
-                double fraction) {
+Vec2 pointAlong(const std::vector<Vec2>& line, double fraction) {
     const double target = lengthOf(line) * std::clamp(fraction, 0.0, 1.0);
     double before = 0.0;
     for (std::size_t i = 1; i < line.size(); ++i) {
@@ -42,8 +41,7 @@ Vec2 pointAlong(const std::vector<Vec2>& line,
 }
 
 // A part where the table has it, from where it is walked from to where it is walked to; empty if its edge is not there.
-std::vector<Vec2> placed(const EdgeOnTable& edgeAt,
-                         const SewnPart& part) {
+std::vector<Vec2> placed(const EdgeOnTable& edgeAt, const SewnPart& part) {
     std::vector<Vec2> edge = edgeAt(part.edge);
     if (edge.size() < 2) {
         return {};
@@ -77,9 +75,7 @@ std::vector<Vec2> placed(const EdgeOnTable& edgeAt,
 class SideOnTable {
 public:
     // `along`: each part's line on the table, at least two points each.
-    SideOnTable(const std::vector<SewnPart>& side,
-                const std::vector<std::vector<Vec2>>& along)
-        : m_along(&along) {
+    SideOnTable(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along) : m_along(&along) {
         double total = 0.0;
         for (const SewnPart& part : side) {
             total += part.length;
@@ -97,8 +93,7 @@ public:
     }
     // At a place where one part ends and the next starts, the end of the first, or with `next` the start of the
     // next: on the table the two may lie apart.
-    Vec2 at(double share,
-            bool next = false) const {
+    Vec2 at(double share, bool next = false) const {
         share = std::clamp(share, 0.0, 1.0);
         const auto found = next ? std::ranges::upper_bound(m_ends, share) : std::ranges::lower_bound(m_ends, share);
         const std::size_t i = std::min(static_cast<std::size_t>(found - m_ends.begin()), m_ends.size() - 1);
@@ -122,9 +117,7 @@ private:
 
 }  // namespace
 
-TableSeam tableSeamOf(const EdgeOnTable& edgeAt,
-                      const std::vector<SewnPart>& a,
-                      const std::vector<SewnPart>& b) {
+TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a, const std::vector<SewnPart>& b) {
     TableSeam seam;
     std::array<std::vector<std::vector<Vec2>>, 2> along;
     bool whole = true;  // every part is on the table
@@ -185,8 +178,7 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt,
     return seam;
 }
 
-std::vector<TableSeam> tableSeams(const Document& doc,
-                                  const Result& shapes) {
+std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
     const EdgeOnTable edgeAt = [&](const PanelEdge& edge) -> std::vector<Vec2> {
         const PanelResult* result = findBy(shapes.panels, edge.panel, &PanelResult::panel);
         if (!result || !doc.contains(edge.panel) || !result->pattern.contains(edge.edge)) {
@@ -265,10 +257,7 @@ std::vector<TableSeam> tableSeams(const Document& doc,
     return seams;
 }
 
-std::optional<SeamId> seamAt(std::span<const TableSeam> seams,
-                             Vec2 at,
-                             double reach,
-                             Links links) {
+std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach, Links links) {
     std::optional<SeamId> byPart, byLink;
     double partOff = reach, linkOff = reach;
     for (const TableSeam& seam : seams) {
@@ -290,9 +279,7 @@ std::optional<SeamId> seamAt(std::span<const TableSeam> seams,
     return byPart ? byPart : byLink;
 }
 
-std::vector<SeamId> seamsIn(std::span<const TableSeam> seams,
-                            Vec2 corner,
-                            Vec2 opposite) {
+std::vector<SeamId> seamsIn(std::span<const TableSeam> seams, Vec2 corner, Vec2 opposite) {
     const auto touched = [&](const TableSeam::Part& part) { return reaches(part.along, corner, opposite); };
     std::vector<SeamId> taken;
     for (const TableSeam& seam : seams) {

@@ -20,11 +20,9 @@ public:
     explicit DeveloperPanel(QWidget* parent = nullptr);
 
     // `cloth` as FrameTimes::text takes it: empty when there is no cloth.
-    void showTimes(const session::FrameTimes& times,
-                   const std::optional<session::FrameTimes::Cloth>& cloth);
+    void showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth);
     // What the cloth is coloured by now, and what its hottest colour stands for.
-    void showScale(sim::Watched watching,
-                   double top);
+    void showScale(sim::Watched watching, double top);
     sim::Watched chosenWatch() const;  // what is chosen to colour the cloth by
 
 signals:

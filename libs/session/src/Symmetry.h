@@ -19,8 +19,7 @@ namespace twintailor::session {
 
 // The panel's mirrors that are applied last and switched on, in the order they
 // are applied; none: the panel is not symmetric.
-std::vector<OpId> mirrorsOf(const Document& doc,
-                            PanelId panel);
+std::vector<OpId> mirrorsOf(const Document& doc, PanelId panel);
 
 struct DrawnCorner {
     CornerRef corner;
@@ -32,12 +31,8 @@ struct DrawnEdge {
     // Through an odd number of mirrors the edge runs the other way: its start is the image's end.
     constexpr bool reversed() const { return through.size() % 2 == 1; }
 };
-DrawnCorner drawnSide(const Document& doc,
-                      PanelId panel,
-                      const CornerRef& corner);
-DrawnEdge drawnSide(const Document& doc,
-                    PanelId panel,
-                    const EdgeRef& edge);
+DrawnCorner drawnSide(const Document& doc, PanelId panel, const CornerRef& corner);
+DrawnEdge drawnSide(const Document& doc, PanelId panel, const EdgeRef& edge);
 
 // A movement in the panel's own coordinates, as it comes to the drawn side: made
 // where the image of the mirrors `through` is, it is mirrored back by each. With

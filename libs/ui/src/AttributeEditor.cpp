@@ -48,9 +48,7 @@ namespace twintailor::ui {
 namespace {
 
 // A layer's card: lighter when open, and outlined brighter while the panel is shown as of that step.
-QString cardStyle(const QString& selector,
-                  bool open,
-                  bool lookedBackTo) {
+QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
     return QString("%1 { background: %2; border: 1px solid %3; border-radius: 6px; }")
         .arg(selector, open ? theme::header.name() : theme::panel.name(),
              (lookedBackTo ? theme::cardEdgeViewed
@@ -61,19 +59,14 @@ QString cardStyle(const QString& selector,
 
 // The band a card's icon and name sit on, a little darker than the card: all of it lights under the pointer,
 // not the name in a box of its own.
-QString bandStyle(const QString& band,
-                  const QString& name,
-                  bool open) {
+QString bandStyle(const QString& band, const QString& name, bool open) {
     return QString(
                "%1 { background: %2; border-radius: 5px; } %1:hover { background: %3; } %4:hover { background: transparent; border: 1px solid transparent; }")
         .arg(band, (open ? theme::cardBandOpen : theme::cardBand).name(), theme::hoveredBand.name(), name);
 }
 
 // A seam's card, open with its numbers to change or closed to its one line.
-void openSeamCard(QFrame& card,
-                  QFrame& head,
-                  QWidget& folding,
-                  bool open) {
+void openSeamCard(QFrame& card, QFrame& head, QWidget& folding, bool open) {
     card.setStyleSheet(cardStyle("QFrame#" + card.objectName(), open, false));
     card.layout()->setContentsMargins(0, 0, 0, open ? 8 : 0);
     head.setStyleSheet(bandStyle("#seamHead", "#seamName", open));
@@ -84,13 +77,8 @@ void openSeamCard(QFrame& card,
 // small and quiet at its right end, in the room the words leave.
 class ElidedButton : public QPushButton {
 public:
-    ElidedButton(const QString& words,
-                 QWidget* parent,
-                 const QString& note = {})
-        : QPushButton(words,
-                      parent),
-          m_words(words),
-          m_note(note) {
+    ElidedButton(const QString& words, QWidget* parent, const QString& note = {})
+        : QPushButton(words, parent), m_words(words), m_note(note) {
         setAccessibleDescription(note);
     }
 
@@ -124,8 +112,7 @@ private:
 };
 
 // A name before what it names, quieter than it.
-QLabel* quietLabel(const QString& words,
-                   QWidget* parent) {
+QLabel* quietLabel(const QString& words, QWidget* parent) {
     auto* label = new QLabel(words, parent);
     label->setStyleSheet(theme::textColour(theme::quiet));
     return label;
@@ -556,8 +543,7 @@ void AttributeEditor::pickColour(bool ofBack) {
     dialog->open();  // the window waits for it, so it is still this fabric that is shown
 }
 
-void AttributeEditor::showPanelFabric(const Document& doc,
-                                      PanelId panel) {
+void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
     m_fabrics = doc.fabrics();
     // What it is cut from while nothing is chosen for it, and why.
     const std::optional<PanelId> from = doc.cutAs(panel);
@@ -616,8 +602,7 @@ void AttributeEditor::addOperation(session::Offer offer) {
 
 void AttributeEditor::viewStep(OpId layer) { emit stepViewed(m_viewed && *m_viewed == layer ? std::nullopt : std::optional<OpId>(layer)); }
 
-ValueField* AttributeEditor::field(OpId layer,
-                                   FieldId id) const {
+ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
     for (const OpenField& open : m_openFields) {
         if (open.layer == layer && open.id == id) {
             return open.value;
@@ -700,8 +685,7 @@ bool sizedByItsFirstNumber(const OpData& op) {
 
 // A layer's value at a glance: its first field with its unit, and a rectangle's two; nothing where that
 // number would say little.
-QString summaryOf(const OpData& op,
-                  const Result& shapes) {
+QString summaryOf(const OpData& op, const Result& shapes) {
     if (appliedLast(op)) {
         return "on top";
     }
@@ -729,8 +713,7 @@ QString summaryStyleOf(const OpData& op) {
 
 // What a layer uses and chooses, in words: when it changes (undo, a choice),
 // the rows are made again so that they show it.
-std::string choicesOf(const OpData& op,
-                      const Document& doc) {
+std::string choicesOf(const OpData& op, const Document& doc) {
     std::string words;
     for (const ReferenceField& reference : references(op)) {
         words += "|" + nameOf(reference.value, doc);
@@ -767,8 +750,7 @@ std::string choicesOf(const OpData& op,
 
 }  // namespace
 
-void AttributeEditor::rebuildLayers(const Document& doc,
-                                    const Result& shapes) {
+void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     // Newest on top; a mirror applied last is on top of everything.
     std::vector<OpId> order = doc.operations(*m_panel);
     std::ranges::reverse(order);
@@ -1570,8 +1552,7 @@ QRect AttributeEditor::placeOf(OpId layer) const {
 // Where a dragged layer lands is read off the rows as the layout places them (not
 // as they slide): the free rows whose middle is above `y` are newer than it, the
 // rest older. A mirror applied last never moves, and nothing goes below the base.
-std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer,
-                                                             int y) const {
+std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) const {
     std::vector<OpId> passed;  // the other layers that can be passed, newest first
     for (const LayerRow& row : m_rows) {
         if (!(row.layer == layer) && !std::ranges::contains(m_onTop, row.layer)) {
@@ -1593,8 +1574,7 @@ std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer,
 
 // The dragged row moves to just above `above` in the layout and every row that
 // has to move slides to its new place, so that the gap follows the mouse.
-void AttributeEditor::makeRoom(QWidget* row,
-                               OpId above) {
+void AttributeEditor::makeRoom(QWidget* row, OpId above) {
     const LayerRow* found = findBy(m_rows, above, &LayerRow::layer);
     if (!found || m_layerRows->indexOf(row) == m_layerRows->indexOf(found->card) - 1) {
         return;
@@ -1660,8 +1640,7 @@ void AttributeEditor::endDrag(bool drop) {
     }
 }
 
-bool AttributeEditor::eventFilter(QObject* watched,
-                                  QEvent* event) {
+bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
     if (const LayerRow* row = findBy(m_rows, watched, &LayerRow::card)) {
         if (event->type() == QEvent::Enter) {
             hoverLayer(row->layer);

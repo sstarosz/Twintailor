@@ -49,8 +49,7 @@ void print(const std::string& line) {
 
 }  // namespace
 
-int main(int argc,
-         char** argv) {
+int main(int argc, char** argv) {
     // Before Qt: no window, and nothing that needs a screen.
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
         print(twintailor::ui::versionLine().toStdString());

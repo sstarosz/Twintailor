@@ -9,17 +9,13 @@ namespace {
 
 using session::GizmoMode;
 
-constexpr Colour dimmed(Colour colour,
-                        float by) {
-    return {colour.red * by, colour.green * by, colour.blue * by, colour.alpha};
-}
+constexpr Colour dimmed(Colour colour, float by) { return {colour.red * by, colour.green * by, colour.blue * by, colour.alpha}; }
 
 constexpr double behind = 0.25;  // how far behind the centre a ring still shows, as a part of its radius
 
 }  // namespace
 
-std::optional<Seen> seenFrom(const Gizmo& gizmo,
-                             const View& view) {
+std::optional<Seen> seenFrom(const Gizmo& gizmo, const View& view) {
     const std::optional<PicturePoint> centre = pictureOf(view, gizmo.centre);
     if (!centre) {
         return std::nullopt;
@@ -41,10 +37,7 @@ std::vector<Vec3> directionsOf(const Gizmo& gizmo) {
     return {};
 }
 
-std::optional<PicturePoint> tipOf(const Gizmo& gizmo,
-                                  const Seen& seen,
-                                  const View& view,
-                                  Vec3 direction) {
+std::optional<PicturePoint> tipOf(const Gizmo& gizmo, const Seen& seen, const View& view, Vec3 direction) {
     const std::optional<PicturePoint> tip = pictureOf(view, gizmo.centre + direction * seen.arrow);
     if (!tip || length(*tip - seen.centre) <= 2.0 * reachPixels * gizmo.pixel) {
         return std::nullopt;
@@ -67,16 +60,9 @@ std::vector<Plane> planesOf(const Gizmo& gizmo) {
     return {};
 }
 
-bool planeShown(const Seen& seen,
-                const Plane& plane) {
-    return std::abs(dot(cross(plane.a, plane.b), seen.toEye)) > 0.35;
-}
+bool planeShown(const Seen& seen, const Plane& plane) { return std::abs(dot(cross(plane.a, plane.b), seen.toEye)) > 0.35; }
 
-Ring ringOf(const Gizmo& gizmo,
-            const Seen& seen,
-            Vec3 axis,
-            double radius,
-            bool frontOnly) {
+Ring ringOf(const Gizmo& gizmo, const Seen& seen, Vec3 axis, double radius, bool frontOnly) {
     // u points from the centre towards the eye, within the ring's plane: what shows is either side of it.
     Vec3 u = seen.toEye - axis * dot(seen.toEye, axis);
     const double lean = length(u);  // 0: the ring faces the eye; 1: it is seen edge on

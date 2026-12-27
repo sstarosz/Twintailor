@@ -14,9 +14,7 @@ constexpr const char* nothingThere = "There is nothing to measure there. Click t
 constexpr const char* notJoined = "The skin does not join those spots. Click two spots on the same part of the body.";
 
 // How far the document's avatar is measured by a tape of that kind through the spots, or why it is not.
-std::expected<double, std::string> measured(const Document& doc,
-                                            const std::vector<SurfaceSpot>& spots,
-                                            TapeLie lie) {
+std::expected<double, std::string> measured(const Document& doc, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
     if (!doc.avatar()) {
         return std::unexpected(nothingThere);
     }
@@ -32,8 +30,7 @@ std::expected<double, std::string> measured(const Document& doc,
 
 }  // namespace
 
-std::expected<AddMeasurement::Done, std::string> AddMeasurement::apply(Document& doc,
-                                                                       const Result&) const {
+std::expected<AddMeasurement::Done, std::string> AddMeasurement::apply(Document& doc, const Result&) const {
     const std::expected<double, std::string> length = measured(doc, spots, lie);
     if (!length) {
         return std::unexpected(length.error());
@@ -43,8 +40,7 @@ std::expected<AddMeasurement::Done, std::string> AddMeasurement::apply(Document&
     return Done{doc.add(Measurement{.name = name, .lie = lie, .spots = spots, .length = *length})};
 }
 
-std::expected<Nothing, std::string> PlaceMeasurement::apply(Document& doc,
-                                                            const Result&) const {
+std::expected<Nothing, std::string> PlaceMeasurement::apply(Document& doc, const Result&) const {
     const std::expected<double, std::string> length = measured(doc, spots, lie);
     if (!length) {
         return std::unexpected(length.error());
@@ -57,8 +53,7 @@ std::expected<Nothing, std::string> PlaceMeasurement::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> RenameMeasurement::apply(Document& doc,
-                                                             const Result&) const {
+std::expected<Nothing, std::string> RenameMeasurement::apply(Document& doc, const Result&) const {
     if (name.find_first_not_of(" 	") == std::string::npos) {
         return std::unexpected("A measurement needs a name. Type one.");
     }
@@ -71,8 +66,7 @@ std::expected<Nothing, std::string> RenameMeasurement::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> EaseMeasurement::apply(Document& doc,
-                                                           const Result&) const {
+std::expected<Nothing, std::string> EaseMeasurement::apply(Document& doc, const Result&) const {
     if (!std::isfinite(amount)) {
         return std::unexpected("The ease must be a number. Type one, such as 2 cm or -3 %.");
     }
@@ -86,8 +80,7 @@ std::expected<Nothing, std::string> EaseMeasurement::apply(Document& doc,
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> RemoveMeasurement::apply(Document& doc,
-                                                             const Result&) const {
+std::expected<Nothing, std::string> RemoveMeasurement::apply(Document& doc, const Result&) const {
     doc.remove(measurement);
     return Nothing{};
 }

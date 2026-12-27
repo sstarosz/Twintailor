@@ -28,8 +28,7 @@ class Editor;
 struct Placed {
     PanelId panel;
     Arrangement arrangement;
-    friend bool operator==(const Placed&,
-                           const Placed&) = default;
+    friend bool operator==(const Placed&, const Placed&) = default;
 };
 
 // The panels that keep their particles in the next mesh (sim::MeshSettings::kept).
@@ -44,16 +43,12 @@ public:
 
     // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
     // Made again too when a panel need not keep its particles any more.
-    bool remesh(const Editor& editor,
-                bool now,
-                const KeptPanels& kept = {});
+    bool remesh(const Editor& editor, bool now, const KeptPanels& kept = {});
     // The mesh of the outlines as they are, made at once. Throws if it cannot be.
-    void make(const Editor& editor,
-              const KeptPanels& kept = {});
+    void make(const Editor& editor, const KeptPanels& kept = {});
     // Arranges the mesh again if it is another (`remeshed`) or a panel of it
     // stands elsewhere. Whether it did.
-    bool arrange(const Document& doc,
-                 bool remeshed);
+    bool arrange(const Document& doc, bool remeshed);
     // No mesh, and none under way: what there was is of another document.
     void forget();
 
@@ -78,10 +73,8 @@ private:
         std::uint64_t shapes = 0;
         std::vector<PanelId> kept{};
     };
-    static Of stateOf(const Editor& editor,
-                      const KeptPanels& kept);
-    bool takeIfMade(const Document& doc,
-                    bool wait);
+    static Of stateOf(const Editor& editor, const KeptPanels& kept);
+    bool takeIfMade(const Document& doc, bool wait);
     void couldNotMake(Of state,
                       const char* why);  // for takeProblem() and failed()
     bool stillDragged(const Editor& editor);

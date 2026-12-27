@@ -10,10 +10,7 @@
 
 namespace twintailor::ui {
 
-PleatsCard::PleatsCard(QWidget* parent)
-    : CardFor("pleats",
-              "Pleats · Enter keeps them · Esc takes them back",
-              parent) {
+PleatsCard::PleatsCard(QWidget* parent) : CardFor("pleats", "Pleats · Enter keeps them · Esc takes them back", parent) {
     setStyleSheet(styleSheet() + QString("#pleatsHipCaption { color: %1; padding: 0 4px; }").arg(theme::formula.name()));
 
     QHBoxLayout* bar = addRow();
@@ -77,8 +74,7 @@ PleatsCard::PleatsCard(QWidget* parent)
     folds->addStretch(1);
 }
 
-void PleatsCard::open(const session::Outcome::PleatsField& what,
-                      const Shown& shown) {
+void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& shown) {
     const std::vector<Field> limited = fields(Pleats{});  // a pull stops at what the layer takes, and a count is whole
     for (const auto& [field, id, text] : {std::tuple{m_count, what.count, shown.count},
                                           {m_depth, what.depth, shown.depth},

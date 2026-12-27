@@ -452,20 +452,12 @@ struct Dart {
 
     // How far the tip is from the edge, or inside the panel from the widest place, and how far the tail is
     // from the widest place, of a dart with these numbers.
-    static constexpr double toTip(double height,
-                                  double depth,
-                                  bool inside) {
-        return (inside ? height / 2.0 : height) + depth;
-    }
-    static constexpr double toTail(double height,
-                                   double tail) {
-        return height / 2.0 + tail;
-    }
+    static constexpr double toTip(double height, double depth, bool inside) { return (inside ? height / 2.0 : height) + depth; }
+    static constexpr double toTail(double height, double tail) { return height / 2.0 + tail; }
 
     // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
     // each other before the tip. They meet there along the dart's middle line.
-    static double mostConcave(double width,
-                              double depth) {
+    static double mostConcave(double width, double depth) {
         const double leg = std::hypot(width / 2.0, depth);
         return leg / 2.0 * std::tan(std::atan2(width / 2.0, depth) / 2.0);
     }

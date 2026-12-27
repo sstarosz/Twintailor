@@ -41,8 +41,7 @@ struct Skirt {
     }
 };
 
-inline void frames(Session& session,
-                   int count) {
+inline void frames(Session& session, int count) {
     for (int i = 0; i < count; ++i) {
         session.update();
     }
@@ -69,8 +68,7 @@ struct Pair {
     }
 };
 
-inline double furthest(const sim::Placement& a,
-                       const sim::Placement& b) {
+inline double furthest(const sim::Placement& a, const sim::Placement& b) {
     double most = a.size() == b.size() ? 0.0 : 1e9;
     for (std::size_t p = 0; p < a.size() && p < b.size(); ++p) {
         if (a[p].size() != b[p].size()) {
@@ -92,9 +90,7 @@ using namespace twintailor::session;
 using namespace twintailor::session::testing;
 
 // The open document is changed through the session alone.
-static_assert(std::is_same_v<decltype(std::declval<Session&>().editor()),
-                             const Editor&>,
-              "the editor is handed out for reading");
+static_assert(std::is_same_v<decltype(std::declval<Session&>().editor()), const Editor&>, "the editor is handed out for reading");
 
 TEST_CASE("the mesh is made again only when the outlines change") {
     Skirt start;
@@ -296,8 +292,7 @@ TEST_CASE("a seam added, twisted or taken away is something new to draw") {
 namespace {
 
 // How far apart two placements are at most; infinite if they do not fit together.
-double apart(const sim::Placement& a,
-             const sim::Placement& b) {
+double apart(const sim::Placement& a, const sim::Placement& b) {
     if (a.size() != b.size()) {
         return 1e300;
     }
@@ -472,8 +467,7 @@ TEST_CASE("which cloth is draped is kept through undo and in a file while a new 
            "a cloth started where it is arranged is not draped while it is first sewn");
 }
 
-TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or the cloth is reset",
-          "[slow]") {
+TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or the cloth is reset", "[slow]") {
     const Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
     session.simulate(true);
@@ -1308,8 +1302,7 @@ std::shared_ptr<const Avatar> ball(double radius) {
 }
 
 // Puts another avatar into the document, as loading one does.
-void putOn(Session& session,
-           std::shared_ptr<const Avatar> avatar) {
+void putOn(Session& session, std::shared_ptr<const Avatar> avatar) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(avatar); }, {.touches = Touches::PlacementOnly}));
 }
 
@@ -1778,8 +1771,7 @@ std::vector<Vec3> verticesOf(const std::expected<sim::Obj, std::string>& obj) {
 }
 
 // Whether an OBJ's particles are where these are, one by one.
-bool alike(const std::vector<Vec3>& written,
-           const sim::Placement& at) {
+bool alike(const std::vector<Vec3>& written, const sim::Placement& at) {
     std::size_t k = 0;
     for (const auto& panel : at) {
         for (const Vec3& p : panel) {

@@ -39,12 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # The version Visual Studio has: another one lays out some lines otherwise.
       - name: Install clang-format
         run: pipx install clang-format==22.1.3
 
       - name: Check the layout
-        run: CLANG_FORMAT="$(pipx environment --value PIPX_BIN_DIR)/clang-format" node cmake/format.mjs --check
+        run: git ls-files '*.cpp' '*.h' | xargs "$(pipx environment --value PIPX_BIN_DIR)/clang-format" --dry-run --Werror
 
   linux-gcc:
     name: Linux, GCC, Release, ${{ matrix.tests }}

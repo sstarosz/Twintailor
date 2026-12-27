@@ -30,10 +30,8 @@ constexpr bool eachNamedApart(std::variant<C...>*) {
     return true;
 }
 
-static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)),
-              "no two commands are noted alike");
-static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth",
-              "a command is noted by its name");
+static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)), "no two commands are noted alike");
+static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth", "a command is noted by its name");
 
 }  // namespace
 

@@ -23,19 +23,15 @@ namespace twintailor::ui {
 class ValueField : public QLineEdit {
     Q_OBJECT
 public:
-    explicit ValueField(Unit unit,
-                        QWidget* parent = nullptr);
+    explicit ValueField(Unit unit, QWidget* parent = nullptr);
 
     // Shows a value; leaves the text alone while the user is typing in it.
-    void show(const Expr& value,
-              const Document& doc,
-              const Result& shapes);
+    void show(const Expr& value, const Document& doc, const Result& shapes);
     // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. Whoever
     // reads what is typed into a field shown so refuses a formula (numberOnly).
     void show(double value);
     // Shows that the things it is for have different numbers: "1 to 2 cm". A number typed is for them all.
-    void showRange(double low,
-                   double high);
+    void showRange(double low, double high);
     bool numberOnly() const { return m_numberOnly; }
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
@@ -70,8 +66,7 @@ signals:
     // The user typed something different from what was shown.
     void typed(QString text);
     // The number was dragged to `value`; one drag goes Begin, Continue ..., End.
-    void dragged(double value,
-                 twintailor::session::DragPhase phase);
+    void dragged(double value, twintailor::session::DragPhase phase);
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -86,15 +81,10 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    friend void refuseWhatIsPulled(QWidget& card,
-                                   const QString& why);
-    double heldToLimits(double value,
-                        double grain) const;
+    friend void refuseWhatIsPulled(QWidget& card, const QString& why);
+    double heldToLimits(double value, double grain) const;
     void showCursor();
-    void showText(const QString& text,
-                  std::optional<double> number,
-                  std::optional<double> worked,
-                  const QString& tip);
+    void showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip);
     std::optional<double> typedNumber() const;
     QString unitWord() const;
     bool showsUnit() const;
@@ -132,15 +122,11 @@ private:
 
 // What a field shows of a value: the number without its unit, which the field writes beside it, or a
 // formula after "=". For a field's text set by its owner, as a card sets it while a number is pulled.
-QString fieldText(double value,
-                  Unit unit);
-QString fieldText(const Expr& value,
-                  Unit unit,
-                  const Document& doc);
+QString fieldText(double value, Unit unit);
+QString fieldText(const Expr& value, Unit unit, const Document& doc);
 
 // A card's problem, while one of its numbers is pulled, is a refusal of that number: the pull stops at the
 // last value taken. With no number pulled it does nothing.
-void refuseWhatIsPulled(QWidget& card,
-                        const QString& why);
+void refuseWhatIsPulled(QWidget& card, const QString& why);
 
 }  // namespace twintailor::ui

@@ -49,8 +49,7 @@ struct EdgeParticles {
     std::vector<uint32_t> points;  // indices into PanelMesh::points
     EdgeRef whole{};               // the edge it is a part of, where a point, a dart or a cut divides one; else itself
     CornerRef start{}, end{};      // the corners it runs between
-    friend bool operator==(const EdgeParticles&,
-                           const EdgeParticles&) = default;
+    friend bool operator==(const EdgeParticles&, const EdgeParticles&) = default;
 };
 
 // A crease (Crease) as the flat panel has it: its line from `start` to `end`, the cloth turned `angle`
@@ -79,8 +78,7 @@ struct CreaseLine {
         const double share = dot(along, along) > 0.0 ? std::clamp(dot(flat - start, along) / dot(along, along), 0.0, 1.0) : 0.0;
         return angle + (endAngle - angle) * share;
     }
-    friend bool operator==(const CreaseLine&,
-                           const CreaseLine&) = default;
+    friend bool operator==(const CreaseLine&, const CreaseLine&) = default;
 };
 
 // A stretch of a crease: the side of triangles from point `a` to point `b` (indices into
@@ -89,17 +87,13 @@ struct CreaseLine {
 struct Hinge {
     uint32_t a = 0, b = 0;
     uint32_t crease = 0;
-    friend bool operator==(const Hinge&,
-                           const Hinge&) = default;
+    friend bool operator==(const Hinge&, const Hinge&) = default;
 };
 
 constexpr double keptClear =
     0.05;  // cm: cloth keeps this much further from cloth than it is thick, so that a body does not push one layer through the next
 // cm: how far apart the middles of two layers lie that touch, each one's thickness given.
-constexpr double apartWhenTouching(double one,
-                                   double other) {
-    return (one + other) / 2.0 + keptClear;
-}
+constexpr double apartWhenTouching(double one, double other) { return (one + other) / 2.0 + keptClear; }
 
 struct PanelMesh {
     PanelId panel;
@@ -144,8 +138,7 @@ struct PanelMesh {
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;
-    friend bool operator==(const PanelMesh&,
-                           const PanelMesh&) = default;
+    friend bool operator==(const PanelMesh&, const PanelMesh&) = default;
 };
 
 // Two particles sewn together.
@@ -169,8 +162,7 @@ struct Stitch {
     // cm that the cloth at B lies in from the edge at A, under the cloth there, as a skirt's top lies inside
     // its waistband: the edge of a pleated piece laps under what it is sewn to. 0: edge to edge.
     double lap = 0.0;
-    friend bool operator==(const Stitch&,
-                           const Stitch&) = default;
+    friend bool operator==(const Stitch&, const Stitch&) = default;
 };
 
 // cm: a stitch this short has brought its two sides together.
@@ -181,12 +173,9 @@ struct ClothMesh {
     std::vector<Stitch> stitches;
 
     const PanelMesh* find(PanelId panel) const;
-    friend bool operator==(const ClothMesh&,
-                           const ClothMesh&) = default;
+    friend bool operator==(const ClothMesh&, const ClothMesh&) = default;
 };
 
-ClothMesh meshOf(const Document& doc,
-                 const Result& shapes,
-                 const MeshSettings& settings = {});
+ClothMesh meshOf(const Document& doc, const Result& shapes, const MeshSettings& settings = {});
 
 }  // namespace twintailor::sim

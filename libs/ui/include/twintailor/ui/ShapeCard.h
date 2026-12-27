@@ -34,8 +34,7 @@ public:
         bool justDrawn = true;  // false: opened again, and Escape leaves the shape as it was
     };
     // Shows the card for this shape, its first number selected for typing.
-    void open(const session::Outcome::ShapeField& what,
-              const Shown& shown);
+    void open(const session::Outcome::ShapeField& what, const Shown& shown);
     // Shows the numbers again, without saying they were typed: after the radius, diameter or circumference was chosen.
     void showNumbers(const Shown& shown);
     // What the circle's first number is: its radius, diameter or circumference.
@@ -50,8 +49,7 @@ public:
     QToolButton* radiusButton() const { return m_radius; }
     QToolButton* diameterButton() const { return m_diameterButton; }
     QToolButton* circumferenceButton() const { return m_circumferenceButton; }
-    bool eventFilter(QObject* watched,
-                     QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void sizeChosen(twintailor::session::RoundSize size);  // the radius is to be typed as this

@@ -17,8 +17,7 @@ using namespace twintailor::session;
 namespace {
 
 // An upright limb of this radius, as an avatar.
-std::shared_ptr<const Avatar> limb(double radius,
-                                   int around = 64) {
+std::shared_ptr<const Avatar> limb(double radius, int around = 64) {
     return std::make_shared<const Avatar>(
         Avatar{.name = "limb.obj", .surface = tests::limb({0, 10, 0}, {0, 150, 0}, radius, radius, around)});
 }
@@ -36,10 +35,7 @@ SurfaceSpot onItsSide(const Avatar& avatar) {
     return best;
 }
 
-double roundOf(double radius,
-               int sides) {
-    return 2.0 * sides * radius * std::sin(std::numbers::pi / sides);
-}
+double roundOf(double radius, int sides) { return 2.0 * sides * radius * std::sin(std::numbers::pi / sides); }
 
 }  // namespace
 

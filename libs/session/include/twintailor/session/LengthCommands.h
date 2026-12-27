@@ -28,8 +28,7 @@ struct GiveEdgeLength {
     struct Done {
         OpRef<SetLength> layer;
     };
-    std::expected<Done, std::string> apply(Document& doc,
-                                           const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // A line given the distance between its ends, as long as it is now (a SetLineLength layer). Refused,
@@ -43,8 +42,7 @@ struct GiveLineLength {
     struct Done {
         OpRef<SetLineLength> layer;
     };
-    std::expected<Done, std::string> apply(Document& doc,
-                                           const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // The lengths given to an edge alone removed, so that its shape's setting gives
@@ -57,8 +55,7 @@ struct RemoveEdgeLength {
     PanelId panel;
     EdgeRef edge;
 
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // An edge's length named: a new parameter, "length1" and on, holds what set the edge, a number or a
@@ -75,8 +72,7 @@ struct NameEdgeLength {
     struct Done {
         Param parameter;
     };
-    std::expected<Done, std::string> apply(Document& doc,
-                                           const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
 // Which end stays where it is when an edge, or a line, is given its length: a SetLength or a
@@ -89,8 +85,7 @@ struct SetKeeping {
     Grows grows = Grows::AwayFromSeams;
 
     constexpr ChangeRules rules() const { return {.grows = grows}; }
-    std::expected<Nothing, std::string> apply(Document& doc,
-                                              const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
 };
 
 }  // namespace twintailor::session

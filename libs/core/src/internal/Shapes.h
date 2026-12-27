@@ -10,19 +10,12 @@ struct Pattern;
 namespace twintailor::outline {
 
 // As Rect: its bottom-left corner at the origin.
-Pattern rectangle(OpId op,
-                  double width,
-                  double height);
+Pattern rectangle(OpId op, double width, double height);
 
 // As Circle: `sweep` in degrees; a whole turn is a whole circle.
-Pattern circle(OpId op,
-               double radius,
-               double sweep);
+Pattern circle(OpId op, double radius, double sweep);
 
 // As RingSector: `sweep` in degrees, `innerLength` that of the inner arc.
-Pattern ringSector(OpId op,
-                   double innerLength,
-                   double sweep,
-                   double depth);
+Pattern ringSector(OpId op, double innerLength, double sweep, double depth);
 
 }  // namespace twintailor::outline
