@@ -563,7 +563,7 @@ private:
     // A Bend whose fabric slows it as it bends (Fabric::damping): how hard, and which rows of its panel's
     // Slowing its particles are.
     struct Slowed {
-        std::array<uint32_t, 4> rows{};
+        std::array<uint16_t, 4> rows{};
         std::array<float, 4> curve{};
         float hard = 0.0F;
     };
@@ -916,12 +916,15 @@ private:
     // How a panel's particles answer together to what pulls at them, as its bends slow each other: a row and a column for
     // each, of a triangle of numbers that holds only those that count.
     struct Slowing {
-        struct Entry {
-            uint32_t other = 0;  // the column in `before`, the row in `after`
-            float value = 0.0F;
+        // So many of a row's numbers at once, in as little memory as they take: slowBending() reads all of them in every
+        // sub-step, and what they push out of a core's own memory the work after it has to fetch again.
+        static constexpr std::size_t atOnce = 12;
+        struct Entries {
+            std::array<uint16_t, atOnce> other{};  // the column in `before`, the row in `after`
+            std::array<float, atOnce> value{};
         };
         struct Line {  // a row and the column of the same number
-            std::size_t before = 0, after = 0;  // where its entries end, after those of the line before
+            uint32_t before = 0, after = 0;  // where its entries end, after those of the line before
             float overDiagonal = 0.0F;
         };
         // Some of a panel, whose particles have nothing to do with those of another part: only with the particles between two
@@ -932,7 +935,7 @@ private:
             std::vector<double> mass;         // of its own
             std::vector<Slowed> bends;
             std::vector<Line> lines;
-            std::vector<Entry> before, after;  // the same numbers twice: row by row, and column by column
+            std::vector<Entries> before, after;  // the same numbers twice: row by row, and column by column
             // slowBending()'s, of each row: its place, its speed, and what pulls at it and then changes it.
             std::vector<Row> place, speed, change;
             // What it gains, summed up: about the panel's `middle`.

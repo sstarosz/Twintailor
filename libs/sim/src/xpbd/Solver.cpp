@@ -939,9 +939,9 @@ constexpr double leansMore = 1.3, leansSooner = 2.0;
 // A Bend's energy is half of this times its stiffness over its area, times the square of its sum. On even triangles, cloth
 // bent round a cylinder then has the energy its fabric's stiffness gives it.
 constexpr double bendsAs = 9.0 / 8.0;
-constexpr std::size_t entriesAtOnce = 12;  // of a row in slowBending(). Most rows have fewer, and rows of one length are done far sooner: the processor guesses where each ends
 constexpr std::size_t bendsAtOnce = 4;     // that slowBending() works out side by side
 constexpr std::size_t particlesOfAPart = 350;  // of a panel that slowBending() works on in parts, at least: fewer are done sooner than other threads join in
+constexpr std::size_t longOfAPart = 8;         // and so many particles from cut to cut, at least: two at each cut go between the parts, where one thread works alone
 constexpr double nothingBeside = 1e-5;  // of how hard a particle is to move: what another has less to do with it than this is left out
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
@@ -1048,7 +1048,9 @@ void Solver::readySlowing(double seconds) {
         std::ranges::stable_sort(particles, {}, [&](uint32_t i) { return wide ? cloth_.flat[i].x : cloth_.flat[i].y; });
         slowing.middle = particles[count / 2];
         // Cut across into parts. Of each bend over a cut, the particles beyond it go between the parts: they come last.
-        const auto cuts = static_cast<uint32_t>(std::max<std::size_t>(count / particlesOfAPart, 1));
+        const double tall = std::max(right - left, top - bottom), across = std::max(std::min(right - left, top - bottom), 1e-9);
+        const auto alongIt = static_cast<std::size_t>(std::sqrt(count * tall / across));  // particles, one behind the other
+        const auto cuts = static_cast<uint32_t>(std::max<std::size_t>(std::min(count / particlesOfAPart, alongIt / longOfAPart), 1));
         std::vector<uint32_t> cut(count);
         for (uint32_t n = 0; n < count; ++n) cut[particles[n] - first] = static_cast<uint32_t>(std::size_t{n} * cuts / count);
         std::vector<uint32_t> partOf = cut;
@@ -1109,19 +1111,23 @@ void Solver::readySlowing(double seconds) {
             for (const Bend& bend : bends) {
                 if (firstOf(bend, partOf) != n) continue;
                 Slowed& slowed = part.bends.emplace_back(Slowed{.hard = static_cast<float>(hardOf(bend))});
-                for (std::size_t k = 0; k < 4; ++k) slowed.rows[k] = in(rowOf[bend.particles[k] - first]), slowed.curve[k] = static_cast<float>(bend.curve[k]);
+                for (std::size_t k = 0; k < 4; ++k) slowed.rows[k] = static_cast<uint16_t>(in(rowOf[bend.particles[k] - first])), slowed.curve[k] = static_cast<float>(bend.curve[k]);
             }
             while (part.bends.size() % bendsAtOnce != 0) part.bends.push_back({});  // that pull at nothing
             for (uint32_t column = begin; column < end; ++column)
                 for (const auto& [below, value] : columns[column]) in(below);
+            // Most rows have fewer than Slowing::atOnce, and rows of one length are done far sooner: the processor guesses where each ends.
+            const auto put = [](std::vector<Slowing::Entries>& to, std::size_t nth, uint32_t itsRow, uint32_t other, double value) {
+                if (nth % Slowing::atOnce == 0) to.emplace_back().other.fill(static_cast<uint16_t>(itsRow));  // those left so take nothing off
+                to.back().other[nth % Slowing::atOnce] = static_cast<uint16_t>(other), to.back().value[nth % Slowing::atOnce] = static_cast<float>(value);
+            };
             const auto line = [&](uint32_t its, uint32_t itsRow) {
+                std::size_t putBefore = 0, putAfter = 0;
                 for (const auto& [column, value] : rows[its])
-                    if (column >= begin && column < end) part.before.push_back({.other = column - begin, .value = static_cast<float>(value)});
+                    if (column >= begin && column < end) put(part.before, putBefore++, itsRow, column - begin, value);
                 if (its < end)
-                    for (const auto& [below, value] : columns[its]) part.after.push_back({.other = in(below), .value = static_cast<float>(value)});
-                while (part.before.size() % entriesAtOnce != 0) part.before.push_back({.other = itsRow});  // that take nothing off
-                while (part.after.size() % entriesAtOnce != 0) part.after.push_back({.other = itsRow});
-                part.lines.push_back({.before = part.before.size(), .after = part.after.size(), .overDiagonal = static_cast<float>(overDiagonal[its])});
+                    for (const auto& [below, value] : columns[its]) put(part.after, putAfter++, itsRow, in(below), value);
+                part.lines.push_back({.before = static_cast<uint32_t>(part.before.size()), .after = static_cast<uint32_t>(part.after.size()), .overDiagonal = static_cast<float>(overDiagonal[its])});
             };
             for (uint32_t its = begin; its < end; ++its) line(its, its - begin);
             for (std::size_t k = 0; k < part.between.size(); ++k) line(firstBetween + part.between[k], static_cast<uint32_t>(end - begin + k));
@@ -1205,14 +1211,14 @@ void Solver::slowBending() {
         }
     };
     // Down and then up again, each row is summed up whole: taking a row off all the others it has to do with is slower.
-    const auto less = [&](__m128 its, const Row* change, const Slowing::Entry& entry) { return _mm_sub_ps(its, _mm_mul_ps(load(change[entry.other]), _mm_set1_ps(entry.value))); };
+    const auto less = [&](__m128 its, const Row* change, const Slowing::Entries& of, std::size_t n) { return _mm_sub_ps(its, _mm_mul_ps(load(change[of.other[n]]), _mm_set1_ps(of.value[n]))); };
     const auto down = [&](Slowing::Part& part) {
         Row* const change = part.change.data();
-        const Slowing::Entry* entry = part.before.data();
+        const Slowing::Entries* entries = part.before.data();
         for (std::size_t row = 0; row < part.particles.size(); ++row) {
             __m128 its = load(change[row]);
-            for (const Slowing::Entry* const end = part.before.data() + part.lines[row].before; entry < end; entry += entriesAtOnce)
-                for (std::size_t n = 0; n < entriesAtOnce; ++n) its = less(its, change, entry[n]);
+            for (const Slowing::Entries* const end = part.before.data() + part.lines[row].before; entries < end; ++entries)
+                for (std::size_t n = 0; n < Slowing::atOnce; ++n) its = less(its, change, *entries, n);
             if (row < part.mass.size()) {
                 if (part.particles[row] == held) its = _mm_setr_ps(0.0F, 0.0F, 0.0F, 1.0F);
                 else if (cloth_.lightness[part.particles[row]] == 0.0) its = _mm_setzero_ps();
@@ -1223,11 +1229,13 @@ void Solver::slowBending() {
     };
     const auto up = [&](Slowing::Part& part) {
         Row* const change = part.change.data();
-        const Slowing::Entry* entry = part.after.data() + part.after.size();
+        const Slowing::Entries* entries = part.after.data() + part.after.size();
         for (std::size_t row = part.mass.size(); row-- > 0;) {
             __m128 its = load(change[row]);
-            for (const Slowing::Entry* const end = part.after.data() + (row == 0 ? 0 : part.lines[row - 1].after); entry > end;)
-                for (std::size_t n = 0; n < entriesAtOnce; ++n) its = less(its, change, *--entry);
+            for (const Slowing::Entries* const end = part.after.data() + (row == 0 ? 0 : part.lines[row - 1].after); entries > end;) {
+                --entries;
+                for (std::size_t n = Slowing::atOnce; n-- > 0;) its = less(its, change, *entries, n);
+            }
             _mm_storeu_ps(change[row].data(), _mm_mul_ps(its, _mm_set1_ps(part.lines[row].overDiagonal)));
         }
     };
