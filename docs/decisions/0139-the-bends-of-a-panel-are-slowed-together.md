@@ -60,7 +60,8 @@ The tries were made with the bending of pull request 566 ([0142](0142-a-bend-has
 - It costs more than before, as one core does four to five times the old damping's work. Before panels were cut, a step on Windows
   was 5 to 22 % longer in the first two seconds and 44 % in the Waistband and skirt, where one core slowed a panel of 1904 particles. Cut
   into parts, the damping of that sample takes 2.0 ms a step for 3.3 on three threads (Linux; the old one 1.0). Smaller parts gain nothing
-  more: what lies between them grows.
+  more: what lies between them grows. Its numbers are kept in as little memory as they take: larger, they pushed what the rest of
+  the step needs out of the core's own memory. Reckoned for 8 cores, a worn skirt's step is then 8 to 18 % longer than with the old damping.
 - The rows of the solve are filled up to 12 numbers with nothings, so that the processor guesses where each ends, and four
   bends are worked out at a time. Neither changes the order of a sum, so the drape is the same to the last bit, and the
   damping takes about a fifth to a quarter less time (five samples, one core, Linux; the times above are from before that).
