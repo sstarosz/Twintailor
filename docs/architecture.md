@@ -4,8 +4,7 @@ What each part of the code holds, what it may use, and the rules that must
 stay true. This is the one place these are written: `README.md`,
 `ROADMAP.md`, `CLAUDE.md` and `CMakeLists.txt` send readers here instead of
 repeating them. When a rule changes, it changes here, in the same pull
-request, with a decision record in [`decisions/`](decisions/README.md) if it
-is a new choice.
+request.
 
 ## Core data model
 

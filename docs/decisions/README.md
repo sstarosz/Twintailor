@@ -1,8 +1,9 @@
 # Decisions
 
 Each file records one choice: what was decided, why, and what it cost. They
-are short on purpose. A new choice gets a new file in the same pull request
-that makes it; a choice that is replaced keeps its file, with a line at the
+are short on purpose. Most choices need no file here: a rule goes in
+[`architecture.md`](../architecture.md) or [`conventions.md`](../conventions.md).
+A new file is only for a large choice whose reasons do not fit there; a choice that is replaced keeps its file, with a line at the
 top saying which one replaced it.
 
 ## Template
@@ -170,4 +171,3 @@ Write "reason not recorded" rather than guessing one.
 | 0158 | [Scenes to open are kept in the repository and played by a test](0158-scenes-to-open-are-kept-as-tests.md) | 24 December 2026 |
 | 0160 | [The cloth finds which part of it is on the wrong side](0160-the-cloth-finds-which-part-is-on-the-wrong-side.md) | 25 December 2026 |
 | 0161 | [The way out of the body is known at any depth](0161-the-way-out-is-known-at-any-depth.md) | 25 December 2026 |
-| 0162 | [No compiler flag makes Linux round as Windows does](0162-no-compiler-flag-for-rounding.md) | 27 December 2026 |

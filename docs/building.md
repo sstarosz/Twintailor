@@ -135,7 +135,7 @@ Windows stays the measure. It differs from Windows' run in this:
 
 - The renderer's tests run, drawn by the processor (Mesa's lavapipe).
 - The compiler may round a product and a sum at once, which MSVC does not, so meshes and drapes can differ
-  from Windows' ([0162](decisions/0162-no-compiler-flag-for-rounding.md)).
+  from Windows'.
 - The window's tests see one font, Liberation Sans, which is as wide as Arial. With
   the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
   ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.

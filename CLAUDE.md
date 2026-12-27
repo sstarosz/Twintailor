@@ -217,8 +217,9 @@ These are goals. Where the program falls short of them is in
   (`docs/known-limits.md`, `ROADMAP.md`) instead of hiding it; the work to
   remove it becomes an issue
   draft ([`docs/pull-requests-and-follow-ups.md`](docs/pull-requests-and-follow-ups.md)).
-- A choice made with the owner gets a record in `docs/decisions/`; a rule
-  that changes is changed in `docs/architecture.md`, in the same pull request.
+- A choice made with the owner is written in `docs/architecture.md` or
+  `docs/conventions.md`, in the same pull request. A new file in
+  `docs/decisions/` is only for a large choice whose reasons do not fit there.
 - Keep `docs/user-guide.md`, `docs/known-limits.md` and `ROADMAP.md` current
   when a roadmap step lands or a limit goes away.
 - `README.md` stays short, for someone new: what a feature does goes to the

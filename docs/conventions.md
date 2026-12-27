@@ -20,3 +20,9 @@ code does now. Clear names and tests come first; a comment is the exception.
 
 Older code has more comments than this. They are brought in line when the code
 around them is changed, not all at once.
+
+## Compiler flags
+
+No unusual compiler flags: the code, or the test, handles what compilers do
+differently. No computed number is compared exactly, as one compiler may round
+it differently from another.
