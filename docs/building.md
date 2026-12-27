@@ -160,7 +160,7 @@ Windows stays the measure. It differs from Windows' run in this:
   a little from Windows'.
 - clang-tidy and its static analyzer run here, and not on Windows. What only
   Windows compiles they do not read: the code under `_WIN32` (saving a file, the
-  crash dump, `--version` in a console) and the tests of the crash dump and of
+  crash dump) and the tests of the crash dump and of
   drawing into a window. The two Windows presets read that.
 
 The Vulkan SDK is named by its number and each action by its commit, with the

@@ -208,4 +208,4 @@ jobs:
           ${{ matrix.ask }}=${{ github.event_name == 'pull_request' && 'CHANGED' || 'ALL' }}
 
       - name: Read the code
-        run: cmake --build out/build/x64-linux-clang --config Debug -- -k 0  # all findings, not only the first file's
+        run: cmake --build out/build/x64-linux-clang --config Debug -- -k 0  # not only the first finding; what builds on a library with one is not read

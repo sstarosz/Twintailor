@@ -1404,7 +1404,7 @@ void MainWindow::connectParts() {
                 return;
             }
             session::FoldSeam fold{.seam = seam};
-            fold.*number = *typed;
+            fold.*number = typed;
             answer(m_session.run(fold));
         });
     };

@@ -94,10 +94,14 @@ std::optional<ClothHit> clothAt(const Scene& scene,
                                 PicturePoint at) {
     const Ray ray = rayThrough(view, at);
     const std::optional<Met> met = nearestMet(scene, ray, seen);
-    if (!met || !scene.surfaces[met->surface].panel) {
-        return std::nullopt;  // nothing, or the body in front
+    if (!met) {
+        return std::nullopt;
     }
     const Surface& surface = scene.surfaces[met->surface];
+    const std::optional<PanelId> panel = surface.panel;
+    if (!panel) {
+        return std::nullopt;  // the body in front
+    }
     const Vec3 spot = ray.from + ray.direction * met->distance;
     const auto particles = static_cast<std::uint32_t>(surface.particles());
     const std::uint32_t layers = particles * std::max(surface.sides, 1U);
@@ -110,7 +114,7 @@ std::optional<ClothHit> clothAt(const Scene& scene,
         const Surface::Between& between = surface.between[point - layers];
         return std::pair{between.from, between.to};
     };
-    ClothHit hit{.panel = *surface.panel, .point = 0, .at = spot, .particles = {}, .shares = {}};
+    ClothHit hit{.panel = *panel, .point = 0, .at = spot, .particles = {}, .shares = {}};
     // The particles the spot lies between: all of the one triangle of the cloth its piece was cut from.
     std::size_t found = 0;
     double nearest = -1.0;

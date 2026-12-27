@@ -25,11 +25,12 @@ constexpr double smallest = 0.01;  // a scale never goes below a hundredth
 // Which of the three a handle is.
 constexpr std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& handles,
                                              GizmoHandle handle) {
-    const auto found = std::ranges::find(handles, handle);
-    if (found == handles.end()) {
-        return std::nullopt;
+    for (std::size_t i = 0; i < handles.size(); ++i) {
+        if (handles[i] == handle) {
+            return i;
+        }
     }
-    return static_cast<std::size_t>(found - handles.begin());
+    return std::nullopt;
 }
 
 // How near a place in the picture comes to a ring as drawn, in picture pixels.
