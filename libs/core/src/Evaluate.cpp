@@ -43,7 +43,9 @@ std::string_view kindOf(Unit unit) {
 
 // A number that can be worked with and saved: a file holds no infinity.
 Value finite(double number) {
-    if (!std::isfinite(number)) return fail("the result is too large to be a number");
+    if (!std::isfinite(number)) {
+        return fail("the result is too large to be a number");
+    }
     return number;
 }
 
@@ -53,17 +55,31 @@ Value finite(double number) {
 template <class Parameter, class Measured>
 Value compute(const ExprNode& n, const Parameter& parameter, const Measured& measured) {
     using Kind = ExprNode::Kind;
-    if (n.kind == Kind::Number) return finite(n.number);
-    if (n.kind == Kind::Parameter) return parameter(n.parameter);
-    if (n.kind == Kind::Measurement) return measured(n.measurement);
+    if (n.kind == Kind::Number) {
+        return finite(n.number);
+    }
+    if (n.kind == Kind::Parameter) {
+        return parameter(n.parameter);
+    }
+    if (n.kind == Kind::Measurement) {
+        return measured(n.measurement);
+    }
 
     const Value a = compute(*n.a, parameter, measured);
-    if (!a) return a;
-    if (n.kind == Kind::Negate) return -*a;
-    if (n.kind == Kind::Abs) return std::abs(*a);
+    if (!a) {
+        return a;
+    }
+    if (n.kind == Kind::Negate) {
+        return -*a;
+    }
+    if (n.kind == Kind::Abs) {
+        return std::abs(*a);
+    }
 
     const Value b = compute(*n.b, parameter, measured);
-    if (!b) return b;
+    if (!b) {
+        return b;
+    }
     switch (n.kind) {
     case Kind::Add: return finite(*a + *b);
     case Kind::Subtract: return finite(*a - *b);
@@ -89,10 +105,16 @@ public:
     explicit Evaluator(const Document& doc) : m_doc(doc) {
         const auto& entries = DocumentAccess::parameters(doc);
         m_parameters.reserve(entries.size());
-        for (std::size_t i = 0; i < entries.size(); ++i) m_parameters.push_back({entries[i].id, i, State::Pending, 0.0});
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            m_parameters.push_back({entries[i].id, i, State::Pending, 0.0});
+        }
         std::ranges::sort(m_parameters, {}, idNumber);
-        for (const MeasurementId m : doc.measurements()) m_result.measurements.push_back({m, doc.get(m).eased(), false});
-        for (const PanelId p : doc.panels()) m_panels.push_back({p, State::Pending, {}});
+        for (const MeasurementId m : doc.measurements()) {
+            m_result.measurements.push_back({m, doc.get(m).eased(), false});
+        }
+        for (const PanelId p : doc.panels()) {
+            m_panels.push_back({p, State::Pending, {}});
+        }
     }
 
     // A panel's outline as `operation`, one of its own, gets to work on it.
@@ -104,12 +126,23 @@ public:
     }
 
     Result run() {
-        for (const Param p : m_doc.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
-        for (const Param p : m_doc.parameters())
-            if (const ParameterState* s = stateOf(p); s && s->state == State::Done) m_result.values.push_back({p, s->value});
-        for (const PanelId panel : m_doc.panels()) (void)patternOf(panel);  // an instance may have built it already
-        for (PanelState& s : m_panels) m_result.panels.push_back({s.panel, std::move(s.pattern)});
-        for (const SeamId id : m_doc.seams()) m_result.seams.push_back(sew(id));
+        for (const Param p : m_doc.parameters()) {
+            (void)valueOf(p);  // each keeps its value, or reports why not
+        }
+        for (const Param p : m_doc.parameters()) {
+            if (const ParameterState* s = stateOf(p); s && s->state == State::Done) {
+                m_result.values.push_back({p, s->value});
+            }
+        }
+        for (const PanelId panel : m_doc.panels()) {
+            (void)patternOf(panel);  // an instance may have built it already
+        }
+        for (PanelState& s : m_panels) {
+            m_result.panels.push_back({s.panel, std::move(s.pattern)});
+        }
+        for (const SeamId id : m_doc.seams()) {
+            m_result.seams.push_back(sew(id));
+        }
         return std::move(m_result);
     }
 
@@ -123,10 +156,16 @@ private:
             for (std::size_t i = 0; i < side.size(); ++i) {
                 const Pattern* pattern = shapeOf(side[i].panel);
                 std::vector<SewnPart> own = pattern ? walked(*pattern, side[i], folds) : std::vector<SewnPart>{};
-                if (pattern && !pattern->contains(side[i].from.edge) && !pattern->contains(side[i].to.edge) && onWhatAnotherSews(id, side[i].panel, own)) own.clear();
+                if (pattern && !pattern->contains(side[i].from.edge) && !pattern->contains(side[i].to.edge) && onWhatAnotherSews(id, side[i].panel, own)) {
+                    own.clear();
+                }
                 std::vector<SewnPart> here = followed(side[i], std::move(own), folds);
-                if (here.empty()) return std::nullopt;
-                for (SewnPart& part : here) part.stretch = i;
+                if (here.empty()) {
+                    return std::nullopt;
+                }
+                for (SewnPart& part : here) {
+                    part.stretch = i;
+                }
                 parts.insert(parts.end(), here.begin(), here.end());
             }
             return parts;
@@ -140,7 +179,9 @@ private:
         const auto creased = [&](const SewnPart& part) { return std::ranges::any_of(shapeOf(part.edge.panel)->lines, [](const InternalLine& line) { return line.fold.has_value(); }); };
         if (std::ranges::any_of(*a, creased) && std::ranges::any_of(*b, creased)) {
             std::optional<std::vector<SewnPart>> flatA = partsOfSide(seam.a, Folds::Flat), flatB = partsOfSide(seam.b, Folds::Flat);
-            if (flatA && flatB && foldedAlike(*flatA, *flatB)) a = std::move(flatA), b = std::move(flatB);
+            if (flatA && flatB && foldedAlike(*flatA, *flatB)) {
+                a = std::move(flatA), b = std::move(flatB);
+            }
         }
         // A part sewn to a part of itself.
         const auto overlap = [](const SewnPart& p, const SewnPart& q) {
@@ -150,8 +191,12 @@ private:
             sewn.problem = "an edge cannot be sewn to itself";
             return sewn;
         }
-        for (const SewnPart& part : *a) sewn.lengthA += part.length;
-        for (const SewnPart& part : *b) sewn.lengthB += part.length;
+        for (const SewnPart& part : *a) {
+            sewn.lengthA += part.length;
+        }
+        for (const SewnPart& part : *b) {
+            sewn.lengthB += part.length;
+        }
         sewn.partsA = std::move(*a);
         sewn.partsB = std::move(*b);
         return sewn;
@@ -162,7 +207,9 @@ private:
     // the one with its cloth cut away does not sew the other's twice.
     bool onWhatAnotherSews(SeamId id, PanelId panel, const std::vector<SewnPart>& parts) const {
         return std::ranges::any_of(m_doc.seams(), [&](SeamId other) {
-            if (other == id) return false;
+            if (other == id) {
+                return false;
+            }
             const Seam& seam = m_doc.get(other);
             const auto sews = [&](const SeamStretch& stretch) {
                 return stretch.panel == panel && std::ranges::any_of(parts, [&](const SewnPart& part) { return stretch.from.edge == part.edge.edge || stretch.to.edge == part.edge.edge; });
@@ -180,7 +227,9 @@ private:
         // A whole edge, also one that points divide: from the start of one of its pieces to the end of another.
         const EdgeRef &from = stretch.from.edge, &to = stretch.to.edge;
         const bool wholeEdge = from.op == to.op && from.role == to.role && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
-        if (!wholeEdge || !m_doc.contains(stretch.panel)) return own;
+        if (!wholeEdge || !m_doc.contains(stretch.panel)) {
+            return own;
+        }
         // The edge both are pieces of: the layers that split the one as well as the other.
         EdgeRef edge = from;
         edge.via.erase(std::ranges::mismatch(edge.via, to.via).in1, edge.via.end());
@@ -204,13 +253,20 @@ private:
         const PanelId whole = m_doc.wholeOf(stretch.panel);
         for (const PanelId other : m_doc.panels()) {
             const Pattern* pattern = other == stretch.panel ? nullptr : shapeOf(other);
-            if (!pattern || m_doc.wholeOf(other) != whole) continue;
-            for (const Edge& piece : pattern->edges)
-                if (!piece.seam && pieceOf(piece.name) && !named(other, piece.name))
-                    if (std::vector<SewnPart> parts = walked(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards), folds); !parts.empty())
+            if (!pattern || m_doc.wholeOf(other) != whole) {
+                continue;
+            }
+            for (const Edge& piece : pattern->edges) {
+                if (!piece.seam && pieceOf(piece.name) && !named(other, piece.name)) {
+                    if (std::vector<SewnPart> parts = walked(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards), folds); !parts.empty()) {
                         pieces.push_back({pattern->vertices[piece.start].position, pattern->vertices[piece.end].position, std::move(parts)});
+                    }
+                }
+            }
         }
-        if (pieces.empty()) return own;
+        if (pieces.empty()) {
+            return own;
+        }
         if (!own.empty()) {
             const Pattern& pattern = *shapeOf(stretch.panel);
             const Edge& first = pattern.edge((stretch.forwards ? own.front() : own.back()).edge.edge);
@@ -219,11 +275,17 @@ private:
         }
         // Along the edge, from its start: the way its pieces run.
         Vec2 way{};
-        for (const Piece& piece : pieces) way = way + (piece.end - piece.start);
+        for (const Piece& piece : pieces) {
+            way = way + (piece.end - piece.start);
+        }
         std::ranges::sort(pieces, {}, [&](const Piece& piece) { return dot(piece.start, way); });
-        if (!stretch.forwards) std::ranges::reverse(pieces);
+        if (!stretch.forwards) {
+            std::ranges::reverse(pieces);
+        }
         std::vector<SewnPart> parts;
-        for (Piece& piece : pieces) parts.insert(parts.end(), piece.parts.begin(), piece.parts.end());
+        for (Piece& piece : pieces) {
+            parts.insert(parts.end(), piece.parts.begin(), piece.parts.end());
+        }
         return parts;
     }
 
@@ -239,12 +301,18 @@ private:
             double walkedSoFar = 0.0;
             for (const SewnPart& part : side) {
                 const Pattern& pattern = *shapeOf(part.edge.panel);
-                if (!pattern.pleats.empty()) return std::vector<Fold>{};  // what a pleat lays over itself is not a crease's to unfold
+                if (!pattern.pleats.empty()) {
+                    return std::vector<Fold>{};  // what a pleat lays over itself is not a crease's to unfold
+                }
                 std::vector<FoldedBack> here = foldedBack(pattern, pattern.edge(part.edge.edge));
-                if (part.backwards()) std::ranges::reverse(here);
+                if (part.backwards()) {
+                    std::ranges::reverse(here);
+                }
                 for (const FoldedBack& fold : here) {
                     const double share = (fold.at - part.from) / (part.to - part.from);
-                    if (share > 0.0 && share < 1.0) folds.push_back({walkedSoFar + share * part.length, (fold.angle > 0.0) != part.backwards()});
+                    if (share > 0.0 && share < 1.0) {
+                        folds.push_back({walkedSoFar + share * part.length, (fold.angle > 0.0) != part.backwards()});
+                    }
                 }
                 walkedSoFar += part.length;
             }
@@ -284,7 +352,9 @@ private:
     // Problems found while rebuilding part of another panel for an offcut are
     // that panel's to report, and it reports them when it is built itself.
     void error(OpId op, std::string message) {
-        if (m_quiet == 0) m_result.errors.push_back({op, std::move(message)});
+        if (m_quiet == 0) {
+            m_result.errors.push_back({op, std::move(message)});
+        }
     }
 
     // ---- Measurements ----
@@ -292,7 +362,9 @@ private:
     // What a formula that uses the measurement gets; the measurement is marked as used.
     Value measured(MeasurementId m) {
         MeasurementValue* const found = findBy(m_result.measurements, m, &MeasurementValue::measurement);
-        if (!found) return fail("refers to a measurement that no longer exists");
+        if (!found) {
+            return fail("refers to a measurement that no longer exists");
+        }
         found->used = true;
         return found->length;
     }
@@ -310,7 +382,9 @@ private:
     const Parameter& parameterOf(const ParameterState& s) const { return DocumentAccess::parameters(m_doc)[s.place].parameter; }
 
     Value valueOf(Param p) {
-        if (ParameterState* s = stateOf(p); s && s->state == State::Pending) workOut(*s);
+        if (ParameterState* s = stateOf(p); s && s->state == State::Pending) {
+            workOut(*s);
+        }
         return asItStands(p);
     }
 
@@ -318,10 +392,16 @@ private:
     // be worked out.
     Value asItStands(Param p) {
         const ParameterState* s = stateOf(p);
-        if (!s) return fail("refers to a parameter that no longer exists");
-        if (s->state == State::Done) return s->value;
+        if (!s) {
+            return fail("refers to a parameter that no longer exists");
+        }
+        if (s->state == State::Done) {
+            return s->value;
+        }
         const std::string& name = parameterOf(*s).name;
-        if (s->state == State::Running) return fail(std::format("circular reference through '{}'", name));
+        if (s->state == State::Running) {
+            return fail(std::format("circular reference through '{}'", name));
+        }
         return fail(std::format("depends on '{}', which has an error", name));
     }
 
@@ -338,7 +418,9 @@ private:
                 ExprAccess::node(parameterOf(s).value),
                 [&](Param p) -> Value {
                     ParameterState* other = stateOf(p);
-                    if (!other || other->state != State::Pending) return asItStands(p);
+                    if (!other || other->state != State::Pending) {
+                        return asItStands(p);
+                    }
                     needed = other;
                     return fail({});  // gives this formula up until that one is worked out
                 },
@@ -370,10 +452,14 @@ private:
     // an angle or a number is taken anywhere, and a formula makes what it makes.
     std::optional<std::string> wrongKind(const Field& field) const {
         const std::optional<Param> alone = asParameter(field.value);
-        if (!alone || !m_doc.contains(*alone)) return std::nullopt;
+        if (!alone || !m_doc.contains(*alone)) {
+            return std::nullopt;
+        }
         const Parameter& parameter = m_doc.get(*alone);
         const auto lengthOrShare = [](Unit unit) { return unit == Unit::Length || unit == Unit::Fraction; };
-        if (parameter.unit == field.unit || !lengthOrShare(parameter.unit) || !lengthOrShare(field.unit)) return std::nullopt;
+        if (parameter.unit == field.unit || !lengthOrShare(parameter.unit) || !lengthOrShare(field.unit)) {
+            return std::nullopt;
+        }
         return std::format("{} takes {}, and {} is {}: use a parameter that is {}, or a formula", field.label, kindOf(field.unit), parameter.name, kindOf(parameter.unit),
                            kindOf(field.unit));
     }
@@ -399,7 +485,9 @@ private:
                 values.push_back(*v);
             }
         }
-        if (!usable) return std::nullopt;
+        if (!usable) {
+            return std::nullopt;
+        }
         return values;
     }
 
@@ -410,9 +498,15 @@ private:
     // gone or the request loops back on itself.
     std::expected<const Pattern*, std::string> patternOf(PanelId panel) {
         PanelState* s = findBy(m_panels, panel, &PanelState::panel);
-        if (!s) return std::unexpected("the source panel no longer exists");
-        if (s->state == State::Running) return std::unexpected("the panel is an instance of itself, directly or through other panels");
-        if (s->state == State::Pending) buildWithSources(*s);
+        if (!s) {
+            return std::unexpected("the source panel no longer exists");
+        }
+        if (s->state == State::Running) {
+            return std::unexpected("the panel is an instance of itself, directly or through other panels");
+        }
+        if (s->state == State::Pending) {
+            buildWithSources(*s);
+        }
         return &s->pattern;
     }
 
@@ -440,9 +534,13 @@ private:
     // outline that building the panel asks for.
     std::optional<PanelId> sourceOf(PanelId panel) const {
         for (const OpId op : m_doc.operations(panel)) {
-            if (!m_doc.enabled(op)) continue;
+            if (!m_doc.enabled(op)) {
+                continue;
+            }
             const OpData& data = m_doc.get(op);
-            if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) continue;
+            if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) {
+                continue;
+            }
             const Instance* instance = std::get_if<Instance>(&data);
             return instance ? std::optional(instance->source) : std::nullopt;
         }
@@ -463,19 +561,27 @@ private:
         std::vector<OpId> waiting;
         // The edges this panel is folded along at the end, for the layers that move corners.
         std::vector<EdgeRef> folds;
-        for (const OpId op : m_doc.operations(panel))
-            if (const Mirror* mirror = std::get_if<Mirror>(&m_doc.get(op)); mirror && mirror->appliedLast && m_doc.enabled(op)) folds.push_back(mirror->across);
+        for (const OpId op : m_doc.operations(panel)) {
+            if (const Mirror* mirror = std::get_if<Mirror>(&m_doc.get(op)); mirror && mirror->appliedLast && m_doc.enabled(op)) {
+                folds.push_back(mirror->across);
+            }
+        }
         for (OpId op : m_doc.operations(panel)) {
-            if (stopBefore && op == *stopBefore) return pattern;
-            if (!m_doc.enabled(op)) continue;
+            if (stopBefore && op == *stopBefore) {
+                return pattern;
+            }
+            if (!m_doc.enabled(op)) {
+                continue;
+            }
             const OpData& data = m_doc.get(op);
             if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) {
                 waiting.push_back(op);
                 continue;
             }
             m_foldedAlong = &folds;  // before each layer: an instance's source, built on the way, has its own
-            if (const std::optional<std::vector<double>> values = fieldValues(data, op))
+            if (const std::optional<std::vector<double>> values = fieldValues(data, op)) {
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
+            }
             m_foldedAlong = nullptr;
             outline::followCorners(pattern);
             first = false;
@@ -499,14 +605,18 @@ private:
 
     // Starting operations create the outline, so they must come first.
     bool starts(bool first, const char* what, OpId op) {
-        if (!first) error(op, std::format("{} must be the first operation of its panel", what));
+        if (!first) {
+            error(op, std::format("{} must be the first operation of its panel", what));
+        }
         return first;
     }
 
     // Modifying operations need an outline. If the starting operation failed
     // there is none, and that failure is already reported.
     bool modifies(bool first, const char* what, OpId op, const Pattern& pattern) {
-        if (first) error(op, std::format("{} needs an outline: add a starting operation before it", what));
+        if (first) {
+            error(op, std::format("{} needs an outline: add a starting operation before it", what));
+        }
         return !first && !pattern.edges.empty();
     }
 
@@ -515,7 +625,9 @@ private:
     template <class Item, class Name>
     std::optional<std::size_t> named(const std::vector<Item>& items, const Name& name, OpId op, const char* what) {
         const auto found = std::ranges::find(items, name, &Item::name);
-        if (found != items.end()) return static_cast<std::size_t>(found - items.begin());
+        if (found != items.end()) {
+            return static_cast<std::size_t>(found - items.begin());
+        }
         error(op, std::format("{} does not exist; an earlier operation may have removed it", what));
         return std::nullopt;
     }
@@ -527,12 +639,18 @@ private:
     void attempt(Pattern& pattern, OpId op, const Change& change) {
         Pattern changed = pattern;
         outline::Problem problem = change(changed);
-        if (!problem) problem = outline::fitPleats(changed);
+        if (!problem) {
+            problem = outline::fitPleats(changed);
+        }
         // An outline that crosses itself is no piece of cloth. One that already did is the earlier layer's doing.
-        if (!problem && m_layerByLayer && outline::crossesItself(changed) && !outline::crossesItself(pattern))
+        if (!problem && m_layerByLayer && outline::crossesItself(changed) && !outline::crossesItself(pattern)) {
             problem = "the outline would cross itself: change this layer's numbers so that no edge runs over another";
-        if (problem) error(op, *problem);
-        else pattern = std::move(changed);
+        }
+        if (problem) {
+            error(op, *problem);
+        } else {
+            pattern = std::move(changed);
+        }
     }
 
     // ---- Starting operations ----
@@ -541,31 +659,45 @@ private:
     // already checked against their limits.
 
     void apply(const Rect&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (starts(first, "a rectangle", op)) pattern = outline::rectangle(op, value[0], value[1]);
+        if (starts(first, "a rectangle", op)) {
+            pattern = outline::rectangle(op, value[0], value[1]);
+        }
     }
 
     void apply(const Circle&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (starts(first, "a circle", op)) pattern = outline::circle(op, value[0], value[1]);
+        if (starts(first, "a circle", op)) {
+            pattern = outline::circle(op, value[0], value[1]);
+        }
     }
 
     void apply(const RingSector&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (starts(first, "a ring", op)) pattern = outline::ringSector(op, value[0], value[1], value[2]);
+        if (starts(first, "a ring", op)) {
+            pattern = outline::ringSector(op, value[0], value[1], value[2]);
+        }
     }
 
     void apply(const Instance& instance, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
-        if (!starts(first, "an instance", op)) return;
+        if (!starts(first, "an instance", op)) {
+            return;
+        }
         const std::expected<const Pattern*, std::string> source = patternOf(instance.source);
         if (!source) {
             error(op, source.error());
             return;
         }
         pattern = **source;
-        for (InternalLine& line : pattern.lines) line.flat.clear();  // the layers here work on the drawn lines
-        if (instance.mirrored) outline::flip(pattern);
+        for (InternalLine& line : pattern.lines) {
+            line.flat.clear();  // the layers here work on the drawn lines
+        }
+        if (instance.mirrored) {
+            outline::flip(pattern);
+        }
     }
 
     void apply(const Offcut& offcut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
-        if (!starts(first, "an offcut", op)) return;
+        if (!starts(first, "an offcut", op)) {
+            return;
+        }
         const OpId cutId = offcut.of.id;
         const Cut* cut = m_doc.contains(cutId) ? std::get_if<Cut>(&m_doc.get(cutId)) : nullptr;
         if (!cut) {
@@ -594,9 +726,14 @@ private:
         const InternalLine line = whole.line(cut->along);
         outline::Problem problem = outline::cut(whole, line, cut->keep != Cut::Side::Left,
                                                 offcut.of.edge(), offcut.of.start(), offcut.of.end());
-        if (!problem) problem = outline::fitPleats(whole);
-        if (problem) error(op, *problem);
-        else pattern = std::move(whole);
+        if (!problem) {
+            problem = outline::fitPleats(whole);
+        }
+        if (problem) {
+            error(op, *problem);
+        } else {
+            pattern = std::move(whole);
+        }
     }
 
     // ---- Modifying operations ----
@@ -605,7 +742,9 @@ private:
     template <class Shape>
     void bend(Pattern& pattern, OpId op, const EdgeRef& name, Shape shape) {
         const std::optional<std::size_t> edge = named(pattern.edges, name, op, "the edge to curve");
-        if (!edge) return;
+        if (!edge) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) {
             Edge& curved = changed.edges[*edge];
             curved.arc.reset();
@@ -616,19 +755,27 @@ private:
     }
 
     void apply(const Curve& curve, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a curve", op, pattern)) return;
+        if (!modifies(first, "a curve", op, pattern)) {
+            return;
+        }
         bend(pattern, op, curve.edge, [&](Edge& curved, Vec2 start, Vec2 end) { curved.arc = outline::arcFromBulge(start, end, value[0]); });
     }
 
     void apply(const Bezier& bezier, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a free curve", op, pattern)) return;
+        if (!modifies(first, "a free curve", op, pattern)) {
+            return;
+        }
         bend(pattern, op, bezier.edge, [&](Edge& curved, Vec2 start, Vec2 end) { curved.cubic = CubicCurve{start + Vec2{value[0], value[1]}, end + Vec2{value[2], value[3]}}; });
     }
 
     void apply(const Line& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a line", op, pattern)) return;
+        if (!modifies(first, "a line", op, pattern)) {
+            return;
+        }
         const std::optional<std::size_t> from = named(pattern.vertices, line.from, op, "the corner the line starts from");
-        if (!from) return;
+        if (!from) {
+            return;
+        }
         const Vec2 start = pattern.vertices[*from].position;
         const std::optional<Vec2> end = outline::firstHit(pattern, start, value[0]);
         if (!end) {
@@ -641,17 +788,25 @@ private:
     // Where a corner of the outline, or a point inside it, is now. When there is no such corner: nothing,
     // and `what` is reported as not there.
     std::optional<Vec2> placeOf(const Pattern& pattern, const CornerRef& corner, OpId op, const char* what) {
-        if (pattern.contains(corner)) return pattern.position(corner);
+        if (pattern.contains(corner)) {
+            return pattern.position(corner);
+        }
         error(op, std::format("{} does not exist; an earlier operation may have removed it", what));
         return std::nullopt;
     }
 
     void apply(const LineBetween& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a line", op, pattern)) return;
+        if (!modifies(first, "a line", op, pattern)) {
+            return;
+        }
         const std::optional<Vec2> from = placeOf(pattern, line.from, op, "the corner the line starts from");
-        if (!from) return;
+        if (!from) {
+            return;
+        }
         const std::optional<Vec2> to = placeOf(pattern, line.to, op, "the corner the line ends at");
-        if (!to) return;
+        if (!to) {
+            return;
+        }
         const Vec2 startOffset{value[0], value[1]}, endOffset{value[2], value[3]};
         const Vec2 start = *from + startOffset, end = *to + endOffset;
         if (length(end - start) < 1e-6) {
@@ -660,10 +815,15 @@ private:
         }
         const OpRef<LineBetween> names(op);
         InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
-        if (std::abs(value[5] - 0.5) > 1e-9) drawn.cubic = outline::cubicFromBulge(start, end, value[4], value[5]);
+        if (std::abs(value[5] - 0.5) > 1e-9) {
+            drawn.cubic = outline::cubicFromBulge(start, end, value[4], value[5]);
+        }
         std::vector<OpId> darts;
-        for (const OpId other : m_doc.operations(m_doc.panelOf(op)))
-            if (std::holds_alternative<Dart>(m_doc.get(other))) darts.push_back(other);
+        for (const OpId other : m_doc.operations(m_doc.panelOf(op))) {
+            if (std::holds_alternative<Dart>(m_doc.get(other))) {
+                darts.push_back(other);
+            }
+        }
         if (!outline::lineStaysInside(pattern, drawn, darts)) {
             error(op, "the line leaves the panel, past its outline or over a hole in it: bend it less, or move its ends, so that it stays on the cloth");
             return;
@@ -674,7 +834,9 @@ private:
     }
 
     void apply(const Cut& cut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a cut", op, pattern)) return;
+        if (!modifies(first, "a cut", op, pattern)) {
+            return;
+        }
         if (!pattern.contains(cut.along)) {
             error(op, "the line to cut along does not exist in this panel");
             return;
@@ -687,16 +849,24 @@ private:
     }
 
     void apply(const Mirror& mirror, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a mirror", op, pattern)) return;
+        if (!modifies(first, "a mirror", op, pattern)) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) { return outline::mirror(changed, mirror.across, op); });
     }
 
     void apply(const AdjustPoint& adjust, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a point adjustment", op, pattern)) return;
+        if (!modifies(first, "a point adjustment", op, pattern)) {
+            return;
+        }
         const std::optional<std::size_t> corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
-        if (!corner) return;
+        if (!corner) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) -> outline::Problem {
-            if (outline::Problem leaves = leavesTheMirrorLine(changed, *corner, {value[0], value[1]})) return leaves;
+            if (outline::Problem leaves = leavesTheMirrorLine(changed, *corner, {value[0], value[1]})) {
+                return leaves;
+            }
             return outline::moveCorners(changed, {{*corner, {value[0], value[1]}}});
         });
     }
@@ -706,38 +876,52 @@ private:
     // other corner would cross the line, which goes on past its edge both ways: the half would lie over
     // its own image. The outline runs counter-clockwise, so the half is on the left of the line.
     outline::Problem leavesTheMirrorLine(const Pattern& pattern, std::size_t vertex, Vec2 by) const {
-        if (!m_foldedAlong) return std::nullopt;
+        if (!m_foldedAlong) {
+            return std::nullopt;
+        }
         for (const EdgeRef& fold : *m_foldedAlong) {
             const std::vector<std::size_t> side = outline::cornersOfSide(pattern, fold);
-            if (side.empty()) continue;
+            if (side.empty()) {
+                continue;
+            }
             const Vec2 start = pattern.vertices[side.front()].position;
             const Vec2 along = normalized(pattern.vertices[side.back()].position - start);
             if (std::ranges::contains(side, vertex)) {
-                if (std::abs(cross(by, along)) > 1e-9)
+                if (std::abs(cross(by, along)) > 1e-9) {
                     return "the corner is on the line the panel is mirrored across, and moves only along it: leave the move across the line at 0";
+                }
                 continue;
             }
             const double was = cross(along, pattern.vertices[vertex].position - start);
-            if (was >= -1e-9 && was + cross(along, by) < -1e-9)
+            if (was >= -1e-9 && was + cross(along, by) < -1e-9) {
                 return "the corner would cross the line the panel is mirrored across: keep it on its own side of the line";
+            }
         }
         return std::nullopt;
     }
 
     void apply(const SetLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a length", op, pattern)) return;
+        if (!modifies(first, "a length", op, pattern)) {
+            return;
+        }
         const std::optional<std::size_t> edge = named(pattern.edges, set.edge, op, "the edge to give a length");
-        if (!edge) return;
+        if (!edge) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) { return outline::setLength(changed, *edge, value[0], set.keeping); });
     }
 
     void apply(const SetLineLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a line length", op, pattern)) return;
+        if (!modifies(first, "a line length", op, pattern)) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) { return outline::setLineLength(changed, set.line, value[0], set.keeping); });
     }
 
     void apply(const AddPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a point", op, pattern)) return;
+        if (!modifies(first, "a point", op, pattern)) {
+            return;
+        }
         const OpRef<AddPoint> names(op);
         double along = value[0];
         if (point.measured != AddPoint::Measured::Share && pattern.contains(point.at.edge)) {
@@ -751,16 +935,24 @@ private:
         }
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::addPoint(changed, point.at.edge, along, names.corner(), names.after(point.at.edge));
-            if (problem || (value[1] == 0.0 && value[2] == 0.0)) return problem;
+            if (problem || (value[1] == 0.0 && value[2] == 0.0)) {
+                return problem;
+            }
             const auto corner = static_cast<std::size_t>(std::ranges::find(changed.vertices, names.corner(), &Vertex::name) - changed.vertices.begin());
-            if (outline::Problem leaves = leavesTheMirrorLine(changed, corner, {value[1], value[2]})) return leaves;
+            if (outline::Problem leaves = leavesTheMirrorLine(changed, corner, {value[1], value[2]})) {
+                return leaves;
+            }
             return outline::moveCorners(changed, {{corner, {value[1], value[2]}}});
         });
     }
 
     void apply(const Dart& dart, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a dart", op, pattern)) return;
-        if (!named(pattern.edges, dart.at.edge, op, "the edge to put a dart in")) return;
+        if (!modifies(first, "a dart", op, pattern)) {
+            return;
+        }
+        if (!named(pattern.edges, dart.at.edge, op, "the edge to put a dart in")) {
+            return;
+        }
         // Where the middle of the opening is, and how long the edge is, in cm along it.
         const double length = pattern.length(dart.at.edge);
         const double middle = dart.measured == AddPoint::Measured::Share ? value[0] * length : dart.measured == AddPoint::Measured::FromStart ? value[0] : length - value[0];
@@ -818,34 +1010,45 @@ private:
     }
 
     void apply(const Pleats& pleats, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "pleats", op, pattern)) return;
+        if (!modifies(first, "pleats", op, pattern)) {
+            return;
+        }
         const std::optional<std::size_t> edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
-        if (!edge) return;
+        if (!edge) {
+            return;
+        }
         const double count = std::round(value[0]);  // a whole number: its limits say so
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::pleat(changed, *edge, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
-            for (Pleat& pleat : changed.pleats)
+            for (Pleat& pleat : changed.pleats) {
                 if (pleat.layer == op) {
                     pleat.stitchedDown = value[4];
                     pleat.pressed = {Fold{-value[5], value[6], value[7]}, Fold{value[5], value[6], value[7]}};
                 }
+            }
             return problem;
         });
     }
 
     void apply(const Crease& crease, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a crease", op, pattern)) return;
+        if (!modifies(first, "a crease", op, pattern)) {
+            return;
+        }
         if (m_doc.contains(crease.line.op) && std::holds_alternative<Pleats>(m_doc.get(crease.line.op))) {
             // A fold of a pleat: the pleat keeps the way it turns. Its image in a mirror has the same name.
             bool found = false;
-            for (Pleat& pleat : pattern.pleats)
-                for (std::size_t k = 0; k < pleat.folds.size(); ++k)
+            for (Pleat& pleat : pattern.pleats) {
+                for (std::size_t k = 0; k < pleat.folds.size(); ++k) {
                     if (pleat.folds[k] == crease.line) {
                         pleat.pressed[k] = Fold{std::copysign(std::abs(value[0]), pleat.pressed[k].angle), value[1], value[2]};
                         pleat.creased[k] = true;
                         found = true;
                     }
-            if (!found) error(op, "the pleat this fold belongs to is not there: its Pleats layer has fewer pleats. Give that layer more pleats again, or take this crease away");
+                }
+            }
+            if (!found) {
+                error(op, "the pleat this fold belongs to is not there: its Pleats layer has fewer pleats. Give that layer more pleats again, or take this crease away");
+            }
             return;
         }
         const auto line = std::ranges::find(pattern.lines, crease.line, &InternalLine::name);
@@ -857,7 +1060,9 @@ private:
     }
 
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a scale", op, pattern)) return;
+        if (!modifies(first, "a scale", op, pattern)) {
+            return;
+        }
         attempt(pattern, op, [&](Pattern& changed) { return outline::scale(changed, value[0], value[1]); });
     }
 
@@ -914,18 +1119,27 @@ std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch,
     const auto farthestPiece = [&](std::size_t i, const EdgeRef& edge, bool walking) {
         std::size_t found = count;
         for (std::size_t n = 0; n < count; ++n, i = step(i, walking)) {
-            if (pieceOf(pattern.edges[i].name, edge)) found = i;
-            else if (found != count) break;
+            if (pieceOf(pattern.edges[i].name, edge)) {
+                found = i;
+            } else if (found != count) {
+                break;
+            }
         }
         return found;
     };
     if (first == count && count > 0) {
         const auto any = std::ranges::find_if(pattern.edges, [&](const Edge& e) { return pieceOf(e.name, stretch.from.edge); });
         const std::size_t start = last != count ? last : static_cast<std::size_t>(any - pattern.edges.begin());
-        if (start != count) first = farthestPiece(start, stretch.from.edge, false), from = stretch.forwards ? 0.0 : 1.0;
+        if (start != count) {
+            first = farthestPiece(start, stretch.from.edge, false), from = stretch.forwards ? 0.0 : 1.0;
+        }
     }
-    if (last == count && first != count) last = farthestPiece(first, stretch.to.edge, true), to = stretch.forwards ? 1.0 : 0.0;
-    if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) return {};
+    if (last == count && first != count) {
+        last = farthestPiece(first, stretch.to.edge, true), to = stretch.forwards ? 1.0 : 0.0;
+    }
+    if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) {
+        return {};
+    }
     std::vector<SewnPart> parts;
     // Where the outline goes in by a slit and out again by the next (round a dart inside the panel), the stretch
     // goes on along the edge: what lies between the two slits is not on its way.
@@ -933,8 +1147,12 @@ std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch,
     // What pleats fold away is not sewn: the parts on either side of it meet one place of the other side.
     const auto add = [&](std::size_t i, double start, double end) {
         const Edge& edge = pattern.edges[i];
-        if (edge.seam) roundAHole = !roundAHole;
-        if (edge.seam || roundAHole) return;
+        if (edge.seam) {
+            roundAHole = !roundAHole;
+        }
+        if (edge.seam || roundAHole) {
+            return;
+        }
         const double edgeLength = pattern.length(edge.name);
         const auto part = [&](double begins, double ends) { return SewnPart{{stretch.panel, edge.name}, begins, ends, std::abs(ends - begins) * edgeLength}; };
         const std::vector<EdgeSpan> away = folds == Folds::Away ? foldedAway(pattern, edge) : std::vector<EdgeSpan>{};
@@ -946,31 +1164,47 @@ std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch,
         double reached = std::min(start, end);
         const double highest = std::max(start, end);
         for (const EdgeSpan& span : away) {
-            if (span.to <= reached || span.from >= highest) continue;
-            if (span.from > reached) shown.push_back(part(reached, span.from));
+            if (span.to <= reached || span.from >= highest) {
+                continue;
+            }
+            if (span.from > reached) {
+                shown.push_back(part(reached, span.from));
+            }
             reached = std::max(reached, span.to);
         }
-        if (highest > reached) shown.push_back(part(reached, highest));
-        if (shown.empty()) shown.push_back(part(start, start));  // all of it folded away: sewn at one place
+        if (highest > reached) {
+            shown.push_back(part(reached, highest));
+        }
+        if (shown.empty()) {
+            shown.push_back(part(start, start));  // all of it folded away: sewn at one place
+        }
         if (end < start) {
             std::ranges::reverse(shown);
-            for (SewnPart& piece : shown) std::swap(piece.from, piece.to);
+            for (SewnPart& piece : shown) {
+                std::swap(piece.from, piece.to);
+            }
         }
         parts.insert(parts.end(), shown.begin(), shown.end());
     };
     // Within one edge, the way it is walked.
-    if (first == last && (stretch.forwards ? from <= to : from >= to)) add(first, from, to);
-    else if (stretch.forwards) {
+    if (first == last && (stretch.forwards ? from <= to : from >= to)) {
+        add(first, from, to);
+    } else if (stretch.forwards) {
         add(first, from, 1.0);
-        for (std::size_t i = (first + 1) % count; i != last; i = (i + 1) % count) add(i, 0.0, 1.0);
+        for (std::size_t i = (first + 1) % count; i != last; i = (i + 1) % count) {
+            add(i, 0.0, 1.0);
+        }
         add(last, 0.0, to);
     } else {
         add(first, from, 0.0);
-        for (std::size_t i = (first + count - 1) % count; i != last; i = (i + count - 1) % count) add(i, 1.0, 0.0);
+        for (std::size_t i = (first + count - 1) % count; i != last; i = (i + count - 1) % count) {
+            add(i, 1.0, 0.0);
+        }
         add(last, 1.0, to);
     }
-    if (std::ranges::any_of(parts, [](const SewnPart& part) { return part.length > 1e-9; }))
+    if (std::ranges::any_of(parts, [](const SewnPart& part) { return part.length > 1e-9; })) {
         std::erase_if(parts, [](const SewnPart& part) { return part.length <= 1e-9; });
+    }
     return parts;
 }
 
@@ -980,11 +1214,15 @@ std::optional<double> valueOf(const Expr& expr, const Result& result) {
     const Value value = compute(
         ExprAccess::node(expr),
         [&](Param parameter) -> Value {
-            if (const ParameterValue* v = findBy(result.values, parameter, &ParameterValue::parameter)) return v->value;
+            if (const ParameterValue* v = findBy(result.values, parameter, &ParameterValue::parameter)) {
+                return v->value;
+            }
             return fail("refers to a parameter that has no value");
         },
         [&](MeasurementId measurement) -> Value {
-            if (const MeasurementValue* v = findBy(result.measurements, measurement, &MeasurementValue::measurement)) return v->length;
+            if (const MeasurementValue* v = findBy(result.measurements, measurement, &MeasurementValue::measurement)) {
+                return v->length;
+            }
             return fail("refers to a measurement that no longer exists");
         });
     return value ? std::optional<double>(*value) : std::nullopt;
@@ -993,29 +1231,38 @@ std::optional<double> valueOf(const Expr& expr, const Result& result) {
 std::size_t bake(Document& doc, PanelId panel) {
     const Result result = evaluate(doc);
     std::size_t replaced = 0;
-    for (const OpId op : doc.operations(panel))
+    for (const OpId op : doc.operations(panel)) {
         for (const Field& field : fields(doc.get(op))) {
-            if (asNumber(field.value)) continue;
+            if (asNumber(field.value)) {
+                continue;
+            }
             if (const std::optional<double> value = valueOf(field.value, result)) {
                 doc.set(op, field.id, Expr(*value));
                 ++replaced;
             }
         }
+    }
     return replaced;
 }
 
 Pattern outlineBefore(const Document& doc, OpId operation) {
-    if (!doc.contains(operation)) return {};
+    if (!doc.contains(operation)) {
+        return {};
+    }
     return Evaluator(doc).before(operation);
 }
 
 Result evaluateUpTo(const Document& doc, OpId last) {
-    if (!doc.contains(last)) return evaluate(doc);
+    if (!doc.contains(last)) {
+        return evaluate(doc);
+    }
     Document shortened = doc;
     bool past = false;
     for (const OpId op : doc.operations(doc.panelOf(last))) {
         const Mirror* mirror = std::get_if<Mirror>(&doc.get(op));
-        if (past && !(mirror && mirror->appliedLast)) shortened.setEnabled(op, false);
+        if (past && !(mirror && mirror->appliedLast)) {
+            shortened.setEnabled(op, false);
+        }
         past = past || op == last;
     }
     return evaluate(shortened);

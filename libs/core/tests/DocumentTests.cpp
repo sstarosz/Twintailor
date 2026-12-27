@@ -272,8 +272,11 @@ struct Legs {
     // Whether a seam joins these two whole edges, in this order: the start of `a` to the end of `b`, or to its start.
     bool sewn(const PanelEdge& a, const PanelEdge& b, bool startToStart = false) const {
         const Seam wanted{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, startToStart)}};
-        for (SeamId id : doc.seams())
-            if (doc.get(id) == wanted) return true;
+        for (SeamId id : doc.seams()) {
+            if (doc.get(id) == wanted) {
+                return true;
+            }
+        }
         return false;
     }
 };

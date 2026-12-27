@@ -23,7 +23,9 @@ struct Job {
 
     void take() {
         try {
-            for (std::size_t i = next++; i < count; i = next++) call(work, i);
+            for (std::size_t i = next++; i < count; i = next++) {
+                call(work, i);
+            }
         } catch (...) {
             std::call_once(once, [&] { failed = std::current_exception(); });
             next = count;
@@ -45,10 +47,14 @@ void lookFor(const Come& come) {
     const auto until = std::chrono::steady_clock::now() + awake;
     while (!come()) {
         if (std::chrono::steady_clock::now() >= until) {
-            if (keptAwake.load(std::memory_order_relaxed) == 0) return;
+            if (keptAwake.load(std::memory_order_relaxed) == 0) {
+                return;
+            }
             std::this_thread::yield();
         }
-        for (int k = 0; k < 16 && !come(); ++k) _mm_pause();
+        for (int k = 0; k < 16 && !come(); ++k) {
+            _mm_pause();
+        }
     }
 }
 
@@ -61,7 +67,9 @@ public:
     // else waiting for them would never end.
     Workers() {
         try {
-            for (std::size_t k = 1; k < threadsToUse(); ++k) m_threads.emplace_back([this] { serve(); });
+            for (std::size_t k = 1; k < threadsToUse(); ++k) {
+                m_threads.emplace_back([this] { serve(); });
+            }
         } catch (...) {
             sendAway();
             throw;
@@ -74,7 +82,9 @@ public:
     // False, with nothing done, while the workers are busy with another job.
     bool work(Job& job) {
         const std::unique_lock oneAtATime(m_busy, std::try_to_lock);
-        if (!oneAtATime) return false;
+        if (!oneAtATime) {
+            return false;
+        }
         m_job = &job;
         ++m_round;
         m_round.notify_all();
@@ -83,7 +93,9 @@ public:
         // looked at: one that is late finds no job, and one that found it is waited for.
         m_job = nullptr;
         lookFor([&] { return m_atWork == 0; });
-        for (std::size_t some = m_atWork; some != 0; some = m_atWork) m_atWork.wait(some);
+        for (std::size_t some = m_atWork; some != 0; some = m_atWork) {
+            m_atWork.wait(some);
+        }
         return true;
     }
 
@@ -94,8 +106,12 @@ private:
             m_round.wait(seen);
             seen = m_round;
             ++m_atWork;
-            if (Job* const job = m_job) job->take();
-            if (--m_atWork == 0) m_atWork.notify_all();
+            if (Job* const job = m_job) {
+                job->take();
+            }
+            if (--m_atWork == 0) {
+                m_atWork.notify_all();
+            }
         }
     }
     void sendAway() {
@@ -131,11 +147,15 @@ void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t)
             job.take();
         } else {
             std::vector<std::jthread> others;
-            for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) others.emplace_back([&] { job.take(); });
+            for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) {
+                others.emplace_back([&] { job.take(); });
+            }
             job.take();
         }  // the others are waited for as they go
     }
-    if (job.failed) std::rethrow_exception(job.failed);
+    if (job.failed) {
+        std::rethrow_exception(job.failed);
+    }
 }
 
 } // namespace twintailor::sim

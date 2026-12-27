@@ -99,13 +99,18 @@ enum class SelectionMode { Panel, Corner, Edge, Seam };
 // What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
 // chosen, and what can be done with it is said.
 constexpr const char* hintFor(SelectionMode mode, bool oneSeam = false) {
-    if (mode == SelectionMode::Panel) return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 2 chooses corners, 3 edges, 4 seams.";
-    if (mode == SelectionMode::Corner)
+    if (mode == SelectionMode::Panel) {
+        return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 2 chooses corners, 3 edges, 4 seams.";
+    }
+    if (mode == SelectionMode::Corner) {
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
-    if (mode == SelectionMode::Edge)
+    }
+    if (mode == SelectionMode::Edge) {
         return "Edge mode: click an edge or a line, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Double-click a crease or a pleat's fold to set it. Esc: panels.";
-    if (oneSeam)
+    }
+    if (oneSeam) {
         return "Drag a bar at an end of the seam along the outline to shorten or extend it. Click a notch (the short mark across an edge) to turn its stretch round; Shift+S opens the seam to change more; Delete removes it. Esc goes back to panels.";
+    }
     return "Seam mode: click a seam to choose it, then drag its ends to shorten or extend it. Click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. Esc goes back to panels.";
 }
 
@@ -129,9 +134,15 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // With the Measure tools a drag does nothing: their clicks are for the body.
 enum class ClothDrag { Nothing, Carry, Pull };
 constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
-    if (measuring(tool)) return ClothDrag::Nothing;
-    if (draped && playing) return ClothDrag::Pull;
-    if (tool == Tool::Move && onSelected) return ClothDrag::Carry;
+    if (measuring(tool)) {
+        return ClothDrag::Nothing;
+    }
+    if (draped && playing) {
+        return ClothDrag::Pull;
+    }
+    if (tool == Tool::Move && onSelected) {
+        return ClothDrag::Carry;
+    }
     return ClothDrag::Nothing;
 }
 

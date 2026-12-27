@@ -44,8 +44,9 @@ TEST_CASE("a ring about an axis shows only its front half and a little more")
     constexpr double radius = 10.0;
     const Ring edgeOn = ringOf(gizmo, seen, {0.0, 1.0, 0.0}, radius, true);
     EXPECT(!edgeOn.closed, "seen edge on it is open");
-    for (const Vec3& point : edgeOn.points)
+    for (const Vec3& point : edgeOn.points) {
         EXPECT(dot(point - gizmo.centre, seen.toEye) >= -0.25 * radius - 1e-9, "no point lies far behind the centre");
+    }
 
     EXPECT(ringOf(gizmo, seen, {0.0, 0.0, 1.0}, radius, true).closed, "facing the eye it is whole");
     EXPECT(ringOf(gizmo, seen, {0.0, 1.0, 0.0}, radius, false).closed, "and so is the one that is never cut");

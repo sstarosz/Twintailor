@@ -62,7 +62,9 @@ TEST_CASE("each corner keeps one adjustment while only other corners are adjuste
     const auto layers = [&] { return editor.document().operations(start.panel).size(); };
     const auto move = [&](const std::vector<CornerRef>& corners) {
         std::vector<PanelCorner> of;
-        for (const CornerRef& corner : corners) of.push_back({start.panel, corner});
+        for (const CornerRef& corner : corners) {
+            of.push_back({start.panel, corner});
+        }
         REQUIRE(editor.run(MoveCorners{.corners = std::move(of), .by = {0, 1}}));
     };
 
@@ -105,7 +107,9 @@ TEST_CASE("a drag of a point's corner changes the Point layer's offset, with a c
     Editor editor(doc);
     const auto count = [&](auto holds) {
         std::size_t found = 0;
-        for (const OpId op : editor.document().operations(panel)) found += holds(editor.document().get(op)) ? 1 : 0;
+        for (const OpId op : editor.document().operations(panel)) {
+            found += holds(editor.document().get(op)) ? 1 : 0;
+        }
         return found;
     };
     const auto adjustments = [&] { return count([](const OpData& data) { return std::holds_alternative<AdjustPoint>(data); }); };

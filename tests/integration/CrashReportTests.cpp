@@ -40,14 +40,18 @@ std::string emptyFolder(const char* name) {
 std::vector<std::string> linesOf(const std::string& file) {
     std::ifstream in(filePath(file));
     std::vector<std::string> lines;
-    for (std::string line; std::getline(in, line);) lines.push_back(line);
+    for (std::string line; std::getline(in, line);) {
+        lines.push_back(line);
+    }
     return lines;
 }
 
 // What the lines say, without their times.
 std::vector<std::string> saidIn(const std::string& file) {
     std::vector<std::string> said = linesOf(file);
-    for (std::size_t i = 1; i < said.size(); ++i) said[i] = said[i].substr(said[i].find(" s  ") + 4);
+    for (std::size_t i = 1; i < said.size(); ++i) {
+        said[i] = said[i].substr(said[i].find(" s  ") + 4);
+    }
     return said;
 }
 
@@ -63,7 +67,9 @@ TEST_CASE("a line of the log is on disk at once, and old lines go while the head
     log.note("an error\nin two lines");
     EXPECT((saidIn(file) == std::vector<std::string>{"Twintailor 1.2.3", "first", "an error in two lines"}), "written while the log is open");
     EXPECT((linesOf(file)[1].find("0.0") != std::string::npos), "with the time since it began");
-    for (int i = 0; i < 20; ++i) log.note("line " + std::to_string(i));
+    for (int i = 0; i < 20; ++i) {
+        log.note("line " + std::to_string(i));
+    }
     const std::vector<std::string> said = saidIn(file);
     EXPECT((said.front() == "Twintailor 1.2.3" && said.back() == "line 19" && said.size() >= 4 && said.size() <= 7),
            "the heading and the latest lines, never many more than asked for");
@@ -110,9 +116,13 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
                                             "Commit",        "Pause",           "Hide a panel",          "Deactivate a panel", "See through the body",
                                             "ResetCloth",    "Export OBJ",      "Save",                  "Open a pattern"};
     std::string all = "each thing once, in order:";
-    for (const std::string& said : saidIn(file)) all += "\n  " + said;
+    for (const std::string& said : saidIn(file)) {
+        all += "\n  " + said;
+    }
     EXPECT((saidIn(file) == expected), all);
-    for (const std::string& line : linesOf(file)) EXPECT((line.find("secret") == std::string::npos), "no name of the pattern's");
+    for (const std::string& line : linesOf(file)) {
+        EXPECT((line.find("secret") == std::string::npos), "no name of the pattern's");
+    }
 
     session.endLog();
     EXPECT((!there(file)), "the run ends as it should: no log");

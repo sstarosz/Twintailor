@@ -49,14 +49,20 @@ PanelMesh sheet(double particles, double weight = 200.0) {
     panel.weight = weight;
     panel.layerGap = apartWhenTouching(panel.thickness, panel.thickness);
     const uint32_t n = alongSide(particles);
-    for (uint32_t row = 0; row <= n; ++row)
+    for (uint32_t row = 0; row <= n; ++row) {
         for (uint32_t column = 0; column <= n; ++column) {
             panel.points.push_back({column * particles, row * particles});
-            if (row == n || column == n) continue;
+            if (row == n || column == n) {
+                continue;
+            }
             const uint32_t here = row * (n + 1) + column, right = here + 1, above = here + n + 1, across = above + 1;
-            if ((row + column) % 2 == 1) panel.triangles.insert(panel.triangles.end(), {{here, right, across}, {here, across, above}});
-            else panel.triangles.insert(panel.triangles.end(), {{here, right, above}, {right, across, above}});
+            if ((row + column) % 2 == 1) {
+                panel.triangles.insert(panel.triangles.end(), {{here, right, across}, {here, across, above}});
+            } else {
+                panel.triangles.insert(panel.triangles.end(), {{here, right, above}, {right, across, above}});
+            }
         }
+    }
     return panel;
 }
 
@@ -69,7 +75,9 @@ PanelMesh creased(double particles, double angle) {
     panel.creases.back().end = {side / 2.0, side};
     panel.creases.back().angle = panel.creases.back().endAngle = angle;
     panel.creases.back().hold = 1.0;
-    for (uint32_t k = 0; k < n; ++k) panel.hinges.push_back({k * row + n / 2, (k + 1) * row + n / 2, 0});
+    for (uint32_t k = 0; k < n; ++k) {
+        panel.hinges.push_back({k * row + n / 2, (k + 1) * row + n / 2, 0});
+    }
     return panel;
 }
 
@@ -131,7 +139,9 @@ Body noBody() {
 
 // The cloth is sewn already, so that it is not held up to be sewn.
 Solver loose(const ClothMesh& mesh, Drape drape) {
-    for (uint32_t panel = 0; panel < mesh.panels.size(); ++panel) drape.draped.push_back(panel);
+    for (uint32_t panel = 0; panel < mesh.panels.size(); ++panel) {
+        drape.draped.push_back(panel);
+    }
     Solver solver(mesh, drape, inEmptySpace());
     solver.countAsSewn();
     return solver;
@@ -173,25 +183,33 @@ std::size_t crossings(const ClothMesh& mesh, const Solver& solver) {
     std::vector<std::array<uint32_t, 3>> faces;
     uint32_t first = 0;
     for (const PanelMesh& panel : mesh.panels) {
-        for (const auto& corners : panel.triangles) faces.push_back({corners[0] + first, corners[1] + first, corners[2] + first});
+        for (const auto& corners : panel.triangles) {
+            faces.push_back({corners[0] + first, corners[1] + first, corners[2] + first});
+        }
         first += static_cast<uint32_t>(panel.points.size());
     }
     const auto goesThrough = [&](uint32_t from, uint32_t to, const std::array<uint32_t, 3>& face) {
         const Vec3 a = at[face[0]], b = at[face[1]], c = at[face[2]], out = cross(b - a, c - a);
         const double before = dot(at[from] - a, out), behind = dot(at[to] - a, out);
-        if (before * behind >= 0.0) return false;
+        if (before * behind >= 0.0) {
+            return false;
+        }
         const Vec3 hit = at[from] + (at[to] - at[from]) * (before / (before - behind));
         return dot(cross(b - a, hit - a), out) > 0.0 && dot(cross(c - b, hit - b), out) > 0.0 && dot(cross(a - c, hit - c), out) > 0.0;
     };
     std::size_t found = 0;
-    for (std::size_t i = 0; i < faces.size(); ++i)
+    for (std::size_t i = 0; i < faces.size(); ++i) {
         for (std::size_t j = i + 1; j < faces.size(); ++j) {
-            if (std::ranges::find_first_of(faces[i], faces[j]) != faces[i].end()) continue;
+            if (std::ranges::find_first_of(faces[i], faces[j]) != faces[i].end()) {
+                continue;
+            }
             bool through = false;
-            for (std::size_t k = 0; k < 3; ++k)
+            for (std::size_t k = 0; k < 3; ++k) {
                 through = through || goesThrough(faces[i][k], faces[i][(k + 1) % 3], faces[j]) || goesThrough(faces[j][k], faces[j][(k + 1) % 3], faces[i]);
+            }
             found += through ? 1 : 0;
         }
+    }
     return found;
 }
 
@@ -279,10 +297,14 @@ TEST_CASE("sheets drawn together by their seam do not start to turn")
     put(mesh, drape, sheet(particles), [](Vec2 p) { return Vec3{p.x, 300.0, p.y}; });
     put(mesh, drape, sheet(particles), [](Vec2 p) { return Vec3{p.x + side + 6.0, 303.0, p.y + 4.0}; });
     const uint32_t n = alongSide(particles);
-    for (uint32_t k = 0; k <= n; ++k) mesh.stitches.push_back({.panelA = 0, .pointA = k * (n + 1) + n, .panelB = 1, .pointB = k * (n + 1), .seam = {}});
+    for (uint32_t k = 0; k <= n; ++k) {
+        mesh.stitches.push_back({.panelA = 0, .pointA = k * (n + 1) + n, .panelB = 1, .pointB = k * (n + 1), .seam = {}});
+    }
     Solver solver(mesh, drape, inEmptySpace());
     const Body body = noBody();
-    for (int step = 0; step < 40; ++step) solver.step(body);
+    for (int step = 0; step < 40; ++step) {
+        solver.step(body);
+    }
     REQUIRE(solver.sound());
     const double spin = whole(solver).spin();
     std::printf("      sewn together askew, %g cm: turn at %.1f degrees a second\n", particles, spin);
@@ -297,9 +319,12 @@ TEST_CASE("shaken cloth never moves more than it was shaken")
     Drape drape;
     uint32_t particle = 0;
     const uint32_t n = alongSide(particles);
-    for (uint32_t panel = 0; panel < (sewn ? 2U : 1U); ++panel)
+    for (uint32_t panel = 0; panel < (sewn ? 2U : 1U); ++panel) {
         put(mesh, drape, sheet(particles), [&](Vec2 p) { return Vec3{p.x + side * panel, 300.0, p.y}; }, [&](Vec3) { return anyWay(particle++, 100.0) + Vec3{0.0, panel == 0 ? 0.0 : 100.0, 0.0}; });
-    for (uint32_t k = 0; sewn && k <= n; ++k) mesh.stitches.push_back({.panelA = 0, .pointA = k * (n + 1) + n, .panelB = 1, .pointB = k * (n + 1), .seam = {}});
+    }
+    for (uint32_t k = 0; sewn && k <= n; ++k) {
+        mesh.stitches.push_back({.panelA = 0, .pointA = k * (n + 1) + n, .panelB = 1, .pointB = k * (n + 1), .seam = {}});
+    }
     Solver solver = loose(mesh, drape);
     const Fallen fallen = fall(solver, 15);
     std::printf("      shaken%s, %g cm: energy %.0f, at most %.0f after a step\n", sewn ? " and swung on a seam" : "", particles, fallen.before.energy, fallen.mostEnergy);
@@ -317,7 +342,9 @@ TEST_CASE("a sheet thrown at a held one does not go through it")
     Solver solver = loose(mesh, drape);
     for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
         const Vec2 p = mesh.panels[0].points[i];
-        if (std::min({p.x, p.y, side - p.x, side - p.y}) < 1e-9) solver.pin(0, i);
+        if (std::min({p.x, p.y, side - p.x, side - p.y}) < 1e-9) {
+            solver.pin(0, i);
+        }
     }
     Body body;
     std::size_t most = 0;
@@ -344,7 +371,9 @@ TEST_CASE("a crease that shuts on a loose sheet leaves no cloth through cloth", 
         Solver solver = loose(mesh, drape);
         REQUIRE(crossings(mesh, solver) == 0);
         Body body;
-        for (int step = 0; step < 25; ++step) solver.step(body);
+        for (int step = 0; step < 25; ++step) {
+            solver.step(body);
+        }
         REQUIRE(solver.sound());
         through += crossings(mesh, solver) > 0 ? 1 : 0;
     }

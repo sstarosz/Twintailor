@@ -118,20 +118,27 @@ private:
     static Verb verbOf(const C& command, Answer<C>& answer) {
         return [&command, &answer](Document& doc, const Result& before) -> std::expected<void, std::string> {
             answer = command.apply(doc, before);
-            if (!answer) return std::unexpected(answer.error());
+            if (!answer) {
+                return std::unexpected(answer.error());
+            }
             return {};
         };
     }
 
     template <DocumentChange C>
     static constexpr ChangeRules rulesOf(const C& command) {
-        if constexpr (requires { command.rules(); }) return command.rules();
-        else return {};
+        if constexpr (requires { command.rules(); }) {
+            return command.rules();
+        } else {
+            return {};
+        }
     }
 
     template <class Done>
     static std::expected<Done, std::string> handedBack(std::expected<void, std::string> made, std::expected<Done, std::string>& answer) {
-        if (!made) return std::unexpected(std::move(made.error()));
+        if (!made) {
+            return std::unexpected(std::move(made.error()));
+        }
         return std::move(answer);
     }
 

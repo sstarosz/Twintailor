@@ -102,9 +102,13 @@ struct Particles {
     // Forgotten between cloth and cloth that stands still once moving it out did not help: only one of the two can give, and if
     // something holds that one on its wrong side, as a pin, it would be pushed out and pulled back for good.
     int wornOver(uint32_t one, uint32_t other) const {
-        if (worn.empty()) return 0;
+        if (worn.empty()) {
+            return 0;
+        }
         const uint32_t its = panelOf[one], theirs = panelOf[other];
-        if (pushedInVain && !still.empty() && (still[its] != 0 || still[theirs] != 0)) return 0;
+        if (pushedInVain && !still.empty() && (still[its] != 0 || still[theirs] != 0)) {
+            return 0;
+        }
         return worn[its * facesOut.size() + theirs];
     }
     std::vector<char> led;           // while a hand holds one: whether it is under the hand; else empty
@@ -241,10 +245,14 @@ public:
     // Until its room is measured again, unless another layer of cloth is near it. By its seam it is let go past its own
     // garment too: the pieces it is sewn to are always near, and held by them the seam would hang open for good.
     void letGoOf(std::size_t particle, bool byItsSeam) {
-        if (particle < m_room.size() && (m_besideLayer[particle] & ~static_cast<int>(byItsSeam ? Beside::ItsGarment : Beside::Nothing)) == 0) m_room[particle] = std::numeric_limits<double>::infinity();
+        if (particle < m_room.size() && (m_besideLayer[particle] & ~static_cast<int>(byItsSeam ? Beside::ItsGarment : Beside::Nothing)) == 0) {
+            m_room[particle] = std::numeric_limits<double>::infinity();
+        }
     }
     void takeAlong(std::size_t particle, Vec3 by) {  // its room goes with it
-        if (particle < m_roomFrom.size()) m_roomFrom[particle] = m_roomFrom[particle] + by;
+        if (particle < m_roomFrom.size()) {
+            m_roomFrom[particle] = m_roomFrom[particle] + by;
+        }
     }
     void sewAnew();                          // the seams begin to be drawn in
     void triedSoFar(double& eagerness, PushedOut& pushed) const {
@@ -258,8 +266,11 @@ public:
     // Those that their room stopped last, one by one, and which panel names those that this one goes on with.
     template <class Each>
     void eachStopped(const Each& each) const {
-        for (const std::vector<StoppedParticle>& stopped : m_stoppedIn)
-            for (const auto& [particle, asked] : stopped) each(particle, asked);
+        for (const std::vector<StoppedParticle>& stopped : m_stoppedIn) {
+            for (const auto& [particle, asked] : stopped) {
+                each(particle, asked);
+            }
+        }
     }
     std::optional<uint32_t> goesWith(std::size_t panel) const {
         return panel < m_noWalls.size() && m_noWalls[panel] != 0 ? std::optional(m_groupOf[panel]) : std::nullopt;
@@ -953,15 +964,23 @@ private:
 
 template <class Work>
 void Solver::onEach(const std::vector<uint32_t>& pieces, const Work& work) {
-    if (pieces.empty()) return;
+    if (pieces.empty()) {
+        return;
+    }
     constexpr std::size_t few = 512;  // particles: their work is done sooner than other threads join it
     m_partTimes.assign(pieces.size(), PartTimes{});
     const auto one = [&](std::size_t n) { work(std::size_t{pieces[n]}, m_partTimes[n]); };
     std::size_t particles = 0;
-    for (const uint32_t piece : pieces) particles += m_pieces[piece].particles.size();
-    if (particles < few)
-        for (std::size_t n = 0; n < pieces.size(); ++n) one(n);
-    else spread(pieces.size(), one, WhenBusy::WorkAlone);
+    for (const uint32_t piece : pieces) {
+        particles += m_pieces[piece].particles.size();
+    }
+    if (particles < few) {
+        for (std::size_t n = 0; n < pieces.size(); ++n) {
+            one(n);
+        }
+    } else {
+        spread(pieces.size(), one, WhenBusy::WorkAlone);
+    }
     lapTogether();
 }
 

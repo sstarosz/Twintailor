@@ -19,8 +19,9 @@ namespace {
 // A box from `low` to `high`, faces counter-clockwise seen from outside.
 BodySurface box(Vec3 low, Vec3 high) {
     BodySurface surface;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 8; ++i) {
         surface.points.push_back({i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z});
+    }
     surface.triangles = {{0, 2, 3}, {0, 3, 1}, {4, 5, 7}, {4, 7, 6}, {0, 1, 5}, {0, 5, 4},
                          {2, 6, 7}, {2, 7, 3}, {0, 4, 6}, {0, 6, 2}, {1, 3, 7}, {1, 7, 5}};
     return surface;
@@ -32,7 +33,9 @@ BodySurface standingFigure(double tall) { return box({2.0, -0.5, 3.0}, {2.0 + ta
 // Six times the volume inside: positive when the faces look outward.
 double volume(const BodySurface& surface) {
     double sum = 0.0;
-    for (const auto& t : surface.triangles) sum += dot(surface.points[t[0]], cross(surface.points[t[1]], surface.points[t[2]]));
+    for (const auto& t : surface.triangles) {
+        sum += dot(surface.points[t[0]], cross(surface.points[t[1]], surface.points[t[2]]));
+    }
     return sum;
 }
 
@@ -83,15 +86,20 @@ TEST_CASE("every pair of axes turns the body without mirroring it, and the way b
     const BodySurface file = box({1.0, 2.0, 3.0}, {2.0, 4.0, 7.0});
     const Axis all[] = {Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ};
     bool outward = true, back = true;
-    for (const Axis up : all)
+    for (const Axis up : all) {
         for (const Axis facing : all) {
-            if (alongOneLine(up, facing)) continue;
+            if (alongOneLine(up, facing)) {
+                continue;
+            }
             const AvatarImport how = standing(file, {.unit = 2.54, .rescale = 1.5, .up = up, .facing = facing});
             const BodySurface body = imported(file, how);
             outward = outward && volume(body) > 0.0 && std::abs(sizeOf(body).y - 2.54 * 1.5 * along(sizeOf(file), up)) < 1e-9;
-            for (std::size_t i = 0; i < file.points.size(); ++i) back = back && near(inFile(how, body.points[i]), file.points[i]);
+            for (std::size_t i = 0; i < file.points.size(); ++i) {
+                back = back && near(inFile(how, body.points[i]), file.points[i]);
+            }
             back = back && near(directionInFile(how, directionInFile({}, {0, 1, 0})), directionInFile(how, {0, 1, 0}));
         }
+    }
     EXPECT(outward, "up is up, and inside stays inside");
     EXPECT(back, "back as it was");
     EXPECT(near(directionInFile({.unit = 100.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, 2, 3}}, {0, 1, 0}), {0, 0, 1}),
@@ -105,7 +113,9 @@ TEST_CASE("a surface that is as it should be is left exactly as it is")
     EXPECT(how == AvatarImport{}, "nothing to do");
     const BodySurface body = imported(file, how);
     bool same = true;
-    for (std::size_t i = 0; i < file.points.size(); ++i) same = same && length(body.points[i] - file.points[i]) == 0.0;
+    for (std::size_t i = 0; i < file.points.size(); ++i) {
+        same = same && length(body.points[i] - file.points[i]) == 0.0;
+    }
     EXPECT(same, "to the last digit");
 }
 
@@ -152,8 +162,9 @@ TEST_CASE("the guess takes the longest side as up, y and then z before one barel
 
 TEST_CASE("a usual facing never lies along the axis that is up")
 {
-    for (const Axis up : {Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ})
+    for (const Axis up : {Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ}) {
         EXPECT(!alongOneLine(up, usualFacing(up)), "it can be chosen");
+    }
 }
 
 TEST_CASE("a point no face uses does not count when a body is measured and stood on the floor")

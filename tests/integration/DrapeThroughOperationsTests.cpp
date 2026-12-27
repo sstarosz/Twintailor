@@ -84,7 +84,9 @@ struct Hanging {
 
     void play(double seconds) {
         session.simulate(true);
-        for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) session.update();
+        for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
+            session.update();
+        }
         session.simulate(false);
         session.update();
     }
@@ -129,11 +131,15 @@ double furthest(const Shape& was, const Shape& is) {
             const sim::PanelMesh& before = was.mesh->panels[p];
             for (std::size_t q = 0; q < is.mesh->panels.size(); ++q) {
                 const sim::PanelMesh& after = is.mesh->panels[q];
-                if (after.panel != before.panel || after.triangles.empty()) continue;
+                if (after.panel != before.panel || after.triangles.empty()) {
+                    continue;
+                }
                 const sim::Locator in(after);
                 for (std::size_t i = 0; i < before.points.size(); ++i) {
                     const sim::Locator::Found found = in.find(before.points[i] + (fromAnchor ? after.anchor - before.anchor : Vec2{}));
-                    if (found.inside) most = std::max(most, length(found.blend(is.at[q].data()) - was.at[p][i]));
+                    if (found.inside) {
+                        most = std::max(most, length(found.blend(is.at[q].data()) - was.at[p][i]));
+                    }
                 }
             }
         }
@@ -150,11 +156,12 @@ template <class Command> auto done(Session& session, const Command& command) {
     return *made;
 }
 void setNumber(Session& session, OpId operation, std::string_view label, double value) {
-    for (const Field& field : fields(session.document().get(operation)))
+    for (const Field& field : fields(session.document().get(operation))) {
         if (field.label == label) {
             done(session, SetField{.field = OperationField{operation, field.id}, .value = Expr(value)});
             return;
         }
+    }
     FAIL("no such field: " << label);
 }
 LineRef lineLow(Hanging& in) {
@@ -164,11 +171,12 @@ void creaseLow(Hanging& in, double degrees) { setNumber(in.session, done(in.sess
 
 void splitAndSewn(Hanging& in) {
     const PanelId part = done(in.session, SplitPanel{in.skirt.back, lineLow(in)}).part;
-    for (const Edge& edge : in.session.editor().shapes()[in.skirt.back].edges)
+    for (const Edge& edge : in.session.editor().shapes()[in.skirt.back].edges) {
         if (in.session.document().contains(edge.name.op) && std::holds_alternative<Cut>(in.session.document().get(edge.name.op))) {
             done(in.session, AddSeam{Seam::between({in.skirt.back, edge.name}, {part, edge.name})});
             return;
         }
+    }
     FAIL("the split made no edge");
 }
 
@@ -266,7 +274,7 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
 {
     double opened = 0.0, redone = 0.0;
     int still = 0;
-    for (const double fullness : {1.0, 1.2, 2.2})
+    for (const double fullness : {1.0, 1.2, 2.2}) {
         for (const double length : {24.0, 30.0, 36.0}) {
             Hanging in(Shaping{.length = length, .fullness = fullness}, 6.0);
             const std::variant<SavedScene, FileError> file = fromText(toText(in.skirt.doc, in.session.state()));
@@ -275,13 +283,18 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
             Hanging back(Shaping{.length = length, .fullness = fullness}, 6.0);
             REQUIRE((back.session.undo() && back.session.redo()));
             back.session.update();
-            for (Hanging* each : {&in, &again, &back}) each->play(2.0);
+            for (Hanging* each : {&in, &again, &back}) {
+                each->play(2.0);
+            }
             const double itself = furthest(in.draped, shapeOf(in.session)), whenOpened = furthest(in.draped, shapeOf(again.session)), whenRedone = furthest(in.draped, shapeOf(back.session));
             std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length, fullness, itself, whenOpened, whenRedone);
-            if (itself > 0.05) continue;
+            if (itself > 0.05) {
+                continue;
+            }
             ++still;
             opened += whenOpened, redone += whenRedone;
         }
+    }
     REQUIRE(still >= 4);
     std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still, opened / still, redone / still);
     CHECK(opened / still < 0.1);
@@ -295,7 +308,7 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
 TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one", "[slow]")
 {
     std::size_t through = 0, skirts = 0;
-    for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0})
+    for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0}) {
         for (const bool atTheHem : {false, true}) {
             Hanging in(Shaping{.length = length, .fullness = 1.0, .above = 7.0, .below = 8.5});
             done(in.session, AddPleats{in.skirt.back, atTheHem ? in.skirt.whole.bottom() : in.skirt.whole.top()});
@@ -304,6 +317,7 @@ TEST_CASE("pleats folded into skirts that hang go through themselves at far fewe
             through += sim::testing::crossings(*after.mesh, after.at);
             ++skirts;
         }
+    }
     const double mean = static_cast<double>(through) / static_cast<double>(skirts);
     std::printf("      pleats folded into %zu skirts: %.0f places through cloth in each, by the mean\n", skirts, mean);
     CHECK(mean < 80.0);
@@ -324,7 +338,9 @@ TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when 
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     session.simulate(true);
-    for (int i = 0; i < 60; ++i) session.update();
+    for (int i = 0; i < 60; ++i) {
+        session.update();
+    }
     session.simulate(false);
     session.update();
     const Shape hung = shapeOf(session);

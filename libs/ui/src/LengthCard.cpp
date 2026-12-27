@@ -35,7 +35,9 @@ LengthCard::LengthCard(QWidget* parent) : CardFor("length", {}, parent) {
     bar->addWidget(m_scope);
     addApplyAndCancel(bar, "Cancel · Esc");
     connect(m_scope, &QComboBox::activated, this, [this](int chosen) {
-        if (m_what) emit scopeChosen(chosen == 0);
+        if (m_what) {
+            emit scopeChosen(chosen == 0);
+        }
         m_field->setFocus();
     });
 }

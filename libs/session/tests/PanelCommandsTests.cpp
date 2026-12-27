@@ -80,7 +80,9 @@ struct MirroredFront {
 // Where the corners of a panel lie on the table.
 std::vector<Vec2> cornersOnTable(const Document& doc, const Result& shapes, PanelId panel) {
     std::vector<Vec2> corners;
-    for (const Vertex& corner : shapes[panel].vertices) corners.push_back(turned(corner.position, doc.get(panel).angle) + doc.get(panel).at);
+    for (const Vertex& corner : shapes[panel].vertices) {
+        corners.push_back(turned(corner.position, doc.get(panel).angle) + doc.get(panel).at);
+    }
     return corners;
 }
 
@@ -110,8 +112,11 @@ TEST_CASE("a mirrored front split at its mirror is its half and a mirrored insta
 
     REQUIRE(editor.run(SetField{.field = start.neck, .value = 12_cm}));
     const auto neckOf = [&](PanelId panel) {
-        for (const Vertex& corner : editor.shapes()[panel].vertices)
-            if (std::abs(corner.position.x) < 1e-6 && corner.position.y > 1.0) return corner.position.y;
+        for (const Vertex& corner : editor.shapes()[panel].vertices) {
+            if (std::abs(corner.position.x) < 1e-6 && corner.position.y > 1.0) {
+                return corner.position.y;
+            }
+        }
         return 0.0;
     };
     EXPECT((std::abs(neckOf(start.front) - 48.0) < 1e-6 && std::abs(neckOf(other) - 48.0) < 1e-6), "a deeper neck is deeper on both halves");
@@ -156,7 +161,7 @@ TEST_CASE("a split half stays where it stood in space, and the instance stands a
 // #338
 TEST_CASE("whichever side a panel is mirrored across, and however it is turned on the table, its split halves lie where the whole did")
 {
-    for (const double angle : {0.0, 30.0, -75.0, 180.0})
+    for (const double angle : {0.0, 30.0, -75.0, 180.0}) {
         for (const int side : {0, 1, 2, 3}) {
             Document doc;
             const PanelId panel = doc.add(Panel{.name = "front", .at = {10, -5}, .angle = angle});
@@ -181,6 +186,7 @@ TEST_CASE("whichever side a panel is mirrored across, and however it is turned o
             std::printf("      turned %g, mirrored across side %d: the instance is turned %g\n", angle, side, editor.document().get(made->panels.front()).angle);
             EXPECT((eachIsIn(whole, halves) && eachIsIn(halves, whole)), "the two lie on the table where the whole was");
         }
+    }
 }
 
 TEST_CASE("a panel with no mirror applied last is not split, and says why")

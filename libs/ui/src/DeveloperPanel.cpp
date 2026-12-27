@@ -73,7 +73,9 @@ QString milliseconds(double value) {
 // 41200 as "41,200".
 QString count(std::size_t value) {
     QString digits = QString::number(value);
-    for (qsizetype at = digits.size() - 3; at > 0; at -= 3) digits.insert(at, ',');
+    for (qsizetype at = digits.size() - 3; at > 0; at -= 3) {
+        digits.insert(at, ',');
+    }
     return digits;
 }
 
@@ -145,7 +147,9 @@ protected:
             double bottom = area.bottom();
             for (std::size_t part = 0; part < sim::stepParts; ++part) {
                 const double height = m_steps[i].milliseconds[part] / top * area.height();
-                if (height <= 0.0) continue;
+                if (height <= 0.0) {
+                    continue;
+                }
                 painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height), colourOf(part));
                 bottom -= height;
             }
@@ -164,7 +168,9 @@ protected:
         painter.setPen(theme::quiet);
         painter.drawText(QRectF(0.0, sixtieth - 8.0, area.left() - 4.0, 16.0), Qt::AlignRight | Qt::AlignVCenter, "16.7 ms");
         painter.drawText(QRectF(0.0, area.top() - 8.0, area.left() - 4.0, 16.0), Qt::AlignRight | Qt::AlignVCenter, milliseconds(top));
-        if (m_steps.empty()) painter.drawText(area, Qt::AlignCenter, "No cloth steps yet: press Play.");
+        if (m_steps.empty()) {
+            painter.drawText(area, Qt::AlignCenter, "No cloth steps yet: press Play.");
+        }
     }
     void mouseMoveEvent(QMouseEvent* event) override {
         const QRectF area = plotArea();
@@ -178,10 +184,12 @@ protected:
         QString text = QString("Step of %1").arg(milliseconds(step.whole()));
         for (std::size_t part = 0; part < sim::stepParts; ++part) {
             const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
-            if (group && group->first == static_cast<sim::StepPart>(part) && step.of(*group) > 0.0)
+            if (group && group->first == static_cast<sim::StepPart>(part) && step.of(*group) > 0.0) {
                 text += QString("\n%1  %2").arg(QString::fromUtf8(group->name), milliseconds(step.of(*group)));
-            if (step.milliseconds[part] > 0.0 && !isPutAway(part))
+            }
+            if (step.milliseconds[part] > 0.0 && !isPutAway(part)) {
                 text += QString("\n%1%2  %3").arg(group ? "    " : "", QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
+            }
         }
         QToolTip::showText(event->globalPosition().toPoint(), text, this);
     }
@@ -202,7 +210,9 @@ private:
     // The height of the chart: room for a sixtieth of a second and for the slowest step kept.
     double topMilliseconds() const {
         double slowest = aSixtieth * 1.25;
-        for (const sim::StepTimes& step : m_steps) slowest = std::max(slowest, step.whole() * 1.05);
+        for (const sim::StepTimes& step : m_steps) {
+            slowest = std::max(slowest, step.whole() * 1.05);
+        }
         return slowest;
     }
     std::vector<sim::StepTimes> m_steps;
@@ -244,7 +254,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         line->setSpacing(8);
         auto* swatch = new QLabel(made.name);
         swatch->setFixedSize(10, 10);
-        if (colour) swatch->setStyleSheet(QString("background: %1;").arg(colour->name()));
+        if (colour) {
+            swatch->setStyleSheet(QString("background: %1;").arg(colour->name()));
+        }
         line->addWidget(swatch);
         line->addWidget(name);
         line->addStretch(1);
@@ -281,7 +293,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
             fold->setText(QString::fromUtf8(group.name) + (shown ? "  ▾" : "  ▸"));
             for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) {
                 const Row& of = m_rows[part];
-                for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) widget->setVisible(shown);
+                for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) {
+                    widget->setVisible(shown);
+                }
             }
             m_chart->showParts(group, shown);
         };
@@ -313,7 +327,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     colouring->addWidget(quiet("Colour the cloth by", this));
     m_watch = new QComboBox(this);
     m_watch->setObjectName("watch");
-    for (std::size_t what = 0; what < sim::watchedKinds; ++what) m_watch->addItem(QString::fromUtf8(sim::nameOf(static_cast<sim::Watched>(what))));
+    for (std::size_t what = 0; what < sim::watchedKinds; ++what) {
+        m_watch->addItem(QString::fromUtf8(sim::nameOf(static_cast<sim::Watched>(what))));
+    }
     m_watch->setToolTip("Colours the cloth in 3D by what each step does to each particle, from blue (nothing) to red (the most of any).\n"
                         "Pairs looked at: how many pairs of cloth near cloth the search put it in. Pushed off cloth, pushed out of the body: how far,\n"
                         "in all, over a step. Stretch: its most stretched side, red from 10 % on. Tangled: cloth that goes through cloth.\n"
@@ -335,7 +351,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
 
 void DeveloperPanel::showScale(sim::Watched watching, double top) {
     const QString text = watching == sim::Watched::Nothing ? QString("The cloth has its own colours.") : topText(watching, top);
-    if (m_scale->text() != text) m_scale->setText(text);
+    if (m_scale->text() != text) {
+        m_scale->setText(text);
+    }
 }
 
 sim::Watched DeveloperPanel::chosenWatch() const { return static_cast<sim::Watched>(m_watch->currentIndex()); }
@@ -350,8 +368,12 @@ void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::opti
         row.slowest->setText(any ? milliseconds(t.slowest) : "–");
         row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
     };
-    for (std::size_t part = 0; part < sim::stepParts; ++part) show(m_rows[part], times.of(static_cast<sim::StepPart>(part)));
-    for (const sim::StepGroup& group : sim::stepGroups) show(m_groups[indexOf(group)], times.of(group));
+    for (std::size_t part = 0; part < sim::stepParts; ++part) {
+        show(m_rows[part], times.of(static_cast<sim::StepPart>(part)));
+    }
+    for (const sim::StepGroup& group : sim::stepGroups) {
+        show(m_groups[indexOf(group)], times.of(group));
+    }
     show(m_whole, whole);
     const std::vector<sim::StepTimes> steps = times.steps();
     if (steps.empty()) {

@@ -156,8 +156,11 @@ private:
     // change while it is being shown.
     template <class Take>
     void onceShown(Take take) {
-        if (m_refreshing) QMetaObject::invokeMethod(this, std::move(take), Qt::QueuedConnection);
-        else take();
+        if (m_refreshing) {
+            QMetaObject::invokeMethod(this, std::move(take), Qt::QueuedConnection);
+        } else {
+            take();
+        }
     }
     void offerRecovery(const QString& folder);
     void endRecovery();  // no copy, and no more of them: the window is closed
@@ -201,12 +204,18 @@ private:
     // A command run as a number is dragged in a field: one edit (Commands.h), so one undo step.
     template <session::DocumentChange C>
     void dragField(session::DragPhase phase, const C& command) {
-        if (phase == session::DragPhase::Begin) m_numberDragged = m_session.begin();
-        if (!m_numberDragged || !m_session.editing(*m_numberDragged)) return;  // something else was done: the drag is over
+        if (phase == session::DragPhase::Begin) {
+            m_numberDragged = m_session.begin();
+        }
+        if (!m_numberDragged || !m_session.editing(*m_numberDragged)) {
+            return;  // something else was done: the drag is over
+        }
         QElapsedTimer took;
         took.start();
         answer(m_session.preview(*m_numberDragged, command), nullptr, &took);
-        if (phase == session::DragPhase::End) m_session.commit(*m_numberDragged);
+        if (phase == session::DragPhase::End) {
+            m_session.commit(*m_numberDragged);
+        }
     }
     // What was typed into a field that measures `unit`; empty, with the field marked, if it does not read.
     std::optional<Expr> read(const QString& text, Unit unit, ValueField* field);

@@ -17,7 +17,9 @@ public:
     // The name the document has: shown unless it is being typed over.
     void showName(const QString& name) {
         m_named = name;
-        if (hasFocus()) return;
+        if (hasFocus()) {
+            return;
+        }
         setText(name);
         setCursorPosition(0);  // setText leaves it at the end, scrolled there
     }
@@ -40,7 +42,9 @@ protected:
     }
     void focusOutEvent(QFocusEvent* event) override {
         QLineEdit::focusOutEvent(event);
-        if (event->reason() != Qt::PopupFocusReason) setCursorPosition(0);  // its menu works on what is selected
+        if (event->reason() != Qt::PopupFocusReason) {
+            setCursorPosition(0);  // its menu works on what is selected
+        }
     }
 
 private:

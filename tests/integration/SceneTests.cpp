@@ -26,8 +26,11 @@ namespace {
 
 std::vector<std::filesystem::path> scenes() {
     std::vector<std::filesystem::path> found;
-    for (const auto& entry : std::filesystem::directory_iterator(filePath(TWINTAILOR_SCENES_DIR)))
-        if (entry.path().extension() == ".twintail") found.push_back(entry.path());
+    for (const auto& entry : std::filesystem::directory_iterator(filePath(TWINTAILOR_SCENES_DIR))) {
+        if (entry.path().extension() == ".twintail") {
+            found.push_back(entry.path());
+        }
+    }
     std::ranges::sort(found);
     return found;
 }
@@ -35,12 +38,15 @@ std::vector<std::filesystem::path> scenes() {
 // The furthest any of the cloth is from where it was, in cm; infinite once a place is no number.
 double furthestMoved(const sim::Placement& from, const sim::Placement& to) {
     double furthest = 0.0;
-    for (std::size_t panel = 0; panel < from.size(); ++panel)
+    for (std::size_t panel = 0; panel < from.size(); ++panel) {
         for (std::size_t point = 0; point < from[panel].size(); ++point) {
             const double moved = length(to[panel][point] - from[panel][point]);
-            if (!std::isfinite(moved)) return std::numeric_limits<double>::infinity();
+            if (!std::isfinite(moved)) {
+                return std::numeric_limits<double>::infinity();
+            }
             furthest = std::max(furthest, moved);
         }
+    }
     return furthest;
 }
 
@@ -55,7 +61,9 @@ TEST_CASE("every scene kept in tests/scenes opens and plays")
         DYNAMIC_SECTION(std::string(name.begin(), name.end())) {
             const std::u8string path = file.generic_u8string();
             std::variant<SavedScene, FileError> read = open({path.begin(), path.end()});
-            if (const FileError* error = std::get_if<FileError>(&read)) FAIL("line " << error->line << ": " << error->message);
+            if (const FileError* error = std::get_if<FileError>(&read)) {
+                FAIL("line " << error->line << ": " << error->message);
+            }
             SavedScene& scene = std::get<SavedScene>(read);
             EXPECT(!scene.document.avatar(), "a scene is cloth alone: the avatar is the user's, and makes the file large");
             EXPECT(evaluate(scene.document).ok(), "its pattern has no errors");
@@ -67,7 +75,9 @@ TEST_CASE("every scene kept in tests/scenes opens and plays")
             EXPECT(session.clothShown() == draped, "cloth that was saved hangs again");
             REQUIRE(session.mesh());
             REQUIRE(!session.mesh()->panels.empty());
-            for (const sim::PanelMesh& panel : session.mesh()->panels) EXPECT(panel.problem.empty(), panel.problem);
+            for (const sim::PanelMesh& panel : session.mesh()->panels) {
+                EXPECT(panel.problem.empty(), panel.problem);
+            }
 
             const sim::Placement start = session.shownPositions();
             const double before = session.cloth().time;

@@ -81,7 +81,9 @@ TEST_CASE("an arc can become a free curve that follows it")
     const Edge& arc = shape.edge(circle.arc());
     const std::optional<CubicCurve> follow = cubicFromArc(shape, arc);
     EXPECT((follow.has_value()), "an arc has a matching free curve");
-    if (!follow) return;
+    if (!follow) {
+        return;
+    }
     const Vec2 start = shape.vertices[arc.start].position, end = shape.vertices[arc.end].position;
     doc.add(panel, Bezier{.edge = circle.arc(), .startHandle = {follow->control1.x - start.x, follow->control1.y - start.y},
                           .endHandle = {follow->control2.x - end.x, follow->control2.y - end.y}});
@@ -99,8 +101,11 @@ TEST_CASE("an arc of an enormous radius is still drawn as a curve")
         const PanelId panel = doc.add(Panel{.name = "disc"});
         doc.add(panel, Circle{.radius = radius});
         const Result result = evaluate(doc);
-        for (const Edge& edge : result[panel].edges)
-            if (edge.arc) EXPECT((edgePoints(result[panel], edge).size() == 513), "as many pieces as any large arc");
+        for (const Edge& edge : result[panel].edges) {
+            if (edge.arc) {
+                EXPECT((edgePoints(result[panel], edge).size() == 513), "as many pieces as any large arc");
+            }
+        }
     }
 }
 
@@ -141,8 +146,11 @@ TEST_CASE("a pleat a split goes through says its stitches in both pieces: the on
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const auto split = [&](PanelId of, std::size_t has) -> const Pleat* {
-        for (const Pleat& pleat : result[of].pleats)
-            if (const PleatLines lines = linesOf(pleat); lines.inPanel[has] && !lines.inPanel[2 - has]) return &pleat;
+        for (const Pleat& pleat : result[of].pleats) {
+            if (const PleatLines lines = linesOf(pleat); lines.inPanel[has] && !lines.inPanel[2 - has]) {
+                return &pleat;
+            }
+        }
         return nullptr;
     };
     const Pleat* const withFold = split(piece, 0);

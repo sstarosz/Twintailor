@@ -46,7 +46,9 @@ Line joined(Line first, const Line& then) {
 }
 Line turned(const Line& line) {  // half a turn about the middle of a digit
     Line round;
-    for (const Vec2& p : line) round.push_back({4.0 - p.x, 6.0 - p.y});
+    for (const Vec2& p : line) {
+        round.push_back({4.0 - p.x, 6.0 - p.y});
+    }
     return round;
 }
 
@@ -98,20 +100,27 @@ void addLine(Surface& into, const Writing& writing, const Line& line, double thi
     const double half = thickness / 2.0;
     for (std::size_t i = 0; i < line.size(); ++i) {
         addDot(into, writing, line[i], half);
-        if (i + 1 == line.size()) break;
+        if (i + 1 == line.size()) {
+            break;
+        }
         const Vec2 a = line[i], b = line[i + 1];
         const double reach = std::hypot(b.x - a.x, b.y - a.y);
-        if (reach < 1e-9) continue;
+        if (reach < 1e-9) {
+            continue;
+        }
         const Vec2 side{-(b.y - a.y) / reach * half, (b.x - a.x) / reach * half};
         const auto first = static_cast<std::uint32_t>(into.points.size());
-        for (const Vec2 corner : {Vec2{a.x - side.x, a.y - side.y}, Vec2{b.x - side.x, b.y - side.y}, Vec2{b.x + side.x, b.y + side.y}, Vec2{a.x + side.x, a.y + side.y}})
+        for (const Vec2 corner : {Vec2{a.x - side.x, a.y - side.y}, Vec2{b.x - side.x, b.y - side.y}, Vec2{b.x + side.x, b.y + side.y}, Vec2{a.x + side.x, a.y + side.y}}) {
             into.points.push_back(pointOf(writing.at(corner)));
+        }
         into.triangles.insert(into.triangles.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
     }
 }
 
 void put(std::vector<Surface>& overlay, Surface surface) {
-    if (surface.triangles.empty()) return;
+    if (surface.triangles.empty()) {
+        return;
+    }
     surface.normals = normalsOf(surface.points, surface.triangles);
     overlay.push_back(std::move(surface));
 }
@@ -122,7 +131,9 @@ bool facesEye(const View& view, Vec3 at, const Point& normal) { return dot(space
 // Space covered by one pixel of the screen's own scale, at the depth of a place; none behind the eye.
 std::optional<double> perPixelAt(const View& view, Vec3 at, double pixel) {
     const double depth = dot(at - view.eye, view.forward);
-    if (depth <= 1e-3) return std::nullopt;
+    if (depth <= 1e-3) {
+        return std::nullopt;
+    }
     return depth / view.focal * pixel;
 }
 
@@ -130,22 +141,32 @@ std::optional<double> perPixelAt(const View& view, Vec3 at, double pixel) {
 
 void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, const View& view, double pixel) {
     for (const Label& label : labels) {
-        if (label.places.empty() || label.text.empty()) continue;
+        if (label.places.empty() || label.text.empty()) {
+            continue;
+        }
         const Vec3 eye = view.eye;
         const Vec3 at = spaceOf(*std::ranges::min_element(label.places, {}, [&](const Point& place) { return length(spaceOf(place) - eye); }));
         const std::optional<double> perPixel = perPixelAt(view, at, pixel);
-        if (!perPixel) continue;
-        if (std::ranges::any_of(label.facing, [&](const Point& normal) { return !facesEye(view, at, normal); })) continue;
+        if (!perPixel) {
+            continue;
+        }
+        if (std::ranges::any_of(label.facing, [&](const Point& normal) { return !facesEye(view, at, normal); })) {
+            continue;
+        }
 
         double width = 0.0;
         std::vector<std::pair<Glyph, double>> placed;  // each glyph with where it starts
         for (const char c : label.text) {
             const std::optional<Glyph> glyph = glyphOf(c);
-            if (!glyph) continue;
+            if (!glyph) {
+                continue;
+            }
             placed.emplace_back(*glyph, width);
             width += glyph->width + gap;
         }
-        if (placed.empty()) continue;
+        if (placed.empty()) {
+            continue;
+        }
         width -= gap;
 
         const double unit = textPixels / gridHeight * *perPixel;  // cm
@@ -157,13 +178,16 @@ void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, 
         const Writing back{.origin = words.origin - nearer, .right = words.right, .up = words.up};
         const double stroke = strokePixels / textPixels * gridHeight, edge = outlinePixels / textPixels * gridHeight;
         Surface outline{.colour = outlineColour, .lit = false}, text{.colour = label.colour, .lit = false};
-        for (const auto& [glyph, start] : placed)
+        for (const auto& [glyph, start] : placed) {
             for (const Line& line : glyph.lines) {
                 Line moved;
-                for (const Vec2& p : line) moved.push_back({p.x + start, p.y});
+                for (const Vec2& p : line) {
+                    moved.push_back({p.x + start, p.y});
+                }
                 addLine(outline, back, moved, stroke + 2.0 * edge);
                 addLine(text, words, moved, stroke);
             }
+        }
         put(overlay, std::move(outline));
         put(overlay, std::move(text));
     }
@@ -173,8 +197,12 @@ void addMarkers(std::vector<Surface>& overlay, const std::vector<Marker>& marker
     for (const Marker& marker : markers) {
         const Vec3 at = spaceOf(marker.place);
         const std::optional<double> perPixel = perPixelAt(view, at, pixel);
-        if (!perPixel) continue;
-        if (marker.facing && !facesEye(view, at, *marker.facing)) continue;
+        if (!perPixel) {
+            continue;
+        }
+        if (marker.facing && !facesEye(view, at, *marker.facing)) {
+            continue;
+        }
         const Vec3 nearer = normalized(view.eye - at) * (behindPixels * *perPixel);
         const Writing flat{.origin = at, .right = view.right * *perPixel, .up = view.up * *perPixel};
         const Writing front{.origin = at + nearer, .right = flat.right, .up = flat.up};

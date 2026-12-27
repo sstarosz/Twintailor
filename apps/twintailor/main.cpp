@@ -29,12 +29,18 @@ void print(const std::string& line) {
         DWORD written = 0;
         return to != nullptr && to != INVALID_HANDLE_VALUE && WriteFile(to, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
     };
-    if (write(GetStdHandle(STD_OUTPUT_HANDLE), line + "\r\n")) return;
-    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return;  // started from nothing that could show it
+    if (write(GetStdHandle(STD_OUTPUT_HANDLE), line + "\r\n")) {
+        return;
+    }
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
+        return;  // started from nothing that could show it
+    }
     const HANDLE console = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     // The console did not wait for the program: its prompt is on this line already.
     write(console, "\r\n" + line + "\r\n");
-    if (console != INVALID_HANDLE_VALUE) CloseHandle(console);
+    if (console != INVALID_HANDLE_VALUE) {
+        CloseHandle(console);
+    }
 #else
     std::puts(line.c_str());
 #endif

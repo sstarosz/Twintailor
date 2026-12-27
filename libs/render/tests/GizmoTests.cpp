@@ -298,7 +298,9 @@ TEST_CASE("the gizmo of cloth that has fallen stands on the cloth, at the spot t
     doc.arrange(sheet, Arrangement{.placed = true, .at = {5, 150, 25}, .turn = 90, .anchor = Vec2{20, 30}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.simulate(true);
-    for (int i = 0; i < 30; ++i) session.update();  // no body: it falls
+    for (int i = 0; i < 30; ++i) {
+        session.update();  // no body: it falls
+    }
     session.simulate(false);
     session.update();
     const std::optional<Gizmo> shown = gizmoOf(session, sheet);
@@ -307,8 +309,11 @@ TEST_CASE("the gizmo of cloth that has fallen stands on the cloth, at the spot t
     const sim::PanelMesh& mesh = session.shownMesh().panels.front();
     std::size_t nearest = 0;
     const auto away = [&](std::size_t i) { return std::hypot(mesh.points[i].x - mesh.anchor.x, mesh.points[i].y - mesh.anchor.y); };
-    for (std::size_t i = 1; i < mesh.points.size(); ++i)
-        if (away(i) < away(nearest)) nearest = i;
+    for (std::size_t i = 1; i < mesh.points.size(); ++i) {
+        if (away(i) < away(nearest)) {
+            nearest = i;
+        }
+    }
     EXPECT((session.shownPositions().front()[nearest].y < 130.0), "the cloth has fallen a good way");
     EXPECT(near(shown->centre, session.shownPositions().front()[nearest], 1e-9), "and the gizmo with it");
     EXPECT(near(shown->ownX, {0.0, 0.0, -1.0}, 1e-9), "turned as the panel is arranged");
@@ -329,7 +334,9 @@ TEST_CASE("the gizmo is drawn flat, without light and shade, so it stands out")
         addGizmo(overlay, inMode(mode), aslant().view(size), std::nullopt);
         REQUIRE(!overlay.empty());
         bool flat = true;
-        for (const Surface& part : overlay) flat = flat && !part.lit;
+        for (const Surface& part : overlay) {
+            flat = flat && !part.lit;
+        }
         EXPECT(flat, "every part of it is drawn in its colour alone");
     }
     EXPECT((gizmoArrowPixels >= 120.0 && gizmoRingPixels >= 95.0), "and big enough: arrows of at least 120 pixels, rings of at least 95");
@@ -347,7 +354,9 @@ TEST_CASE("the gizmo is as big on the screen near and far, and bigger on a dense
     addGizmo(dense, denser, camera.view(size), std::nullopt);
     const auto reach = [](const std::vector<Surface>& drawn) {
         double most = 0.0;
-        for (const Point& p : drawn.front().points) most = std::max(most, static_cast<double>(p.x));
+        for (const Point& p : drawn.front().points) {
+            most = std::max(most, static_cast<double>(p.x));
+        }
         return most;
     };
     EXPECT((std::abs(reach(far_) / reach(near_) - 3.0) < 0.05), "three times as far, three times as long in space");
@@ -378,11 +387,12 @@ TEST_CASE("the axes in the corner stay in the bottom left, x red, y green, z blu
                 overlay[2].colour.blue > overlay[2].colour.red),
                "x red, y green, z blue");
         bool inCorner = true;
-        for (const Surface& arrow : overlay)
+        for (const Surface& arrow : overlay) {
             for (const Point& p : arrow.points) {
                 const std::optional<PicturePoint> at = pictureOf(camera.view(size), {p.x, p.y, p.z});
                 inCorner = inCorner && at && at->x > 0.0 && at->x < 80.0 && at->y > size.height - 80.0 && at->y < size.height;
             }
+        }
         EXPECT(inCorner, "every point of them is drawn within 80 pixels of the bottom left corner");
     }
 }

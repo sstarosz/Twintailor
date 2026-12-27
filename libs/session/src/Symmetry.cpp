@@ -21,11 +21,12 @@ constexpr double nearestToTheMirrorLine = 0.1;
 template <class Name>
 std::vector<OpId> backThrough(const Document& doc, PanelId panel, Name& name) {
     std::vector<OpId> through;
-    for (const OpId mirror : mirrorsOf(doc, panel) | std::views::reverse)
+    for (const OpId mirror : mirrorsOf(doc, panel) | std::views::reverse) {
         if (!name.via.empty() && name.via.back() == mirror) {
             name.via.pop_back();
             through.push_back(mirror);
         }
+    }
     return through;
 }
 
@@ -33,8 +34,11 @@ std::vector<OpId> backThrough(const Document& doc, PanelId panel, Name& name) {
 
 std::vector<OpId> mirrorsOf(const Document& doc, PanelId panel) {
     std::vector<OpId> mirrors;
-    for (const OpId op : doc.operations(panel))
-        if (const Mirror* mirror = std::get_if<Mirror>(&doc.get(op)); mirror && mirror->appliedLast && doc.enabled(op)) mirrors.push_back(op);
+    for (const OpId op : doc.operations(panel)) {
+        if (const Mirror* mirror = std::get_if<Mirror>(&doc.get(op)); mirror && mirror->appliedLast && doc.enabled(op)) {
+            mirrors.push_back(op);
+        }
+    }
     return mirrors;
 }
 
@@ -54,16 +58,25 @@ Vec2 acrossTheMirrors(const Document& doc, const Result& shapes, PanelId panel, 
     const std::vector<SymmetryAxis>& axes = shapes[panel].axes;
     // The direction of a mirror's axis, if it has one.
     const auto along = [](const SymmetryAxis* axis) -> std::optional<Vec2> {
-        if (!axis || length(axis->end - axis->start) < 1e-9) return std::nullopt;
+        if (!axis || length(axis->end - axis->start) < 1e-9) {
+            return std::nullopt;
+        }
         return normalized(axis->end - axis->start);
     };
-    for (const OpId mirror : through)
-        if (const std::optional<Vec2> unit = along(findBy(axes, mirror, &SymmetryAxis::mirror))) moved = *unit * (2.0 * dot(moved, *unit)) - moved;
-    if (!position) return moved;
+    for (const OpId mirror : through) {
+        if (const std::optional<Vec2> unit = along(findBy(axes, mirror, &SymmetryAxis::mirror))) {
+            moved = *unit * (2.0 * dot(moved, *unit)) - moved;
+        }
+    }
+    if (!position) {
+        return moved;
+    }
     for (const OpId mirror : mirrorsOf(doc, panel)) {
         const SymmetryAxis* axis = findBy(axes, mirror, &SymmetryAxis::mirror);
         const std::optional<Vec2> unit = along(axis);
-        if (!unit) continue;
+        if (!unit) {
+            continue;
+        }
         // How far the point is from the line, on the drawn side of it: the outline runs
         // counter-clockwise, so that side is on the left.
         const Vec2 inwards = leftOf(*unit);
@@ -74,7 +87,9 @@ Vec2 acrossTheMirrors(const Document& doc, const Result& shapes, PanelId panel, 
         }
         // A point across the line already is left free, so that it can be brought back.
         const double least = std::min(0.0, nearestToTheMirrorLine - from);
-        if (const double towards = dot(moved, inwards); from > 0.0 && towards < least) moved = moved + inwards * (least - towards);
+        if (const double towards = dot(moved, inwards); from > 0.0 && towards < least) {
+            moved = moved + inwards * (least - towards);
+        }
     }
     return moved;
 }

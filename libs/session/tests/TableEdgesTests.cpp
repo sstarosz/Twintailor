@@ -38,13 +38,17 @@ TEST_CASE("every edge of every panel lies on the table where its panel is, named
     REQUIRE(edges.size() == 8);
     const auto right = std::ranges::find(edges, PanelEdge{two.b, two.second.right()}, &TableEdge::side);
     REQUIRE((right != edges.end() && right->along.size() >= 2));
-    for (const Vec2& point : right->along) EXPECT_NEAR(point.x, 60.0, 1e-9);
+    for (const Vec2& point : right->along) {
+        EXPECT_NEAR(point.x, 60.0, 1e-9);
+    }
 
     two.doc.turn(two.b, 90.0);
     const std::vector<TableEdge> after = two.edges();
     const auto up = std::ranges::find(after, PanelEdge{two.b, two.second.right()}, &TableEdge::side);
     REQUIRE(up != after.end());
-    for (const Vec2& point : up->along) EXPECT_NEAR(point.y, 20.0, 1e-9);
+    for (const Vec2& point : up->along) {
+        EXPECT_NEAR(point.y, 20.0, 1e-9);
+    }
 }
 
 TEST_CASE("the closing slit of a whole ring is not an edge to take")
@@ -140,16 +144,20 @@ TEST_CASE("in every sample a curve of a piece of an edge lights that piece and i
     for (const Sample& sample : samples()) {
         const Document doc = sample.build();
         const Result shapes = evaluate(doc);
-        for (const PanelId panel : doc.panels())
+        for (const PanelId panel : doc.panels()) {
             for (const OpId op : doc.operations(panel)) {
                 const auto* curve = std::get_if<Bezier>(&doc.get(op));
-                if (!curve) continue;
+                if (!curve) {
+                    continue;
+                }
                 const LitByLayer lit = litBy(doc, shapes, op);
                 EXPECT((!lit.edges.empty() && lit.edges.size() <= 2), std::string(sample.name) + ": one piece, and its mirror image");
-                for (const TableEdge& edge : lit.edges)
+                for (const TableEdge& edge : lit.edges) {
                     EXPECT((edge.side.edge.op == curve->edge.op && edge.side.edge.role == curve->edge.role &&
                             std::ranges::equal(curve->edge.via, std::span(edge.side.edge.via).first(std::min(curve->edge.via.size(), edge.side.edge.via.size())))),
                            std::string(sample.name) + ": the piece the curve names");
+                }
             }
+        }
     }
 }

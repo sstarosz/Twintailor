@@ -19,14 +19,19 @@ namespace twintailor::session::testing {
 
 template <class T> std::size_t count(const Document& doc, PanelId panel) {
     std::size_t n = 0;
-    for (OpId op : doc.operations(panel)) n += std::holds_alternative<T>(doc.get(op));
+    for (OpId op : doc.operations(panel)) {
+        n += std::holds_alternative<T>(doc.get(op));
+    }
     return n;
 }
 
 template <class T> const T& last(const Document& doc, PanelId panel) {
     const T* found = nullptr;
-    for (OpId op : doc.operations(panel))
-        if (const T* t = std::get_if<T>(&doc.get(op))) found = t;
+    for (OpId op : doc.operations(panel)) {
+        if (const T* t = std::get_if<T>(&doc.get(op))) {
+            found = t;
+        }
+    }
     REQUIRE(found != nullptr);
     return *found;
 }
@@ -62,7 +67,9 @@ struct Row {
         a = doc.add(Panel{.name = "a", .at = {0, 0}});
         b = doc.add(Panel{.name = "b", .at = {40, 0}});
         c = doc.add(Panel{.name = "c", .at = {80, 0}});
-        for (PanelId panel : {a, b, c}) doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+        for (PanelId panel : {a, b, c}) {
+            doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+        }
     }
 };
 
@@ -1125,7 +1132,9 @@ TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click
     drafting.commitTyping(session);
     const Pattern& shape = session.editor().shapes()[ring.setShape->panel];
     double farthest = 0.0;
-    for (const Vertex& corner : shape.vertices) farthest = std::max(farthest, length(corner.position));
+    for (const Vertex& corner : shape.vertices) {
+        farthest = std::max(farthest, length(corner.position));
+    }
     EXPECT((std::abs(farthest - 80.0) < 0.1), "its outer edge is as far from the centre as the drag went, to the half centimetre its inner length is rounded to");
     const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
     EXPECT((asNumber(sector.sweep) == 180.0 && asNumber(sector.depth) == 60.0), "half a turn, three quarters of it cloth");
@@ -1186,7 +1195,9 @@ TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries")
 
 TEST_CASE("a drag in 3D pulls the cloth only while it plays; paused, Select only selects and Move carries the selected panel")
 {
-    for (const Tool tool : {Tool::Select, Tool::Move}) EXPECT(clothDrag(tool, true, true, true) == ClothDrag::Pull, "playing, a drag pulls");
+    for (const Tool tool : {Tool::Select, Tool::Move}) {
+        EXPECT(clothDrag(tool, true, true, true) == ClothDrag::Pull, "playing, a drag pulls");
+    }
     EXPECT(clothDrag(Tool::Select, true, false, true) == ClothDrag::Nothing, "paused, Select does not pull");
     EXPECT(clothDrag(Tool::Move, true, false, true) == ClothDrag::Carry, "paused, Move carries the selected panel");
     EXPECT(clothDrag(Tool::Move, true, false, false) == ClothDrag::Nothing, "and no other");
@@ -1423,8 +1434,11 @@ TEST_CASE("a fold of a pleat clicked with the Crease tool or double-clicked gets
     Drafting drafting;
     const auto creases = [&](PanelId panel) { return count<Crease>(session.document(), panel); };
     const auto second = [&] {
-        for (const Pleat& pleat : session.editor().shapes()[skirt.front].pleats)
-            if (pleat.folds[0] == skirt.pleats.fold(2)) return pleat;
+        for (const Pleat& pleat : session.editor().shapes()[skirt.front].pleats) {
+            if (pleat.folds[0] == skirt.pleats.fold(2)) {
+                return pleat;
+            }
+        }
         FAIL("the second pleat is there");
         return Pleat{};
     };
@@ -1526,8 +1540,11 @@ TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm befo
     EXPECT((session.editor().shapes().ok()), "with no problem");
 
     const OpRef<AdjustPoint> moved = [&] {
-        for (const OpId op : session.document().operations(half.panel))
-            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&session.document().get(op)); adjust && adjust->corner == half.rect.bottomRight()) return OpRef<AdjustPoint>(op);
+        for (const OpId op : session.document().operations(half.panel)) {
+            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&session.document().get(op)); adjust && adjust->corner == half.rect.bottomRight()) {
+                return OpRef<AdjustPoint>(op);
+            }
+        }
         return OpRef<AdjustPoint>(OpId{});
     }();
     const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(-12_cm)});
@@ -1734,8 +1751,9 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
         doc.add(plain, Rect{.width = 20_cm, .height = 10_cm});
         const PanelId driven = doc.add(Panel{.name = "driven", .at = {40, 0}});
         doc.add(driven, Rect{.width = wide, .height = 10_cm});
-        for (PanelId panel : {plain, driven})
+        for (PanelId panel : {plain, driven}) {
             doc.arrange(panel, Arrangement{.placed = true, .at = {5, 100, 20}, .turn = 30, .tilt = 10, .roll = 20, .anchor = anchor});
+        }
         Session session(doc, Threading::OneStepPerAdvance);
         Drafting drafting;
         // The middle of a flat panel's particles in space.
@@ -1743,7 +1761,9 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
             const sim::ClothMesh mesh = sim::meshOf(session.document(), session.editor().shapes());
             const sim::Placement placed = sim::arranged(session.document(), mesh);
             for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
-                if (!(mesh.panels[p].panel == panel)) continue;
+                if (!(mesh.panels[p].panel == panel)) {
+                    continue;
+                }
                 Vec3 low{1e9, 1e9, 1e9}, high{-1e9, -1e9, -1e9};
                 for (const Vec3& at : placed[p]) {
                     low = {std::min(low.x, at.x), std::min(low.y, at.y), std::min(low.z, at.z)};

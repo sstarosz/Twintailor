@@ -122,8 +122,11 @@ using Reference = std::variant<EdgeRef, CornerRef, LineRef, PanelId>;
 constexpr bool isChosen(const Reference& reference) {
     return std::visit(
         [](const auto& named) {
-            if constexpr (requires { named.op; }) return !(named.op == OpId{});
-            else return !(named == PanelId{});
+            if constexpr (requires { named.op; }) {
+                return !(named.op == OpId{});
+            } else {
+                return !(named == PanelId{});
+            }
         },
         reference);
 }

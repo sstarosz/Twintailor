@@ -22,7 +22,9 @@ Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver))
 
 Cloth::Cloth(const Cloth& other) : m_solver(std::make_unique<xpbd::Solver>(*other.m_solver)), m_waiting(other.m_waiting) {}
 Cloth& Cloth::operator=(const Cloth& other) {
-    if (this != &other) *this = Cloth(other);
+    if (this != &other) {
+        *this = Cloth(other);
+    }
     return *this;
 }
 Cloth::Cloth(Cloth&&) noexcept = default;
@@ -47,7 +49,9 @@ bool Cloth::sound() const { return m_solver->sound(); }
 int Cloth::substeps() const { return m_solver->substeps(); }
 void Cloth::going(Going& into) const {
     into.speeds.resize(positions().size());
-    for (std::size_t p = 0; p < into.speeds.size(); ++p) into.speeds[p].assign_range(m_solver->speeds(p));
+    for (std::size_t p = 0; p < into.speeds.size(); ++p) {
+        into.speeds[p].assign_range(m_solver->speeds(p));
+    }
     m_solver->triedSoFar(into.eagerness, into.pushedOut);
     m_solver->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
     m_solver->searched(into.searchedAt, into.searchedWithin);
@@ -72,10 +76,15 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
     cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
     cloth.m_solver->goOnAsItWent(going.stopped, going.goesWith);
     cloth.m_solver->findSkinFirst(going.skinFoundAt);
-    if (!sewn) return cloth;
+    if (!sewn) {
+        return cloth;
+    }
     cloth.m_solver->countAsSewn();
-    for (uint32_t p = 0; p < mesh.panels.size(); ++p)
-        if (!std::ranges::contains(draped, p)) cloth.m_solver->neverHung(p);
+    for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
+        if (!std::ranges::contains(draped, p)) {
+            cloth.m_solver->neverHung(p);
+        }
+    }
     return cloth;
 }
 
@@ -84,10 +93,16 @@ Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) con
     cloth.letGo();  // a hand holds it again where the simulation says
     for (const Moved& m : moved) {
         const auto found = std::ranges::find(mesh.panels, m.panel, &PanelMesh::panel);
-        if (found == mesh.panels.end()) continue;
-        for (Waiting& kept : cloth.m_waiting)
-            if (kept.mesh.panel == m.panel)
-                for (Vec3& at : kept.at) at = m.motion(at);
+        if (found == mesh.panels.end()) {
+            continue;
+        }
+        for (Waiting& kept : cloth.m_waiting) {
+            if (kept.mesh.panel == m.panel) {
+                for (Vec3& at : kept.at) {
+                    at = m.motion(at);
+                }
+            }
+        }
         cloth.m_solver->carry(static_cast<std::size_t>(found - mesh.panels.begin()), m.motion);
     }
     cloth.m_solver->drawSeamsInAgain(m_solver->closedAfterAChange());
@@ -101,7 +116,9 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     // all again would take as long as starting the cloth, on every step of a drag.
     const bool onlyCarried = &mesh == &beforeMesh && before.positions().size() == mesh.panels.size() &&
                              std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
-    if (onlyCarried) return before.carried(mesh, moved);
+    if (onlyCarried) {
+        return before.carried(mesh, moved);
+    }
 
     // Where every particle starts, and how fast it is moving.
     Drape start{.at = arrangedNow, .time = before.time()};
@@ -112,8 +129,12 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     std::vector<Waiting> waiting;
     std::vector<std::vector<bool>> sewn;
     sewn.reserve(mesh.panels.size());
-    for (const PanelMesh& panel : mesh.panels) sewn.emplace_back(panel.points.size());
-    for (const Stitch& stitch : mesh.stitches) sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
+    for (const PanelMesh& panel : mesh.panels) {
+        sewn.emplace_back(panel.points.size());
+    }
+    for (const Stitch& stitch : mesh.stitches) {
+        sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
+    }
     const auto hasCloth = [&](std::size_t panel) { return panel < beforeMesh.panels.size() && panel < before.positions().size() && !before.positions()[panel].empty(); };
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
@@ -155,38 +176,59 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             std::optional<Locator> locator{};  // made when first asked
         };
         std::vector<Piece> pieces;
-        if (motion == moved.end())
+        if (motion == moved.end()) {
             for (std::size_t q = 0; q < beforeMesh.panels.size(); ++q) {
                 const PanelMesh& other = beforeMesh.panels[q];
-                if (other.panel == panel.panel || other.whole != panel.whole || !hasCloth(q)) continue;
+                if (other.panel == panel.panel || other.whole != panel.whole || !hasCloth(q)) {
+                    continue;
+                }
                 pieces.push_back({&other, before.positions()[q].data(), before.m_solver->speeds(q).data(), before.m_solver->isDraped(q)});
             }
-        if (!was && pieces.empty()) continue;  // new cloth, where it is arranged
+        }
+        if (!was && pieces.empty()) {
+            continue;  // new cloth, where it is arranged
+        }
         if (!was) {
             start.put[p] = Put::Carried;
             wasDraped = std::ranges::any_of(pieces, &Piece::draped);
         }
         if (panel.triangles.empty()) {  // no cloth for now: what it had waits
-            if (!was) continue;
+            if (!was) {
+                continue;
+            }
             Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()), wasDraped);
-            if (motion != moved.end())
-                for (Vec3& at : kept.at) at = motion->motion(at);
+            if (motion != moved.end()) {
+                for (Vec3& at : kept.at) {
+                    at = motion->motion(at);
+                }
+            }
             continue;
         }
-        if (start.at[p].size() != panel.points.size()) continue;
-        if (wasDraped) start.draped.push_back(static_cast<uint32_t>(p));
+        if (start.at[p].size() != panel.points.size()) {
+            continue;
+        }
+        if (wasDraped) {
+            start.draped.push_back(static_cast<uint32_t>(p));
+        }
         std::optional<Locator> locator;
-        if (was) locator.emplace(*was);
+        if (was) {
+            locator.emplace(*was);
+        }
         std::vector<Spot> spots;
-        if (was)
+        if (was) {
             spots = spotsBefore(panel, sewn[p], *was);
-        else
-            for (const Vec2 point : panel.points) spots.push_back({point});
+        } else {
+            for (const Vec2 point : panel.points) {
+                spots.push_back({point});
+            }
+        }
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
         std::vector<Vec3> arrangedBefore;
-        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) {
+            arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        }
         std::vector<Vec3> front;
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
             const Vec2 spot = spots[i].at;
@@ -194,14 +236,20 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             const Vec3* fromAt = wasAt;
             const Vec3* fromSpeed = wasSpeed;
             const Locator* in = locator ? &*locator : nullptr;
-            if (locator) found = locator->find(spot);
+            if (locator) {
+                found = locator->find(spot);
+            }
             if (!locator || !found.inside || !wasJustNow) {
                 // In the piece that has it; with no cloth of its own, beyond the last piece's if none has it.
                 for (std::size_t k = 0; k < pieces.size(); ++k) {
                     Piece& piece = pieces[k];
-                    if (!piece.locator) piece.locator.emplace(*piece.mesh);
+                    if (!piece.locator) {
+                        piece.locator.emplace(*piece.mesh);
+                    }
                     const Locator::Found of = piece.locator->find(spot);
-                    if (!of.inside && (locator || k + 1 < pieces.size())) continue;
+                    if (!of.inside && (locator || k + 1 < pieces.size())) {
+                        continue;
+                    }
                     found = of;
                     in = &*piece.locator;
                     fromAt = piece.at;
@@ -213,10 +261,14 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
             start.at[p][i] = there(fromAt);
             if (spots[i].above != 0.0 && locator && in == &*locator) {
-                if (front.empty()) front = clothNormals(ClothMesh{.panels = {*was}, .stitches = {}}, {std::vector<Vec3>(wasAt, wasAt + was->points.size())}).front();
+                if (front.empty()) {
+                    front = clothNormals(ClothMesh{.panels = {*was}, .stitches = {}}, {std::vector<Vec3>(wasAt, wasAt + was->points.size())}).front();
+                }
                 start.at[p][i] = start.at[p][i] + normalized(found.blend(front.data())) * spots[i].above;
             }
-            if (fromSpeed) start.speed[p][i] = there(fromSpeed);
+            if (fromSpeed) {
+                start.speed[p][i] = there(fromSpeed);
+            }
             if (motion == moved.end()) {
                 if (beyond && wasDraped) {
                     start.goesOnFrom[p].resize(panel.points.size());
@@ -238,11 +290,19 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     std::vector<uint32_t> out, frozen;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) - beforeMesh.panels.begin());
-        if (old >= before.positions().size()) continue;
-        if (before.m_solver->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
-        else if (before.m_solver->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
-        else continue;
-        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) cloth.m_solver->neverHung(static_cast<uint32_t>(p));
+        if (old >= before.positions().size()) {
+            continue;
+        }
+        if (before.m_solver->isLeftOut(old)) {
+            out.push_back(static_cast<uint32_t>(p));
+        } else if (before.m_solver->isFrozen(old)) {
+            frozen.push_back(static_cast<uint32_t>(p));
+        } else {
+            continue;
+        }
+        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) {
+            cloth.m_solver->neverHung(static_cast<uint32_t>(p));
+        }
     }
     cloth.m_solver->leaveOut(out, frozen);
     cloth.m_solver->keepClosedSeams(before.m_solver->closedAfterAChange());

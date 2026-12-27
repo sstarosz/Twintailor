@@ -77,7 +77,9 @@ void NameCard::showProblem(const QString& problem) {
 QString NameCard::problem() const { return m_problem->text(); }
 
 void NameCard::accept() {
-    if (!m_open) return;
+    if (!m_open) {
+        return;
+    }
     const QString name = m_field->text().trimmed();
     if (name == m_was) {
         keep();
@@ -87,8 +89,12 @@ void NameCard::accept() {
 }
 
 void NameCard::keep() {
-    if (!m_open) return;
-    if (parentWidget()) parentWidget()->setFocus();
+    if (!m_open) {
+        return;
+    }
+    if (parentWidget()) {
+        parentWidget()->setFocus();
+    }
     dismiss();
     emit kept();
 }
@@ -112,7 +118,9 @@ bool NameCard::eventFilter(QObject* watched, QEvent* event) {
         QTimer::singleShot(0, this, [this] {
             const QWidget* now = QApplication::focusWidget();
             const bool here = now && (now == this || isAncestorOf(now) || now == parentWidget());
-            if (m_open && !here) keep();
+            if (m_open && !here) {
+                keep();
+            }
         });
     }
     return QFrame::eventFilter(watched, event);

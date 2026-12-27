@@ -200,7 +200,9 @@ struct Seam {
         Seam other = *this;
         for (std::vector<SeamStretch>* side : {&other.a, &other.b}) {
             std::ranges::reverse(*side);
-            for (SeamStretch& stretch : *side) stretch = stretch.turned();
+            for (SeamStretch& stretch : *side) {
+                stretch = stretch.turned();
+            }
         }
         return other;
     }

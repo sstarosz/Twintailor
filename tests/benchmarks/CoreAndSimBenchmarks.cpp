@@ -63,17 +63,19 @@ static Document manyPanels() {
 // egg 30 cm wide and 60 cm tall, standing at chest height.
 static BodySurface egg(int around = 140, int rings = 70) {
     BodySurface surface;
-    for (int r = 0; r <= rings; ++r)
+    for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
             const double up = pi * r / rings, turn = 2.0 * pi * a / around;
             surface.points.push_back({15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
         }
+    }
     const auto at = [&](int r, int a) { return static_cast<uint32_t>(r * around + a % around); };
-    for (int r = 0; r < rings; ++r)
+    for (int r = 0; r < rings; ++r) {
         for (int a = 0; a < around; ++a) {
             surface.triangles.push_back({at(r, a), at(r + 1, a + 1), at(r + 1, a)});
             surface.triangles.push_back({at(r, a), at(r, a + 1), at(r + 1, a + 1)});
         }
+    }
     return surface;
 }
 
@@ -82,16 +84,26 @@ static BodySurface egg(int around = 140, int rings = 70) {
 static std::string objText(const BodySurface& surface) {
     std::string text;
     auto out = std::back_inserter(text);
-    for (const Vec3& p : surface.points) std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
-    for (const Vec3& p : surface.points) std::format_to(out, "vt {:.6f} {:.6f}\n", p.x / 100.0, p.y / 100.0);
-    for (const Vec3& p : surface.points) std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", p.x / 100.0, 0.0, p.z / 100.0);
-    for (const auto& t : surface.triangles) std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", t[0] + 1, t[1] + 1, t[2] + 1);
+    for (const Vec3& p : surface.points) {
+        std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
+    }
+    for (const Vec3& p : surface.points) {
+        std::format_to(out, "vt {:.6f} {:.6f}\n", p.x / 100.0, p.y / 100.0);
+    }
+    for (const Vec3& p : surface.points) {
+        std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", p.x / 100.0, 0.0, p.z / 100.0);
+    }
+    for (const auto& t : surface.triangles) {
+        std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", t[0] + 1, t[1] + 1, t[2] + 1);
+    }
     return text;
 }
 
 int main(int argc, char** argv) {
     perf::Report report(argc, argv);
-    if (!report.worthRunning()) return 0;
+    if (!report.worthRunning()) {
+        return 0;
+    }
 
     // ---- Core ----
     const Document many = manyPanels();
@@ -135,7 +147,9 @@ int main(int argc, char** argv) {
     // A step is timed on cloth that has been falling for a second, so that it is in contact and its seams are closing.
     const auto step = [&](const Body& body, Behaviour behaviour) {
         Cloth cloth(mesh, arranged(doc, mesh), behaviour);
-        for (int i = 0; i < 60; ++i) cloth.step(body);
+        for (int i = 0; i < 60; ++i) {
+            cloth.step(body);
+        }
         return perf::bestMilliseconds([&] { cloth.step(body); }, 40);
     };
     Behaviour plain;
@@ -146,7 +160,9 @@ int main(int argc, char** argv) {
     report.record("cloth step, cloth passing through cloth", 15.0, step(scanned, through));
     {
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (int i = 0; i < 60; ++i) cloth.step(scanned);
+        for (int i = 0; i < 60; ++i) {
+            cloth.step(scanned);
+        }
         report.time("carry the cloth over to the same mesh", 6.0, [&] { Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh); (void)carried; });
     }
     // One step of a gizmo drag in 3D: the Pleated skirt sample, draped for a second, its front carried a millimetre.
@@ -155,7 +171,9 @@ int main(int argc, char** argv) {
         const ClothMesh folds = meshOf(pleated, evaluate(pleated));
         const Placement start = arranged(pleated, folds);
         Cloth cloth(folds, start);
-        for (int i = 0; i < 60; ++i) cloth.step(scanned);
+        for (int i = 0; i < 60; ++i) {
+            cloth.step(scanned);
+        }
         const PanelId front = pleated.panels()[1];
         Arrangement there = pleated.get(front).arrangement;
         there.at.x += 0.1;
@@ -173,11 +191,15 @@ int main(int argc, char** argv) {
         report.time("mesh the trousers at 2 cm", 25.0, [&] { meshOf(trousers, outlines, {.particleDistance = 2_cm}); });
         const ClothMesh legs = meshOf(trousers, outlines, {.particleDistance = 2_cm});
         std::size_t particles = 0;
-        for (const PanelMesh& panel : legs.panels) particles += panel.points.size();
+        for (const PanelMesh& panel : legs.panels) {
+            particles += panel.points.size();
+        }
         std::printf("(the trousers have %zu particles)\n", particles);
         const Body& avatar = project::avatar();
         Cloth cloth(legs, arranged(trousers, legs));
-        for (int i = 0; i < 60; ++i) cloth.step(avatar);
+        for (int i = 0; i < 60; ++i) {
+            cloth.step(avatar);
+        }
         report.record("cloth step, the trousers on the avatar", 16.0, perf::bestMilliseconds([&] { cloth.step(avatar); }, 40));
     }
     return report.finish();

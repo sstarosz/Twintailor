@@ -72,9 +72,15 @@ TEST_CASE("a sewn edge that a point, a dart or the foot of a dart inside the pan
         const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
         doc.add(Seam::between({back, rect.bottom()}, {facing, strip.top()}));
         const Pattern before = evaluate(doc)[back];
-        if (divided == 0) doc.add(back, AddPoint{.at = {rect.bottom(), 10_cm}, .measured = AddPoint::Measured::FromStart});
-        if (divided == 1) doc.add(back, Dart{.at = {rect.bottom(), 10_cm}});
-        if (divided == 2) doc.add(back, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+        if (divided == 0) {
+            doc.add(back, AddPoint{.at = {rect.bottom(), 10_cm}, .measured = AddPoint::Measured::FromStart});
+        }
+        if (divided == 1) {
+            doc.add(back, Dart{.at = {rect.bottom(), 10_cm}});
+        }
+        if (divided == 2) {
+            doc.add(back, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+        }
         const Result shapes = evaluate(doc);
         REQUIRE(shapes.ok());
         EXPECT((anchorAfterChange(doc, back, before, shapes[back], {20, 25}) == Vec2{20, 25}), "the hem is where it was from end to end: the panel does not move");
@@ -187,7 +193,9 @@ TEST_CASE("panels are arranged in space")
     // Bending does not stretch: neighbours along a row stay the same distance apart along the arc.
     const EdgeParticles* bottom = cloth.panels[0].along(OpRef<Rect>(doc.operations(panel).front()).bottom());
     double arc = 0.0;
-    for (std::size_t i = 1; i < bottom->points.size(); ++i) arc += length(placed[0][bottom->points[i]] - placed[0][bottom->points[i - 1]]);
+    for (std::size_t i = 1; i < bottom->points.size(); ++i) {
+        arc += length(placed[0][bottom->points[i]] - placed[0][bottom->points[i - 1]]);
+    }
     EXPECT((arc > 39.0 && arc <= 40.0 + 1e-9), "and its bottom edge is still 40 cm long");
 }
 
@@ -272,8 +280,12 @@ TEST_CASE("a wrapped panel worn over a wrapped one starts round outside it, ever
     const Placement worn = arranged(doc, cloth);
     const auto radiusOf = [](Vec3 p) { return std::hypot(p.x, p.z); };
     double outermostSkirt = 0.0, innermostCoat = 1e9;
-    for (const Vec3& p : worn[0]) outermostSkirt = std::max(outermostSkirt, radiusOf(p));
-    for (const Vec3& p : worn[1]) innermostCoat = std::min(innermostCoat, radiusOf(p));
+    for (const Vec3& p : worn[0]) {
+        outermostSkirt = std::max(outermostSkirt, radiusOf(p));
+    }
+    for (const Vec3& p : worn[1]) {
+        innermostCoat = std::min(innermostCoat, radiusOf(p));
+    }
     EXPECT((innermostCoat >= outermostSkirt + cloth.panels[1].layerGap), "every particle of the coat is outside the skirt, more than a layer gap out");
     EXPECT((innermostCoat < outermostSkirt + 3.0 * cloth.panels[1].layerGap), "and not much further");
 }
@@ -370,7 +382,9 @@ TEST_CASE("each height of a tapered panel is wrapped about a radius from its own
         // Its hem is as long as it was cut.
         const EdgeParticles* hem = cloth.panels[0].along(rect.bottom());
         double around = 0.0;
-        for (std::size_t i = 1; i < hem->points.size(); ++i) around += length(at[hem->points[i]] - at[hem->points[i - 1]]);
+        for (std::size_t i = 1; i < hem->points.size(); ++i) {
+            around += length(at[hem->points[i]] - at[hem->points[i - 1]]);
+        }
         EXPECT((around > 0.98 * (50 - leftIn - rightIn) && around <= 50 - leftIn - rightIn + 1e-6), "the hem is not stretched");
     }
 }
@@ -450,11 +464,12 @@ TEST_CASE("a panel pleated with no hip line is laid with its pleats folded right
     // How wide the panel is at a height of the flat panel, and how far apart its nearest and furthest cloth there.
     const auto across = [&](double y) {
         double low = 1e9, high = -1e9, near = 1e9, far = -1e9;
-        for (std::size_t i = 0; i < placed[0].size(); ++i)
+        for (std::size_t i = 0; i < placed[0].size(); ++i) {
             if (std::abs(mesh.points[i].y - y) < 1e-9) {
                 low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
                 near = std::min(near, placed[0][i].z), far = std::max(far, placed[0][i].z);
             }
+        }
         return std::pair{high - low, far - near};
     };
     const auto [top, layersAtTheTop] = across(20.0);
@@ -479,9 +494,14 @@ TEST_CASE("pleats pressed to any angle, hold and opening are laid as pleats fold
     };
     const std::vector<Vec3> flat = placedWith(180_deg, 1.0, 0_deg);
     const auto same = [&](const std::vector<Vec3>& other) {
-        if (other.size() != flat.size()) return false;
-        for (std::size_t i = 0; i < flat.size(); ++i)
-            if (length(other[i] - flat[i]) > 1e-9) return false;
+        if (other.size() != flat.size()) {
+            return false;
+        }
+        for (std::size_t i = 0; i < flat.size(); ++i) {
+            if (length(other[i] - flat[i]) > 1e-9) {
+                return false;
+            }
+        }
         return true;
     };
     EXPECT(same(placedWith(180_deg, 1.0, 120_deg)), "pleats that open towards the hem start shut");
@@ -506,8 +526,11 @@ TEST_CASE("a pleated piece of a ring is laid folded along its radii, also when i
     const double radius = 36.0 / radians(90.0);
     Vec3 middle{};
     double nearest = 1e9;
-    for (std::size_t i = 0; i < placed[0].size(); ++i)
-        if (const double off = length(cloth.panels[0].points[i] - Vec2{0.0, -radius}); off < nearest) nearest = off, middle = placed[0][i];
+    for (std::size_t i = 0; i < placed[0].size(); ++i) {
+        if (const double off = length(cloth.panels[0].points[i] - Vec2{0.0, -radius}); off < nearest) {
+            nearest = off, middle = placed[0][i];
+        }
+    }
     const Vec3 centre = middle + Vec3{0.0, radius, 0.0};
     double low = 1e9, high = -1e9, layers = 0.0;
     for (const Vec3& p : placed[0]) {
@@ -618,11 +641,12 @@ TEST_CASE("a panel whose pleats have a hip line is laid folded along their creas
     // How wide the panel is at a height of the flat panel, and how far apart its nearest and furthest cloth there.
     const auto across = [&](double y) {
         double low = 1e9, high = -1e9, near = 1e9, far = -1e9;
-        for (std::size_t i = 0; i < placed[0].size(); ++i)
+        for (std::size_t i = 0; i < placed[0].size(); ++i) {
             if (std::abs(mesh.points[i].y - y) < 1e-9) {
                 low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
                 near = std::min(near, placed[0][i].z), far = std::max(far, placed[0][i].z);
             }
+        }
         return std::pair{high - low, far - near};
     };
     const auto [top, layersAtTheTop] = across(20.0);
@@ -639,11 +663,12 @@ TEST_CASE("a panel with many knife pleats of creases is laid with its layers a f
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 216_cm, .height = 20_cm});
-    for (int k = 0; k < 24; ++k)
+    for (int k = 0; k < 24; ++k) {
         for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
             const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
             doc.add(panel, Crease{.line = line.line(), .angle = angle});
         }
+    }
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 72.0 / (2 * std::numbers::pi)}, .wrap = 360});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
     const PanelMesh& mesh = cloth.panels[0];
@@ -657,10 +682,15 @@ TEST_CASE("a panel with many knife pleats of creases is laid with its layers a f
     EXPECT((farthest - nearest < 8.0 * mesh.layerGap), "every layer of the ring lies within a few layers of the others, however many pleats: 43 cm of climbing before");
     // The left side and the right side of the panel meet, as a seam between them would sew them.
     double gap = 0.0;
-    for (std::size_t i = 0; i < at.size(); ++i)
-        if (mesh.points[i].x < 1e-6)
-            for (std::size_t j = 0; j < at.size(); ++j)
-                if (mesh.points[j].x > 216.0 - 1e-6 && std::abs(mesh.points[j].y - mesh.points[i].y) < 1e-6) gap = std::max(gap, length(at[i] - at[j]));
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        if (mesh.points[i].x < 1e-6) {
+            for (std::size_t j = 0; j < at.size(); ++j) {
+                if (mesh.points[j].x > 216.0 - 1e-6 && std::abs(mesh.points[j].y - mesh.points[i].y) < 1e-6) {
+                    gap = std::max(gap, length(at[i] - at[j]));
+                }
+            }
+        }
+    }
     EXPECT((gap < 6.0 * mesh.layerGap), "and the two sides of the panel meet round the ring");
 }
 
@@ -671,11 +701,12 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 30_cm});
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < 4; ++k) {
         for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
             const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
             doc.add(panel, Crease{.line = line.line(), .angle = angle, .opens = 90_deg});
         }
+    }
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
     const PanelMesh& mesh = cloth.panels[0];
@@ -685,8 +716,11 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
     const std::vector<Vec3> at = arranged(doc, cloth)[0];
     const auto wideAt = [&](double y) {
         double low = 1e9, high = -1e9;
-        for (std::size_t i = 0; i < at.size(); ++i)
-            if (std::abs(mesh.points[i].y - y) < 1e-6) low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            if (std::abs(mesh.points[i].y - y) < 1e-6) {
+                low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+            }
+        }
         return high - low;
     };
     const double top = wideAt(30.0), bottom = wideAt(0.0);
@@ -710,15 +744,22 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     double least = 1e9, most = -1e9, front = -1e9, back = 1e9;
     for (std::size_t i = 0; i < at.size(); ++i) {
         least = std::min(least, at[i].x), most = std::max(most, at[i].x);
-        if (mesh.points[i].x < 20.0 - 1e-6) back = std::min(back, std::abs(at[i].z));
-        if (mesh.points[i].x > 20.0 + 1e-6) front = std::max(front, std::abs(at[i].z));
+        if (mesh.points[i].x < 20.0 - 1e-6) {
+            back = std::min(back, std::abs(at[i].z));
+        }
+        if (mesh.points[i].x > 20.0 + 1e-6) {
+            front = std::max(front, std::abs(at[i].z));
+        }
     }
     EXPECT_NEAR(most - least, 20.0, "the 10 cm beyond the line lies on the 20 cm before it: 20 cm wide");
     const double layer = mesh.layerGap;
     EXPECT((front > 0.8 * layer && front < 1.3 * layer), "the folded part lies a layer from the rest");
     // The line's own particles lie on the fold, half a layer out.
-    for (std::size_t i = 0; i < at.size(); ++i)
-        if (std::abs(mesh.points[i].x - 20.0) < 1e-6) EXPECT_NEAR(std::abs(at[i].z), layer / 2.0, "a particle of the line is half a layer from the rest");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        if (std::abs(mesh.points[i].x - 20.0) < 1e-6) {
+            EXPECT_NEAR(std::abs(at[i].z), layer / 2.0, "a particle of the line is half a layer from the rest");
+        }
+    }
     // A line that ends inside the panel is not laid folded: the cloth alone holds it.
     Document inside;
     const PanelId other = inside.add(Panel{.name = "sheet"});
@@ -730,6 +771,8 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     EXPECT((!partCloth.panels[0].creases.empty() && !partCloth.panels[0].creases[0].across), "a line that ends inside is not across the panel");
     double wide = 0.0, narrow = 1e9;
     const Placement laid = arranged(inside, partCloth);
-    for (const Vec3& p : laid[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
+    for (const Vec3& p : laid[0]) {
+        wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
+    }
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
 }

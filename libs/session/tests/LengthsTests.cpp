@@ -18,8 +18,11 @@ TEST_CASE("each edge's length is labelled; a formula that sets it is shown with 
     const std::vector<session::EdgeLength> lengths = session::lengthsOf(doc, shapes, panel);
     REQUIRE(lengths.size() == 4);
     const auto of = [&](EdgeRef edge) {
-        for (const session::EdgeLength& l : lengths)
-            if (l.edge == edge) return l;
+        for (const session::EdgeLength& l : lengths) {
+            if (l.edge == edge) {
+                return l;
+            }
+        }
         throw std::runtime_error("no such edge");
     };
     EXPECT((of(rect.bottom()).length == 35.0 && of(rect.bottom()).formula == "waist / 2"), "the width follows the waist, and says so");
@@ -30,7 +33,9 @@ TEST_CASE("each edge's length is labelled; a formula that sets it is shown with 
     doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const Result cut = evaluate(doc);
     bool anyFormula = false;
-    for (const session::EdgeLength& l : session::lengthsOf(doc, cut, panel)) anyFormula = anyFormula || (l.formula == "waist / 2" && std::abs(l.length - 35.0) > 1e-6);
+    for (const session::EdgeLength& l : session::lengthsOf(doc, cut, panel)) {
+        anyFormula = anyFormula || (l.formula == "waist / 2" && std::abs(l.length - 35.0) > 1e-6);
+    }
     EXPECT((!anyFormula), "an edge a cut has shortened shows no formula that would be wrong");
     EXPECT((session::lengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
 }
@@ -44,7 +49,9 @@ TEST_CASE("the legs of a dart are not labelled with their length; the edge on ei
     const OpRef<Dart> inside = doc.add(back, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
     const std::vector<session::EdgeLength> lengths = session::lengthsOf(doc, evaluate(doc), back);
     EXPECT((lengths.size() == 6), "the four sides, and the parts of the top and of the hem after the darts");
-    for (const session::EdgeLength& length : lengths) EXPECT((length.edge.op != into.id && length.edge.op != inside.id), "no leg of a dart, and no way in to one");
+    for (const session::EdgeLength& length : lengths) {
+        EXPECT((length.edge.op != into.id && length.edge.op != inside.id), "no leg of a dart, and no way in to one");
+    }
     EXPECT((std::ranges::any_of(lengths, [&](const session::EdgeLength& l) { return l.edge == inside.after(rect.bottom()) && std::abs(l.length - 30.0) < 1e-9; })), "the hem after the foot of the dart inside is 30 cm");
 }
 
@@ -56,8 +63,11 @@ TEST_CASE("what sets an edge's length: the last length given to it, else the sha
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
     const auto setBy = [&](const EdgeRef& edge) { return session::lengthSetBy(doc, evaluate(doc), panel, edge); };
     const auto formulaOf = [&](const EdgeRef& edge) {
-        for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel))
-            if (l.edge == edge) return l.formula;
+        for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel)) {
+            if (l.edge == edge) {
+                return l.formula;
+            }
+        }
         return std::string("no such edge");
     };
 
@@ -118,6 +128,7 @@ TEST_CASE("a length that is a parameter alone is named by it")
     const Param hem = doc.add(Parameter{.name = "hem", .value = 30_cm});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = hem, .height = hem / 2});
-    for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel))
+    for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel)) {
         EXPECT((l.named == (l.edge == rect.top() || l.edge == rect.bottom() ? "hem" : "")), "the width is hem; the height computes, and has no name");
+    }
 }

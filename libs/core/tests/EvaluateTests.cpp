@@ -76,7 +76,9 @@ TEST_CASE("a very long chain of parameters is worked out, and one that goes roun
     constexpr uint32_t length = 100'000;
     Document doc;
     // A new document gives its ids in turn from 1, so each can name the next before it is there.
-    for (uint32_t i = 1; i < length; ++i) doc.add(Parameter{.name = "p" + std::to_string(i), .value = Expr(Param{i + 1}) + 1});
+    for (uint32_t i = 1; i < length; ++i) {
+        doc.add(Parameter{.name = "p" + std::to_string(i), .value = Expr(Param{i + 1}) + 1});
+    }
     const Param last = doc.add(Parameter{.name = "last", .value = 1});
     const Param first{1};
     REQUIRE((last.value == length && doc.contains(first)));
@@ -100,8 +102,12 @@ TEST_CASE("a very long chain of instances is built, and one that goes round is r
     constexpr std::size_t length = 3'000;
     Document doc;
     std::vector<PanelId> panels;
-    for (std::size_t i = 0; i < length; ++i) panels.push_back(doc.add(Panel{.name = "panel " + std::to_string(i)}));
-    for (std::size_t i = 0; i + 1 < length; ++i) doc.add(panels[i], Instance{.source = panels[i + 1]});
+    for (std::size_t i = 0; i < length; ++i) {
+        panels.push_back(doc.add(Panel{.name = "panel " + std::to_string(i)}));
+    }
+    for (std::size_t i = 0; i + 1 < length; ++i) {
+        doc.add(panels[i], Instance{.source = panels[i + 1]});
+    }
     const OpRef<Rect> rect = doc.add(panels.back(), Rect{.width = 30_cm, .height = 10_cm});
     {
         const Result result = evaluate(doc);
@@ -157,8 +163,11 @@ TEST_CASE("a formula comes to the same in evaluation and when worked out from it
     EXPECT((!valueOf(doc.get(orphan).value, result)), "nor does a removed parameter");
 
     const auto saidOf = [&](Param parameter) {
-        for (const Error& error : result.errors)
-            if (const Param* where = std::get_if<Param>(&error.where); where && *where == parameter) return error.message;
+        for (const Error& error : result.errors) {
+            if (const Param* where = std::get_if<Param>(&error.where); where && *where == parameter) {
+                return error.message;
+            }
+        }
         return std::string();
     };
     EXPECT((saidOf(byZero) == "division by zero"), "and evaluation says why");
@@ -182,8 +191,11 @@ TEST_CASE("an operation that cannot be done says why, once, and leaves the outli
         const OpId added = doc.add(on, std::move(operation));
         const Result result = evaluate(doc);
         std::vector<std::string> said;
-        for (const Error& error : result.errors)
-            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) said.push_back(error.message);
+        for (const Error& error : result.errors) {
+            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) {
+                said.push_back(error.message);
+            }
+        }
         INFO(why);
         CHECK(said == std::vector<std::string>{why});
         CHECK(result[on] == before);
@@ -836,7 +848,9 @@ TEST_CASE("a dart 14 cm in from a hem is a diamond inside the panel: a hole with
     doc.set(dart, &Dart::legs, Dart::Legs::Concave);
     result = evaluate(doc);
     REQUIRE(result.ok());
-    for (const EdgeRef& leg : {dart.firstLeg(), dart.secondLeg(), dart.firstTailLeg(), dart.secondTailLeg()}) EXPECT((result[panel].edge(leg).arc.has_value()), "concave, each of the four legs is an arc");
+    for (const EdgeRef& leg : {dart.firstLeg(), dart.secondLeg(), dart.firstTailLeg(), dart.secondTailLeg()}) {
+        EXPECT((result[panel].edge(leg).arc.has_value()), "concave, each of the four legs is an arc");
+    }
     EXPECT((!encloses(result[panel], {10.0, 14.0}) && encloses(result[panel], {9.35, 20.0}) && encloses(result[panel], {10.65, 20.0})), "that bows into the dart: cloth where a straight leg had none");
     doc.set(dart, &Dart::legs, Dart::Legs::Straight);
 
@@ -1654,8 +1668,11 @@ TEST_CASE("a broken limit is said with its rule and the number that broke it")
 
     const Result result = evaluate(doc);
     const auto saidOf = [&](OpId operation) {
-        for (const Error& error : result.errors)
-            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == operation) return error.message;
+        for (const Error& error : result.errors) {
+            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == operation) {
+                return error.message;
+            }
+        }
         return std::string();
     };
     CHECK(saidOf(rect) == "Width must be greater than 0; it is -1.23457e+06");
@@ -1676,8 +1693,9 @@ TEST_CASE("a result too large to be a number is an error, and baking never saves
     CHECK(result.failed(square));
     CHECK(result.failed(moved));
     for (const Expr& huge : {Expr(big) * Expr(big), -Expr(big) * Expr(big), Expr(1e308) + Expr(1e308), Expr(-1e308) - Expr(1e308),
-                             Expr(big) / Expr(1e-200), min(Expr(1.0), Expr(big) * Expr(big))})
+                             Expr(big) / Expr(1e-200), min(Expr(1.0), Expr(big) * Expr(big))}) {
         CHECK(!valueOf(huge, result).has_value());
+    }
 
     CHECK(bake(doc, panel) == 0);
     CHECK(std::holds_alternative<SavedScene>(fromText(toText(doc))));
@@ -1826,8 +1844,11 @@ TEST_CASE("a line between corners says what is missing")
         const OpId added = doc.add(panel, std::move(operation));
         const Result result = evaluate(doc);
         std::vector<std::string> messages;
-        for (const Error& error : result.errors)
-            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) messages.push_back(error.message);
+        for (const Error& error : result.errors) {
+            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) {
+                messages.push_back(error.message);
+            }
+        }
         doc.remove(added);
         return messages;
     };
@@ -2006,7 +2027,7 @@ TEST_CASE("a line's bulge is highest where its Bulge at says: a quarter of the w
     const PanelId sheet = across.add(Panel{.name = "sheet"});
     const OpRef<Rect> whole = across.add(sheet, Rect{.width = 40_cm, .height = 60_cm});
     const OpRef<LineBetween> side = across.add(sheet, LineBetween{.from = whole.topLeft(), .to = whole.topRight()});
-    for (const double rise : {1.0, 8.0, 20.0})
+    for (const double rise : {1.0, 8.0, 20.0}) {
         for (const double at : {0.1, 0.2, 0.35, 0.49, 0.51, 0.7, 0.9}) {
             INFO(rise << " cm at " << at);
             across.set(side, &LineBetween::bulge, Expr(rise));
@@ -2015,6 +2036,7 @@ TEST_CASE("a line's bulge is highest where its Bulge at says: a quarter of the w
             REQUIRE(now.ok());
             CHECK(length(topOfLine(now[sheet].line(side.line())) - Vec2{40.0 * at, 60.0 - rise}) < 1e-9);
         }
+    }
 
     doc.set(line, &LineBetween::toOffset, Offset{20_cm, 10_cm});
     EXPECT_NEAR((lowest().x), (8.0), "still a quarter of the way when an end is moved");
@@ -2063,7 +2085,9 @@ TEST_CASE("a line highest near one end leans alike whatever is done after it: mo
     const auto area = [](const Pattern& shape) {
         const std::vector<Vec2> loop = outlinePoints(shape);
         double twice = 0.0;
-        for (std::size_t i = 0; i < loop.size(); ++i) twice += cross(loop[i], loop[(i + 1) % loop.size()]);
+        for (std::size_t i = 0; i < loop.size(); ++i) {
+            twice += cross(loop[i], loop[(i + 1) % loop.size()]);
+        }
         return twice / 2.0;
     };
     EXPECT_NEAR((area(halves[panel]) + area(halves[rest])), (800.0), "and together the panel there was");
@@ -2094,8 +2118,11 @@ TEST_CASE("a line that leaves the panel is a problem of its layer, and is not dr
     EXPECT((!result.failed(along) && result[panel].contains(along.line())), "a line along an edge is on the outline, not outside it");
     EXPECT((result.failed(outside) && !result[panel].contains(outside.line())), "an arc that goes out of the panel is a problem, and is not drawn");
     std::string said;
-    for (const Error& error : result.errors)
-        if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == OpId(outside)) said = error.message;
+    for (const Error& error : result.errors) {
+        if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == OpId(outside)) {
+            said = error.message;
+        }
+    }
     EXPECT((said.find("leaves the panel") != std::string::npos), "and the layer says that it leaves the panel");
 }
 
@@ -2142,7 +2169,9 @@ TEST_CASE("a line length that cannot be done says why, where it is")
     const Result result = evaluate(doc);
     REQUIRE(result.failed(bad.id));
     bool said = false;
-    for (const Error& error : result.errors) said = said || (error.where == decltype(error.where)(bad.id) && error.message.find("not a corner of the outline") != std::string::npos);
+    for (const Error& error : result.errors) {
+        said = said || (error.where == decltype(error.where)(bad.id) && error.message.find("not a corner of the outline") != std::string::npos);
+    }
     EXPECT(said, "a line with an end inside the panel has nothing to move, and the message says how to draw one that has");
 
     Document other;
@@ -2201,7 +2230,9 @@ TEST_CASE("a crease on a line that is not there is an error that says what to do
     const Result result = evaluate(doc);
     REQUIRE(result.failed(elsewhere.id));
     bool said = false;
-    for (const Error& error : result.errors) said = said || (error.where == decltype(error.where)(elsewhere.id) && error.message.find("choose a line") != std::string::npos);
+    for (const Error& error : result.errors) {
+        said = said || (error.where == decltype(error.where)(elsewhere.id) && error.message.find("choose a line") != std::string::npos);
+    }
     EXPECT(said, "a line of another panel is not there, and the message says to choose one");
 
     Document whole;
@@ -2463,11 +2494,12 @@ TEST_CASE("pleats on the inner edge of a ring fan out: the ring goes further rou
     doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
     result = evaluate(doc);
     REQUIRE(result.ok());
-    for (const Pleat& pleat : result[panel].pleats)
+    for (const Pleat& pleat : result[panel].pleats) {
         for (const Vec2 end : {pleat.farStart, pleat.farMiddle, pleat.farEnd}) {
             EXPECT((nearestOnOutline(result[panel], end) && length(nearestOnOutline(result[panel], end)->position - end) < 1e-6), "a line ends on the outline");
             EXPECT((length(end) < radius + 40.0 - 1.0), "on the chord, short of where the hem was");
         }
+    }
 
     // Three box pleats are six knife pleats laid in pairs, and take as much.
     doc.set(pleats, &Pleats::count, Expr(3.0));
@@ -2486,8 +2518,11 @@ TEST_CASE("pleats on a curved edge that cannot be made say why")
 {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {
         const Result result = evaluate(doc);
-        for (const Error& error : result.errors)
-            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) return true;
+        for (const Error& error : result.errors) {
+            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) {
+                return true;
+            }
+        }
         return false;
     };
     Document doc;
@@ -2527,12 +2562,17 @@ TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from
     EXPECT_NEAR((first.hipStart.y), (27.0), "18 cm down from the top");
     EXPECT((std::abs(first.farStart.x - first.hipStart.x) < 1e-9 && std::abs(first.farStart.y) < 1e-9), "from there straight down to the hem");
     double hidden = 0.0;
-    for (const EdgeSpan& span : foldedAway(front, front.edge(rect.bottom()))) hidden += (span.to - span.from) * 108.0;
+    for (const EdgeSpan& span : foldedAway(front, front.edge(rect.bottom()))) {
+        hidden += (span.to - span.from) * 108.0;
+    }
     EXPECT_NEAR((hidden), (58.0), "the hem hides as much as the hip line, and shows 50 cm");
 
     const auto problem = [&](const char* words) {
-        for (const Error& error : evaluate(doc).errors)
-            if (error.where == decltype(error.where)(OpId(pleats)) && error.message.find(words) != std::string::npos) return true;
+        for (const Error& error : evaluate(doc).errors) {
+            if (error.where == decltype(error.where)(OpId(pleats)) && error.message.find(words) != std::string::npos) {
+                return true;
+            }
+        }
         return false;
     };
     doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
@@ -2574,7 +2614,9 @@ TEST_CASE("an inverted box pleat is two knife pleats laid towards each other: th
     REQUIRE((skirt.pleats.size() == 4 && box.pleats.size() == 4));
     EXPECT((skirt.pleats[0].foldAtStart && !skirt.pleats[1].foldAtStart), "the two sides fold towards the box");
     bool samePlaces = true;
-    for (std::size_t k = 0; k < 4; ++k) samePlaces = samePlaces && length(skirt.pleats[k].start - box.pleats[k].start) < 1e-9 && length(skirt.pleats[k].end - box.pleats[k].end) < 1e-9;
+    for (std::size_t k = 0; k < 4; ++k) {
+        samePlaces = samePlaces && length(skirt.pleats[k].start - box.pleats[k].start) < 1e-9 && length(skirt.pleats[k].end - box.pleats[k].end) < 1e-9;
+    }
     EXPECT(samePlaces, "the cloth goes in where a box pleat's does");
     // Folded, a fold lies on the line it is laid on: the two of a box are then 4 cm apart, the box between them.
     EXPECT_NEAR((length(linesOf(skirt.pleats[1]).laidOn[0] - linesOf(skirt.pleats[0]).laidOn[0])), (4.0), "the box behind is twice the depth wide");
@@ -2590,8 +2632,11 @@ TEST_CASE("inverted box pleats so deep that the folds of two neighbours would li
     const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .kind = Pleats::Kind::InvertedBox});
     const auto problem = [&] {
         const Result result = evaluate(doc);
-        for (const Error& error : result.errors)
-            if (error.where == decltype(error.where)(pleats)) return error.message;
+        for (const Error& error : result.errors) {
+            if (error.where == decltype(error.where)(pleats)) {
+                return error.message;
+            }
+        }
         return std::string();
     };
     EXPECT((problem().empty()), "3 cm deep, the folds of two neighbours just meet");
@@ -2637,8 +2682,11 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do")
     const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm, .kind = Pleats::Kind::Box});
     const auto problem = [&] {
         const Result result = evaluate(doc);
-        for (const Error& error : result.errors)
-            if (error.where == decltype(error.where)(pleats)) return error.message;
+        for (const Error& error : result.errors) {
+            if (error.where == decltype(error.where)(pleats)) {
+                return error.message;
+            }
+        }
         return std::string();
     };
     EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
@@ -2674,9 +2722,10 @@ TEST_CASE("a Pleats layer presses every fold by its angle, hold and opening; a C
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     REQUIRE(result[panel].pleats.size() == 4);
-    for (const Pleat& pleat : result[panel].pleats)
+    for (const Pleat& pleat : result[panel].pleats) {
         EXPECT((pleat.pressed[0] == Fold{-180.0, 1.0, 0.0} && pleat.pressed[1] == Fold{180.0, 1.0, 0.0} && !pleat.creased[0] && !pleat.creased[1]),
                "as made, each fold is folded flat and held: the fold that shows towards the back, the inner one towards the front");
+    }
     // Numbered from the edge's start, whichever way the pleats are laid.
     const Vec2 edgeStart = result[panel].position(rect.topRight());
     for (std::size_t k = 0; k < 4; ++k) {
@@ -2704,8 +2753,11 @@ TEST_CASE("a Pleats layer presses every fold by its angle, hold and opening; a C
     REQUIRE(result.ok());
     for (std::size_t k = 0; k < 4; ++k) {
         const Pleat& pleat = result[panel].pleats[k];
-        if (k == 2) EXPECT((pleat.pressed[0] == Fold{-90.0, 1.0, 0.0} && pleat.creased[0]), "a Crease on a fold presses it by its own numbers, the way the pleat turns it");
-        else EXPECT((pleat.pressed[0] == Fold{-150.0, 0.5, 60.0} && !pleat.creased[0]), "the other folds are the layer's");
+        if (k == 2) {
+            EXPECT((pleat.pressed[0] == Fold{-90.0, 1.0, 0.0} && pleat.creased[0]), "a Crease on a fold presses it by its own numbers, the way the pleat turns it");
+        } else {
+            EXPECT((pleat.pressed[0] == Fold{-150.0, 0.5, 60.0} && !pleat.creased[0]), "the other folds are the layer's");
+        }
         EXPECT((pleat.pressed[1] == Fold{150.0, 0.5, 60.0} && !pleat.creased[1]), "and so is every inner fold");
     }
     doc.set(own, &Crease::angle, Expr(-120.0));
@@ -2734,8 +2786,11 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
 {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {
         const Result result = evaluate(doc);
-        for (const Error& error : result.errors)
-            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) return true;
+        for (const Error& error : result.errors) {
+            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) {
+                return true;
+            }
+        }
         return false;
     };
     Document doc;
@@ -2802,16 +2857,23 @@ TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps tho
 
 // Whether an edge is `hem`, or a piece truing made of it.
 static bool pieceOf(const EdgeRef& edge, const EdgeRef& hem) {
-    if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) return false;
-    for (std::size_t i = 0; i < edge.via.size(); ++i)
-        if (edge.via[i] != (i < hem.via.size() ? hem.via[i] : hem.op)) return false;
+    if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < edge.via.size(); ++i) {
+        if (edge.via[i] != (i < hem.via.size() ? hem.via[i] : hem.op)) {
+            return false;
+        }
+    }
     return true;
 }
 
 // Whether the place on the outline nearest a point is on `hem` and folded away by the pleats.
 static bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point) {
     const std::optional<OutlinePoint> on = nearestOnOutline(pattern, point);
-    if (!on || !pieceOf(on->edge, hem)) return false;
+    if (!on || !pieceOf(on->edge, hem)) {
+        return false;
+    }
     const double at = fractionAlong(pattern, pattern.edge(on->edge), on->position);
     return std::ranges::any_of(foldedAway(pattern, pattern.edge(on->edge)), [&](const EdgeSpan& span) { return at > span.from - 1e-9 && at < span.to + 1e-9; });
 }
@@ -2819,15 +2881,23 @@ static bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point)
 // Whether every line of a pattern's pleats runs inside it, square to the top below the hip line,
 // and ends on `hem` (or a piece of it), which folds away the stretch between each pleat's lines.
 static bool pleatLinesEndOn(const Pattern& pattern, const EdgeRef& hem) {
-    if (pattern.pleats.empty()) return false;
+    if (pattern.pleats.empty()) {
+        return false;
+    }
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
         for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
             const std::optional<OutlinePoint> end = nearestOnOutline(pattern, line[2]);
-            if (!end || !pieceOf(end->edge, hem) || length(end->position - line[2]) > 1e-6) return false;
-            if (std::abs(line[2].x - line[1].x) > 1e-9 || !encloses(pattern, (line[1] + line[2]) * 0.5)) return false;
+            if (!end || !pieceOf(end->edge, hem) || length(end->position - line[2]) > 1e-6) {
+                return false;
+            }
+            if (std::abs(line[2].x - line[1].x) > 1e-9 || !encloses(pattern, (line[1] + line[2]) * 0.5)) {
+                return false;
+            }
         }
-        if (!foldedAwayAt(pattern, hem, (pleat.farStart + pleat.farMiddle) * 0.5) || !foldedAwayAt(pattern, hem, (pleat.farMiddle + pleat.farEnd) * 0.5)) return false;
+        if (!foldedAwayAt(pattern, hem, (pleat.farStart + pleat.farMiddle) * 0.5) || !foldedAwayAt(pattern, hem, (pleat.farMiddle + pleat.farEnd) * 0.5)) {
+            return false;
+        }
     }
     return true;
 }
@@ -2847,7 +2917,9 @@ TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat 
     Result result = evaluate(doc);
     REQUIRE(!failed(cut.id));
     EXPECT((result[panel].pleats.size() == 2 && pleatLinesEndOn(result[panel], cut.edge())), "after a slanted cut across the hem, every pleat line ends on the cut");
-    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) {
+        doc.remove(op);
+    }
 
     const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
     REQUIRE(!failed(curve.id));
@@ -2884,23 +2956,37 @@ TEST_CASE("a hem cut or curved after pressed pleats is trued: with the pleats fo
     const double wide = dot(skirt.pleats[0].hipEnd - skirt.pleats[0].hipStart, along);
     const auto folded = [&](Vec2 p, double before) { return Vec2{dot(p, along) - before * wide, p.y}; };
     std::vector<Vec2> hem{folded(skirt.position(slant.first.corner()), 0.0), folded(skirt.position(slant.second.corner()), 0.0)};
-    for (Vec2& end : hem)
-        for (const Pleat& pleat : skirt.pleats)
-            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) end.x -= wide;
-    for (std::size_t k = 0; k < skirt.pleats.size(); ++k) hem.push_back(folded(skirt.pleats[k].farStart, static_cast<double>(k)));
+    for (Vec2& end : hem) {
+        for (const Pleat& pleat : skirt.pleats) {
+            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) {
+                end.x -= wide;
+            }
+        }
+    }
+    for (std::size_t k = 0; k < skirt.pleats.size(); ++k) {
+        hem.push_back(folded(skirt.pleats[k].farStart, static_cast<double>(k)));
+    }
     double off = 0.0;
-    for (const Vec2 p : hem) off = std::max(off, std::abs(cross(normalized(hem[1] - hem[0]), p - hem[0])));
+    for (const Vec2 p : hem) {
+        off = std::max(off, std::abs(cross(normalized(hem[1] - hem[0]), p - hem[0])));
+    }
     EXPECT(off < 1e-6, "folded, the cut hem is one straight line from side to side, through where each pleat's fold ends");
-    for (const Pleat& pleat : skirt.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "a pleat's visible fold and the line it is laid on end together");
+    for (const Pleat& pleat : skirt.pleats) {
+        EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "a pleat's visible fold and the line it is laid on end together");
+    }
     EXPECT((std::abs(skirt.pleats[0].farMiddle.y - skirt.pleats[0].farStart.y) > 0.1), "the layer under the face ends lower or higher than the fold: the flat hem zigzags");
     EXPECT_NEAR((length(skirt.position(slant.first.corner()) - skirt.position(rect.topLeft()))), (15.0), "the left side keeps the length the cut gave it");
     EXPECT_NEAR((length(skirt.position(slant.second.corner()) - skirt.position(rect.topRight()))), (10.0), "and so does the right: what is sewn to them still fits");
     EXPECT(pleatLinesEndOn(skirt, cut.edge()), "every pleat line ends on the trued hem, which folds away the stretch between them");
-    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) {
+        doc.remove(op);
+    }
 
     doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
     const Pattern curved = evaluate(doc)[panel];
-    for (const Pleat& pleat : curved.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "on a hem curved after them too");
+    for (const Pleat& pleat : curved.pleats) {
+        EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "on a hem curved after them too");
+    }
 }
 
 // #228
@@ -2926,8 +3012,11 @@ TEST_CASE("a line drawn across pressed pleats below the hip line is trued as a h
     // How high the flat line is where it meets one of a pleat's lines below the hip line.
     const auto heightAt = [&](double x) {
         std::optional<double> y;
-        for (const Vec2 p : line.flat)
-            if (std::abs(p.x - x) < 1e-6) y = p.y;
+        for (const Vec2 p : line.flat) {
+            if (std::abs(p.x - x) < 1e-6) {
+                y = p.y;
+            }
+        }
         return y;
     };
     // Folded, a place moves back along the edge by the width of each pleat before it.
@@ -2935,9 +3024,13 @@ TEST_CASE("a line drawn across pressed pleats below the hip line is trued as a h
     const double wide = dot(skirt.pleats[0].hipEnd - skirt.pleats[0].hipStart, along);
     const auto folded = [&](Vec2 p, double before) { return Vec2{dot(p, along) - before * wide, p.y}; };
     std::vector<Vec2> worn{folded(line.start, 0.0), folded(line.end, 0.0)};
-    for (Vec2& end : worn)
-        for (const Pleat& pleat : skirt.pleats)
-            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) end.x -= wide;
+    for (Vec2& end : worn) {
+        for (const Pleat& pleat : skirt.pleats) {
+            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) {
+                end.x -= wide;
+            }
+        }
+    }
     for (std::size_t k = 0; k < skirt.pleats.size(); ++k) {
         const PleatLines lines = linesOf(skirt.pleats[k]);
         const std::optional<double> fold = heightAt(lines.fold[2].x), inner = heightAt(lines.inner[2].x), laidOn = heightAt(lines.laidOn[2].x);
@@ -2948,7 +3041,9 @@ TEST_CASE("a line drawn across pressed pleats below the hip line is trued as a h
         worn.push_back(folded({start.x, heightAt(start.x).value_or(0.0)}, static_cast<double>(k)));
     }
     double off = 0.0;
-    for (const Vec2 p : worn) off = std::max(off, std::abs(cross(normalized(worn[1] - worn[0]), p - worn[0])));
+    for (const Vec2 p : worn) {
+        off = std::max(off, std::abs(cross(normalized(worn[1] - worn[0]), p - worn[0])));
+    }
     EXPECT(off < 1e-6, "folded, the line is the straight line drawn from side to side, through where it meets each pleat's fold");
     EXPECT((skirt.line(high.line.line()).flat.empty()), "a line that crosses the pleats above the hip line, where they slant, is left as drawn");
 }
@@ -2980,8 +3075,11 @@ namespace {
 // The pleats one layer made, in order along its edge.
 std::vector<Pleat> pleatsOf(const Pattern& pattern, OpId layer) {
     std::vector<Pleat> made;
-    for (const Pleat& pleat : pattern.pleats)
-        if (pleat.layer == layer) made.push_back(pleat);
+    for (const Pleat& pleat : pattern.pleats) {
+        if (pleat.layer == layer) {
+            made.push_back(pleat);
+        }
+    }
     return made;
 }
 
@@ -2990,7 +3088,9 @@ bool near(Vec2 a, Vec2 b) { return length(a - b) < 1e-6; }
 // How much of an edge shows with its pleats folded, in cm.
 double showing(const Pattern& pattern, const EdgeRef& name) {
     double hidden = 0.0;
-    for (const EdgeSpan& span : foldedAway(pattern, pattern.edge(name))) hidden += span.to - span.from;
+    for (const EdgeSpan& span : foldedAway(pattern, pattern.edge(name))) {
+        hidden += span.to - span.from;
+    }
     return pattern.length(name) * (1.0 - hidden);
 }
 
@@ -3023,7 +3123,9 @@ TEST_CASE("a panel split along a plain line down a pleat's inner fold leaves the
     EXPECT((off.size() == 4), "the offcut too");
     const auto lines = [](const std::vector<Pleat>& in) {
         std::size_t count = 0;
-        for (const Pleat& pleat : in) count += static_cast<std::size_t>(std::ranges::count(pleat.lines, true));
+        for (const Pleat& pleat : in) {
+            count += static_cast<std::size_t>(std::ranges::count(pleat.lines, true));
+        }
         return count;
     };
     EXPECT((lines(kept) + lines(off) == 13), "but only the lines on its side: the twelve, the inner fold the cut runs along in both");

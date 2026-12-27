@@ -72,8 +72,11 @@ inline constexpr std::array stepGroups{
 };
 // The group the part is in, if any.
 constexpr const StepGroup* groupOf(StepPart part) {
-    for (const StepGroup& group : stepGroups)
-        if (group.has(part)) return &group;
+    for (const StepGroup& group : stepGroups) {
+        if (group.has(part)) {
+            return &group;
+        }
+    }
     return nullptr;
 }
 

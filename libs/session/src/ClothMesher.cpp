@@ -24,13 +24,17 @@ sim::ClothMesh withoutTheGone(const sim::ClothMesh& mesh, const Document& doc) {
     std::vector<std::optional<std::uint32_t>> now;  // each panel's place among those kept
     for (const sim::PanelMesh& panel : mesh.panels) {
         now.emplace_back();
-        if (!doc.contains(panel.panel)) continue;
+        if (!doc.contains(panel.panel)) {
+            continue;
+        }
         now.back() = static_cast<std::uint32_t>(kept.panels.size());
         kept.panels.push_back(panel);
     }
     for (sim::Stitch stitch : mesh.stitches) {
         const std::optional<std::uint32_t> a = now[stitch.panelA], b = now[stitch.panelB];
-        if (!a || !b) continue;
+        if (!a || !b) {
+            continue;
+        }
         stitch.panelA = *a;
         stitch.panelB = *b;
         kept.stitches.push_back(stitch);
@@ -41,7 +45,9 @@ sim::ClothMesh withoutTheGone(const sim::ClothMesh& mesh, const Document& doc) {
 std::vector<Placed> placesOf(const Document& doc, const sim::ClothMesh& mesh) {
     std::vector<Placed> places;
     for (const sim::PanelMesh& panelMesh : mesh.panels) {
-        if (!doc.contains(panelMesh.panel)) continue;
+        if (!doc.contains(panelMesh.panel)) {
+            continue;
+        }
         // The table places a panel that has no place in space of its own yet.
         Arrangement where = sim::arrangementOf(doc, panelMesh);
         where.anchor.reset();
@@ -65,7 +71,9 @@ bool ClothMesher::remesh(const Editor& editor, bool now, const KeptPanels& kept)
     // A panel taken away must leave the mesh at once: everything that shows
     // the mesh looks its panels up in the document.
     if (!fits(*m_mesh, doc)) {
-        if (m_making.mesh.valid()) changed |= takeIfMade(doc, true);
+        if (m_making.mesh.valid()) {
+            changed |= takeIfMade(doc, true);
+        }
         if (!fits(*m_mesh, doc)) {
             try {
                 make(editor, kept);
@@ -119,8 +127,12 @@ void ClothMesher::make(const Editor& editor, const KeptPanels& kept) {
 }
 
 bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
-    if (!m_making.mesh.valid()) return false;
-    if (!wait && m_making.mesh.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+    if (!m_making.mesh.valid()) {
+        return false;
+    }
+    if (!wait && m_making.mesh.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return false;
+    }
     std::shared_ptr<const sim::ClothMesh> made;
     try {
         made = m_making.mesh.get();
@@ -129,7 +141,9 @@ bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
         return false;
     }
     // Made before a panel was taken away: of no use; the next one is made at once.
-    if (!fits(*made, doc)) return false;
+    if (!fits(*made, doc)) {
+        return false;
+    }
     m_mesh = std::move(made);
     m_meshed = m_making.of;
     ++m_made;
@@ -145,14 +159,18 @@ void ClothMesher::couldNotMake(Of state, const char* why) {
 
 bool ClothMesher::arrange(const Document& doc, bool remeshed) {
     std::vector<Placed> places = placesOf(doc, *m_mesh);
-    if (!remeshed && places == m_places) return false;
+    if (!remeshed && places == m_places) {
+        return false;
+    }
     m_arranged = sim::arranged(doc, *m_mesh);
     m_places = std::move(places);
     return true;
 }
 
 void ClothMesher::forget() {
-    if (m_making.mesh.valid()) m_making.mesh.wait();
+    if (m_making.mesh.valid()) {
+        m_making.mesh.wait();
+    }
     m_making = {};
     m_mesh = std::make_shared<const sim::ClothMesh>();
     m_meshed = {};

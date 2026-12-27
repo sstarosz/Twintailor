@@ -30,8 +30,11 @@ struct Sheet {
 
 std::vector<bool> sewnAlong(const PanelMesh& mesh, const std::vector<EdgeRef>& edges) {
     std::vector<bool> sewn(mesh.points.size());
-    for (const EdgeRef& edge : edges)
-        for (const uint32_t i : mesh.along(edge)->points) sewn[i] = true;
+    for (const EdgeRef& edge : edges) {
+        for (const uint32_t i : mesh.along(edge)->points) {
+            sewn[i] = true;
+        }
+    }
     return sewn;
 }
 
@@ -62,7 +65,9 @@ TEST_CASE("a panel that is made longer keeps the spots it had, and grows at its 
     now.anchor = was.anchor + Vec2{0.0, now.points[now.along(sheet.rect.top())->points[0]].y - was.points[was.along(sheet.rect.top())->points[0]].y};
     const std::vector<Spot> spots = spotsBefore(now, sewnAlong(now, {sheet.rect.left(), sheet.rect.right(), sheet.rect.top()}), was);
     double off = 0.0;
-    for (std::size_t i = 0; i < spots.size(); ++i) off = std::max(off, length(spots[i].at - (now.points[i] + was.anchor - now.anchor)));
+    for (std::size_t i = 0; i < spots.size(); ++i) {
+        off = std::max(off, length(spots[i].at - (now.points[i] + was.anchor - now.anchor)));
+    }
     EXPECT((off < 1e-9), "every point has its own spot, those of the new cloth below the old hem");
 }
 
@@ -79,8 +84,11 @@ TEST_CASE("a crease that moves in its panel keeps its place in the drape")
     const std::vector<Spot> spots = spotsBefore(now, std::vector<bool>(now.points.size()), was);
     REQUIRE(!now.hinges.empty());
     double off = 0.0;
-    for (const Hinge& hinge : now.hinges)
-        for (const uint32_t i : {hinge.a, hinge.b}) off = std::max(off, std::abs(spots[i].at.x - was.creases[0].start.x));
+    for (const Hinge& hinge : now.hinges) {
+        for (const uint32_t i : {hinge.a, hinge.b}) {
+            off = std::max(off, std::abs(spots[i].at.x - was.creases[0].start.x));
+        }
+    }
     EXPECT((off < 1e-6), "the crease's points take the places the crease had");
 }
 
@@ -90,7 +98,9 @@ namespace {
 double furthestFromItself(const PanelMesh& now, const std::vector<EdgeRef>& sewn, const PanelMesh& was) {
     const std::vector<Spot> spots = spotsBefore(now, sewnAlong(now, sewn), was);
     double off = 0.0;
-    for (std::size_t i = 0; i < spots.size(); ++i) off = std::max(off, length(spots[i].at - (now.points[i] + was.anchor - now.anchor)));
+    for (std::size_t i = 0; i < spots.size(); ++i) {
+        off = std::max(off, length(spots[i].at - (now.points[i] + was.anchor - now.anchor)));
+    }
     return off;
 }
 
@@ -143,8 +153,11 @@ TEST_CASE("a panel that is cut keeps the place of what is left of it")
     REQUIRE(now.along(sheet.rect.top()) != nullptr);
     now.anchor = was.anchor;  // as the session keeps it
     std::vector<EdgeRef> sewn;
-    for (const EdgeParticles& edge : now.edges)
-        if (was.along(edge.whole)) sewn.push_back(edge.edge);
+    for (const EdgeParticles& edge : now.edges) {
+        if (was.along(edge.whole)) {
+            sewn.push_back(edge.edge);
+        }
+    }
     REQUIRE(sewn.size() == 3);
     EXPECT((furthestFromItself(now, sewn, was) < 1e-6), "the shorter sides are not spread over all of the sides there were");
 }
@@ -178,9 +191,13 @@ TEST_CASE("pleats folded into a panel are laid over the cloth that hung there, l
     int turns = 0;
     for (std::size_t k = 2; k < top.points.size(); ++k) {
         const double before = spots[top.points[k - 1]].at.x - spots[top.points[k - 2]].at.x, after = spots[top.points[k]].at.x - spots[top.points[k - 1]].at.x;
-        if (before * after < 0.0) ++turns;
+        if (before * after < 0.0) {
+            ++turns;
+        }
     }
-    for (const Hinge& hinge : now.hinges) furthest = std::max(furthest, std::abs(spots[hinge.a].at.x - spots[hinge.b].at.x));
+    for (const Hinge& hinge : now.hinges) {
+        furthest = std::max(furthest, std::abs(spots[hinge.a].at.x - spots[hinge.b].at.x));
+    }
     std::printf("      pleats laid over a drape: %d turns, %.2f to %.2f cm above it, %.3f cm past it, folds lean %.3f cm\n", turns, lowest, highest, past, furthest);
     EXPECT((turns == 8), "the pleated edge turns back at each fold");
     EXPECT((lowest > -0.1 && highest > 0.2 && highest < 0.5), "the layers lie in front of the cloth, two of them over the lowest");
@@ -201,7 +218,9 @@ TEST_CASE("pleats taken out of a panel leave the cloth where their faces were")
     laid.points = folded.at;
     const Locator in(pleated);
     double under = 0.0, step = 0.0;
-    for (const Spot& spot : spots) under = std::max(under, std::abs(spot.above));
+    for (const Spot& spot : spots) {
+        under = std::max(under, std::abs(spot.above));
+    }
     const EdgeParticles& top = *plain.along(sheet.rect.top());
     for (std::size_t k = 1; k < top.points.size(); ++k) {
         const Vec2 a = in.find(spots[top.points[k - 1]].at).blend(laid.points.data()), b = in.find(spots[top.points[k]].at).blend(laid.points.data());

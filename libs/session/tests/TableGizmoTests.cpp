@@ -48,7 +48,9 @@ TEST_CASE("the scale gizmo follows the panel's own axes; the square between them
 
     // The square between the panel's own x (up the table) and y (to the left).
     Vec2 square{};
-    for (const Vec2& corner : planeCorners(scale)) square = {square.x + corner.x / 4.0, square.y + corner.y / 4.0};
+    for (const Vec2& corner : planeCorners(scale)) {
+        square = {square.x + corner.x / 4.0, square.y + corner.y / 4.0};
+    }
     EXPECT((std::abs(square.x - (10.0 - 0.3 * arrow)) < 1e-9 && std::abs(square.y - (20.0 + 0.3 * arrow)) < 1e-9), "the square stands between x and y");
     EXPECT((handleAt(scale, square) == TableHandle::Plane), "and is taken hold of there");
     const Factors both = scaleBy(scale, TableHandle::Plane, square, {10.0 + (square.x - 10.0) * 1.5, 20.0 + (square.y - 20.0) * 1.5});

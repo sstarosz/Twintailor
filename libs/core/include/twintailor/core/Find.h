@@ -18,7 +18,9 @@ constexpr auto* findBy(Items& items, const Value& value, Key key) {
 // What a find found; std::out_of_range, saying `why`, when it found nothing.
 template <class Item>
 constexpr Item& orThrow(Item* found, const char* why) {
-    if (!found) throw std::out_of_range(why);
+    if (!found) {
+        throw std::out_of_range(why);
+    }
     return *found;
 }
 

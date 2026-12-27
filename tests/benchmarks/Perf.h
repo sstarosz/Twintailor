@@ -46,17 +46,20 @@ double bestMilliseconds(Work work, int runs) {
 // smallest cache. About 10 ms on the machine the limits were set on.
 inline double yardstickMilliseconds() {
     std::vector<double> numbers(60000);
-    for (std::size_t i = 0; i < numbers.size(); ++i) numbers[i] = 1.0 + static_cast<double>(i % 977) * 0.01;
+    for (std::size_t i = 0; i < numbers.size(); ++i) {
+        numbers[i] = 1.0 + static_cast<double>(i % 977) * 0.01;
+    }
     volatile double keep = 0.0;
     return bestMilliseconds(
         [&] {
             double sum = 0.0;
-            for (int round = 0; round < 40; ++round)
+            for (int round = 0; round < 40; ++round) {
                 for (std::size_t i = 1; i < numbers.size(); ++i) {
                     const double apart = numbers[i] - numbers[i - 1] * 0.5;
                     sum += apart / std::sqrt(apart * apart + numbers[i]);
                     numbers[i - 1] = numbers[i - 1] * 0.999 + 0.001 * sum / (1.0 + static_cast<double>(i));
                 }
+            }
             keep = sum;
         },
         9);
@@ -71,12 +74,16 @@ public:
     std::size_t count() const { return m_times.size(); }
     double mean() const {
         double sum = 0.0;
-        for (const double t : m_times) sum += t;
+        for (const double t : m_times) {
+            sum += t;
+        }
         return m_times.empty() ? 0.0 : sum / static_cast<double>(m_times.size());
     }
     // The time that one frame in twenty is slower than.
     double slowestOneInTwenty() const {
-        if (m_times.empty()) return 0.0;
+        if (m_times.empty()) {
+            return 0.0;
+        }
         std::vector<double> sorted = m_times;
         std::sort(sorted.begin(), sorted.end());
         return sorted[static_cast<std::size_t>(static_cast<double>(sorted.size() - 1) * 0.95)];
@@ -95,9 +102,13 @@ public:
     Report(int argc, char** argv) {
         for (int i = 1; i < argc; ++i) {
             const std::string word = argv[i];
-            if (word == "--update") m_update = true;
-            else if (word == "--anyway") m_anyway = true;
-            else m_baselinePath = word;
+            if (word == "--update") {
+                m_update = true;
+            } else if (word == "--anyway") {
+                m_anyway = true;
+            } else {
+                m_baselinePath = word;
+            }
         }
 #ifdef NDEBUG
         m_judged = true;
@@ -107,7 +118,9 @@ public:
         std::string line;
         while (std::getline(file, line)) {
             const std::size_t tab = line.find('\t');
-            if (tab == std::string::npos || line.empty() || line[0] == '#') continue;
+            if (tab == std::string::npos || line.empty() || line[0] == '#') {
+                continue;
+            }
             m_baseline[line.substr(0, tab)] = std::stod(line.substr(tab + 1));
         }
         if (!worthRunning()) {
@@ -144,11 +157,17 @@ public:
         const bool over = milliseconds > scaledLimit;
         const bool failed = m_judged && !m_update && (regressed || over);
         char ratioText[32] = "      new";
-        if (ratio > 0.0) std::snprintf(ratioText, sizeof ratioText, "%9.2f", ratio);
+        if (ratio > 0.0) {
+            std::snprintf(ratioText, sizeof ratioText, "%9.2f", ratio);
+        }
         std::printf("%-46s %9.3f %9.2f %s  %s\n", name.c_str(), milliseconds, scaledLimit, ratioText,
                     failed ? (over ? "FAIL: over its limit" : "FAIL: slower than before") : "ok");
-        if (againstBaseline) m_measured.push_back({name, units});
-        if (failed) ++m_failures;
+        if (againstBaseline) {
+            m_measured.push_back({name, units});
+        }
+        if (failed) {
+            ++m_failures;
+        }
         return milliseconds;
     }
 
@@ -165,7 +184,9 @@ public:
     // A plain condition, for things that must hold whatever the machine.
     void expect(bool holds, const std::string& what) {
         std::printf("%s  %s\n", holds ? "ok  " : "FAIL", what.c_str());
-        if (!holds) ++m_failures;
+        if (!holds) {
+            ++m_failures;
+        }
     }
 
     int finish() {
@@ -176,7 +197,9 @@ public:
             }
             std::ofstream file(m_baselinePath, std::ios::trunc);
             file << "# Times in yardsticks (see tests/benchmarks/Perf.h). Written by --update; do not edit by hand.\n";
-            for (const Measured& m : m_measured) file << m.name << '\t' << m.units << '\n';
+            for (const Measured& m : m_measured) {
+                file << m.name << '\t' << m.units << '\n';
+            }
             std::printf("baseline written to %s\n", m_baselinePath.c_str());
             return file ? 0 : 1;
         }

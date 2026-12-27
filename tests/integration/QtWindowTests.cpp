@@ -127,10 +127,14 @@ Application& application() {
     static int argc = 1;
     static char name[] = "twintailor_qt_window_tests";
     static char* argv[] = {name, nullptr};
-    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
     // The off-screen platform finds no fonts of its own and draws every letter a square; with the screen's
     // fonts, words and cards are as wide as the window has them.
-    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
+    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) {
+        qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
+    }
     static Application& app = *new Application(argc, argv);
     static const bool themed = (theme::apply(app), true);
     (void)themed;
@@ -155,7 +159,9 @@ class EndsTheApplication : public Catch::EventListenerBase {
 public:
     using Catch::EventListenerBase::EventListenerBase;
     void testRunEnded(const Catch::TestRunStats&) override {
-        if (!QApplication::instance()) return;  // no test made it: listing the tests, say
+        if (!QApplication::instance()) {
+            return;  // no test made it: listing the tests, say
+        }
         QApplication::processEvents();
         QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         delete QApplication::instance();
@@ -185,13 +191,19 @@ struct Window {
     }
     const Document& doc() const { return window.session().document(); }
     PanelId panel(const std::string& name) const {
-        for (PanelId p : doc().panels())
-            if (doc().get(p).name == name) return p;
+        for (PanelId p : doc().panels()) {
+            if (doc().get(p).name == name) {
+                return p;
+            }
+        }
         FAIL("no panel " << name);
     }
     Param parameter(const std::string& name) const {
-        for (Param p : doc().parameters())
-            if (doc().get(p).name == name) return p;
+        for (Param p : doc().parameters()) {
+            if (doc().get(p).name == name) {
+                return p;
+            }
+        }
         FAIL("no parameter " << name);
     }
 };
@@ -219,12 +231,17 @@ void typeOnTable(TableView* table, const QString& text) {
 // A frame, and the layouts it asked for done, one pass of events after another.
 void settle(Window& w) {
     w.window.tick();
-    for (int i = 0; i < 5; ++i) QApplication::processEvents();
+    for (int i = 0; i < 5; ++i) {
+        QApplication::processEvents();
+    }
 }
 
 template <class T> OpId first(const Document& doc, PanelId panel) {
-    for (OpId op : doc.operations(panel))
-        if (std::holds_alternative<T>(doc.get(op))) return op;
+    for (OpId op : doc.operations(panel)) {
+        if (std::holds_alternative<T>(doc.get(op))) {
+            return op;
+        }
+    }
     FAIL("no such operation");
     return {};
 }
@@ -239,7 +256,9 @@ TEST_CASE("the window opens with its shelf, docks and two views", "[qt]")
     const QList<QAction*> row = w.window.shelf()->actionRow()->actions();
     EXPECT((row.indexOf(w.window.shelf()->resetSelected()) == row.indexOf(w.window.shelf()->reset()) + 1), "Reset the selected panels sits beside Reset, under the menu");
     EXPECT((w.window.shelf()->resetSelected()->icon().pixmap(24).toImage() != w.window.shelf()->reset()->icon().pixmap(24).toImage()), "and the two have pictures of their own");
-    for (const char* name : {"Outliner", "Parameters", "Attribute Editor"}) EXPECT((w.window.dock(name) != nullptr), std::string("there is a dock ") + name);
+    for (const char* name : {"Outliner", "Parameters", "Attribute Editor"}) {
+        EXPECT((w.window.dock(name) != nullptr), std::string("there is a dock ") + name);
+    }
     EXPECT((w.window.outliner()->panelsShown().size() == 2), "the Outliner lists the sample's two panels");
     EXPECT((w.window.parameters()->field(w.parameter("chest"))->text() == "96"), "a parameter shows its unit");
     EXPECT((w.window.space()->isVisible() && w.window.table()->isVisible()), "both views are shown, side by side");
@@ -251,22 +270,29 @@ TEST_CASE("undo, play and reset sit in a row under the menu; the tools and view 
     Shelf& shelf = *w.window.shelf();
     const auto shownIn = [&](QAction* action) {
         int bars = 0;
-        for (QToolBar* bar : w.window.findChildren<QToolBar*>())
-            if (bar->actions().contains(action)) ++bars;
+        for (QToolBar* bar : w.window.findChildren<QToolBar*>()) {
+            if (bar->actions().contains(action)) {
+                ++bars;
+            }
+        }
         return bars;
     };
     EXPECT((w.window.toolBarArea(shelf.actionRow()) == Qt::TopToolBarArea), "the action row is at the top, above the shelf");
     EXPECT((w.window.toolBarArea(shelf.toolbox()) == Qt::LeftToolBarArea), "the toolbox is at the left edge, beside the docks");
     EXPECT((shelf.actionRow()->geometry().top() < shelf.parentWidget()->geometry().top()), "and the action row is above the shelf");
     EXPECT((shelf.toolbox()->geometry().right() <= w.window.dock("Outliner")->geometry().left()), "the toolbox is left of the Outliner");
-    for (QAction* action : {shelf.undo(), shelf.redo(), shelf.simulate(), shelf.reset()})
+    for (QAction* action : {shelf.undo(), shelf.redo(), shelf.simulate(), shelf.reset()}) {
         EXPECT((shelf.actionRow()->actions().contains(action) && shownIn(action) == 1), "undo, redo, simulate and reset are in the action row only");
-    for (Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale})
+    }
+    for (Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale}) {
         EXPECT((shelf.toolbox()->actions().contains(shelf.action(tool)) && shownIn(shelf.action(tool)) == 1), std::string(nameOf(tool)) + " is in the toolbox only");
-    for (ViewLayout layout : {ViewLayout::SpaceOnly, ViewLayout::TableOnly, ViewLayout::SideBySide, ViewLayout::Stacked})
+    }
+    for (ViewLayout layout : {ViewLayout::SpaceOnly, ViewLayout::TableOnly, ViewLayout::SideBySide, ViewLayout::Stacked}) {
         EXPECT((shelf.toolbox()->actions().contains(shelf.layout(layout))), "the toolbox chooses how the views share the window");
-    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool)
+    }
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool) {
         EXPECT((shownIn(shelf.action(static_cast<Tool>(tool))) == 1), std::string(nameOf(static_cast<Tool>(tool))) + " is shown in one place");
+    }
 }
 
 TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole panels, the body, the panel's formulas and place", "[qt]")
@@ -274,17 +300,25 @@ TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole pan
     Window w;
     Shelf& shelf = *w.window.shelf();
     QToolBar* draft = nullptr;
-    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
-        if (bar->actions().contains(shelf.action(Tool::Rectangle))) draft = bar;
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>()) {
+        if (bar->actions().contains(shelf.action(Tool::Rectangle))) {
+            draft = bar;
+        }
+    }
     REQUIRE(draft != nullptr);
     std::vector<std::vector<QAction*>> groups(1);
     for (QAction* action : draft->actions()) {
-        if (action->isSeparator()) groups.emplace_back();
-        else groups.back().push_back(action);
+        if (action->isSeparator()) {
+            groups.emplace_back();
+        } else {
+            groups.back().push_back(action);
+        }
     }
     const auto toolsOf = [&](std::initializer_list<Tool> tools) {
         std::vector<QAction*> actions;
-        for (Tool tool : tools) actions.push_back(shelf.action(tool));
+        for (Tool tool : tools) {
+            actions.push_back(shelf.action(tool));
+        }
         return actions;
     };
     REQUIRE(groups.size() == 6);
@@ -369,8 +403,11 @@ TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section 
         for (const PanelId panel : w.doc().panels()) {
             w.window.select(panel);
             w.window.tick();
-            for (QPushButton* header : editor.findChildren<QPushButton*>("sectionHeader"))
-                if (!header->isChecked()) header->click();
+            for (QPushButton* header : editor.findChildren<QPushButton*>("sectionHeader")) {
+                if (!header->isChecked()) {
+                    header->click();
+                }
+            }
             // Opened sections are laid out, then the scroll area fits what they hold: two rounds of events.
             QApplication::processEvents();
             QApplication::processEvents();
@@ -388,15 +425,21 @@ TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it k
     EXPECT((simulate->shortcut() == QKeySequence("Space")), "Space is the simulation's key");
     w.window.space()->key(QKeyCombination(Qt::Key_Space));
     EXPECT((simulate->isChecked() && simulate->text() == "Pause"), "Space starts it, and the button now says Pause");
-    for (int i = 0; i < 10; ++i) w.window.tick();
+    for (int i = 0; i < 10; ++i) {
+        w.window.tick();
+    }
     const double time = w.window.session().cloth().time;
     EXPECT((time > 0.0), "the cloth moves");
     w.window.space()->key(QKeyCombination(Qt::Key_Space));
     EXPECT((!simulate->isChecked() && simulate->text() == "Simulate"), "Space again pauses it");
-    for (int i = 0; i < 10; ++i) w.window.tick();
+    for (int i = 0; i < 10; ++i) {
+        w.window.tick();
+    }
     EXPECT((w.window.session().cloth().time == time), "paused, the cloth stands still");
     w.window.space()->key(QKeyCombination(Qt::Key_Space));
-    for (int i = 0; i < 10; ++i) w.window.tick();
+    for (int i = 0; i < 10; ++i) {
+        w.window.tick();
+    }
     EXPECT((w.window.session().cloth().time > time), "and starts again where it was");
 }
 
@@ -406,7 +449,9 @@ TEST_CASE("Reset is undone from the window, and a redone one stops the cloth", "
     const session::Session& session = w.window.session();
     QAction* simulate = w.window.shelf()->simulate();
     simulate->setChecked(true);
-    for (int i = 0; i < 20; ++i) w.window.tick();
+    for (int i = 0; i < 20; ++i) {
+        w.window.tick();
+    }
     simulate->setChecked(false);
     w.window.tick();
     const double time = session.cloth().time;
@@ -494,11 +539,12 @@ TEST_CASE("a number field holds the number alone, and its unit is written right 
         const QImage picture = field->grab().toImage();
         const int frame = 4 * static_cast<int>(picture.devicePixelRatio());
         int drawn = 0;
-        for (int y = frame; y < picture.height() - frame; ++y)
+        for (int y = frame; y < picture.height() - frame; ++y) {
             for (int x = std::max(frame, static_cast<int>(picture.width() * from)); x < std::min(picture.width() - frame, static_cast<int>(picture.width() * to)); ++x) {
                 const QColor colour = picture.pixelColor(x, y);
                 drawn += std::abs(colour.red() - theme::quiet.red()) + std::abs(colour.green() - theme::quiet.green()) + std::abs(colour.blue() - theme::quiet.blue()) < 60 ? 1 : 0;
             }
+        }
         return drawn;
     };
     type(field, "104");
@@ -533,8 +579,11 @@ TEST_CASE("an open layer's fields show their units; a change that breaks the pan
     const PanelId front = w.panel("front");
     w.window.select(front);
     OpId underarm;
-    for (OpId op : w.doc().operations(front))
-        if (const AddPoint* point = std::get_if<AddPoint>(&w.doc().get(op)); point && point->at.edge.role == static_cast<uint16_t>(Rect::Edge::Right)) underarm = op;
+    for (OpId op : w.doc().operations(front)) {
+        if (const AddPoint* point = std::get_if<AddPoint>(&w.doc().get(op)); point && point->at.edge.role == static_cast<uint16_t>(Rect::Edge::Right)) {
+            underarm = op;
+        }
+    }
     w.window.attributes()->openLayer(underarm);
     REQUIRE(w.window.attributes()->isOpen(underarm));
     ValueField* position = w.window.attributes()->field(underarm, FieldId{0});
@@ -549,8 +598,11 @@ TEST_CASE("an open layer's fields show their units; a change that breaks the pan
     w.window.attributes()->openLayer(rect);
     settle(w);
     // In sight, as a field typed in is.
-    for (QWidget* up = w.window.attributes()->field(rect, FieldId{0}); up; up = up->parentWidget())
-        if (auto* scroll = qobject_cast<QScrollArea*>(up)) scroll->ensureWidgetVisible(w.window.attributes()->field(rect, FieldId{0}));
+    for (QWidget* up = w.window.attributes()->field(rect, FieldId{0}); up; up = up->parentWidget()) {
+        if (auto* scroll = qobject_cast<QScrollArea*>(up)) {
+            scroll->ensureWidgetVisible(w.window.attributes()->field(rect, FieldId{0}));
+        }
+    }
     settle(w);
     type(w.window.attributes()->field(rect, FieldId{0}), "-5");
     EXPECT((asNumber(std::get<Rect>(w.doc().get(rect)).width) != -5.0), "a width below nothing is refused");
@@ -593,7 +645,9 @@ TEST_CASE("simulate runs the cloth; copy and instance add a panel beside", "[qt]
 {
     Window w;
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 20; ++i) w.window.tick();
+    for (int i = 0; i < 20; ++i) {
+        w.window.tick();
+    }
     EXPECT((w.window.session().clothShown() && w.window.session().cloth().time > 0.2), "Simulate lets the cloth fall");
     w.window.shelf()->reset()->trigger();
     w.window.tick();
@@ -633,8 +687,11 @@ struct Table : Window {
         const Panel& placed = doc().get(panel);
         Vec2 best{};
         double most = -1e300;
-        for (const Vertex& v : shape.vertices)
-            if (const double along = v.position.x * x + v.position.y * y; along > most) most = along, best = v.position;
+        for (const Vertex& v : shape.vertices) {
+            if (const double along = v.position.x * x + v.position.y * y; along > most) {
+                most = along, best = v.position;
+            }
+        }
         const Vec2 on = turned(best, placed.angle);
         return on + placed.at;
     }
@@ -662,7 +719,9 @@ void click(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) {
 // Presses, moves there in a few steps, and lets go, as a hand does.
 void drag(TableView* table, QPointF from, QPointF to, Qt::KeyboardModifiers keys = {}) {
     send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, keys);
-    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, from + (to - from) * (i / 5.0), Qt::NoButton, Qt::LeftButton, keys);
+    for (int i = 1; i <= 5; ++i) {
+        send(table, QEvent::MouseMove, from + (to - from) * (i / 5.0), Qt::NoButton, Qt::LeftButton, keys);
+    }
     send(table, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, keys);
 }
 
@@ -730,7 +789,9 @@ TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the
     drag(w.table(), at, by(at, w.table(), 7.3, 2.1), Qt::ControlModifier);
     // The grid's step at this zoom, as the table draws it.
     double step = 0.1;
-    while (step * w.table()->scale() < 12.0) step *= 10.0;
+    while (step * w.table()->scale() < 12.0) {
+        step *= 10.0;
+    }
     const double x = w.doc().get(plain).at.x, y = w.doc().get(plain).at.y;
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && std::abs(y / step - std::round(y / step)) < 1e-6), "Ctrl puts its place on the grid");
 
@@ -784,7 +845,9 @@ TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first mo
     // With Ctrl as well the free coordinate is on the grid and the other stays exactly where it was.
     drag(w.table(), from, by(from, w.table(), 7.3, 2.1), Qt::ShiftModifier | Qt::ControlModifier);
     double step = 0.1;
-    while (step * w.table()->scale() < 12.0) step *= 10.0;
+    while (step * w.table()->scale() < 12.0) {
+        step *= 10.0;
+    }
     const double x = w.corner(plain, 1, 1).x;
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && std::abs(w.corner(plain, 1, 1).y - top.y) < 1e-9), "Ctrl snaps x to the grid; y stays");
 }
@@ -914,8 +977,9 @@ TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last th
 {
     Table w;
     w.window.select(w.panel("plain"));
-    for (const auto& [tool, key] : {std::pair{Tool::Select, "Q"}, std::pair{Tool::Move, "W"}, std::pair{Tool::Rotate, "E"}, std::pair{Tool::Scale, "R"}})
+    for (const auto& [tool, key] : {std::pair{Tool::Select, "Q"}, std::pair{Tool::Move, "W"}, std::pair{Tool::Rotate, "E"}, std::pair{Tool::Scale, "R"}}) {
         EXPECT((w.window.shelf()->action(tool)->shortcut() == QKeySequence(key)), std::string(nameOf(tool)) + " is on " + key + ", as in Maya");
+    }
     EXPECT((w.window.shelf()->action(Tool::Rectangle)->shortcut().isEmpty()), "Rectangle has no key: R scales");
     w.window.tick();
     EXPECT((!w.table()->gizmo() && !w.window.space()->gizmo()), "Select shows no gizmo");
@@ -958,7 +1022,9 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
 
     drag(table, at, by(at, table, 7.3, 2.1), Qt::ShiftModifier | Qt::ControlModifier);
     double step = 0.1;
-    while (step * table->scale() < 12.0) step *= 10.0;
+    while (step * table->scale() < 12.0) {
+        step *= 10.0;
+    }
     const double x = w.doc().get(plain).at.x;
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && w.doc().get(plain).at.y == was.at.y), "with Ctrl as well, x is on the grid and y stays");
     w.window.shelf()->undo()->trigger();
@@ -1193,8 +1259,11 @@ TEST_CASE("the Crease tool folds the cloth along a line with a click, and along 
         const auto written = [&](Vec2 place, double above, double below) {
             const QPointF on = table->toScreen(place);
             int drawn = 0;
-            for (double y = on.y() - above; y <= on.y() + below; y += 0.5)
-                for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 0.5) drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
+            for (double y = on.y() - above; y <= on.y() + below; y += 0.5) {
+                for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 0.5) {
+                    drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
+                }
+            }
             return drawn;
         };
         const Vec2 bottom = between(bottomLeft, bottomRight, 0.5), top = between(topLeft, topRight, 0.5);
@@ -1345,7 +1414,9 @@ TEST_CASE("a trousers leg's knee width: a line from side to side, then its lengt
         const std::vector<Vec2> loop = outlinePoints(shape());
         for (std::size_t i = 0; i < loop.size(); ++i) {
             const Vec2 a = loop[i], b = loop[(i + 1) % loop.size()];
-            if ((a.y - height) * (b.y - height) > 0.0 || a.y == b.y) continue;
+            if ((a.y - height) * (b.y - height) > 0.0 || a.y == b.y) {
+                continue;
+            }
             const double x = a.x + (b.x - a.x) * (height - a.y) / (b.y - a.y);
             best = right ? std::max(best, x) : std::min(best, x);
         }
@@ -1403,7 +1474,9 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
     EXPECT((std::abs(shape().line(line).bulge - usual) < 0.01), "one undo takes the drag back");
     drag(table, handle, by(handle, table, 0, -30));
     EXPECT((shape().lines.size() == 1 && shape().line(line).bulge <= usual + 0.01), "pulled out of the panel it stays where it was: the line cannot leave the panel");
-    for (const auto& edge : shape().edges) EXPECT((std::isfinite(shape().length(edge.name))), "and the outline is whole");
+    for (const auto& edge : shape().edges) {
+        EXPECT((std::isfinite(shape().length(edge.name))), "and the outline is whole");
+    }
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
@@ -1561,7 +1634,9 @@ TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner
 
     const QPointF from = table->toScreen(topRight);
     send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
-    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, by(from, table, 0, i), Qt::NoButton, Qt::LeftButton, {});
+    for (int i = 1; i <= 5; ++i) {
+        send(table, QEvent::MouseMove, by(from, table, 0, i), Qt::NoButton, Qt::LeftButton, {});
+    }
     table->grab();
     EXPECT((!table->lengthLabels().empty()), "and while the corner is dragged");
     send(table, QEvent::MouseButtonRelease, by(from, table, 0, 5), Qt::LeftButton, Qt::NoButton, {});
@@ -1956,7 +2031,9 @@ TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new do
     Document other;
     const PanelId p = other.add(Panel{.name = "other"});
     const OpRef<Rect> otherRect = other.add(p, Rect{.width = 10_cm, .height = 10_cm});
-    while (!other.contains(typedInto)) other.add(p, AdjustPoint{.corner = otherRect.topRight(), .dx = 0_cm, .dy = 0_cm});
+    while (!other.contains(typedInto)) {
+        other.add(p, AdjustPoint{.corner = otherRect.topRight(), .dx = 0_cm, .dy = 0_cm});
+    }
     w.window.open(std::move(other), "other");
     EXPECT((table->lengthEditor() == nullptr), "a new document closes the bar");
 }
@@ -1993,7 +2070,9 @@ TEST_CASE("the cloth mesh can be drawn over the panels", "[qt]")
     Table w;
     EXPECT((!w.table()->meshShown()), "it is not shown at first");
     w.window.shelf()->mesh()->setChecked(true);
-    for (int i = 0; i < 3 && !w.table()->meshShown(); ++i) w.window.tick();
+    for (int i = 0; i < 3 && !w.table()->meshShown(); ++i) {
+        w.window.tick();
+    }
     EXPECT((w.table()->meshShown()), "the switch on the shelf shows it");
     w.window.shelf()->mesh()->setChecked(false);
     w.window.tick();
@@ -2009,7 +2088,9 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
         EXPECT((!w.window.space()->problem().isEmpty()), "without Vulkan the view says why");
         SKIP("No Vulkan on this machine: " << w.window.space()->problem().toStdString());
     }
-    for (int i = 0; i < 3; ++i) w.window.tick();
+    for (int i = 0; i < 3; ++i) {
+        w.window.tick();
+    }
     const render::Picture* picture = w.window.space()->picture();
     REQUIRE(picture != nullptr);
     REQUIRE(picture->width > 0);
@@ -2021,11 +2102,12 @@ TEST_CASE("the 3D view draws the body and the cloth with Vulkan, or says why it 
     const auto amberPixels = [&] {
         int count = 0;
         const render::Picture* now = w.window.space()->picture();
-        for (int y = 0; y < now->height; y += 2)
+        for (int y = 0; y < now->height; y += 2) {
             for (int x = 0; x < now->width; x += 2) {
                 const render::Colour c = now->at(x, y);
                 count += c.red > 0.3f && c.red > c.blue * 1.08f && c.green > c.blue;
             }
+        }
         return count;
     };
     const int before = amberPixels();
@@ -2038,7 +2120,9 @@ TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames every
 {
     Window w;
     SpaceView* space = w.window.space();
-    if (space->drawing() == SpaceView::Drawing::Nothing) SKIP("No Vulkan on this machine: " << space->problem().toStdString());
+    if (space->drawing() == SpaceView::Drawing::Nothing) {
+        SKIP("No Vulkan on this machine: " << space->problem().toStdString());
+    }
     w.window.tick();
     const render::OrbitCamera framed = space->camera();
 
@@ -2089,8 +2173,11 @@ TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame e
 
     const PanelId front = w.panel("front");
     std::vector<Vec2> points;
-    for (const session::TableCorner& corner : corners())
-        if (corner.panel == front) points.push_back(corner.at);
+    for (const session::TableCorner& corner : corners()) {
+        if (corner.panel == front) {
+            points.push_back(corner.at);
+        }
+    }
     const std::optional<Bounds> box = bounds(points);
     REQUIRE(box);
     w.window.select(front);
@@ -2115,8 +2202,11 @@ TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame e
                "F in 3D frames the selected panel");
     }
 
-    for (QAction* action : w.window.findChildren<QAction*>())
-        if (action->text() == "Frame everything") action->trigger();
+    for (QAction* action : w.window.findChildren<QAction*>()) {
+        if (action->text() == "Frame everything") {
+            action->trigger();
+        }
+    }
     EXPECT((std::abs(table->scale() - whole) < 1e-9 && length(shown() - wholeMiddle) < 1e-9), "View > Frame everything keeps framing everything");
 
     emit table->gestured(session::SelectCorners{{}, session::Pick::Replace});
@@ -2165,8 +2255,11 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
 
     // The panel nearest the camera, which looks at the body from the front.
     PanelId front = w.doc().panels().front();
-    for (PanelId p : w.doc().panels())
-        if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) front = p;
+    for (PanelId p : w.doc().panels()) {
+        if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) {
+            front = p;
+        }
+    }
     const Arrangement before = w.doc().get(front).arrangement;
     const Vec3 centre = before.at;
     const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), centre);
@@ -2216,8 +2309,11 @@ namespace {
 std::pair<PanelId, render::PicturePoint> frontPanel(const Window& w) {
     const SpaceView& space = *w.window.space();
     PanelId front = w.doc().panels().front();
-    for (PanelId p : w.doc().panels())
-        if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) front = p;
+    for (PanelId p : w.doc().panels()) {
+        if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) {
+            front = p;
+        }
+    }
     const Vec3 at = w.doc().get(front).arrangement.at;
     const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), at);
     REQUIRE(middle.has_value());
@@ -2306,8 +2402,11 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
     const std::vector<OpId> operations = w.doc().operations(front);
     REQUIRE(operations.size() == layers + 1);
     const Scale* added = nullptr;
-    for (OpId op : operations)
-        if (const Scale* s = std::get_if<Scale>(&w.doc().get(op))) added = s;
+    for (OpId op : operations) {
+        if (const Scale* s = std::get_if<Scale>(&w.doc().get(op))) {
+            added = s;
+        }
+    }
     REQUIRE(added != nullptr);
     EXPECT((std::abs(*asNumber(added->x) - 1.5) < 0.03 && asNumber(added->y) == 1.0), "a Scale layer of about 150 % along the panel's own x");
     EXPECT((w.doc().get(front).arrangement.at.x == before.at.x), "scaling is shape: the panel's place stays");
@@ -2338,7 +2437,9 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
 
     // Drape it, then drag the playing cloth: the cloth is held, the document stays.
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     REQUIRE(w.window.session().clothShown());
     const std::string pattern = toText(w.doc());
     // Off the middle again, so that the press is on the cloth and not on the gizmo.
@@ -2359,7 +2460,9 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     const PanelId front = frontPanel(w).first;
     w.window.select(front);
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
     const session::Session& session = w.window.session();
@@ -2378,23 +2481,35 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
         const double scale = space.inPicture({1, 1}).x;
         const QPointF from = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
         held = false;
-        if (surface) send(surface, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
-        else space.press(from, Qt::LeftButton, {});
+        if (surface) {
+            send(surface, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
+        } else {
+            space.press(from, Qt::LeftButton, {});
+        }
         for (int step = 1; step <= 5; ++step) {
             const QPointF to = from + QPointF(8.0 * step, -4.0 * step);
-            if (surface) send(surface, QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, {});
-            else space.moveTo(to, Qt::LeftButton, {});
+            if (surface) {
+                send(surface, QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, {});
+            } else {
+                space.moveTo(to, Qt::LeftButton, {});
+            }
             w.window.tick();
             held = held || session.pulling();
         }
-        if (surface) send(surface, QEvent::MouseButtonRelease, from + QPointF(40.0, -20.0), Qt::LeftButton, Qt::NoButton, {});
-        else space.release(Qt::LeftButton);
+        if (surface) {
+            send(surface, QEvent::MouseButtonRelease, from + QPointF(40.0, -20.0), Qt::LeftButton, Qt::NoButton, {});
+        } else {
+            space.release(Qt::LeftButton);
+        }
         w.window.tick();
     };
     const auto moved = [&](const sim::Placement& was) {
         double most = 0.0;
-        for (std::size_t p = 0; p < was.size(); ++p)
-            for (std::size_t i = 0; i < was[p].size(); ++i) most = std::max(most, length(session.cloth().positions[p][i] - was[p][i]));
+        for (std::size_t p = 0; p < was.size(); ++p) {
+            for (std::size_t i = 0; i < was[p].size(); ++i) {
+                most = std::max(most, length(session.cloth().positions[p][i] - was[p][i]));
+            }
+        }
         return most;
     };
 
@@ -2491,8 +2606,9 @@ TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is n
     EXPECT((!session.panelShown(plain)), "H hides the selected panel in 3D");
     QTest::keyClick(w.table(), 'h');
     EXPECT((session.panelShown(plain)), "and H again shows it");
-    for (int tool = 0; tool <= static_cast<int>(Tool::MeasureAlong); ++tool)
+    for (int tool = 0; tool <= static_cast<int>(Tool::MeasureAlong); ++tool) {
         EXPECT((w.window.shelf()->action(static_cast<Tool>(tool))->shortcut() != QKeySequence(Qt::Key_H)), "no tool takes H");
+    }
 }
 
 // #77
@@ -2568,8 +2684,11 @@ TEST_CASE("Shift+F freezes the selected panels, the row's snowflake one of them,
 
     Outliner& outliner = *w.window.outliner();
     QTreeWidgetItem* row = nullptr;
-    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
-        if ((*it)->text(0) == "plain") row = *it;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it) {
+        if ((*it)->text(0) == "plain") {
+            row = *it;
+        }
+    }
     REQUIRE(row != nullptr);
     const QPointF flake(outliner.columnViewportPosition(Outliner::freezeColumn) + outliner.columnWidth(Outliner::freezeColumn) / 2.0, outliner.visualItemRect(row).center().y());
     REQUIRE(outliner.viewport()->rect().contains(flake.toPoint()));
@@ -2590,8 +2709,11 @@ TEST_CASE("the button of an Outliner's row under the pointer is lit, and no othe
     Table w;
     Outliner& outliner = *w.window.outliner();
     QTreeWidgetItem* row = nullptr;
-    for (QTreeWidgetItemIterator it(&outliner); *it; ++it)
-        if ((*it)->text(0) == "plain") row = *it;
+    for (QTreeWidgetItemIterator it(&outliner); *it; ++it) {
+        if ((*it)->text(0) == "plain") {
+            row = *it;
+        }
+    }
     REQUIRE(row != nullptr);
     const auto middle = [&](int column) {
         return QPointF(outliner.columnViewportPosition(column) + outliner.columnWidth(column) / 2.0, outliner.visualItemRect(row).center().y());
@@ -2603,13 +2725,19 @@ TEST_CASE("the button of an Outliner's row under the pointer is lit, and no othe
     const std::array buttons{Outliner::eyeColumn, Outliner::activeColumn, Outliner::freezeColumn};
     send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
     std::vector<QImage> plain;
-    for (const int column : buttons) plain.push_back(lookOf(column));
+    for (const int column : buttons) {
+        plain.push_back(lookOf(column));
+    }
     for (const int over : buttons) {
         send(outliner.viewport(), QEvent::MouseMove, middle(over), Qt::NoButton, Qt::NoButton, {});
-        for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT((lookOf(buttons[i]) == plain[i]) == (buttons[i] != over), "the one under the pointer looks different, the others do not");
+        for (std::size_t i = 0; i < buttons.size(); ++i) {
+            EXPECT((lookOf(buttons[i]) == plain[i]) == (buttons[i] != over), "the one under the pointer looks different, the others do not");
+        }
     }
     send(outliner.viewport(), QEvent::MouseMove, middle(0), Qt::NoButton, Qt::NoButton, {});
-    for (std::size_t i = 0; i < buttons.size(); ++i) EXPECT(lookOf(buttons[i]) == plain[i], "and none does once the pointer is off them");
+    for (std::size_t i = 0; i < buttons.size(); ++i) {
+        EXPECT(lookOf(buttons[i]) == plain[i], "and none does once the pointer is off them");
+    }
 }
 
 // #207
@@ -2625,9 +2753,11 @@ TEST_CASE("a length label on the table keeps clear of the panels' names: the rig
     table.fit();
     table.grab();  // painted: the labels and names are where they are seen
     REQUIRE((!table.lengthLabels().empty() && !table.nameBoxes().empty()));
-    for (const auto& [label, edge] : table.lengthLabels())
-        for (const auto& [name, panel] : table.nameBoxes())
+    for (const auto& [label, edge] : table.lengthLabels()) {
+        for (const auto& [name, panel] : table.nameBoxes()) {
             EXPECT((!label.intersects(name)), "a length label is not drawn over " + w.doc().get(panel).name);
+        }
+    }
 }
 
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
@@ -2669,7 +2799,9 @@ TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the
 
     // Playing: the dot stays with the spot of the cloth.
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
     EXPECT((dotted(firstOnTable) && dotsIn3D() == 1), "the cloth moved, and the dot is still on the same spot");
@@ -2698,22 +2830,30 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
     // How far the nearest particle of the panel is from a point.
     const auto fromCloth = [&](Vec3 at) {
         double least = 1e9;
-        for (std::size_t p = 0; p < session.shownMesh().panels.size(); ++p)
-            if (session.shownMesh().panels[p].panel == front)
-                for (const Vec3& particle : session.shownPositions()[p]) least = std::min(least, length(particle - at));
+        for (std::size_t p = 0; p < session.shownMesh().panels.size(); ++p) {
+            if (session.shownMesh().panels[p].panel == front) {
+                for (const Vec3& particle : session.shownPositions()[p]) {
+                    least = std::min(least, length(particle - at));
+                }
+            }
+        }
         return least;
     };
     const auto onGizmo = [&](Vec3 point) { return *render::pictureOf(space.view(), point); };
 
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 90; ++i) w.window.tick();  // past the seams being drawn shut, and falling
+    for (int i = 0; i < 90; ++i) {
+        w.window.tick();  // past the seams being drawn shut, and falling
+    }
 
     // Playing: a handle that is held does not run away with the falling cloth.
     const Vec3 falling = space.gizmo()->centre;
     EXPECT((falling.y < first.y - 5.0 && fromCloth(falling) < 1e-9), "while the cloth falls the gizmo falls with it");
     const QPointF middle = onView(space, onGizmo(falling));
     space.press(middle, Qt::LeftButton, {});
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     EXPECT((length(space.gizmo()->centre - falling) < 1e-9), "held, it stays where it was taken hold of");
     space.release(Qt::LeftButton);
     w.window.tick();
@@ -2762,8 +2902,11 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
     space.release(Qt::LeftButton);
     w.window.tick();
     double turned = 0.0;
-    for (std::size_t p = 0; p < drape.size(); ++p)
-        for (std::size_t i = 0; i < drape[p].size(); ++i) turned = std::max(turned, length(session.cloth().positions[p][i] - drape[p][i]));
+    for (std::size_t p = 0; p < drape.size(); ++p) {
+        for (std::size_t i = 0; i < drape[p].size(); ++i) {
+            turned = std::max(turned, length(session.cloth().positions[p][i] - drape[p][i]));
+        }
+    }
     EXPECT((turned > 5.0), "the panel's drape turned");
     EXPECT((fromCloth(carried) < 1e-6 && length(space.gizmo()->centre - carried) < 1e-6), "about the gizmo, which stays on its spot of the cloth");
 }
@@ -2838,7 +2981,9 @@ TEST_CASE("a layer dragged by its name leaves a gap where it will land, and move
     send(name, QEvent::MouseMove, at(start + QPoint(0, -20)), Qt::NoButton, Qt::LeftButton, {});
     send(name, QEvent::MouseMove, at(above), Qt::NoButton, Qt::LeftButton, {});
     EXPECT((row(hem.line)->graphicsEffect() != nullptr), "while dragging, its row stays behind as a dim gap");
-    for (const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(300); std::chrono::steady_clock::now() < until;) QApplication::processEvents();  // the rows slide
+    for (const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(300); std::chrono::steady_clock::now() < until;) {
+        QApplication::processEvents();  // the rows slide
+    }
     EXPECT((row(hem.line)->y() < row(hem.cut)->y()), "and the gap has moved above the cut already");
 
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 1), "but nothing is changed yet");
@@ -2940,7 +3085,9 @@ TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, 
     AttributeEditor& editor = *w.window.attributes();
     const std::vector<SeamId> seams = editor.seamsShown();
     REQUIRE(!seams.empty());
-    for (SeamId id : seams) EXPECT((w.doc().get(id).sews(front)), "only seams that touch the panel");
+    for (SeamId id : seams) {
+        EXPECT((w.doc().get(id).sews(front)), "only seams that touch the panel");
+    }
 
     const SeamId seam = seams.front();
     const Seam was = w.doc().get(seam);
@@ -2982,8 +3129,9 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     };
     const auto amberLines = [&] {
         int count = 0;
-        for (const render::Lines& lines : w.window.space()->scene()->lines)
+        for (const render::Lines& lines : w.window.space()->scene()->lines) {
             count += lines.lift > 0.0f && lines.colour.red == 1.0f && lines.colour.blue < 0.5f;
+        }
         return count;
     };
 
@@ -3041,8 +3189,11 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     };
     const auto surfacesOf = [&](PanelId panel) {
         std::vector<render::Surface> found;
-        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
-            if (surface.panel == panel) found.push_back(surface);
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces) {
+            if (surface.panel == panel) {
+                found.push_back(surface);
+            }
+        }
         return found;
     };
     REQUIRE(outliner.panelsShown().front() == front);
@@ -3062,7 +3213,9 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     EXPECT(w.window.selection().panel == back, "and the selection is as it was");
     const float stoodAt = surfacesOf(front)[0].points[0].y, fellFrom = surfacesOf(back)[0].points[0].y;
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 30; ++i) w.window.tick();
+    for (int i = 0; i < 30; ++i) {
+        w.window.tick();
+    }
     EXPECT(surfacesOf(front)[0].points[0].y == stoodAt, "simulating, it stands where it was");
     EXPECT(surfacesOf(back)[0].points[0].y != fellFrom, "while the other moves");
 
@@ -3112,8 +3265,11 @@ TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or
         w.window.tick();
     };
     const auto colourOf = [&](PanelId panel) {
-        for (const render::Surface& surface : space.scene()->surfaces)
-            if (surface.panel == panel) return std::array{surface.colour.red, surface.colour.green, surface.colour.blue};
+        for (const render::Surface& surface : space.scene()->surfaces) {
+            if (surface.panel == panel) {
+                return std::array{surface.colour.red, surface.colour.green, surface.colour.blue};
+            }
+        }
         FAIL("the panel is not drawn in 3D");
     };
 
@@ -3187,8 +3343,11 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
     EXPECT((action->text() == "See-through body" && action->isCheckable() && !action->isChecked()), "in the View menu, off at first");
     // The body's surface as the view has it: the one that is no panel's.
     const auto body = [&] {
-        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
-            if (!surface.panel) return surface;
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces) {
+            if (!surface.panel) {
+                return surface;
+            }
+        }
         FAIL("no body in the scene");
     };
     int drawn = 0;
@@ -3212,13 +3371,17 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
     EXPECT((outliner.bodySeeThroughHint().startsWith("See-through")), "and its row says so");
     EXPECT((w.window.selection().panel == front), "the selection is as it was");
     EXPECT((w.window.session().bodyPresent()), "the body is still shown, and in the simulation");
-    if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) EXPECT(drawn > 0, "and the 3D view is drawn again");
+    if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) {
+        EXPECT(drawn > 0, "and the 3D view is drawn again");
+    }
 
     drawn = 0;
     action->trigger();
     EXPECT((!w.window.session().bodySeeThrough() && body().colour.alpha == 1.0f), "the menu makes it solid again");
     EXPECT((outliner.bodySeeThroughHint().startsWith("Solid")), "and the row says that");
-    if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) EXPECT(drawn > 0, "drawn again");
+    if (w.window.space()->drawing() != SpaceView::Drawing::Nothing) {
+        EXPECT(drawn > 0, "drawn again");
+    }
 
     action->trigger();
     w.window.open(Document{}, "new");
@@ -3250,7 +3413,9 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     };
     const auto seamLines = [&] {
         int count = 0;
-        for (const render::Lines& lines : w.window.space()->scene()->lines) count += lines.lift > 0.0f;
+        for (const render::Lines& lines : w.window.space()->scene()->lines) {
+            count += lines.lift > 0.0f;
+        }
         return count;
     };
     const int all = seamLines();
@@ -3326,8 +3491,11 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
     REQUIRE(lengths != nullptr);
     const QString lengthsBefore = lengths->text();
     const auto summary = [&]() -> QLabel* {
-        for (QLabel* label : w.window.attributes()->findChildren<QLabel*>())
-            if (label->text().contains(QChar(0x00D7))) return label;  // "30 × 10 cm": the Rectangle's layer
+        for (QLabel* label : w.window.attributes()->findChildren<QLabel*>()) {
+            if (label->text().contains(QChar(0x00D7))) {
+                return label;  // "30 × 10 cm": the Rectangle's layer
+            }
+        }
         return nullptr;
     };
     bool summaryRemade = false;
@@ -3364,8 +3532,11 @@ TEST_CASE("on and off are told apart in the Outliner: an off panel's row is draw
     const PanelId driven = w.panel("driven");
     const auto rowOf = [&](PanelId panel) -> const QTreeWidgetItem* {
         const QTreeWidgetItem* panels = outliner.topLevelItem(3);
-        for (int i = 0; i < panels->childCount(); ++i)
-            if (panels->child(i)->text(0) == QString::fromStdString(w.doc().get(panel).name)) return panels->child(i);
+        for (int i = 0; i < panels->childCount(); ++i) {
+            if (panels->child(i)->text(0) == QString::fromStdString(w.doc().get(panel).name)) {
+                return panels->child(i);
+            }
+        }
         FAIL("the panel has no row");
     };
     // How bright a switch is drawn: the mean grey of its icon's opaque pixels.
@@ -3373,9 +3544,13 @@ TEST_CASE("on and off are told apart in the Outliner: an off panel's row is draw
         const QImage picture = row->icon(column).pixmap(16, 16).toImage();
         double sum = 0.0;
         int count = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x)
-                if (const QRgb pixel = picture.pixel(x, y); qAlpha(pixel) > 128) sum += qGray(pixel), ++count;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                if (const QRgb pixel = picture.pixel(x, y); qAlpha(pixel) > 128) {
+                    sum += qGray(pixel), ++count;
+                }
+            }
+        }
         REQUIRE(count > 0);
         return sum / count;
     };
@@ -3700,7 +3875,9 @@ TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth,
     QAction* simulate = w.window.shelf()->simulate();
     const PanelId plain = w.panel("plain");
     const auto frames = [&] {
-        for (int i = 0; i < 5; ++i) w.window.tick();
+        for (int i = 0; i < 5; ++i) {
+            w.window.tick();
+        }
     };
     const auto play = [&] {
         simulate->setChecked(true);
@@ -3860,7 +4037,9 @@ TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it
         QWidget* menu = QApplication::activePopupWidget();
         REQUIRE(menu != nullptr);
         QAction* plain = menu->findChild<QAction*>("formulaToNumber");
-        if (plain) plain->trigger();
+        if (plain) {
+            plain->trigger();
+        }
         menu->close();
         settle(w);
         return plain != nullptr;
@@ -3918,7 +4097,9 @@ TEST_CASE("a field driven by a parameter holds its name whole in the tooltip wit
     EXPECT((height->toolTip() == "= neck_width / 4 (4 cm)"), "a formula over a parameter is only shown whole");
     EXPECT((width->statusTip().isEmpty()), "the help line is left alone");
     QStringList uses;
-    for (const QLabel* label : w.window.parameters()->findChildren<QLabel*>("parameterUses")) uses << label->text();
+    for (const QLabel* label : w.window.parameters()->findChildren<QLabel*>("parameterUses")) {
+        uses << label->text();
+    }
     EXPECT((uses == QStringList{"2 uses", "1 use", "unused"}), "the Parameters dock says how many fields use each parameter");
 
     const auto menuOf = [&](ValueField* field) {
@@ -3932,7 +4113,9 @@ TEST_CASE("a field driven by a parameter holds its name whole in the tooltip wit
     const QMenu* others = menu->findChild<QMenu*>("useParameter");
     REQUIRE(others != nullptr);
     QStringList offered;
-    for (const QAction* action : others->actions()) offered << action->text();
+    for (const QAction* action : others->actions()) {
+        offered << action->text();
+    }
     EXPECT((offered == QStringList{"neck_width"}), "Use another parameter offers the other lengths, not the angle");
     others->actions().front()->trigger();
     menu->close();
@@ -3974,7 +4157,9 @@ void press(QWidget& widget, Qt::Key key, const QString& text = {}) {
 void typeKeys(ValueField& field, const QString& keys) {
     dragField(field, 0.0);
     REQUIRE(field.hasFocus());
-    for (QChar key : keys) press(field, static_cast<Qt::Key>(key.unicode()), QString(key));
+    for (QChar key : keys) {
+        press(field, static_cast<Qt::Key>(key.unicode()), QString(key));
+    }
 }
 
 // The band with a waist, in an active window, as on a desktop.
@@ -4008,8 +4193,12 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     REQUIRE(w.window.isActiveWindow());
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
-    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
-    for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool) {
+        keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
+    }
+    for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) {
+        keys += shelf.action(mode)->shortcut().toString();
+    }
     REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('2') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
 
     // Where nothing is typed in, these keys do reach the shortcuts: without that the rest would show nothing.
@@ -4060,7 +4249,9 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
 
     Outliner& outliner = *w.window.outliner();
     QTreeWidgetItemIterator row(&outliner);
-    while (*row && (*row)->text(0) != "plain") ++row;
+    while (*row && (*row)->text(0) != "plain") {
+        ++row;
+    }
     REQUIRE(*row != nullptr);
     outliner.setFocus();
     outliner.setCurrentItem(*row);
@@ -4141,7 +4332,9 @@ TEST_CASE("the body is hidden in 3D and taken out of the simulation together; th
     EXPECT((!w.window.session().bodyPresent()), "the body is hidden");
     const render::Scene& scene = *w.window.space()->scene();
     bool anyBody = false;
-    for (const render::Surface& surface : scene.surfaces) anyBody = anyBody || !surface.panel.has_value();
+    for (const render::Surface& surface : scene.surfaces) {
+        anyBody = anyBody || !surface.panel.has_value();
+    }
     EXPECT((!anyBody), "and not drawn in 3D");
     w.window.tick();
     EXPECT((w.window.outliner()->bodyShown() == "avatarV1.obj"), "the Outliner still names it");
@@ -4166,7 +4359,9 @@ std::vector<int> gridColumns(TableView* table) {
     std::vector<int> columns;
     for (int x = 0; x < picture.width(); ++x) {
         const QColor at = picture.pixelColor(x, 2);
-        if (at == QColor(32, 34, 39) || at == QColor(44, 47, 54)) columns.push_back(x);
+        if (at == QColor(32, 34, 39) || at == QColor(44, 47, 54)) {
+            columns.push_back(x);
+        }
     }
     return columns;
 }
@@ -4264,7 +4459,9 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     // One stitched point pulled under the floor and held there, where the one sewn to it cannot follow.
     const sim::Stitch stitch = session.cloth().mesh->stitches.front();
     emit w.window.space()->clothPulled(session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}, session::DragPhase::Begin);
-    for (int i = 0; i < 600; ++i) w.window.tick();
+    for (int i = 0; i < 600; ++i) {
+        w.window.tick();
+    }
     const QString said = w.window.attributes()->openShown(seam);
     EXPECT((said.startsWith("Left open: ") && said.endsWith(" cm apart. Move the panels closer, then Reset.")), said.toStdString());
     settle(w);
@@ -4299,14 +4496,18 @@ TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the seco
         const Pattern& shape = w.window.session().editor().shapes()[which.panel];
         const Edge& edge = shape.edge(which.edge);
         Vec2 low = shape.vertices[edge.start].position, high = shape.vertices[edge.end].position;
-        if (low.y > high.y) std::swap(low, high);
+        if (low.y > high.y) {
+            std::swap(low, high);
+        }
         const Panel& placed = w.doc().get(which.panel);
         return placed.at + low + (high - low) * up;
     };
     const auto near = [](Vec2 a, Vec2 b) { return std::hypot(a.x - b.x, a.y - b.y) < 1e-6; };
     // Whether the links join the two lower ends, and the two upper.
     const auto lowToLow = [&](const std::vector<std::pair<Vec2, Vec2>>& links) {
-        if (links.size() != 2) return false;
+        if (links.size() != 2) {
+            return false;
+        }
         return std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(sideA, 0)) && near(link.second, onEdge(sideB, 0)); }) &&
                std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(sideA, 1)) && near(link.second, onEdge(sideB, 1)); });
     };
@@ -4381,7 +4582,9 @@ TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves t
     const int outlinerBefore = w.window.dock("Outliner")->height();
 
     Document doc = w.doc();
-    for (int i = 0; i < 40; ++i) doc.add(Parameter{.name = "many_" + std::to_string(i), .value = 10_cm});
+    for (int i = 0; i < 40; ++i) {
+        doc.add(Parameter{.name = "many_" + std::to_string(i), .value = 10_cm});
+    }
     w.window.open(std::move(doc), "many parameters");
     w.window.tick();
     QApplication::processEvents();
@@ -4678,8 +4881,11 @@ TEST_CASE("the line under a field whose values differ gives one of them, or a nu
     type(field, "1");
     const std::vector<ValueLine*> lines = [&] {
         std::vector<ValueLine*> found;
-        for (ValueLine* each : editor->findChildren<ValueLine*>())
-            if (each->parentWidget() == field->parentWidget()) found.push_back(each);
+        for (ValueLine* each : editor->findChildren<ValueLine*>()) {
+            if (each->parentWidget() == field->parentWidget()) {
+                found.push_back(each);
+            }
+        }
         return found;
     }();
     REQUIRE(lines.size() == 1);
@@ -4730,7 +4936,9 @@ TEST_CASE("the grain and the wear order of several panels are shown and given on
     click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
     EXPECT((editor->grain()->text() == "0 to 45" && editor->wearOrder()->text() == "0 to 3"), "each field shows its range");
     for (ValueLine* line : editor->findChildren<ValueLine*>()) {
-        if (line->isHidden()) continue;
+        if (line->isHidden()) {
+            continue;
+        }
         line->resize(218, 18);
         const bool grain = line->parentWidget() == editor->grain()->parentWidget();
         const QPointF at = line->at(grain ? 45.0 : 1.2);
@@ -5037,8 +5245,11 @@ public:
             QWidget* modal = QApplication::activeModalWidget();
             if (auto* box = qobject_cast<QMessageBox*>(modal)) {
                 questions.push_back(box->text());
-                if (QAbstractButton* button = box->button(with)) button->click();
-                else box->reject();  // a box without that button: the test sees what did not happen
+                if (QAbstractButton* button = box->button(with)) {
+                    button->click();
+                } else {
+                    box->reject();  // a box without that button: the test sees what did not happen
+                }
             } else if (auto* files = qobject_cast<QFileDialog*>(modal)) {
                 ++fileDialogs;
                 fileFilters = files->nameFilters();
@@ -5202,7 +5413,9 @@ TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, an
     const QString cube = cubeFile(folder);
     const std::size_t points = w.window.session().bodySurface().points.size();
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 20; ++i) w.window.tick();
+    for (int i = 0; i < 20; ++i) {
+        w.window.tick();
+    }
     const double time = w.window.session().cloth().time;
 
     REQUIRE(w.window.loadAvatar(cube));
@@ -5263,7 +5476,9 @@ TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth 
     EXPECT((w.window.helpLine().contains("avatar") && !w.window.helpLine().startsWith("Playing")), "and the help line says what for");
     w.waitForTheBody();
     EXPECT(!bar->isVisible(), "ready: the bar goes");
-    for (int i = 0; i < 10; ++i) w.window.tick();
+    for (int i = 0; i < 10; ++i) {
+        w.window.tick();
+    }
     EXPECT((w.window.session().clothShown() && w.window.session().cloth().time > 0.0), "then it plays, with no second press");
     EXPECT(w.window.helpLine().startsWith("Playing"), "and says so");
 
@@ -5361,7 +5576,9 @@ struct Choosing {
     }
     QStringList facings() const {
         QStringList all;
-        for (int i = 0; i < facing->count(); ++i) all << facing->itemText(i);
+        for (int i = 0; i < facing->count(); ++i) {
+            all << facing->itemText(i);
+        }
         return all;
     }
 };
@@ -5370,7 +5587,9 @@ struct Choosing {
 template <class Points>
 std::pair<double, double> reachOf(const Points& points) {
     double low = 1e30, high = -1e30;
-    for (const auto& p : points) low = std::min<double>(low, p.y), high = std::max<double>(high, p.y);
+    for (const auto& p : points) {
+        low = std::min<double>(low, p.y), high = std::max<double>(high, p.y);
+    }
     return {low, high};
 }
 std::pair<double, double> reach(const Document& doc) {
@@ -5420,7 +5639,9 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
     EXPECT_NEAR(reach(w.doc()).second, 175.0, "175 cm tall");
     EXPECT((w.doc().avatar()->readAs.unit == 100.0 && w.doc().avatar()->readAs.moved != Vec3{}), "and how its file was read is kept");
     double middle = 0.0;
-    for (const Vec3& p : w.doc().avatar()->surface.points) middle += p.x;
+    for (const Vec3& p : w.doc().avatar()->surface.points) {
+        middle += p.x;
+    }
     EXPECT_NEAR(middle, 0.0, "in the middle");
 
     w.window.shelf()->undo()->trigger();
@@ -5515,7 +5736,9 @@ TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the 
     // What the 3D view reports meanwhile is not acted on.
     emit w.window.space()->panelClicked(std::nullopt, session::Pick::Replace);
     emit w.window.space()->gestured(session::MoveInSpace{front, {10, 0, 0}, session::DragPhase::Begin});
-    for (const Qt::Key key : {Qt::Key_Delete, Qt::Key_Space, Qt::Key_W}) emit w.window.space()->keyed(QKeyCombination(key));
+    for (const Qt::Key key : {Qt::Key_Delete, Qt::Key_Space, Qt::Key_W}) {
+        emit w.window.space()->keyed(QKeyCombination(key));
+    }
     EXPECT((toText(w.doc()) == pattern && w.window.selection().panel == front && !w.window.shelf()->simulate()->isChecked()), "the pattern and the choice stay");
 
     emit w.window.space()->keyed(QKeyCombination(Qt::Key_Escape));
@@ -5547,7 +5770,9 @@ TEST_CASE("each file dialog starts in the folder of the last file of its kind, a
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-folder-XXXXXX");
     REQUIRE(folder.isValid());
     const QString settings = folder.filePath("settings.ini");
-    for (const char* name : {"patterns", "bodies", "exports"}) REQUIRE(QDir(folder.path()).mkdir(name));
+    for (const char* name : {"patterns", "bodies", "exports"}) {
+        REQUIRE(QDir(folder.path()).mkdir(name));
+    }
     const auto sub = [&](const char* name) { return QDir(folder.filePath(name)).canonicalPath(); };
     const QString patterns = sub("patterns"), bodies = sub("bodies"), exports = sub("exports");
     const QString cube = bodies + "/cube.obj";
@@ -5563,7 +5788,9 @@ TEST_CASE("each file dialog starts in the folder of the last file of its kind, a
         QObject::connect(&look, &QTimer::timeout, [&] {
             if (auto* files = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) {
                 start.folder = files->directory().canonicalPath();
-                if (!files->selectedFiles().isEmpty()) start.name = QFileInfo(files->selectedFiles().front()).fileName();
+                if (!files->selectedFiles().isEmpty()) {
+                    start.name = QFileInfo(files->selectedFiles().front()).fileName();
+                }
                 files->reject();
             }
         });
@@ -5626,8 +5853,11 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
     // How many panels the 3D view draws violet; the trousers' left leg and left waistband are three instances.
     const auto violet = [](Window& w) {
         int count = 0;
-        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
-            if (surface.panel && surface.colour.blue > surface.colour.green + 0.1f) ++count;
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces) {
+            if (surface.panel && surface.colour.blue > surface.colour.green + 0.1f) {
+                ++count;
+            }
+        }
         return count;
     };
     {
@@ -5696,7 +5926,9 @@ TEST_CASE("the '*' follows what the file holds: looking leaves it saved; the bod
     EXPECT((!w.window.isWindowModified()), "each put back, nothing has changed");
 
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
     EXPECT((session.clothShown() && w.window.isWindowModified()), "cloth that has fallen is a change");
@@ -5726,9 +5958,13 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     const PanelId front = w.panel("front"), back = w.panel("back");
     const SeamId seam = w.doc().seams().front();
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 90; ++i) w.window.tick();
+    for (int i = 0; i < 90; ++i) {
+        w.window.tick();
+    }
     emit w.window.outliner()->panelActiveChanged(back, false);  // frozen as it hangs
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->simulate()->setChecked(false);
     emit w.window.outliner()->panelShownChanged(front, false);
     emit w.window.outliner()->seamShownChanged(seam, false);
@@ -5750,7 +5986,9 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
         double off = 0.0;
         for (std::size_t p = 0; p < hung.size(); ++p) {
             REQUIRE(session.cloth().positions[p].size() == hung[p].size());
-            for (std::size_t i = 0; i < hung[p].size(); ++i) off = std::max(off, length(session.cloth().positions[p][i] - hung[p][i]));
+            for (std::size_t i = 0; i < hung[p].size(); ++i) {
+                off = std::max(off, length(session.cloth().positions[p][i] - hung[p][i]));
+            }
         }
         EXPECT((off == 0.0 && session.cloth().time == time), "every particle where it was left");
         EXPECT((!session.panelActive(back) && !session.panelShown(front) && !session.seamShown(seam)), "frozen and hidden as left");
@@ -5760,15 +5998,23 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     REQUIRE(w.window.openFile(path));
     asLeft();
     w.waitForTheBody();
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     asLeft();
     // Played on, it carries on from there; the frozen panel stays.
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 10; ++i) w.window.tick();
+    for (int i = 0; i < 10; ++i) {
+        w.window.tick();
+    }
     std::size_t frozen = 0;
-    while (!(session.cloth().mesh->panels[frozen].panel == back)) ++frozen;
+    while (!(session.cloth().mesh->panels[frozen].panel == back)) {
+        ++frozen;
+    }
     double most = 0.0;
-    for (std::size_t i = 0; i < hung[frozen].size(); ++i) most = std::max(most, length(session.cloth().positions[frozen][i] - hung[frozen][i]));
+    for (std::size_t i = 0; i < hung[frozen].size(); ++i) {
+        most = std::max(most, length(session.cloth().positions[frozen][i] - hung[frozen][i]));
+    }
     EXPECT((session.cloth().time > time && most == 0.0 && w.window.isWindowModified()), "it runs on from there, but for the frozen panel");
 }
 
@@ -5862,7 +6108,9 @@ TEST_CASE("unsaved work is copied, and what a run that stopped left is offered a
     const auto runs = [&] { return QDir(recovery).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(); };
     const auto copies = [&] {
         int found = 0;
-        for (const QString& run : QDir(recovery).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) found += session::hasRecovery((recovery + "/" + run).toStdString());
+        for (const QString& run : QDir(recovery).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            found += session::hasRecovery((recovery + "/" + run).toStdString());
+        }
         return found;
     };
     // A run that changes the saved pattern and stops without being closed.
@@ -5876,7 +6124,9 @@ TEST_CASE("unsaved work is copied, and what a run that stopped left is offered a
         EXPECT((copies() == 0), "saved work needs no copy");
         setChest(w, chest);
         w.window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 3; ++i) w.window.tick();
+        for (int i = 0; i < 3; ++i) {
+            w.window.tick();
+        }
         w.window.shelf()->simulate()->setChecked(false);
         w.window.tick();
         w.window.finishRecoveryCopy();
@@ -6127,28 +6377,35 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
     const std::vector<QAction*> tools = [&] {
         std::vector<QAction*> found;
         for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve, Tool::FreeCurve,
-                                Tool::Line, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew})
+                                Tool::Line, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew}) {
             found.push_back(w.window.shelf()->action(tool));
+        }
         return found;
     }();
     for (std::size_t i = 0; i < session::samples().size(); ++i) {
         w.window.openSample(i);
         w.window.tick();
         std::size_t problems = 0;
-        for (const sim::PanelMesh& mesh : w.window.session().mesh()->panels) problems += !mesh.problem.empty();
+        for (const sim::PanelMesh& mesh : w.window.session().mesh()->panels) {
+            problems += !mesh.problem.empty();
+        }
         EXPECT((problems == 0 && !w.window.session().mesh()->panels.empty()), std::string(session::samples()[i].name) + ": every cloth panel meshes");
 
         w.window.shelf()->simulate()->setChecked(true);  // the cloth moves while everything below happens
         SpaceView& space = *w.window.space();
         TableView* table = w.window.table();
         for (int round = 0; round < rounds; ++round) {
-            if (round % 7 == 0) tools[static_cast<std::size_t>(below(static_cast<int>(tools.size())))]->trigger();
+            if (round % 7 == 0) {
+                tools[static_cast<std::size_t>(below(static_cast<int>(tools.size())))]->trigger();
+            }
             if (round % 2 == 0) {
                 const QPointF at(below(std::max(table->width(), 1)), below(std::max(table->height(), 1)));
                 send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, round % 4 == 0 ? Qt::ShiftModifier : Qt::NoModifier);
                 send(table, QEvent::MouseMove, at + QPointF(below(60) - 30, below(60) - 30), Qt::NoButton, Qt::LeftButton, {});
                 send(table, QEvent::MouseButtonRelease, at + QPointF(below(60) - 30, below(60) - 30), Qt::LeftButton, Qt::NoButton, {});
-                if (round % 5 == 0) send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+                if (round % 5 == 0) {
+                    send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+                }
             } else {
                 const QPointF at(below(std::max(space.width(), 1)), below(std::max(space.height(), 1)));
                 const Qt::KeyboardModifiers keys = round % 3 == 0 ? Qt::AltModifier : Qt::NoModifier;
@@ -6160,8 +6417,12 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
                 QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
                 QApplication::sendEvent(table, &escape);
             }
-            if (round % 13 == 0) w.window.shelf()->undo()->trigger();
-            if (round % 17 == 0) w.window.shelf()->redo()->trigger();
+            if (round % 13 == 0) {
+                w.window.shelf()->undo()->trigger();
+            }
+            if (round % 17 == 0) {
+                w.window.shelf()->redo()->trigger();
+            }
             w.window.tick();
         }
         w.window.shelf()->simulate()->setChecked(false);
@@ -6379,7 +6640,9 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     const Panel& placed = w.doc().get(front);
     const QPointF middle = w.window.table()->toScreen({placed.at.x + (box->min.x + box->max.x) / 2, placed.at.y + box->min.y + (box->max.y - box->min.y) / 4});
     drag(w.window.table(), middle, middle + QPointF(30, 0));
-    for (int i = 0; i < 90; ++i) w.window.tick();  // steps of the cloth, before the dock is shown: they are kept all the same
+    for (int i = 0; i < 90; ++i) {
+        w.window.tick();  // steps of the cloth, before the dock is shown: they are kept all the same
+    }
     developer->trigger();
     auto* line = dock->findChild<QLabel*>("frameTimes");
     auto* latest = dock->findChild<QLabel*>("latestStep");
@@ -6474,8 +6737,11 @@ namespace {
 
 std::size_t trianglesOf(const sim::ClothMesh& mesh, const std::string& without = {}, const Document* doc = nullptr) {
     std::size_t triangles = 0;
-    for (const sim::PanelMesh& panel : mesh.panels)
-        if (!doc || doc->get(panel.panel).name != without) triangles += panel.triangles.size();
+    for (const sim::PanelMesh& panel : mesh.panels) {
+        if (!doc || doc->get(panel.panel).name != without) {
+            triangles += panel.triangles.size();
+        }
+    }
     return triangles;
 }
 
@@ -6493,7 +6759,9 @@ void pressKey(QWidget* widget, int key, const QString& text = {}) {
 
 // Typed letter by letter over what is selected.
 void typeKeys(QWidget* widget, const QString& text) {
-    for (const QChar letter : text) pressKey(widget, 0, QString(letter));
+    for (const QChar letter : text) {
+        pressKey(widget, 0, QString(letter));
+    }
 }
 
 // The wheel turned one notch towards the user with the pointer over a widget, as
@@ -6517,7 +6785,9 @@ struct Lists : Window {
         cut = doc.add(Panel{.name = "cut"});
         const OpRef<Rect> rect = doc.add(cut, Rect{.width = 30_cm, .height = 40_cm});
         // Under the cut and the set length, layers enough that their list has to be scrolled.
-        for (int i = 0; i < 10; ++i) doc.add(cut, Scale{.x = 1.0, .y = 1.0});
+        for (int i = 0; i < 10; ++i) {
+            doc.add(cut, Scale{.x = 1.0, .y = 1.0});
+        }
         const OpRef<LineBetween> line = lineOnEdges(doc, cut, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
         doc.add(cut, Cut{.along = line.line()});
         set = doc.add(cut, SetLength{.edge = rect.bottom(), .length = 25_cm});
@@ -6550,17 +6820,23 @@ TEST_CASE("the wheel over a list of the Attribute Editor scrolls the dock and ch
         EXPECT((list->focusPolicy() != Qt::WheelFocus), "the wheel does not give it the focus");
         QScrollArea* around = w.window.attributes()->findChild<QScrollArea*>("layerScroll");
         // An instance has one short card: nothing to scroll, but still nothing to change.
-        if (std::string_view(name) != "panelReference") REQUIRE(around->verticalScrollBar()->maximum() > 0);
+        if (std::string_view(name) != "panelReference") {
+            REQUIRE(around->verticalScrollBar()->maximum() > 0);
+        }
         around->verticalScrollBar()->setValue(0);
         w.window.table()->setFocus();
         const std::uint64_t version = w.window.session().editor().version();
         const int chosen = list->currentIndex();
         // Over a list that could go further down: the wheel would choose the next entry.
-        if (chosen + 1 >= list->count()) list->insertItem(list->count(), "one more");
+        if (chosen + 1 >= list->count()) {
+            list->insertItem(list->count(), "one more");
+        }
         wheelDown(list);
         w.window.tick();
         EXPECT((w.window.session().editor().version() == version && w.list(name)->currentIndex() == chosen), "nothing is changed");
-        if (std::string_view(name) != "panelReference") EXPECT((around->verticalScrollBar()->value() > 0), "and the layers scroll on");
+        if (std::string_view(name) != "panelReference") {
+            EXPECT((around->verticalScrollBar()->value() > 0), "and the layers scroll on");
+        }
     }
 
     // Clicked, it has the focus and takes the wheel, as any list.
@@ -6610,7 +6886,9 @@ TEST_CASE("no card of the Attribute Editor is wider than the dock; what a length
     std::size_t setLengths = 0;
     for (PanelId panel : w.doc().panels()) {
         w.window.select(panel);
-        for (OpId op : w.doc().operations(panel)) editor.openLayer(op);
+        for (OpId op : w.doc().operations(panel)) {
+            editor.openLayer(op);
+        }
         settle(w);
         QScrollArea* layers = editor.findChild<QScrollArea*>("layerScroll");
         INFO(w.doc().get(panel).name << ": the layers want " << layers->widget()->minimumSizeHint().width() << " px, the dock shows " << layers->viewport()->width());
@@ -6676,8 +6954,11 @@ TEST_CASE("Enter in the Outliner's rename box renames and closes it; Escape clos
     Outliner& outliner = *w.window.outliner();
     const auto begin = [&](const QString& typed) {
         QTreeWidgetItem* row = nullptr;
-        for (QTreeWidgetItemIterator at(&outliner); *at; ++at)
-            if ((*at)->text(0) == QString::fromStdString(w.doc().get(front).name)) row = *at;
+        for (QTreeWidgetItemIterator at(&outliner); *at; ++at) {
+            if ((*at)->text(0) == QString::fromStdString(w.doc().get(front).name)) {
+                row = *at;
+            }
+        }
         REQUIRE(row != nullptr);
         outliner.setCurrentItem(row);
         w.window.tick();
@@ -6840,11 +7121,15 @@ TEST_CASE("the README's first garment: the trousers drape, take a wider waist, a
     w.waitForTheBody();
     const session::Session& session = w.window.session();
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 400; ++i) w.window.tick();
+    for (int i = 0; i < 400; ++i) {
+        w.window.tick();
+    }
     EXPECT((session.clothShown() && !session.cloth().sewing && session.cloth().open.empty()), "every seam closes");
 
     type(w.window.parameters()->field(w.parameter("waist")), "80");
-    for (int i = 0; i < 400; ++i) w.window.tick();
+    for (int i = 0; i < 400; ++i) {
+        w.window.tick();
+    }
     EXPECT(w.window.parameters()->field(w.parameter("waist"))->text() == "80", "a waist of 80 cm is taken");
     EXPECT((session.editor().shapes().errors.empty() && session.cloth().open.empty()), "and the trousers still close");
 
@@ -6908,8 +7193,11 @@ QToolButton* buttonOfLayer(Window& w, OpId layer, const char* button) {
 }
 
 QToolButton* addParameterButton(Window& w) {
-    for (QToolButton* button : w.window.parameters()->findChildren<QToolButton*>())
-        if (button->toolTip() == "Add a parameter") return button;
+    for (QToolButton* button : w.window.parameters()->findChildren<QToolButton*>()) {
+        if (button->toolTip() == "Add a parameter") {
+            return button;
+        }
+    }
     FAIL("no button adds a parameter");
 }
 
@@ -6918,13 +7206,14 @@ void addKind(Window& w, const QString& kind) {
     auto* kinds = w.window.parameters()->findChild<QMenu*>("parameterKinds");
     REQUIRE(kinds != nullptr);
     EXPECT((kinds->isVisible()), "'+' asks what kind of parameter it is");
-    for (QAction* action : kinds->actions())
+    for (QAction* action : kinds->actions()) {
         if (action->text() == kind) {
             kinds->close();
             action->trigger();
             QApplication::processEvents();
             return;
         }
+    }
     FAIL("'+' offers no such kind");
 }
 
@@ -7021,8 +7310,11 @@ TEST_CASE("Escape or a tool chosen while a panel is dragged on the table puts it
         send(w.table(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
         send(w.table(), QEvent::MouseMove, by(at, w.table(), 8, 0), Qt::NoButton, Qt::LeftButton, {});
         REQUIRE(w.doc().get(plain).at.x != was.x);
-        if (escape) pressKey(w.table(), Qt::Key_Escape);
-        else choose(w, Tool::Rectangle);
+        if (escape) {
+            pressKey(w.table(), Qt::Key_Escape);
+        } else {
+            choose(w, Tool::Rectangle);
+        }
         const char* how = escape ? "Escape" : "a tool chosen";
         EXPECT((w.doc().get(plain).at == was), std::string(how) + " puts the panel back");
         // The button is still down: the rest of the drag is over.
@@ -7052,8 +7344,11 @@ TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged p
         space.moveTo(at + QPointF(40.0, 0.0), Qt::LeftButton, {});
         w.window.tick();
         REQUIRE(!(w.doc().get(front).arrangement == was));
-        if (escape) space.key(QKeyCombination(Qt::Key_Escape));
-        else w.window.shelf()->action(Tool::Rotate)->trigger();
+        if (escape) {
+            space.key(QKeyCombination(Qt::Key_Escape));
+        } else {
+            w.window.shelf()->action(Tool::Rotate)->trigger();
+        }
         space.moveTo(at + QPointF(60.0, 10.0), Qt::LeftButton, {});
         space.release(Qt::LeftButton);
         w.window.tick();
@@ -7071,23 +7366,34 @@ TEST_CASE("another button pressed and let go while the cloth is pulled changes n
     const PanelId front = frontPanel(w).first;
     w.window.select(front);
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     const session::Session& session = w.window.session();
     REQUIRE(session.clothShown());
     // Real mouse events on the surface the picture is drawn on; without Vulkan there is none.
     QWidget* surface = space.findChild<QWidget*>("spacePicture");
     const auto press = [&](QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
-        if (surface) send(surface, QEvent::MouseButtonPress, at, button, held, {});
-        else space.press(at, button, {});
+        if (surface) {
+            send(surface, QEvent::MouseButtonPress, at, button, held, {});
+        } else {
+            space.press(at, button, {});
+        }
     };
     const auto move = [&](QPointF at, Qt::MouseButtons held) {
-        if (surface) send(surface, QEvent::MouseMove, at, Qt::NoButton, held, {});
-        else space.moveTo(at, held, {});
+        if (surface) {
+            send(surface, QEvent::MouseMove, at, Qt::NoButton, held, {});
+        } else {
+            space.moveTo(at, held, {});
+        }
         w.window.tick();
     };
     const auto release = [&](QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
-        if (surface) send(surface, QEvent::MouseButtonRelease, at, button, held, {});
-        else space.release(button);
+        if (surface) {
+            send(surface, QEvent::MouseButtonRelease, at, button, held, {});
+        } else {
+            space.release(button);
+        }
         w.window.tick();
     };
     const render::PicturePoint middle = frontPanel(w).second;
@@ -7118,7 +7424,9 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     const PanelId front = frontPanel(w).first;
     w.window.select(front);
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const session::Session& session = w.window.session();
@@ -7150,9 +7458,13 @@ TEST_CASE("an instance's list of sources follows a rename of another panel", "[q
     const auto listed = [&] {
         QApplication::processEvents();  // rows that were just made are shown
         QStringList entries;
-        for (const QComboBox* list : w.window.attributes()->findChildren<QComboBox*>("panelReference"))
-            if (list->parentWidget() && list->isVisible())
-                for (int i = 0; i < list->count(); ++i) entries << list->itemText(i);
+        for (const QComboBox* list : w.window.attributes()->findChildren<QComboBox*>("panelReference")) {
+            if (list->parentWidget() && list->isVisible()) {
+                for (int i = 0; i < list->count(); ++i) {
+                    entries << list->itemText(i);
+                }
+            }
+        }
         return entries;
     };
     REQUIRE(listed().contains("back"));
@@ -7199,7 +7511,9 @@ TEST_CASE("a length is dragged from the number typed, whatever sign the system w
         std::string was = std::setlocale(LC_ALL, nullptr);
         ~Locale() { std::setlocale(LC_ALL, was.c_str()); }
     } restored;
-    if (!std::setlocale(LC_ALL, "de-DE") && !std::setlocale(LC_ALL, "de_DE.UTF-8")) SKIP("This machine has no German locale.");
+    if (!std::setlocale(LC_ALL, "de-DE") && !std::setlocale(LC_ALL, "de_DE.UTF-8")) {
+        SKIP("This machine has no German locale.");
+    }
     ValueField field(Unit::Length);
     field.setDragWhileTyping(true);
     field.resize(100, 24);
@@ -7315,8 +7629,11 @@ TEST_CASE("a number typed for a panel is taken for it when another panel comes t
     AttributeEditor* editor = w.window.attributes();
     // Opens a section of the Attribute Editor by its header, as a click does.
     const auto open = [&](const QString& title) {
-        for (QPushButton* header : editor->findChildren<QPushButton*>("sectionHeader"))
-            if (header->text().endsWith(title)) header->click();
+        for (QPushButton* header : editor->findChildren<QPushButton*>("sectionHeader")) {
+            if (header->text().endsWith(title)) {
+                header->click();
+            }
+        }
     };
     const auto x = [&](PanelId panel) { return w.doc().get(panel).arrangement.at.x; };
     const double backX = x(back);
@@ -7350,8 +7667,11 @@ namespace {
 
 // The header of a section of the Attribute Editor, by the title after its arrow.
 QPushButton* sectionHeader(Window& w, const QString& title) {
-    for (QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader"))
-        if (header->text().endsWith(title)) return header;
+    for (QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
+        if (header->text().endsWith(title)) {
+            return header;
+        }
+    }
     FAIL("no section " << title.toStdString());
 }
 
@@ -7368,7 +7688,9 @@ TEST_CASE("a closed section of the Attribute Editor gives up its room: closed, t
         int foot = 0;
         for (const QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
             const QWidget* section = header->parentWidget();
-            if (section != layers && section->isVisible() && section->y() < layers->y()) foot = std::max(foot, section->y() + section->height());
+            if (section != layers && section->isVisible() && section->y() < layers->y()) {
+                foot = std::max(foot, section->y() + section->height());
+            }
         }
         return foot;
     };
@@ -7382,7 +7704,9 @@ TEST_CASE("a closed section of the Attribute Editor gives up its room: closed, t
         EXPECT((sectionHeader(w, "Layers")->y() == 0 && layers->height() == sectionHeader(w, "Layers")->height()), "and is its header only");
         for (const QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
             const QWidget* section = header->parentWidget();
-            if (section->isVisible()) EXPECT((section->height() <= section->sizeHint().height()), "no other section is stretched into the room");
+            if (section->isVisible()) {
+                EXPECT((section->height() <= section->sizeHint().height()), "no other section is stretched into the room");
+            }
         }
         sectionHeader(w, "Layers")->click();
         settle(w);
@@ -7398,7 +7722,9 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
     const PanelId cut = doc.add(Panel{.name = "cut"});
     const OpRef<Rect> rect = doc.add(cut, Rect{.width = 30_cm, .height = 40_cm});
     // Under the cut, layers enough that their list has to be scrolled.
-    for (int i = 0; i < 10; ++i) doc.add(cut, Scale{.x = 1.0, .y = 1.0});
+    for (int i = 0; i < 10; ++i) {
+        doc.add(cut, Scale{.x = 1.0, .y = 1.0});
+    }
     const OpRef<LineBetween> line = lineOnEdges(doc, cut, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
     const OpRef<Cut> half = doc.add(cut, Cut{.along = line.line()});
     // On the cut, a step that has a problem without it, shown above it.
@@ -7502,7 +7828,9 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
     // Where each layer's eye is on screen, top first.
     const auto eyes = [&] {
         std::vector<QPoint> at;
-        for (const OpId layer : editor.layersShown()) at.push_back(buttonOfLayer(w, layer, "eye")->mapToGlobal(QPoint()));
+        for (const OpId layer : editor.layersShown()) {
+            at.push_back(buttonOfLayer(w, layer, "eye")->mapToGlobal(QPoint()));
+        }
         return at;
     };
     std::size_t switched = 0;
@@ -7511,8 +7839,11 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
         w.waitForTheBody();
         for (const PanelId panel : w.doc().panels()) {
             w.window.select(panel);
-            for (const char* title : {"In space", "On the table", "Particles"})
-                if (sectionHeader(w, title)->parentWidget()->height() == sectionHeader(w, title)->height()) sectionHeader(w, title)->click();
+            for (const char* title : {"In space", "On the table", "Particles"}) {
+                if (sectionHeader(w, title)->parentWidget()->height() == sectionHeader(w, title)->height()) {
+                    sectionHeader(w, title)->click();
+                }
+            }
             settle(w);
             const std::vector<OpId> made = w.doc().operations(panel);
             for (std::size_t i = 1; i < made.size(); ++i) {
@@ -7520,7 +7851,9 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
                 const std::vector<QPoint> before = eyes();
                 emit editor.layerSwitched(made[i], false);
                 settle(w);
-                if (w.doc().enabled(made[i])) continue;  // refused
+                if (w.doc().enabled(made[i])) {
+                    continue;  // refused
+                }
                 ++switched;
                 EXPECT((eyes() == before), "switched off, every eye is where it was");
                 if (std::holds_alternative<Dart>(w.doc().get(made[i]))) {
@@ -7553,8 +7886,12 @@ struct NoMemory {
 }  // namespace
 
 void* operator new(std::size_t size) {
-    if (const std::size_t from = noPieceOf.load(std::memory_order_relaxed); from != 0 && size >= from) throw std::bad_alloc();
-    if (void* made = std::malloc(size ? size : 1)) return made;
+    if (const std::size_t from = noPieceOf.load(std::memory_order_relaxed); from != 0 && size >= from) {
+        throw std::bad_alloc();
+    }
+    if (void* made = std::malloc(size ? size : 1)) {
+        return made;
+    }
     throw std::bad_alloc();
 }
 void operator delete(void* made) noexcept { giveBack(made); }
@@ -7637,8 +7974,9 @@ struct SewnRow : Window {
     bool inSeamMode() const { return window.shelf()->action(session::SelectionMode::Seam)->isChecked(); }
     int amberLines() const {
         int count = 0;
-        for (const render::Lines& lines : window.space()->scene()->lines)
+        for (const render::Lines& lines : window.space()->scene()->lines) {
             count += lines.lift > 0.0f && lines.colour.red == 1.0f && lines.colour.blue < 0.5f;
+        }
         return count;
     }
     // A card just made is shown once the events waiting are handled.
@@ -7715,7 +8053,9 @@ TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner mar
     EXPECT((w.window.selection().seams == std::vector<SeamId>{w.first, w.second}), "Shift-click adds");
     EXPECT(w.table()->litSeamEdges().size() == 4, "both are lit");
     int marked = 0;
-    for (int i = 0; i < w.window.outliner()->topLevelItem(4)->childCount(); ++i) marked += w.window.outliner()->topLevelItem(4)->child(i)->isSelected();
+    for (int i = 0; i < w.window.outliner()->topLevelItem(4)->childCount(); ++i) {
+        marked += w.window.outliner()->topLevelItem(4)->child(i)->isSelected();
+    }
     EXPECT(marked == 2, "both rows are marked");
     EXPECT((w.window.attributes()->seamsShown() == std::vector<SeamId>{w.first, w.second} && w.card(w.first)->isVisible() && w.card(w.second)->isVisible()),
            "and both have a card");
@@ -7864,8 +8204,11 @@ TEST_CASE("an uneven seam says by its longer side how much longer it is, only wh
     w.window.select(front);
     w.window.table()->grab();
     const auto said = [&](SeamId seam) {
-        for (const auto& [which, words] : w.window.table()->longerSides())
-            if (which == seam) return words;
+        for (const auto& [which, words] : w.window.table()->longerSides()) {
+            if (which == seam) {
+                return words;
+            }
+        }
         return QString();
     };
     std::printf("      the seam of 40 cm to 42 cm says \"%s\"\n", said(uneven).toStdString().c_str());
@@ -7982,9 +8325,13 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
         const QImage picture = w.table()->grab().toImage();
         const double ratio = picture.devicePixelRatio();
         const int x = static_cast<int>(std::lround(at.x() * ratio)), y = static_cast<int>(std::lround(at.y() * ratio));
-        for (int down = y - 40; down <= y + 40; ++down)
-            for (int across = x - 3; across <= x + 3; ++across)
-                if (picture.valid(across, down) && picture.pixelColor(across, down) == theme::crease) return true;
+        for (int down = y - 40; down <= y + 40; ++down) {
+            for (int across = x - 3; across <= x + 3; ++across) {
+                if (picture.valid(across, down) && picture.pixelColor(across, down) == theme::crease) {
+                    return true;
+                }
+            }
+        }
         return false;
     };
     EXPECT((fold(w.second)->text() == "0" && folded(w.second) == 0), "a seam folds nothing until asked");
@@ -8026,8 +8373,11 @@ TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its 
     EXPECT((seam.fold == 180.0 && seam.opens == 180.0 && seam.hold == 0.5), "each number typed is the seam's, and the others stay");
     EXPECT((field("seamOpens")->text() == "180" && field("seamHold")->text() == "50"), "and the card shows them");
     double most = 0.0, least = 180.0;
-    for (const sim::Stitch& stitch : w.window.session().mesh()->stitches)
-        if (stitch.seam == w.second) most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
+    for (const sim::Stitch& stitch : w.window.session().mesh()->stitches) {
+        if (stitch.seam == w.second) {
+            most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
+        }
+    }
     EXPECT((most == 180.0 && least == 0.0), "its stitches fold right back at one end of the seam and nothing at the other");
     type(field("seamHold"), "200");
     w.window.tick();
@@ -8126,8 +8476,11 @@ void letGo(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) { send
 template <class Selecting>
 std::optional<Selecting> held(TableView* table) {
     const std::optional<session::Gesture> takes = table->boxTakes();
-    if (takes)
-        if (const Selecting* these = std::get_if<Selecting>(&*takes)) return *these;
+    if (takes) {
+        if (const Selecting* these = std::get_if<Selecting>(&*takes)) {
+            return *these;
+        }
+    }
     return std::nullopt;
 }
 
@@ -8287,7 +8640,9 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
         QColor brightest = QColor(picture.pixel(at));
         for (int dy = -2; dy <= 2; ++dy) {
             const QColor c = QColor(picture.pixel(at + QPoint(0, dy)));
-            if (c.red() + c.green() + c.blue() > brightest.red() + brightest.green() + brightest.blue()) brightest = c;
+            if (c.red() + c.green() + c.blue() > brightest.red() + brightest.green() + brightest.blue()) {
+                brightest = c;
+            }
         }
         return brightest;
     };
@@ -8620,7 +8975,9 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
 
     QAction* simulate = w.window.shelf()->simulate();
     simulate->setChecked(true);
-    for (int i = 0; i < 30; ++i) w.window.tick();
+    for (int i = 0; i < 30; ++i) {
+        w.window.tick();
+    }
     simulate->setChecked(false);
     w.window.tick();
     REQUIRE(session.clothShown());
@@ -8711,10 +9068,15 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
 
     w.window.showBody(false);  // with the avatar in the way the cloth would not fall as far
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 600; ++i) w.window.tick();
+    for (int i = 0; i < 600; ++i) {
+        w.window.tick();
+    }
     double lowest = 1e9;
-    for (const auto& panel : session.cloth().positions)
-        for (const Vec3& p : panel) lowest = std::min(lowest, p.y);
+    for (const auto& panel : session.cloth().positions) {
+        for (const Vec3& p : panel) {
+            lowest = std::min(lowest, p.y);
+        }
+    }
     EXPECT(lowest < -5.0, "played, the cloth goes below y = 0");
 }
 
@@ -8940,8 +9302,11 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     // A double-click on a length types it in every mode, and on every panel, chosen or not.
     const auto labelOf = [&](PanelId panel, const EdgeRef& edge) -> std::optional<QPointF> {
         w.table()->grab();
-        for (const auto& [box, side] : w.table()->edgeLabels())
-            if (side == PanelEdge{panel, edge}) return box.center();
+        for (const auto& [box, side] : w.table()->edgeLabels()) {
+            if (side == PanelEdge{panel, edge}) {
+                return box.center();
+            }
+        }
         return std::nullopt;
     };
     QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -9032,8 +9397,11 @@ TEST_CASE("Sew several sews a band to two tops in the order clicked; a chosen ed
     const std::vector<std::pair<Vec2, Vec2>> links = table->previewLinks();
     REQUIRE(links.size() == 4);
     bool inOrder = true;
-    for (const auto& [onBand, onTop] : links)
-        for (const auto& [otherOnBand, otherOnTop] : links) inOrder &= (onBand.x - otherOnBand.x) * (onTop.x - otherOnTop.x) >= 0.0;
+    for (const auto& [onBand, onTop] : links) {
+        for (const auto& [otherOnBand, otherOnTop] : links) {
+            inOrder &= (onBand.x - otherOnBand.x) * (onTop.x - otherOnTop.x) >= 0.0;
+        }
+    }
     EXPECT(inOrder, "both sides walked left to right: the links do not cross");
     table->grab();  // painted with the numbers of the two stretches
 
@@ -9112,7 +9480,9 @@ TEST_CASE("Sew several sews three edges of one panel that meet to one edge strai
 
     // Clicked in another order, the same seam.
     w.window.shelf()->undo()->trigger();
-    for (const Vec2 place : {Vec2{3, 0}, Vec2{2, 20}, Vec2{10, 10}}) click(table, at(place.x, place.y));
+    for (const Vec2 place : {Vec2{3, 0}, Vec2{2, 20}, Vec2{10, 10}}) {
+        click(table, at(place.x, place.y));
+    }
     pressKey(table, Qt::Key_Return);
     click(table, at(20, 10));
     pressKey(table, Qt::Key_Return);
@@ -9139,7 +9509,9 @@ TEST_CASE("a Sew tool's press on an edge dragged along the outline sews only the
 
     // From 20 % of the bottom, along it to the corner and up the side to its middle.
     send(table, QEvent::MouseButtonPress, at(4, 0), Qt::LeftButton, Qt::LeftButton, {});
-    for (const Vec2 to : {Vec2{8, 0}, Vec2{15, 0}, Vec2{19.8, 0}, Vec2{20, 8}, Vec2{20, 14.8}}) heldAt(to.x, to.y);
+    for (const Vec2 to : {Vec2{8, 0}, Vec2{15, 0}, Vec2{19.8, 0}, Vec2{20, 8}, Vec2{20, 14.8}}) {
+        heldAt(to.x, to.y);
+    }
     table->grab();  // painted with its length by the pointer
     send(table, QEvent::MouseButtonRelease, at(20, 14.8), Qt::LeftButton, Qt::NoButton, {});
     click(table, at(3, 44));  // the band's top, walked from its left end
@@ -9155,7 +9527,9 @@ TEST_CASE("a Sew tool's press on an edge dragged along the outline sews only the
     // The other way: from the side's middle down to the corner, against the outline.
     w.window.shelf()->undo()->trigger();
     send(table, QEvent::MouseButtonPress, at(20, 15), Qt::LeftButton, Qt::LeftButton, {});
-    for (const Vec2 to : {Vec2{20, 10}, Vec2{20, 4}, Vec2{20, 0.2}}) heldAt(to.x, to.y);
+    for (const Vec2 to : {Vec2{20, 10}, Vec2{20, 4}, Vec2{20, 0.2}}) {
+        heldAt(to.x, to.y);
+    }
     send(table, QEvent::MouseButtonRelease, at(20, 0.2), Qt::LeftButton, Qt::NoButton, {});
     click(table, at(3, 44));
     REQUIRE(w.doc().seams().size() == 1);
@@ -9238,7 +9612,9 @@ TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outli
 
     press(w.table(), end->at);
     EXPECT((w.table()->cursor().shape() == Qt::ClosedHandCursor), "and a closed one while it is held");
-    for (int i = 1; i <= 5; ++i) pull(w.table(), w.at(80.4, 40.0 - 4.0 * i));
+    for (int i = 1; i <= 5; ++i) {
+        pull(w.table(), w.at(80.4, 40.0 - 4.0 * i));
+    }
     EXPECT((!w.table()->previewLinks().empty()), "while it is dragged the seam shows as it will be");
     letGo(w.table(), w.at(80.4, 20));
     const Seam moved = w.doc().get(w.second);
@@ -9287,11 +9663,15 @@ TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the nec
         const std::vector<Vec2> line = edgePoints(shape, shape.edge(edge.edge));
         const Vec2 at = w.doc().get(edge.panel).at;
         double total = 0.0;
-        for (std::size_t i = 1; i < line.size(); ++i) total += length(line[i] - line[i - 1]);
+        for (std::size_t i = 1; i < line.size(); ++i) {
+            total += length(line[i] - line[i - 1]);
+        }
         double left = total * share;
         for (std::size_t i = 1; i < line.size(); ++i) {
             const double span = length(line[i] - line[i - 1]);
-            if (span >= left && span > 0.0) return at + line[i - 1] + (line[i] - line[i - 1]) * (left / span);
+            if (span >= left && span > 0.0) {
+                return at + line[i - 1] + (line[i] - line[i - 1]) * (left / span);
+            }
             left -= span;
         }
         return at + line.back();
@@ -9306,7 +9686,9 @@ TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the nec
     // front's mirrored half; that one in to the middle, the front's drawn half out, the back's mirrored half in.
     const std::array<std::pair<PanelEdge, bool>, 4> ring{{{backNeck, true}, {frontImage, false}, {frontNeck, true}, {backImage, false}}};
     const auto clickTheNeck = [&] {
-        for (const auto& [edge, middle] : ring) click(table, table->toScreen(on(edge, endAt(edge, middle) == 0.0 ? 0.1 : 0.9)));
+        for (const auto& [edge, middle] : ring) {
+            click(table, table->toScreen(on(edge, endAt(edge, middle) == 0.0 ? 0.1 : 0.9)));
+        }
     };
     const QPointF bandLeft = table->toScreen(w.doc().get(band).at + Vec2{2, 0});
     w.window.shelf()->action(Tool::SewSeveral)->trigger();
@@ -9367,7 +9749,9 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     const auto top = [&] { return w.window.session().editor().shapes()[front].length(rect.top()); };
     const auto pleats = [&] {
         std::size_t n = 0;
-        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Pleats>(w.doc().get(op));
+        for (const OpId op : w.doc().operations(front)) {
+            n += std::holds_alternative<Pleats>(w.doc().get(op));
+        }
         return n;
     };
     const auto pleatTop = [&] {
@@ -9388,7 +9772,9 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     EXPECT((card.kindButton(Pleats::Kind::TowardsEnd)->text() == "←" && card.kindButton(Pleats::Kind::TowardsStart)->text() == "→"),
            "the top runs from right to left on the screen, and the arrows say so");
     for (QWidget* part : card.findChildren<QLabel*>()) {
-        if (part->isHidden()) continue;
+        if (part->isHidden()) {
+            continue;
+        }
         const QPointF inside = part->rect().center();
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
@@ -9432,8 +9818,11 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     const auto threadDrawn = [&] {
         const QImage picture = table->grab().toImage();
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::seam ? 1 : 0;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                drawn += picture.pixelColor(x, y) == theme::seam ? 1 : 0;
+            }
+        }
         return drawn;
     };
     card.stitchedDownField()->setText("20 cm");
@@ -9541,7 +9930,9 @@ TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on on
     const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[front]; };
     const auto creases = [&] {
         std::size_t n = 0;
-        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Crease>(w.doc().get(op));
+        for (const OpId op : w.doc().operations(front)) {
+            n += std::holds_alternative<Crease>(w.doc().get(op));
+        }
         return n;
     };
     const auto angleText = [](double degrees) { return fieldText(degrees, Unit::Angle); };
@@ -9615,7 +10006,9 @@ TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats f
     const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[front]; };
     const auto pleatsOn = [&] {
         std::size_t n = 0;
-        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Pleats>(w.doc().get(op));
+        for (const OpId op : w.doc().operations(front)) {
+            n += std::holds_alternative<Pleats>(w.doc().get(op));
+        }
         return n;
     };
     const auto clickOn = [&](const EdgeRef& edge) {
@@ -9650,7 +10043,9 @@ TEST_CASE("a rectangle drawn opens its card: 30, Tab, 20, Enter gives a rectangl
     ShapeCard& card = *table->shapeCard();
     const std::size_t before = w.doc().panels().size();
     const auto typeIn = [&](ValueField& field, const QString& keys) {
-        for (QChar key : keys) press(field, static_cast<Qt::Key>(key.unicode()), QString(key));
+        for (QChar key : keys) {
+            press(field, static_cast<Qt::Key>(key.unicode()), QString(key));
+        }
     };
     const auto draw = [&] {
         choose(w, Tool::Rectangle);
@@ -9812,7 +10207,9 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     DartCard& card = *table->dartCard();
     const auto darts = [&] {
         std::size_t n = 0;
-        for (const OpId op : w.doc().operations(back)) n += std::holds_alternative<Dart>(w.doc().get(op));
+        for (const OpId op : w.doc().operations(back)) {
+            n += std::holds_alternative<Dart>(w.doc().get(op));
+        }
         return n;
     };
     const auto dart = [&] { return OpRef<Dart>(w.doc().operations(back).back()); };
@@ -9830,8 +10227,11 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     const auto written = [&] {
         const QImage picture = table->grab().toImage();
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+            }
+        }
         return drawn;
     };
 
@@ -9849,7 +10249,9 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     EXPECT((w.doc().seams().size() == 1), "its legs are sewn to each other");
     EXPECT((written() > 0), "how wide and how deep it is are written on the table");
     for (QWidget* part : card.findChildren<QLabel*>()) {
-        if (part->isHidden()) continue;
+        if (part->isHidden()) {
+            continue;
+        }
         const QPointF inside = part->rect().center();
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
@@ -9937,8 +10339,11 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     const auto written = [&] {
         const QImage picture = table->grab().toImage();
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+            }
+        }
         return drawn;
     };
     w.window.shelf()->action(Tool::Dart)->trigger();
@@ -10078,8 +10483,8 @@ TEST_CASE("a number on a card is pulled by a press and a move, with no text curs
 }
 
 TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, a crease on a line near each, and each corner, in wide and narrower windows", "[qt][slow]") {
-    for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)})
-        for (const int edge : {0, 1, 2, 3})
+    for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)}) {
+        for (const int edge : {0, 1, 2, 3}) {
             for (const int kind : {0, 1, 2, 3, 4}) {
                 Window w;
                 w.window.resize(window);
@@ -10091,9 +10496,10 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                 const std::array<Vec2, 4> within{Vec2{30.0, 12.0}, Vec2{48.0, 30.0}, Vec2{30.0, 48.0}, Vec2{12.0, 30.0}};
                 const std::array<std::pair<Vec2, Vec2>, 4> along{std::pair{Vec2{0.0, 12.0}, Vec2{60.0, 12.0}}, std::pair{Vec2{48.0, 0.0}, Vec2{48.0, 60.0}},
                                                                  std::pair{Vec2{0.0, 48.0}, Vec2{60.0, 48.0}}, std::pair{Vec2{12.0, 0.0}, Vec2{12.0, 60.0}}};
-                if (kind == 3)
+                if (kind == 3) {
                     doc.add(back, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(along[edge].first.x), Expr(along[edge].first.y)}, .to = rect.bottomLeft(),
                                               .toOffset = {Expr(along[edge].second.x), Expr(along[edge].second.y)}});
+                }
                 w.window.open(std::move(doc), "shirt");
                 w.window.tick();
                 TableView* table = w.window.table();
@@ -10124,7 +10530,9 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                 if (kind == 3) {
                     card = table->creaseCard();
                     // The line is as thick as it is drawn, so that its box is not empty.
-                    for (const Vec2 end : {along[edge].first, along[edge].second}) corners << table->toScreen(end) - QPointF(4, 4) << table->toScreen(end) + QPointF(4, 4);
+                    for (const Vec2 end : {along[edge].first, along[edge].second}) {
+                        corners << table->toScreen(end) - QPointF(4, 4) << table->toScreen(end) + QPointF(4, 4);
+                    }
                 } else if (kind == 2) {
                     // A point has no card until it is double-clicked.
                     const QPointF at = table->toScreen(shape.position(OpRef<AddPoint>(made).corner()));
@@ -10137,8 +10545,12 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                     corners << at - QPointF(9, 9) << at + QPointF(9, 9);
                 } else {
                     const OpRef<Dart> dart(made);
-                    for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end()}) corners << table->toScreen(shape.position(corner));
-                    if (kind == 1) corners << table->toScreen(shape.position(dart.tail()));
+                    for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end()}) {
+                        corners << table->toScreen(shape.position(corner));
+                    }
+                    if (kind == 1) {
+                        corners << table->toScreen(shape.position(dart.tail()));
+                    }
                 }
                 INFO((kind == 0 ? "a dart into" : kind == 1 ? "a dart inside near" : kind == 2 ? "a point on" : "a crease on a line near") << " edge " << edge << ", the window " << window.width() << " wide");
                 REQUIRE(card->isVisible());
@@ -10146,6 +10558,8 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                 INFO("view " << table->width() << "x" << table->height() << " card " << card->x() << "," << card->y() << " " << card->width() << "x" << card->height());
                 EXPECT((table->rect().contains(card->geometry())), "and is all in the view");
             }
+        }
+    }
 }
 
 // A skirt's front, 33 by 45 cm with four pleats 2 cm deep along its top, and a lining 20 cm square right of it with a
@@ -10171,8 +10585,11 @@ struct PleatedFront {
     }
     // The second pleat as the panel has it now.
     Pleat second() const {
-        for (const Pleat& pleat : w.window.session().editor().shapes()[front].pleats)
-            if (pleat.folds[0] == pleats.fold(2)) return pleat;
+        for (const Pleat& pleat : w.window.session().editor().shapes()[front].pleats) {
+            if (pleat.folds[0] == pleats.fold(2)) {
+                return pleat;
+            }
+        }
         FAIL("the second pleat is there");
         return {};
     }
@@ -10183,7 +10600,9 @@ struct PleatedFront {
     }
     std::size_t creases(PanelId panel) const {
         std::size_t n = 0;
-        for (const OpId op : w.doc().operations(panel)) n += std::holds_alternative<Crease>(w.doc().get(op));
+        for (const OpId op : w.doc().operations(panel)) {
+            n += std::holds_alternative<Crease>(w.doc().get(op));
+        }
         return n;
     }
     QColor colourAt(QPointF at) const {
@@ -10301,7 +10720,9 @@ TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart no
     const auto at = [&](const CornerRef& corner) { return w.window.session().editor().shapes()[back].position(corner); };
     const auto boxOf = [&](double side) {
         QPolygonF corners;
-        for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end(), dart.tail()}) corners << table->toScreen({side * at(corner).x, at(corner).y});
+        for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end(), dart.tail()}) {
+            corners << table->toScreen({side * at(corner).x, at(corner).y});
+        }
         return corners.boundingRect();
     };
     EXPECT((boxOf(1).intersects(table->rect()) && boxOf(-1).intersects(table->rect())), "the dart and its image, across the fold at the left, are both in sight");
@@ -10332,8 +10753,11 @@ TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel i
     const auto written = [&] {
         const QImage picture = table->grab().toImage();
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+            }
+        }
         return drawn;
     };
 
@@ -10540,9 +10964,13 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     const auto cornerDrawnAt = [&](Vec2 at) {
         const QImage picture = table->grab().toImage();
         const QPoint on = (table->toScreen(at) * picture.devicePixelRatio()).toPoint();
-        for (int y = on.y() - 8; y <= on.y() + 8; ++y)
-            for (int x = on.x() - 8; x <= on.x() + 8; ++x)
-                if (picture.valid(x, y) && picture.pixelColor(x, y) == theme::text) return true;
+        for (int y = on.y() - 8; y <= on.y() + 8; ++y) {
+            for (int x = on.x() - 8; x <= on.x() + 8; ++x) {
+                if (picture.valid(x, y) && picture.pixelColor(x, y) == theme::text) {
+                    return true;
+                }
+            }
+        }
         return false;
     };
     const auto doubleClick = [&](Vec2 at) {
@@ -10583,8 +11011,11 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     const auto marked = [&] {
         const QImage picture = table->grab().toImage();
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+            }
+        }
         return drawn;
     };
     EXPECT((marked() > 0), "the point is ringed and its distance from the corner drawn on the table");
@@ -10594,7 +11025,7 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
         const QImage picture = table->grab().toImage();
         const double ratio = picture.devicePixelRatio(), half = std::min(60.0, (place.x() - left.x()) / 2.0 - 4.0);
         double first = 1e9, last = -1e9;
-        for (double y = middle.y() + 19.0; y < middle.y() + 50.0; y += 1.0)
+        for (double y = middle.y() + 19.0; y < middle.y() + 50.0; y += 1.0) {
             for (double x = middle.x() - half; x < middle.x() + half; x += 1.0) {
                 const QColor colour = picture.pixelColor((QPointF(x, y) * ratio).toPoint());
                 if (std::abs(colour.red() - theme::formula.red()) + std::abs(colour.green() - theme::formula.green()) + std::abs(colour.blue() - theme::formula.blue()) < 90) {
@@ -10602,11 +11033,14 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
                     last = std::max(last, x);
                 }
             }
+        }
         INFO("the number's teal runs " << (last - first) << " px; 6 alone is " << table->fontMetrics().horizontalAdvance("6"));
         EXPECT((last - first > table->fontMetrics().horizontalAdvance("6 c")), "the number on the table has its unit with it: 6 cm");
     }
     for (QWidget* part : card.findChildren<QLabel*>()) {
-        if (part->isHidden()) continue;
+        if (part->isHidden()) {
+            continue;
+        }
         const QPointF inside = part->rect().center();
         send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
@@ -10629,11 +11063,12 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
         const double ratio = picture.devicePixelRatio();
         const int from = static_cast<int>((field.fontMetrics().horizontalAdvance("8.3 cm ") + 12) * ratio);
         int drawn = 0;
-        for (int y = 4; y < picture.height() - 4; ++y)
+        for (int y = 4; y < picture.height() - 4; ++y) {
             for (int x = from; x < picture.width() - 4; ++x) {
                 const QColor colour = picture.pixelColor(x, y);
                 drawn += std::abs(colour.red() - theme::quiet.red()) + std::abs(colour.green() - theme::quiet.green()) + std::abs(colour.blue() - theme::quiet.blue()) < 60 ? 1 : 0;
             }
+        }
         EXPECT((drawn > 0 && card.findChild<QLabel*>("pointOtherMeasure") == nullptr), "the share is written in the place's field after its unit, not a line under it: 8.3 cm (39.5 %)");
         field.selectAll();
         EXPECT((field.selectedText() == "8.3"), "and cannot be typed over: the text is the number alone");
@@ -10689,7 +11124,9 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     card.moveYField()->setText("-1 cm");
     card.moveXField()->setText("0 cm");
     key(Qt::Key_Return);
-    for (int step = 0; step < 3; ++step) w.window.shelf()->undo()->trigger();
+    for (int step = 0; step < 3; ++step) {
+        w.window.shelf()->undo()->trigger();
+    }
     EXPECT((std::abs(where().x - 8.3) < 1e-9 && std::abs(where().y - 43.8) < 1e-9 && !card.isVisible()), "what was typed before the drag, the drag, and what was typed after it are three undo steps");
 
     doubleClick({8.3, 43.8});
@@ -10778,17 +11215,26 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
 {
     Window w;
     std::optional<std::size_t> sample;
-    for (std::size_t i = 0; i < session::samples().size(); ++i)
-        if (std::string_view(session::samples()[i].name).ends_with("Pleated skirt")) sample = i;
+    for (std::size_t i = 0; i < session::samples().size(); ++i) {
+        if (std::string_view(session::samples()[i].name).ends_with("Pleated skirt")) {
+            sample = i;
+        }
+    }
     REQUIRE(sample.has_value());
     w.window.openSample(*sample);
     std::optional<PanelId> front;
-    for (const PanelId panel : w.doc().panels())
-        if (w.doc().get(panel).name == "skirt front") front = panel;
+    for (const PanelId panel : w.doc().panels()) {
+        if (w.doc().get(panel).name == "skirt front") {
+            front = panel;
+        }
+    }
     REQUIRE(front.has_value());
     OpId pleats{};
-    for (const OpId op : w.doc().operations(*front))
-        if (std::holds_alternative<Pleats>(w.doc().get(op))) pleats = op;
+    for (const OpId op : w.doc().operations(*front)) {
+        if (std::holds_alternative<Pleats>(w.doc().get(op))) {
+            pleats = op;
+        }
+    }
     w.window.select(*front);
     settle(w);
     const auto kindList = [&] {
@@ -10824,9 +11270,14 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
         QString tip;
         for (const QGridLayout* grid : field->parentWidget()->findChildren<QGridLayout*>()) {
             int row = 0, column = 0, rows = 0, columns = 0;
-            if (const int at = grid->indexOf(field); at >= 0) grid->getItemPosition(at, &row, &column, &rows, &columns);
-            else continue;
-            if (const QLayoutItem* name = grid->itemAtPosition(row, 0); name && name->widget()) tip = name->widget()->toolTip();
+            if (const int at = grid->indexOf(field); at >= 0) {
+                grid->getItemPosition(at, &row, &column, &rows, &columns);
+            } else {
+                continue;
+            }
+            if (const QLayoutItem* name = grid->itemAtPosition(row, 0); name && name->widget()) {
+                tip = name->widget()->toolTip();
+            }
         }
         const QString unit = QString::fromUtf8(number.unit.data(), static_cast<qsizetype>(number.unit.size()));
         EXPECT((!tip.isEmpty() && tip.contains(unit)), "each fabric number's tooltip gives its examples in the unit its field is typed in");
@@ -10851,7 +11302,9 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
     type(thickness, "0.4");
     w.window.tick();
     EXPECT((w.doc().get(FabricId{}).thickness == 0.4 && w.window.isWindowModified()), "typing 0.4 makes the fabric 4 mm thick, which is unsaved work");
-    for (int i = 0; i < 5; ++i) w.window.tick();  // the mesh follows a few frames late
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();  // the mesh follows a few frames late
+    }
     EXPECT(std::abs(drawnThick() - 0.4) < 1e-4, "and the 3D view draws it 4 mm thick");
     type(thickness, "3");
     EXPECT((w.doc().get(FabricId{}).thickness == 0.4 && thickness->refused()), "a thickness past the limits is refused, with the field marked");
@@ -10873,7 +11326,9 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     Window w;
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left", .at = {0, 10}}), right = doc.add(Panel{.name = "right", .at = {50, 10}});
-    for (const PanelId panel : {left, right}) doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    for (const PanelId panel : {left, right}) {
+        doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    }
     const PanelId follows = doc.add(Panel{.name = "follows", .at = {100, 10}});
     doc.add(follows, Instance{.source = right});
     w.window.open(std::move(doc), "two");
@@ -10889,7 +11344,9 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     auto* ready = outliner->findChild<QMenu*>("readyFabrics");
     REQUIRE(ready != nullptr);
     QStringList names;
-    for (const QAction* action : ready->actions()) names += action->text();
+    for (const QAction* action : ready->actions()) {
+        names += action->text();
+    }
     EXPECT((names == QStringList{"Cotton Poplin", "Wool Suiting", "Silk Satin", "Classic Cotton Denim", "Cotton Single Jersey"}), "the plus offers the ready fabrics by name");
     ready->actions().at(1)->trigger();
     ready->close();
@@ -10960,7 +11417,9 @@ TEST_CASE("a fabric's colour changes on the table and in 3D while it is moved in
     w.window.open(std::move(doc), "sheet");
     w.window.tick();
     w.window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 5; ++i) w.window.tick();
+    for (int i = 0; i < 5; ++i) {
+        w.window.tick();
+    }
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
     REQUIRE(w.window.session().clothShown());
@@ -11075,14 +11534,20 @@ TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enoug
     // The darkest pixel across each line, over a stretch of it longer than a dash and its gap.
     const auto darkest = [&](Vec2 from, Vec2 to) {
         int least = 255;
-        for (double t = 0.1; t < 0.2; t += 0.002)
-            for (int dx = -2; dx <= 2; ++dx) least = std::min(least, qGray(at(table->toScreen(from + (to - from) * t) + QPointF(dx, 0.0)).rgb()));
+        for (double t = 0.1; t < 0.2; t += 0.002) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                least = std::min(least, qGray(at(table->toScreen(from + (to - from) * t) + QPointF(dx, 0.0)).rgb()));
+            }
+        }
         return least;
     };
     EXPECT(darkest({0.0, 0.0}, {40.0, 40.0}) < 160, "a plain line is seen");
     bool crease = false;
-    for (double t = 0.1; t < 0.2; t += 0.002)
-        for (int dx = -2; dx <= 2; ++dx) crease |= at(table->toScreen({40.0 * t, 40.0 - 40.0 * t}) + QPointF(dx, 0.0)) == theme::crease;
+    for (double t = 0.1; t < 0.2; t += 0.002) {
+        for (int dx = -2; dx <= 2; ++dx) {
+            crease |= at(table->toScreen({40.0 * t, 40.0 - 40.0 * t}) + QPointF(dx, 0.0)) == theme::crease;
+        }
+    }
     EXPECT(crease, "a crease is the colour it is on any cloth");
 }
 
@@ -11105,7 +11570,9 @@ TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inne
         int count = 0;
         for (int k = 3; k < 57; ++k) {
             const Vec2 on = line[0] + (line[2] - line[0]) * (k / 60.0), beside = on + (towards[0] - line[0]) * 0.25;
-            if (pixelAt(table, table->toScreen(on + at)).rgb() != pixelAt(table, table->toScreen(beside + at)).rgb()) ++count;
+            if (pixelAt(table, table->toScreen(on + at)).rgb() != pixelAt(table, table->toScreen(beside + at)).rgb()) {
+                ++count;
+            }
         }
         return count;
     };
@@ -11169,8 +11636,11 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
         return away != under;
     };
     QPushButton* reference = nullptr;
-    for (QPushButton* button : layer->findChildren<QPushButton*>())
-        if (button->objectName() != "layerName") reference = button;
+    for (QPushButton* button : layer->findChildren<QPushButton*>()) {
+        if (button->objectName() != "layerName") {
+            reference = button;
+        }
+    }
     EXPECT((lit(w.window.shelf()->toolbox()->widgetForAction(w.window.shelf()->action(Tool::Move)))), "a tool's button");
     EXPECT((lit(editor.findChild<QPushButton*>("sectionHeader"))), "a section's header");
     EXPECT((lit(reference)), "the name of a layer's corner");
@@ -11180,17 +11650,26 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     send(w.table(), QEvent::MouseButtonDblClick, w.table()->toScreen({(left.x + right.x) / 2, (left.y + right.y) / 2}), Qt::LeftButton, Qt::LeftButton, {});
     REQUIRE(w.table()->lengthCard() != nullptr);
     QToolButton* onACard = nullptr;
-    for (QToolButton* button : w.table()->lengthCard()->findChildren<QToolButton*>())
-        if (button->isVisible() && button->isEnabled()) onACard = button;
+    for (QToolButton* button : w.table()->lengthCard()->findChildren<QToolButton*>()) {
+        if (button->isVisible() && button->isEnabled()) {
+            onACard = button;
+        }
+    }
     EXPECT((lit(onACard)), "a button of a card on the table");
 
     // And whatever other button the window shows, so that a new one is not forgotten. A chosen one stays as it is,
     // and a dock draws its own.
     std::size_t others = 0;
     for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
-        if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
-        if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
-        if (button->objectName() == "layerName" || button->objectName() == "seamName") continue;  // lit with its whole bar: tests of their own
+        if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) {
+            continue;
+        }
+        if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) {
+            continue;
+        }
+        if (button->objectName() == "layerName" || button->objectName() == "seamName") {
+            continue;  // lit with its whole bar: tests of their own
+        }
         ++others;
         INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
         EXPECT((lit(button)), "lit under the pointer");
@@ -11246,8 +11725,11 @@ TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and
 {
     Window w;
     QMenu* view = nullptr;
-    for (QAction* top : w.window.menuBar()->actions())
-        if (top->text() == "View") view = top->menu();
+    for (QAction* top : w.window.menuBar()->actions()) {
+        if (top->text() == "View") {
+            view = top->menu();
+        }
+    }
     REQUIRE(view != nullptr);
     QAction* mesh = w.window.shelf()->mesh();
     EXPECT((view->actions().contains(mesh) && mesh->isCheckable() && !mesh->isIconVisibleInMenu()), "the cloth mesh has a tick in the menu, not its icon");
@@ -11364,18 +11846,24 @@ TEST_CASE("a switched-off button looks switched off", "[qt]")
     const auto ink = [](const QIcon& which, QIcon::Mode mode) {
         const QImage picture = which.pixmap(QSize(32, 32), mode).toImage().convertToFormat(QImage::Format_ARGB32);
         double sum = 0.0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) sum += qAlpha(picture.pixel(x, y));
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                sum += qAlpha(picture.pixel(x, y));
+            }
+        }
         return sum;
     };
     std::size_t looked = 0;
-    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>()) {
         for (QAction* action : bar->actions()) {
-            if (action->isSeparator() || action->icon().isNull()) continue;
+            if (action->isSeparator() || action->icon().isNull()) {
+                continue;
+            }
             ++looked;
             INFO(action->text().toStdString());
             EXPECT((ink(action->icon(), QIcon::Disabled) < 0.5 * ink(action->icon(), QIcon::Normal)), "faint when it cannot be clicked");
         }
+    }
     EXPECT((looked > 20), "every button of the bars was looked at");
 }
 
@@ -11389,13 +11877,22 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
         QCoreApplication::processEvents();
         std::vector<std::string> cut;
         for (QWidget* part : card.findChildren<QWidget*>()) {
-            if (!part->isVisibleTo(&card) || (!qobject_cast<QLabel*>(part) && !qobject_cast<QAbstractButton*>(part))) continue;
-            if (const auto* label = qobject_cast<QLabel*>(part); label && label->wordWrap()) continue;
-            if (part->width() < part->sizeHint().width()) cut.push_back(part->objectName().toStdString() + " " + part->property("text").toString().toStdString());
+            if (!part->isVisibleTo(&card) || (!qobject_cast<QLabel*>(part) && !qobject_cast<QAbstractButton*>(part))) {
+                continue;
+            }
+            if (const auto* label = qobject_cast<QLabel*>(part); label && label->wordWrap()) {
+                continue;
+            }
+            if (part->width() < part->sizeHint().width()) {
+                cut.push_back(part->objectName().toStdString() + " " + part->property("text").toString().toStdString());
+            }
         }
         // And no number takes more room than a number needs.
-        for (ValueField* field : card.findChildren<ValueField*>())
-            if (field->isVisibleTo(&card) && field->width() > field->sizeHint().width() * 3 / 2) cut.push_back(field->objectName().toStdString() + " is too wide");
+        for (ValueField* field : card.findChildren<ValueField*>()) {
+            if (field->isVisibleTo(&card) && field->width() > field->sizeHint().width() * 3 / 2) {
+                cut.push_back(field->objectName().toStdString() + " is too wide");
+            }
+        }
         card.hide();
         return cut;
     };
@@ -11412,7 +11909,9 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
                     .round = true});
     for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name, &shape}) {
         std::string said = card->objectName().toStdString() + ":";
-        for (const std::string& part : squeezed(*card)) said += " [" + part + "]";
+        for (const std::string& part : squeezed(*card)) {
+            said += " [" + part + "]";
+        }
         INFO(said);
         EXPECT((said.find('[') == std::string::npos), "nothing on the card is squeezed");
     }
@@ -11426,13 +11925,19 @@ TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the
     // Where a picture is drawn, whatever its colour.
     const auto shape = [](const QIcon& which) {
         QImage picture = which.pixmap(QSize(32, 32)).toImage().convertToFormat(QImage::Format_ARGB32);
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = 0; x < picture.width(); ++x) picture.setPixel(x, y, qAlpha(picture.pixel(x, y)) > 96 ? 0xffffffff : 0);
+        for (int y = 0; y < picture.height(); ++y) {
+            for (int x = 0; x < picture.width(); ++x) {
+                picture.setPixel(x, y, qAlpha(picture.pixel(x, y)) > 96 ? 0xffffffff : 0);
+            }
+        }
         return picture;
     };
     QToolButton* lock = nullptr;
-    for (QToolButton* button : w.window.findChildren<QToolButton*>())
-        if (button->toolTip() == "The base shape") lock = button;
+    for (QToolButton* button : w.window.findChildren<QToolButton*>()) {
+        if (button->toolTip() == "The base shape") {
+            lock = button;
+        }
+    }
     REQUIRE(lock != nullptr);
     EXPECT((shape(w.window.shelf()->bake()->icon()) != shape(lock->icon())), "the shelf's Formulas to numbers is not drawn as the base shape's lock");
 }
@@ -11460,12 +11965,14 @@ TEST_CASE("the arrow of a button that opens a menu sits level with its words", "
     const int ground = qGray(drawn.pixel(drawn.width() - 2, 1));
     int top = drawn.height();
     int bottom = -1;
-    for (int y = 1; y < drawn.height() - 1; ++y)
-        for (int x = drawn.width() - 16; x < drawn.width() - 2; ++x)
+    for (int y = 1; y < drawn.height() - 1; ++y) {
+        for (int x = drawn.width() - 16; x < drawn.width() - 2; ++x) {
             if (std::abs(qGray(drawn.pixel(x, y)) - ground) > 30) {
                 top = std::min(top, y);
                 bottom = std::max(bottom, y);
             }
+        }
+    }
     CAPTURE(top, bottom, drawn.width(), drawn.height());
     EXPECT(bottom >= 0, "the arrow is at the right end");
     EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
@@ -11554,8 +12061,11 @@ TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring kee
                              table->toScreen(shape.vertices[edge.start].position + w.doc().get(panel).at);
         const QPointF across = QPointF(-runs.y(), runs.x()) / std::hypot(runs.x(), runs.y());
         const QImage picture = table->grab().toImage();
-        for (int off = -3; off <= 3; ++off)
-            if (pixelAt(picture, at + across * off) == theme::selected) return true;
+        for (int off = -3; off <= 3; ++off) {
+            if (pixelAt(picture, at + across * off) == theme::selected) {
+                return true;
+            }
+        }
         return false;
     };
     EXPECT((!lined(whole, "start") && !lined(whole, "end")), "a whole ring shows no line across it");

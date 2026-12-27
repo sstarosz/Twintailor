@@ -22,21 +22,27 @@ namespace {
 int deeper(int depth) {
     volatile char kept[4096];
     kept[0] = static_cast<char>(depth);
-    if (depth < 0) return 0;  // never: said so that the compiler lets the calls be
+    if (depth < 0) {
+        return 0;  // never: said so that the compiler lets the calls be
+    }
     return deeper(depth + 1) + kept[0];
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3) {
+        return 2;
+    }
     // No window about the crash, which would wait for someone: none of Windows' own, and none that a
     // Debug build's C runtime puts up over the argument it refuses.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _CrtSetReportMode(_CRT_ASSERT, 0);
     twintailor::session::catchCrashes();
-    if (std::string_view(argv[1]) != "-") twintailor::session::writeCrashDumpTo(argv[1]);
+    if (std::string_view(argv[1]) != "-") {
+        twintailor::session::writeCrashDumpTo(argv[1]);
+    }
 
     const std::string_view how = argv[2];
     if (how == "memory") {

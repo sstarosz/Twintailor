@@ -11,7 +11,9 @@ namespace {
 
 // The avatar's own surface, which lasts as long as it is held; an empty one for no avatar.
 std::shared_ptr<const BodySurface> surfaceOf(const std::shared_ptr<const Avatar>& avatar) {
-    if (!avatar) return std::make_shared<const BodySurface>();
+    if (!avatar) {
+        return std::make_shared<const BodySurface>();
+    }
     return {avatar, &avatar->surface};
 }
 
@@ -20,15 +22,21 @@ std::shared_ptr<const BodySurface> surfaceOf(const std::shared_ptr<const Avatar>
 AvatarBody::~AvatarBody() { giveUp(); }  // the future waits for its work, which now ends soon
 
 void AvatarBody::giveUp() {
-    if (m_progress) m_progress->stop = true;
+    if (m_progress) {
+        m_progress->stop = true;
+    }
 }
 
 bool AvatarBody::follow(const std::shared_ptr<const Avatar>& avatar) {
-    if (avatar == m_of) return false;
+    if (avatar == m_of) {
+        return false;
+    }
     // The same shape read again (a sample opened after another) is the body that is there already.
     const bool same = avatar && m_of && avatar->surface == m_of->surface;
     m_of = avatar;
-    if (same) return false;
+    if (same) {
+        return false;
+    }
     m_problem.reset();
     m_prepared = sim::Body{};
     m_surface = surfaceOf(avatar);
@@ -42,7 +50,9 @@ bool AvatarBody::follow(const std::shared_ptr<const Avatar>& avatar) {
 }
 
 std::optional<std::string> AvatarBody::takeIfReady() {
-    if (!m_preparing.valid() || m_preparing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return std::nullopt;
+    if (!m_preparing.valid() || m_preparing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return std::nullopt;
+    }
     try {
         m_prepared = m_preparing.get();
         return std::nullopt;
@@ -54,12 +64,16 @@ std::optional<std::string> AvatarBody::takeIfReady() {
 }
 
 std::optional<double> AvatarBody::progress() const {
-    if (!m_preparing.valid() || !m_progress) return std::nullopt;
+    if (!m_preparing.valid() || !m_progress) {
+        return std::nullopt;
+    }
     return static_cast<double>(m_progress->done.load());
 }
 
 bool AvatarBody::showInstead(std::shared_ptr<const BodySurface> other) {
-    if (m_instead == other) return false;
+    if (m_instead == other) {
+        return false;
+    }
     m_instead = std::move(other);
     return true;
 }

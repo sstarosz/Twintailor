@@ -87,7 +87,9 @@ TEST_CASE("a point put on an edge whose length a formula gives leaves its ends l
     const std::vector<std::string> all = session::cornerLocks(doc, shapes, panel);
     REQUIRE(all.size() == shapes[panel].vertices.size());
     bool same = true;
-    for (std::size_t i = 0; i < all.size(); ++i) same = same && all[i] == session::cornerLock(doc, shapes, panel, shapes[panel].vertices[i].name);
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        same = same && all[i] == session::cornerLock(doc, shapes, panel, shapes[panel].vertices[i].name);
+    }
     EXPECT((same && std::ranges::count_if(all, [](const std::string& lock) { return !lock.empty(); }) == 2), "asked for the whole panel at once, the answers are the same: two corners locked");
 
     doc.add(panel, AdjustPoint{.corner = dart.corner(), .dx = 0_cm, .dy = 2_cm});

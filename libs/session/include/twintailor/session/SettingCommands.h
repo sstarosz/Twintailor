@@ -49,7 +49,9 @@ struct SetField {
     bool pulled = false;
 
     ChangeRules rules() const {
-        if (std::holds_alternative<PanelField>(field)) return {.touches = Touches::PlacementOnly};
+        if (std::holds_alternative<PanelField>(field)) {
+            return {.touches = Touches::PlacementOnly};
+        }
         return {.grows = grows};
     }
     std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;

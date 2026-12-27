@@ -46,11 +46,15 @@ TEST_CASE("a pinned cloth hangs")
     const Placement start = arranged(doc, mesh);
     Cloth cloth(mesh, start);
     const EdgeParticles* top = mesh.panels[0].along(rect.top());
-    for (uint32_t point : top->points) cloth.pin(0, point);
+    for (uint32_t point : top->points) {
+        cloth.pin(0, point);
+    }
     run(cloth, Body{}, 8.0);
     const double pinnedHeight = start[0][top->points.front()].y;
     double lowest = 1e9;
-    for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+    for (const Vec3& p : cloth.positions()[0]) {
+        lowest = std::min(lowest, p.y);
+    }
     std::printf("      hanging: %.1f cm below its pins, fastest %.2f cm/s, stretch %.1f%%\n", pinnedHeight - lowest, cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
     EXPECT((cloth.sound()), "every position is still a number");
     EXPECT((length(cloth.positions()[0][top->points.front()] - start[0][top->points.front()]) < 1e-12), "the pins have not moved");
@@ -77,7 +81,9 @@ TEST_CASE("a held particle is led by the hand and the cloth follows it")
     EXPECT((partWay > 5.0 && partWay < 40.0), "it goes towards the hand at the hand's pace, not at once");
     run(cloth, nobody, 1.5);
     double highest = 0.0;
-    for (std::size_t i = 1; i < cloth.positions()[0].size(); ++i) highest = std::max(highest, cloth.positions()[0][i].y);
+    for (std::size_t i = 1; i < cloth.positions()[0].size(); ++i) {
+        highest = std::max(highest, cloth.positions()[0][i].y);
+    }
     std::printf("      held corner at %.1f cm up; the rest of the cloth reaches %.1f cm, stretch %.1f%%\n", cloth.positions()[0][0].y, highest,
                 100 * worstStretch(mesh, cloth.positions()));
     EXPECT((length(cloth.positions()[0][0] - up) < 1e-9), "then it is where the hand is");
@@ -102,7 +108,9 @@ TEST_CASE("cloth lifted by a corner and let go falls back down and lies there, w
     int lies = 0;
     for (int start = 0; start < 12; ++start) {
         Placement at = arranged(doc, mesh);
-        for (std::size_t i = 0; i < at[0].size(); ++i) at[0][i].y += 1e-5 * start * std::sin(static_cast<double>(i));
+        for (std::size_t i = 0; i < at[0].size(); ++i) {
+            at[0][i].y += 1e-5 * start * std::sin(static_cast<double>(i));
+        }
         Cloth cloth(mesh, at);
         run(cloth, nobody, 1.0);
         cloth.hold(0, 0, cloth.positions()[0][0] + Vec3{0, 40, 0});
@@ -110,7 +118,9 @@ TEST_CASE("cloth lifted by a corner and let go falls back down and lies there, w
         cloth.letGo();
         run(cloth, nobody, 3.0);
         std::printf("      let go, the corner lies %.1f cm up, the fastest goes %.1f cm/s\n", cloth.positions()[0][0].y, cloth.fastest());
-        if (cloth.sound() && cloth.positions()[0][0].y < 5.0 && cloth.fastest() < 10.0) ++lies;
+        if (cloth.sound() && cloth.positions()[0][0].y < 5.0 && cloth.fastest() < 10.0) {
+            ++lies;
+        }
     }
     EXPECT(lies >= 8, "let go, it falls back down and lies there");
 }
@@ -128,13 +138,17 @@ TEST_CASE("a cloth that hangs from the hand that lifted it by a corner does not 
     double off = 0.0;
     for (int start = 0; start < 8; ++start) {
         Placement at = arranged(doc, mesh);
-        for (std::size_t i = 0; i < at[0].size(); ++i) at[0][i].y += 1e-5 * start * std::sin(static_cast<double>(i));
+        for (std::size_t i = 0; i < at[0].size(); ++i) {
+            at[0][i].y += 1e-5 * start * std::sin(static_cast<double>(i));
+        }
         Cloth cloth(mesh, at);
         run(cloth, nobody, 1.0);
         const Vec3 hand = cloth.positions()[0][0] + Vec3{0, 40, 0};
         cloth.hold(0, 0, hand);
         run(cloth, nobody, 0.5);
-        for (int step = 0; step < 63; ++step) cloth.step(nobody), off = std::max(off, length(cloth.positions()[0][0] - hand));
+        for (int step = 0; step < 63; ++step) {
+            cloth.step(nobody), off = std::max(off, length(cloth.positions()[0][0] - hand));
+        }
         through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
     }
     std::printf("      hanging from the hand, %zu of 8 go through themselves; the corner was at most %.2f cm off the hand\n", through, off);
@@ -159,14 +173,18 @@ TEST_CASE("a hand draws cloth along as fast as it goes, without jerking it, and 
         const Vec3 from = at[led];
         const auto along = [&] {
             double all = 0.0;
-            for (const Vec3& p : cloth.positions()[0]) all += p.x;
+            for (const Vec3& p : cloth.positions()[0]) {
+                all += p.x;
+            }
             return all / static_cast<double>(cloth.positions()[0].size());
         };
         double stretch = 0.0;
         for (int i = 1; i <= 30; ++i) {
             cloth.hold(0, led, from + Vec3{speed * i / 60.0, 0, 0});
             cloth.step(Body{});
-            if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+            if (i > 15) {
+                stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+            }
         }
         const double behind = from.x + speed * 0.5 - at[led].x;
         cloth.letGo();
@@ -203,14 +221,20 @@ TEST_CASE("a hand that goes at 2 to 3 m a second takes the cloth along whole, at
         for (int i = 1; i <= 30; ++i) {
             cloth.hold(0, led, from + Vec3{speed * i / 60.0, 0, 0});
             cloth.step(Body{});
-            if (i > 15) stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+            if (i > 15) {
+                stretch = std::max(stretch, worstStretch(mesh, cloth.positions()));  // it goes with the hand by then
+            }
         }
         EXPECT((from.x + speed * 0.5 - at[led].x < 0.01), "it is where the hand is");
-        if (stretch >= 0.1) continue;  // left behind, it is stretched by 70 % and more
+        if (stretch >= 0.1) {
+            continue;  // left behind, it is stretched by 70 % and more
+        }
         ++whole;
         const auto along = [&] {
             double all = 0.0;
-            for (const Vec3& p : cloth.positions()[0]) all += p.x;
+            for (const Vec3& p : cloth.positions()[0]) {
+                all += p.x;
+            }
             return all / static_cast<double>(cloth.positions()[0].size());
         };
         cloth.letGo();
@@ -237,7 +261,9 @@ TEST_CASE("cloth drawn fast over other cloth comes along whole: what its room st
     for (const double distance : {2.0, 2.3}) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (uint32_t i = 0; i < cloth.positions()[0].size(); ++i) cloth.pin(0, i);
+        for (uint32_t i = 0; i < cloth.positions()[0].size(); ++i) {
+            cloth.pin(0, i);
+        }
         run(cloth, Body{}, 0.5);
         const std::vector<Vec3>& at = cloth.positions()[1];
         const auto led = static_cast<uint32_t>(std::ranges::max_element(at, {}, [](Vec3 p) { return p.x - 0.1 * std::abs(p.z); }) - at.begin());
@@ -272,8 +298,12 @@ TEST_CASE("a panel left out stays where it is and nothing touches it; taken back
     EXPECT(!cloth.holding(), "a panel left out cannot be taken hold of");
     run(cloth, Body{}, 3.0);
     double moved = 0.0, highest = 0.0;
-    for (std::size_t i = 0; i < start[0].size(); ++i) moved = std::max(moved, length(cloth.positions()[0][i] - start[0][i]));
-    for (const Vec3& p : cloth.positions()[1]) highest = std::max(highest, p.y);
+    for (std::size_t i = 0; i < start[0].size(); ++i) {
+        moved = std::max(moved, length(cloth.positions()[0][i] - start[0][i]));
+    }
+    for (const Vec3& p : cloth.positions()[1]) {
+        highest = std::max(highest, p.y);
+    }
     EXPECT(moved == 0.0, "the panel left out has not moved at all");
     EXPECT(highest < 3.0, "the other fell through where it is, to the floor");
 
@@ -302,7 +332,9 @@ TEST_CASE("cloth dropped on a frozen panel stays on it, and the frozen panel doe
         run(cloth, Body{}, 3.0);
         EXPECT((cloth.positions()[0] == start[0]), "the frozen panel has not moved at all");
         double lowest = 1e9, highest = 0.0;
-        for (const Vec3& p : cloth.positions()[1]) lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+        for (const Vec3& p : cloth.positions()[1]) {
+            lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+        }
         const double lies = start[0][0].y + apartWhenTouching(mesh.panels[0].thickness, mesh.panels[1].thickness);
         EXPECT((lowest > lies - 0.05 && highest < lies + 0.05), "the other lies on it, as far off it as the two are thick");
         EXPECT(cloth.fastest() < 0.5, "and rests");
@@ -327,7 +359,9 @@ TEST_CASE("cloth sewn to a frozen panel is drawn to it and hangs from it; two fr
     const Placement start = arranged(doc, mesh);
     const auto widest = [&](const Cloth& cloth) {
         double most = 0.0;
-        for (const Stitch& s : mesh.stitches) most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        }
         return most;
     };
     Cloth cloth(mesh, start);
@@ -364,7 +398,9 @@ TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when
     cloth.leaveOut({1});
     run(cloth, Body{}, 0.3);  // not yet at the floor
     double aside = 0.0;
-    for (std::size_t i = 0; i < start[0].size(); ++i) aside = std::max(aside, std::abs(cloth.positions()[0][i].x - start[0][i].x));
+    for (std::size_t i = 0; i < start[0].size(); ++i) {
+        aside = std::max(aside, std::abs(cloth.positions()[0][i].x - start[0][i].x));
+    }
     EXPECT(aside < 0.5, "the seam does not draw the panel that takes part towards the one left out");
     EXPECT(!cloth.sewing(), "and there is nothing to sew");
 
@@ -374,7 +410,9 @@ TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when
     EXPECT(cloth.sewing(), "taken back, the seam is drawn in again");
     run(cloth, Body{}, 6.0);
     double widest = 0.0;
-    for (const Stitch& s : mesh.stitches) widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+    for (const Stitch& s : mesh.stitches) {
+        widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+    }
     EXPECT((cloth.sound() && widest < 0.5), "and closes");
 }
 
@@ -422,7 +460,9 @@ TEST_CASE("without the ground cloth goes below y = 0, and a floor far below stil
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 4_cm});
     const auto lowestOf = [](const Cloth& cloth) {
         double lowest = 1e9;
-        for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+        for (const Vec3& p : cloth.positions()[0]) {
+            lowest = std::min(lowest, p.y);
+        }
         return lowest;
     };
 
@@ -497,8 +537,11 @@ TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth 
         // The fold is the cloth within 2 cm of the line on the flat panel.
         const std::vector<Vec3>& at = cloth.positions()[0];
         double lowest = 1e9, highest = -1e9;
-        for (std::size_t k = 0; k < at.size(); ++k)
-            if (std::abs(mesh.panels[0].points[k].y - 15.0) < 2.0) lowest = std::min(lowest, at[k].y), highest = std::max(highest, at[k].y);
+        for (std::size_t k = 0; k < at.size(); ++k) {
+            if (std::abs(mesh.panels[0].points[k].y - 15.0) < 2.0) {
+                lowest = std::min(lowest, at[k].y), highest = std::max(highest, at[k].y);
+            }
+        }
         std::printf("      hold %.1f: the fold stands %.2f cm high, fastest %.2f cm/s, stretch %.1f%%\n", hold, highest - lowest, cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
         return highest - lowest;
     };
@@ -525,15 +568,20 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& stitch) { return stitch.fold == angle; })), "each stitch of the seam has its fold");
         Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free panel does not sag
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+            cloth.pin(0, i);
+        }
         run(cloth, Body{}, 3.0);
         const Placement start = arranged(doc, mesh);
         const std::array<uint32_t, 3>& t = mesh.panels[0].triangles[0];
         const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
         double front = 0.0;
         std::size_t count = 0;
-        for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
-            if (mesh.panels[1].points[i].y > 6.0) front += dot(cloth.positions()[1][i], facing), ++count;
+        for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i) {
+            if (mesh.panels[1].points[i].y > 6.0) {
+                front += dot(cloth.positions()[1][i], facing), ++count;
+            }
+        }
         front /= static_cast<double>(count);
         const double depth = dot(cloth.positions()[0][0], facing);
         std::printf("      seam folded %.0f degrees: the free panel stands %.1f cm in front of the held one\n", angle, front - depth);
@@ -544,7 +592,7 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
 
 TEST_CASE("a seam's fold turns the cloth as far as it is asked: a stiff panel sewn to one held still stands at 45, 90, 135 and 170 degrees to it, at any particle distance", "[slow]")
 {
-    for (const double particles : {2_cm, 1_cm})
+    for (const double particles : {2_cm, 1_cm}) {
         for (const double angle : {45.0, 90.0, 135.0, 170.0}) {
             Document doc;
             const FabricId card = doc.add(Fabric{.name = "card", .stiffnessWarp = 1000.0, .stiffnessWeft = 1000.0});  // the free panel stays flat
@@ -559,17 +607,23 @@ TEST_CASE("a seam's fold turns the cloth as far as it is asked: a stiff panel se
             doc.arrange(upper, Arrangement{.placed = true, .at = {0, 102.6, 0}});
             const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
             Cloth cloth(mesh, arranged(doc, mesh));
-            for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+            for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+                cloth.pin(0, i);
+            }
             run(cloth, Body{}, 4.0);
             Vec3 facing{};
-            for (const std::array<uint32_t, 3>& t : mesh.panels[1].triangles)
+            for (const std::array<uint32_t, 3>& t : mesh.panels[1].triangles) {
                 facing = facing + cross(cloth.positions()[1][t[1]] - cloth.positions()[1][t[0]], cloth.positions()[1][t[2]] - cloth.positions()[1][t[0]]);
+            }
             double turned = -std::atan2(facing.y, facing.z) * 180.0 / std::numbers::pi;
-            if (turned < -90.0) turned += 360.0;
+            if (turned < -90.0) {
+                turned += 360.0;
+            }
             std::printf("      seam asked to fold %.0f degrees, particles %.0f cm apart: the free panel stands at %.1f\n", angle, particles, turned);
             EXPECT((cloth.sound() && !cloth.sewing()), "the seam is shut and every position is still a number");
             EXPECT((std::abs(turned - angle) < 5.0), "the free panel stands at the angle the seam asks, within 5 degrees: 15 to 39 short before, at every angle");
         }
+    }
 }
 
 TEST_CASE("a seam's fold turns the cloth round nothing: two panels sewn with a fold, falling freely, do not start turning as a whole")
@@ -595,17 +649,21 @@ TEST_CASE("a seam's fold turns the cloth round nothing: two panels sewn with a f
     // alike (their masses differ a little, so a little turn is left even in cloth that does not turn).
     Vec3 middle{};
     std::size_t count = 0;
-    for (const auto& panel : cloth.positions())
-        for (const Vec3& p : panel) middle = middle + p, ++count;
+    for (const auto& panel : cloth.positions()) {
+        for (const Vec3& p : panel) {
+            middle = middle + p, ++count;
+        }
+    }
     middle = middle * (1.0 / static_cast<double>(count));
     Vec3 turning{};
     double spread = 0.0;
-    for (std::size_t p = 0; p < cloth.positions().size(); ++p)
+    for (std::size_t p = 0; p < cloth.positions().size(); ++p) {
         for (std::size_t i = 0; i < cloth.positions()[p].size(); ++i) {
             const Vec3 from = cloth.positions()[p][i] - middle, speed = (cloth.positions()[p][i] - before[p][i]) * 60.0;
             turning = turning + cross(from, speed);
             spread += dot(from, from);
         }
+    }
     const double degreesASecond = length(turning) / spread * 180.0 / std::numbers::pi;
     std::printf("      a folded seam falling freely: the cloth turns %.2f degrees a second\n", degreesASecond);
     EXPECT((cloth.sound()), "every position is still a number");
@@ -628,15 +686,20 @@ TEST_CASE("a seam sewn start to start, whose two fronts face opposite ways, fold
         REQUIRE(!mesh.stitches.empty());
         EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& stitch) { return stitch.reversed && stitch.fold == angle; })), "each stitch of the seam is sewn start to start and has its fold");
         Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free panel does not sag
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+            cloth.pin(0, i);
+        }
         run(cloth, Body{}, 3.0);
         const Placement start = arranged(doc, mesh);
         const std::array<uint32_t, 3>& t = mesh.panels[0].triangles[0];
         const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
         double front = 0.0;
         std::size_t count = 0;
-        for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
-            if (mesh.panels[1].points[i].y > 6.0) front += dot(cloth.positions()[1][i], facing), ++count;
+        for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i) {
+            if (mesh.panels[1].points[i].y > 6.0) {
+                front += dot(cloth.positions()[1][i], facing), ++count;
+            }
+        }
         front /= static_cast<double>(count);
         const double depth = dot(cloth.positions()[0][0], facing);
         std::printf("      seam sewn start to start, folded %.0f degrees: the free panel stands %.1f cm in front of the held one\n", angle, front - depth);
@@ -660,8 +723,11 @@ TEST_CASE("a crease turns the cloth towards the front of its panel for a positiv
         Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free half does not sag
         // The lower half is held; the upper half is free to turn about the line.
         const double line = 15.0;
-        for (uint32_t i = 0; i < flat.points.size(); ++i)
-            if (flat.points[i].y <= line + 1e-6) cloth.pin(0, i);
+        for (uint32_t i = 0; i < flat.points.size(); ++i) {
+            if (flat.points[i].y <= line + 1e-6) {
+                cloth.pin(0, i);
+            }
+        }
         run(cloth, Body{}, 3.0);
         // Which way the panel's front faces, from a triangle of the held half as it was arranged: the free
         // half may be arranged folded already.
@@ -674,8 +740,11 @@ TEST_CASE("a crease turns the cloth towards the front of its panel for a positiv
         const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
         double front = 0.0, depth = 0.0;
         std::size_t count = 0;
-        for (uint32_t i = 0; i < flat.points.size(); ++i)
-            if (flat.points[i].y > line + 6.0) front += dot(cloth.positions()[0][i], facing), ++count;
+        for (uint32_t i = 0; i < flat.points.size(); ++i) {
+            if (flat.points[i].y > line + 6.0) {
+                front += dot(cloth.positions()[0][i], facing), ++count;
+            }
+        }
         front /= static_cast<double>(count);
         depth = dot(cloth.positions()[0][0], facing);
         std::printf("      crease %.0f degrees: the free half stands %.1f cm in front of the held half\n", angle, front - depth);
@@ -706,13 +775,19 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats fo
     const PanelMesh& flat = mesh.panels[0];
     REQUIRE(flat.problem.empty());
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t point : flat.along(rect.top())->points) cloth.pin(0, point);
+    for (const uint32_t point : flat.along(rect.top())->points) {
+        cloth.pin(0, point);
+    }
     run(cloth, Body{}, 4.0);
     const Placement& at = cloth.positions();
     double left = 1e9, right = -1e9, topLeft = 1e9, topRight = -1e9;
     for (uint32_t i = 0; i < flat.points.size(); ++i) {
-        if (flat.points[i].y < 1e-9) left = std::min(left, at[0][i].x), right = std::max(right, at[0][i].x);
-        if (flat.points[i].y > 20.0 - 1e-9) topLeft = std::min(topLeft, at[0][i].x), topRight = std::max(topRight, at[0][i].x);
+        if (flat.points[i].y < 1e-9) {
+            left = std::min(left, at[0][i].x), right = std::max(right, at[0][i].x);
+        }
+        if (flat.points[i].y > 20.0 - 1e-9) {
+            topLeft = std::min(topLeft, at[0][i].x), topRight = std::max(topRight, at[0][i].x);
+        }
     }
     std::printf("      creased pleats: the top %.1f cm wide, the bottom %.1f cm wide, fastest %.2f cm/s, stretch %.1f%%\n", topRight - topLeft, right - left, cloth.fastest(),
                 100 * worstStretch(mesh, at));
@@ -745,15 +820,20 @@ struct NarrowPleats {
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
         ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Placement start = arranged(doc, mesh);
-        if (fromFlat)
-            for (std::size_t i = 0; i < start[0].size(); ++i) start[0][i] = {mesh.panels[0].points[i].x, 100.0 + mesh.panels[0].points[i].y, 0.0};
+        if (fromFlat) {
+            for (std::size_t i = 0; i < start[0].size(); ++i) {
+                start[0][i] = {mesh.panels[0].points[i].x, 100.0 + mesh.panels[0].points[i].y, 0.0};
+            }
+        }
         // Each particle up to 0.03 mm from its place, another way for each number: what is right at one start is right at all.
         for (std::size_t i = 0; shaken > 0 && i < start[0].size(); ++i) {
             const auto by = [&](int axis) { return 0.003 * std::sin(static_cast<double>(1 + axis + 3 * i) * (12.9898 + shaken)); };
             start[0][i] = start[0][i] + Vec3{by(0), by(1), by(2)};
         }
         Cloth cloth(mesh, start);
-        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) {
+            cloth.pin(0, point);
+        }
         return {std::move(mesh), std::move(cloth)};
     }
 };
@@ -787,7 +867,9 @@ TEST_CASE("knife pleats come to rest however they start: a crease beside pinned 
         auto [mesh, cloth] = NarrowPleats::of(1.0, 140.0, 0.0, false, start);
         run(cloth, Body{}, 2.5);
         double fastest = 0.0;
-        for (int step = 0; step < 20; ++step) cloth.step(Body{}), fastest = std::max(fastest, cloth.fastest());
+        for (int step = 0; step < 20; ++step) {
+            cloth.step(Body{}), fastest = std::max(fastest, cloth.fastest());
+        }
         std::printf("      start %d: fastest %.2f cm/s\n", start, fastest);
         trembling += fastest > 1.0 ? 1 : 0;
     }
@@ -798,7 +880,7 @@ TEST_CASE("pleats pressed flat hang without going through themselves, however fa
 {
     // Where a layer hung from its pins touched the pinned edge of the next, one corner beside them was thrown up to 24 cm in
     // one correction: the cloth went through itself in hundreds of places, and in one case of three broke down altogether.
-    for (const double distance : {2.0, 1.5})
+    for (const double distance : {2.0, 1.5}) {
         for (const double further : {1.5, 2.5, 4.0}) {
             auto [mesh, cloth] = NarrowPleats::of(distance, 180.0, further);
             std::size_t most = 0;
@@ -812,6 +894,7 @@ TEST_CASE("pleats pressed flat hang without going through themselves, however fa
             EXPECT(cloth.sound(), "the cloth is somewhere: it did not break down");
             EXPECT((most == 0), "no cloth goes through cloth at any time");
         }
+    }
 }
 
 TEST_CASE("pleats that fold from flat never go through themselves beside their creases")
@@ -832,7 +915,7 @@ TEST_CASE("a fold pressed shut that ends inside its panel keeps its two halves o
 {
     // Two narrow pleats, pressed from the upper edge down to 12 cm above the lower one.
     int through = 0;
-    for (const double angle : {174.0, 180.0})
+    for (const double angle : {174.0, 180.0}) {
         for (const auto& [particles, thickness, weight] : {std::tuple{1.625, 0.05, 120.0}, {1.7, 0.1, 220.0}, {1.775, 0.1, 220.0}, {1.925, 0.05, 120.0}}) {
             Document doc;
             const FabricId fabric = doc.add(Fabric{.name = "cloth", .thickness = thickness, .weight = weight});
@@ -847,14 +930,18 @@ TEST_CASE("a fold pressed shut that ends inside its panel keeps its two halves o
             Cloth cloth(mesh, arranged(doc, mesh));
             const std::vector<Vec2>& flat = mesh.panels[0].points;
             const double top = std::ranges::max(flat, {}, &Vec2::y).y;
-            for (uint32_t i = 0; i < flat.size(); ++i)
-                if (flat[i].y > top - 0.01) cloth.pin(0, i);
+            for (uint32_t i = 0; i < flat.size(); ++i) {
+                if (flat[i].y > top - 0.01) {
+                    cloth.pin(0, i);
+                }
+            }
             Body nothing;
             nothing.floor = noGround;
             run(cloth, nothing, 4.0);
             REQUIRE(cloth.sound());
             through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
         }
+    }
     std::printf("      folds pressed shut that end inside their panel: %d of 8 strips go through themselves\n", through);
     EXPECT(through == 0, "no half of a fold goes through the other");
 }
@@ -874,7 +961,9 @@ TEST_CASE("pleats pressed shut, or nearly, hang from a band without going throug
         doc.arrange(strip, Arrangement{.placed = true, .at = {0, 76, 0}});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (uint32_t point = 0; point < mesh.panels[0].points.size(); ++point) cloth.pin(0, point);
+        for (uint32_t point = 0; point < mesh.panels[0].points.size(); ++point) {
+            cloth.pin(0, point);
+        }
         run(cloth, Body{}, 2.0);
         const std::size_t through = crossings(mesh, cloth.positions());
         std::printf("      pleats pressed to %.0f degrees at %.2f cm: %zu triangles through each other, fastest %.1f cm/s\n", angle, distance, through, cloth.fastest());
@@ -906,13 +995,18 @@ TEST_CASE("a band sewn across a seam that folds almost right back comes to rest,
         doc.add(Seam{.a = {{band, {strip.bottom(), 0.5}, {strip.bottom(), 1.0}, true}}, .b = {SeamStretch::whole({right, other.top()}, false)}});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
-            if (cloth.positions()[0][i].y > 105.0 - 0.01) cloth.pin(0, i);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+            if (cloth.positions()[0][i].y > 105.0 - 0.01) {
+                cloth.pin(0, i);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 7.5);
         double fastest = 0.0;
-        for (int i = 0; i < 30; ++i) cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
+        for (int i = 0; i < 30; ++i) {
+            cloth.step(nothing), fastest = std::max(fastest, cloth.fastest());
+        }
         std::printf("      %.1f cm particles: at most %.2f cm/s from 7.5 to 8 s\n", particles, fastest);
         worst = std::max(worst, fastest);
     }
@@ -956,7 +1050,9 @@ TEST_CASE("cloth rests on a body")
     double deepest = 1e9;
     for (int i = 0; i < 240; ++i) {
         cloth.step(ball);
-        for (const Vec3& p : cloth.positions()[0]) deepest = std::min(deepest, distanceTo(ball, p));
+        for (const Vec3& p : cloth.positions()[0]) {
+            deepest = std::min(deepest, distanceTo(ball, p));
+        }
     }
     double highest = -1e9, lowest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
@@ -1027,18 +1123,21 @@ struct Standing {
 
 double lowestOf(const Cloth& cloth) {
     double lowest = 1e9;
-    for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+    for (const Vec3& p : cloth.positions()[0]) {
+        lowest = std::min(lowest, p.y);
+    }
     return lowest;
 }
 
 // The most any side of a triangle differs from its flat length, as a part of it.
 double outOfShape(const ClothMesh& mesh, const Placement& now) {
     double most = 0.0;
-    for (const auto& t : mesh.panels[0].triangles)
+    for (const auto& t : mesh.panels[0].triangles) {
         for (int i = 0; i < 3; ++i) {
             const Vec2 side = mesh.panels[0].points[t[(i + 1) % 3]] - mesh.panels[0].points[t[i]];
             most = std::max(most, std::abs(length(now[0][t[(i + 1) % 3]] - now[0][t[i]]) / std::hypot(side.x, side.y) - 1.0));
         }
+    }
     return most;
 }
 
@@ -1070,21 +1169,30 @@ TEST_CASE("cloth that starts with an arm right through it, near its edge, comes 
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     int caught = 0;
-    for (const double radius : {3.0, 4.0})
-        for (const double strap : {1.0, 2.0})
+    for (const double radius : {3.0, 4.0}) {
+        for (const double strap : {1.0, 2.0}) {
             for (const double particles : {1.6, 2.0, 2.4}) {
                 const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
                 Cloth cloth(mesh, arranged(doc, mesh));
-                for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+                for (const uint32_t point : mesh.panels[0].along(rect.top())->points) {
+                    cloth.pin(0, point);
+                }
                 const double middle = 12.0 - strap - radius;  // so that the arm's far side is `strap` from the edge
                 const Body arm = bodyFrom(tests::limb({middle, 100, -20}, {middle, 100, 20}, radius, radius, 48));
                 run(cloth, arm, 3.0);
                 std::size_t beyond = 0;
-                for (const Vec3& at : cloth.positions()[0])
-                    if (at.x > middle && std::abs(at.y - 100.0) < radius) ++beyond;
+                for (const Vec3& at : cloth.positions()[0]) {
+                    if (at.x > middle && std::abs(at.y - 100.0) < radius) {
+                        ++beyond;
+                    }
+                }
                 std::printf("      an arm of %.0f cm, %.0f cm from the edge, particles %.1f cm: stretch %.0f %%, %zu on the far side\n", 2.0 * radius, strap, particles, 100.0 * worstStretch(mesh, cloth.positions()), beyond);
-                if (beyond > 0 || worstStretch(mesh, cloth.positions()) > 0.15) ++caught;
+                if (beyond > 0 || worstStretch(mesh, cloth.positions()) > 0.15) {
+                    ++caught;
+                }
             }
+        }
+    }
     // Which of them stay is chance: of 108 such sheets 6 did, so of 12 hardly ever more than 2.
     EXPECT(caught <= 2, "nearly all of the 12 are off the arm, and as long as they were cut");
 }
@@ -1103,7 +1211,9 @@ TEST_CASE("cloth pulled long through an arm goes back as far as its lengths draw
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) {
+            cloth.pin(0, point);
+        }
         const double middle = 12.0 - strap - radius;
         run(cloth, bodyFrom(tests::limb({middle, 100, -20}, {middle, 100, 20}, radius, radius, 48)), 2.0);
         const double stretch = worstStretch(mesh, cloth.positions());
@@ -1118,8 +1228,8 @@ TEST_CASE("cloth that starts with a thin arm through it comes off it too, whatev
     // What was led through the arm went no further than what led it: in a thin arm that is inside still. It stayed there, and
     // came out on one side while the cloth next to it came out on the other. Not round sizes, and many: a few pass by chance.
     int caught = 0, trials = 0;
-    for (const double radius : {2.04, 2.37, 2.71})
-        for (const double strap : {1.93, 2.56, 3.27, 3.81})
+    for (const double radius : {2.04, 2.37, 2.71}) {
+        for (const double strap : {1.93, 2.56, 3.27, 3.81}) {
             for (const double distance : {1.53, 1.94, 2.33}) {
                 Document doc;
                 const PanelId panel = doc.add(Panel{.name = "cloth"});
@@ -1127,12 +1237,16 @@ TEST_CASE("cloth that starts with a thin arm through it comes off it too, whatev
                 doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
                 const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
                 Cloth cloth(mesh, arranged(doc, mesh));
-                for (const uint32_t i : mesh.panels[0].along(rect.top())->points) cloth.pin(0, i);
+                for (const uint32_t i : mesh.panels[0].along(rect.top())->points) {
+                    cloth.pin(0, i);
+                }
                 const double middle = 12.0 - strap - radius;
                 run(cloth, bodyFrom(tests::limb({middle - 1.0, 101, -20}, {middle + 1.0, 101, 20}, radius, radius, 48)), 4.0);
                 caught += worstStretch(mesh, cloth.positions()) > 0.6 ? 1 : 0;
                 ++trials;
             }
+        }
+    }
     std::printf("      a sheet with a thin arm through it stays caught at %d of %d\n", caught, trials);
     EXPECT(caught <= 2, "it hangs beside the arm");
 }
@@ -1142,9 +1256,9 @@ TEST_CASE("a front and a back laid too far to one side of a leaning post are sew
     // The two edges meet above on one side of the post and below on the other. In the middle they pull straight at each other
     // through it, and each was put back where it was before it had come past the post's middle: the seam hung open for good.
     int open = 0, trials = 0;
-    for (const double radius : {4.0, 6.0})
-        for (const double ease : {0.9, 1.15, 1.4})
-            for (const double over : {2.5, 4.0})
+    for (const double radius : {4.0, 6.0}) {
+        for (const double ease : {0.9, 1.15, 1.4}) {
+            for (const double over : {2.5, 4.0}) {
                 for (const double distance : {1.6, 2.1}) {
                     Document doc;
                     const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
@@ -1162,6 +1276,9 @@ TEST_CASE("a front and a back laid too far to one side of a leaning post are sew
                     open += cloth.sewing() || worstStretch(mesh, cloth.positions()) > 0.6 ? 1 : 0;
                     ++trials;
                 }
+            }
+        }
+    }
     std::printf("      a front and a back round a leaning post: open or pulled long at %d of %d\n", open, trials);
     EXPECT(open <= 1, "the seams shut and the cloth keeps its length");
 }
@@ -1186,7 +1303,9 @@ TEST_CASE("sheets arranged in one place start a layer apart, and fall in a heap 
         for (std::size_t p = 0; p < 4; ++p) {
             const double further = p < 3 ? static_cast<double>(p) * layer : 0.0;
             double most = 0.0;
-            for (std::size_t i = 0; i < start[p].size(); ++i) most = std::max(most, length(cloth.positions()[p][i] - start[p][i] - Vec3{0, 0, further}));
+            for (std::size_t i = 0; i < start[p].size(); ++i) {
+                most = std::max(most, length(cloth.positions()[p][i] - start[p][i] - Vec3{0, 0, further}));
+            }
             INFO("panel " << p << " at " << distance << " cm: " << most << " cm from where it should start");
             EXPECT(most < 1e-9, "each lies a layer further out than the one before, and the one beside them has not moved");
         }
@@ -1207,7 +1326,9 @@ TEST_CASE("a corner of a hung sheet that is through the sheet behind it comes ba
         const OpRef<Rect> its = doc.add(behind, Rect{.width = 24_cm, .height = 24_cm}), ours = doc.add(front, Rect{.width = 24_cm, .height = 24_cm});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Placement start(2);
-        for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 12.0, at.y + 88.0, 0.0});
+        for (const Vec2 at : mesh.panels[0].points) {
+            start[0].push_back({at.x - 12.0, at.y + 88.0, 0.0});
+        }
         // The front one is bent back along a line across its lower corner. No particle lies right in front of another.
         for (const Vec2 at : mesh.panels[1].points) {
             const Vec3 flat{at.x - 11.63, at.y + 88.23, 0.8}, out = normalized(Vec3{1, -1, 0});
@@ -1216,8 +1337,12 @@ TEST_CASE("a corner of a hung sheet that is through the sheet behind it comes ba
         }
         REQUIRE(crossings(mesh, start) > 30);
         Cloth cloth(mesh, start);
-        for (const uint32_t point : mesh.panels[0].along(its.top())->points) cloth.pin(0, point);
-        for (const uint32_t point : mesh.panels[1].along(ours.top())->points) cloth.pin(1, point);
+        for (const uint32_t point : mesh.panels[0].along(its.top())->points) {
+            cloth.pin(0, point);
+        }
+        for (const uint32_t point : mesh.panels[1].along(ours.top())->points) {
+            cloth.pin(1, point);
+        }
         run(cloth, Body{}, 1.0);
         const std::size_t through = crossings(mesh, cloth.positions());
         std::printf("      a corner through a sheet, %.2f cm between particles: %zu crossings after a second\n", distance, through);
@@ -1238,7 +1363,9 @@ TEST_CASE("a rolled up sheet with an arm through its wall does not go through it
     for (int trial = 0; trial < trials; ++trial) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.4 + trial / 11.0});
         double left = mesh.panels[0].points[0].x, low = mesh.panels[0].points[0].y;
-        for (const Vec2& point : mesh.panels[0].points) left = std::min(left, point.x), low = std::min(low, point.y);
+        for (const Vec2& point : mesh.panels[0].points) {
+            left = std::min(left, point.x), low = std::min(low, point.y);
+        }
         Placement start(1);
         for (const Vec2& point : mesh.panels[0].points) {
             const double up = point.y - low, turned = up / 5.0, round = 4.0 + 0.03 * up;
@@ -1272,12 +1399,16 @@ TEST_CASE("cloth that starts with an arm through it falls the same each time, to
         std::vector<Placement> ends;
         for (int time = 0; time < 6; ++time) {
             Cloth cloth(mesh, arranged(doc, mesh));
-            for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+            for (const uint32_t point : mesh.panels[0].along(rect.top())->points) {
+                cloth.pin(0, point);
+            }
             run(cloth, arm, 0.6);
             const bool known = std::ranges::any_of(ends, [&](const Placement& end) {
                 return std::ranges::equal(end[0], cloth.positions()[0], [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; });
             });
-            if (!known) ends.push_back(cloth.positions());
+            if (!known) {
+                ends.push_back(cloth.positions());
+            }
         }
         INFO("a sheet " << hole.width << " cm wide ended in " << ends.size() << " ways");
         EXPECT(ends.size() == 1, "the same place for every particle, six times over");
@@ -1297,13 +1428,19 @@ TEST_CASE("cloth hangs still between two parts of the body, however narrow the g
         const BodySurface other = tests::limb({-15, 100, -out}, {15, 100, -out}, 4, 4, 48);
         const auto first = static_cast<uint32_t>(arms.points.size());
         arms.points.insert(arms.points.end(), other.points.begin(), other.points.end());
-        for (const auto& [a, b, c] : other.triangles) arms.triangles.push_back({first + a, first + b, first + c});
+        for (const auto& [a, b, c] : other.triangles) {
+            arms.triangles.push_back({first + a, first + b, first + c});
+        }
         const Body body = bodyFrom(arms);
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) {
+            cloth.pin(0, point);
+        }
         run(cloth, body, 2.0);
         double fastest = 0.0;
-        for (int step = 0; step < 60; ++step) cloth.step(body), fastest = std::max(fastest, cloth.fastest());
+        for (int step = 0; step < 60; ++step) {
+            cloth.step(body), fastest = std::max(fastest, cloth.fastest());
+        }
         std::printf("      in a gap of %.0f mm: fastest %.2f cm/s\n", gap * 10.0, fastest);
         EXPECT(fastest < 5.0, "it rests");
         EXPECT(lowestOf(cloth) > 84.5, "as long as it was cut");
@@ -1326,7 +1463,9 @@ TEST_CASE("cloth that starts inside the body comes out of it in half a second an
         for (int step = 0; step < 120; ++step) {
             cloth.step(body);
             for (const Vec3& p : cloth.positions()[0]) {
-                if (step >= 30) nearest = std::min(nearest, distanceTo(body, p));
+                if (step >= 30) {
+                    nearest = std::min(nearest, distanceTo(body, p));
+                }
                 highest = std::max(highest, p.y);
             }
         }
@@ -1341,7 +1480,7 @@ TEST_CASE("two sheets that start inside the body, one on the other, come out of 
 {
     // Put outside one particle at a time before the first step, the lower one ended through the upper one in half of the runs.
     const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 15, 15, 32)), arm = bodyFrom(tests::limb({-20, 107, 0}, {20, 107, 0}, 8, 8, 48));
-    for (const Body* body : {&ball, &arm})
+    for (const Body* body : {&ball, &arm}) {
         for (const double particles : {1.7, 1.9, 2.1, 2.3}) {
             Document doc;
             for (const double depth : {6.0, 5.0}) {
@@ -1353,13 +1492,17 @@ TEST_CASE("two sheets that start inside the body, one on the other, come out of 
             Cloth cloth(mesh, arranged(doc, mesh));
             run(cloth, *body, 2.0);
             double nearest = 1e9;
-            for (const std::vector<Vec3>& panel : cloth.positions())
-                for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(*body, p));
+            for (const std::vector<Vec3>& panel : cloth.positions()) {
+                for (const Vec3& p : panel) {
+                    nearest = std::min(nearest, distanceTo(*body, p));
+                }
+            }
             const std::size_t through = crossings(mesh, cloth.positions());
             std::printf("      %s, particles %.1f cm apart: %zu places through each other, nearest to the body %.2f cm\n", body == &ball ? "ball" : "arm", particles, through, nearest);
             EXPECT(through == 0, "neither goes through the other");
             EXPECT(nearest > 0.2, "both are outside");
         }
+    }
 }
 
 TEST_CASE("cloth pinned just under the skin is not pulled long beside its pins")
@@ -1372,8 +1515,11 @@ TEST_CASE("cloth pinned just under the skin is not pulled long beside its pins")
     const Body body = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 32));
     Cloth cloth(mesh, arranged(doc, mesh));
     const std::vector<Vec3> start = cloth.positions()[0];
-    for (uint32_t i = 0; i < start.size(); ++i)
-        if (std::abs(start[i].x) < 1.2 && std::abs(start[i].z) < 3.0) cloth.pin(0, i);
+    for (uint32_t i = 0; i < start.size(); ++i) {
+        if (std::abs(start[i].x) < 1.2 && std::abs(start[i].z) < 3.0) {
+            cloth.pin(0, i);
+        }
+    }
     run(cloth, body, 3.0);
     const double stretch = worstStretch(mesh, cloth.positions());
     std::printf("      pinned 4.5 mm under the skin: stretch %.0f%%\n", 100.0 * stretch);
@@ -1432,28 +1578,32 @@ TEST_CASE("a leg of two halves that starts deep inside the thigh is sewn round i
     doc.add(Seam::between({front, one.right()}, {back, other.left()}));
     doc.add(Seam::between({back, other.right()}, {front, one.left()}));
     int through = 0, open = 0, looked = 0;
-    for (const double aside : {8.0, 9.0})  // the thigh's middle is inside the leg, its skin 6 and 7 cm outside
+    for (const double aside : {8.0, 9.0}) {  // the thigh's middle is inside the leg, its skin 6 and 7 cm outside
         for (int start = 0; start < 6; ++start) {
             const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.8 + 0.07 * start});
             const double way = 2.0 * pi * start / 6 + 0.2;
             const Vec3 middle = Vec3{std::cos(way), 0, std::sin(way)} * aside;
             Placement at(2);
-            for (std::size_t panel = 0; panel < 2; ++panel)
+            for (std::size_t panel = 0; panel < 2; ++panel) {
                 for (const Vec2 point : mesh.panels[panel].points) {
                     const double angle = pi * static_cast<double>(panel) + 0.94 * point.x / radius;
                     at[panel].push_back(middle + Vec3{radius * std::cos(angle), 85.0 + point.y, -radius * std::sin(angle)});
                 }
+            }
             Cloth cloth(mesh, at);
             run(cloth, body, 2.5);
             ++looked, through += crossings(mesh, cloth.positions()) > 0 ? 1 : 0;
-            for (const auto& panel : cloth.positions())
-                for (const Vec3& p : panel)
+            for (const auto& panel : cloth.positions()) {
+                for (const Vec3& p : panel) {
                     if (distanceTo(body, p) < 0.0) {
                         ++open;
                         break;
                     }
+                }
+            }
             open += cloth.sewing() || worstStretch(mesh, cloth.positions()) > 0.3 ? 1 : 0;
         }
+    }
     std::printf("      of %d starts cloth goes through cloth at %d, and %d are in the body, pulled long or not sewn\n", looked, through, open);
     EXPECT(through == 0, "it goes round the thigh as if it had started clear of it");
     EXPECT(open == 0, "outside the body, sewn, and no longer than it was cut");
@@ -1472,7 +1622,9 @@ TEST_CASE("cloth comes out of a body that is shown again without leaping off it"
     double highest = 0.0;
     for (int step = 0; step < 120; ++step) {
         cloth.step(ball);
-        for (const Vec3& p : cloth.positions()[0]) highest = std::max(highest, p.y);
+        for (const Vec3& p : cloth.positions()[0]) {
+            highest = std::max(highest, p.y);
+        }
     }
     std::printf("      never higher than %.2f cm over the ball\n", highest - 115.0);
     EXPECT(highest < 116.0, "it stays on the ball");
@@ -1493,7 +1645,9 @@ TEST_CASE("a body that moves pushes the cloth on it ahead")
         const double y = 100.0 + 0.8 * step;
         const Body ball = bodyFrom(tests::limb({0, y, 0}, {0, y, 0}, 15, 15, 32));
         cloth.step(ball);
-        for (const Vec3& p : cloth.positions()[0]) deepest = std::max(deepest, -distanceTo(ball, p));
+        for (const Vec3& p : cloth.positions()[0]) {
+            deepest = std::max(deepest, -distanceTo(ball, p));
+        }
     }
     std::printf("      a ball that rises by 48 cm/s: the cloth is at most %.2f cm inside it\n", deepest);
     EXPECT(deepest < 0.1, "the ball does not sink into the cloth");
@@ -1503,9 +1657,13 @@ TEST_CASE("cloth carried into the body is put outside it without being thrown ou
 {
     // A box, and a panel flat against its front, 2 cm inside it.
     BodySurface box;
-    for (const double z : {-20.0, 20.0})
-        for (const double y : {10.0, 90.0})
-            for (const double x : {-30.0, 30.0}) box.points.push_back({x, y, z});
+    for (const double z : {-20.0, 20.0}) {
+        for (const double y : {10.0, 90.0}) {
+            for (const double x : {-30.0, 30.0}) {
+                box.points.push_back({x, y, z});
+            }
+        }
+    }
     box.triangles = {{0, 2, 1}, {1, 2, 3}, {4, 5, 6}, {5, 7, 6}, {0, 1, 4}, {1, 5, 4}, {2, 6, 3}, {3, 6, 7}, {0, 4, 2}, {2, 4, 6}, {1, 3, 5}, {3, 7, 5}};
     const Body body = bodyFrom(box);
     REQUIRE((distanceTo(body, {0, 50, 18}) < -1.9 && distanceTo(body, {0, 50, 22}) > 1.9));
@@ -1520,7 +1678,9 @@ TEST_CASE("cloth carried into the body is put outside it without being thrown ou
     Cloth cloth = Cloth::continued(mesh, arranged(standing.doc, mesh), before, mesh, {Moved{standing.panel, Motion{.before = was, .after = into}}});
     cloth.step(body);
     double nearest = 1e9;
-    for (const Vec3& p : cloth.positions()[0]) nearest = std::min(nearest, distanceTo(body, p));
+    for (const Vec3& p : cloth.positions()[0]) {
+        nearest = std::min(nearest, distanceTo(body, p));
+    }
     std::printf("      inside the body: nearest %.2f cm, fastest %.1f cm/s\n", nearest, cloth.fastest());
     EXPECT(nearest > 0.25, "outside after one step");
     EXPECT(cloth.fastest() <= freeFall, "nowhere faster than free fall would make it");
@@ -1544,9 +1704,14 @@ TEST_CASE("a stiffer fabric bends less easily: hung over a bar, a stiff wool 5 m
         double front = 0.0, back = 0.0;
         int inFront = 0, behind = 0;
         for (const Vec3& p : cloth.positions()[0]) {
-            if (std::abs(p.y - 90.0) > 1.0) continue;
-            if (p.z > 0.0) front += p.z, ++inFront;
-            else back += p.z, ++behind;
+            if (std::abs(p.y - 90.0) > 1.0) {
+                continue;
+            }
+            if (p.z > 0.0) {
+                front += p.z, ++inFront;
+            } else {
+                back += p.z, ++behind;
+            }
         }
         const double apart = inFront > 0 && behind > 0 ? front / inFront - back / behind : 0.0;
         std::printf("      %.0f mm cloth over a bar: its sides %.2f cm apart 10 cm under it, fastest %.2f cm/s\n", 10 * thickness, apart, cloth.fastest());
@@ -1574,16 +1739,23 @@ TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffn
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y > overhang - 1e-6) cloth.pin(0, point);
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > overhang - 1e-6) {
+                cloth.pin(0, point);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 4.0);
         double held = 0.0, free = 0.0;
         int heldCount = 0, freeCount = 0;
         for (uint32_t point = 0; point < flat.points.size(); ++point) {
-            if (flat.points[point].y > overhang - 1e-6) held += cloth.positions()[0][point].y, ++heldCount;
-            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++freeCount;
+            if (flat.points[point].y > overhang - 1e-6) {
+                held += cloth.positions()[0][point].y, ++heldCount;
+            }
+            if (flat.points[point].y < 1e-6) {
+                free += cloth.positions()[0][point].y, ++freeCount;
+            }
         }
         return held / heldCount - free / freeCount;
     };
@@ -1612,15 +1784,21 @@ TEST_CASE("a strip held along its middle droops on both sides as a beam of its f
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (std::abs(flat.points[point].y - side) < 1e-6) cloth.pin(0, point);
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (std::abs(flat.points[point].y - side) < 1e-6) {
+                cloth.pin(0, point);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 6.0);
         double all = 0.0;
         int ends = 0;
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (std::abs(flat.points[point].y - side) > side - 1e-6) all += 100.0 - cloth.positions()[0][point].y, ++ends;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (std::abs(flat.points[point].y - side) > side - 1e-6) {
+                all += 100.0 - cloth.positions()[0][point].y, ++ends;
+            }
+        }
         return all / ends;
     };
     const double beam = 0.02 * 981.0 * std::pow(side, 4) / (8.0 * 500.0 * 10.0);  // 10 g cm2/s2 is 1 µN·m
@@ -1644,15 +1822,21 @@ TEST_CASE("a flap sags as a beam of its warp's stiffness where its warp hangs ov
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y > overhang - 1e-6) cloth.pin(0, point);
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > overhang - 1e-6) {
+                cloth.pin(0, point);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 4.0);
         double free = 0.0;
         int count = 0;
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++count;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y < 1e-6) {
+                free += cloth.positions()[0][point].y, ++count;
+            }
+        }
         return 0.02 * 981.0 * std::pow(overhang, 4) / (8.0 * (100.0 - free / std::max(count, 1))) / 10.0;  // in µN·m
     };
     const double even = measured(120.0, 120.0, 0.0), warp = measured(160.0, 80.0, 0.0), weft = measured(160.0, 80.0, 90.0), bias = measured(160.0, 80.0, 45.0);
@@ -1682,14 +1866,21 @@ TEST_CASE("cloth ten times as stiff along its warp as along its weft hangs as fa
         Vec3 edge{}, end{};
         int edges = 0, ends = 0;
         for (uint32_t point = 0; point < flat.points.size(); ++point) {
-            if (flat.points[point].y > over - 1e-6) cloth.pin(0, point);
-            if (std::abs(flat.points[point].y - 14.0) < 1e-6) edge = edge + cloth.positions()[0][point], ++edges;
+            if (flat.points[point].y > over - 1e-6) {
+                cloth.pin(0, point);
+            }
+            if (std::abs(flat.points[point].y - 14.0) < 1e-6) {
+                edge = edge + cloth.positions()[0][point], ++edges;
+            }
         }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 5.0);
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y < 1e-6) end = end + cloth.positions()[0][point], ++ends;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y < 1e-6) {
+                end = end + cloth.positions()[0][point], ++ends;
+            }
+        }
         const Vec3 way = end * (1.0 / ends) - edge * (1.0 / edges);
         return std::atan2(-way.y, std::hypot(way.x, way.z) - (14.0 - over)) * 180.0 / std::numbers::pi;
     };
@@ -1723,11 +1914,16 @@ TEST_CASE("panels worked on side by side fall exactly as one after another, also
     // Asked for from inside a piece of spread work, the workers are busy, and one thread does it all.
     Placement alone;
     spread(2, [&](std::size_t i) {
-        if (i == 0) alone = fallen();
+        if (i == 0) {
+            alone = fallen();
+        }
     });
     bool same = alone.size() == together.size();
-    for (std::size_t p = 0; same && p < alone.size(); ++p)
-        for (std::size_t i = 0; same && i < alone[p].size(); ++i) same = length(alone[p][i] - together[p][i]) == 0.0;
+    for (std::size_t p = 0; same && p < alone.size(); ++p) {
+        for (std::size_t i = 0; same && i < alone[p].size(); ++i) {
+            same = length(alone[p][i] - together[p][i]) == 0.0;
+        }
+    }
     EXPECT(same, "every particle is in the very same place");
     EXPECT(arrangedNow[1].empty(), "one panel has no cloth");
     EXPECT((length(together[0].back() - arrangedNow[0].back()) > 5.0), "and the others have moved");
@@ -1750,13 +1946,19 @@ double droopOf(const Fabric& fabric) {
     const PanelMesh& flat = mesh.panels[1];
     double free = 0.0;
     int count = 0;
-    for (uint32_t point = 0; point < flat.points.size(); ++point)
-        if (flat.points[point].y > 4.0 - 1e-6) cloth.pin(1, point);
+    for (uint32_t point = 0; point < flat.points.size(); ++point) {
+        if (flat.points[point].y > 4.0 - 1e-6) {
+            cloth.pin(1, point);
+        }
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 4.0);
-    for (uint32_t point = 0; point < flat.points.size(); ++point)
-        if (flat.points[point].y < 1e-6) free += cloth.positions()[1][point].y, ++count;
+    for (uint32_t point = 0; point < flat.points.size(); ++point) {
+        if (flat.points[point].y < 1e-6) {
+            free += cloth.positions()[1][point].y, ++count;
+        }
+    }
     return 100.0 - free / count;
 }
 
@@ -1783,12 +1985,19 @@ static double longerOf(const Fabric& fabric, double grain, double particles = 2_
     Cloth cloth(mesh, arranged(doc, mesh));
     const std::vector<Vec2>& flat = mesh.panels[0].points;
     double top = -1e9, low = 1e9;
-    for (const Vec2 p : flat) top = std::max(top, p.y);
-    for (uint32_t i = 0; i < flat.size(); ++i)
-        if (flat[i].y > top - 1e-6) cloth.pin(0, i);
+    for (const Vec2 p : flat) {
+        top = std::max(top, p.y);
+    }
+    for (uint32_t i = 0; i < flat.size(); ++i) {
+        if (flat[i].y > top - 1e-6) {
+            cloth.pin(0, i);
+        }
+    }
     run(cloth, Body{}, 6.0);
     double high = -1e9;
-    for (const Vec3& p : cloth.positions()[0]) high = std::max(high, p.y), low = std::min(low, p.y);
+    for (const Vec3& p : cloth.positions()[0]) {
+        high = std::max(high, p.y), low = std::min(low, p.y);
+    }
     return (high - low - 40.0) / 40.0 * 100.0;
 }
 
@@ -1820,7 +2029,9 @@ TEST_CASE("cloth pulled far askew does not fly apart, however far")
     nothing.floor = noGround;
     for (const double askew : {-8.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 8.0}) {  // cm sideways for each cm up
         Placement start = arranged(doc, mesh);
-        for (Vec3& p : start[0]) p.x += askew * (p.y - 100.0);
+        for (Vec3& p : start[0]) {
+            p.x += askew * (p.y - 100.0);
+        }
         Cloth cloth(mesh, start);
         run(cloth, nothing, 2.0);
         INFO("askew by " << askew);
@@ -1835,7 +2046,7 @@ TEST_CASE("cloth pulled many times its length comes back whole, whatever its siz
     for (const Vec3& longer : {Vec3{1, 12, 1}, Vec3{12, 12, 1}}) {
         int whole = 0;
         double fastest = 0.0;
-        for (const double particleDistance : {1.5, 2.0})
+        for (const double particleDistance : {1.5, 2.0}) {
             for (const double width : {16.0, 16.1, 16.2, 16.3}) {
                 Document doc;
                 const PanelId panel = doc.add(Panel{.name = "cloth"});
@@ -1857,10 +2068,15 @@ TEST_CASE("cloth pulled many times its length comes back whole, whatever its siz
                 whole += cloth.sound();
                 // Beside the fall of the whole sheet, which nothing holds.
                 std::vector<Vec3> went;
-                for (std::size_t i = 0; i < was.size(); ++i) went.push_back(cloth.positions()[0][i] - was[i]);
+                for (std::size_t i = 0; i < was.size(); ++i) {
+                    went.push_back(cloth.positions()[0][i] - was[i]);
+                }
                 const Vec3 fall = std::accumulate(went.begin(), went.end(), Vec3{}) * (1.0 / static_cast<double>(went.size()));
-                for (const Vec3& of : went) fastest = std::max(fastest, 60.0 * length(of - fall));
+                for (const Vec3& of : went) {
+                    fastest = std::max(fastest, 60.0 * length(of - fall));
+                }
             }
+        }
         std::printf("      pulled %.0f times as wide and %.0f times as high: %d of 8 whole, the fastest goes %.0f cm/s beside the sheet\n", longer.x, longer.y, whole, fastest);
         EXPECT(whole == 8, "every position of every sheet is still a number");
         EXPECT(fastest < 600.0, "and none is thrown away");
@@ -1870,7 +2086,7 @@ TEST_CASE("cloth pulled many times its length comes back whole, whatever its siz
 TEST_CASE("a pleated strip so narrow that its pleats' sides are drawn to a point stays whole")
 {
     int whole = 0;
-    for (const double height : {0.5, 1.0, 1.5, 2.0})
+    for (const double height : {0.5, 1.0, 1.5, 2.0}) {
         for (const double width : {12.0, 24.0}) {
             Document doc;
             const PanelId strip = doc.add(Panel{.name = "strip"});
@@ -1885,6 +2101,7 @@ TEST_CASE("a pleated strip so narrow that its pleats' sides are drawn to a point
             run(cloth, nothing, 0.5);
             whole += cloth.sound();
         }
+    }
     EXPECT(whole == 8, "every position of every strip is still a number");
 }
 
@@ -1903,15 +2120,21 @@ TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fab
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y > 8.0 - 1e-6) cloth.pin(0, point);
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > 8.0 - 1e-6) {
+                cloth.pin(0, point);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         const auto freeEnd = [&] {
             double sum = 0.0;
             int count = 0;
-            for (uint32_t point = 0; point < flat.points.size(); ++point)
-                if (flat.points[point].y < 1e-6) sum += cloth.positions()[0][point].y, ++count;
+            for (uint32_t point = 0; point < flat.points.size(); ++point) {
+                if (flat.points[point].y < 1e-6) {
+                    sum += cloth.positions()[0][point].y, ++count;
+                }
+            }
             return sum / std::max(count, 1);
         };
         run(cloth, nothing, 1.0);
@@ -1946,7 +2169,9 @@ TEST_CASE("cloth slides down a slope of the body as freely as its own fabric doe
     run(cloth, ball, 0.6);
     const auto height = [&](std::size_t panel) {
         double sum = 0.0;
-        for (const Vec3& p : cloth.positions()[panel]) sum += p.y;
+        for (const Vec3& p : cloth.positions()[panel]) {
+            sum += p.y;
+        }
         return sum / static_cast<double>(cloth.positions()[panel].size());
     };
     std::printf("      on a slope: friction 0.1 is at %.1f cm, 0.9 at %.1f cm\n", height(0), height(1));
@@ -1977,13 +2202,18 @@ TEST_CASE("cloth does not pass through cloth")
     const Cloth with = settle(true), without = settle(false);
     const auto closest = [&](const Cloth& cloth) {
         double nearest = 1e9;
-        for (const Vec3& a : cloth.positions()[1])
-            for (const Vec3& b : cloth.positions()[0]) nearest = std::min(nearest, length(a - b));
+        for (const Vec3& a : cloth.positions()[1]) {
+            for (const Vec3& b : cloth.positions()[0]) {
+                nearest = std::min(nearest, length(a - b));
+            }
+        }
         return nearest;
     };
     const auto meanHeight = [](const Cloth& cloth, std::size_t panel) {
         double sum = 0.0;
-        for (const Vec3& p : cloth.positions()[panel]) sum += p.y;
+        for (const Vec3& p : cloth.positions()[panel]) {
+            sum += p.y;
+        }
         return sum / cloth.positions()[panel].size();
     };
     std::printf("      two sheets: closest particles %.2f cm apart (%.2f without), upper rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n",
@@ -2054,7 +2284,9 @@ TEST_CASE("where the side seams of a pleated skirt meet those of its waistband a
     double widest = 0.0;
     std::size_t sides = 0;
     for (const Stitch& stitch : mesh.stitches) {
-        if (stitch.under != 0.0 || stitch.panelA == stitch.panelB) continue;
+        if (stitch.under != 0.0 || stitch.panelA == stitch.panelB) {
+            continue;
+        }
         ++sides;
         widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
     }
@@ -2084,7 +2316,9 @@ TEST_CASE("a sheet rolled into a loop is sewn as soon as its two edges meet, and
         int sewnAfter = 0;
         for (int step = 1; step <= 240; ++step) {
             loop.step(Body{});
-            if (sewnAfter == 0 && !loop.sewing()) sewnAfter = step;
+            if (sewnAfter == 0 && !loop.sewing()) {
+                sewnAfter = step;
+            }
         }
         const std::vector<Vec3>& now = loop.positions()[0];
         std::vector<char> sewn(now.size(), 0);
@@ -2094,9 +2328,13 @@ TEST_CASE("a sheet rolled into a loop is sewn as soon as its two edges meet, and
             widest = std::max(widest, length(now[stitch.pointA] - now[stitch.pointB]));
         }
         int tooClose = 0;
-        for (std::size_t i = 0; i < now.size(); ++i)
-            for (std::size_t j = i + 1; j < now.size(); ++j)
-                if (!sewn[i] && !sewn[j] && length(pattern[i] - pattern[j]) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) ++tooClose;
+        for (std::size_t i = 0; i < now.size(); ++i) {
+            for (std::size_t j = i + 1; j < now.size(); ++j) {
+                if (!sewn[i] && !sewn[j] && length(pattern[i] - pattern[j]) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) {
+                    ++tooClose;
+                }
+            }
+        }
         std::printf("      rolled loop at %.1f cm: sewn after %d steps, widest stitch %.2f cm, %d pairs of particles too close, %zu crossings\n", distance, sewnAfter, widest, tooClose,
                     crossings(mesh, loop.positions()));
         EXPECT((sewnAfter > 0 && sewnAfter < 60), "it is sewn within a second");
@@ -2126,7 +2364,9 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
         // say more of the mesh than of the fabric.
         const auto height = [&](std::size_t panel) {
             std::vector<double> heights;
-            for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+            for (const Vec3& p : cloth.positions()[panel]) {
+                heights.push_back(p.y);
+            }
             std::ranges::sort(heights);
             return heights[heights.size() / 2];
         };
@@ -2168,13 +2408,15 @@ TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is
         // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's edge.
         const auto height = [&](std::size_t panel) {
             std::vector<double> heights;
-            for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+            for (const Vec3& p : cloth.positions()[panel]) {
+                heights.push_back(p.y);
+            }
             std::ranges::sort(heights);
             return heights[heights.size() / 2];
         };
         return Rested{height(1) - height(0), cloth.fastest(), crossings(mesh, cloth.positions())};
     };
-    for (const double thickness : {0.1, 0.5})
+    for (const double thickness : {0.1, 0.5}) {
         for (const double particles : {1.5, 3.0}) {
             const Rested rested = settle(thickness, particles);
             std::printf("      fabric %.0f mm, particles %.1f cm: the upper sheet rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n", 10 * thickness, particles,
@@ -2183,6 +2425,7 @@ TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is
             EXPECT((rested.crossings == 0), "no cloth passes through cloth");
             EXPECT((std::abs(rested.above - apartWhenTouching(thickness, thickness)) < 0.02), "the upper sheet lies on the lower one as far from it as the fabric is thick, and half a millimetre more");
         }
+    }
 }
 
 TEST_CASE("each two layers rest as far apart as those two are thick, whatever else is in the scene")
@@ -2207,7 +2450,9 @@ TEST_CASE("each two layers rest as far apart as those two are thick, whatever el
     run(cloth, Body{}, 2.0);
     const auto height = [&](std::size_t panel) {
         std::vector<double> heights;
-        for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+        for (const Vec3& p : cloth.positions()[panel]) {
+            heights.push_back(p.y);
+        }
         std::ranges::sort(heights);
         return heights[heights.size() / 2];
     };
@@ -2231,18 +2476,27 @@ TEST_CASE("the cloth under a hand is led through other cloth, and what lies on c
     doc.arrange(upper, Arrangement{.placed = true, .at = {0, 41.5, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     uint32_t middle = 0;
-    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
-        if (length(mesh.panels[1].points[i] - Vec2{1.5, 1.5}) < length(mesh.panels[1].points[middle] - Vec2{1.5, 1.5})) middle = i;
+    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i) {
+        if (length(mesh.panels[1].points[i] - Vec2{1.5, 1.5}) < length(mesh.panels[1].points[middle] - Vec2{1.5, 1.5})) {
+            middle = i;
+        }
+    }
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
-        for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+    for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()}) {
+        for (const uint32_t point : mesh.panels[0].along(edge)->points) {
+            cloth.pin(0, point);
+        }
+    }
     // How far the small sheet is over the sheet where it lies, by the middle heights of the two, and how far its highest
     // particle is under the lowest of the sheet there.
     const auto beside = [&] {
         const Vec3 centre = cloth.positions()[1][middle];
         std::vector<Vec3> there;
-        for (const Vec3& at : cloth.positions()[0])
-            if (std::hypot(at.x - centre.x, at.z - centre.z) < 3.0) there.push_back(at);
+        for (const Vec3& at : cloth.positions()[0]) {
+            if (std::hypot(at.x - centre.x, at.z - centre.z) < 3.0) {
+                there.push_back(at);
+            }
+        }
         return there;
     };
     const auto height = [](const std::vector<Vec3>& of) { return std::ranges::fold_left(of, 0.0, [](double sum, Vec3 at) { return sum + at.y; }) / static_cast<double>(of.size()); };
@@ -2279,10 +2533,16 @@ TEST_CASE("cloth slides down sloping cloth as far as its weight and its friction
         // The way out of the slope, upwards.
         const std::array<uint32_t, 3> corners = mesh.panels[0].triangles.front();
         Vec3 out = normalized(cross(start[0][corners[1]] - start[0][corners[0]], start[0][corners[2]] - start[0][corners[0]]));
-        if (out.y < 0.0) out = out * -1.0;
-        for (Vec3& at : start[1]) at = at + out * 0.2;
+        if (out.y < 0.0) {
+            out = out * -1.0;
+        }
+        for (Vec3& at : start[1]) {
+            at = at + out * 0.2;
+        }
         Cloth cloth(mesh, start);
-        for (uint32_t point = 0; point < start[0].size(); ++point) cloth.pin(0, point);
+        for (uint32_t point = 0; point < start[0].size(); ++point) {
+            cloth.pin(0, point);
+        }
         run(cloth, Body{}, 1.0);
         const double angle = slope * std::numbers::pi / 180.0, slid = length(cloth.positions()[1].front() - start[1].front());
         const double drag = Behaviour{}.airDrag, pull = std::max(0.0, 981.0 * (std::sin(angle) - friction * std::cos(angle)));
@@ -2325,8 +2585,12 @@ TEST_CASE("two sleeves drawn shut at once, one over the other, end one inside th
         }
         Cloth cloth(mesh, start);
         run(cloth, bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48)), 3.0);
-        if (cloth.sewing()) ++open;
-        if (crossings(mesh, cloth.positions()) == 0) ++clean;
+        if (cloth.sewing()) {
+            ++open;
+        }
+        if (crossings(mesh, cloth.positions()) == 0) {
+            ++clean;
+        }
     }
     std::printf("      a sleeve drawn shut over another: no cloth through cloth in %d of %d\n", clean, trials);
     EXPECT(open == 0, "both are shut");
@@ -2381,12 +2645,13 @@ TEST_CASE("pieces that only their seams draw together stay where they are as a w
         const auto middle = [&mesh](const Placement& now) {
             Vec3 all;
             double weight = 0.0;
-            for (std::size_t p = 0; p < now.size(); ++p)
+            for (std::size_t p = 0; p < now.size(); ++p) {
                 for (const auto& [a, b, c] : mesh.panels[p].triangles) {
                     const std::vector<Vec2>& flat = mesh.panels[p].points;
                     const double area = std::abs((flat[b].x - flat[a].x) * (flat[c].y - flat[a].y) - (flat[c].x - flat[a].x) * (flat[b].y - flat[a].y)) / 2.0;
                     all = all + (now[p][a] + now[p][b] + now[p][c]) * (area / 3.0), weight += area;
                 }
+            }
             return all * (1.0 / weight);
         };
         Cloth cloth(mesh, start);
@@ -2412,8 +2677,11 @@ TEST_CASE("cloth that goes through cloth falls with it: what holds the two toget
     Cloth cloth(mesh, start);
     const auto height = [](const Placement& now) {
         double all = 0.0, count = 0.0;
-        for (const std::vector<Vec3>& panel : now)
-            for (const Vec3& at : panel) all += at.y, ++count;
+        for (const std::vector<Vec3>& panel : now) {
+            for (const Vec3& at : panel) {
+                all += at.y, ++count;
+            }
+        }
         return all / count;
     };
     run(cloth, Body{}, 0.5);
@@ -2436,8 +2704,12 @@ TEST_CASE("a sheet that falls in a heap under a heavy one never goes through its
         doc.add(heavy, Rect{.width = 36_cm, .height = 30_cm});
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
         Placement start(2);
-        for (const Vec2 at : mesh.panels[0].points) start[0].push_back({at.x - 15.0, 0.5 + 0.98 * at.y, 1.5 * std::sin(0.35 * at.y) + 0.3 * std::sin(0.4 * (at.x - 15.0))});
-        for (const Vec2 at : mesh.panels[1].points) start[1].push_back({at.x - 18.0, 45.0, at.y - 15.0});
+        for (const Vec2 at : mesh.panels[0].points) {
+            start[0].push_back({at.x - 15.0, 0.5 + 0.98 * at.y, 1.5 * std::sin(0.35 * at.y) + 0.3 * std::sin(0.4 * (at.x - 15.0))});
+        }
+        for (const Vec2 at : mesh.panels[1].points) {
+            start[1].push_back({at.x - 18.0, 45.0, at.y - 15.0});
+        }
         Cloth cloth(mesh, start);
         std::size_t most = 0;
         for (int tenth = 0; tenth < 30; ++tenth) {
@@ -2445,7 +2717,9 @@ TEST_CASE("a sheet that falls in a heap under a heavy one never goes through its
             most = std::max(most, crossings(mesh, cloth.positions()));
         }
         double highest = 0.0;
-        for (const Vec3& at : cloth.positions()[1]) highest = std::max(highest, at.y);
+        for (const Vec3& at : cloth.positions()[1]) {
+            highest = std::max(highest, at.y);
+        }
         std::printf("      a heap, particles %.2f cm: at most %zu crossings, %.1f cm high, stretch %.1f%%\n", particles, most, highest, 100 * worstStretch(mesh, cloth.positions()));
         EXPECT((cloth.sound() && highest < 25.0), "the light sheet has sunk under the heavy one");
         EXPECT((most == 0), "no cloth goes through cloth, on the way or at the end");
@@ -2465,10 +2739,15 @@ TEST_CASE("a sheet folded in two and pressed by a heavy one does not go through 
     constexpr double round = 1.0, bent = pi * round / 2.0;  // the fold, half a turn of a circle, and half of the cloth in it
     for (const Vec2 at : mesh.panels[0].points) {
         const double x = at.x - 15.0, past = at.y - 20.0;
-        if (std::abs(past) < bent) start[0].push_back({x, 0.4 + round + round * std::sin(past / round), round * std::cos(past / round)});
-        else start[0].push_back({x, past < 0.0 ? 0.4 : 0.4 + 2.0 * round, bent - std::abs(past)});
+        if (std::abs(past) < bent) {
+            start[0].push_back({x, 0.4 + round + round * std::sin(past / round), round * std::cos(past / round)});
+        } else {
+            start[0].push_back({x, past < 0.0 ? 0.4 : 0.4 + 2.0 * round, bent - std::abs(past)});
+        }
     }
-    for (const Vec2 at : mesh.panels[1].points) start[1].push_back({at.x - 18.0, 3.4, at.y - 24.0});
+    for (const Vec2 at : mesh.panels[1].points) {
+        start[1].push_back({at.x - 18.0, 3.4, at.y - 24.0});
+    }
     Cloth cloth(mesh, start);
     std::size_t most = 0;
     for (int tenth = 0; tenth < 30; ++tenth) {
@@ -2491,8 +2770,11 @@ TEST_CASE("cloth that goes through cloth is moved back out of it")
     doc.arrange(upper, Arrangement{.placed = true, .at = {0, 41, 0}, .tilt = 60});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
-        for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+    for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()}) {
+        for (const uint32_t point : mesh.panels[0].along(edge)->points) {
+            cloth.pin(0, point);
+        }
+    }
     const std::size_t through = crossings(mesh, cloth.positions());
     run(cloth, Body{}, 5.0);  // it comes out below the other at 3 seconds, and falls to the floor
     std::printf("      arranged through a sheet: %zu crossings; after five seconds %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
@@ -2517,7 +2799,9 @@ ThroughAnother lowerPartThrough(double beside, double particles)
     made.doc.add(front, Rect{.width = 24_cm, .height = 24_cm});
     made.mesh = meshOf(made.doc, evaluate(made.doc), {.particleDistance = particles});
     made.at.resize(2);
-    for (const Vec2 spot : made.mesh.panels[0].points) made.at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+    for (const Vec2 spot : made.mesh.panels[0].points) {
+        made.at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+    }
     for (const Vec2 spot : made.mesh.panels[1].points) {
         constexpr double hinge = 8.0;
         const double below = std::max(0.0, hinge - spot.y);
@@ -2531,22 +2815,29 @@ TEST_CASE("the lower part of a sheet that hangs through another goes back in fro
 {
     Body air;
     air.floor = noGround;
-    for (const double beside : {0.0, 7.0})
+    for (const double beside : {0.0, 7.0}) {
         for (const double particles : {1.8, 2.0, 2.2}) {
             const ThroughAnother made = lowerPartThrough(beside, particles);
             Cloth cloth(made.mesh, made.at);
-            for (uint32_t panel = 0; panel < 2; ++panel)
-                for (uint32_t i = 0; i < made.at[panel].size(); ++i)
-                    if (made.mesh.panels[panel].points[i].y > 24.0 - 0.01) cloth.pin(panel, i);
+            for (uint32_t panel = 0; panel < 2; ++panel) {
+                for (uint32_t i = 0; i < made.at[panel].size(); ++i) {
+                    if (made.mesh.panels[panel].points[i].y > 24.0 - 0.01) {
+                        cloth.pin(panel, i);
+                    }
+                }
+            }
             const std::size_t through = crossings(made.mesh, cloth.positions());
             run(cloth, air, 1.0);
             double furthestBack = 1e9;
-            for (const Vec3& spot : cloth.positions()[1]) furthestBack = std::min(furthestBack, spot.z);
+            for (const Vec3& spot : cloth.positions()[1]) {
+                furthestBack = std::min(furthestBack, spot.z);
+            }
             std::printf("      %.0f cm beside, %.1f cm particles: %zu crossings, after a second %zu, the front one at most %.1f cm back\n", beside, particles, through, crossings(made.mesh, cloth.positions()), -furthestBack);
             EXPECT(through > 20, "it starts through the other");
             EXPECT((crossings(made.mesh, cloth.positions()) == 0), "nothing goes through any more");
             EXPECT(furthestBack > -1.0, "and it is in front");
         }
+    }
 }
 
 TEST_CASE("a belt that a part of the tube under it has come over lies over all of the tube again: only two lines together cut it")
@@ -2571,15 +2862,24 @@ TEST_CASE("a belt that a part of the tube under it has come over lies over all o
         lay(0, 40.0, 100.0, [&](double) { return inner; });
         lay(1, 46.0, 107.5, [&](double angle) { return outer - 2.0 * std::clamp((1.0 - std::abs(angle)) / 0.4, 0.0, 1.0); });
         Cloth cloth(mesh, at);
-        for (uint32_t i = 0; i < at[0].size(); ++i)
-            if (mesh.panels[0].points[i].y > 24.0 - 0.01) cloth.pin(0, i);
-        for (uint32_t i = 0; i < at[1].size(); ++i)
-            if (const double x = mesh.panels[1].points[i].x; x < 1.5 || x > 44.5) cloth.pin(1, i);
+        for (uint32_t i = 0; i < at[0].size(); ++i) {
+            if (mesh.panels[0].points[i].y > 24.0 - 0.01) {
+                cloth.pin(0, i);
+            }
+        }
+        for (uint32_t i = 0; i < at[1].size(); ++i) {
+            if (const double x = mesh.panels[1].points[i].x; x < 1.5 || x > 44.5) {
+                cloth.pin(1, i);
+            }
+        }
         const std::size_t through = crossings(mesh, cloth.positions());
         run(cloth, air, 1.0);
         double inFront = 1e9;  // where the tube had come over the belt
-        for (uint32_t i = 0; i < at[1].size(); ++i)
-            if (std::abs(mesh.panels[1].points[i].x - 23.0) < 3.0) inFront = std::min(inFront, std::hypot(cloth.positions()[1][i].x, cloth.positions()[1][i].z));
+        for (uint32_t i = 0; i < at[1].size(); ++i) {
+            if (std::abs(mesh.panels[1].points[i].x - 23.0) < 3.0) {
+                inFront = std::min(inFront, std::hypot(cloth.positions()[1][i].x, cloth.positions()[1][i].z));
+            }
+        }
         std::printf("      %.1f cm particles: %zu crossings, after a second %zu; the belt %.1f cm from the middle at least\n", particles, through, crossings(mesh, cloth.positions()), inFront);
         EXPECT(through > 5, "the tube starts through the belt");
         EXPECT((crossings(mesh, cloth.positions()) == 0), "nothing goes through any more");
@@ -2599,7 +2899,9 @@ TEST_CASE("a skirt that hangs on a cone goes on to the last digit when it is mad
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Placement at(1);
     const double round = 62.0 / (2.0 * std::numbers::pi);
-    for (const Vec2 spot : mesh.panels[0].points) at[0].push_back({round * std::sin(spot.x / round), 90.0 + spot.y, round * std::cos(spot.x / round)});
+    for (const Vec2 spot : mesh.panels[0].points) {
+        at[0].push_back({round * std::sin(spot.x / round), 90.0 + spot.y, round * std::cos(spot.x / round)});
+    }
     const Body body = bodyFrom(cone), same = bodyFrom(cone);
     Cloth hangs(mesh, at);
     run(hangs, body, 4.0);
@@ -2609,7 +2911,9 @@ TEST_CASE("a skirt that hangs on a cone goes on to the last digit when it is mad
     Cloth again = Cloth::resumed(mesh, hangs.positions(), hangs.time(), true, going);
     run(hangs, body, 1.0), run(again, same, 1.0);
     double most = 0.0;
-    for (std::size_t i = 0; i < at[0].size(); ++i) most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+    for (std::size_t i = 0; i < at[0].size(); ++i) {
+        most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+    }
     std::printf("      made again, the skirt is %.6f cm from where it would have been\n", most);
     EXPECT(most == 0.0, "every particle is at the same place");
 }
@@ -2635,13 +2939,20 @@ TEST_CASE("cloth caught on the wrong side goes on as it hung when it is made aga
         Placement at(1);
         for (const Vec2 spot : mesh.panels[0].points) {
             const double side = 0.5 * std::clamp((spot.y - 10.0) / 5.0, -1.0, 1.0);
-            if (spot.x > 16.0) at[0].push_back({spot.x - 12.0, 100.0 + spot.y, -2.0 * side});
-            else if (spot.x > 10.0) at[0].push_back({20.0 - spot.x, 100.0 + spot.y, -side * (spot.x - 10.0) / 3.0});
-            else at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+            if (spot.x > 16.0) {
+                at[0].push_back({spot.x - 12.0, 100.0 + spot.y, -2.0 * side});
+            } else if (spot.x > 10.0) {
+                at[0].push_back({20.0 - spot.x, 100.0 + spot.y, -side * (spot.x - 10.0) / 3.0});
+            } else {
+                at[0].push_back({spot.x, 100.0 + spot.y, 0.0});
+            }
         }
         const auto pin = [&](Cloth& one) {
-            for (uint32_t i = 0; i < at[0].size(); ++i)
-                if (const double y = mesh.panels[0].points[i].y; y < 0.01 || y > 24.0 - 0.01) one.pin(0, i);
+            for (uint32_t i = 0; i < at[0].size(); ++i) {
+                if (const double y = mesh.panels[0].points[i].y; y < 0.01 || y > 24.0 - 0.01) {
+                    one.pin(0, i);
+                }
+            }
         };
         Cloth hangs(mesh, at);
         pin(hangs);
@@ -2653,7 +2964,9 @@ TEST_CASE("cloth caught on the wrong side goes on as it hung when it is made aga
         pin(again);
         run(hangs, air, 2.0), run(again, air, 2.0);
         double most = 0.0;
-        for (std::size_t i = 0; i < at[0].size(); ++i) most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+        for (std::size_t i = 0; i < at[0].size(); ++i) {
+            most = std::max(most, length(hangs.positions()[0][i] - again.positions()[0][i]));
+        }
         apart += most / static_cast<double>(distances.size());
     }
     std::printf("      pleats caught at %.0f places by the mean: made again they end %.3f cm from where they would have\n", through, apart);
@@ -2683,8 +2996,11 @@ TEST_CASE("a pressed pleat whose lower half starts on the wrong side draws itsel
             at[0].push_back({spot.x - 12.0 * folded, 100.0 + spot.y, -2.0 * order * folded});
         }
         Cloth hangs(mesh, at);
-        for (uint32_t i = 0; i < at[0].size(); ++i)
-            if (mesh.panels[0].points[i].y > 24.0 - 0.01) hangs.pin(0, i);
+        for (uint32_t i = 0; i < at[0].size(); ++i) {
+            if (mesh.panels[0].points[i].y > 24.0 - 0.01) {
+                hangs.pin(0, i);
+            }
+        }
         REQUIRE(crossings(mesh, at) > 0);
         run(hangs, air, 6.0);
         free += crossings(mesh, hangs.positions()) == 0 ? 1 : 0;
@@ -2702,11 +3018,15 @@ TEST_CASE("two sheets through each other fall, and do not hang in the air")
         Cloth cloth(made.mesh, at);
         run(cloth, air, 0.3);
         double way = 0.0;
-        for (std::size_t i = 0; i < at[1].size(); ++i) way += (at[1][i].y - cloth.positions()[1][i].y) / static_cast<double>(at[1].size());
+        for (std::size_t i = 0; i < at[1].size(); ++i) {
+            way += (at[1][i].y - cloth.positions()[1][i].y) / static_cast<double>(at[1].size());
+        }
         return way;
     };
     Placement apart = made.at;
-    for (Vec3& spot : apart[0]) spot.z -= 30.0;
+    for (Vec3& spot : apart[0]) {
+        spot.z -= 30.0;
+    }
     const double crossed = falls(made.at), alone = falls(apart);
     std::printf("      in 0.3 s one sheet falls %.1f cm, and through another %.1f cm\n", alone, crossed);
     EXPECT(alone > 30.0, "alone it falls");
@@ -2734,7 +3054,9 @@ TEST_CASE("seams pull panels together")
     cloth.pin(0, mesh.panels[0].along(frontRect.top())->points.front());
     const auto widestGap = [&] {
         double gap = 0.0;
-        for (const Stitch& s : mesh.stitches) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        }
         return gap;
     };
     EXPECT((std::abs(widestGap() - 20.0) < 1e-9 && mesh.stitches.size() == 32), "the stitches start 20 cm long");
@@ -2744,7 +3066,9 @@ TEST_CASE("seams pull panels together")
     std::printf("      sewn: widest stitch %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", widestGap(), cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
     EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
     double lowestBack = 1e9;
-    for (const Vec3& p : cloth.positions()[1]) lowestBack = std::min(lowestBack, p.y);
+    for (const Vec3& p : cloth.positions()[1]) {
+        lowestBack = std::min(lowestBack, p.y);
+    }
     EXPECT((lowestBack > 60.0), "the back hangs from the front instead of falling to the floor");
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
 }
@@ -2768,8 +3092,11 @@ TEST_CASE("seams are drawn in from rest, faster and faster, and all are shut at 
     Cloth cloth(mesh, arranged(doc, mesh));
     const auto widestGap = [&](bool ofBand) {
         double gap = 0.0;
-        for (const Stitch& s : mesh.stitches)
-            if ((s.panelA == 2 || s.panelB == 2) == ofBand) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            if ((s.panelA == 2 || s.panelB == 2) == ofBand) {
+                gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            }
+        }
         return gap;
     };
     const double near = widestGap(false), far = widestGap(true);
@@ -2808,8 +3135,12 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
         doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -8}, .turn = 180});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (const uint32_t point : mesh.panels[0].along(frontRect.top())->points) cloth.pin(0, point);
-        for (const uint32_t point : mesh.panels[1].along(backRect.top())->points) cloth.pin(1, point);
+        for (const uint32_t point : mesh.panels[0].along(frontRect.top())->points) {
+            cloth.pin(0, point);
+        }
+        for (const uint32_t point : mesh.panels[1].along(backRect.top())->points) {
+            cloth.pin(1, point);
+        }
         const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 130, 0}, 5, 5, 48));
         run(cloth, limb, 5.0);
         // From a stitch's particle to the particle of its panel 3 cm in from the seam at the same height.
@@ -2818,8 +3149,11 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
             const Vec2 at = flat.points[point];
             const Vec2 aim{at.x < 10.0 ? at.x + 3.0 : at.x - 3.0, at.y};
             uint32_t nearest = 0;
-            for (uint32_t k = 0; k < flat.points.size(); ++k)
-                if (length(flat.points[k] - aim) < length(flat.points[nearest] - aim)) nearest = k;
+            for (uint32_t k = 0; k < flat.points.size(); ++k) {
+                if (length(flat.points[k] - aim) < length(flat.points[nearest] - aim)) {
+                    nearest = k;
+                }
+            }
             return normalized(cloth.positions()[panel][nearest] - cloth.positions()[panel][point]);
         };
         Open open;
@@ -2827,8 +3161,12 @@ TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round 
         for (const Stitch& s : mesh.stitches) {
             const double up = mesh.panels[s.panelA].points[s.pointA].y;
             const double angle = degrees(std::acos(std::clamp(dot(inFrom(s.panelA, s.pointA), inFrom(s.panelB, s.pointB)), -1.0, 1.0)));
-            if (up > 18.0 && up < 26.0) open.upper += angle, ++upper;
-            if (up > 2.0 && up < 10.0) open.lower += angle, ++lower;
+            if (up > 18.0 && up < 26.0) {
+                open.upper += angle, ++upper;
+            }
+            if (up > 2.0 && up < 10.0) {
+                open.lower += angle, ++lower;
+            }
         }
         REQUIRE((upper > 0 && lower > 0));
         return Open{open.upper / upper, open.lower / lower};
@@ -2861,7 +3199,9 @@ TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, con
         cloth.pin(0, mesh.panels[0].along(rect.top())->points.front());
         const auto widestGap = [&] {
             double gap = 0.0;
-            for (const Stitch& s : mesh.stitches) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            for (const Stitch& s : mesh.stitches) {
+                gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            }
             return gap;
         };
         EXPECT((mesh.stitches.size() >= 10), "the legs are stitched to each other all the way down");
@@ -2869,12 +3209,15 @@ TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, con
         run(cloth, Body{}, 5.0);
         // How much the cloth about the dart is stretched: within 8 cm of its middle line, away from the corner that carries the weight.
         double stretch = 0.0;
-        for (const auto& t : mesh.panels[0].triangles)
+        for (const auto& t : mesh.panels[0].triangles) {
             for (int i = 0; i < 3; ++i) {
                 const Vec2 a = mesh.panels[0].points[t[i]], b = mesh.panels[0].points[t[(i + 1) % 3]];
-                if (std::abs(a.x - 20.0) > 8.0 || std::abs(b.x - 20.0) > 8.0) continue;
+                if (std::abs(a.x - 20.0) > 8.0 || std::abs(b.x - 20.0) > 8.0) {
+                    continue;
+                }
                 stretch = std::max(stretch, length(cloth.positions()[0][t[(i + 1) % 3]] - cloth.positions()[0][t[i]]) / std::hypot(b.x - a.x, b.y - a.y) - 1.0);
             }
+        }
         std::printf("      dart, legs %d: widest stitch %.3f cm, stretch about it %.1f%%\n", static_cast<int>(legs), widestGap(), 100 * stretch);
         EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
         EXPECT((!cloth.sewing() && cloth.openSeams().empty()), "no seam is left open");
@@ -2901,7 +3244,9 @@ TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut
         cloth.pin(0, mesh.panels[0].along(rect.top())->points.front());
         const auto widestGap = [&] {
             double gap = 0.0;
-            for (const Stitch& s : mesh.stitches) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            for (const Stitch& s : mesh.stitches) {
+                gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            }
             return gap;
         };
         EXPECT((mesh.stitches.size() >= 20), "the legs are stitched to each other from the tail to the tip");
@@ -2909,12 +3254,15 @@ TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut
         run(cloth, Body{}, 5.0);
         // How much the cloth about the dart is stretched: within 8 cm of its middle line, away from the corner that carries the weight.
         double stretch = 0.0;
-        for (const auto& t : mesh.panels[0].triangles)
+        for (const auto& t : mesh.panels[0].triangles) {
             for (int i = 0; i < 3; ++i) {
                 const Vec2 a = mesh.panels[0].points[t[i]], b = mesh.panels[0].points[t[(i + 1) % 3]];
-                if (std::abs(a.x - 20.0) > 8.0 || std::abs(b.x - 20.0) > 8.0) continue;
+                if (std::abs(a.x - 20.0) > 8.0 || std::abs(b.x - 20.0) > 8.0) {
+                    continue;
+                }
                 stretch = std::max(stretch, length(cloth.positions()[0][t[(i + 1) % 3]] - cloth.positions()[0][t[i]]) / std::hypot(b.x - a.x, b.y - a.y) - 1.0);
             }
+        }
         std::printf("      dart inside, legs %d: widest stitch %.3f cm, stretch about it %.1f%%\n", static_cast<int>(legs), widestGap(), 100 * stretch);
         EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
         EXPECT((!cloth.sewing() && cloth.openSeams().empty()), "no seam is left open");
@@ -2943,8 +3291,11 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
     doc.arrange(right, Arrangement{.placed = true, .at = {112, 100, 0}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t panel : {0u, 1u})
-        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    for (const uint32_t panel : {0u, 1u}) {
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) {
+            cloth.pin(panel, point);
+        }
+    }
 
     run(cloth, Body{}, 2.0);
     EXPECT((cloth.sewing() && cloth.openSeams().empty()), "while it is still trying, nothing is reported");
@@ -2984,21 +3335,32 @@ TEST_CASE("cloth at rest does not move when a seam elsewhere is given up") {
     doc.add(Seam::between({c, one.right()}, {d, other.left()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t panel : {1u, 2u})
-        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
-    for (const uint32_t panel : {3u, 4u})
-        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point)
-            if (cloth.positions()[panel][point].y > 109.9 && std::abs(cloth.positions()[panel][point].x + 94.5) > 10.0) cloth.pin(panel, point);
+    for (const uint32_t panel : {1u, 2u}) {
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) {
+            cloth.pin(panel, point);
+        }
+    }
+    for (const uint32_t panel : {3u, 4u}) {
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) {
+            if (cloth.positions()[panel][point].y > 109.9 && std::abs(cloth.positions()[panel][point].x + 94.5) > 10.0) {
+                cloth.pin(panel, point);
+            }
+        }
+    }
     const Body ball = bodyFrom(tests::limb({0, 100, 0}, {0, 100, 0}, 8, 8, 48));
 
     run(cloth, ball, 1.0);
     EXPECT((cloth.sewing() && cloth.draped() == std::vector<std::uint32_t>{3, 4}), "the pair whose seam is shut is draped, while the other is still being sewn");
-    while (cloth.sewing()) cloth.step(ball);
+    while (cloth.sewing()) {
+        cloth.step(ball);
+    }
     const Placement lay = cloth.positions();
     run(cloth, ball, 1.0);
     REQUIRE(cloth.sound());
     double moved = 0.0;
-    for (std::size_t i = 0; i < lay[0].size(); ++i) moved = std::max(moved, length(cloth.positions()[0][i] - lay[0][i]));
+    for (std::size_t i = 0; i < lay[0].size(); ++i) {
+        moved = std::max(moved, length(cloth.positions()[0][i] - lay[0][i]));
+    }
     CAPTURE(moved);
     EXPECT(moved < 0.01, "the sheet on the ball stays where it lies");
 }
@@ -3018,8 +3380,11 @@ TEST_CASE("a stitch left a little open when sewing ended is not drawn in again a
     doc.arrange(back, Arrangement{.placed = true, .at = {20.3, 100, 0}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t panel : {0u, 1u})
-        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    for (const uint32_t panel : {0u, 1u}) {
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) {
+            cloth.pin(panel, point);
+        }
+    }
     run(cloth, Body{}, 4.0);
     REQUIRE(!cloth.sewing());
 
@@ -3051,7 +3416,9 @@ TEST_CASE("cloth that goes through cloth, draped again as it was, is pushed out 
     doc.add(Seam::between({one, its.top()}, {other, ours.top()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (int step = 0; step < 60; ++step) cloth.step(Body{});
+    for (int step = 0; step < 60; ++step) {
+        cloth.step(Body{});
+    }
     Going going;
     cloth.going(going);
     REQUIRE(going.pushedOut.leftSome > 30);
@@ -3096,7 +3463,9 @@ TEST_CASE("a front with creases folded right back, sewn to a band as long as it 
         const OpRef<LineBetween> line = doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = frontRect.topLeft(), .toOffset = {Expr(at), 0_cm}});
         doc.add(front, Crease{.line = line.line(), .angle = angle});
     };
-    for (const double at : {12.0, 27.0, 42.0}) fold(at, -180.0), fold(at + 3.0, 180.0);
+    for (const double at : {12.0, 27.0, 42.0}) {
+        fold(at, -180.0), fold(at + 3.0, 180.0);
+    }
     const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 42_cm, .height = 4_cm});
     doc.add(Seam::between({band, bandRect.bottom()}, {front, frontRect.top()}));
@@ -3109,10 +3478,14 @@ TEST_CASE("a front with creases folded right back, sewn to a band as long as it 
     for (int n = 0; n < distances; ++n) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.4 + 0.2 * n / (distances - 1)});
         Cloth cloth(mesh, arranged(doc, mesh));
-        for (const uint32_t point : mesh.panels[1].along(bandRect.top())->points) cloth.pin(1, point);
+        for (const uint32_t point : mesh.panels[1].along(bandRect.top())->points) {
+            cloth.pin(1, point);
+        }
         run(cloth, Body{}, 8.0);
         double widest = 0.0;
-        for (const Stitch& s : mesh.stitches) widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        }
         std::printf("      creased front sewn to a band: %zu stitches, widest %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", mesh.stitches.size(), widest, cloth.fastest(),
                     100 * worstStretch(mesh, cloth.positions()));
         EXPECT((cloth.sound() && !mesh.stitches.empty()), "every position is still a number, and there are stitches");
@@ -3141,7 +3514,9 @@ TEST_CASE("cloth stays draped when the pattern changes")
     run(cloth, ball, 3.0);
     const auto heights = [](const Cloth& c, std::size_t which = 0) {
         std::pair<double, double> range{1e9, -1e9};
-        for (const Vec3& p : c.positions()[which]) range = {std::min(range.first, p.y), std::max(range.second, p.y)};
+        for (const Vec3& p : c.positions()[which]) {
+            range = {std::min(range.first, p.y), std::max(range.second, p.y)};
+        }
         return range;
     };
     const auto draped = heights(cloth);
@@ -3149,7 +3524,9 @@ TEST_CASE("cloth stays draped when the pattern changes")
     // The same pattern again changes nothing.
     Cloth same = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
     double moved = 0.0;
-    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) moved = std::max(moved, length(same.positions()[0][i] - cloth.positions()[0][i]));
+    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+        moved = std::max(moved, length(same.positions()[0][i] - cloth.positions()[0][i]));
+    }
     EXPECT((moved < 1e-9 && same.time() == cloth.time()), "carried over to the same pattern, every particle stays where it is");
 
     // Wider by 12 cm: the cloth there was stays draped, and a panel sewn to
@@ -3166,16 +3543,20 @@ TEST_CASE("cloth stays draped when the pattern changes")
     // Particles at spots that had a particle before are exactly where those were.
     int shared = 0;
     double off = 0.0;
-    for (std::size_t n = 0; n < wider.panels[0].points.size(); ++n)
-        for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i)
+    for (std::size_t n = 0; n < wider.panels[0].points.size(); ++n) {
+        for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
             if (std::hypot(mesh.panels[0].points[i].x - (wider.panels[0].points[n].x - 6.0), mesh.panels[0].points[i].y - wider.panels[0].points[n].y) < 1e-9) {
                 ++shared;
                 off = std::max(off, length(carried.positions()[0][n] - cloth.positions()[0][i]));
             }
+        }
+    }
     EXPECT((shared > 300 && off < 1e-9), "particles at the same spot from the middle are exactly where they were");
     run(carried, ball, 2.0);
     double deepest = 1e9;
-    for (const Vec3& p : carried.positions()[0]) deepest = std::min(deepest, distanceTo(ball, p));
+    for (const Vec3& p : carried.positions()[0]) {
+        deepest = std::min(deepest, distanceTo(ball, p));
+    }
     std::printf("      two seconds on: stretch %.1f%%, nearest to the ball %.2f cm, fastest %.2f cm/s\n", 100 * worstStretch(wider, carried.positions()), deepest, carried.fastest());
     EXPECT((carried.sound() && deepest > 0.2), "it settles again, whole and outside the ball");
 
@@ -3184,7 +3565,9 @@ TEST_CASE("cloth stays draped when the pattern changes")
     std::array<double, 5> stretch{worstStretch(wider, carried.positions())};
     for (std::size_t n = 1; n < stretch.size(); ++n) {
         auto higher = start;
-        for (Vec3& p : higher[0]) p.y += 1e-6 * static_cast<double>(n);
+        for (Vec3& p : higher[0]) {
+            p.y += 1e-6 * static_cast<double>(n);
+        }
         Cloth other(mesh, higher);
         run(other, ball, 3.0);
         Cloth again = Cloth::continued(wider, arranged(doc, wider), other, mesh);
@@ -3213,8 +3596,9 @@ TEST_CASE("cloth stays draped when the pattern changes")
     const Motion motion{.before = was, .after = now};
     Cloth carriedOff = Cloth::continued(two, arranged(doc, two), withExtra, two, {Moved{panel, motion}});
     double furthest = 0.0;
-    for (std::size_t i = 0; i < two.panels[0].points.size(); ++i)
+    for (std::size_t i = 0; i < two.panels[0].points.size(); ++i) {
         furthest = std::max(furthest, length(carriedOff.positions()[0][i] - motion(withExtra.positions()[0][i])));
+    }
     EXPECT((furthest < 1e-9), "a panel carried through space takes its drape with it");
     EXPECT((std::abs(heights(carriedOff, 0).second - (heights(withExtra, 0).second + 30.0)) < 1e-9), "30 cm higher, as it was carried");
     const Vec3 sideways = motion.turned({1, 0, 0});
@@ -3244,8 +3628,9 @@ TEST_CASE("a draped tube of a front and a back made wider keeps its seams shut: 
         const ClothMesh changed = meshOf(doc, evaluate(doc));
         Cloth carried = Cloth::continued(changed, arranged(doc, changed), cloth, mesh);
         double widest = 0.0;
-        for (const Stitch& stitch : changed.stitches)
+        for (const Stitch& stitch : changed.stitches) {
             widest = std::max(widest, length(carried.positions()[stitch.panelA][stitch.pointA] - carried.positions()[stitch.panelB][stitch.pointB]));
+        }
         const std::size_t atOnce = crossings(changed, carried.positions());
         run(carried, cone, 2.0);
         const std::size_t later = crossings(changed, carried.positions());
@@ -3296,7 +3681,9 @@ TEST_CASE("a line across the front of a draped tube leaves the cloth where it ha
         const Locator in(changed.panels[0]);
         const auto furthest = [&] {
             double off = 0.0;
-            for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(in.find(mesh.panels[0].points[i]).blend(carried.positions()[0].data()) - cloth.positions()[0][i]));
+            for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+                off = std::max(off, length(in.find(mesh.panels[0].points[i]).blend(carried.positions()[0].data()) - cloth.positions()[0][i]));
+            }
             return off;
         };
         atOnce = std::max(atOnce, furthest());
@@ -3334,8 +3721,11 @@ TEST_CASE("cloth stretched over a body stays where it rests when it is made agai
         Cloth carried = Cloth::continued(again, arranged(doc, again), cloth, mesh);
         run(carried, cone, 1.0);
         double off = 0.0;
-        for (std::size_t p = 0; p < mesh.panels.size(); ++p)
-            for (std::size_t i = 0; i < mesh.panels[p].points.size(); ++i) off = std::max(off, length(carried.positions()[p][i] - cloth.positions()[p][i]));
+        for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+            for (std::size_t i = 0; i < mesh.panels[p].points.size(); ++i) {
+                off = std::max(off, length(carried.positions()[p][i] - cloth.positions()[p][i]));
+            }
+        }
         moves.push_back(off);
     }
     std::ranges::sort(moves);
@@ -3497,16 +3887,22 @@ TEST_CASE("a change of wrap bends the cloth as it bends the panel, keeping how f
 
     const Cloth unhung = Cloth::continued(mesh, bent, fresh, mesh, moved);
     double off = 0.0;
-    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(unhung.positions()[0][i] - bent[0][i]));
+    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+        off = std::max(off, length(unhung.positions()[0][i] - bent[0][i]));
+    }
     EXPECT((off < 1e-9), "cloth that hangs nowhere else than its panel is just where the new arrangement puts it");
 
     // Cloth that hangs 3 cm below where its panel is arranged still does, turned with the panel.
     Placement hanging = flat;
-    for (Vec3& at : hanging[0]) at = at + Vec3{2, -3, 0};
+    for (Vec3& at : hanging[0]) {
+        at = at + Vec3{2, -3, 0};
+    }
     const Cloth draped = Cloth::continued(mesh, bent, Cloth(mesh, hanging), mesh, moved);
     const Vec3 turnedWith = moved[0].motion.turned({2, -3, 0});
     off = 0.0;
-    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) off = std::max(off, length(draped.positions()[0][i] - (bent[0][i] + turnedWith)));
+    for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+        off = std::max(off, length(draped.positions()[0][i] - (bent[0][i] + turnedWith)));
+    }
     EXPECT((off < 1e-9), "its drape is kept on the new curve");
 }
 
@@ -3534,7 +3930,9 @@ TEST_CASE("a panel that has no cloth for a while takes its drape back when it ha
     const Cloth back = Cloth::continued(mended, arranged(doc, mended), still, further);
     REQUIRE(back.positions()[0].size() == draped.positions()[0].size());
     double off = 0.0;
-    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) off = std::max(off, length(back.positions()[0][i] - draped.positions()[0][i]));
+    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) {
+        off = std::max(off, length(back.positions()[0][i] - draped.positions()[0][i]));
+    }
     EXPECT(off < 1e-9, "its drape is back as it hung");
 
     // Moved in space while it waits: the drape goes along.
@@ -3548,7 +3946,9 @@ TEST_CASE("a panel that has no cloth for a while takes its drape back when it ha
     const Cloth moved = Cloth::continued(mended, arranged(doc, mended), carried, further);
     REQUIRE(moved.positions()[0].size() == draped.positions()[0].size());
     off = 0.0;
-    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) off = std::max(off, length(moved.positions()[0][i] - motion(draped.positions()[0][i])));
+    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) {
+        off = std::max(off, length(moved.positions()[0][i] - motion(draped.positions()[0][i])));
+    }
     EXPECT(off < 1e-9, "a panel moved while it had no cloth took its drape along");
 }
 
@@ -3591,8 +3991,11 @@ double strays(Cloth& cloth, const ClothMesh& mesh, const Body& body, double belo
     double most = 0.0;
     for (int step = 0; step < 180; ++step) {
         cloth.step(body);
-        for (std::size_t i = 0; i < from.size(); ++i)
-            if (mesh.panels[0].points[i].y < below) most = std::max(most, length(cloth.positions()[0][i] - from[i]));
+        for (std::size_t i = 0; i < from.size(); ++i) {
+            if (mesh.panels[0].points[i].y < below) {
+                most = std::max(most, length(cloth.positions()[0][i] - from[i]));
+            }
+        }
     }
     return most;
 }
@@ -3639,12 +4042,17 @@ TEST_CASE("while a seam cannot close, loose cloth falls at once and other pieces
     doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t panel : {0u, 1u})
-        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    for (const uint32_t panel : {0u, 1u}) {
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) {
+            cloth.pin(panel, point);
+        }
+    }
     const auto start = cloth.positions();
     const auto fallen = [&](std::size_t panel) {
         double sum = 0.0;
-        for (std::size_t i = 0; i < start[panel].size(); ++i) sum += start[panel][i].y - cloth.positions()[panel][i].y;
+        for (std::size_t i = 0; i < start[panel].size(); ++i) {
+            sum += start[panel][i].y - cloth.positions()[panel][i].y;
+        }
         return sum / static_cast<double>(start[panel].size());
     };
     run(cloth, Body{}, 0.1);  // 10 cm apart, the two are drawn together in 0.14 s
@@ -3672,8 +4080,11 @@ TEST_CASE("with the first part of a split edge sewn and draped, sewing the secon
     Cloth carried = Cloth::continued(both, arranged(stocking.doc, both), cloth, mesh);
     const auto widest = [&](const Cloth& now) {
         double gap = 0.0;
-        for (const Stitch& s : both.stitches)
-            if (s.seam == upper) gap = std::max(gap, length(now.positions()[s.panelA][s.pointA] - now.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : both.stitches) {
+            if (s.seam == upper) {
+                gap = std::max(gap, length(now.positions()[s.panelA][s.pointA] - now.positions()[s.panelB][s.pointB]));
+            }
+        }
         return gap;
     };
     const double apart = widest(carried);
@@ -3726,12 +4137,16 @@ TEST_CASE("a sleeve sewn round an arm that wears another ends over it wherever i
             for (int step = 0; step < 180; ++step) {
                 cloth.step(body);
                 open = {};
-                for (const Stitch& s : mesh.stitches) open[s.panelA] = std::max(open[s.panelA], length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+                for (const Stitch& s : mesh.stitches) {
+                    open[s.panelA] = std::max(open[s.panelA], length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+                }
                 opened = std::max(opened, open[0]);
             }
             const auto roundness = [&](std::size_t panel) {
                 double sum = 0.0;
-                for (const Vec3& at : cloth.positions()[panel]) sum += std::hypot(at.y - 100.0, at.z);
+                for (const Vec3& at : cloth.positions()[panel]) {
+                    sum += std::hypot(at.y - 100.0, at.z);
+                }
                 return sum / static_cast<double>(cloth.positions()[panel].size());
             };
             std::printf("      %.1f cm round, laid %.1f cm off the arm: the sleeves go through each other at %td places, then at %td; the worn seam opened %.2f mm on the way\n", round, clear, laid, through(),
@@ -3797,12 +4212,13 @@ TEST_CASE("a sleeve sewn under a worn one that is hardly wider goes under it, an
         }
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5 + 0.06 * trial});
         Placement start = arranged(doc, mesh);
-        for (std::size_t panel = 0; panel < 2; ++panel)
+        for (std::size_t panel = 0; panel < 2; ++panel) {
             for (std::size_t point = 0; point < start[panel].size(); ++point) {
                 const Vec2 at = mesh.panels[panel].points[point];
                 const double far = panel == 0 ? laid : worn, angle = at.x / far;
                 start[panel][point] = {at.y, 100.0 + far * std::cos(angle), far * std::sin(angle)};
             }
+        }
         Cloth cloth(mesh, start);
         cloth.leaveOut({0});
         run(cloth, body, 2.0);
@@ -3821,7 +4237,7 @@ TEST_CASE("a narrow band drawn down to a sheet stands up from the seam once it i
 {
     static constexpr double height = 3.0;  // cm: how far the band stands up
     int over = 0, tried = 0;
-    for (const double gap : {8.0, 12.0, 16.0})
+    for (const double gap : {8.0, 12.0, 16.0}) {
         for (const double particles : {1.2, 1.35, 1.5, 1.65, 1.8, 1.95, 2.1}) {
             Document doc;
             const PanelId band = doc.add(Panel{.name = "band"}), sheet = doc.add(Panel{.name = "sheet"});
@@ -3835,8 +4251,11 @@ TEST_CASE("a narrow band drawn down to a sheet stands up from the seam once it i
             const auto edge = [&](bool upper) {
                 double sum = 0.0;
                 int points = 0;
-                for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i)
-                    if (const double y = mesh.panels[0].points[i].y; upper ? y > height - 1e-6 : y < 1e-6) sum += cloth.positions()[0][i].y, ++points;
+                for (std::size_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+                    if (const double y = mesh.panels[0].points[i].y; upper ? y > height - 1e-6 : y < 1e-6) {
+                        sum += cloth.positions()[0][i].y, ++points;
+                    }
+                }
                 return sum / points;
             };
             Body nothing;
@@ -3850,6 +4269,7 @@ TEST_CASE("a narrow band drawn down to a sheet stands up from the seam once it i
             ++tried;
             over += least < 0.3 ? 1 : 0;
         }
+    }
     std::printf("      a band drawn down to a sheet: %d of %d turn over\n", over, tried);
     EXPECT(over <= 5, "hardly one turns over");
 }
@@ -3893,8 +4313,11 @@ TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from
     int folded = 0, looked = 0;
     for (const double lift : {0.0, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0, 2.5}) {
         Placement start = arranged(doc, mesh);
-        for (const std::size_t panel : {std::size_t{2}, std::size_t{4}})
-            for (Vec3& at : start[panel]) at.y += lift;
+        for (const std::size_t panel : {std::size_t{2}, std::size_t{4}}) {
+            for (Vec3& at : start[panel]) {
+                at.y += lift;
+            }
+        }
         Cloth cloth(mesh, start);
         run(cloth, body, 0.5);  // later the loose shirt, which hangs from nothing, sags under the band and tips it
         REQUIRE(cloth.sound());
@@ -3904,11 +4327,16 @@ TEST_CASE("a waistband sewn to a pleated skirt over a loose shirt stands up from
             const std::vector<Vec3>& at = cloth.positions()[panel];
             const auto [low, high] = std::ranges::minmax(flat | std::views::transform(&Vec2::y));
             for (std::size_t i = 0; i < flat.size(); ++i) {
-                if (flat[i].y < high - 0.01) continue;
+                if (flat[i].y < high - 0.01) {
+                    continue;
+                }
                 std::size_t under = i;
                 double aside = std::numeric_limits<double>::max();
-                for (std::size_t j = 0; j < flat.size(); ++j)
-                    if (flat[j].y < low + 0.01 && std::abs(flat[j].x - flat[i].x) < aside) aside = std::abs(flat[j].x - flat[i].x), under = j;
+                for (std::size_t j = 0; j < flat.size(); ++j) {
+                    if (flat[j].y < low + 0.01 && std::abs(flat[j].x - flat[i].x) < aside) {
+                        aside = std::abs(flat[j].x - flat[i].x), under = j;
+                    }
+                }
                 ++looked, folded += at[i].y - at[under].y < 2.0 ? 1 : 0;
             }
         }
@@ -3930,17 +4358,23 @@ TEST_CASE("a tight band sewn shut over a loose tube stays over it, and is not dr
         };
         const auto shirt = round("tube", tube, tall, Fabric{.name = "shirt", .thickness = 0.03, .weight = 120.0, .stiffnessWarp = 4.0, .stiffnessWeft = 3.0, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 4.0});
         const auto band = round("band", tight, 4.0, Fabric{});
-        for (const auto& [panel, rect] : {shirt, band}) doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        for (const auto& [panel, rect] : {shirt, band}) {
+            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
+        }
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
         Placement start(2);
-        for (uint32_t panel = 0; panel < 2; ++panel)
+        for (uint32_t panel = 0; panel < 2; ++panel) {
             for (const Vec2 at : mesh.panels[panel].points) {
                 const double off = panel == 0 ? tube : tube + 1.0, angle = at.x / off;
                 start[panel].push_back({off * std::sin(angle), 100.0 + at.y, off * std::cos(angle)});
             }
+        }
         Cloth cloth(mesh, start);
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i)
-            if (mesh.panels[0].points[i].y > tall / 2.0 - 0.01) cloth.pin(0, i);  // the tube hangs by its top
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+            if (mesh.panels[0].points[i].y > tall / 2.0 - 0.01) {
+                cloth.pin(0, i);  // the tube hangs by its top
+            }
+        }
         run(cloth, body, 4.0);
         REQUIRE(cloth.sound());
         // Seen from the post, straight out from each particle of the band: whether there is cloth of the tube.
@@ -3989,7 +4423,9 @@ TEST_CASE("draped cloth taken up again knows which sleeve is worn over which: th
         // The last 4 cm of the inner sleeve, 2 cm further off the arm than it hangs.
         Placement at = worn.positions();
         double end = -1e9;
-        for (const Vec3& spot : at[0]) end = std::max(end, spot.x);
+        for (const Vec3& spot : at[0]) {
+            end = std::max(end, spot.x);
+        }
         for (Vec3& spot : at[0]) {
             const double off = std::hypot(spot.y - 100.0, spot.z), further = 1.0 + std::clamp(spot.x - (end - 4.0), 0.0, 2.0) / off;
             spot.y = 100.0 + (spot.y - 100.0) * further, spot.z *= further;
@@ -4051,7 +4487,9 @@ TEST_CASE("a sleeve switched on over one that hangs already is worn over it, als
     }
     // A piece with no seam has nothing to be sewn, and has not hung for that.
     Document plain;
-    for (const char* name : {"cloth", "shawl"}) plain.add(plain.add(Panel{.name = name}), Rect{.width = 20_cm, .height = 20_cm});
+    for (const char* name : {"cloth", "shawl"}) {
+        plain.add(plain.add(Panel{.name = name}), Rect{.width = 20_cm, .height = 20_cm});
+    }
     const ClothMesh two = meshOf(plain, evaluate(plain));
     const Placement high{std::vector<Vec3>(two.panels[0].points.size(), {0, 50, 0}), std::vector<Vec3>(two.panels[1].points.size(), {0, 60, 0})};
     EXPECT((Cloth::resumed(two, high, 1.0, true, std::vector<uint32_t>{}).draped().empty()), "told that none has hung, it is not taken to mean all");
@@ -4090,11 +4528,15 @@ TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there
         // Half a ring at the middle of the inner sleeve, 2 cm further off the arm than it hangs: outside the outer one.
         Placement at = worn.positions();
         double middle = 0.0;
-        for (const Vec3& spot : at[0]) middle += spot.x / static_cast<double>(at[0].size());
+        for (const Vec3& spot : at[0]) {
+            middle += spot.x / static_cast<double>(at[0].size());
+        }
         std::vector<uint32_t> pinned;
         for (uint32_t i = 0; i < at[0].size(); ++i) {
             Vec3& spot = at[0][i];
-            if (std::abs(spot.x - middle) >= 1.2 || spot.y <= 100.0) continue;
+            if (std::abs(spot.x - middle) >= 1.2 || spot.y <= 100.0) {
+                continue;
+            }
             const double further = 1.0 + 2.0 / std::hypot(spot.y - 100.0, spot.z);
             spot.y = 100.0 + (spot.y - 100.0) * further, spot.z *= further;
             pinned.push_back(i);
@@ -4102,7 +4544,9 @@ TEST_CASE("cloth pinned through a frozen sleeve worn over it comes to rest there
         REQUIRE(!pinned.empty());
         Cloth cloth = Cloth::resumed(mesh, at, worn.time(), true);
         cloth.leaveOut({}, {1});
-        for (const uint32_t i : pinned) cloth.pin(0, i);
+        for (const uint32_t i : pinned) {
+            cloth.pin(0, i);
+        }
         run(cloth, body, 8.0);
         double fastest = 0.0;
         for (int step = 0; step < 60; ++step) {
@@ -4127,11 +4571,12 @@ TEST_CASE("a tube sewn above one that lies on an arm is not worn over it: it com
     for (const double apart : {1.7, 1.8, 1.9, 2.0, 2.1}) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
         Placement start(2);
-        for (uint32_t panel : {0U, 1U})
+        for (uint32_t panel : {0U, 1U}) {
             for (const Vec2 at : mesh.panels[panel].points) {
                 const double radius = panel == 0 ? 7.3 : 6.6, angle = at.x / radius;
                 start[panel].push_back({at.y - 12.0, 113.0 + radius * std::cos(angle), radius * std::sin(angle)});
             }
+        }
         Cloth cloth(mesh, start);
         cloth.leaveOut({1});
         run(cloth, body, 3.0);
@@ -4238,7 +4683,9 @@ TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn roun
                 halves[k] = doc.add(Panel{.name = "half"});
                 rects[k] = doc.add(halves[k], Rect{.width = std::numbers::pi * radius, .height = 24_cm});
             }
-            for (std::size_t k = 0; k < 2; ++k) doc.add(Seam::between({halves[k], rects[k].right()}, {halves[1 - k], rects[1 - k].left()}));
+            for (std::size_t k = 0; k < 2; ++k) {
+                doc.add(Seam::between({halves[k], rects[k].right()}, {halves[1 - k], rects[1 - k].left()}));
+            }
         };
         sleeve(one.first), sleeve(one.second);
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -4250,23 +4697,35 @@ TEST_CASE("a frozen sleeve of two halves is still one garment: another sewn roun
                 start[panel].push_back({at.y, 100.0 + off * std::cos(angle), aside + off * std::sin(angle)});
             }
         };
-        for (const std::size_t half : {0U, 1U}) lay(half, one.first, one.first, 0.0), lay(half + 2, one.second, one.laid, one.aside);
+        for (const std::size_t half : {0U, 1U}) {
+            lay(half, one.first, one.first, 0.0), lay(half + 2, one.second, one.laid, one.aside);
+        }
         Cloth first(mesh, start);
         first.leaveOut({2, 3});
-        if (one.over) run(first, body, 2.0);
+        if (one.over) {
+            run(first, body, 2.0);
+        }
         const Placement draped = first.positions();
-        for (const std::size_t half : {0U, 1U}) start[half] = draped[half];
+        for (const std::size_t half : {0U, 1U}) {
+            start[half] = draped[half];
+        }
         Cloth cloth = Cloth::resumed(mesh, start, first.time(), false, {0, 1});
         cloth.leaveOut({}, {0, 1});
         const auto through = [&] { return std::ranges::count_if(crossingPairs(mesh, cloth.positions()), [](const auto& pair) { return pair.first.panel / 2 != pair.second.panel / 2; }); };
         const auto laid = through();
         run(cloth, body, 3.0);
         double open = 0.0;
-        for (const Stitch& s : mesh.stitches)
-            if (s.panelA >= 2) open = std::max(open, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            if (s.panelA >= 2) {
+                open = std::max(open, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            }
+        }
         std::array<double, 2> roundness{};
-        for (std::size_t p = 0; p < 4; ++p)
-            for (const Vec3& at : cloth.positions()[p]) roundness[p / 2] += std::hypot(at.y - 100.0, at.z) / static_cast<double>(2 * cloth.positions()[p].size());
+        for (std::size_t p = 0; p < 4; ++p) {
+            for (const Vec3& at : cloth.positions()[p]) {
+                roundness[p / 2] += std::hypot(at.y - 100.0, at.z) / static_cast<double>(2 * cloth.positions()[p].size());
+            }
+        }
         std::printf("      laid %.1f cm from the middle, through the frozen one at %td places, then at %td; %.2f cm from the middle, the frozen one %.2f; open %.2f mm\n", one.laid, laid, through(), roundness[1],
                     roundness[0], 10.0 * open);
         EXPECT((cloth.sound() && laid > 20), "the second starts partly through the first");
@@ -4291,15 +4750,20 @@ TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs wi
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
-    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+        cloth.pin(bandAt, point);
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 4.0);
     // How wide the strip hangs at its hem: flat it is 48 cm of cloth, with its four pleats folded 24 cm.
     const PanelMesh& flat = mesh.panels[stripAt];
     double left = 1e9, right = -1e9;
-    for (std::size_t i = 0; i < flat.points.size(); ++i)
-        if (flat.points[i].y < 1e-9) left = std::min(left, cloth.positions()[stripAt][i].x), right = std::max(right, cloth.positions()[stripAt][i].x);
+    for (std::size_t i = 0; i < flat.points.size(); ++i) {
+        if (flat.points[i].y < 1e-9) {
+            left = std::min(left, cloth.positions()[stripAt][i].x), right = std::max(right, cloth.positions()[stripAt][i].x);
+        }
+    }
     std::printf("      the hem hangs %.1f cm wide; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", right - left, cloth.fastest(), crossings(mesh, cloth.positions()));
     EXPECT(cloth.openSeams().empty(), "the seam to the band is closed");
     EXPECT((right - left < 30.0), "at the hem the strip is nearer its pleated 24 cm than the 48 cm of its cloth: the pleats are folded there too");
@@ -4322,8 +4786,11 @@ TEST_CASE("deep pleats that hang still from a band go nowhere through it: layers
     Cloth cloth(mesh, arranged(doc, mesh));
     const PanelMesh& flat = mesh.panels[0];
     const double top = std::ranges::max(flat.points, {}, &Vec2::y).y;
-    for (uint32_t point = 0; point < flat.points.size(); ++point)
-        if (flat.points[point].y > top - 0.01) cloth.pin(0, point);
+    for (uint32_t point = 0; point < flat.points.size(); ++point) {
+        if (flat.points[point].y > top - 0.01) {
+            cloth.pin(0, point);
+        }
+    }
     run(cloth, Body{}, 3.0);
     const std::size_t lapped = crossingPairs(mesh, cloth.positions(), CrossingAt::Lap).size();
     std::printf("      %zu triangles pass through each other, %zu where the band's seam holds layers\n", crossings(mesh, cloth.positions()), lapped);
@@ -4346,21 +4813,30 @@ TEST_CASE("a seam stays shut under a hand that pulls the cloth hard beside it, w
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     // Held up by the middle of each top, clear of the seams.
-    for (const uint32_t panel : {0U, 1U})
-        for (const uint32_t point : mesh.panels[panel].along(panel == 0 ? frontRect.top() : backRect.top())->points)
-            if (std::abs(mesh.panels[panel].points[point].x - 10.0) < 3.0) cloth.pin(panel, point);
+    for (const uint32_t panel : {0U, 1U}) {
+        for (const uint32_t point : mesh.panels[panel].along(panel == 0 ? frontRect.top() : backRect.top())->points) {
+            if (std::abs(mesh.panels[panel].points[point].x - 10.0) < 3.0) {
+                cloth.pin(panel, point);
+            }
+        }
+    }
     const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 130, 0}, 5, 5, 48));
     run(cloth, limb, 4.0);
     const auto widest = [&] {
         double most = 0.0;
-        for (const Stitch& s : mesh.stitches) most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        for (const Stitch& s : mesh.stitches) {
+            most = std::max(most, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        }
         return most;
     };
     const double worn = widest();
     uint32_t beside = 0;
     const PanelMesh& flat = mesh.panels[0];
-    for (uint32_t i = 0; i < flat.points.size(); ++i)
-        if (length(flat.points[i] - Vec2{18, 10}) < length(flat.points[beside] - Vec2{18, 10})) beside = i;
+    for (uint32_t i = 0; i < flat.points.size(); ++i) {
+        if (length(flat.points[i] - Vec2{18, 10}) < length(flat.points[beside] - Vec2{18, 10})) {
+            beside = i;
+        }
+    }
     double pulled = 0.0;
     for (const Vec3 way : {Vec3{25, 0, 0}, Vec3{-25, 0, 0}, Vec3{0, 0, 25}, Vec3{-15, 0, -20}}) {
         cloth.hold(0, beside, cloth.positions()[0][beside] + way);
@@ -4390,7 +4866,9 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
-    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+        cloth.pin(bandAt, point);
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 4.0);
@@ -4399,8 +4877,11 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
     const PleatLines lines = linesOf(shapes[strip].pleats[1]);
     const auto nearestTo = [&](Vec2 place) {
         uint32_t best = 0;
-        for (uint32_t i = 0; i < flat.points.size(); ++i)
-            if (length(flat.points[i] - place) < length(flat.points[best] - place)) best = i;
+        for (uint32_t i = 0; i < flat.points.size(); ++i) {
+            if (length(flat.points[i] - place) < length(flat.points[best] - place)) {
+                best = i;
+            }
+        }
         return best;
     };
     const uint32_t fold = nearestTo({lines.fold[0].x, 15.0});
@@ -4446,13 +4927,18 @@ TEST_CASE("a crease fades out where it is hardly turned: a sheet held level by o
         const PanelId panel = doc.add(Panel{.name = "sheet"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
         const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
-        if (angle) doc.add(panel, Crease{.line = across.line.line(), .angle = *angle});
+        if (angle) {
+            doc.add(panel, Crease{.line = across.line.line(), .angle = *angle});
+        }
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         const PanelMesh& flat = mesh.panels[0];
-        for (uint32_t point = 0; point < flat.points.size(); ++point)
-            if (flat.points[point].y > 10.0 - 1e-6) cloth.pin(0, point);
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > 10.0 - 1e-6) {
+                cloth.pin(0, point);
+            }
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 2.0);
@@ -4460,8 +4946,12 @@ TEST_CASE("a crease fades out where it is hardly turned: a sheet held level by o
         double held = 0.0, free = 0.0;
         int heldCount = 0, freeCount = 0;
         for (uint32_t point = 0; point < flat.points.size(); ++point) {
-            if (flat.points[point].y > 10.0 - 1e-6) held += cloth.positions()[0][point].y, ++heldCount;
-            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++freeCount;
+            if (flat.points[point].y > 10.0 - 1e-6) {
+                held += cloth.positions()[0][point].y, ++heldCount;
+            }
+            if (flat.points[point].y < 1e-6) {
+                free += cloth.positions()[0][point].y, ++freeCount;
+            }
         }
         return held / heldCount - free / freeCount;
     };
@@ -4496,7 +4986,9 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
         const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
-        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+            cloth.pin(bandAt, point);
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 4.0);
@@ -4504,14 +4996,20 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
         const std::vector<Vec3>& at = cloth.positions()[stripAt];
         const auto nearestTo = [&](Vec2 place) {
             uint32_t best = 0;
-            for (uint32_t i = 0; i < flat.points.size(); ++i)
-                if (length(flat.points[i] - place) < length(flat.points[best] - place)) best = i;
+            for (uint32_t i = 0; i < flat.points.size(); ++i) {
+                if (length(flat.points[i] - place) < length(flat.points[best] - place)) {
+                    best = i;
+                }
+            }
             return best;
         };
         Hung hung;
         double low = 1e9, high = -1e9;
-        for (uint32_t i = 0; i < flat.points.size(); ++i)
-            if (std::abs(flat.points[i].y - 2.0) < 1.1) low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+        for (uint32_t i = 0; i < flat.points.size(); ++i) {
+            if (std::abs(flat.points[i].y - 2.0) < 1.1) {
+                low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+            }
+        }
         hung.hem = high - low;
         for (std::size_t k = 0; k < 4; ++k) {
             const PleatLines lines = linesOf(shapes[strip].pleats[k]);
@@ -4524,7 +5022,9 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
                 pressed.open[0], pressed.open[1], pressed.open[2], pressed.open[3], opening.hem, opening.open[0], opening.open[1], opening.open[2], opening.open[3], one.hem, one.open[0], one.open[1],
                 one.open[2], one.open[3]);
     EXPECT((pressed.hem < 28.0), "pressed pleats hang about as wide at the hem as at the band, 24 cm");
-    for (std::size_t k = 0; k < 4; ++k) EXPECT((opening.open[k] > pressed.open[k] + 2.5), "every pleat that opens by 120 degrees stands open at the hem");
+    for (std::size_t k = 0; k < 4; ++k) {
+        EXPECT((opening.open[k] > pressed.open[k] + 2.5), "every pleat that opens by 120 degrees stands open at the hem");
+    }
     EXPECT((opening.hem > pressed.hem + 2.0), "and the hem hangs wider");
     EXPECT((one.open[2] > pressed.open[2] + 1.5), "the pleat whose two folds are not pressed opens");
     EXPECT((one.open[0] < pressed.open[0] + 1.0 && one.open[1] < pressed.open[1] + 1.0), "and the pleats before it stay shut, as the Pleats layer presses them");
@@ -4545,7 +5045,9 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
-    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+        cloth.pin(bandAt, point);
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 8.0);
@@ -4553,11 +5055,17 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     const std::vector<Vec3>& hangs = cloth.positions()[stripAt];
     std::size_t stitches = 0;
     double widest = 0.0;
-    for (const Stitch& stitch : mesh.stitches)
-        if (stitch.panelA == stripAt && stitch.panelB == stripAt) ++stitches, widest = std::max(widest, length(hangs[stitch.pointA] - hangs[stitch.pointB]));
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.panelA == stripAt && stitch.panelB == stripAt) {
+            ++stitches, widest = std::max(widest, length(hangs[stitch.pointA] - hangs[stitch.pointB]));
+        }
+    }
     double left = 1e9, right = -1e9;
-    for (std::size_t i = 0; i < flat.points.size(); ++i)
-        if (flat.points[i].y < 1e-9) left = std::min(left, hangs[i].x), right = std::max(right, hangs[i].x);
+    for (std::size_t i = 0; i < flat.points.size(); ++i) {
+        if (flat.points[i].y < 1e-9) {
+            left = std::min(left, hangs[i].x), right = std::max(right, hangs[i].x);
+        }
+    }
     std::printf("      %zu stitches hold the pleats down, the widest %.2f cm; the hem hangs %.1f cm wide; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", stitches, widest,
                 right - left, cloth.fastest(), crossings(mesh, cloth.positions()));
     EXPECT(cloth.openSeams().empty(), "the seam to the band is closed, and no stitch of a pleat is open");
@@ -4578,7 +5086,7 @@ TEST_CASE("a layer that a stitch puts back in its order is put back there, and n
     alone.collidesWithItself = false;
     constexpr double behind = 0.15;
     double furthest = 0.0, stillThrough = 0.0;
-    for (const double through : {0.1, 0.2})
+    for (const double through : {0.1, 0.2}) {
         for (const double distance : {1.0, 1.5, 2.0}) {
             Document doc;
             for (const double wide : {10.0, 6.0}) {
@@ -4600,12 +5108,20 @@ TEST_CASE("a layer that a stitch puts back in its order is put back there, and n
             }
             mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = middle[0], .panelB = 1, .pointB = middle[1], .seam = {}, .under = behind});
             Cloth cloth(mesh, at, alone);
-            for (uint32_t point = 0; point < at[0].size(); ++point) cloth.pin(0, point);
+            for (uint32_t point = 0; point < at[0].size(); ++point) {
+                cloth.pin(0, point);
+            }
             cloth.step(nothing);
-            for (const Vec3& p : cloth.positions()[1]) furthest = std::max(furthest, -p.z);
-            for (const uint32_t point : std::views::iota(0U, static_cast<uint32_t>(at[1].size())))
-                if (length(mesh.panels[1].points[point] - mesh.panels[1].points[middle[1]]) < 1.5 * distance) stillThrough = std::max(stillThrough, cloth.positions()[1][point].z);
+            for (const Vec3& p : cloth.positions()[1]) {
+                furthest = std::max(furthest, -p.z);
+            }
+            for (const uint32_t point : std::views::iota(0U, static_cast<uint32_t>(at[1].size()))) {
+                if (length(mesh.panels[1].points[point] - mesh.panels[1].points[middle[1]]) < 1.5 * distance) {
+                    stillThrough = std::max(stillThrough, cloth.positions()[1][point].z);
+                }
+            }
         }
+    }
     std::printf("      after a step the furthest is %.2f cm behind, and beside the stitch none is more than %.2f cm through\n", furthest, stillThrough);
     EXPECT(furthest < 0.6, "it stops about where the stitch holds it");
     EXPECT(stillThrough < 0.1, "and beside the stitch it is back, or nearly");
@@ -4640,18 +5156,25 @@ TEST_CASE("a stitch through layers does not jump from saying which is on top to 
     for (double fold = 80.0; fold < 90.0; fold += 0.05) {
         const double turned = fold / 2.0 * std::numbers::pi / 180.0;
         Placement at(2);
-        for (std::size_t k = 0; k < 2; ++k)
+        for (std::size_t k = 0; k < 2; ++k) {
             for (const Vec2 point : mesh.panels[k].points) {
                 const Vec2 from = point - mesh.panels[k].points[middle[k]];
                 const double back = k == 0 ? 0.0 : behind - through * std::min(1.0, length(from));
                 at[k].push_back({from.x * std::cos(turned), 50.0 + from.y, -std::abs(from.x) * std::sin(turned) - back});
             }
+        }
         Cloth cloth(mesh, at, alone);
-        for (uint32_t point = 0; point < at[0].size(); ++point) cloth.pin(0, point);
+        for (uint32_t point = 0; point < at[0].size(); ++point) {
+            cloth.pin(0, point);
+        }
         cloth.step(nothing);
         std::vector<Vec3> went;
-        for (std::size_t i = 0; i < at[1].size(); ++i) went.push_back(cloth.positions()[1][i] - at[1][i]), furthest = std::max(furthest, length(went.back()));
-        for (std::size_t i = 0; i < before.size(); ++i) jump = std::max(jump, length(went[i] - before[i]));
+        for (std::size_t i = 0; i < at[1].size(); ++i) {
+            went.push_back(cloth.positions()[1][i] - at[1][i]), furthest = std::max(furthest, length(went.back()));
+        }
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            jump = std::max(jump, length(went[i] - before[i]));
+        }
         before = std::move(went);
     }
     std::printf("      0.05 degrees more of a fold change a step by at most %.2f cm; the furthest goes %.2f cm\n", jump, furthest);
@@ -4675,7 +5198,9 @@ TEST_CASE("two layers sewn together along a row are not moved by where their sid
     const auto nearest = [&](Vec2 to) { return static_cast<uint32_t>(std::ranges::min_element(points, {}, [&](Vec2 at) { return std::hypot(at.x - to.x, at.y - to.y); }) - points.begin()); };
     const uint32_t first = nearest({5.0, 5.0}), second = nearest({points[first].x, points[first].y + 2.0});
     constexpr double behind = 0.15, through = 0.1;
-    for (const uint32_t point : {first, second}) mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = point, .panelB = 1, .pointB = point, .seam = {}, .under = behind});
+    for (const uint32_t point : {first, second}) {
+        mesh.stitches.push_back(Stitch{.panelA = 0, .pointA = point, .panelB = 1, .pointB = point, .seam = {}, .under = behind});
+    }
     Behaviour alone;  // only the stitches move the sheet behind
     alone.collidesWithItself = false;
     Body nothing;
@@ -4692,11 +5217,17 @@ TEST_CASE("two layers sewn together along a row are not moved by where their sid
             at[1].push_back({from.x * std::cos(turn) - from.y * std::sin(turn) + 0.02, 50.0 + from.x * std::sin(turn) + from.y * std::cos(turn), through * std::min(1.0, beside) - behind * (1.0 - std::min(1.0, beside))});
         }
         Cloth cloth(mesh, at, alone);
-        for (uint32_t point = 0; point < at[0].size(); ++point) cloth.pin(0, point);
+        for (uint32_t point = 0; point < at[0].size(); ++point) {
+            cloth.pin(0, point);
+        }
         cloth.step(nothing);
         std::vector<Vec3> went;
-        for (std::size_t i = 0; i < at[1].size(); ++i) went.push_back(cloth.positions()[1][i] - at[1][i]);
-        for (std::size_t i = 0; i < before.size(); ++i) jump = std::max(jump, length(went[i] - before[i]));
+        for (std::size_t i = 0; i < at[1].size(); ++i) {
+            went.push_back(cloth.positions()[1][i] - at[1][i]);
+        }
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            jump = std::max(jump, length(went[i] - before[i]));
+        }
         before = std::move(went);
     }
     std::printf("      0.05 degrees more of a turn change a step by at most %.3f cm\n", jump);
@@ -4717,7 +5248,9 @@ TEST_CASE("pleats pressed flat and sewn into a band come to rest", "[slow]")
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data());
-    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+        cloth.pin(bandAt, point);
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 5.0);
@@ -4747,7 +5280,9 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
-    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+        cloth.pin(bandAt, point);
+    }
     Body nothing;
     nothing.floor = noGround;
     run(cloth, nothing, 6.0);
@@ -4757,7 +5292,9 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     // The strip's top lies inside the band: in from the band's lower edge, which is up, and behind the band.
     std::size_t lapped = 0, inside = 0;
     for (const Stitch& stitch : mesh.stitches) {
-        if (stitch.lap == 0.0) continue;
+        if (stitch.lap == 0.0) {
+            continue;
+        }
         ++lapped;
         const Vec3 from = cloth.positions()[stitch.panelA][stitch.pointA], to = cloth.positions()[stitch.panelB][stitch.pointB];
         // Cloth 3 mm thick: where a fold and the cloth it lies on meet at one particle of the band, one of the two is less far in.
@@ -4766,16 +5303,22 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     std::printf("      %zu of %zu stitches hold the strip's top inside the band\n", inside, lapped);
     EXPECT((lapped >= 8 && inside == lapped), "the strip's top lies inside the band: in from its edge, as far as 3 mm, and behind it");
     for (const Stitch& stitch : mesh.stitches) {
-        if (stitch.under == 0.0 || stitch.lap != 0.0) continue;
+        if (stitch.under == 0.0 || stitch.lap != 0.0) {
+            continue;
+        }
         // The way the cloth that shows faces, by its triangles at the stitch; on the fold itself they face both ways.
         Vec3 faces{};
         double around = 0.0;
         for (const auto& t : flat.triangles) {
-            if (t[0] != stitch.pointA && t[1] != stitch.pointA && t[2] != stitch.pointA) continue;
+            if (t[0] != stitch.pointA && t[1] != stitch.pointA && t[2] != stitch.pointA) {
+                continue;
+            }
             const Vec3 face = cross(hangs[t[1]] - hangs[t[0]], hangs[t[2]] - hangs[t[0]]);
             faces = faces + face, around += length(face);
         }
-        if (length(faces) < 0.8 * around) continue;
+        if (length(faces) < 0.8 * around) {
+            continue;
+        }
         ++through;
         const double out = dot(hangs[stitch.pointB] - hangs[stitch.pointA], faces) / length(faces);
         behind += std::abs(out + stitch.under) < 0.1 ? 1 : 0;
@@ -4805,12 +5348,16 @@ TEST_CASE("pleats of thick cloth come to rest on their band, however far apart t
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
         const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data());
-        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) {
+            cloth.pin(bandAt, point);
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 5.0);
         double fastest = 0.0;
-        for (int step = 0; step < 60; ++step) run(cloth, nothing, 1.0 / 60.0), fastest = std::max(fastest, cloth.fastest());
+        for (int step = 0; step < 60; ++step) {
+            run(cloth, nothing, 1.0 / 60.0), fastest = std::max(fastest, cloth.fastest());
+        }
         std::printf("      %.2f cm between particles: at most %.2f cm/s in the sixth second\n", distance, fastest);
         EXPECT(fastest < 1.0, "the pleats hang still");
         EXPECT(crossings(mesh, cloth.positions()) == 0, "and none goes through itself");
@@ -4848,7 +5395,9 @@ TEST_CASE("cloth gives no more once its seams are closed: a small finer panel se
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
     REQUIRE((!mesh.stitches.empty() && mesh.panels.size() == 2));
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (const uint32_t point : mesh.panels[0].along(upper.top())->points) cloth.pin(0, point);
+    for (const uint32_t point : mesh.panels[0].along(upper.top())->points) {
+        cloth.pin(0, point);
+    }
     EXPECT((cloth.sewing() && cloth.substeps() == 60), "while it is sewn on, the finer panel's 60");
     run(cloth, Body{}, 6.0);
     EXPECT((!cloth.sewing() && cloth.openSeams().empty()), "it is sewn");
@@ -4871,11 +5420,15 @@ TEST_CASE("finer cloth stretches as little as coarser cloth under its own weight
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
         Cloth cloth(mesh, arranged(doc, mesh));
         const EdgeParticles* top = mesh.panels[0].along(rect.top());
-        for (const uint32_t point : top->points) cloth.pin(0, point);
+        for (const uint32_t point : top->points) {
+            cloth.pin(0, point);
+        }
         run(cloth, Body{}, 1.0);
         const double pinned = cloth.positions()[0][top->points.front()].y;
         double lowest = pinned;
-        for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+        for (const Vec3& p : cloth.positions()[0]) {
+            lowest = std::min(lowest, p.y);
+        }
         return pinned - lowest - 30.0;
     };
     const double coarse = hangsBeyond(2_cm), fine = hangsBeyond(0.5_cm);
@@ -4913,7 +5466,9 @@ TEST_CASE("a step says how long each of its parts took, and how much it looked a
     EXPECT((cloth.lastStep().whole() <= next), "the next step starts its times from nothing");
 
     std::vector<std::string_view> names;
-    for (std::size_t part = 0; part < stepParts; ++part) names.push_back(nameOf(static_cast<StepPart>(part)));
+    for (std::size_t part = 0; part < stepParts; ++part) {
+        names.push_back(nameOf(static_cast<StepPart>(part)));
+    }
     std::ranges::sort(names);
     EXPECT((std::ranges::adjacent_find(names) == names.end() && !std::ranges::contains(names, std::string_view())), "every part has a name of its own");
 }
@@ -4927,7 +5482,9 @@ TEST_CASE("a copy of a cloth goes on by itself, from where the cloth was")
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const Body nothing;
     Cloth cloth(mesh, arranged(doc, mesh));
-    for (int i = 0; i < 5; ++i) cloth.step(nothing);
+    for (int i = 0; i < 5; ++i) {
+        cloth.step(nothing);
+    }
     const Placement then = cloth.positions();
     Cloth copy = cloth;
     cloth.step(nothing);
@@ -4949,8 +5506,11 @@ TEST_CASE("the latest step tells what is asked of each particle, panel by panel,
     Cloth cloth(mesh, arranged(doc, mesh));
     const auto total = [&](Watched what) {
         double sum = 0.0;
-        for (const std::vector<float>& panel : cloth.watched(what))
-            for (const float value : panel) sum += value;
+        for (const std::vector<float>& panel : cloth.watched(what)) {
+            for (const float value : panel) {
+                sum += value;
+            }
+        }
         return sum;
     };
     EXPECT((total(Watched::PushedOutOfBody) == 0.0 && total(Watched::PairsLookedAt) == 0.0), "before the first step there is nothing to tell");
@@ -4964,7 +5524,9 @@ TEST_CASE("the latest step tells what is asked of each particle, panel by panel,
     const double most = std::max(std::ranges::max(pairs[0]), std::ranges::max(pairs[1]));
     EXPECT_NEAR(topOf(Watched::PairsLookedAt, pairs), most, "the top of its colours is the most any particle has");
 
-    for (int i = 0; i < 30; ++i) cloth.step(Body{});
+    for (int i = 0; i < 30; ++i) {
+        cloth.step(Body{});
+    }
     EXPECT((total(Watched::PushedOutOfBody) > 0.0), "the floor pushes the lower sheet out");
     EXPECT((total(Watched::PushedOffCloth) > 0.0), "and that one the upper, told of the same step");
     const std::vector<std::vector<float>> stretch = cloth.watched(Watched::Stretch);
@@ -4985,14 +5547,18 @@ TEST_CASE("a large panel falls the same every time, however its strips are share
     const auto drape = [&] {
         Cloth cloth(mesh, start);
         cloth.pin(0, corner);
-        for (int i = 0; i < 40; ++i) cloth.step(Body{});
+        for (int i = 0; i < 40; ++i) {
+            cloth.step(Body{});
+        }
         return cloth.positions();
     };
     const Placement once = drape();
     bool same = true;
     for (int again = 0; again < 4; ++again) {
         const Placement now = drape();
-        for (std::size_t i = 0; i < once[0].size(); ++i) same = same && length(now[0][i] - once[0][i]) == 0.0;
+        for (std::size_t i = 0; i < once[0].size(); ++i) {
+            same = same && length(now[0][i] - once[0][i]) == 0.0;
+        }
     }
     EXPECT(same, "every drape ends in the same places to the last digit");
     EXPECT(worstStretch(mesh, once) < 0.2, "and nothing comes apart where two strips meet");
@@ -5013,14 +5579,21 @@ TEST_CASE("a lining sewn to the same edge as its skirt stays inside it, both wid
             rects[k] = doc.add(panels[k], Rect{.width = 2.0 * std::numbers::pi * radius[k], .height = height[k]});
             doc.add(Seam::between({panels[k], rects[k].right()}, {panels[k], rects[k].left()}));
         }
-        for (const std::size_t k : {1U, 2U}) doc.add(Seam::between({panels[0], rects[0].bottom()}, {panels[k], rects[k].top()}));
+        for (const std::size_t k : {1U, 2U}) {
+            doc.add(Seam::between({panels[0], rects[0].bottom()}, {panels[k], rects[k].top()}));
+        }
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
         std::vector<std::vector<Vec3>> start(3);
-        for (std::size_t k = 0; k < 3; ++k)
-            for (const Vec2 at : mesh.panels[k].points) start[k].push_back({radius[k] * std::sin(at.x / radius[k]), middle[k] + at.y - height[k] / 2.0, radius[k] * std::cos(at.x / radius[k])});
+        for (std::size_t k = 0; k < 3; ++k) {
+            for (const Vec2 at : mesh.panels[k].points) {
+                start[k].push_back({radius[k] * std::sin(at.x / radius[k]), middle[k] + at.y - height[k] / 2.0, radius[k] * std::cos(at.x / radius[k])});
+            }
+        }
         Cloth cloth(mesh, start);
         REQUIRE(crossings(mesh, cloth.positions()) == 0);
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
+            cloth.pin(0, i);
+        }
         Body nothing;
         nothing.floor = noGround;
         run(cloth, nothing, 4.0);
@@ -5062,7 +5635,9 @@ TEST_CASE("fine cloth that is no longer wanted is left while it is being made")
         });
         {
             Cloth cloth(mesh, start, {}, &stop);
-            if (!stop) cloth.leaveOut({1}, {}, &stop);
+            if (!stop) {
+                cloth.leaveOut({1}, {}, &stop);
+            }
         }
         const auto ended = Clock::now();
         other.join();

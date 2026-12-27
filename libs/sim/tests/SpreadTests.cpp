@@ -19,7 +19,9 @@ TEST_CASE("spread work is done once for each piece, however often it is asked fo
         std::vector<std::atomic<int>> done(37);
         spread(done.size(), [&](std::size_t i) { ++done[i]; });
         bool once = true;
-        for (const std::atomic<int>& times : done) once = once && times == 1;
+        for (const std::atomic<int>& times : done) {
+            once = once && times == 1;
+        }
         REQUIRE(once);
     }
     std::atomic<int> none{0};
@@ -31,7 +33,9 @@ TEST_CASE("an error in a piece of spread work comes out on the caller's thread, 
 {
     const auto failing = [] {
         spread(64, [](std::size_t i) {
-            if (i == 13) throw std::runtime_error("no");
+            if (i == 13) {
+                throw std::runtime_error("no");
+            }
         });
     };
     EXPECT_THROWS(failing, std::runtime_error, "the error comes out of spread()");
@@ -49,9 +53,13 @@ TEST_CASE("work spread from inside a piece of work, and from two threads at once
     std::atomic<int> first{0}, second{0};
     {
         const std::jthread other([&] {
-            for (int round = 0; round < 100; ++round) spread(32, [&](std::size_t) { ++second; });
+            for (int round = 0; round < 100; ++round) {
+                spread(32, [&](std::size_t) { ++second; });
+            }
         });
-        for (int round = 0; round < 100; ++round) spread(32, [&](std::size_t) { ++first; });
+        for (int round = 0; round < 100; ++round) {
+            spread(32, [&](std::size_t) { ++first; });
+        }
     }
     EXPECT((first == 3200 && second == 3200), "two threads that spread work at once each get all of theirs done");
 }

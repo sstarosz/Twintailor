@@ -30,19 +30,25 @@ Expr::Expr(std::shared_ptr<const ExprNode> node) : m_node(std::move(node)) {}
 
 std::optional<double> asNumber(const Expr& expr) {
     const ExprNode& node = ExprAccess::node(expr);
-    if (node.kind == Kind::Number) return node.number;
+    if (node.kind == Kind::Number) {
+        return node.number;
+    }
     return std::nullopt;
 }
 
 std::optional<Param> asParameter(const Expr& expr) {
     const ExprNode& node = ExprAccess::node(expr);
-    if (node.kind == Kind::Parameter) return node.parameter;
+    if (node.kind == Kind::Parameter) {
+        return node.parameter;
+    }
     return std::nullopt;
 }
 
 namespace {
 bool nodeRefersTo(const ExprNode& node, Param parameter) {
-    if (node.kind == Kind::Parameter) return node.parameter == parameter;
+    if (node.kind == Kind::Parameter) {
+        return node.parameter == parameter;
+    }
     return (node.a && nodeRefersTo(*node.a, parameter)) || (node.b && nodeRefersTo(*node.b, parameter));
 }
 }  // namespace
@@ -55,7 +61,9 @@ Expr operator*(const Expr& a, const Expr& b) { return binary(Kind::Multiply, a, 
 Expr operator/(const Expr& a, const Expr& b) { return binary(Kind::Divide, a, b); }
 Expr operator-(const Expr& a) {
     // The negative of a plain number is a plain number, not a formula.
-    if (const std::optional<double> number = asNumber(a)) return Expr(-*number);
+    if (const std::optional<double> number = asNumber(a)) {
+        return Expr(-*number);
+    }
     return unary(Kind::Negate, a);
 }
 

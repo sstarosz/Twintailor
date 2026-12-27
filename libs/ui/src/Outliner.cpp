@@ -45,7 +45,9 @@ Icon iconOf(const Document& doc, PanelId panel, QColor& colour) {
 // The panel, seam, fabric or measurement a row is of, kept under `role`; none: the row is of something else.
 template <class Id>
 std::optional<Id> idOf(const QTreeWidgetItem* item, int role) {
-    if (!item || !item->data(0, role).isValid()) return std::nullopt;
+    if (!item || !item->data(0, role).isValid()) {
+        return std::nullopt;
+    }
     return Id{item->data(0, role).toUInt()};
 }
 
@@ -53,15 +55,21 @@ template <class Id>
 std::vector<Id> idsUnder(const QTreeWidgetItem* group, int role) {
     std::vector<Id> ids;
     ids.reserve(static_cast<std::size_t>(group->childCount()));
-    for (int i = 0; i < group->childCount(); ++i)
-        if (const std::optional<Id> id = idOf<Id>(group->child(i), role)) ids.push_back(*id);
+    for (int i = 0; i < group->childCount(); ++i) {
+        if (const std::optional<Id> id = idOf<Id>(group->child(i), role)) {
+            ids.push_back(*id);
+        }
+    }
     return ids;
 }
 
 template <class Id>
 QTreeWidgetItem* rowUnder(const QTreeWidgetItem* group, int role, Id id) {
-    for (int i = 0; i < group->childCount(); ++i)
-        if (idOf<Id>(group->child(i), role) == id) return group->child(i);
+    for (int i = 0; i < group->childCount(); ++i) {
+        if (idOf<Id>(group->child(i), role) == id) {
+            return group->child(i);
+        }
+    }
     return nullptr;
 }
 
@@ -79,7 +87,9 @@ template <class Id, class Report>
 void switchAll(std::vector<Id> ids, const std::vector<Id>& hidden, Report report) {
     const bool show = std::ranges::all_of(ids, [&](Id id) { return std::ranges::contains(hidden, id); });
     std::erase_if(ids, [&](Id id) { return std::ranges::contains(hidden, id) != show; });
-    for (const Id id : ids) report(id, show);
+    for (const Id id : ids) {
+        report(id, show);
+    }
 }
 
 // The eye of each row in a group, and the group's own.
@@ -108,7 +118,9 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     header()->hide();
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    for (int column = 1; column < columnCount(); ++column) header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    for (int column = 1; column < columnCount(); ++column) {
+        header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    }
     setRootIsDecorated(true);
     viewport()->setMouseTracking(true);
     setIndentation(14);
@@ -134,27 +146,44 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     m_measurements->setToolTip(0, "The lengths measured on the body. Their names and numbers are under Parameters.");
     m_panels->setExpanded(true);
     connect(this, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
-        if (m_showing) return;
+        if (m_showing) {
+            return;
+        }
         // The row may be made again while it is reported: nothing of it is used afterwards.
-        if (const std::optional<PanelId> panel = panelOf(item)) emit panelChosen(*panel);
-        else if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
-        else if (const std::optional<FabricId> fabric = fabricOf(item)) emit settingChosen(*fabric);
-        else if (item == m_simulation) emit settingChosen(Simulation{});
+        if (const std::optional<PanelId> panel = panelOf(item)) {
+            emit panelChosen(*panel);
+        } else if (const std::optional<SeamId> seam = seamOf(item)) {
+            emit seamChosen(*seam);
+        } else if (const std::optional<FabricId> fabric = fabricOf(item)) {
+            emit settingChosen(*fabric);
+        } else if (item == m_simulation) {
+            emit settingChosen(Simulation{});
+        }
     });
     // A click on the current row, as when several seams are selected and it is to be the only one.
     connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item) {
-        if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
-        else if (const std::optional<PanelId> panel = panelOf(item)) emit panelChosen(*panel);
+        if (const std::optional<SeamId> seam = seamOf(item)) {
+            emit seamChosen(*seam);
+        } else if (const std::optional<PanelId> panel = panelOf(item)) {
+            emit panelChosen(*panel);
+        }
     });
     // Only the name column of a panel is edited, and only by double click or F2.
     setEditTriggers(QAbstractItemView::EditKeyPressed);
     connect(this, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item, int column) {
-        if (column == 0 && (panelOf(item) || fabricOf(item))) editItem(item, 0);
+        if (column == 0 && (panelOf(item) || fabricOf(item))) {
+            editItem(item, 0);
+        }
     });
     connect(this, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* item, int column) {
-        if (m_showing || column != 0) return;
-        if (const std::optional<PanelId> panel = panelOf(item)) emit renamed(*panel, item->text(0));
-        else if (const std::optional<FabricId> fabric = fabricOf(item)) emit fabricRenamed(*fabric, item->text(0));
+        if (m_showing || column != 0) {
+            return;
+        }
+        if (const std::optional<PanelId> panel = panelOf(item)) {
+            emit renamed(*panel, item->text(0));
+        } else if (const std::optional<FabricId> fabric = fabricOf(item)) {
+            emit fabricRenamed(*fabric, item->text(0));
+        }
     });
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QWidget::customContextMenuRequested, this, [this](const QPoint& where) {
@@ -193,7 +222,9 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
             return;
         }
         const std::optional<PanelId> panel = panelOf(item);
-        if (!panel) return;
+        if (!panel) {
+            return;
+        }
         QMenu menu(this);
         if (!item->data(0, baseOnlyRole).toBool()) {
             addSwitch(menu, "Shown in 3D", !std::ranges::contains(m_hidden, *panel), [this, panel](bool on) { emit panelShownChanged(*panel, on); });
@@ -224,8 +255,9 @@ void Outliner::offerFabrics(QPoint where) {
     auto* menu = new QMenu(this);
     menu->setObjectName("readyFabrics");
     menu->setAttribute(Qt::WA_DeleteOnClose);
-    for (const Fabric& ready : session::readyFabrics())
+    for (const Fabric& ready : session::readyFabrics()) {
         menu->addAction(swatch({ready.front.red, ready.front.green, ready.front.blue}), QString::fromStdString(ready.name), [this, fabric = &ready] { emit fabricAdded(*fabric); });
+    }
     menu->popup(where);
 }
 
@@ -248,13 +280,18 @@ void Outliner::keyPressEvent(QKeyEvent* event) {
 }
 
 bool Outliner::pressButton(const QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton) return false;
+    if (event->button() != Qt::LeftButton) {
+        return false;
+    }
     const QPoint at = event->position().toPoint();
     const QTreeWidgetItem* item = itemAt(at);
     const int column = columnAt(at.x());
     if (item == m_body && !m_bodyNow.name.isEmpty() && (column == eyeColumn || column == seeThroughColumn)) {
-        if (column == eyeColumn) emit bodyShownChanged(!m_bodyNow.shown);
-        else emit bodySeeThroughChanged(!m_bodyNow.seeThrough);
+        if (column == eyeColumn) {
+            emit bodyShownChanged(!m_bodyNow.shown);
+        } else {
+            emit bodySeeThroughChanged(!m_bodyNow.seeThrough);
+        }
         return true;
     }
     if (column == eyeColumn) {
@@ -280,25 +317,39 @@ bool Outliner::pressButton(const QMouseEvent* event) {
         }
     }
     const std::optional<PanelId> panel = panelOf(item);
-    if (!panel || item->data(0, baseOnlyRole).toBool()) return false;
+    if (!panel || item->data(0, baseOnlyRole).toBool()) {
+        return false;
+    }
     // What is reported may make the rows again: nothing of this one is used afterwards.
-    if (column == eyeColumn) emit panelShownChanged(*panel, std::ranges::contains(m_hidden, *panel));
-    else if (column == activeColumn) emit panelActiveChanged(*panel, std::ranges::contains(m_inactive, *panel));
-    else if (column == freezeColumn) emit panelFrozenChanged(*panel, !std::ranges::contains(m_frozen, *panel));
-    else return false;
+    if (column == eyeColumn) {
+        emit panelShownChanged(*panel, std::ranges::contains(m_hidden, *panel));
+    } else if (column == activeColumn) {
+        emit panelActiveChanged(*panel, std::ranges::contains(m_inactive, *panel));
+    } else if (column == freezeColumn) {
+        emit panelFrozenChanged(*panel, !std::ranges::contains(m_frozen, *panel));
+    } else {
+        return false;
+    }
     return true;
 }
 
 bool Outliner::pressToPick(const QMouseEvent* event) {
     const bool toggles = event->modifiers() & Qt::ControlModifier, extends = event->modifiers() & Qt::ShiftModifier;
-    if (event->button() != Qt::LeftButton || (!toggles && !extends)) return false;
+    if (event->button() != Qt::LeftButton || (!toggles && !extends)) {
+        return false;
+    }
     const QTreeWidgetItem* item = itemAt(event->position().toPoint());
     const std::optional<PanelId> panel = panelOf(item);
-    if (!panel) return false;
+    if (!panel) {
+        return false;
+    }
     // What is reported may make the rows again: nothing of them is used afterwards.
     std::vector<PanelId> picked;
-    if (const int from = m_panels->indexOfChild(currentItem()), to = m_panels->indexOfChild(const_cast<QTreeWidgetItem*>(item)); extends && !toggles && from >= 0)
-        for (int row = from; row != to; row += to > from ? 1 : -1) picked.push_back(*panelOf(m_panels->child(row)));
+    if (const int from = m_panels->indexOfChild(currentItem()), to = m_panels->indexOfChild(const_cast<QTreeWidgetItem*>(item)); extends && !toggles && from >= 0) {
+        for (int row = from; row != to; row += to > from ? 1 : -1) {
+            picked.push_back(*panelOf(m_panels->child(row)));
+        }
+    }
     picked.push_back(*panel);
     emit panelsPicked(std::move(picked), toggles ? session::Pick::Toggle : session::Pick::Add);
     return true;
@@ -306,21 +357,29 @@ bool Outliner::pressToPick(const QMouseEvent* event) {
 
 void Outliner::mousePressEvent(QMouseEvent* event) {
     m_onButton = pressButton(event) || pressToPick(event);
-    if (!m_onButton) QTreeWidget::mousePressEvent(event);
+    if (!m_onButton) {
+        QTreeWidget::mousePressEvent(event);
+    }
 }
 
 // The second of two quick clicks on a button is a click like the first.
 void Outliner::mouseDoubleClickEvent(QMouseEvent* event) {
     m_onButton = pressButton(event);
-    if (!m_onButton) QTreeWidget::mouseDoubleClickEvent(event);
+    if (!m_onButton) {
+        QTreeWidget::mouseDoubleClickEvent(event);
+    }
 }
 
 void Outliner::mouseMoveEvent(QMouseEvent* event) {
-    if (!m_onButton || !(event->buttons() & Qt::LeftButton)) QTreeWidget::mouseMoveEvent(event);
+    if (!m_onButton || !(event->buttons() & Qt::LeftButton)) {
+        QTreeWidget::mouseMoveEvent(event);
+    }
 }
 
 void Outliner::mouseReleaseEvent(QMouseEvent* event) {
-    if (!std::exchange(m_onButton, false)) QTreeWidget::mouseReleaseEvent(event);
+    if (!std::exchange(m_onButton, false)) {
+        QTreeWidget::mouseReleaseEvent(event);
+    }
 }
 
 QModelIndex Outliner::buttonAt(QPoint at) const {
@@ -331,9 +390,14 @@ QModelIndex Outliner::buttonAt(QPoint at) const {
 bool Outliner::viewportEvent(QEvent* event) {
     if (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave) {
         const QModelIndex before = m_pointer ? buttonAt(*m_pointer) : QModelIndex();
-        if (event->type() == QEvent::Leave) m_pointer.reset();
-        else m_pointer = static_cast<const QMouseEvent*>(event)->position().toPoint();
-        if (before != (m_pointer ? buttonAt(*m_pointer) : QModelIndex())) viewport()->update();
+        if (event->type() == QEvent::Leave) {
+            m_pointer.reset();
+        } else {
+            m_pointer = static_cast<const QMouseEvent*>(event)->position().toPoint();
+        }
+        if (before != (m_pointer ? buttonAt(*m_pointer) : QModelIndex())) {
+            viewport()->update();
+        }
     }
     return QTreeWidget::viewportEvent(event);
 }
@@ -341,7 +405,9 @@ bool Outliner::viewportEvent(QEvent* event) {
 void Outliner::drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     QTreeWidget::drawRow(painter, option, index);
     const QModelIndex button = m_pointer ? buttonAt(*m_pointer) : QModelIndex();
-    if (!button.isValid() || button.siblingAtColumn(0) != index.siblingAtColumn(0)) return;
+    if (!button.isValid() || button.siblingAtColumn(0) != index.siblingAtColumn(0)) {
+        return;
+    }
     QStyleOptionViewItem cell;
     initViewItemOption(&cell);
     cell.rect = visualRect(button);
@@ -358,7 +424,9 @@ void Outliner::drawRow(QPainter* painter, const QStyleOptionViewItem& option, co
 
 void Outliner::showState(QTreeWidgetItem* item) {
     const std::optional<PanelId> panel = panelOf(item);
-    if (!panel) return;
+    if (!panel) {
+        return;
+    }
     const bool cut = !item->data(0, baseOnlyRole).toBool();  // a base only panel is not in 3D or in the cloth
     const bool shown = !std::ranges::contains(m_hidden, *panel), active = !std::ranges::contains(m_inactive, *panel), frozen = std::ranges::contains(m_frozen, *panel);
     item->setIcon(eyeColumn, cut ? switchIcon(shown, Icon::Eye, Icon::EyeShut) : QIcon());
@@ -371,18 +439,26 @@ void Outliner::showState(QTreeWidgetItem* item) {
     item->setToolTip(freezeColumn, !cut     ? QString()
                                    : frozen ? "Frozen. Click to unfreeze it: it moves again from where it is."
                                             : "Click to freeze it: it keeps still, and other cloth rests on it.");
-    if (item->data(0, failedRole).toBool()) item->setForeground(0, theme::error);
-    else if (cut && (!active || !shown)) item->setForeground(0, theme::switchedOff);
-    else item->setData(0, Qt::ForegroundRole, QVariant());
+    if (item->data(0, failedRole).toBool()) {
+        item->setForeground(0, theme::error);
+    } else if (cut && (!active || !shown)) {
+        item->setForeground(0, theme::switchedOff);
+    } else {
+        item->setData(0, Qt::ForegroundRole, QVariant());
+    }
 }
 
 void Outliner::showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive, const std::vector<PanelId>& frozen) {
-    if (hidden == m_hidden && inactive == m_inactive && frozen == m_frozen) return;
+    if (hidden == m_hidden && inactive == m_inactive && frozen == m_frozen) {
+        return;
+    }
     m_hidden = hidden;
     m_inactive = inactive;
     m_frozen = frozen;
     const QSignalBlocker quiet(this);
-    for (int i = 0; i < m_panels->childCount(); ++i) showState(m_panels->child(i));
+    for (int i = 0; i < m_panels->childCount(); ++i) {
+        showState(m_panels->child(i));
+    }
 }
 
 void Outliner::showSeamRows() {
@@ -391,7 +467,9 @@ void Outliner::showSeamRows() {
 }
 
 void Outliner::showSeamStates(const std::vector<SeamId>& hidden) {
-    if (hidden == m_hiddenSeams) return;
+    if (hidden == m_hiddenSeams) {
+        return;
+    }
     m_hiddenSeams = hidden;
     const QSignalBlocker quiet(this);
     showSeamRows();
@@ -403,14 +481,18 @@ void Outliner::showMeasurementRows() {
 }
 
 void Outliner::showMeasurementStates(const std::vector<MeasurementId>& hidden) {
-    if (hidden == m_hiddenMeasurements) return;
+    if (hidden == m_hiddenMeasurements) {
+        return;
+    }
     m_hiddenMeasurements = hidden;
     const QSignalBlocker quiet(this);
     showMeasurementRows();
 }
 
 void Outliner::rename(PanelId panel, const QString& name) {
-    if (QTreeWidgetItem* row = rowUnder(m_panels, panelRole, panel)) row->setText(0, name);
+    if (QTreeWidgetItem* row = rowUnder(m_panels, panelRole, panel)) {
+        row->setText(0, name);
+    }
 }
 
 QString Outliner::rowName(FabricId fabric) const {
@@ -419,11 +501,15 @@ QString Outliner::rowName(FabricId fabric) const {
 }
 
 void Outliner::rename(FabricId fabric, const QString& name) {
-    if (QTreeWidgetItem* row = rowOf(fabric)) row->setText(0, name);
+    if (QTreeWidgetItem* row = rowOf(fabric)) {
+        row->setText(0, name);
+    }
 }
 
 void Outliner::showBody(const Body& body) {
-    if (body == m_bodyNow) return;
+    if (body == m_bodyNow) {
+        return;
+    }
     m_bodyNow = body;
     const bool none = body.name.isEmpty();
     const QSignalBlocker quiet(this);
@@ -452,44 +538,62 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
                             : !setting                                     ? "-"
                             : std::holds_alternative<Simulation>(*setting) ? "S"
                                                                            : "F" + std::to_string(std::get<FabricId>(*setting).value);
-    for (const PanelId other : others) signature += "+" + std::to_string(other.value);
-    for (const SeamId seam : chosen) signature += "," + std::to_string(seam.value);
+    for (const PanelId other : others) {
+        signature += "+" + std::to_string(other.value);
+    }
+    for (const SeamId seam : chosen) {
+        signature += "," + std::to_string(seam.value);
+    }
     const std::vector<FabricId> fabrics = doc.fabrics();
     const auto cutFrom = [&](FabricId fabric) { return std::ranges::count_if(panels, [&](PanelId panel) { return doc.fabricOf(panel) == fabric; }); };
     const auto colourOf = [&](FabricId fabric) {
         const FabricColour& front = doc.get(fabric).front;
         return QColor(front.red, front.green, front.blue);
     };
-    for (const FabricId fabric : fabrics)
+    for (const FabricId fabric : fabrics) {
         signature += "|f" + std::to_string(fabric.value) + doc.get(fabric).name + "," + std::to_string(cutFrom(fabric)) + colourOf(fabric).name().toStdString();
+    }
     for (const PanelId panel : panels) {
         QColor colour;
         const Icon picture = iconOf(doc, panel, colour);
         bool failed = false;
-        for (const OpId op : doc.operations(panel)) failed = failed || shapes.failed(op);
+        for (const OpId op : doc.operations(panel)) {
+            failed = failed || shapes.failed(op);
+        }
         signature += "|p" + std::to_string(panel.value) + doc.get(panel).name + "," + std::to_string(doc.operations(panel).size()) + "," + std::to_string(static_cast<int>(picture)) +
                      colour.name().toStdString() + (doc.get(panel).construction ? "c" : "") + (failed ? "f" : "");
     }
     // A side of a seam in words: its panels, each once, and the edges its stretches start on.
     const auto panelsOf = [&](const std::vector<SeamStretch>& side) {
         std::vector<std::string> names;
-        for (const SeamStretch& stretch : side)
-            if (const std::string name = doc.contains(stretch.panel) ? doc.get(stretch.panel).name : std::string("?"); !std::ranges::contains(names, name)) names.push_back(name);
+        for (const SeamStretch& stretch : side) {
+            if (const std::string name = doc.contains(stretch.panel) ? doc.get(stretch.panel).name : std::string("?"); !std::ranges::contains(names, name)) {
+                names.push_back(name);
+            }
+        }
         std::string joined;
-        for (const std::string& name : names) joined += (joined.empty() ? "" : ", ") + name;
+        for (const std::string& name : names) {
+            joined += (joined.empty() ? "" : ", ") + name;
+        }
         return joined;
     };
     const auto edgesOf = [&](const std::vector<SeamStretch>& side) {
         std::string names;
-        for (const SeamStretch& stretch : side) names += (names.empty() ? "" : ", ") + nameOf(Reference(stretch.from.edge), doc);
+        for (const SeamStretch& stretch : side) {
+            names += (names.empty() ? "" : ", ") + nameOf(Reference(stretch.from.edge), doc);
+        }
         return names;
     };
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         signature += "|s" + std::to_string(id.value) + edgesOf(sewn.a) + edgesOf(sewn.b) + panelsOf(sewn.a) + panelsOf(sewn.b);
-        if (!sewn.on) signature += "o";
+        if (!sewn.on) {
+            signature += "o";
+        }
     }
-    for (const MeasurementId id : doc.measurements()) signature += "|m" + std::to_string(id.value) + doc.get(id).name;
+    for (const MeasurementId id : doc.measurements()) {
+        signature += "|m" + std::to_string(id.value) + doc.get(id).name;
+    }
     // Rows the user has been typing in, or has selected, are not as the document has them.
     // Of several seams, the one chosen last is the current row.
     const std::optional<SeamId> current = chosen.empty() ? std::nullopt : std::optional(chosen.back());
@@ -498,9 +602,15 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
                            : setting    ? currentItem() == rowOf(*setting)
                                         : currentItem() == nullptr;
     bool asShown = signature == m_shown && m_panels->childCount() == static_cast<int>(panels.size()) && rowChosen;
-    for (int i = 0; asShown && i < m_panels->childCount(); ++i) asShown = m_panels->child(i)->text(0) == QString::fromStdString(doc.get(panels[static_cast<std::size_t>(i)]).name);
-    for (int i = 0; asShown && i < m_fabrics->childCount(); ++i) asShown = m_fabrics->child(i)->text(0) == QString::fromStdString(doc.get(fabrics[static_cast<std::size_t>(i)]).name);
-    if (asShown) return;
+    for (int i = 0; asShown && i < m_panels->childCount(); ++i) {
+        asShown = m_panels->child(i)->text(0) == QString::fromStdString(doc.get(panels[static_cast<std::size_t>(i)]).name);
+    }
+    for (int i = 0; asShown && i < m_fabrics->childCount(); ++i) {
+        asShown = m_fabrics->child(i)->text(0) == QString::fromStdString(doc.get(fabrics[static_cast<std::size_t>(i)]).name);
+    }
+    if (asShown) {
+        return;
+    }
     m_shown = signature;
     m_showing = true;
     qDeleteAll(m_panels->takeChildren());
@@ -525,10 +635,15 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         item->setFlags(item->flags() | Qt::ItemIsEditable);
         item->setForeground(1, theme::quiet);
         // A panel with a problem in one of its steps says so in its colour.
-        for (const OpId op : doc.operations(panel))
-            if (shapes.failed(op)) item->setData(0, failedRole, true);
+        for (const OpId op : doc.operations(panel)) {
+            if (shapes.failed(op)) {
+                item->setData(0, failedRole, true);
+            }
+        }
         showState(item);
-        if (selected && *selected == panel) setCurrentItem(item);
+        if (selected && *selected == panel) {
+            setCurrentItem(item);
+        }
     }
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
@@ -536,13 +651,23 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         item->setData(0, seamRole, id.value);
         item->setData(0, offRole, !sewn.on);
         item->setToolTip(0, QString::fromStdString((sewn.on ? "" : "Switched off\n") + edgesOf(sewn.a) + "\n" + edgesOf(sewn.b)));
-        if (!sewn.on) item->setIcon(0, icon(Icon::Inactive, theme::quiet));  // the sign its switch shows on the card
-        if (current == id) setCurrentItem(item);
+        if (!sewn.on) {
+            item->setIcon(0, icon(Icon::Inactive, theme::quiet));  // the sign its switch shows on the card
+        }
+        if (current == id) {
+            setCurrentItem(item);
+        }
     }
-    for (int i = 0; i < m_seams->childCount(); ++i)
-        if (const std::optional<SeamId> seam = seamOf(m_seams->child(i)); seam && std::ranges::contains(chosen, *seam)) m_seams->child(i)->setSelected(true);
-    for (int i = 0; i < m_panels->childCount(); ++i)
-        if (const std::optional<PanelId> panel = panelOf(m_panels->child(i)); panel && std::ranges::contains(others, *panel)) m_panels->child(i)->setSelected(true);
+    for (int i = 0; i < m_seams->childCount(); ++i) {
+        if (const std::optional<SeamId> seam = seamOf(m_seams->child(i)); seam && std::ranges::contains(chosen, *seam)) {
+            m_seams->child(i)->setSelected(true);
+        }
+    }
+    for (int i = 0; i < m_panels->childCount(); ++i) {
+        if (const std::optional<PanelId> panel = panelOf(m_panels->child(i)); panel && std::ranges::contains(others, *panel)) {
+            m_panels->child(i)->setSelected(true);
+        }
+    }
     m_seams->setText(1, QString::number(doc.seams().size()));
     m_seams->setForeground(1, theme::quiet);
     showSeamRows();
@@ -553,7 +678,9 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     m_measurements->setText(1, QString::number(doc.measurements().size()));
     m_measurements->setForeground(1, theme::quiet);
     showMeasurementRows();
-    if (!selected && !current) setCurrentItem(setting ? rowOf(*setting) : nullptr);
+    if (!selected && !current) {
+        setCurrentItem(setting ? rowOf(*setting) : nullptr);
+    }
     m_showing = false;
 }
 
@@ -563,13 +690,18 @@ std::vector<SeamId> Outliner::seamsShown() const { return idsUnder<SeamId>(m_sea
 
 std::vector<PanelId> Outliner::panelsLit() const {
     std::vector<PanelId> lit;
-    for (int i = 0; i < m_panels->childCount(); ++i)
-        if (m_panels->child(i)->isSelected()) lit.push_back(*panelOf(m_panels->child(i)));
+    for (int i = 0; i < m_panels->childCount(); ++i) {
+        if (m_panels->child(i)->isSelected()) {
+            lit.push_back(*panelOf(m_panels->child(i)));
+        }
+    }
     return lit;
 }
 
 void Outliner::choose(PanelId panel) {
-    if (QTreeWidgetItem* row = rowUnder(m_panels, panelRole, panel)) setCurrentItem(row);
+    if (QTreeWidgetItem* row = rowUnder(m_panels, panelRole, panel)) {
+        setCurrentItem(row);
+    }
 }
 
 } // namespace twintailor::ui

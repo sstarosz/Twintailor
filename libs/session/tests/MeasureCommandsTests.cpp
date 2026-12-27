@@ -27,7 +27,9 @@ SurfaceSpot onItsSide(const Avatar& avatar) {
     const Vec3 wanted{20, 80, 0};
     for (std::uint32_t t = 1; t < avatar.surface.triangles.size(); ++t) {
         const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
-        if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) best = here;
+        if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) {
+            best = here;
+        }
     }
     return best;
 }
@@ -174,7 +176,9 @@ TEST_CASE("a measurement along the skin goes through two or more spots, is measu
         SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
         for (std::uint32_t t = 1; t < avatar.surface.triangles.size(); ++t) {
             const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
-            if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) best = here;
+            if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) {
+                best = here;
+            }
         }
         return best;
     };

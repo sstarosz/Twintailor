@@ -24,7 +24,9 @@ PanelMesh square() {
 // Where the mesh's flat points are in space: a slope.
 std::vector<Vec3> sloped(const PanelMesh& mesh) {
     std::vector<Vec3> at;
-    for (const Vec2& point : mesh.points) at.push_back({point.x, point.y, 2.0 * point.x + point.y});
+    for (const Vec2& point : mesh.points) {
+        at.push_back({point.x, point.y, 2.0 * point.x + point.y});
+    }
     return at;
 }
 
@@ -70,16 +72,19 @@ TEST_CASE("cloth beyond an outline goes on as it comes to it: a fold that runs t
     PanelMesh mesh;
     std::vector<Vec3> at;
     const auto fold = [](double x) { return std::sin(x); };
-    for (uint32_t row = 0; row <= 10; ++row)
+    for (uint32_t row = 0; row <= 10; ++row) {
         for (uint32_t column = 0; column <= 20; ++column) {
             const Vec2 flat{column * 0.5, row * 0.5};
             mesh.points.push_back(flat);
             at.push_back({flat.x, flat.y, fold(flat.x) * (5.0 - flat.y)});
-            if (row == 10 || column == 20) continue;
+            if (row == 10 || column == 20) {
+                continue;
+            }
             const uint32_t a = row * 21 + column;
             mesh.triangles.push_back({a, a + 1, a + 22});
             mesh.triangles.push_back({a, a + 22, a + 21});
         }
+    }
     const Locator locator(mesh);
     double off = 0.0;
     for (double x = 0.25; x < 10.0; x += 0.25) {

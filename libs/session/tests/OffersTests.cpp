@@ -16,12 +16,16 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "piece"});
     bool shapes = true;
-    for (const Offered& offer : offersFor(doc, panel)) shapes = shapes && offer.starting;
+    for (const Offered& offer : offersFor(doc, panel)) {
+        shapes = shapes && offer.starting;
+    }
     EXPECT((shapes && offersFor(doc, panel).size() == 4), "four shapes, nothing else");
 
     addOffered(doc, panel, Offer::Rectangle);
     bool changes = true;
-    for (const Offered& offer : offersFor(doc, panel)) changes = changes && !offer.starting;
+    for (const Offered& offer : offersFor(doc, panel)) {
+        changes = changes && !offer.starting;
+    }
     EXPECT((changes && offersFor(doc, panel).size() == 13), "then thirteen changes, no shape");
 }
 
@@ -59,7 +63,9 @@ TEST_CASE("a scale can be added from the list, and starts at the size the panel 
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
     bool offered = false;
-    for (const Offered& offer : offersFor(doc, panel)) offered = offered || offer.offer == Offer::Scale;
+    for (const Offered& offer : offersFor(doc, panel)) {
+        offered = offered || offer.offer == Offer::Scale;
+    }
     EXPECT(offered, "a panel with a shape is offered a scale");
     const Added scale = addOffered(doc, panel, Offer::Scale);
     EXPECT((std::holds_alternative<Scale>(doc.get(scale.operation)) && !scale.toChoose), "it needs nothing chosen");
@@ -74,8 +80,11 @@ TEST_CASE("a length for one edge is offered for a shape, and asks for its edge")
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
     const auto offeredFor = [&](PanelId p) {
-        for (const Offered& offer : offersFor(doc, p))
-            if (offer.offer == Offer::SetLength) return true;
+        for (const Offered& offer : offersFor(doc, p)) {
+            if (offer.offer == Offer::SetLength) {
+                return true;
+            }
+        }
         return false;
     };
     EXPECT((offeredFor(panel) && !offeredFor(empty)), "a panel with a shape is offered it, an empty one is not");
@@ -125,11 +134,15 @@ TEST_CASE("every kind of operation can be added from the list, but for a piece c
     std::vector<std::size_t> kinds;
     for (const bool empty : {true, false}) {
         const PanelId panel = doc.add(Panel{.name = "panel"});
-        if (!empty) doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        if (!empty) {
+            doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        }
         for (const Offered& offered : offersFor(doc, panel)) {
             const PanelId tried = doc.add(Panel{.name = "tried"});
             const std::size_t kind = doc.get(addOffered(doc, tried, offered.offer).operation).index();
-            if (!std::ranges::contains(kinds, kind)) kinds.push_back(kind);
+            if (!std::ranges::contains(kinds, kind)) {
+                kinds.push_back(kind);
+            }
         }
     }
     // An Offcut is made by Split alone, and a line's length by the Length tool on the line.

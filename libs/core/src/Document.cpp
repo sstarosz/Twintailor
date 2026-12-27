@@ -32,15 +32,20 @@ auto* find(Entries& entries, Id id) {
 // joined view of the panels' lists is three times as slow.
 template <class Panels>
 auto* findOperation(Panels& panels, OpId operation) {
-    for (auto& p : panels)
-        if (auto* found = find(p.operations, operation)) return found;
+    for (auto& p : panels) {
+        if (auto* found = find(p.operations, operation)) {
+            return found;
+        }
+    }
     return decltype(find(panels.front().operations, operation)){};
 }
 
 // What a find found; throws for a handle the document doesn't hold.
 template <class Entry>
 Entry& known(Entry* entry, const char* what) {
-    if (!entry) unknown(what);
+    if (!entry) {
+        unknown(what);
+    }
     return *entry;
 }
 
@@ -97,7 +102,9 @@ void Document::set(Param parameter, Expr value) { entry(parameter).parameter.val
 void Document::rename(Param parameter, std::string name) { entry(parameter).parameter.name = std::move(name); }
 
 void Document::remove(Param parameter) {
-    if (drop(m_parameters, parameter) == 0) unknown("parameter");
+    if (drop(m_parameters, parameter) == 0) {
+        unknown("parameter");
+    }
 }
 
 // ---- Panels -----------------------------------------------------------------
@@ -120,7 +127,9 @@ PanelCopy Document::copy(PanelId source, Panel description) {
         o.id = fresh;
     }
     // A curve in the copy must bend the copy's rectangle, not the original's.
-    for (OperationEntry& o : operations) remapReferences(o.data, mapping);
+    for (OperationEntry& o : operations) {
+        remapReferences(o.data, mapping);
+    }
 
     const PanelId id{m_nextId++};
     m_panels.push_back({id, std::move(description), std::move(operations)});
@@ -142,7 +151,9 @@ void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { en
 void Document::setWearOrder(PanelId panel, int order) { entry(panel).panel.wearOrder = order; }
 
 void Document::remove(PanelId panel) {
-    if (drop(m_panels, panel) == 0) unknown("panel");
+    if (drop(m_panels, panel) == 0) {
+        unknown("panel");
+    }
     const auto there = [&](const SeamStretch& s) { return s.panel == panel; };
     for (SeamEntry& e : m_seams) {
         std::erase_if(e.seam.a, there);
@@ -158,17 +169,26 @@ namespace {
 // Throws for a side of no stretch; `known` throws for a panel the document doesn't hold.
 template <class Known>
 void check(const Seam& seam, Known&& known) {
-    if (seam.a.empty() || seam.b.empty()) throw std::invalid_argument("twintailor::Document: a seam needs a stretch on each side");
-    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
-        for (const SeamStretch& stretch : *side) known(stretch.panel);
+    if (seam.a.empty() || seam.b.empty()) {
+        throw std::invalid_argument("twintailor::Document: a seam needs a stretch on each side");
+    }
+    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+        for (const SeamStretch& stretch : *side) {
+            known(stretch.panel);
+        }
+    }
 }
 
 // The panels a seam is on, each once, in the order they come.
 std::vector<PanelId> panelsOf(const Seam& seam) {
     std::vector<PanelId> panels;
-    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
-        for (const SeamStretch& stretch : *side)
-            if (std::ranges::find(panels, stretch.panel) == panels.end()) panels.push_back(stretch.panel);
+    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+        for (const SeamStretch& stretch : *side) {
+            if (std::ranges::find(panels, stretch.panel) == panels.end()) {
+                panels.push_back(stretch.panel);
+            }
+        }
+    }
     return panels;
 }
 
@@ -187,9 +207,13 @@ bool sameSeam(const Seam& x, const Seam& y, Fits&& fits) {
 
 // The seam with the stretches of one panel moved to another.
 Seam moved(Seam seam, PanelId from, PanelId to) {
-    for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
-        for (SeamStretch& stretch : *side)
-            if (stretch.panel == from) stretch.panel = to;
+    for (std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+        for (SeamStretch& stretch : *side) {
+            if (stretch.panel == from) {
+                stretch.panel = to;
+            }
+        }
+    }
     return seam;
 }
 
@@ -200,7 +224,9 @@ Seam moved(Seam seam, PanelId from, PanelId to) {
 Seam mirrored(Seam seam) {
     for (std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
         std::ranges::reverse(*side);
-        for (SeamStretch& s : *side) s = {s.panel, {s.to.edge, 1.0 - s.to.at}, {s.from.edge, 1.0 - s.from.at}, s.forwards};
+        for (SeamStretch& s : *side) {
+            s = {s.panel, {s.to.edge, 1.0 - s.to.at}, {s.from.edge, 1.0 - s.from.at}, s.forwards};
+        }
     }
     return seam;
 }
@@ -220,12 +246,16 @@ void Document::set(SeamId seam, Seam value) {
 }
 
 void Document::remove(SeamId seam) {
-    if (drop(m_seams, seam) == 0) unknown("seam");
+    if (drop(m_seams, seam) == 0) {
+        unknown("seam");
+    }
 }
 
 SewnAsSource Document::sewAsSource(PanelId instance) {
     const std::optional<Instance> follows = instanceOf(instance);  // throws if unknown
-    if (!follows) return {};
+    if (!follows) {
+        return {};
+    }
     const PanelId source = follows->source;
 
     // Whether `panel` follows `other` the way `instance` follows its source.
@@ -251,38 +281,58 @@ SewnAsSource Document::sewAsSource(PanelId instance) {
     };
     std::vector<EdgeRef> byHand;
     for (const SeamEntry& e : m_seams) {
-        if (!e.seam.sews(instance) || copyOfSourceSeam(e.seam)) continue;
-        for (const std::vector<SeamStretch>* side : {&e.seam.a, &e.seam.b})
-            for (const SeamStretch& stretch : *side)
-                if (stretch.panel == instance) byHand.insert(byHand.end(), {stretch.from.edge, stretch.to.edge});
+        if (!e.seam.sews(instance) || copyOfSourceSeam(e.seam)) {
+            continue;
+        }
+        for (const std::vector<SeamStretch>* side : {&e.seam.a, &e.seam.b}) {
+            for (const SeamStretch& stretch : *side) {
+                if (stretch.panel == instance) {
+                    byHand.insert(byHand.end(), {stretch.from.edge, stretch.to.edge});
+                }
+            }
+        }
     }
     const auto sewnElsewhere = [&](const Seam& copy) {
-        for (const std::vector<SeamStretch>* side : {&copy.a, &copy.b})
-            for (const SeamStretch& stretch : *side)
-                if (stretch.panel == instance && (std::ranges::contains(byHand, stretch.from.edge) || std::ranges::contains(byHand, stretch.to.edge))) return true;
+        for (const std::vector<SeamStretch>* side : {&copy.a, &copy.b}) {
+            for (const SeamStretch& stretch : *side) {
+                if (stretch.panel == instance && (std::ranges::contains(byHand, stretch.from.edge) || std::ranges::contains(byHand, stretch.to.edge))) {
+                    return true;
+                }
+            }
+        }
         return false;
     };
 
     SewnAsSource done;
     const std::vector<SeamEntry> before = m_seams;  // adding to m_seams moves it
     for (const SeamEntry& entry : before) {
-        if (!entry.seam.sews(source)) continue;
+        if (!entry.seam.sews(source)) {
+            continue;
+        }
         const std::vector<PanelId> panels = panelsOf(entry.seam);
-        if (panels.size() > 2) continue;  // a seam over more than two panels is not followed
+        if (panels.size() > 2) {
+            continue;  // a seam over more than two panels is not followed
+        }
         // Its other side goes to a follower of the same kind: mirrored too, when this one is.
         const Seam followed = follows->mirrored ? mirrored(entry.seam) : entry.seam;
         Seam copy = moved(followed, source, instance);
         if (panels.size() == 1) {
-            if (std::ranges::any_of(m_seams, [&](const SeamEntry& e) { return sameSeam(e.seam, copy, std::equal_to<>{}); })) continue;
+            if (std::ranges::any_of(m_seams, [&](const SeamEntry& e) { return sameSeam(e.seam, copy, std::equal_to<>{}); })) {
+                continue;
+            }
         } else {
             const PanelId neighbour = panels[0] == source ? panels[1] : panels[0];
-            if (there(copy, instance)) continue;
+            if (there(copy, instance)) {
+                continue;
+            }
             // The source itself is never the other side, even when it follows the neighbour.
             auto newestFirst = m_panels | std::views::reverse;
             const auto partner = std::ranges::find_if(newestFirst, [&](const PanelEntry& p) {
                 return p.id != source && alike(p.id, neighbour) && !there(moved(followed, neighbour, p.id), p.id);
             });
-            if (partner == newestFirst.end()) continue;
+            if (partner == newestFirst.end()) {
+                continue;
+            }
             copy = moved(copy, neighbour, partner->id);
         }
         if (sewnElsewhere(copy)) {
@@ -299,23 +349,30 @@ std::vector<SeamId> Document::sewAsOriginals(std::span<const PanelCopy> copies) 
     // An edge named in the copy as it is in the original; one of another panel (an instance's source) stays.
     const auto inCopy = [](const PanelCopy& copy, EdgeRef edge) {
         const auto remap = [&](OpId& id) {
-            if (const auto* pair = findBy(copy.m_operations, id, &std::pair<OpId, OpId>::first)) id = pair->second;
+            if (const auto* pair = findBy(copy.m_operations, id, &std::pair<OpId, OpId>::first)) {
+                id = pair->second;
+            }
         };
         remap(edge.op);
-        for (OpId& id : edge.via) remap(id);
+        for (OpId& id : edge.via) {
+            remap(id);
+        }
         return edge;
     };
     std::vector<SeamId> added;
     const std::vector<SeamEntry> before = m_seams;  // adding to m_seams moves it
     for (const SeamEntry& entry : before) {
         const std::vector<PanelId> panels = panelsOf(entry.seam);
-        if (!std::ranges::all_of(panels, [&](PanelId panel) { return copyOf(panel) != copies.end(); })) continue;
+        if (!std::ranges::all_of(panels, [&](PanelId panel) { return copyOf(panel) != copies.end(); })) {
+            continue;
+        }
         Seam copy = entry.seam;
-        for (std::vector<SeamStretch>* side : {&copy.a, &copy.b})
+        for (std::vector<SeamStretch>* side : {&copy.a, &copy.b}) {
             for (SeamStretch& stretch : *side) {
                 const PanelCopy& to = *copyOf(stretch.panel);
                 stretch = {to.panel(), {inCopy(to, stretch.from.edge), stretch.from.at}, {inCopy(to, stretch.to.edge), stretch.to.at}, stretch.forwards};
             }
+        }
         added.push_back(add(std::move(copy)));
     }
     return added;
@@ -325,7 +382,9 @@ std::vector<SeamId> Document::sewAsOriginals(std::span<const PanelCopy> copies) 
 
 void Document::set(OpId operation, FieldId field, Expr value) {
     Expr* target = fieldAt(entry(operation).data, field.index);
-    if (!target) throw std::out_of_range("twintailor::Document: the operation has no such field");
+    if (!target) {
+        throw std::out_of_range("twintailor::Document: the operation has no such field");
+    }
     *target = std::move(value);
 }
 
@@ -344,11 +403,16 @@ void Document::rename(OpId operation, std::string name) { entry(operation).name 
 
 void Document::move(OpId operation, std::size_t index) {
     std::vector<OperationEntry>& ops = entry(panelOf(operation)).operations;
-    if (index >= ops.size()) throw std::out_of_range("twintailor::Document: move index is past the end of the panel");
+    if (index >= ops.size()) {
+        throw std::out_of_range("twintailor::Document: move index is past the end of the panel");
+    }
     const auto it = std::ranges::find(ops, operation, &OperationEntry::id);
     const auto target = ops.begin() + static_cast<std::ptrdiff_t>(index);
-    if (it < target) std::ranges::rotate(it, it + 1, target + 1);
-    else std::ranges::rotate(target, it, it + 1);
+    if (it < target) {
+        std::ranges::rotate(it, it + 1, target + 1);
+    } else {
+        std::ranges::rotate(target, it, it + 1);
+    }
 }
 
 // ---- Fabrics ----------------------------------------------------------------
@@ -363,14 +427,21 @@ void Document::set(FabricId fabric, Fabric value) { known(find(m_fabrics, fabric
 
 void Document::remove(FabricId fabric) {
     static_cast<void>(get(fabric));
-    if (m_fabrics.size() == 1) throw std::invalid_argument("twintailor::Document: the only fabric cannot be removed");
+    if (m_fabrics.size() == 1) {
+        throw std::invalid_argument("twintailor::Document: the only fabric cannot be removed");
+    }
     drop(m_fabrics, fabric);
-    for (PanelEntry& p : m_panels)
-        if (p.panel.fabric == fabric) p.panel.fabric.reset();
+    for (PanelEntry& p : m_panels) {
+        if (p.panel.fabric == fabric) {
+            p.panel.fabric.reset();
+        }
+    }
 }
 
 void Document::setFabric(PanelId panel, std::optional<FabricId> fabric) {
-    if (fabric) static_cast<void>(get(*fabric));
+    if (fabric) {
+        static_cast<void>(get(*fabric));
+    }
     entry(panel).panel.fabric = fabric;
 }
 
@@ -382,9 +453,13 @@ const Fabric& Document::get(FabricId fabric) const { return known(find(m_fabrics
 
 FabricId Document::fabricOf(PanelId panel) const {
     for (std::size_t depth = 0; depth < m_panels.size(); ++depth) {  // panels that follow each other in a loop end the chain
-        if (const std::optional<FabricId>& own = get(panel).fabric) return *own;
+        if (const std::optional<FabricId>& own = get(panel).fabric) {
+            return *own;
+        }
         const std::optional<PanelId> from = cutAs(panel);
-        if (!from) break;
+        if (!from) {
+            break;
+        }
         panel = *from;
     }
     return m_fabrics.front().id;
@@ -395,10 +470,16 @@ void Document::setGrain(PanelId panel, std::optional<double> grain) { entry(pane
 double Document::grainOf(PanelId panel) const {
     bool mirrored = false;
     for (std::size_t depth = 0; depth < m_panels.size(); ++depth) {  // as fabricOf
-        if (const std::optional<double>& own = get(panel).grain) return std::remainder(mirrored ? -*own : *own, 360.0);
+        if (const std::optional<double>& own = get(panel).grain) {
+            return std::remainder(mirrored ? -*own : *own, 360.0);
+        }
         const std::optional<PanelId> from = cutAs(panel);
-        if (!from) break;
-        if (const std::optional<Instance> instance = instanceOf(panel)) mirrored = mirrored != instance->mirrored;
+        if (!from) {
+            break;
+        }
+        if (const std::optional<Instance> instance = instanceOf(panel)) {
+            mirrored = mirrored != instance->mirrored;
+        }
         panel = *from;
     }
     return 0.0;
@@ -408,8 +489,11 @@ double Document::grainOf(PanelId panel) const {
 
 void Document::setAvatar(std::shared_ptr<const Avatar> avatar) {
     // A spot means the same place only on a body with the same triangles.
-    if (m_avatar && (!avatar || avatar->surface.triangles != m_avatar->surface.triangles))
-        for (MeasurementEntry& e : m_measurements) e.measurement.spots.clear();
+    if (m_avatar && (!avatar || avatar->surface.triangles != m_avatar->surface.triangles)) {
+        for (MeasurementEntry& e : m_measurements) {
+            e.measurement.spots.clear();
+        }
+    }
     m_avatar = std::move(avatar);
 }
 
@@ -424,7 +508,9 @@ MeasurementId Document::add(Measurement measurement) {
 void Document::set(MeasurementId measurement, Measurement value) { known(find(m_measurements, measurement), "measurement").measurement = std::move(value); }
 
 void Document::remove(MeasurementId measurement) {
-    if (drop(m_measurements, measurement) == 0) unknown("measurement");
+    if (drop(m_measurements, measurement) == 0) {
+        unknown("measurement");
+    }
 }
 
 std::vector<MeasurementId> Document::measurements() const { return idsOf(m_measurements); }
@@ -444,8 +530,11 @@ std::vector<OpId> Document::operations(PanelId panel) const { return idsOf(known
 std::vector<SeamId> Document::seams() const { return idsOf(m_seams); }
 
 PanelId Document::panelOf(OpId operation) const {
-    for (const PanelEntry& p : m_panels)
-        if (find(p.operations, operation)) return p.id;
+    for (const PanelEntry& p : m_panels) {
+        if (find(p.operations, operation)) {
+            return p.id;
+        }
+    }
     unknown("operation");
 }
 
@@ -455,26 +544,34 @@ const std::string& Document::name(OpId operation) const { return known(findOpera
 std::optional<Instance> Document::instanceOf(PanelId panel) const {
     const std::vector<OperationEntry>& operations = known(find(m_panels, panel), "panel").operations;
     const auto first = std::ranges::find_if(operations, &OperationEntry::enabled);
-    if (first == operations.end() || !std::holds_alternative<Instance>(first->data)) return std::nullopt;
+    if (first == operations.end() || !std::holds_alternative<Instance>(first->data)) {
+        return std::nullopt;
+    }
     return std::get<Instance>(first->data);
 }
 
 std::optional<PanelId> Document::splitFrom(PanelId panel) const {
     const std::vector<OperationEntry>& operations = known(find(m_panels, panel), "panel").operations;
     const Offcut* offcut = operations.empty() ? nullptr : std::get_if<Offcut>(&operations.front().data);
-    if (!offcut || !contains(offcut->of.id)) return std::nullopt;
+    if (!offcut || !contains(offcut->of.id)) {
+        return std::nullopt;
+    }
     return panelOf(offcut->of.id);
 }
 
 std::optional<PanelId> Document::cutAs(PanelId panel) const {
-    if (const std::optional<Instance> instance = instanceOf(panel)) return contains(instance->source) ? std::optional(instance->source) : std::nullopt;
+    if (const std::optional<Instance> instance = instanceOf(panel)) {
+        return contains(instance->source) ? std::optional(instance->source) : std::nullopt;
+    }
     return splitFrom(panel);
 }
 
 PanelId Document::wholeOf(PanelId panel) const {
     for (std::size_t depth = 0; depth < m_panels.size(); ++depth) {  // panels cut from each other in a loop end the chain
         const std::optional<PanelId> from = splitFrom(panel);
-        if (!from) break;
+        if (!from) {
+            break;
+        }
         panel = *from;
     }
     return panel;

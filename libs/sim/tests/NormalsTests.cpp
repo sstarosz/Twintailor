@@ -60,9 +60,13 @@ TEST_CASE("two panels sewn closed have equal normals on the two sides of the sea
     EXPECT(shared, "one normal on both sides");
     EXPECT(between, "of length 1, between the two panels', which stand 60 degrees apart");
     std::vector<bool> sewn(mesh.panels[0].points.size(), false);
-    for (const Stitch& s : mesh.stitches) sewn[s.pointA] = true;  // panelA is the flat one
+    for (const Stitch& s : mesh.stitches) {
+        sewn[s.pointA] = true;  // panelA is the flat one
+    }
     bool asItStands = true;
-    for (std::size_t k = 0; k < sewn.size(); ++k) asItStands = asItStands && (sewn[k] || same(normals[0][k], {0, 0, 1}));
+    for (std::size_t k = 0; k < sewn.size(); ++k) {
+        asItStands = asItStands && (sewn[k] || same(normals[0][k], {0, 0, 1}));
+    }
     EXPECT(asItStands, "away from the seam a flat panel faces as it stands");
 }
 
@@ -73,8 +77,9 @@ TEST_CASE("a seam that is open leaves each side its own normals")
     const auto normals = clothNormals(mesh, arranged(doc, mesh));
     REQUIRE(!mesh.stitches.empty());
     bool own = true;
-    for (const Stitch& s : mesh.stitches)
+    for (const Stitch& s : mesh.stitches) {
         own = own && same(normals[s.panelA][s.pointA], {0, 0, 1}) && std::abs(normals[s.panelB][s.pointB].z - 0.5) < 1e-9;
+    }
     EXPECT(own, "60 cm apart, each faces as its panel does");
 }
 
@@ -107,17 +112,24 @@ TEST_CASE("at a fold right back the cloth faces out of the fold, and its front i
         const PanelMesh& flat = mesh.panels[0];
         REQUIRE((normals[0].size() == flat.points.size() && !flat.hinges.empty()));
         std::vector<char> onTheFold(flat.points.size(), 0);
-        for (const Hinge& hinge : flat.hinges) onTheFold[hinge.a] = onTheFold[hinge.b] = 1;
+        for (const Hinge& hinge : flat.hinges) {
+            onTheFold[hinge.a] = onTheFold[hinge.b] = 1;
+        }
         Vec3 middle{};
-        for (const Vec3& at : positions[0]) middle = middle + at * (1.0 / static_cast<double>(positions[0].size()));
+        for (const Vec3& at : positions[0]) {
+            middle = middle + at * (1.0 / static_cast<double>(positions[0].size()));
+        }
         bool outOfTheFold = true, asTheSides = true, whole = true;
         for (std::size_t k = 0; k < flat.points.size(); ++k) {
             const Vec3 n = normals[0][k];
             whole = whole && std::abs(length(n) - 1.0) < 1e-9;
             // The fold runs level: out of it is up or down, away from the middle of the cloth.
             const double out = positions[0][k].y > middle.y ? n.y : -n.y;
-            if (onTheFold[k]) outOfTheFold = outOfTheFold && (angle < 0.0 ? out > 0.9 : out < -0.9);
-            else if (std::abs(flat.points[k].y - 15.0) > 4.0) asTheSides = asTheSides && std::abs(n.z) > 0.99;
+            if (onTheFold[k]) {
+                outOfTheFold = outOfTheFold && (angle < 0.0 ? out > 0.9 : out < -0.9);
+            } else if (std::abs(flat.points[k].y - 15.0) > 4.0) {
+                asTheSides = asTheSides && std::abs(n.z) > 0.99;
+            }
         }
         EXPECT(whole, "every normal is of length 1");
         EXPECT(outOfTheFold, "folded towards the back, the cloth on the fold faces out of the fold; folded towards the front, its front faces into the fold");
@@ -158,7 +170,9 @@ TEST_CASE("a stitch that holds a pleat down shares no normal: each of the two la
 {
     const Document doc = bent();
     ClothMesh mesh = meshOf(doc, evaluate(doc));
-    for (Stitch& stitch : mesh.stitches) stitch.seam = SeamId{};  // as a pleat's stitches are: no seam's
+    for (Stitch& stitch : mesh.stitches) {
+        stitch.seam = SeamId{};  // as a pleat's stitches are: no seam's
+    }
     const auto normals = clothNormals(mesh, arranged(doc, mesh));
     REQUIRE(mesh.stitches.size() > 3);
     EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& s) { return same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}); })), "the flat square faces straight ahead up to the stitches");
@@ -168,7 +182,9 @@ TEST_CASE("a stitch through the layers of a pleat shares no normal: the layer un
 {
     const Document doc = bent();
     ClothMesh mesh = meshOf(doc, evaluate(doc));
-    for (Stitch& stitch : mesh.stitches) stitch.under = 0.1;  // as a seam through a pleat holds a layer: a thickness under
+    for (Stitch& stitch : mesh.stitches) {
+        stitch.under = 0.1;  // as a seam through a pleat holds a layer: a thickness under
+    }
     const auto normals = clothNormals(mesh, arranged(doc, mesh));
     REQUIRE(mesh.stitches.size() > 3);
     EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& s) { return same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}); })), "the flat square faces straight ahead up to the stitches");

@@ -21,7 +21,9 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
     addApplyAndCancel(bar);
     m_remove = addButton(bar, "dartRemove", "Delete", "Take the dart out of the panel, with its seam");
     connect(m_remove, &QToolButton::clicked, this, [this] {
-        if (m_what) remove(m_what->layer);
+        if (m_what) {
+            remove(m_what->layer);
+        }
     });
 
     // Fine tuning: the tip, or the tail, further than the height puts it, or below 0 less far.
@@ -39,7 +41,9 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
     const auto kind = [&](Dart::Legs which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(shape, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) emit legsChosen(which);
+            if (m_what) {
+                emit legsChosen(which);
+            }
         });
         m_legs[static_cast<std::size_t>(which)] = button;
     };
@@ -53,9 +57,12 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
 void DartCard::open(const session::Outcome::DartField& what, const Shown& shown) {
     const std::vector<Field> limited = fields(Dart{});  // a pull stops at what the layer takes
     for (const auto& [field, id, text] : {std::tuple{m_width, what.width, shown.width}, {m_height, what.height, shown.height}, {m_depth, what.depth, shown.depth}, {m_bow, what.bow, shown.bow},
-                                          {m_fromEdge, what.fromEdge, shown.fromEdge.value_or(QString())}, {m_tail, what.tail, shown.tail.value_or(QString())}, {m_lean, what.lean, shown.lean.value_or(QString())}})
+                                          {m_fromEdge, what.fromEdge, shown.fromEdge.value_or(QString())}, {m_tail, what.tail, shown.tail.value_or(QString())}, {m_lean, what.lean, shown.lean.value_or(QString())}}) {
         put(field, id, limited.at(id.index).limits, text);
-    for (const ValueField* inside : {m_fromEdge, m_tail, m_lean}) inside->parentWidget()->setVisible(shown.fromEdge.has_value());
+    }
+    for (const ValueField* inside : {m_fromEdge, m_tail, m_lean}) {
+        inside->parentWidget()->setVisible(shown.fromEdge.has_value());
+    }
     showLegs(shown.legs, shown.bow);
     m_what = what;
     openAt(*m_width);

@@ -16,15 +16,21 @@ constexpr std::array windowExtensions{"VK_KHR_surface", "VK_KHR_win32_surface", 
 // Those of `wanted` that are among the extensions offered.
 std::vector<const char*> offered(const std::vector<vk::ExtensionProperties>& have, std::span<const char* const> wanted) {
     std::vector<const char*> found;
-    for (const char* name : wanted)
-        if (std::ranges::any_of(have, [&](const vk::ExtensionProperties& one) { return std::strcmp(one.extensionName, name) == 0; })) found.push_back(name);
+    for (const char* name : wanted) {
+        if (std::ranges::any_of(have, [&](const vk::ExtensionProperties& one) { return std::strcmp(one.extensionName, name) == 0; })) {
+            found.push_back(name);
+        }
+    }
     return found;
 }
 
 std::uint32_t memoryType(const Card& card, std::uint32_t allowed, vk::MemoryPropertyFlags wanted) {
     const vk::PhysicalDeviceMemoryProperties memory = card.physical.getMemoryProperties();
-    for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i)
-        if ((allowed & (1U << i)) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted) return i;
+    for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i) {
+        if ((allowed & (1U << i)) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted) {
+            return i;
+        }
+    }
     throw std::runtime_error("The graphics card has no memory of the kind needed.");
 }
 
@@ -32,13 +38,17 @@ std::uint32_t memoryType(const Card& card, std::uint32_t allowed, vk::MemoryProp
 
 std::expected<void, std::string> Card::open(bool forWindows) {
     std::vector<const char*> extensions;
-    if (forWindows) extensions = offered(context.enumerateInstanceExtensionProperties(), windowExtensions);
+    if (forWindows) {
+        extensions = offered(context.enumerateInstanceExtensionProperties(), windowExtensions);
+    }
     const vk::ApplicationInfo application("Twintailor", 1, "Twintailor", 1, VK_API_VERSION_1_1);
     instance = vk::raii::Instance(context, vk::InstanceCreateInfo({}, &application, {}, extensions));
 
     // The first card that draws; a real one before a software one.
     vk::raii::PhysicalDevices cards(instance);
-    if (cards.empty()) return std::unexpected("Vulkan found no graphics card. Update the graphics driver.");
+    if (cards.empty()) {
+        return std::unexpected("Vulkan found no graphics card. Update the graphics driver.");
+    }
     std::ranges::stable_sort(cards, {}, [](const vk::raii::PhysicalDevice& card) {
         const vk::PhysicalDeviceType type = card.getProperties().deviceType;
         return type == vk::PhysicalDeviceType::eDiscreteGpu ? 0 : type == vk::PhysicalDeviceType::eIntegratedGpu ? 1 : 2;
@@ -48,19 +58,24 @@ std::expected<void, std::string> Card::open(bool forWindows) {
         const std::vector<vk::QueueFamilyProperties> families = card.getQueueFamilyProperties();
         const auto drawing = std::ranges::find_if(
             families, [](const vk::QueueFamilyProperties& one) { return static_cast<bool>(one.queueFlags & vk::QueueFlagBits::eGraphics); });
-        if (drawing == families.end()) continue;
+        if (drawing == families.end()) {
+            continue;
+        }
         family = static_cast<std::uint32_t>(drawing - families.begin());
         physical = std::move(card);
         found = true;
         break;
     }
-    if (!found) return std::unexpected("The graphics card cannot draw with Vulkan. Update the graphics driver.");
+    if (!found) {
+        return std::unexpected("The graphics card cannot draw with Vulkan. Update the graphics driver.");
+    }
 
-    for (const vk::Format format : {vk::Format::eD32Sfloat, vk::Format::eD24UnormS8Uint, vk::Format::eD16Unorm})
+    for (const vk::Format format : {vk::Format::eD32Sfloat, vk::Format::eD24UnormS8Uint, vk::Format::eD16Unorm}) {
         if (physical.getFormatProperties(format).optimalTilingFeatures & vk::FormatFeatureFlagBits::eDepthStencilAttachment) {
             depthFormat = format;
             break;
         }
+    }
 
     std::vector<const char*> deviceExtensions;
     if (forWindows) {
@@ -92,8 +107,12 @@ void Card::handOver(vk::Semaphore after, vk::Semaphore then) {
     const vk::CommandBuffer list = *m_commands;
     vk::SubmitInfo info;
     info.setCommandBuffers(list);
-    if (after) info.setWaitSemaphores(after).setWaitDstStageMask(waitAt);
-    if (then) info.setSignalSemaphores(then);
+    if (after) {
+        info.setWaitSemaphores(after).setWaitDstStageMask(waitAt);
+    }
+    if (then) {
+        info.setSignalSemaphores(then);
+    }
     device.resetFences({*m_done});
     queue.submit(info, *m_done);
     m_atWork = true;
@@ -108,8 +127,12 @@ void Card::waitFor(vk::Semaphore signalled) const {
 }
 
 void Card::waitUntilDone() {
-    if (!m_atWork) return;
-    if (device.waitForFences({*m_done}, VK_TRUE, UINT64_MAX) != vk::Result::eSuccess) throw std::runtime_error("The graphics card did not finish drawing.");
+    if (!m_atWork) {
+        return;
+    }
+    if (device.waitForFences({*m_done}, VK_TRUE, UINT64_MAX) != vk::Result::eSuccess) {
+        throw std::runtime_error("The graphics card did not finish drawing.");
+    }
     m_atWork = false;
 }
 
@@ -131,7 +154,9 @@ Buffer Buffer::of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags u
 }
 
 void Buffer::fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags usage) {
-    if (needed <= size) return;
+    if (needed <= size) {
+        return;
+    }
     *this = Buffer{};  // the old one goes first: two big ones at once may be too many
     Buffer made = of(card, std::max(needed + needed / 2, vk::DeviceSize{64} * 1024), usage,
                      vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);

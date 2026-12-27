@@ -30,8 +30,12 @@ TEST_CASE("a view's frames are the spaces between its pictures; a pause is not a
 TEST_CASE("only the latest frames are kept, and one in twenty slower than `slowest`")
 {
     FrameTimes times;
-    for (std::size_t i = 0; i < 100; ++i) times.took(FrameTimes::Work::Tick, 50.0);  // long ago
-    for (std::size_t i = 0; i < FrameTimes::kept; ++i) times.took(FrameTimes::Work::Tick, i % 20 == 19 ? 30.0 : 10.0);
+    for (std::size_t i = 0; i < 100; ++i) {
+        times.took(FrameTimes::Work::Tick, 50.0);  // long ago
+    }
+    for (std::size_t i = 0; i < FrameTimes::kept; ++i) {
+        times.took(FrameTimes::Work::Tick, i % 20 == 19 ? 30.0 : 10.0);
+    }
     const FrameTimes::Times tick = times.of(FrameTimes::Work::Tick);
     EXPECT((tick.count == FrameTimes::kept), "as many as are kept");
     EXPECT_NEAR(tick.mean, (57 * 10.0 + 3 * 30.0) / 60.0, "the mean of the latest only");
@@ -98,7 +102,9 @@ TEST_CASE("the cloth's steps are kept once each, part by part, the last five sec
     EXPECT_NEAR(times.ofSteps().mean, 29.0, "and the whole step's");
     EXPECT((times.of(sim::StepPart::Bends).mean == 0.0), "a part that took nothing has nothing");
 
-    for (std::uint64_t count = 3; count < 3 + FrameTimes::keptSteps; ++count) times.stepped(count, aStep(static_cast<double>(count), 1.0), 1);
+    for (std::uint64_t count = 3; count < 3 + FrameTimes::keptSteps; ++count) {
+        times.stepped(count, aStep(static_cast<double>(count), 1.0), 1);
+    }
     const std::vector<sim::StepTimes> kept = times.steps();
     EXPECT((kept.size() == FrameTimes::keptSteps), "no more than five seconds of steps are kept");
     EXPECT((kept.front().of(sim::StepPart::Search) == 3.0 && kept.back().of(sim::StepPart::Search) == 302.0), "oldest first, the first ones gone");

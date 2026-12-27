@@ -41,11 +41,12 @@ inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, 
         profile.push_back({to + along * (toRadius * std::cos(angle)), toRadius * std::sin(angle)});
     }
     surface.points.push_back(from - along * fromRadius);
-    for (const Ring& ring : profile)
+    for (const Ring& ring : profile) {
         for (int i = 0; i < around; ++i) {
             const double angle = 2.0 * pi * i / around;
             surface.points.push_back(ring.centre + (u * std::cos(angle) + v * std::sin(angle)) * ring.radius);
         }
+    }
     const auto last = static_cast<std::uint32_t>(surface.points.size());
     surface.points.push_back(to + along * toRadius);
 

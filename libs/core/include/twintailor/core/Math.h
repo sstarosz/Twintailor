@@ -72,9 +72,13 @@ struct Bounds {
 
 // The smallest box that holds all the points; empty if there are none.
 constexpr std::optional<Bounds> bounds(std::span<const Vec2> points) {
-    if (points.empty()) return std::nullopt;
+    if (points.empty()) {
+        return std::nullopt;
+    }
     Bounds box{points.front(), points.front()};
-    for (const Vec2& point : points) box.include(point);
+    for (const Vec2& point : points) {
+        box.include(point);
+    }
     return box;
 }
 
@@ -112,9 +116,13 @@ struct Bounds3 {
 
 // The smallest box that holds all the points; empty if there are none.
 constexpr std::optional<Bounds3> bounds(std::span<const Vec3> points) {
-    if (points.empty()) return std::nullopt;
+    if (points.empty()) {
+        return std::nullopt;
+    }
     Bounds3 box{points.front(), points.front()};
-    for (const Vec3& point : points) box.include(point);
+    for (const Vec3& point : points) {
+        box.include(point);
+    }
     return box;
 }
 

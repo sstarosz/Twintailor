@@ -15,7 +15,9 @@ namespace {
 std::unique_ptr<Card> openWindowCard() {
     try {
         auto card = std::make_unique<Card>();
-        if (!card->open(true)) return nullptr;
+        if (!card->open(true)) {
+            return nullptr;
+        }
         return card;
     } catch (const std::exception&) {
         return nullptr;
@@ -27,9 +29,13 @@ std::unique_ptr<Card> openWindowCard() {
 TEST_CASE("a window asked for a size it does not quite have is not made anew with every picture")
 {
     const std::unique_ptr<Card> card = openWindowCard();
-    if (!card) SKIP("No Vulkan on this machine.");
+    if (!card) {
+        SKIP("No Vulkan on this machine.");
+    }
     const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance), 400, 300);
-    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) SKIP("This card draws into no window.");
+    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) {
+        SKIP("This card draws into no window.");
+    }
     WindowChain chain{.surface = window.surface(), .format = vk::Format::eB8G8R8A8Unorm};
 
     const vk::Extent2D asked(401, 300);
@@ -49,9 +55,13 @@ TEST_CASE("a window asked for a size it does not quite have is not made anew wit
 TEST_CASE("a window's pictures that could not be made are made afresh the next time", "[breaks-rules]")
 {
     const std::unique_ptr<Card> card = openWindowCard();
-    if (!card) SKIP("No Vulkan on this machine.");
+    if (!card) {
+        SKIP("No Vulkan on this machine.");
+    }
     const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance), 400, 300);
-    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) SKIP("This card draws into no window.");
+    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) {
+        SKIP("This card draws into no window.");
+    }
     WindowChain chain{.surface = window.surface(), .format = vk::Format::eB8G8R8A8Unorm};
     chain.make(*card, {400, 300});
 

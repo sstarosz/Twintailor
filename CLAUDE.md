@@ -85,7 +85,12 @@ These are goals. Where the program falls short of them is in
 ## Style
 
 - Names are plain words for what a thing is (`shownMesh`, `clothSpot`,
-  `sewingNow`), not abbreviations or pattern names. Members end in `_`.
+  `sewingNow`), not abbreviations or pattern names.
+- A private or protected member variable starts with `m_` (`m_session`); the
+  fields of a plain struct do not.
+- Curly braces always: also round one line after `if`, `else`, `for`, `while`
+  and `do`. clang-tidy stops the build of a library for this and for `m_`; in
+  the tests and the program, keep to it by hand.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in

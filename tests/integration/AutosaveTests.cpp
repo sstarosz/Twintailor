@@ -78,7 +78,9 @@ struct Copied {
         return copy->scene.state;
     }
     void removeFiles() const {
-        for (const auto& file : std::filesystem::directory_iterator(filePath(folder))) std::filesystem::remove(file.path());
+        for (const auto& file : std::filesystem::directory_iterator(filePath(folder))) {
+            std::filesystem::remove(file.path());
+        }
     }
 };
 
@@ -149,7 +151,9 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     band.waist(90);
     band.frame();
     session.simulate(true);
-    for (int i = 0; i < 20; ++i) band.frame();
+    for (int i = 0; i < 20; ++i) {
+        band.frame();
+    }
     EXPECT((!band.copiedState().drape), "the cloth in motion writes nothing: the copy from before Play stays");
 
     band.waist(100);  // the change pauses the cloth
@@ -157,7 +161,9 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     REQUIRE(band.copiedState().drape);
     const double atChange = band.copiedState().drape->time;
     session.simulate(true);
-    for (int i = 0; i < 10; ++i) band.frame();
+    for (int i = 0; i < 10; ++i) {
+        band.frame();
+    }
     EXPECT((band.copiedState().drape->time == atChange), "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
 
     session.simulate(false);
@@ -168,7 +174,9 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
 
     const Edit pull = session.begin();
     REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 10}}));
-    for (int i = 0; i < 10; ++i) band.frame();
+    for (int i = 0; i < 10; ++i) {
+        band.frame();
+    }
     EXPECT((band.copiedState().drape->time == paused), "not while it is pulled");
     session.commit(pull);
     band.frame();
@@ -191,7 +199,9 @@ TEST_CASE("the cloth is copied when it rests while it plays")
     band.waist(90);
     band.frame();
     session.simulate(true);
-    for (int i = 0; i < 1200 && !session.cloth().resting; ++i) band.frame();
+    for (int i = 0; i < 1200 && !session.cloth().resting; ++i) {
+        band.frame();
+    }
     REQUIRE(session.cloth().resting);
     band.frame();
     band.frame();

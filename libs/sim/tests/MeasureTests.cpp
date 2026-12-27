@@ -20,7 +20,9 @@ SurfaceSpot spotNear(const BodySurface& body, Vec3 place) {
     SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
     for (std::uint32_t t = 1; t < body.triangles.size(); ++t) {
         const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
-        if (length(*placeOf(body, here) - place) < length(*placeOf(body, best) - place)) best = here;
+        if (length(*placeOf(body, here) - place) < length(*placeOf(body, best) - place)) {
+            best = here;
+        }
     }
     return best;
 }
@@ -37,7 +39,9 @@ TEST_CASE("a tape round an upright limb is as long as the limb is round there")
     const std::optional<Tape> tape = tapeRound(leg, spotNear(leg, {8, 50, 0}), TapeLie::Across);
     REQUIRE(tape);
     EXPECT((std::abs(tape->length - roundOf(8, 64)) < 0.1), "as long as the limb is round");
-    for (const Vec3& p : tape->round) EXPECT((std::abs(p.y - tape->round.front().y) < 0.2), "level, as the limb is upright");
+    for (const Vec3& p : tape->round) {
+        EXPECT((std::abs(p.y - tape->round.front().y) < 0.2), "level, as the limb is upright");
+    }
 }
 
 TEST_CASE("a tape goes straight across a limb that is held aslant")
@@ -52,7 +56,9 @@ TEST_CASE("a tape goes straight across a limb that is held aslant")
     const std::optional<Tape> level = tapeRound(arm, spot, TapeLie::Level);
     REQUIRE(level);
     EXPECT((level->length > tape->length + 2.0), "level, the same spot gives the longer way round, aslant to the limb");
-    for (const Vec3& p : level->round) EXPECT((std::abs(p.y - placeOf(arm, spot)->y) < 1e-6), "at the spot's height");
+    for (const Vec3& p : level->round) {
+        EXPECT((std::abs(p.y - placeOf(arm, spot)->y) < 1e-6), "at the spot's height");
+    }
 }
 
 TEST_CASE("a tape spans a hollow instead of going into it")
@@ -62,7 +68,9 @@ TEST_CASE("a tape spans a hollow instead of going into it")
     const BodySurface other = tests::limb({6, 10, 0}, {6, 90, 0}, 8, 8, 64);
     const auto base = static_cast<std::uint32_t>(body.points.size());
     body.points.insert(body.points.end(), other.points.begin(), other.points.end());
-    for (const auto& [a, b, c] : other.triangles) body.triangles.push_back({a + base, b + base, c + base});
+    for (const auto& [a, b, c] : other.triangles) {
+        body.triangles.push_back({a + base, b + base, c + base});
+    }
     const std::optional<Tape> tape = tapeRound(body, spotNear(body, {-14, 50, 0}), TapeLie::Level);
     REQUIRE(tape);
     EXPECT((std::abs(tape->length - (roundOf(8, 64) / 2.0 + 24.0)) < 1.0 || tape->length < roundOf(8, 64) + 1.0), "straight across where they meet");
@@ -74,7 +82,9 @@ TEST_CASE("a tape round one of two limbs side by side goes round that one only")
     const BodySurface other = tests::limb({12, 10, 0}, {12, 90, 0}, 6, 6, 64);
     const auto base = static_cast<std::uint32_t>(legs.points.size());
     legs.points.insert(legs.points.end(), other.points.begin(), other.points.end());
-    for (const auto& [a, b, c] : other.triangles) legs.triangles.push_back({a + base, b + base, c + base});
+    for (const auto& [a, b, c] : other.triangles) {
+        legs.triangles.push_back({a + base, b + base, c + base});
+    }
     const std::optional<Tape> thick = tapeRound(legs, spotNear(legs, {-20, 50, 0}), TapeLie::Level), thin = tapeRound(legs, spotNear(legs, {18, 50, 0}), TapeLie::Level);
     REQUIRE((thick && thin));
     EXPECT((std::abs(thick->length - roundOf(8, 64)) < 0.1), "the thick one");
@@ -97,7 +107,9 @@ TEST_CASE("a tape along the skin of an upright limb goes up it, and round it, an
     const auto unfolded = [&](const SurfaceSpot& a, const SurfaceSpot& b) {
         const Vec3 p = *placeOf(leg, a), q = *placeOf(leg, b);
         double turn = std::abs(std::atan2(p.z, p.x) - std::atan2(q.z, q.x));
-        if (turn > std::numbers::pi) turn = 2.0 * std::numbers::pi - turn;
+        if (turn > std::numbers::pi) {
+            turn = 2.0 * std::numbers::pi - turn;
+        }
         return std::hypot(p.y - q.y, 8.0 * turn);
     };
     const SurfaceSpot low = spotNear(leg, {8, 30, 0}), high = spotNear(leg, {8, 70, 0}), opposite = spotNear(leg, {-8, 70, 0});
@@ -118,7 +130,9 @@ TEST_CASE("a tape along the skin of an upright limb goes up it, and round it, an
     REQUIRE(through);
     EXPECT((std::abs(through->length - (unfolded(low, middle) + unfolded(middle, high))) < 0.4), "through a spot it is as long as the two ways joined");
     bool passes = false;
-    for (const Vec3& p : through->round) passes = passes || length(p - *placeOf(leg, middle)) < 1e-9;
+    for (const Vec3& p : through->round) {
+        passes = passes || length(p - *placeOf(leg, middle)) < 1e-9;
+    }
     EXPECT(passes, "and the path goes through that spot");
 }
 

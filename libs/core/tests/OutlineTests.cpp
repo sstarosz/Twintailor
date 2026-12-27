@@ -147,8 +147,9 @@ TEST_CASE("mirror joins two halves")
     EXPECT_NEAR((shape.position(mirror.image(half.bottomRight())).x), (-10.0), "mirrored corner x");
     EXPECT_NEAR((shape.position(mirror.image(half.bottomRight())).y), (0.0), "mirrored corner y");
     EXPECT_NEAR((shape.length(mirror.image(half.right()))), (20.0), "mirrored edge");
-    for (std::size_t i = 0; i < shape.edges.size(); ++i)
+    for (std::size_t i = 0; i < shape.edges.size(); ++i) {
         EXPECT((shape.edges[i].end == shape.edges[(i + 1) % shape.edges.size()].start), "outline is one closed loop");
+    }
 }
 
 TEST_CASE("mirror across a curved edge is an error")
@@ -194,13 +195,18 @@ namespace {
 // The area inside an outline of straight edges.
 double areaOf(const Pattern& shape) {
     double twice = 0.0;
-    for (const Edge& e : shape.edges) twice += cross(shape.vertices[e.start].position, shape.vertices[e.end].position);
+    for (const Edge& e : shape.edges) {
+        twice += cross(shape.vertices[e.start].position, shape.vertices[e.end].position);
+    }
     return twice / 2.0;
 }
 
 bool closedLoop(const Pattern& shape) {
-    for (std::size_t i = 0; i < shape.edges.size(); ++i)
-        if (shape.edges[i].end != shape.edges[(i + 1) % shape.edges.size()].start) return false;
+    for (std::size_t i = 0; i < shape.edges.size(); ++i) {
+        if (shape.edges[i].end != shape.edges[(i + 1) % shape.edges.size()].start) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -238,7 +244,9 @@ TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, w
         EXPECT((!shape.contains(quarter.bottomLeft())), "and the corner in the middle of it");
         EXPECT((shape.contains(second.image(first.image(quarter.topRight())))), "the corner opposite the drawn one has its name");
         EXPECT((shape.axes.size() == 2), "both axes");
-        for (const SymmetryAxis& axis : shape.axes) EXPECT_NEAR((length(axis.end - axis.start)), (20.0), "each right across the panel");
+        for (const SymmetryAxis& axis : shape.axes) {
+            EXPECT_NEAR((length(axis.end - axis.start)), (20.0), "each right across the panel");
+        }
     }
 }
 
@@ -340,10 +348,14 @@ TEST_CASE("flipping, turning and scaling move every position a pattern holds")
     // Whether every position of `now` is where `moved` puts it; a flipped edge runs the other way, its handles swapped.
     const auto movedAll = [&](const Pattern& now, bool swapped, const auto& moved) {
         const auto there = [&](Vec2 to, Vec2 from) { return length(to - moved(from)) < 1e-9; };
-        for (const Vertex& v : was.vertices) EXPECT((there(now.position(v.name), v.position)), "a corner");
+        for (const Vertex& v : was.vertices) {
+            EXPECT((there(now.position(v.name), v.position)), "a corner");
+        }
         for (const Edge& e : was.edges) {
             const Edge& after = now.edge(e.name);
-            if (e.arc) EXPECT((there(after.arc->center, e.arc->center)), "the centre of an arc");
+            if (e.arc) {
+                EXPECT((there(after.arc->center, e.arc->center)), "the centre of an arc");
+            }
             if (e.cubic) {
                 EXPECT((there(swapped ? after.cubic->control2 : after.cubic->control1, e.cubic->control1)), "a free curve's first handle");
                 EXPECT((there(swapped ? after.cubic->control1 : after.cubic->control2, e.cubic->control2)), "and its second");
@@ -375,7 +387,9 @@ TEST_CASE("flipping, turning and scaling move every position a pattern holds")
     const Result uneven = evaluate(doc);
     REQUIRE(uneven.ok());
     const auto stretched = [&](Vec2 p) { return middle + Vec2{(p.x - middle.x) * 3.0, (p.y - middle.y) * 2.0}; };
-    for (const Vertex& v : was.vertices) EXPECT((length(uneven[panel].position(v.name) - stretched(v.position)) < 1e-9), "a corner, stretched");
+    for (const Vertex& v : was.vertices) {
+        EXPECT((length(uneven[panel].position(v.name) - stretched(v.position)) < 1e-9), "a corner, stretched");
+    }
     EXPECT((length(uneven[panel].line(line.line()).end - stretched(was.line(line.line()).end)) < 1e-9), "and a line");
     EXPECT((uneven[panel].edge(rect.top()).arc && std::abs(uneven[panel].edge(rect.top()).arc->sweep - was.edge(rect.top()).arc->sweep) < 1e-9),
            "an arc stays round, through the same angle");

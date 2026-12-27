@@ -70,7 +70,9 @@ QFrame* Card::addFrame(QHBoxLayout* row, const QString& word) {
     auto* inside = new QHBoxLayout(frame);
     inside->setContentsMargins(0, 0, 0, 0);
     inside->setSpacing(0);
-    if (!word.isEmpty()) inside->addWidget(new QLabel(word, frame));
+    if (!word.isEmpty()) {
+        inside->addWidget(new QLabel(word, frame));
+    }
     row->addWidget(frame);
     return frame;
 }
@@ -88,7 +90,9 @@ ValueField* Card::addField(QFrame* frame, Unit unit, const QString& name, const 
         field->setText(fieldText(field->unit() == Unit::None ? std::round(at) : at, field->unit()));  // a count is whole
     });
     connect(field, &QLineEdit::textChanged, this, [this, field](const QString& text) {
-        if (isOpen()) emit edited(std::ranges::find(m_entries, field, &Entry::field)->id, text);
+        if (isOpen()) {
+            emit edited(std::ranges::find(m_entries, field, &Entry::field)->id, text);
+        }
     });
     qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, the word what it needs
     m_entries.push_back({field});
@@ -126,13 +130,17 @@ void Card::addApplyAndCancel(QHBoxLayout* row, const QString& cancelTip) {
 void Card::put(ValueField* field, FieldId id, const Limits& limits, const QString& text) {
     std::ranges::find(m_entries, field, &Entry::field)->id = id;
     field->setLimits(limits);
-    if (field->text() == text) return;  // it stays as it is, with its cursor
+    if (field->text() == text) {
+        return;  // it stays as it is, with its cursor
+    }
     const QSignalBlocker quiet(field);
     field->setText(text);
 }
 
 void Card::openAt(ValueField& first) {
-    for (const Entry& entry : m_entries) entry.field->deselect();  // only the first is ready for typing
+    for (const Entry& entry : m_entries) {
+        entry.field->deselect();  // only the first is ready for typing
+    }
     showProblem({});
     adjustSize();
     show();
@@ -152,24 +160,32 @@ void Card::showProblem(const QString& problem) {
 QString Card::problem() const { return m_problem->text(); }
 
 void Card::giveFocusBack() {
-    if (parentWidget()) parentWidget()->setFocus();
+    if (parentWidget()) {
+        parentWidget()->setFocus();
+    }
 }
 
 void Card::keep() {
-    if (!isOpen() || !m_problem->text().isEmpty()) return;  // what is typed does not work yet: it stays
+    if (!isOpen() || !m_problem->text().isEmpty()) {
+        return;  // what is typed does not work yet: it stays
+    }
     giveFocusBack();
     dismiss();
     emit kept();
 }
 
 void Card::leave() {
-    if (!isOpen()) return;
+    if (!isOpen()) {
+        return;
+    }
     dismiss();
     emit kept();
 }
 
 void Card::cancel() {
-    if (!isOpen()) return;
+    if (!isOpen()) {
+        return;
+    }
     giveFocusBack();
     dismiss();
     emit cancelled();
@@ -184,7 +200,9 @@ void Card::remove(OpId layer) {
 void Card::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool Card::eventFilter(QObject* watched, QEvent* event) {
-    if (std::ranges::none_of(m_entries, [&](const Entry& entry) { return entry.field == watched; })) return QFrame::eventFilter(watched, event);
+    if (std::ranges::none_of(m_entries, [&](const Entry& entry) { return entry.field == watched; })) {
+        return QFrame::eventFilter(watched, event);
+    }
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();
@@ -204,7 +222,9 @@ bool Card::eventFilter(QObject* watched, QEvent* event) {
             const QWidget* now = QApplication::focusWidget();
             const bool unsettled = !now || QApplication::activePopupWidget() != nullptr;
             const bool here = now && (now == this || isAncestorOf(now) || now == parentWidget());
-            if (!unsettled && !here) leave();
+            if (!unsettled && !here) {
+                leave();
+            }
         });
     }
     return QFrame::eventFilter(watched, event);

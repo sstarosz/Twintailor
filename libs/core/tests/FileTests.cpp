@@ -51,7 +51,9 @@ TEST_CASE("documents round-trip through text")
     const std::string text = toText(doc);
     std::variant<SavedScene, FileError> read = fromText(text);
     EXPECT((std::holds_alternative<SavedScene>(read)), "the text reads back");
-    if (!std::holds_alternative<SavedScene>(read)) return;
+    if (!std::holds_alternative<SavedScene>(read)) {
+        return;
+    }
     Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "and writes the same text again");
     const Result before = evaluate(doc), after = evaluate(again);
@@ -301,7 +303,9 @@ TEST_CASE("a number that is no number is refused wherever it stands, with its li
     const std::vector<std::string> arrangement = {"x", "y", "z", "turn", "tilt", "roll", "wrap", "anchor x", "anchor y"};
     for (std::size_t bad = 0; bad < arrangement.size(); ++bad) {
         std::string line = panel + "arrange";
-        for (std::size_t i = 0; i < arrangement.size(); ++i) line += i == bad ? " ?" : " 1";
+        for (std::size_t i = 0; i < arrangement.size(); ++i) {
+            line += i == bad ? " ?" : " 1";
+        }
         places.push_back({arrangement[bad].c_str(), line + "\n"});
     }
     for (const Place& place : places) {
@@ -325,7 +329,9 @@ TEST_CASE("a number that is no number is refused wherever it stands, with its li
 TEST_CASE("a particle distance outside its limits is refused: the window never writes one")
 {
     const auto read = [](const char* distance) { return fromText(std::string("twintailor 1\npanel 1 \"a\" 0 0 0 0 ") + distance + "\n"); };
-    for (const char* distance : {"0.5", "2", "5"}) EXPECT((std::holds_alternative<SavedScene>(read(distance))), distance);
+    for (const char* distance : {"0.5", "2", "5"}) {
+        EXPECT((std::holds_alternative<SavedScene>(read(distance))), distance);
+    }
     for (const char* distance : {"0.01", "0.499", "5.001", "500", "0", "-2"}) {
         INFO(distance);
         const std::variant<SavedScene, FileError> refused = read(distance);
@@ -454,7 +460,9 @@ TEST_CASE("a measurement's ease survives saving and opening, and one with none w
     while (at < text.size()) {
         const std::size_t end = text.find('\n', at);
         const std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
-        if (!line.starts_with("ease ")) without += line;
+        if (!line.starts_with("ease ")) {
+            without += line;
+        }
         at = end == std::string::npos ? text.size() : end + 1;
     }
     const std::variant<SavedScene, FileError> opened = fromText(without);
@@ -544,7 +552,9 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
     REQUIRE(line != std::string::npos);
     std::size_t last = wrong.find('\n', line);
     REQUIRE(last != std::string::npos);
-    if (last > 0 && wrong[last - 1] == '\r') --last;
+    if (last > 0 && wrong[last - 1] == '\r') {
+        --last;
+    }
     wrong[last - 1] = '7';
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "a way of keeping the program does not know is refused");
 }
@@ -750,7 +760,9 @@ std::string today(std::string_view text) {
         now += line;
         at = end;
     }
-    if (const std::size_t panel = now.find("\npanel "); panel != std::string::npos) now.insert(panel, fabricThen);
+    if (const std::size_t panel = now.find("\npanel "); panel != std::string::npos) {
+        now.insert(panel, fabricThen);
+    }
     return now + "end\n";
 }
 // The text without its seam lines.
@@ -758,7 +770,9 @@ std::string withoutSeams(const std::string& text) {
     std::string kept;
     for (std::size_t at = 0; at < text.size();) {
         const std::size_t end = std::min(text.find('\n', at), text.size() - 1);
-        if (!std::string_view(text).substr(at).starts_with("seam ")) kept += text.substr(at, end + 1 - at);
+        if (!std::string_view(text).substr(at).starts_with("seam ")) {
+            kept += text.substr(at, end + 1 - at);
+        }
         at = end + 1;
     }
     return kept;
@@ -766,7 +780,9 @@ std::string withoutSeams(const std::string& text) {
 
 SavedScene scene(const char* text) {
     std::variant<SavedScene, FileError> read = fromText(text);
-    if (const FileError* problem = std::get_if<FileError>(&read)) FAIL("line " << problem->line << ": " << problem->message);
+    if (const FileError* problem = std::get_if<FileError>(&read)) {
+        FAIL("line " << problem->line << ": " << problem->message);
+    }
     return std::get<SavedScene>(std::move(read));
 }
 Document opened(const char* text) { return scene(text).document; }
@@ -791,7 +807,9 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
     Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 8));
     bool sewn = true;
-    for (SeamId seam : doc.seams()) sewn = sewn && shapes[seam].sewn();
+    for (SeamId seam : doc.seams()) {
+        sewn = sewn && shapes[seam].sewn();
+    }
     EXPECT(sewn, "every seam is sewn");
     EXPECT_NEAR(shapes[front].length(frontBody.top()), (19.0), "front waist, a quarter");
     EXPECT_NEAR(shapes[back].length(backBody.top()), (19.0), "back waist, a quarter");
@@ -833,7 +851,9 @@ TEST_CASE("a saved file cut short or with a word changed opens or says on which 
             const Document& doc = std::get<SavedScene>(read).document;
             const Result shapes = evaluate(doc);
             // evaluate() never throws: what it could not foresee it reports as this.
-            for (const Error& error : shapes.errors) CHECK(!error.message.starts_with("internal error"));
+            for (const Error& error : shapes.errors) {
+                CHECK(!error.message.starts_with("internal error"));
+            }
         });
     }
     EXPECT((opened > 100 && refused > 1000), "both happen: the damage is of both kinds");
@@ -845,9 +865,13 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     std::vector<std::size_t> kinds;
     for (const char* text : {trousersText, piecesText}) {
         const Document each = opened(text);
-        for (PanelId panel : each.panels())
-            for (OpId op : each.operations(panel))
-                if (const std::size_t kind = each.get(op).index(); std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) kinds.push_back(kind);
+        for (PanelId panel : each.panels()) {
+            for (OpId op : each.operations(panel)) {
+                if (const std::size_t kind = each.get(op).index(); std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) {
+                    kinds.push_back(kind);
+                }
+            }
+        }
     }
     EXPECT((kinds.size() == std::variant_size_v<OpData>), "the two files hold every operation there is");
     EXPECT((asNumber(doc.get(OpRef<Dart>(OpId{44})).fromEdge) == 0.0), "a dart saved without how far in it is from its edge is on the edge");
@@ -978,9 +1002,13 @@ TEST_CASE("a file whose lines were given the ends of Windows opens as it was")
 {
     for (const char* kept : {trousersText, piecesText, bandText, endedBandText}) {
         std::string windows;
-        for (const char* c = kept; *c; ++c) windows += *c == '\n' ? std::string("\r\n") : std::string(1, *c);
+        for (const char* c = kept; *c; ++c) {
+            windows += *c == '\n' ? std::string("\r\n") : std::string(1, *c);
+        }
         const std::variant<SavedScene, FileError> opened = fromText(windows);
-        if (const FileError* problem = std::get_if<FileError>(&opened)) FAIL("line " << problem->line << ": " << problem->message);
+        if (const FileError* problem = std::get_if<FileError>(&opened)) {
+            FAIL("line " << problem->line << ": " << problem->message);
+        }
         const SavedScene& read = std::get<SavedScene>(opened);
         const SavedScene asKept = scene(kept);
         CHECK(toText(read.document, read.state) == toText(asKept.document, asKept.state));
@@ -1144,7 +1172,9 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
     const auto saved = [](int steps) {
         Document doc;
         Expr sum = 1.0;
-        for (int i = 0; i < steps; ++i) sum = sum + 1.0;
+        for (int i = 0; i < steps; ++i) {
+            sum = sum + 1.0;
+        }
         doc.add(Parameter{.name = "deep", .value = sum});
         return fromText(toText(doc));
     };

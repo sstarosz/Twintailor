@@ -35,7 +35,9 @@ void writeAll(std::ofstream& out, const std::vector<T>& values) {
 template <class T>
 bool readAll(std::ifstream& in, std::vector<T>& values) {
     std::size_t count = 0;
-    if (!read(in, count) || count > (std::size_t{1} << 28)) return false;  // more is a damaged file
+    if (!read(in, count) || count > (std::size_t{1} << 28)) {
+        return false;  // more is a damaged file
+    }
     values.resize(count);
     return static_cast<bool>(in.read(reinterpret_cast<char*>(values.data()), static_cast<std::streamsize>(count * sizeof(T))));
 }
@@ -56,23 +58,31 @@ inline void writePlaces(std::ofstream& out, const sim::ClothMesh& mesh, const si
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         std::vector<Vec2> flat;
         std::vector<Vec3> places;
-        for (const uint32_t i : byPlace(mesh.panels[p])) flat.push_back(mesh.panels[p].points[i]), places.push_back(at[p][i]);
+        for (const uint32_t i : byPlace(mesh.panels[p])) {
+            flat.push_back(mesh.panels[p].points[i]), places.push_back(at[p][i]);
+        }
         writeAll(out, flat), writeAll(out, places);
     }
 }
 inline std::optional<sim::Placement> readPlaces(std::ifstream& in, const sim::ClothMesh& mesh) {
     std::size_t panels = 0;
-    if (!read(in, panels) || panels != mesh.panels.size()) return std::nullopt;
+    if (!read(in, panels) || panels != mesh.panels.size()) {
+        return std::nullopt;
+    }
     sim::Placement at(panels);
     for (std::size_t p = 0; p < panels; ++p) {
         const std::vector<Vec2>& points = mesh.panels[p].points;
         std::vector<Vec2> flat;
         std::vector<Vec3> places;
-        if (!readAll(in, flat) || !readAll(in, places) || flat.size() != points.size() || places.size() != points.size()) return std::nullopt;
+        if (!readAll(in, flat) || !readAll(in, places) || flat.size() != points.size() || places.size() != points.size()) {
+            return std::nullopt;
+        }
         at[p].resize(points.size());
         std::size_t k = 0;
         for (const uint32_t i : byPlace(mesh.panels[p])) {
-            if (std::hypot(flat[k].x - points[i].x, flat[k].y - points[i].y) > 1e-6) return std::nullopt;
+            if (std::hypot(flat[k].x - points[i].x, flat[k].y - points[i].y) > 1e-6) {
+                return std::nullopt;
+            }
             at[p][i] = places[k++];
         }
     }

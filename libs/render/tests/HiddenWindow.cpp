@@ -10,7 +10,9 @@ namespace twintailor::tests {
 
 HiddenWindow::HiddenWindow(VkInstance instance, int width, int height) : m_instance(instance) {
     const HWND window = CreateWindowExA(0, "STATIC", "", WS_POPUP, 0, 0, width, height, nullptr, nullptr, GetModuleHandleA(nullptr), nullptr);
-    if (!window) throw std::runtime_error("Windows made no window.");
+    if (!window) {
+        throw std::runtime_error("Windows made no window.");
+    }
     m_window = window;
     const auto create = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(function("vkCreateWin32SurfaceKHR"));
     const VkWin32SurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, nullptr, 0, GetModuleHandleA(nullptr), window};

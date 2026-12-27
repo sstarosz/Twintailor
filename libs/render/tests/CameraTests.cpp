@@ -18,9 +18,12 @@ struct Drawn {
 };
 Drawn byTheCard(const View& view, Vec3 p) {
     double out[4];
-    for (int row = 0; row < 4; ++row)
+    for (int row = 0; row < 4; ++row) {
         out[row] = view.matrix.at(row, 0) * p.x + view.matrix.at(row, 1) * p.y + view.matrix.at(row, 2) * p.z + view.matrix.at(row, 3);
-    if (out[3] <= 0.0) return {0.0, 0.0, 0.0, out[3]};
+    }
+    if (out[3] <= 0.0) {
+        return {0.0, 0.0, 0.0, out[3]};
+    }
     return {out[0] / out[3], out[1] / out[3], out[2] / out[3], out[3]};
 }
 
@@ -140,7 +143,7 @@ TEST_CASE("framing puts all of a box in a picture that is narrower than it is ta
     EXPECT((inView(narrow, {600, 900}, slim) && std::abs(narrow.distance - square.distance) < 1e-9),
            "a box that is slim enough for a narrow picture is framed by its height too");
 
-    for (const double yaw : {0.0, 35.0, 90.0, 145.0})
+    for (const double yaw : {0.0, 35.0, 90.0, 145.0}) {
         for (const double pitch : {-60.0, 0.0, 60.0}) {
             OrbitCamera turned;
             turned.yaw = yaw;
@@ -148,4 +151,5 @@ TEST_CASE("framing puts all of a box in a picture that is narrower than it is ta
             turned.frame(box, {300, 900});
             EXPECT(inView(turned, {300, 900}, box), "from wherever the camera looks");
         }
+    }
 }

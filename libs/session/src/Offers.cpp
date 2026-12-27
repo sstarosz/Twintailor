@@ -33,8 +33,11 @@ constexpr std::array<Offered, 17> everything{{
 // The panel's latest line that is on, for what is made along one; none, and it is still to be chosen.
 LineRef latestLine(const Document& doc, PanelId panel) {
     LineRef latest{};
-    for (const OpId op : doc.operations(panel))
-        if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) latest = LineRef{op};
+    for (const OpId op : doc.operations(panel)) {
+        if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) {
+            latest = LineRef{op};
+        }
+    }
     return latest;
 }
 
@@ -46,8 +49,11 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::RingSector: return RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm};
     case Offer::Instance: {
         Instance instance{};
-        for (const PanelId other : doc.panels())
-            if (!(other == panel) && instance.source == PanelId{}) instance.source = other;
+        for (const PanelId other : doc.panels()) {
+            if (!(other == panel) && instance.source == PanelId{}) {
+                instance.source = other;
+            }
+        }
         return instance;
     }
     case Offer::Curve: return Curve{.edge = {}, .bulge = 2_cm};
@@ -72,8 +78,11 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
 std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
     const bool empty = doc.operations(panel).empty();
     std::vector<Offered> offers;
-    for (const Offered& offer : everything)
-        if (offer.starting == empty) offers.push_back(offer);
+    for (const Offered& offer : everything) {
+        if (offer.starting == empty) {
+            offers.push_back(offer);
+        }
+    }
     return offers;
 }
 
@@ -82,7 +91,9 @@ Added addOffered(Document& doc, PanelId panel, Offer offer) {
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;
     const std::vector<ReferenceField> slots = references(doc.get(added));
-    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) toChoose = slots[0].id;
+    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) {
+        toChoose = slots[0].id;
+    }
     return {added, toChoose};
 }
 

@@ -49,16 +49,24 @@ AvatarImport stoodOn(const Bounds3& own, AvatarImport how) {
 } // namespace
 
 Bounds3 boxOfFaces(const BodySurface& surface) {
-    if (surface.triangles.empty()) return {};
+    if (surface.triangles.empty()) {
+        return {};
+    }
     // The points are marked and then taken once each: faces name every point
     // several times over, and a body can have millions of them.
     std::vector<char> used(surface.points.size(), 0);
-    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles)
-        for (const std::uint32_t corner : triangle) used[corner] = 1;
+    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles) {
+        for (const std::uint32_t corner : triangle) {
+            used[corner] = 1;
+        }
+    }
     const Vec3 first = surface.points[surface.triangles.front().front()];
     Bounds3 box{first, first};
-    for (std::size_t i = 0; i < used.size(); ++i)
-        if (used[i]) box.include(surface.points[i]);
+    for (std::size_t i = 0; i < used.size(); ++i) {
+        if (used[i]) {
+            box.include(surface.points[i]);
+        }
+    }
     return box;
 }
 
@@ -91,7 +99,9 @@ AvatarImport guessImport(const BodySurface& file) {
         how.unit = std::ranges::min_element(fileUnits, {}, off)->cm;
         // No two units are near enough to both make a person of it: the nearest is the one that does, if any.
         const double nearest = tall * how.unit;
-        if (nearest < shortestPerson || nearest > tallestPerson) how.rescale = usualPerson / nearest;
+        if (nearest < shortestPerson || nearest > tallestPerson) {
+            how.rescale = usualPerson / nearest;
+        }
     }
     return stoodOn(own, how);
 }
@@ -103,7 +113,9 @@ BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     BodySurface surface{.points = {}, .triangles = file.triangles};
     surface.points.reserve(file.points.size());
     const double scale = how.cmPerUnit();
-    for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + how.moved);
+    for (const Vec3& p : file.points) {
+        surface.points.push_back(frame.turn(p) * scale + how.moved);
+    }
     return surface;
 }
 

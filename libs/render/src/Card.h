@@ -43,7 +43,9 @@ struct Card {
             m_commands.end();
             handOver(after, then);
         } catch (...) {
-            if (after) waitFor(after);
+            if (after) {
+                waitFor(after);
+            }
             throw;
         }
     }

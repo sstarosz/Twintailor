@@ -18,12 +18,15 @@ constexpr double aspectOf(ViewSize size) { return std::max(size.width / static_c
 
 constexpr Matrix operator*(const Matrix& a, const Matrix& b) {
     Matrix m;
-    for (int row = 0; row < 4; ++row)
+    for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             float sum = 0.0F;
-            for (int k = 0; k < 4; ++k) sum += a.at(row, k) * b.at(k, column);
+            for (int k = 0; k < 4; ++k) {
+                sum += a.at(row, k) * b.at(k, column);
+            }
             m.at(row, column) = sum;
         }
+    }
     return m;
 }
 
@@ -117,7 +120,9 @@ Ray rayThrough(const View& view, PicturePoint at) {
 std::optional<PicturePoint> pictureOf(const View& view, Vec3 point) {
     const Vec3 seen = point - view.eye;
     const double ahead = dot(seen, view.forward);
-    if (ahead <= 1e-9) return std::nullopt;
+    if (ahead <= 1e-9) {
+        return std::nullopt;
+    }
     return PicturePoint{view.size.width / 2.0 + view.focal * dot(seen, view.right) / ahead,
                         view.size.height / 2.0 - view.focal * dot(seen, view.up) / ahead};
 }

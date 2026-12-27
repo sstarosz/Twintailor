@@ -37,12 +37,20 @@ constexpr double& numberOf(Arrangement& place, SpaceField field) {
 // A plain number past a limit the field takes is that limit, and a count is whole; past a limit it may not be, it is left to be refused.
 Expr heldToLimits(const OpData& operation, FieldId id, const Expr& value) {
     const std::optional<double> number = asNumber(value);
-    if (!number) return value;
+    if (!number) {
+        return value;
+    }
     for (const Field& field : fields(operation)) {
-        if (field.id != id) continue;
+        if (field.id != id) {
+            continue;
+        }
         double held = *number;
-        if (field.limits.lowIncluded) held = std::max(held, field.limits.low);
-        if (field.limits.highIncluded) held = std::min(held, field.limits.high);
+        if (field.limits.lowIncluded) {
+            held = std::max(held, field.limits.low);
+        }
+        if (field.limits.highIncluded) {
+            held = std::min(held, field.limits.high);
+        }
         return field.limits.whole ? std::round(held) : held;
     }
     return value;
@@ -76,14 +84,18 @@ std::expected<Nothing, std::string> SetField::apply(Document& doc, const Result&
         doc.set(of->operation, of->field, pulled ? heldToLimits(doc.get(of->operation), of->field, value) : value);
     } else {
         const std::optional<double> number = valueOf(value, before);
-        if (!number) return std::unexpected("This works out to no number now.");
+        if (!number) {
+            return std::unexpected("This works out to no number now.");
+        }
         setPlace(doc, std::get<PanelField>(field), *number);
     }
     return Nothing{};
 }
 
 std::expected<Nothing, std::string> RenamePanel::apply(Document& doc, const Result&) const {
-    if (name.find_first_not_of(" \t") == std::string::npos) return std::unexpected("A panel needs a name. Type one, or press Escape to keep the old one.");
+    if (name.find_first_not_of(" \t") == std::string::npos) {
+        return std::unexpected("A panel needs a name. Type one, or press Escape to keep the old one.");
+    }
     doc.rename(panel, name);
     return Nothing{};
 }
@@ -95,29 +107,39 @@ std::expected<Nothing, std::string> SetConstruction::apply(Document& doc, const 
 
 std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, const Result&) const {
     const std::optional<double> cm = asNumber(distance);
-    if (!cm || *cm < finestParticleDistance || *cm > coarsestParticleDistance)
+    if (!cm || *cm < finestParticleDistance || *cm > coarsestParticleDistance) {
         return std::unexpected("Between " + formatValue(finestParticleDistance, Unit::Length) + " and " + formatValue(coarsestParticleDistance, Unit::Length) + ".");
-    for (const PanelId panel : panels) doc.setParticleDistance(panel, *cm);
+    }
+    for (const PanelId panel : panels) {
+        doc.setParticleDistance(panel, *cm);
+    }
     return Nothing{};
 }
 
 std::expected<Nothing, std::string> SetWearOrder::apply(Document& doc, const Result&) const {
     const std::optional<double> number = asNumber(order);
-    if (!number || *number < 0.0 || *number > outermostWearOrder || *number != std::floor(*number))
+    if (!number || *number < 0.0 || *number > outermostWearOrder || *number != std::floor(*number)) {
         return std::unexpected(std::format("A whole number from 0, next to the body, to {}: a jacket over a shirt is 1.", outermostWearOrder));
-    for (const PanelId panel : panels) doc.setWearOrder(panel, static_cast<int>(*number));
+    }
+    for (const PanelId panel : panels) {
+        doc.setWearOrder(panel, static_cast<int>(*number));
+    }
     return Nothing{};
 }
 
 std::expected<AddFabric::Done, std::string> AddFabric::apply(Document& doc, const Result&) const {
     const auto taken = [&](const std::string& name) { return std::ranges::any_of(doc.fabrics(), [&](FabricId each) { return doc.get(each).name == name; }); };
     Fabric another = fabric;
-    if (taken(another.name)) another.name = firstFreeNumbered(another.name + " ", 2, taken);
+    if (taken(another.name)) {
+        another.name = firstFreeNumbered(another.name + " ", 2, taken);
+    }
     return Done{doc.add(std::move(another))};
 }
 
 std::expected<Nothing, std::string> RenameFabric::apply(Document& doc, const Result&) const {
-    if (name.find_first_not_of(" \t") == std::string::npos) return std::unexpected("A fabric needs a name.");
+    if (name.find_first_not_of(" \t") == std::string::npos) {
+        return std::unexpected("A fabric needs a name.");
+    }
     Fabric renamed = doc.get(fabric);
     renamed.name = name;
     doc.set(fabric, std::move(renamed));
@@ -125,18 +147,24 @@ std::expected<Nothing, std::string> RenameFabric::apply(Document& doc, const Res
 }
 
 std::expected<Nothing, std::string> RemoveFabric::apply(Document& doc, const Result&) const {
-    if (doc.fabrics().size() == 1) return std::unexpected("A pattern needs a fabric. Add another one first.");
+    if (doc.fabrics().size() == 1) {
+        return std::unexpected("A pattern needs a fabric. Add another one first.");
+    }
     doc.remove(fabric);
     return Nothing{};
 }
 
 std::expected<Nothing, std::string> SetPanelFabric::apply(Document& doc, const Result&) const {
-    for (const PanelId panel : panels) doc.setFabric(panel, fabric);
+    for (const PanelId panel : panels) {
+        doc.setFabric(panel, fabric);
+    }
     return Nothing{};
 }
 
 std::expected<Nothing, std::string> SetGrain::apply(Document& doc, const Result&) const {
-    if (!(std::abs(degrees) <= 180.0)) return std::unexpected("Between -180° and 180°.");
+    if (!(std::abs(degrees) <= 180.0)) {
+        return std::unexpected("Between -180° and 180°.");
+    }
     for (const PanelId panel : panels) {
         const std::optional<PanelId> from = doc.cutAs(panel);
         doc.setGrain(panel, from && std::ranges::contains(panels, *from) ? std::nullopt : std::optional(degrees));
@@ -154,8 +182,9 @@ std::expected<Nothing, std::string> ColourFabric::apply(Document& doc, const Res
 
 std::expected<Nothing, std::string> SetFabricNumber::apply(Document& doc, const Result&) const {
     const FabricNumber& limits = *std::ranges::find(fabricNumbers, number, &FabricNumber::number);
-    if (!limits.allows(value))
+    if (!limits.allows(value)) {
         return std::unexpected(std::format("Between {:g} and {:g}{}{}.", limits.least, limits.most, limits.unit.empty() ? "" : " ", limits.unit));
+    }
     Fabric changed = doc.get(fabric);
     changed.*number = value;
     doc.set(fabric, std::move(changed));
@@ -180,7 +209,9 @@ std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc
 
 std::expected<Nothing, std::string> RenameParameter::apply(Document& doc, const Result&) const {
     static_cast<void>(doc.get(parameter));  // it is there
-    if (std::string why = nameProblem(doc, name, "parameter", parameter); !why.empty()) return std::unexpected(std::move(why));
+    if (std::string why = nameProblem(doc, name, "parameter", parameter); !why.empty()) {
+        return std::unexpected(std::move(why));
+    }
     doc.rename(parameter, name);
     return Nothing{};
 }
@@ -191,17 +222,23 @@ std::expected<Nothing, std::string> RemoveParameter::apply(Document& doc, const 
 }
 
 std::expected<Nothing, std::string> SetAvatar::apply(Document& doc, const Result&) const {
-    if (avatar && std::max(avatar->surface.points.size(), avatar->surface.triangles.size()) > mostOfAnAvatar)
+    if (avatar && std::max(avatar->surface.points.size(), avatar->surface.triangles.size()) > mostOfAnAvatar) {
         return std::unexpected(std::format("this avatar has {} points and {} triangles, and a pattern holds at most {} of each. "
                                            "Reduce the model in the program it came from and load it again.",
                                            avatar->surface.points.size(), avatar->surface.triangles.size(), mostOfAnAvatar));
+    }
     doc.setAvatar(avatar);
     // The measurements that are still placed are measured on the body as it now is.
     for (const MeasurementId id : doc.measurements()) {
         Measurement kept = doc.get(id);
-        if (!kept.placed() || !doc.avatar()) continue;
-        if (const std::optional<sim::Tape> tape = sim::tapeThrough(doc.avatar()->surface, kept.spots, kept.lie)) kept.length = tape->length;
-        else kept.spots.clear();
+        if (!kept.placed() || !doc.avatar()) {
+            continue;
+        }
+        if (const std::optional<sim::Tape> tape = sim::tapeThrough(doc.avatar()->surface, kept.spots, kept.lie)) {
+            kept.length = tape->length;
+        } else {
+            kept.spots.clear();
+        }
         doc.set(id, std::move(kept));
     }
     return Nothing{};

@@ -67,7 +67,9 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
         auto* action = new QAction(icon(info.icon, info.colour), nameOf(info.tool), this);
         action->setCheckable(true);
         action->setToolTip(QString(nameOf(info.tool)) + (info.key[0] ? QString("  ·  ") + info.key : QString()));
-        if (info.key[0]) action->setShortcut(QKeySequence(info.key));
+        if (info.key[0]) {
+            action->setShortcut(QKeySequence(info.key));
+        }
         action->setActionGroup(m_toolGroup);
         const Tool tool = info.tool;
         connect(action, &QAction::triggered, this, [this, tool] { emit toolChosen(tool); });
@@ -136,7 +138,9 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     m_placeFromTable->setToolTip("Place in space from the table  ·  put the selected panel in space where the table has it, as when it was new");
     m_sewAsSource = new QAction(icon(Icon::Instance, theme::seam), "Sew as source", this);
     m_sewAsSource->setToolTip("Sew as source  ·  sew the selected instances as the panels they follow are sewn,\nfor seams made after the instances were");
-    for (QAction* panelAction : {m_instance, m_mirroredInstance, m_splitAtMirror, m_bake, m_placeFromTable, m_sewAsSource}) panelAction->setEnabled(false);
+    for (QAction* panelAction : {m_instance, m_mirroredInstance, m_splitAtMirror, m_bake, m_placeFromTable, m_sewAsSource}) {
+        panelAction->setEnabled(false);
+    }
     connect(m_sewAsSource, &QAction::triggered, this, &Shelf::sewAsSourceRequested);
     connect(m_placeFromTable, &QAction::triggered, this, &Shelf::placeFromTableRequested);
     connect(m_instance, &QAction::triggered, this, &Shelf::instanceRequested);
@@ -163,7 +167,9 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     m_mesh->setToolTip("Cloth mesh  ·  the triangles the cloth is made of");
 
     const auto tools = [&](QToolBar* to, std::initializer_list<Tool> group) {
-        for (Tool tool : group) to->addAction(action(tool));
+        for (Tool tool : group) {
+            to->addAction(action(tool));
+        }
         to->addSeparator();
     };
     // Each action is shown once. What every stage needs is in the two bars
@@ -208,19 +214,31 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // At the window's left edge: the tools that work on what is there.
     m_toolbox = bar(28);
     m_toolbox->setOrientation(Qt::Vertical);
-    for (Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale}) m_toolbox->addAction(action(tool));
+    for (Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale}) {
+        m_toolbox->addAction(action(tool));
+    }
     m_toolbox->addSeparator();
-    for (const auto& [mode, modeAction] : m_modes) m_toolbox->addAction(modeAction);
+    for (const auto& [mode, modeAction] : m_modes) {
+        m_toolbox->addAction(modeAction);
+    }
     // The views' layouts sit at the bottom of the bar, as in Maya.
     auto* room = new QWidget(m_toolbox);
     room->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     m_toolbox->addWidget(room);
-    for (const auto& [which, layoutAction] : m_layouts) m_toolbox->addAction(layoutAction);
+    for (const auto& [which, layoutAction] : m_layouts) {
+        m_toolbox->addAction(layoutAction);
+    }
 
     // Keys work from every tab, as the actions are on the shelf, which is always shown.
-    for (const auto& [which, toolAction] : m_tools) addAction(toolAction);
-    for (const auto& [mode, modeAction] : m_modes) addAction(modeAction);
-    for (QAction* keyed : {m_fileNew, m_fileOpen, m_fileSave, m_undo, m_redo, m_simulate, m_reset, m_mesh}) addAction(keyed);
+    for (const auto& [which, toolAction] : m_tools) {
+        addAction(toolAction);
+    }
+    for (const auto& [mode, modeAction] : m_modes) {
+        addAction(modeAction);
+    }
+    for (QAction* keyed : {m_fileNew, m_fileOpen, m_fileSave, m_undo, m_redo, m_simulate, m_reset, m_mesh}) {
+        addAction(keyed);
+    }
 }
 
 QToolBar* Shelf::bar(int iconSize) {
@@ -240,8 +258,11 @@ QToolBar* Shelf::row(const QString& tab) {
 }
 
 QAction* Shelf::action(Tool tool) const {
-    for (const auto& [which, action] : m_tools)
-        if (which == tool) return action;
+    for (const auto& [which, action] : m_tools) {
+        if (which == tool) {
+            return action;
+        }
+    }
     return nullptr;
 }
 
@@ -249,14 +270,20 @@ QAction* Shelf::action(Tool tool) const {
 void Shelf::setTool(Tool tool) { action(tool)->setChecked(true); }
 
 Tool Shelf::tool() const {
-    for (const auto& [which, action] : m_tools)
-        if (action->isChecked()) return which;
+    for (const auto& [which, action] : m_tools) {
+        if (action->isChecked()) {
+            return which;
+        }
+    }
     return Tool::Select;
 }
 
 QAction* Shelf::action(SelectionMode mode) const {
-    for (const auto& [which, action] : m_modes)
-        if (which == mode) return action;
+    for (const auto& [which, action] : m_modes) {
+        if (which == mode) {
+            return action;
+        }
+    }
     return nullptr;
 }
 
@@ -264,8 +291,11 @@ QAction* Shelf::action(SelectionMode mode) const {
 void Shelf::setMode(SelectionMode mode) { action(mode)->setChecked(true); }
 
 QAction* Shelf::layout(ViewLayout which) const {
-    for (const auto& [kind, action] : m_layouts)
-        if (kind == which) return action;
+    for (const auto& [kind, action] : m_layouts) {
+        if (kind == which) {
+            return action;
+        }
+    }
     return nullptr;
 }
 

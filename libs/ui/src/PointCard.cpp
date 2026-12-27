@@ -21,7 +21,9 @@ QString measuredTowards(const QString& arrow) { return arrow == "←" || arrow =
 std::optional<double> leadingNumber(const QString& text) {
     const QString trimmed = text.trimmed();
     qsizetype length = 0;
-    while (length < trimmed.size() && (trimmed[length].isDigit() || trimmed[length] == '.' || (length == 0 && (trimmed[0] == '-' || trimmed[0] == '+')))) ++length;
+    while (length < trimmed.size() && (trimmed[length].isDigit() || trimmed[length] == '.' || (length == 0 && (trimmed[0] == '-' || trimmed[0] == '+')))) {
+        ++length;
+    }
     bool read = false;
     const double value = trimmed.left(length).toDouble(&read);
     return read ? std::optional(value) : std::nullopt;
@@ -41,11 +43,15 @@ PointCard::PointCard(QWidget* parent) : CardFor("point", "Point · Enter keeps �
     m_asShare = addField(place, Unit::Fraction, "pointAsShare",
                          "How far along its edge the point is, as a share of the edge. It keeps its share when the edge gets longer.\n"
                          "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
-    for (const ValueField* field : {m_inCm, m_asShare}) connect(field, &QLineEdit::textChanged, this, &PointCard::showOtherMeasure);
+    for (const ValueField* field : {m_inCm, m_asShare}) {
+        connect(field, &QLineEdit::textChanged, this, &PointCard::showOtherMeasure);
+    }
     const auto measure = [&](AddPoint::Measured which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(bar, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) emit measureChosen(which);
+            if (m_what) {
+                emit measureChosen(which);
+            }
             placeField()->setFocus();
             placeField()->selectNumber();
         });
@@ -72,11 +78,17 @@ void PointCard::open(const session::Outcome::PointField& what, const Shown& show
 }
 
 void PointCard::showNumbers(const Shown& shown) {
-    if (!m_what) return;
+    if (!m_what) {
+        return;
+    }
     const session::Outcome::PointField what = *m_what;
     m_edgeLength = shown.edgeLength;
-    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText(measuredTowards(shown.fromStart));
-    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText(measuredTowards(shown.fromEnd));
+    if (!shown.fromStart.isEmpty()) {
+        measureButton(AddPoint::Measured::FromStart)->setText(measuredTowards(shown.fromStart));
+    }
+    if (!shown.fromEnd.isEmpty()) {
+        measureButton(AddPoint::Measured::FromEnd)->setText(measuredTowards(shown.fromEnd));
+    }
     const bool share = shown.measured == AddPoint::Measured::Share;
     m_asShare->setVisible(share);
     m_inCm->setVisible(!share);
@@ -94,7 +106,9 @@ void PointCard::showOtherMeasure() {
     const std::optional<double> typed = leadingNumber(placeField()->text());
     m_inCm->setNote({});
     m_asShare->setNote({});
-    if (!typed || m_edgeLength <= 0.0) return;
+    if (!typed || m_edgeLength <= 0.0) {
+        return;
+    }
     const bool share = !m_asShare->isHidden();
     const std::string other = share ? formatValue(*typed / 100.0 * m_edgeLength, Unit::Length) : formatValue(*typed / m_edgeLength, Unit::Fraction);
     placeField()->setNote(QString::fromStdString("(" + other + ")"));
@@ -104,8 +118,12 @@ double PointCard::stopped(const ValueField& field, double value) const { return 
 
 double PointCard::placeWithin(double value) const {
     constexpr double fromACorner = 0.1, shareFromACorner = 0.001;
-    if (!m_asShare->isHidden()) return std::clamp(value, shareFromACorner, 1.0 - shareFromACorner);
-    if (m_edgeLength <= 2.0 * fromACorner) return value;  // no room to keep: the pattern says what is wrong
+    if (!m_asShare->isHidden()) {
+        return std::clamp(value, shareFromACorner, 1.0 - shareFromACorner);
+    }
+    if (m_edgeLength <= 2.0 * fromACorner) {
+        return value;  // no room to keep: the pattern says what is wrong
+    }
     return std::clamp(value, fromACorner, m_edgeLength - fromACorner);
 }
 

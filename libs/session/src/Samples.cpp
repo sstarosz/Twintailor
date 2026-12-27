@@ -656,7 +656,9 @@ FlaredSkirt addFlaredPleatedSkirt(Document& doc, Band made) {
     const OpRef<RingSector> backRing = back[frontRing];
 
     doc.add(Seam::between({band, bandRect.left()}, {backBand, backBandRect.right()}));
-    if (!whole) doc.add(Seam::between({band, bandRect.right()}, {backBand, backBandRect.left()}));
+    if (!whole) {
+        doc.add(Seam::between({band, bandRect.right()}, {backBand, backBandRect.left()}));
+    }
     doc.add(Seam::between({front, frontRing.endSide()}, {back, backRing.startSide()}));
     doc.add(Seam::between({back, backRing.endSide()}, {front, frontRing.startSide()}));
     if (whole) {
@@ -909,8 +911,11 @@ Document fittedShirtAndTrousers() {
     const std::vector<PanelId> ofShirt = doc.panels();
     addTrousers(doc);
     const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffnessWarp = 36.0, .stiffnessWeft = 18.0, .friction = 0.4, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 0.6, .damping = 40.0, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
-    for (const PanelId panel : doc.panels())
-        if (!std::ranges::contains(ofShirt, panel) && doc.fabricOf(panel) != denim) doc.setFabric(panel, denim);
+    for (const PanelId panel : doc.panels()) {
+        if (!std::ranges::contains(ofShirt, panel) && doc.fabricOf(panel) != denim) {
+            doc.setFabric(panel, denim);
+        }
+    }
     return doc;
 }
 
@@ -1016,7 +1021,9 @@ Document schoolUniform() {
     doc.set(skirt.flare, 55_deg);
     doc.set(skirt.pleats, 6);
     const FabricId charcoal = doc.add(Fabric{.name = "Charcoal Wool Suiting", .thickness = 0.06, .weight = 210.0, .stiffnessWarp = 10.6, .stiffnessWeft = 7.6, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .damping = 20.0, .front = {58, 58, 64}});
-    for (const PanelId panel : {skirt.bands.front(), skirt.bands.back(), skirt.front, skirt.back}) doc.setFabric(panel, charcoal);
+    for (const PanelId panel : {skirt.bands.front(), skirt.bands.back(), skirt.front, skirt.back}) {
+        doc.setFabric(panel, charcoal);
+    }
     doc.arrange(skirt.bands.front(), Arrangement{.placed = true, .at = {0, 103.2, 22}, .wrap = 100});
     doc.arrange(skirt.bands.back(), Arrangement{.placed = true, .at = {0, 103.2, -23}, .turn = 180, .wrap = 100});
     doc.arrange(skirt.front, Arrangement{.placed = true, .at = {0, 100, 22}, .wrap = 100});
@@ -1051,14 +1058,21 @@ const std::vector<Sample>& samples() {
 
 void layOutOnTheTable(Document& doc) {
     const std::vector<PanelId> panels = doc.panels();
-    if (panels.size() < 2) return;
-    for (const PanelId panel : panels)
-        if (doc.get(panel).at != Vec2{}) return;
+    if (panels.size() < 2) {
+        return;
+    }
+    for (const PanelId panel : panels) {
+        if (doc.get(panel).at != Vec2{}) {
+            return;
+        }
+    }
     const Result laidOut = evaluate(doc);
     double nextX = 0.0;
     for (const PanelId panel : panels) {
         const std::optional<Bounds> box = bounds(laidOut[panel]);
-        if (!box) continue;
+        if (!box) {
+            continue;
+        }
         doc.place(panel, {nextX - box->min.x, -box->min.y});
         nextX += box->max.x - box->min.x + 12_cm;
     }

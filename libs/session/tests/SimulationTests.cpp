@@ -28,8 +28,11 @@ std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30, d
 
 double lowest(const sim::Placement& positions) {
     double low = 1e9;
-    for (const auto& panel : positions)
-        for (const Vec3& p : panel) low = std::min(low, p.y);
+    for (const auto& panel : positions) {
+        for (const Vec3& p : panel) {
+            low = std::min(low, p.y);
+        }
+    }
     return low;
 }
 
@@ -47,7 +50,9 @@ TEST_CASE("stepped on request, the cloth moves one step at a time")
     simulation.advance();
     EXPECT(!simulation.fetch(news), "not running, it does not step");
     simulation.run(true);
-    for (int i = 0; i < 30; ++i) simulation.advance();
+    for (int i = 0; i < 30; ++i) {
+        simulation.advance();
+    }
     EXPECT(simulation.fetch(news), "running, it does");
     EXPECT_NEAR(news.time, 0.5, "thirty steps are half a second");
     EXPECT(lowest(news.positions) < 85.0 - 1.0, "and the sheet has fallen");
@@ -64,7 +69,9 @@ TEST_CASE("the news counts the steps and says how long the latest took, part by 
     const std::uint64_t before = news.steps;
     EXPECT((news.step.whole() == 0.0), "a cloth not stepped yet has no times");
     simulation.run(true);
-    for (int i = 0; i < 3; ++i) simulation.advance();
+    for (int i = 0; i < 3; ++i) {
+        simulation.advance();
+    }
     simulation.fetch(news);
     EXPECT((news.steps == before + 3), "three steps are counted");
     EXPECT((news.step.whole() > 0.0 && news.step.particles == mesh->panels[0].points.size()), "and the latest is timed, with its particles");
@@ -106,7 +113,9 @@ TEST_CASE("a changed mesh is followed and the cloth carries on")
     Simulation simulation(Threading::OneStepPerAdvance);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.run(true);
-    for (int i = 0; i < 20; ++i) simulation.advance();
+    for (int i = 0; i < 20; ++i) {
+        simulation.advance();
+    }
     ClothNews before;
     simulation.fetch(before);
 
@@ -138,11 +147,16 @@ TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where
     const auto mesh = aSheet(doc);
     const sim::Placement arranged = sim::arranged(doc, *mesh);
     sim::Placement higher = arranged;
-    for (auto& panel : higher)
-        for (Vec3& point : panel) point.y += 10.0;
+    for (auto& panel : higher) {
+        for (Vec3& point : panel) {
+            point.y += 10.0;
+        }
+    }
     const auto startedAt = [&](const sim::Placement* ready) {
         Simulation simulation;
-        if (ready) simulation.prepare(mesh, *ready, sim::Body{});
+        if (ready) {
+            simulation.prepare(mesh, *ready, sim::Body{});
+        }
         ClothNews news;
         simulation.waitForChanges();
         EXPECT((!simulation.exists() && !simulation.fetch(news)), "made ready, there is no cloth yet and no news of one");
@@ -188,11 +202,19 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
                                  Between{"another floor just after the start", floorAbove, false, false, true}, Between{"its panel left out just after the start", {}, true, false, true}}) {
         INFO(between.what);
         const auto handOver = [&](Simulation& simulation) {
-            if (between.leftOut && !between.afterStart) simulation.leaveOut({sheet});
+            if (between.leftOut && !between.afterStart) {
+                simulation.leaveOut({sheet});
+            }
             simulation.start(mesh, arranged, between.afterStart ? sim::Body{} : between.body);
-            if (between.afterStart) simulation.setBody(between.body);
-            if (between.leftOut && between.afterStart) simulation.leaveOut({sheet});
-            if (between.held) simulation.hold(0, 0, {0, 150, 0});
+            if (between.afterStart) {
+                simulation.setBody(between.body);
+            }
+            if (between.leftOut && between.afterStart) {
+                simulation.leaveOut({sheet});
+            }
+            if (between.held) {
+                simulation.hold(0, 0, {0, 150, 0});
+            }
         };
         Simulation onRequest(Threading::OneStepPerAdvance);
         handOver(onRequest);
@@ -220,7 +242,9 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
         while (ready.time < 19.5 / 60.0 && std::chrono::steady_clock::now() < until) {
             if (simulation.fetch(ready) && ready.time > 0.0) {
                 const auto step = static_cast<std::size_t>(std::lround(ready.time * 60.0)) - 1;
-                if (step >= right.size()) break;
+                if (step >= right.size()) {
+                    break;
+                }
                 EXPECT((ready.positions == right[step]), "every step is the same to the last digit");
                 ++seen;
             }
@@ -343,7 +367,9 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
         for (; steps < 1200; ++steps) {
             simulation.advance();
             simulation.fetch(news);
-            if (news.resting) break;
+            if (news.resting) {
+                break;
+            }
         }
         return steps;
     };
@@ -352,7 +378,9 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
     REQUIRE(news.resting);
     EXPECT(news.time >= 1.0, "it rests once a second has ended where it began");
     const double rested = news.time;
-    for (int i = 0; i < 30; ++i) simulation.advance();
+    for (int i = 0; i < 30; ++i) {
+        simulation.advance();
+    }
     EXPECT((!simulation.fetch(news) && news.time == rested), "resting, it is not stepped and there is no news of it");
 
     simulation.hold(0, 0, news.positions.front()[0] + Vec3{0.0, 5.0, 0.0});
@@ -428,7 +456,9 @@ TEST_CASE("a panel left out stays put in every cloth until it is taken back")
     simulation.run(true);
     ClothNews news;
     const auto steps = [&](int count) {
-        for (int i = 0; i < count; ++i) simulation.advance();
+        for (int i = 0; i < count; ++i) {
+            simulation.advance();
+        }
         simulation.fetch(news);
         return news.positions[0][0].y;
     };

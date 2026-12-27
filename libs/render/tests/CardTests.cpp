@@ -14,7 +14,9 @@ namespace {
 std::unique_ptr<Card> openCard() {
     try {
         auto card = std::make_unique<Card>();
-        if (!card->open(false)) return nullptr;
+        if (!card->open(false)) {
+            return nullptr;
+        }
         return card;
     } catch (const std::exception&) {
         return nullptr;
@@ -29,7 +31,9 @@ const auto failing = [](const vk::raii::CommandBuffer&) { throw std::runtime_err
 TEST_CASE("commands that could not be written do not leave the next ones waiting for ever")
 {
     const std::unique_ptr<Card> card = openCard();
-    if (!card) SKIP("No Vulkan on this machine.");
+    if (!card) {
+        SKIP("No Vulkan on this machine.");
+    }
     card->submit(nothing);
     EXPECT_THROWS([&] { card->submit(failing); }, std::runtime_error, "the failure comes out");
     card->waitUntilDone();  // at once: nothing was handed over
@@ -41,7 +45,9 @@ TEST_CASE("commands that could not be written do not leave the next ones waiting
 TEST_CASE("what commands that were not handed over were to wait for is free to be signalled again")
 {
     const std::unique_ptr<Card> card = openCard();
-    if (!card) SKIP("No Vulkan on this machine.");
+    if (!card) {
+        SKIP("No Vulkan on this machine.");
+    }
     const vk::raii::Semaphore ready(card->device, vk::SemaphoreCreateInfo());
     const auto signal = [&] {
         vk::SubmitInfo info;
@@ -62,7 +68,9 @@ TEST_CASE("what commands that were not handed over were to wait for is free to b
 TEST_CASE("a buffer that cannot be had leaves none, so that the next one asked for is made", "[beyond-memory]")
 {
     const std::unique_ptr<Card> card = openCard();
-    if (!card) SKIP("No Vulkan on this machine.");
+    if (!card) {
+        SKIP("No Vulkan on this machine.");
+    }
     Buffer buffer;
     buffer.fit(*card, 1000, vk::BufferUsageFlagBits::eVertexBuffer);
     EXPECT_THROWS([&] { buffer.fit(*card, vk::DeviceSize(1) << 42, vk::BufferUsageFlagBits::eVertexBuffer); }, std::exception, "4 TB are not to be had");

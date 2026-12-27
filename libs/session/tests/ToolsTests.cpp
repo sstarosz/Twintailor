@@ -25,7 +25,8 @@ TEST_CASE("every tool has a name of its own and a hint for the help line, withou
 
 TEST_CASE("every selection mode has a hint, and the seam mode says more with one seam chosen")
 {
-    for (const SelectionMode mode : {SelectionMode::Panel, SelectionMode::Corner, SelectionMode::Edge, SelectionMode::Seam})
+    for (const SelectionMode mode : {SelectionMode::Panel, SelectionMode::Corner, SelectionMode::Edge, SelectionMode::Seam}) {
         EXPECT((!std::string(hintFor(mode)).empty()), "the mode has a hint");
+    }
     EXPECT((std::string(hintFor(SelectionMode::Seam, true)) != hintFor(SelectionMode::Seam)), "one seam chosen has a hint of its own");
 }

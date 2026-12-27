@@ -20,9 +20,13 @@ namespace {
 template <class... C>
 constexpr bool eachNamedApart(std::variant<C...>*) {
     constexpr std::array names{C::logName..., PullCloth::logName, ResetCloth::logName};
-    for (std::size_t i = 0; i < names.size(); ++i)
-        for (std::size_t j = i + 1; j < names.size(); ++j)
-            if (names[i].empty() || names[i] == names[j]) return false;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        for (std::size_t j = i + 1; j < names.size(); ++j) {
+            if (names[i].empty() || names[i] == names[j]) {
+                return false;
+            }
+        }
+    }
     return true;
 }
 

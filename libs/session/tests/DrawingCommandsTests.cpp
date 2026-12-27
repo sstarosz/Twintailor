@@ -18,7 +18,9 @@ namespace {
 
 template <class T> std::size_t layers(const Document& doc, PanelId panel) {
     std::size_t n = 0;
-    for (const OpId op : doc.operations(panel)) n += std::holds_alternative<T>(doc.get(op));
+    for (const OpId op : doc.operations(panel)) {
+        n += std::holds_alternative<T>(doc.get(op));
+    }
     return n;
 }
 
@@ -323,8 +325,12 @@ TEST_CASE("a dart put inside the mirrored half of a panel is a dart of the drawn
     EXPECT((made.at.edge == half.rect.bottom() && asNumber(made.fromEdge) == 8.0 && editor.shapes().ok()), "it is a dart of the drawn hem, 8 cm in, with no problem");
     EXPECT((length(editor.shapes()[half.panel].position(added->dart.tip()) - Vec2{5.0, 18.0}) < 1e-9), "as far from the fold on the drawn half as the click was on the other");
     REQUIRE(editor.document().seams().size() == 2);
-    for (const TableSeam& seam : tableSeams(editor.document(), editor.shapes())) EXPECT((seam.fromOnePlace && seam.parts.size() == 4), "the four legs of the drawn dart are sewn from one place, and those of its image");
-    for (const SeamId seam : editor.document().seams()) EXPECT((editor.shapes()[seam].sewn()), "both can be sewn");
+    for (const TableSeam& seam : tableSeams(editor.document(), editor.shapes())) {
+        EXPECT((seam.fromOnePlace && seam.parts.size() == 4), "the four legs of the drawn dart are sewn from one place, and those of its image");
+    }
+    for (const SeamId seam : editor.document().seams()) {
+        EXPECT((editor.shapes()[seam].sewn()), "both can be sewn");
+    }
 }
 
 TEST_CASE("a corner on a sewn part of an edge leaves the seam one, its ends where they were")
@@ -659,7 +665,9 @@ TEST_CASE("a cut along a line that ends on sewn edges keeps the seams on what is
         std::size_t sewn = 0;
         for (const SeamId seam : editor.document().seams()) {
             const SeamResult& result = editor.shapes()[seam];
-            if (!result.sewn()) continue;
+            if (!result.sewn()) {
+                continue;
+            }
             ++sewn;
             const bool boxIsA = editor.document().get(seam).a.front().panel == start.panel;
             EXPECT_NEAR((boxIsA ? result.lengthA : result.lengthB), (kept), "it sews what is left of the box's side");
@@ -892,18 +900,23 @@ TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leave
 
 TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, switched off, switched on again, deleted, inside the panel too; over the whole edge or a part of it")
 {
-    for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9})
-        for (const bool mirrored : {false, true})
+    for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9}) {
+        for (const bool mirrored : {false, true}) {
             for (const int then : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
                 Document doc;
                 const PanelId back = doc.add(Panel{.name = "back"});
                 const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
-                if (mirrored) doc.add(back, Mirror{.across = body.left()});
+                if (mirrored) {
+                    doc.add(back, Mirror{.across = body.left()});
+                }
                 const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
                 const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
                 // The hem to the facing: all of it, or in the last three cases from 20 % to 80 % of it.
-                if (then < 6) doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
-                else doc.add(Seam{.a = {SeamStretch{back, {body.bottom(), 0.2}, {body.bottom(), 0.8}}}, .b = {SeamStretch::whole({facing, strip.top()}, false)}});
+                if (then < 6) {
+                    doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
+                } else {
+                    doc.add(Seam{.a = {SeamStretch{back, {body.bottom(), 0.2}, {body.bottom(), 0.8}}}, .b = {SeamStretch::whole({facing, strip.top()}, false)}});
+                }
                 doc.add(Seam::between({back, body.right()}, {facing, strip.right()}));
                 Editor editor(doc);
                 const auto added = editor.run(AddDart{back, {body.bottom(), Expr(along)}, then == 8 || then == 11 ? 15.0 : 0.0});
@@ -927,24 +940,37 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                     did = then == 4 ? "switched off" : then == 9 ? "switched off and on again" : then == 10 ? "switched off, twice over" : "inside the panel, switched off and on again";
                     REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
                     EXPECT((editor.document().seams().size() == sewn), "switched off, the seam of its legs stays in the document");
-                    if (then == 10) REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    if (then == 10) {
+                        REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    }
                     if (then == 9 || then == 11) {
                         REQUIRE(editor.run(SwitchLayer{dart.id, true}).has_value());
                         EXPECT((editor.document().seams().size() == sewn), "switched on again it has as many seams as it had");
                     }
                 }
-                if (then == 6) did = "over a seam along a part of the hem";
-                if (then == 8) did = "inside the panel, deleted";
+                if (then == 6) {
+                    did = "over a seam along a part of the hem";
+                }
+                if (then == 8) {
+                    did = "inside the panel, deleted";
+                }
                 if (then == 5 || then == 7 || then == 8) {
-                    if (then != 8) did = then == 5 ? "deleted" : "over a seam along a part of the hem, deleted";
+                    if (then != 8) {
+                        did = then == 5 ? "deleted" : "over a seam along a part of the hem, deleted";
+                    }
                     REQUIRE(editor.run(DeleteCorners{.corners = {{back, dart.tip()}}}).has_value());
                 }
                 if ((then == 4 || then == 5) && !mirrored) {
                     double sewnOfTheHem = 0.0;
-                    for (const SeamId seam : editor.document().seams())
-                        for (const std::vector<SewnPart>* parts : {&editor.shapes()[seam].partsA, &editor.shapes()[seam].partsB})
-                            for (const SewnPart& part : *parts)
-                                if (part.edge == PanelEdge{back, body.bottom()}) sewnOfTheHem += part.length;
+                    for (const SeamId seam : editor.document().seams()) {
+                        for (const std::vector<SewnPart>* parts : {&editor.shapes()[seam].partsA, &editor.shapes()[seam].partsB}) {
+                            for (const SewnPart& part : *parts) {
+                                if (part.edge == PanelEdge{back, body.bottom()}) {
+                                    sewnOfTheHem += part.length;
+                                }
+                            }
+                        }
+                    }
                     EXPECT_NEAR(sewnOfTheHem, 38.0, "without the dart the seams sew the hem on either side of where its 2 cm opening was, each along what it sewed, not twice over");
                 }
                 INFO("a dart " << along << " along the hem" << (mirrored ? " of a mirrored panel, " : ", ") << did);
@@ -954,9 +980,14 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                     INFO(editor.shapes()[seam].problem);
                     // The seam of the legs of a dart that is switched off sews nothing until it is switched on.
                     const OpId of = editor.document().get(seam).a.front().from.edge.op;
-                    if (of == dart.id && !editor.document().enabled(of)) ++waiting;
-                    else EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
+                    if (of == dart.id && !editor.document().enabled(of)) {
+                        ++waiting;
+                    } else {
+                        EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
+                    }
                 }
                 EXPECT((waiting == (then == 4 || then == 10 ? (mirrored ? 2u : 1u) : 0u)), "only the seams of a dart that is off wait for it, one on each half");
             }
+        }
+    }
 }

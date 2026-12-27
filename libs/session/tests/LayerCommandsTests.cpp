@@ -130,7 +130,9 @@ TEST_CASE("a choice that would break the pattern is refused, and says where")
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
     // The mirror needs the left edge, on the side that the cut keeps.
     const bool leftKept = evaluate(doc)[panel].contains(rect.left());
-    if (!leftKept) doc.set(cut, &Cut::keep, Cut::Side::Right);
+    if (!leftKept) {
+        doc.set(cut, &Cut::keep, Cut::Side::Right);
+    }
     doc.add(panel, Mirror{.across = rect.left()});
     Editor editor(doc);
     REQUIRE(editor.shapes().ok());

@@ -49,7 +49,9 @@ public:
     Answer<C> run(const C& command) {
         noteCommand(C::logName);
         auto done = m_editor.run(command);
-        if (done) pauseForChange();
+        if (done) {
+            pauseForChange();
+        }
         letGoAfterThePull();
         return done;
     }
@@ -58,14 +60,18 @@ public:
     Answer<C> run(Edit edit, const C& command) {
         noteCommand(C::logName);
         auto done = m_editor.run(edit, command);
-        if (done) pauseForChange();
+        if (done) {
+            pauseForChange();
+        }
         return done;
     }
     template <DocumentChange C>
     Answer<C> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
         auto done = m_editor.preview(edit, command);
-        if (done) pauseForChange();
+        if (done) {
+            pauseForChange();
+        }
         return done;
     }
     // Takes hold of a particle of the cloth shown, or leads the one held, as a

@@ -92,17 +92,23 @@ public:
     Finds(Finds&&) noexcept = default;
     Finds& operator=(Finds&&) noexcept = default;
     Finds(const Finds& other) : m_memory(other.m_memory.size()), m_many(other.m_many), m_taken(other.m_taken), m_noRoom(other.m_noRoom) {
-        for (std::size_t run = 0; run < std::min(m_taken, m_many.size()); ++run) std::ranges::copy(other[run], m_memory.data() + run * inARun);
+        for (std::size_t run = 0; run < std::min(m_taken, m_many.size()); ++run) {
+            std::ranges::copy(other[run], m_memory.data() + run * inARun);
+        }
     }
     Finds& operator=(const Finds& other) {
-        if (this != &other) *this = Finds(other);
+        if (this != &other) {
+            *this = Finds(other);
+        }
         return *this;
     }
     ~Finds() = default;
     // Emptied, for so many stretches. It asks for memory only when nearly as much was found before as there is room for.
     void ready(std::size_t stretches, std::size_t least) {
         std::size_t found = 0;
-        for (std::size_t run = 0; run < size(); ++run) found += (*this)[run].size();
+        for (std::size_t run = 0; run < size(); ++run) {
+            found += (*this)[run].size();
+        }
         if (const std::size_t part = found / 16; m_memory.size() < std::max(least, found + part) + stretches * inARun) {
             const std::size_t runs = std::max(least, 2 * found) / inARun + stretches + 1;
             m_many.clear(), m_memory.clear();  // so that it is not copied
@@ -111,7 +117,9 @@ public:
         }
         m_taken = 0;
         m_noRoom.resize(std::max(m_noRoom.size(), stretches));
-        for (std::vector<T>& finds : m_noRoom) finds.clear();
+        for (std::vector<T>& finds : m_noRoom) {
+            finds.clear();
+        }
     }
     // Where one stretch puts what it finds.
     class Into {
@@ -124,17 +132,24 @@ public:
             if (m_at == m_end) {
                 endRun();
                 m_run = std::atomic_ref(m_all.m_taken).fetch_add(1, std::memory_order_relaxed);
-                if (m_run < m_all.m_many.size()) m_first = m_at = m_all.m_memory.data() + m_run * inARun, m_end = m_at + inARun;
+                if (m_run < m_all.m_many.size()) {
+                    m_first = m_at = m_all.m_memory.data() + m_run * inARun, m_end = m_at + inARun;
+                }
             }
-            if (m_at != m_end) *m_at++ = one;
-            else m_noRoom.push_back(one);
+            if (m_at != m_end) {
+                *m_at++ = one;
+            } else {
+                m_noRoom.push_back(one);
+            }
         }
         // Whether this is what it put there last; it may not know right after a run was full.
         bool endsWith(const T& one) const { return m_at != m_first && *(m_at - 1) == one; }
 
     private:
         void endRun() {
-            if (m_at != nullptr) m_all.m_many[m_run] = static_cast<uint32_t>(m_at - (m_all.m_memory.data() + m_run * inARun));
+            if (m_at != nullptr) {
+                m_all.m_many[m_run] = static_cast<uint32_t>(m_at - (m_all.m_memory.data() + m_run * inARun));
+            }
             m_first = m_at = m_end = nullptr;
         }
         Finds& m_all;

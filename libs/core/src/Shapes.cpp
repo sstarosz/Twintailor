@@ -76,7 +76,9 @@ Pattern ringSector(OpId op, double innerLength, double sweep, double depth) {
     // A whole turn closes on itself: the two sides are one seam, not edges.
     if (wholeTurn(sweep)) {
         pattern.edges[1].seam = pattern.edges[3].seam = true;
-        for (Vertex& end : pattern.vertices) end.seam = true;
+        for (Vertex& end : pattern.vertices) {
+            end.seam = true;
+        }
     }
     return pattern;
 }

@@ -24,7 +24,9 @@ Label saying(std::string text, Beside beside = Beside::Below) {
 
 std::size_t trianglesOf(const std::vector<Surface>& overlay) {
     std::size_t count = 0;
-    for (const Surface& surface : overlay) count += surface.triangles.size() / 3;
+    for (const Surface& surface : overlay) {
+        count += surface.triangles.size() / 3;
+    }
     return count;
 }
 

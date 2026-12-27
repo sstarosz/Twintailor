@@ -40,14 +40,18 @@ AvatarDialog::AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* pa
 
     m_unit = new QComboBox(this);
     m_unit->setObjectName("avatarUnit");
-    for (const sim::FileUnit& unit : sim::fileUnits) m_unit->addItem(QString::fromUtf8(unit.name.data(), static_cast<qsizetype>(unit.name.size())), unit.cm);
+    for (const sim::FileUnit& unit : sim::fileUnits) {
+        m_unit->addItem(QString::fromUtf8(unit.name.data(), static_cast<qsizetype>(unit.name.size())), unit.cm);
+    }
     m_scale = new ValueField(Unit::Fraction, this);
     m_scale->setObjectName("avatarScale");
     m_height = new ValueField(Unit::Length, this);
     m_height->setObjectName("avatarHeight");
     m_up = new QComboBox(this);
     m_up->setObjectName("avatarUp");
-    for (const Offered& offered : axes) m_up->addItem(offered.name, static_cast<int>(offered.axis));
+    for (const Offered& offered : axes) {
+        m_up->addItem(offered.name, static_cast<int>(offered.axis));
+    }
     choose(m_up, m_choice.up);
     m_facing = new QComboBox(this);
     m_facing->setObjectName("avatarFacing");
@@ -75,7 +79,9 @@ AvatarDialog::AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* pa
     });
     connect(m_up, &QComboBox::currentIndexChanged, this, [this] {
         m_choice.up = axisAt(m_up);
-        if (alongOneLine(m_choice.up, m_choice.facing)) m_choice.facing = sim::usualFacing(m_choice.up);
+        if (alongOneLine(m_choice.up, m_choice.facing)) {
+            m_choice.facing = sim::usualFacing(m_choice.up);
+        }
         listFacings();
         chosen();
     });
@@ -120,7 +126,9 @@ void AvatarDialog::chosen() {
 }
 
 void AvatarDialog::showChoice() {
-    for (ValueField* field : {m_scale, m_height}) field->setModified(false);  // what is chosen replaces what was typed
+    for (ValueField* field : {m_scale, m_height}) {
+        field->setModified(false);  // what is chosen replaces what was typed
+    }
     m_scale->show(m_choice.rescale);
     m_height->show(fileHeight() * m_choice.cmPerUnit());
     const QSignalBlocker quiet(m_unit);
@@ -131,14 +139,21 @@ void AvatarDialog::showChoice() {
 void AvatarDialog::listFacings() {
     const QSignalBlocker quiet(m_facing);
     m_facing->clear();
-    for (const Offered& offered : axes)
-        if (!alongOneLine(offered.axis, m_choice.up)) m_facing->addItem(offered.name, static_cast<int>(offered.axis));
+    for (const Offered& offered : axes) {
+        if (!alongOneLine(offered.axis, m_choice.up)) {
+            m_facing->addItem(offered.name, static_cast<int>(offered.axis));
+        }
+    }
     choose(m_facing, m_choice.facing);
 }
 
 void AvatarDialog::accept() {
-    if (auto* typing = qobject_cast<ValueField*>(focusWidget())) typing->clearFocus();
-    if (m_scale->refused() || m_height->refused()) return;
+    if (auto* typing = qobject_cast<ValueField*>(focusWidget())) {
+        typing->clearFocus();
+    }
+    if (m_scale->refused() || m_height->refused()) {
+        return;
+    }
     QDialog::accept();
 }
 

@@ -37,11 +37,17 @@ constexpr int widthOf(std::string_view words, int large) { return static_cast<in
 template <class Paint>
 void writeWords(std::string_view words, int left, int top, int large, const Paint& paint) {
     for (const char sign : words) {
-        if (sign >= ' ' && sign <= '~')
-            for (int column = 0; column < 5; ++column)
-                for (int row = 0; row < 8; ++row)
-                    if ((letters[static_cast<std::size_t>(sign - ' ')][static_cast<std::size_t>(column)] >> row) & 1U)
-                        for (int k = 0; k < large * large; ++k) paint(left + column * large + k % large, top + row * large + k / large);
+        if (sign >= ' ' && sign <= '~') {
+            for (int column = 0; column < 5; ++column) {
+                for (int row = 0; row < 8; ++row) {
+                    if ((letters[static_cast<std::size_t>(sign - ' ')][static_cast<std::size_t>(column)] >> row) & 1U) {
+                        for (int k = 0; k < large * large; ++k) {
+                            paint(left + column * large + k % large, top + row * large + k / large);
+                        }
+                    }
+                }
+            }
+        }
         left += 6 * large;
     }
 }

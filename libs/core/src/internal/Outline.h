@@ -20,15 +20,21 @@ using Problem = std::optional<std::string>;  // empty: it worked
 // added to Pattern belongs here, so that it moves with the rest.
 template <class Visit>
 void forEachPoint(Pattern& pattern, const Visit& visit) {
-    for (Vertex& v : pattern.vertices) visit(v.position);
+    for (Vertex& v : pattern.vertices) {
+        visit(v.position);
+    }
     for (Edge& e : pattern.edges) {
-        if (e.arc) visit(e.arc->center);
+        if (e.arc) {
+            visit(e.arc->center);
+        }
         if (e.cubic) {
             visit(e.cubic->control1);
             visit(e.cubic->control2);
         }
     }
-    for (InnerPoint& point : pattern.points) visit(point.position);
+    for (InnerPoint& point : pattern.points) {
+        visit(point.position);
+    }
     for (InternalLine& line : pattern.lines) {
         visit(line.start);
         visit(line.end);
@@ -36,7 +42,9 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
             visit(line.cubic->control1);
             visit(line.cubic->control2);
         }
-        for (Vec2& p : line.flat) visit(p);
+        for (Vec2& p : line.flat) {
+            visit(p);
+        }
     }
     for (SymmetryAxis& axis : pattern.axes) {
         visit(axis.start);
@@ -50,7 +58,9 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(pleat.farStart);
         visit(pleat.farEnd);
         visit(pleat.farMiddle);
-        if (pleat.centre) visit(*pleat.centre);
+        if (pleat.centre) {
+            visit(*pleat.centre);
+        }
     }
 }
 

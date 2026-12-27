@@ -28,7 +28,9 @@ PleatsCard::PleatsCard(QWidget* parent) : CardFor("pleats", "Pleats · Enter kee
     const auto kind = [&](Pleats::Kind which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(laid, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) emit kindChosen(which);
+            if (m_what) {
+                emit kindChosen(which);
+            }
             m_count->setFocus();
         });
         m_kinds[static_cast<std::size_t>(which)] = button;
@@ -70,8 +72,9 @@ PleatsCard::PleatsCard(QWidget* parent) : CardFor("pleats", "Pleats · Enter kee
 void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& shown) {
     const std::vector<Field> limited = fields(Pleats{});  // a pull stops at what the layer takes, and a count is whole
     for (const auto& [field, id, text] : {std::tuple{m_count, what.count, shown.count}, {m_depth, what.depth, shown.depth}, {m_hipDown, what.hipDown, shown.hipDown}, {m_hipWidth, what.hipWidth, shown.hipWidth},
-                                          {m_stitchedDown, what.stitchedDown, shown.stitchedDown}, {m_angle, what.angle, shown.angle}, {m_hold, what.hold, shown.hold}, {m_opens, what.opens, shown.opens}})
+                                          {m_stitchedDown, what.stitchedDown, shown.stitchedDown}, {m_angle, what.angle, shown.angle}, {m_hold, what.hold, shown.hold}, {m_opens, what.opens, shown.opens}}) {
         put(field, id, limited.at(id.index).limits, text);
+    }
     m_hipDown->setEnabled(shown.hipLine);
     m_hipWidth->setEnabled(shown.hipLine);
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);

@@ -41,20 +41,27 @@ struct Crumpled {
     {
         std::mt19937 random(7);
         const auto upTo = [&](double most) { return most * static_cast<double>(random() % 10000) / 10000.0; };
-        for (uint32_t y = 0; y < across; ++y)
+        for (uint32_t y = 0; y < across; ++y) {
             for (uint32_t x = 0; x < across; ++x) {
                 flat.push_back({static_cast<double>(x), static_cast<double>(y)});
                 // Rolled up, so that layers lie on layers.
                 const double round = 0.5 * x, out = 2.0 + 0.05 * x;
                 at.push_back(Vec3{out * std::cos(round) + upTo(0.6), flatness * y + upTo(0.6), out * std::sin(round) + upTo(0.6)});
                 const uint32_t here = y * across + x;
-                if (x + 1 < across) sides.push_back({here, here + 1});
-                if (y + 1 < across) sides.push_back({here, here + across});
-                if (x + 1 == across || y + 1 == across) continue;
+                if (x + 1 < across) {
+                    sides.push_back({here, here + 1});
+                }
+                if (y + 1 < across) {
+                    sides.push_back({here, here + across});
+                }
+                if (x + 1 == across || y + 1 == across) {
+                    continue;
+                }
                 sides.push_back({here, here + across + 1});
                 faces.push_back({here, here + 1, here + across + 1});
                 faces.push_back({here, here + across + 1, here + across});
             }
+        }
         sheet.assign(at.size(), 0);
         leftOut.assign(at.size(), 0);
     }
@@ -62,7 +69,9 @@ struct Crumpled {
     void creaseAt(double x)
     {
         crease = x;
-        for (const std::array<uint32_t, 3>& f : faces) layer.push_back((flat[f[0]].x + flat[f[1]].x + flat[f[2]].x) / 3.0 < x ? 0 : 1);
+        for (const std::array<uint32_t, 3>& f : faces) {
+            layer.push_back((flat[f[0]].x + flat[f[1]].x + flat[f[2]].x) / 3.0 < x ? 0 : 1);
+        }
     }
     double crease = std::numeric_limits<double>::infinity();
     [[nodiscard]] std::vector<Touch> found(double reach) const 
@@ -80,23 +89,36 @@ struct Crumpled {
                 return std::ranges::all_of(ones, in) && std::ranges::all_of(others, in);
             };
             const bool oneLayer = on(-1.0) || on(1.0);
-            for (const uint32_t a : ones)
+            for (const uint32_t a : ones) {
                 for (const uint32_t b : others) {
                     const Vec2 way = flat[a] - flat[b];
-                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || (oneLayer && dot(way, way) < 1.5 * 1.5)) return false;
+                    if (leftOut[a] != 0 || leftOut[b] != 0 || a == b || (oneLayer && dot(way, way) < 1.5 * 1.5)) {
+                        return false;
+                    }
                 }
+            }
             return true;
         };
         std::vector<Touch> all;
         const auto tryPair = [&](const Touch& touch) {
-            if (nearestOf(touch, at).apart < reach) all.push_back(touch);
+            if (nearestOf(touch, at).apart < reach) {
+                all.push_back(touch);
+            }
         };
-        for (uint32_t p = 0; p < at.size(); ++p)
-            for (const std::array<uint32_t, 3>& f : faces)
-                if (apart({p}, {f[0], f[1], f[2]})) tryPair({{p, f[0], f[1], f[2]}, false});
-        for (std::size_t s = 0; s < sides.size(); ++s)
-            for (std::size_t o = s + 1; o < sides.size(); ++o)
-                if (apart({sides[s][0], sides[s][1]}, {sides[o][0], sides[o][1]})) tryPair({{sides[s][0], sides[s][1], sides[o][0], sides[o][1]}, true});
+        for (uint32_t p = 0; p < at.size(); ++p) {
+            for (const std::array<uint32_t, 3>& f : faces) {
+                if (apart({p}, {f[0], f[1], f[2]})) {
+                    tryPair({{p, f[0], f[1], f[2]}, false});
+                }
+            }
+        }
+        for (std::size_t s = 0; s < sides.size(); ++s) {
+            for (std::size_t o = s + 1; o < sides.size(); ++o) {
+                if (apart({sides[s][0], sides[s][1]}, {sides[o][0], sides[o][1]})) {
+                    tryPair({{sides[s][0], sides[s][1], sides[o][0], sides[o][1]}, true});
+                }
+            }
+        }
         return all;
     }
 };
@@ -118,18 +140,25 @@ void expectAll(const Crumpled& cloth, double reach, const std::string& which)
 void find(Finds<uint32_t>& finds, std::size_t stretches, uint32_t most)
 {
     std::vector<std::jthread> threads;
-    for (std::size_t stretch = 0; stretch < stretches; ++stretch)
+    for (std::size_t stretch = 0; stretch < stretches; ++stretch) {
         threads.emplace_back([&finds, stretch, most] {
             Finds<uint32_t>::Into found(finds, stretch);
-            for (uint32_t n = 0; stretch == 0 && n < most; ++n) found.push_back(n);
-            if (stretch != 0) found.push_back(most + static_cast<uint32_t>(stretch));
+            for (uint32_t n = 0; stretch == 0 && n < most; ++n) {
+                found.push_back(n);
+            }
+            if (stretch != 0) {
+                found.push_back(most + static_cast<uint32_t>(stretch));
+            }
         });
+    }
 }
 
 std::vector<uint32_t> allOf(const Finds<uint32_t>& finds)
 {
     std::vector<uint32_t> all;
-    for (std::size_t run = 0; run < finds.size(); ++run) all.insert(all.end(), finds[run].begin(), finds[run].end());
+    for (std::size_t run = 0; run < finds.size(); ++run) {
+        all.insert(all.end(), finds[run].begin(), finds[run].end());
+    }
     std::ranges::sort(all);
     return all;
 }
@@ -142,8 +171,12 @@ TEST_CASE("what stretches find in the memory they share is all there, once, also
     for (const uint32_t most : {0U, 1U, 256U, 257U, 5000U, 100000U}) {
         Finds<uint32_t> finds;
         std::vector<uint32_t> expected;
-        for (uint32_t n = 0; n < most; ++n) expected.push_back(n);
-        for (uint32_t stretch = 1; stretch < stretches; ++stretch) expected.push_back(most + stretch);
+        for (uint32_t n = 0; n < most; ++n) {
+            expected.push_back(n);
+        }
+        for (uint32_t stretch = 1; stretch < stretches; ++stretch) {
+            expected.push_back(most + stretch);
+        }
         // The first time there is room for 5000 only; the next time there is for all.
         for (int time = 0; time < 2; ++time) {
             finds.ready(stretches, 5000);
@@ -160,19 +193,27 @@ TEST_CASE("what stretches find in the memory they share is all there, once, also
 TEST_CASE("the search finds just the pairs that trying every pair finds")
 {
     const Crumpled cloth(22);
-    for (const double reach : {0.1, 0.7, 2.5}) expectAll(cloth, reach, "crumpled cloth");
+    for (const double reach : {0.1, 0.7, 2.5}) {
+        expectAll(cloth, reach, "crumpled cloth");
+    }
     expectAll(Crumpled(16), 0.7, "a smaller piece after a larger one");
 
     Crumpled stretched = cloth;
-    for (std::size_t i = 0; i < stretched.at.size(); i += 37) stretched.at[i].y += 15.0;
+    for (std::size_t i = 0; i < stretched.at.size(); i += 37) {
+        stretched.at[i].y += 15.0;
+    }
     expectAll(stretched, 0.7, "cloth with sides many times longer than the rest");
 
     Crumpled apart = cloth;
-    for (std::size_t i = apart.at.size() / 2; i < apart.at.size(); ++i) apart.at[i] = apart.at[i] + Vec3{-4000.0, 2000.0, 9000.0};
+    for (std::size_t i = apart.at.size() / 2; i < apart.at.size(); ++i) {
+        apart.at[i] = apart.at[i] + Vec3{-4000.0, 2000.0, 9000.0};
+    }
     expectAll(apart, 0.7, "cloth that is half here and half far away");
 
     Crumpled partly = cloth;
-    for (std::size_t i = 0; i < partly.at.size(); i += 5) partly.leftOut[i] = 1;
+    for (std::size_t i = 0; i < partly.at.size(); i += 5) {
+        partly.leftOut[i] = 1;
+    }
     expectAll(partly, 0.7, "cloth with particles left out");
 
     expectAll(Crumpled(16, 0.0), 0.7, "cloth pressed into a thin ring");
@@ -196,16 +237,29 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
     const auto tryPair = [&](const Touch& touch) {
         const std::size_t ones = touch.sides ? 2 : 1;
         double nearest = 100.0;
-        for (std::size_t k = 0; k < ones; ++k)
-            for (std::size_t m = ones; m < 4; ++m) nearest = std::min(nearest, length(cloth.flat[touch.who[k]] - cloth.flat[touch.who[m]]));
-        if (nearest == 0.0 || nearest >= 1.5 || nearestOf(touch, cloth.at).apart >= reach) return;
+        for (std::size_t k = 0; k < ones; ++k) {
+            for (std::size_t m = ones; m < 4; ++m) {
+                nearest = std::min(nearest, length(cloth.flat[touch.who[k]] - cloth.flat[touch.who[m]]));
+            }
+        }
+        if (nearest == 0.0 || nearest >= 1.5 || nearestOf(touch, cloth.at).apart >= reach) {
+            return;
+        }
         const auto between = [&](const auto& places) { return length((touch.sides ? places[touch.who[0]] + places[touch.who[1]] : places[touch.who[0]] * 3.0) - places[touch.who[2]] - places[touch.who[3]] - (touch.sides ? decltype(places[0] - places[0]){} : places[touch.who[1]])); };
-        if (between(cloth.at) < 0.8 * between(cloth.flat)) expected.push_back(touch);
+        if (between(cloth.at) < 0.8 * between(cloth.flat)) {
+            expected.push_back(touch);
+        }
     };
-    for (uint32_t p = 0; p < cloth.at.size(); ++p)
-        for (const std::array<uint32_t, 3>& f : cloth.faces) tryPair({{p, f[0], f[1], f[2]}, false});
-    for (std::size_t s = 0; s < cloth.sides.size(); ++s)
-        for (std::size_t o = s + 1; o < cloth.sides.size(); ++o) tryPair({{cloth.sides[s][0], cloth.sides[s][1], cloth.sides[o][0], cloth.sides[o][1]}, true});
+    for (uint32_t p = 0; p < cloth.at.size(); ++p) {
+        for (const std::array<uint32_t, 3>& f : cloth.faces) {
+            tryPair({{p, f[0], f[1], f[2]}, false});
+        }
+    }
+    for (std::size_t s = 0; s < cloth.sides.size(); ++s) {
+        for (std::size_t o = s + 1; o < cloth.sides.size(); ++o) {
+            tryPair({{cloth.sides[s][0], cloth.sides[s][1], cloth.sides[o][0], cloth.sides[o][1]}, true});
+        }
+    }
     EXPECT((others > 0 && expected.size() > others), "some of what is near are neighbours, some are not");
     EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "each pair is found, once");
     EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
@@ -217,8 +271,11 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     // A crease along a line of particles across the sheet: every side whose two ends lie on it.
     const double line = cloth.flat[cloth.flat.size() / 2].x;
     std::vector<std::array<uint32_t, 2>> creased;
-    for (const std::array<uint32_t, 2>& side : cloth.sides)
-        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) creased.push_back(side);
+    for (const std::array<uint32_t, 2>& side : cloth.sides) {
+        if (std::abs(cloth.flat[side[0]].x - line) < 1e-9 && std::abs(cloth.flat[side[1]].x - line) < 1e-9) {
+            creased.push_back(side);
+        }
+    }
     REQUIRE(creased.size() > 5);
     const auto neighbours = [&](const std::vector<std::array<uint32_t, 2>>& creases) {
         Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true, creases}, cloth.leftOut);
@@ -231,7 +288,9 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     const auto across = [&](const Touch& touch) {
         const std::size_t firsts = touch.sides ? 2 : 1;
         double one = 0.0, other = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) (k < firsts ? one : other) += (cloth.flat[touch.who[k]].x - line) / static_cast<double>(k < firsts ? firsts : 4 - firsts);
+        for (std::size_t k = 0; k < 4; ++k) {
+            (k < firsts ? one : other) += (cloth.flat[touch.who[k]].x - line) / static_cast<double>(k < firsts ? firsts : 4 - firsts);
+        }
         return one * other <= 0.0;
     };
     const std::vector<Touch> all = neighbours({});
@@ -305,9 +364,14 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, std::vector<double>(moved.size(), 0.0), near), expected)), "and is found, in the same order");
 
     std::vector<double> nearest(cloth.at.size(), std::numeric_limits<double>::infinity());
-    for (const Touch& touch : all)
-        for (const uint32_t i : touch.who) nearest[i] = std::min(nearest[i], touch.apart);
-    for (uint32_t i = 0; i < cloth.at.size(); ++i) REQUIRE((some.nearestTo(i, cloth.at) == nearest[i]));
+    for (const Touch& touch : all) {
+        for (const uint32_t i : touch.who) {
+            nearest[i] = std::min(nearest[i], touch.apart);
+        }
+    }
+    for (uint32_t i = 0; i < cloth.at.size(); ++i) {
+        REQUIRE((some.nearestTo(i, cloth.at) == nearest[i]));
+    }
 
     const auto goesThrough = [&](uint32_t side, uint32_t face) {
         const Vec3 a = now[cloth.sides[side][0]], b = now[cloth.sides[side][1]], p = now[cloth.faces[face][0]], q = now[cloth.faces[face][1]], r = now[cloth.faces[face][2]];
@@ -316,14 +380,21 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
         return turn(p, q, r, a) != turn(p, q, r, b) && turn(a, b, q, r) == round && turn(a, b, r, p) == round;
     };
     std::set<std::pair<uint32_t, uint32_t>> may;
-    for (const Finds<Nearby::Pierce>* finds : {&some.mayPierce(), &some.movedMayPierce(moved, piercing / 2.0)})
-        for (std::size_t run = 0; run < finds->size(); ++run)
-            for (const auto& [side, face] : (*finds)[run]) may.emplace(side, face);
+    for (const Finds<Nearby::Pierce>* finds : {&some.mayPierce(), &some.movedMayPierce(moved, piercing / 2.0)}) {
+        for (std::size_t run = 0; run < finds->size(); ++run) {
+            for (const auto& [side, face] : (*finds)[run]) {
+                may.emplace(side, face);
+            }
+        }
+    }
     std::set<std::pair<uint32_t, uint32_t>> pairs;
-    for (const Touch& touch : all)
-        if (touch.sides) pairs.emplace(touch.which[0], touch.which[1]);
+    for (const Touch& touch : all) {
+        if (touch.sides) {
+            pairs.emplace(touch.which[0], touch.which[1]);
+        }
+    }
     std::size_t through = 0;
-    for (uint32_t side = 0; side < cloth.sides.size(); ++side)
+    for (uint32_t side = 0; side < cloth.sides.size(); ++side) {
         for (uint32_t face = 0; face < cloth.faces.size(); ++face) {
             const auto isPair = [&](uint32_t other) { return pairs.contains({std::min(side, other), std::max(side, other)}); };
             bool any = false;
@@ -331,10 +402,13 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
                 REQUIRE((some.isPair(cloth.at, side, other) == isPair(other)));
                 any = any || isPair(other);
             }
-            if (!any || !goesThrough(side, face)) continue;
+            if (!any || !goesThrough(side, face)) {
+                continue;
+            }
             ++through;
             REQUIRE(may.contains({side, face}));
         }
+    }
     EXPECT((through > 0), "cloth goes through cloth after it moved, and each place is among those that may");
 }
 
@@ -369,10 +443,15 @@ TEST_CASE("what is sewn together passes by each other's neighbours")
     std::vector<Touch> expected = cloth.foundInTurn(1.5);
     std::erase_if(expected, [&](const Touch& touch) {
         const std::size_t firsts = touch.sides ? 2 : 1;
-        for (std::size_t a = 0; a < firsts; ++a)
-            for (std::size_t b = firsts; b < 4; ++b)
-                for (const auto& [one, other] : {std::pair{0U, further}, std::pair{further, 0U}})
-                    if ((touch.who[a] == one && nextTo(touch.who[b], other)) || (touch.who[b] == one && nextTo(touch.who[a], other))) return true;
+        for (std::size_t a = 0; a < firsts; ++a) {
+            for (std::size_t b = firsts; b < 4; ++b) {
+                for (const auto& [one, other] : {std::pair{0U, further}, std::pair{further, 0U}}) {
+                    if ((touch.who[a] == one && nextTo(touch.who[b], other)) || (touch.who[b] == one && nextTo(touch.who[a], other))) {
+                        return true;
+                    }
+                }
+            }
+        }
         return false;
     });
     EXPECT((expected.size() < cloth.foundInTurn(1.5).size()), "some pairs are passed by for the stitch");

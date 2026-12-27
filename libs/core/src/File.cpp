@@ -107,29 +107,57 @@ Dart dartOfDepthAndTail(const std::vector<Expr>& saved) {
 // What an operation holds besides formulas and references: one number each, a dart two.
 // Written as extras() gives them, read back by setExtras().
 std::vector<long long> extras(const OpData& data) {
-    if (const Instance* instance = std::get_if<Instance>(&data)) return {instance->mirrored ? 1 : 0, instance->exact ? 1 : 0};
-    if (const Offcut* offcut = std::get_if<Offcut>(&data)) return {static_cast<long long>(OpId(offcut->of).value)};
-    if (const Cut* cut = std::get_if<Cut>(&data)) return {cut->keep == Cut::Side::Right ? 1 : 0};
-    if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
-    if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
-    if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
-    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
-    if (const AddPoint* point = std::get_if<AddPoint>(&data)) return {static_cast<long long>(point->measured)};
-    if (const Dart* dart = std::get_if<Dart>(&data)) return {static_cast<long long>(dart->measured), static_cast<long long>(dart->legs)};
+    if (const Instance* instance = std::get_if<Instance>(&data)) {
+        return {instance->mirrored ? 1 : 0, instance->exact ? 1 : 0};
+    }
+    if (const Offcut* offcut = std::get_if<Offcut>(&data)) {
+        return {static_cast<long long>(OpId(offcut->of).value)};
+    }
+    if (const Cut* cut = std::get_if<Cut>(&data)) {
+        return {cut->keep == Cut::Side::Right ? 1 : 0};
+    }
+    if (const Mirror* mirror = std::get_if<Mirror>(&data)) {
+        return {mirror->appliedLast ? 1 : 0};
+    }
+    if (const SetLength* set = std::get_if<SetLength>(&data)) {
+        return {static_cast<long long>(set->keeping)};
+    }
+    if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) {
+        return {static_cast<long long>(set->keeping)};
+    }
+    if (const Pleats* pleats = std::get_if<Pleats>(&data)) {
+        return {static_cast<long long>(pleats->kind)};
+    }
+    if (const AddPoint* point = std::get_if<AddPoint>(&data)) {
+        return {static_cast<long long>(point->measured)};
+    }
+    if (const Dart* dart = std::get_if<Dart>(&data)) {
+        return {static_cast<long long>(dart->measured), static_cast<long long>(dart->legs)};
+    }
     return {};
 }
 bool setExtras(OpData& data, const std::vector<long long>& values) {
     // A point saved without how its place is measured is at a share of its edge.
-    if (std::holds_alternative<AddPoint>(data) && values.empty()) return true;
+    if (std::holds_alternative<AddPoint>(data) && values.empty()) {
+        return true;
+    }
     const std::size_t wanted = extras(data).size();
-    if (values.size() != wanted) return false;
+    if (values.size() != wanted) {
+        return false;
+    }
     if (AddPoint* point = std::get_if<AddPoint>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) return false;  // not a way of measuring we know
+        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) {
+            return false;  // not a way of measuring we know
+        }
         point->measured = static_cast<AddPoint::Measured>(values[0]);
     }
     if (Dart* dart = std::get_if<Dart>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) return false;  // not a way of measuring we know
-        if (values[1] < 0 || values[1] > static_cast<long long>(Dart::Legs::Convex)) return false;           // not a kind of leg we know
+        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) {
+            return false;  // not a way of measuring we know
+        }
+        if (values[1] < 0 || values[1] > static_cast<long long>(Dart::Legs::Convex)) {
+            return false;  // not a kind of leg we know
+        }
         dart->measured = static_cast<AddPoint::Measured>(values[0]);
         dart->legs = static_cast<Dart::Legs>(values[1]);
     }
@@ -137,19 +165,31 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
         instance->mirrored = values[0] != 0;
         instance->exact = values[1] != 0;
     }
-    if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
-    if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
-    if (Mirror* mirror = std::get_if<Mirror>(&data)) mirror->appliedLast = values[0] != 0;
+    if (Offcut* offcut = std::get_if<Offcut>(&data)) {
+        offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
+    }
+    if (Cut* cut = std::get_if<Cut>(&data)) {
+        cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
+    }
+    if (Mirror* mirror = std::get_if<Mirror>(&data)) {
+        mirror->appliedLast = values[0] != 0;
+    }
     if (SetLength* set = std::get_if<SetLength>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) return false;  // not a way of keeping we know
+        if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) {
+            return false;  // not a way of keeping we know
+        }
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
     }
     if (SetLineLength* set = std::get_if<SetLineLength>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) return false;
+        if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) {
+            return false;
+        }
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
     }
     if (Pleats* pleats = std::get_if<Pleats>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) return false;  // not a kind of pleat we know
+        if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) {
+            return false;  // not a kind of pleat we know
+        }
         pleats->kind = static_cast<Pleats::Kind>(values[0]);
     }
     return true;
@@ -167,9 +207,14 @@ void add(std::string& out, std::format_string<Values...> format, Values&&... val
 std::string quoted(const std::string& text) {
     std::string out = "\"";
     for (const char c : text) {
-        if (c == '"' || c == '\\') out += '\\';
-        if (c == '\n') out += "\\n";
-        else out += c;
+        if (c == '"' || c == '\\') {
+            out += '\\';
+        }
+        if (c == '\n') {
+            out += "\\n";
+        } else {
+            out += c;
+        }
     }
     return out + "\"";
 }
@@ -189,14 +234,20 @@ void write(std::string& out, const ExprNode& node) {
     case Kind::Max: out += " max"; break;
     case Kind::Abs: out += " abs"; break;
     }
-    if (node.a) write(out, *node.a);
-    if (node.b) write(out, *node.b);
+    if (node.a) {
+        write(out, *node.a);
+    }
+    if (node.b) {
+        write(out, *node.b);
+    }
 }
 void write(std::string& out, const Expr& expr) { write(out, ExprAccess::node(expr)); }
 
 void writeVia(std::string& out, const std::vector<OpId>& via) {
     add(out, " {}", via.size());
-    for (OpId op : via) add(out, " {}", op.value);
+    for (OpId op : via) {
+        add(out, " {}", op.value);
+    }
 }
 void write(std::string& out, const EdgeRef& edge) {
     add(out, " e {} {}", edge.op.value, edge.role);
@@ -209,8 +260,11 @@ void write(std::string& out, const Reference& reference) {
         add(out, " c {} {}", corner->op.value, corner->role);
         writeVia(out, corner->via);
     } else if (const LineRef* line = std::get_if<LineRef>(&reference)) {
-        if (line->fold == 0) add(out, " l {}", line->op.value);
-        else add(out, " f {} {}", line->op.value, line->fold);
+        if (line->fold == 0) {
+            add(out, " l {}", line->op.value);
+        } else {
+            add(out, " f {} {}", line->op.value, line->fold);
+        }
     } else {
         add(out, " P {}", std::get<PanelId>(reference).value);
     }
@@ -221,11 +275,16 @@ void write(std::string& out, const Reference& reference) {
 // point and triangle.
 void write(std::string& out, const Avatar& avatar) {
     add(out, "avatar {} {} {}\n", quoted(avatar.name), avatar.surface.points.size(), avatar.surface.triangles.size());
-    if (const AvatarImport& as = avatar.readAs; as != AvatarImport{})
+    if (const AvatarImport& as = avatar.readAs; as != AvatarImport{}) {
         add(out, "import {} {} {} {} {} {} {}\n", as.unit, as.rescale, axisNames[std::to_underlying(as.up)],
             axisNames[std::to_underlying(as.facing)], as.moved.x, as.moved.y, as.moved.z);
-    for (const Vec3& p : avatar.surface.points) add(out, "v {} {} {}\n", p.x, p.y, p.z);
-    for (const auto& [a, b, c] : avatar.surface.triangles) add(out, "t {} {} {}\n", a, b, c);
+    }
+    for (const Vec3& p : avatar.surface.points) {
+        add(out, "v {} {} {}\n", p.x, p.y, p.z);
+    }
+    for (const auto& [a, b, c] : avatar.surface.triangles) {
+        add(out, "t {} {} {}\n", a, b, c);
+    }
 }
 
 // How the scene was left: a line for each thing deactivated ("frozen", the word
@@ -241,40 +300,87 @@ void write(std::string& out, const Avatar& avatar) {
 // searched for and how much further round it ("n"), and one for each that was stopped ("r"), and one for where each was
 // when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
 void write(std::string& out, const SceneState& state) {
-    for (PanelId panel : state.inactive) add(out, "frozen {}\n", panel.value);
-    for (PanelId panel : state.frozen) add(out, "still {}\n", panel.value);
-    for (PanelId panel : state.hidden) add(out, "hidden {}\n", panel.value);
-    for (SeamId seam : state.hiddenSeams) add(out, "hiddenseam {}\n", seam.value);
-    for (MeasurementId measurement : state.hiddenMeasurements) add(out, "hiddenmeasure {}\n", measurement.value);
-    if (state.bodyHidden) out += "body hidden\n";
-    if (state.bodySeeThrough) out += "body seethrough\n";
-    if (state.groundOff) out += "ground off\n";
-    if (!state.drape) return;
+    for (PanelId panel : state.inactive) {
+        add(out, "frozen {}\n", panel.value);
+    }
+    for (PanelId panel : state.frozen) {
+        add(out, "still {}\n", panel.value);
+    }
+    for (PanelId panel : state.hidden) {
+        add(out, "hidden {}\n", panel.value);
+    }
+    for (SeamId seam : state.hiddenSeams) {
+        add(out, "hiddenseam {}\n", seam.value);
+    }
+    for (MeasurementId measurement : state.hiddenMeasurements) {
+        add(out, "hiddenmeasure {}\n", measurement.value);
+    }
+    if (state.bodyHidden) {
+        out += "body hidden\n";
+    }
+    if (state.bodySeeThrough) {
+        out += "body seethrough\n";
+    }
+    if (state.groundOff) {
+        out += "ground off\n";
+    }
+    if (!state.drape) {
+        return;
+    }
     add(out, "drape {} {:d} {}", state.drape->time, state.drape->sewing, state.drape->panels.size());
-    if (state.drape->eagerness != 1.0) add(out, " eager {}", state.drape->eagerness);
-    if (const PushedOut& pushed = state.drape->pushedOut; pushed != PushedOut{} || state.drape->eagerness != 1.0)
+    if (state.drape->eagerness != 1.0) {
+        add(out, " eager {}", state.drape->eagerness);
+    }
+    if (const PushedOut& pushed = state.drape->pushedOut; pushed != PushedOut{} || state.drape->eagerness != 1.0) {
         add(out, " pushed {} {} {} {} {} {}", pushed.between, pushed.fewest[0], pushed.fewest[1], pushed.inVain[0], pushed.inVain[1], pushed.leftSome);
-    if (state.drape->searchedWithin > 0.0) add(out, " searched {}", state.drape->searchedWithin);
-    if (const auto& [inVain, since, together] = state.drape->lookedForParts; inVain != 0 || since != 0 || together != 0) add(out, " parts {} {} {}", inVain, since, together);
+    }
+    if (state.drape->searchedWithin > 0.0) {
+        add(out, " searched {}", state.drape->searchedWithin);
+    }
+    if (const auto& [inVain, since, together] = state.drape->lookedForParts; inVain != 0 || since != 0 || together != 0) {
+        add(out, " parts {} {} {}", inVain, since, together);
+    }
     out += '\n';
     for (const DrapedPanel& cloth : state.drape->panels) {
         const std::size_t particles = std::min(cloth.flat.size(), cloth.at.size());
         add(out, "cloth {} {} {} {} {}", cloth.panel.value, cloth.anchor.x, cloth.anchor.y, particles, cloth.triangles.size());
-        if (cloth.draped) out += " draped";
-        if (cloth.eagernessOfParts != 1.0) add(out, " eager {}", cloth.eagernessOfParts);
-        if (cloth.leastOfParts) add(out, " least {}", *cloth.leastOfParts);
-        if (cloth.goesWith) add(out, " with {}", cloth.goesWith->value);
+        if (cloth.draped) {
+            out += " draped";
+        }
+        if (cloth.eagernessOfParts != 1.0) {
+            add(out, " eager {}", cloth.eagernessOfParts);
+        }
+        if (cloth.leastOfParts) {
+            add(out, " least {}", *cloth.leastOfParts);
+        }
+        if (cloth.goesWith) {
+            add(out, " with {}", cloth.goesWith->value);
+        }
         out += '\n';
-        for (std::size_t i = 0; i < particles; ++i)
+        for (std::size_t i = 0; i < particles; ++i) {
             add(out, "d {} {} {} {} {}\n", cloth.flat[i].x, cloth.flat[i].y, cloth.at[i].x, cloth.at[i].y, cloth.at[i].z);
-        for (const auto& [a, b, c] : cloth.triangles) add(out, "f {} {} {}\n", a, b, c);
-        if (cloth.speed.size() == particles)
-            for (const Vec3& speed : cloth.speed) add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
-        if (cloth.searchedAt.size() == particles)
-            for (const auto& [at, further] : cloth.searchedAt) add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
-        for (const auto& [particle, asked] : cloth.stopped) add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
-        if (cloth.skinFoundAt.size() == particles)
-            for (const Vec3& at : cloth.skinFoundAt) add(out, "k {} {} {}\n", at.x, at.y, at.z);
+        }
+        for (const auto& [a, b, c] : cloth.triangles) {
+            add(out, "f {} {} {}\n", a, b, c);
+        }
+        if (cloth.speed.size() == particles) {
+            for (const Vec3& speed : cloth.speed) {
+                add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
+            }
+        }
+        if (cloth.searchedAt.size() == particles) {
+            for (const auto& [at, further] : cloth.searchedAt) {
+                add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
+            }
+        }
+        for (const auto& [particle, asked] : cloth.stopped) {
+            add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
+        }
+        if (cloth.skinFoundAt.size() == particles) {
+            for (const Vec3& at : cloth.skinFoundAt) {
+                add(out, "k {} {} {}\n", at.x, at.y, at.z);
+            }
+        }
     }
 }
 
@@ -287,49 +393,74 @@ std::string toText(const Document& doc, const SceneState& state) {
         add(out, "parameter {} {}", id.value, quoted(parameter.name));
         write(out, parameter.value);
         // A length says nothing: it is what a parameter is unless told.
-        if (parameter.unit != Unit::Length) add(out, " unit {}", unitNames[std::to_underlying(parameter.unit)]);
+        if (parameter.unit != Unit::Length) {
+            add(out, " unit {}", unitNames[std::to_underlying(parameter.unit)]);
+        }
         out += '\n';
     }
     // The one fabric of a new document says nothing.
-    if (const std::vector<FabricId> fabrics = doc.fabrics(); fabrics != std::vector{FabricId{}} || doc.get(fabrics.front()) != Fabric{})
+    if (const std::vector<FabricId> fabrics = doc.fabrics(); fabrics != std::vector{FabricId{}} || doc.get(fabrics.front()) != Fabric{}) {
         for (FabricId id : fabrics) {
             const Fabric& fabric = doc.get(id);
             add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
-            if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
+            if (fabric.back) {
+                add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
+            }
             add(out, " physics {} {} {}", fabric.weight, fabric.stiffnessWarp, fabric.friction);
-            if (fabric.stiffnessWeft != fabric.stiffnessWarp) add(out, " weft {}", fabric.stiffnessWeft);
+            if (fabric.stiffnessWeft != fabric.stiffnessWarp) {
+                add(out, " weft {}", fabric.stiffnessWeft);
+            }
             add(out, " stretch {} {} {}", fabric.stretchWarp, fabric.stretchWeft, fabric.stretchBias);
             add(out, " damping {}", fabric.damping);
             out += '\n';
         }
+    }
     for (PanelId id : doc.panels()) {
         const Panel& panel = doc.get(id);
         add(out, "panel {} {} {:d} {} {} {}", id.value, quoted(panel.name), panel.construction, panel.at.x, panel.at.y, panel.angle);
-        if (panel.particleDistance) add(out, " {}", *panel.particleDistance);
+        if (panel.particleDistance) {
+            add(out, " {}", *panel.particleDistance);
+        }
         out += '\n';
         if (const Arrangement& in = panel.arrangement; in.placed) {
             add(out, "arrange {} {} {} {} {} {} {}", in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap);
-            if (in.anchor) add(out, " {} {}", in.anchor->x, in.anchor->y);
+            if (in.anchor) {
+                add(out, " {} {}", in.anchor->x, in.anchor->y);
+            }
             out += '\n';
         }
         // Next to the body says nothing: it is what a panel is unless told.
-        if (panel.wearOrder != 0) add(out, "worn {}\n", panel.wearOrder);
-        if (panel.fabric) add(out, "panelfabric {}\n", panel.fabric->value);
-        if (panel.grain) add(out, "grain {}\n", *panel.grain);
+        if (panel.wearOrder != 0) {
+            add(out, "worn {}\n", panel.wearOrder);
+        }
+        if (panel.fabric) {
+            add(out, "panelfabric {}\n", panel.fabric->value);
+        }
+        if (panel.grain) {
+            add(out, "grain {}\n", *panel.grain);
+        }
         for (OpId op : doc.operations(id)) {
             const OpData& data = doc.get(op);
             add(out, "op {} {} {:d}", op.value, typeNames[data.index()], doc.enabled(op));
             const std::vector<Field> formulas = fields(data);
             add(out, " {}", formulas.size());
-            for (const Field& field : formulas) write(out, field.value);
+            for (const Field& field : formulas) {
+                write(out, field.value);
+            }
             const std::vector<ReferenceField> slots = references(data);
             add(out, " {}", slots.size());
-            for (const ReferenceField& slot : slots) write(out, slot.value);
+            for (const ReferenceField& slot : slots) {
+                write(out, slot.value);
+            }
             const std::vector<long long> more = extras(data);
             add(out, " {}", more.size());
-            for (long long value : more) add(out, " {}", value);
+            for (long long value : more) {
+                add(out, " {}", value);
+            }
             // A layer with no name of its own says nothing: it is called by its kind.
-            if (const std::string& name = doc.name(op); !name.empty()) add(out, " {}", quoted(name));
+            if (const std::string& name = doc.name(op); !name.empty()) {
+                add(out, " {}", quoted(name));
+            }
             out += '\n';
         }
     }
@@ -347,21 +478,33 @@ std::string toText(const Document& doc, const SceneState& state) {
                 add(out, " {} {:d}", stretch.to.at, stretch.forwards);
             }
         }
-        if (seam.fold != 0.0) add(out, " fold {}", seam.fold);
-        if (seam.opens != 0.0) add(out, " opens {}", seam.opens);
-        if (seam.hold != 1.0) add(out, " hold {}", seam.hold);
+        if (seam.fold != 0.0) {
+            add(out, " fold {}", seam.fold);
+        }
+        if (seam.opens != 0.0) {
+            add(out, " opens {}", seam.opens);
+        }
+        if (seam.hold != 1.0) {
+            add(out, " hold {}", seam.hold);
+        }
         out += seam.on ? "\n" : " off\n";
     }
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
         add(out, "measure {} {} {} {}", id.value, quoted(measured.name), lieNames[std::to_underlying(measured.lie)], measured.length);
-        for (const SurfaceSpot& spot : measured.spots) add(out, " {} {} {}", spot.triangle, spot.u, spot.v);
+        for (const SurfaceSpot& spot : measured.spots) {
+            add(out, " {} {} {}", spot.triangle, spot.u, spot.v);
+        }
         out += '\n';
-        if (measured.ease != 0.0) add(out, "ease {} {} {:d}\n", id.value, measured.ease, measured.easeInPercent);
+        if (measured.ease != 0.0) {
+            add(out, "ease {} {} {:d}\n", id.value, measured.ease, measured.easeInPercent);
+        }
     }
     write(out, state);
-    if (doc.avatar()) write(out, *doc.avatar());
+    if (doc.avatar()) {
+        write(out, *doc.avatar());
+    }
     add(out, "{}\n", lastLine);
     return out;
 }
@@ -381,7 +524,9 @@ std::optional<OpData> emptyOperation(std::size_t index, std::index_sequence<I...
 template <std::size_t N>
 std::optional<std::size_t> placeOf(const std::array<std::string_view, N>& names, std::string_view name) {
     const auto found = std::ranges::find(names, name);
-    if (found == names.end()) return std::nullopt;
+    if (found == names.end()) {
+        return std::nullopt;
+    }
     return static_cast<std::size_t>(found - names.begin());
 }
 
@@ -400,14 +545,20 @@ public:
     }
     std::string word() {
         skipSpaces();
-        if (m_at >= m_line.size()) throw Problem{"the line ends too soon"};
+        if (m_at >= m_line.size()) {
+            throw Problem{"the line ends too soon"};
+        }
         std::string out;
         if (m_line[m_at] == '"') {
             ++m_at;
             while (true) {
-                if (m_at >= m_line.size()) throw Problem{"a name's closing quote is missing"};
+                if (m_at >= m_line.size()) {
+                    throw Problem{"a name's closing quote is missing"};
+                }
                 const char c = m_line[m_at++];
-                if (c == '"') break;
+                if (c == '"') {
+                    break;
+                }
                 if (c == '\\' && m_at < m_line.size()) {
                     const char next = m_line[m_at++];
                     out += next == 'n' ? '\n' : next;
@@ -417,12 +568,16 @@ public:
             }
             return out;
         }
-        while (m_at < m_line.size() && m_line[m_at] != ' ' && m_line[m_at] != '\t') out += m_line[m_at++];
+        while (m_at < m_line.size() && m_line[m_at] != ' ' && m_line[m_at] != '\t') {
+            out += m_line[m_at++];
+        }
         return out;
     }
     long long whole() {
         const std::string text = word();
-        if (const std::optional<long long> value = readNumber<long long>(text)) return *value;
+        if (const std::optional<long long> value = readNumber<long long>(text)) {
+            return *value;
+        }
         throw Problem{std::format("\"{}\" should be a whole number", text)};
     }
     uint32_t id() { return idFrom(1, "an id is out of range"); }
@@ -430,13 +585,17 @@ public:
     uint32_t chosen() { return idFrom(0, "a reference is out of range"); }
     std::size_t count(std::size_t most = 1000) {
         const long long value = whole();
-        if (value < 0 || std::cmp_greater(value, most)) throw Problem{"a count is out of range"};
+        if (value < 0 || std::cmp_greater(value, most)) {
+            throw Problem{"a count is out of range"};
+        }
         return static_cast<std::size_t>(value);
     }
     // A number: every one in a file is a real one, so "nan" and "inf" are not.
     double real() {
         const std::string text = word();
-        if (const std::optional<double> value = readNumber<double>(text); value && std::isfinite(*value)) return *value;
+        if (const std::optional<double> value = readNumber<double>(text); value && std::isfinite(*value)) {
+            return *value;
+        }
         throw Problem{std::format("\"{}\" should be a number", text)};
     }
     // Points, as their numbers in turn. (Braces read them in the order written.)
@@ -445,19 +604,24 @@ public:
     // The window writes none outside these, so one that is has been damaged.
     double particleDistance() {
         const double value = real();
-        if (value < finestParticleDistance || value > coarsestParticleDistance)
+        if (value < finestParticleDistance || value > coarsestParticleDistance) {
             throw Problem{std::format("the particle distance must be between {:g} and {:g} cm", finestParticleDistance, coarsestParticleDistance)};
+        }
         return value;
     }
 
 private:
     uint32_t idFrom(long long least, const char* otherwise) {
         const long long value = whole();
-        if (value < least || value > 4000000000LL) throw Problem{otherwise};
+        if (value < least || value > 4000000000LL) {
+            throw Problem{otherwise};
+        }
         return static_cast<uint32_t>(value);
     }
     void skipSpaces() {
-        while (m_at < m_line.size() && (m_line[m_at] == ' ' || m_line[m_at] == '\t')) ++m_at;
+        while (m_at < m_line.size() && (m_line[m_at] == ' ' || m_line[m_at] == '\t')) {
+            ++m_at;
+        }
     }
     std::string_view m_line;
     std::size_t m_at = 0;
@@ -469,28 +633,54 @@ private:
 constexpr int deepestFormula = 1000;
 
 Expr readExpr(Words& words, int depth = 0) {
-    if (depth > deepestFormula) throw Problem{"a formula is nested too deeply"};
+    if (depth > deepestFormula) {
+        throw Problem{"a formula is nested too deeply"};
+    }
     const std::string head = words.word();
-    if (head == "n") return Expr(words.real());
-    if (head == "p") return Expr(Param{words.id()});
-    if (head == "m") return Expr(MeasurementId{words.id()});
+    if (head == "n") {
+        return Expr(words.real());
+    }
+    if (head == "p") {
+        return Expr(Param{words.id()});
+    }
+    if (head == "m") {
+        return Expr(MeasurementId{words.id()});
+    }
     const auto next = [&] { return readExpr(words, depth + 1); };
-    if (head == "neg") return ExprAccess::make(ExprNode{Kind::Negate, 0.0, {}, ExprAccess::share(next()), nullptr});
-    if (head == "abs") return abs(next());
+    if (head == "neg") {
+        return ExprAccess::make(ExprNode{Kind::Negate, 0.0, {}, ExprAccess::share(next()), nullptr});
+    }
+    if (head == "abs") {
+        return abs(next());
+    }
     const Expr a = next();
     const Expr b = next();
-    if (head == "+") return a + b;
-    if (head == "-") return a - b;
-    if (head == "*") return a * b;
-    if (head == "/") return a / b;
-    if (head == "min") return min(a, b);
-    if (head == "max") return max(a, b);
+    if (head == "+") {
+        return a + b;
+    }
+    if (head == "-") {
+        return a - b;
+    }
+    if (head == "*") {
+        return a * b;
+    }
+    if (head == "/") {
+        return a / b;
+    }
+    if (head == "min") {
+        return min(a, b);
+    }
+    if (head == "max") {
+        return max(a, b);
+    }
     throw Problem{std::format("\"{}\" is not part of a formula", head)};
 }
 
 std::vector<OpId> readVia(Words& words) {
     std::vector<OpId> via(words.count());
-    for (OpId& op : via) op = OpId{words.id()};
+    for (OpId& op : via) {
+        op = OpId{words.id()};
+    }
     return via;
 }
 Reference readReference(Words& words) {
@@ -498,23 +688,35 @@ Reference readReference(Words& words) {
     const uint32_t target = words.chosen();
     if (kind == "e" || kind == "c") {
         const long long role = words.whole();
-        if (role < 0 || role > 65535) throw Problem{"a reference is out of range"};
+        if (role < 0 || role > 65535) {
+            throw Problem{"a reference is out of range"};
+        }
         std::vector<OpId> via = readVia(words);
-        if (kind == "e") return EdgeRef{OpId{target}, static_cast<uint16_t>(role), std::move(via)};
+        if (kind == "e") {
+            return EdgeRef{OpId{target}, static_cast<uint16_t>(role), std::move(via)};
+        }
         return CornerRef{OpId{target}, static_cast<uint16_t>(role), std::move(via)};
     }
-    if (kind == "l") return LineRef{OpId{target}};
+    if (kind == "l") {
+        return LineRef{OpId{target}};
+    }
     if (kind == "f") {
         const long long fold = words.whole();
-        if (fold < 1 || fold > 65535) throw Problem{"a reference is out of range"};
+        if (fold < 1 || fold > 65535) {
+            throw Problem{"a reference is out of range"};
+        }
         return LineRef{OpId{target}, static_cast<uint16_t>(fold)};
     }
-    if (kind == "P") return PanelId{target};
+    if (kind == "P") {
+        return PanelId{target};
+    }
     throw Problem{std::format("\"{}\" is not a kind of reference", kind)};
 }
 EdgeRef readEdge(Words& words) {
     const Reference reference = readReference(words);
-    if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) return *edge;
+    if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) {
+        return *edge;
+    }
     throw Problem{"an edge was expected"};
 }
 
@@ -528,7 +730,9 @@ struct ReadingAvatar {
 
 Axis readAxis(Words& words) {
     const std::string name = words.word();
-    if (const std::optional<std::size_t> place = placeOf(axisNames, name)) return static_cast<Axis>(*place);
+    if (const std::optional<std::size_t> place = placeOf(axisNames, name)) {
+        return static_cast<Axis>(*place);
+    }
     throw Problem{std::format("\"{}\" is not an axis", name)};
 }
 
@@ -537,12 +741,18 @@ Axis readAxis(Words& words) {
 AvatarImport readImport(Words& words) {
     AvatarImport as;
     as.unit = words.real();
-    if (as.unit <= 0.0) throw Problem{"the unit of the avatar's file must be above 0"};
+    if (as.unit <= 0.0) {
+        throw Problem{"the unit of the avatar's file must be above 0"};
+    }
     as.rescale = words.real();
-    if (as.rescale <= 0.0) throw Problem{"the avatar's scale must be above 0"};
+    if (as.rescale <= 0.0) {
+        throw Problem{"the avatar's scale must be above 0"};
+    }
     as.up = readAxis(words);
     as.facing = readAxis(words);
-    if (alongOneLine(as.up, as.facing)) throw Problem{"the avatar cannot face along the axis that is up"};
+    if (alongOneLine(as.up, as.facing)) {
+        throw Problem{"the avatar cannot face along the axis that is up"};
+    }
     as.moved = words.vec3();
     return as;
 }
@@ -552,7 +762,9 @@ std::array<uint32_t, 3> readTriangle(Words& words, std::size_t count, const char
     std::array<uint32_t, 3> triangle{};
     for (uint32_t& corner : triangle) {
         const long long point = words.whole();
-        if (point < 0 || std::cmp_greater_equal(point, count)) throw Problem{otherwise};
+        if (point < 0 || std::cmp_greater_equal(point, count)) {
+            throw Problem{otherwise};
+        }
         corner = static_cast<uint32_t>(point);
     }
     return triangle;
@@ -567,7 +779,9 @@ struct ReadingDrape {
     // Whether everything that was announced has come.
     bool whole(const SavedDrape& drape) const { return drape.panels.size() == panels && latestWhole(drape); }
     bool latestWhole(const SavedDrape& drape) const {
-        if (drape.panels.empty()) return true;
+        if (drape.panels.empty()) {
+            return true;
+        }
         const DrapedPanel& latest = drape.panels.back();
         const auto allOrNone = [&](const auto& some) { return some.empty() || some.size() == particles; };
         return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) && allOrNone(latest.searchedAt) && allOrNone(latest.skinFoundAt);
@@ -582,20 +796,28 @@ public:
         while (!text.empty()) {
             const std::size_t end = text.find('\n');
             std::string_view line = text.substr(0, end);
-            if (line.ends_with('\r')) line.remove_suffix(1);  // git and editors on Windows may change the line ends
+            if (line.ends_with('\r')) {
+                line.remove_suffix(1);  // git and editors on Windows may change the line ends
+            }
             text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
             ++m_lineNumber;
             try {
                 Words words(line);
-                if (words.done()) continue;
+                if (words.done()) {
+                    continue;
+                }
                 const std::string what = words.word();
                 if (m_version == 0) {
                     readFirstLine(what, words);
                     continue;
                 }
-                if (m_ended) throw Problem{"there is more after the end of the file"};
+                if (m_ended) {
+                    throw Problem{"there is more after the end of the file"};
+                }
                 readLine(what, words);
-                if (!words.done()) throw Problem{"there is more on the line than expected"};
+                if (!words.done()) {
+                    throw Problem{"there is more on the line than expected"};
+                }
             } catch (const Problem& problem) {
                 return FileError{m_lineNumber, problem.message};
             }
@@ -605,11 +827,17 @@ public:
 
 private:
     void readFirstLine(const std::string& what, Words& words) {
-        if (what != programWord) throw Problem{"this is not a Twintailor file"};
+        if (what != programWord) {
+            throw Problem{"this is not a Twintailor file"};
+        }
         const long long version = words.whole();
-        if (version < 1 || version > formatVersion) throw Problem{"this file was written by a newer version"};
+        if (version < 1 || version > formatVersion) {
+            throw Problem{"this file was written by a newer version"};
+        }
         m_version = version;
-        if (m_version < 5) m_doc.set(FabricId{}, asBefore(Fabric{}));
+        if (m_version < 5) {
+            m_doc.set(FabricId{}, asBefore(Fabric{}));
+        }
     }
 
     // Before a fabric had a stretch and a damping of its own, none did.
@@ -656,27 +884,37 @@ private:
             {lastLine, &Reader::readEnd},
         });
         const auto* kind = findBy(kinds, what, &std::pair<std::string_view, Read>::first);
-        if (!kind) throw Problem{std::format("\"{}\" is not something this version knows", what)};
+        if (!kind) {
+            throw Problem{std::format("\"{}\" is not something this version knows", what)};
+        }
         (this->*kind->second)(words);
     }
 
     // What can only be told once the last line has been read.
     std::variant<SavedScene, FileError> finish() {
-        if (m_version == 0) return FileError{0, "the file is empty"};
-        if (m_state.drape && !m_drape.whole(*m_state.drape)) return FileError{m_drape.line, "the draped cloth is cut short: the file is incomplete"};
+        if (m_version == 0) {
+            return FileError{0, "the file is empty"};
+        }
+        if (m_state.drape && !m_drape.whole(*m_state.drape)) {
+            return FileError{m_drape.line, "the draped cloth is cut short: the file is incomplete"};
+        }
         if (m_body.avatar) {
-            if (m_body.avatar->surface.points.size() != m_body.points || m_body.avatar->surface.triangles.size() != m_body.triangles)
+            if (m_body.avatar->surface.points.size() != m_body.points || m_body.avatar->surface.triangles.size() != m_body.triangles) {
                 return FileError{m_body.line, "the avatar is cut short: the file is incomplete"};
+            }
             m_doc.setAvatar(std::move(m_body.avatar));
         }
-        if (m_version >= 2 && !m_ended)
+        if (m_version >= 2 && !m_ended) {
             return FileError{m_lineNumber, "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
+        }
         return SavedScene{std::move(m_doc), std::move(m_state)};
     }
 
     // An id that no line before this one has taken.
     uint32_t fresh(uint32_t id) {
-        if (std::ranges::contains(m_seen, id)) throw Problem{std::format("the id {} is used twice", id)};
+        if (std::ranges::contains(m_seen, id)) {
+            throw Problem{std::format("the id {} is used twice", id)};
+        }
         m_seen.push_back(id);
         return id;
     }
@@ -684,7 +922,9 @@ private:
     // A panel the scene's lines name: they come after the pattern's.
     PanelId knownPanel(Words& words) {
         const PanelId id{words.id()};
-        if (!m_doc.contains(id)) throw Problem{"this names a panel that is not in the file"};
+        if (!m_doc.contains(id)) {
+            throw Problem{"this names a panel that is not in the file"};
+        }
         return id;
     }
 
@@ -692,7 +932,9 @@ private:
 
     void readNext(Words& words) {
         const uint32_t next = words.id();
-        if (next > 1) DocumentAccess::used(m_doc, next - 1);
+        if (next > 1) {
+            DocumentAccess::used(m_doc, next - 1);
+        }
     }
 
     void readParameter(Words& words) {
@@ -700,10 +942,14 @@ private:
         std::string name = words.word();
         Parameter parameter{std::move(name), readExpr(words)};
         if (!words.done()) {
-            if (words.word() != "unit") throw Problem{"a parameter has something after its value that is not its unit"};
+            if (words.word() != "unit") {
+                throw Problem{"a parameter has something after its value that is not its unit"};
+            }
             const std::string unit = words.word();
             const std::optional<std::size_t> place = placeOf(unitNames, unit);
-            if (!place) throw Problem{std::format("\"{}\" is not a unit this version knows", unit)};
+            if (!place) {
+                throw Problem{std::format("\"{}\" is not a unit this version knows", unit)};
+            }
             parameter.unit = static_cast<Unit>(*place);
         }
         DocumentAccess::restore(m_doc, id, std::move(parameter));
@@ -716,21 +962,29 @@ private:
         description.construction = words.whole() != 0;
         description.at = words.vec2();
         description.angle = words.real();
-        if (!words.done()) description.particleDistance = words.particleDistance();  // none: the default
+        if (!words.done()) {
+            description.particleDistance = words.particleDistance();  // none: the default
+        }
         DocumentAccess::restore(m_doc, id, std::move(description));
         m_panel = id;
     }
 
     // The window writes no wear order outside its limits, so one that is has been damaged.
     void readWearOrder(Words& words) {
-        if (!m_panel) throw Problem{"a wear order comes before any panel"};
+        if (!m_panel) {
+            throw Problem{"a wear order comes before any panel"};
+        }
         const long long order = words.whole();
-        if (order < 0 || order > outermostWearOrder) throw Problem{std::format("a panel's wear order must be from 0 to {}", outermostWearOrder)};
+        if (order < 0 || order > outermostWearOrder) {
+            throw Problem{std::format("a panel's wear order must be from 0 to {}", outermostWearOrder)};
+        }
         m_doc.setWearOrder(*m_panel, static_cast<int>(order));
     }
 
     void readArrangement(Words& words) {
-        if (!m_panel) throw Problem{"an arrangement comes before any panel"};
+        if (!m_panel) {
+            throw Problem{"an arrangement comes before any panel"};
+        }
         Arrangement in;
         in.placed = true;
         in.at = words.vec3();
@@ -738,16 +992,22 @@ private:
         in.tilt = words.real();
         in.roll = words.real();
         in.wrap = words.real();
-        if (!words.done()) in.anchor = words.vec2();  // none: the middle of the outline's box
+        if (!words.done()) {
+            in.anchor = words.vec2();  // none: the middle of the outline's box
+        }
         m_doc.arrange(*m_panel, in);
     }
 
     void readOperation(Words& words) {
-        if (!m_panel) throw Problem{"an operation comes before any panel"};
+        if (!m_panel) {
+            throw Problem{"an operation comes before any panel"};
+        }
         const OpId id{fresh(words.id())};
         const std::string type = words.word();
         const std::optional<std::size_t> kind = placeOf(typeNames, type);
-        if (!kind) throw Problem{std::format("\"{}\" is not a kind of operation this version knows", type)};
+        if (!kind) {
+            throw Problem{std::format("\"{}\" is not a kind of operation this version knows", type)};
+        }
         std::optional<OpData> data = emptyOperation(*kind, std::make_index_sequence<std::variant_size_v<OpData>>{});
         const bool enabled = words.whole() != 0;
         const std::size_t formulas = words.count();
@@ -764,23 +1024,39 @@ private:
         // A dart saved without a height had its depth and its tail as distances from its widest place (from
         // the edge, on the edge); without how far in it is from its edge, it is on the edge.
         const bool dartWithoutHeight = std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) throw Problem{std::format("a {} has a different number of values", type)};
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) {
+            throw Problem{std::format("a {} has a different number of values", type)};
+        }
         if (dartWithoutHeight) {
             std::vector<Expr> saved(formulas);
-            for (Expr& value : saved) value = readExpr(words);
+            for (Expr& value : saved) {
+                value = readExpr(words);
+            }
             std::get<Dart>(*data) = dartOfDepthAndTail(saved);
         } else {
-            for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+            for (std::size_t i = 0; i < formulas; ++i) {
+                *fieldAt(*data, i) = readExpr(words);
+            }
         }
-        if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
+        if (pleatsWithoutStitching) {
+            std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
+        }
         const std::size_t slots = words.count();
-        if (slots != references(*data).size()) throw Problem{std::format("a {} has a different number of references", type)};
-        for (std::size_t i = 0; i < slots; ++i)
-            if (setReferenceAt(*data, i, readReference(words)) != ReferenceChange::Done)
+        if (slots != references(*data).size()) {
+            throw Problem{std::format("a {} has a different number of references", type)};
+        }
+        for (std::size_t i = 0; i < slots; ++i) {
+            if (setReferenceAt(*data, i, readReference(words)) != ReferenceChange::Done) {
                 throw Problem{std::format("a reference of this {} is of the wrong kind", type)};
+            }
+        }
         std::vector<long long> more(words.count());
-        for (long long& value : more) value = words.whole();
-        if (!setExtras(*data, more)) throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
+        for (long long& value : more) {
+            value = words.whole();
+        }
+        if (!setExtras(*data, more)) {
+            throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
+        }
         std::string name = words.done() ? std::string{} : words.word();
         DocumentAccess::restore(m_doc, *m_panel, id, std::move(*data), enabled, std::move(name));
     }
@@ -808,7 +1084,9 @@ private:
                     stretch.to.at = words.real();
                     stretch.forwards = words.whole() != 0;
                 }
-                if (side->empty()) throw Problem{"a side of a seam has nothing sewn"};
+                if (side->empty()) {
+                    throw Problem{"a side of a seam has nothing sewn"};
+                }
             }
         }
         // After its sides: how far it folds the cloth, if it does, and that it is off, if it is.
@@ -816,23 +1094,33 @@ private:
             const std::string word = words.word();
             if (word == "fold") {
                 seam.fold = words.real();
-                if (!(std::abs(seam.fold) <= 180.0)) throw Problem{"a seam folds the cloth further than right back"};
+                if (!(std::abs(seam.fold) <= 180.0)) {
+                    throw Problem{"a seam folds the cloth further than right back"};
+                }
             } else if (word == "opens") {
                 seam.opens = words.real();
-                if (!(std::abs(seam.opens) <= 180.0)) throw Problem{"a seam's fold opens further than a half turn"};
+                if (!(std::abs(seam.opens) <= 180.0)) {
+                    throw Problem{"a seam's fold opens further than a half turn"};
+                }
             } else if (word == "hold") {
                 seam.hold = words.real();
                 // Said as what fits, so that a hold that is no number is refused too.
-                if (const bool fits = seam.hold >= 0.0 && seam.hold <= 1.0; !fits) throw Problem{"a seam holds its fold more than firmly, or less than not at all"};
+                if (const bool fits = seam.hold >= 0.0 && seam.hold <= 1.0; !fits) {
+                    throw Problem{"a seam holds its fold more than firmly, or less than not at all"};
+                }
             } else if (word == "off") {
                 seam.on = false;
             } else {
                 throw Problem{"a seam is followed by a word this program does not know"};
             }
         }
-        for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
-            for (const SeamStretch& stretch : *side)
-                if (!m_doc.contains(stretch.panel)) throw Problem{"a seam names a panel that is not in the file"};
+        for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+            for (const SeamStretch& stretch : *side) {
+                if (!m_doc.contains(stretch.panel)) {
+                    throw Problem{"a seam names a panel that is not in the file"};
+                }
+            }
+        }
         DocumentAccess::restore(m_doc, id, std::move(seam));
     }
 
@@ -842,7 +1130,9 @@ private:
         measured.name = words.word();
         const std::string lie = words.word();
         const auto place = std::ranges::find(lieNames, lie);  // NOLINT(readability-qualified-auto): an iterator
-        if (place == lieNames.end()) throw Problem{std::format("\"{}\" is not a way of laying a tape this version knows", lie)};
+        if (place == lieNames.end()) {
+            throw Problem{std::format("\"{}\" is not a way of laying a tape this version knows", lie)};
+        }
         measured.lie = static_cast<TapeLie>(place - lieNames.begin());
         measured.length = words.real();
         while (!words.done()) {
@@ -851,18 +1141,26 @@ private:
             spot.u = words.real();
             spot.v = words.real();
             measured.spots.push_back(spot);
-            if (measured.spots.size() > mostSpotsOfAMeasurement) throw Problem{"a measurement goes through too many spots"};
+            if (measured.spots.size() > mostSpotsOfAMeasurement) {
+                throw Problem{"a measurement goes through too many spots"};
+            }
         }
         // A tape round is laid at one spot, one along the skin goes through two or more.
-        if (measured.spots.size() > 1 && measured.lie != TapeLie::Along) throw Problem{"a tape round has more than one spot"};
-        if (measured.spots.size() == 1 && measured.lie == TapeLie::Along) throw Problem{"a tape along the skin needs two spots at least"};
+        if (measured.spots.size() > 1 && measured.lie != TapeLie::Along) {
+            throw Problem{"a tape round has more than one spot"};
+        }
+        if (measured.spots.size() == 1 && measured.lie == TapeLie::Along) {
+            throw Problem{"a tape along the skin needs two spots at least"};
+        }
         DocumentAccess::restore(m_doc, id, std::move(measured));
     }
 
     // The room a measurement has: its number and whether it is a share, after the measurement itself.
     void readEase(Words& words) {
         const MeasurementId id{words.id()};
-        if (!m_doc.contains(id)) throw Problem{"an ease is given to a measurement that is not in the file"};
+        if (!m_doc.contains(id)) {
+            throw Problem{"an ease is given to a measurement that is not in the file"};
+        }
         Measurement measured = m_doc.get(id);
         measured.ease = words.real();
         measured.easeInPercent = words.count(1) != 0;
@@ -874,7 +1172,9 @@ private:
         const std::optional<FabricId> id = m_version < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
         Fabric fabric = asBefore({});
         if (id) {
-            if (id->value != 0) fresh(id->value);
+            if (id->value != 0) {
+                fresh(id->value);
+            }
             fabric.name = words.word();
         }
         fabric.thickness = words.real();
@@ -888,41 +1188,61 @@ private:
         fabric.front = readColour(words);
         while (!words.done()) {
             const std::string what = words.word();
-            if (what == "back") fabric.back = readColour(words);
-            else if (what == "physics") fabric.weight = words.real(), fabric.stiffnessWarp = fabric.stiffnessWeft = words.real(), fabric.friction = words.real();
-            else if (what == "weft") fabric.stiffnessWeft = words.real();
-            else if (what == "stretch") fabric.stretchWarp = words.real(), fabric.stretchWeft = words.real(), fabric.stretchBias = words.real();
-            else if (what == "damping") fabric.damping = words.real();
-            else throw Problem{"a fabric is followed by a word this program does not know"};
+            if (what == "back") {
+                fabric.back = readColour(words);
+            } else if (what == "physics") {
+                fabric.weight = words.real(), fabric.stiffnessWarp = fabric.stiffnessWeft = words.real(), fabric.friction = words.real();
+            } else if (what == "weft") {
+                fabric.stiffnessWeft = words.real();
+            } else if (what == "stretch") {
+                fabric.stretchWarp = words.real(), fabric.stretchWeft = words.real(), fabric.stretchBias = words.real();
+            } else if (what == "damping") {
+                fabric.damping = words.real();
+            } else {
+                throw Problem{"a fabric is followed by a word this program does not know"};
+            }
         }
         checkFabric(fabric);
-        if (!std::exchange(m_fabricsRead, true)) DocumentAccess::clearFabrics(m_doc);
-        else if (m_doc.contains(*id)) throw Problem{std::format("the id {} is used twice", id->value)};
+        if (!std::exchange(m_fabricsRead, true)) {
+            DocumentAccess::clearFabrics(m_doc);
+        } else if (m_doc.contains(*id)) {
+            throw Problem{std::format("the id {} is used twice", id->value)};
+        }
         DocumentAccess::restore(m_doc, *id, std::move(fabric));
     }
 
     // The window writes no number outside its limits, so one that is has been damaged.
     static void checkFabric(const Fabric& fabric) {
-        for (const FabricNumber& number : fabricNumbers)
-            if (!number.allows(fabric.*number.number))
+        for (const FabricNumber& number : fabricNumbers) {
+            if (!number.allows(fabric.*number.number)) {
                 throw Problem{std::format("the fabric's {} must be between {:g} and {:g} {}", number.name, number.least, number.most, number.unit)};
+            }
+        }
     }
 
     static FabricColour readColour(Words& words) {
         FabricColour colour;
-        for (uint8_t* part : {&colour.red, &colour.green, &colour.blue}) *part = static_cast<uint8_t>(words.count(255));
+        for (uint8_t* part : {&colour.red, &colour.green, &colour.blue}) {
+            *part = static_cast<uint8_t>(words.count(255));
+        }
         return colour;
     }
 
     void readPanelFabric(Words& words) {
-        if (!m_panel) throw Problem{"a fabric is chosen before any panel"};
+        if (!m_panel) {
+            throw Problem{"a fabric is chosen before any panel"};
+        }
         const FabricId fabric{words.chosen()};
-        if (!m_doc.contains(fabric)) throw Problem{"a panel is cut from a fabric that is not in the file"};
+        if (!m_doc.contains(fabric)) {
+            throw Problem{"a panel is cut from a fabric that is not in the file"};
+        }
         m_doc.setFabric(*m_panel, fabric);
     }
 
     void readGrain(Words& words) {
-        if (!m_panel) throw Problem{"a grain comes before any panel"};
+        if (!m_panel) {
+            throw Problem{"a grain comes before any panel"};
+        }
         m_doc.setGrain(*m_panel, words.real());
     }
 
@@ -933,37 +1253,51 @@ private:
         std::erase(m_state.frozen, m_state.inactive.back());
     }
     void readFrozen(Words& words) {
-        if (const PanelId panel = knownPanel(words); !std::ranges::contains(m_state.inactive, panel)) m_state.frozen.push_back(panel);
+        if (const PanelId panel = knownPanel(words); !std::ranges::contains(m_state.inactive, panel)) {
+            m_state.frozen.push_back(panel);
+        }
     }
     void readHidden(Words& words) { m_state.hidden.push_back(knownPanel(words)); }
 
     void readHiddenSeam(Words& words) {
         const SeamId id{words.id()};
-        if (!m_doc.contains(id)) throw Problem{"this names a seam that is not in the file"};
+        if (!m_doc.contains(id)) {
+            throw Problem{"this names a seam that is not in the file"};
+        }
         m_state.hiddenSeams.push_back(id);
     }
 
     void readHiddenMeasurement(Words& words) {
         const MeasurementId id{words.id()};
-        if (!m_doc.contains(id)) throw Problem{"this names a measurement that is not in the file"};
+        if (!m_doc.contains(id)) {
+            throw Problem{"this names a measurement that is not in the file"};
+        }
         m_state.hiddenMeasurements.push_back(id);
     }
 
     void readBody(Words& words) {
         const std::string how = words.word();
-        if (how == "hidden") m_state.bodyHidden = true;
-        else if (how == "seethrough") m_state.bodySeeThrough = true;
-        else throw Problem{std::format("\"{}\" is not a way of showing the body this version knows", how)};
+        if (how == "hidden") {
+            m_state.bodyHidden = true;
+        } else if (how == "seethrough") {
+            m_state.bodySeeThrough = true;
+        } else {
+            throw Problem{std::format("\"{}\" is not a way of showing the body this version knows", how)};
+        }
     }
 
     void readGround(Words& words) {
         const std::string how = words.word();
-        if (how != "off") throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
+        if (how != "off") {
+            throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
+        }
         m_state.groundOff = true;
     }
 
     void readDrape(Words& words) {
-        if (m_state.drape) throw Problem{"there is a second drape"};
+        if (m_state.drape) {
+            throw Problem{"there is a second drape"};
+        }
         m_state.drape.emplace();
         m_state.drape->time = words.real();
         m_state.drape->sewing = words.whole() != 0;
@@ -977,14 +1311,21 @@ private:
                 PushedOut& pushed = m_state.drape->pushedOut;
                 pushed.between = readEagerness(words);
                 const auto times = [&] { return static_cast<std::uint32_t>(words.count(PushedOut::notYet)); };
-                for (std::array<std::uint32_t, 2>* const each : {&pushed.fewest, &pushed.inVain})
-                    for (std::uint32_t& one : *each) one = times();
+                for (std::array<std::uint32_t, 2>* const each : {&pushed.fewest, &pushed.inVain}) {
+                    for (std::uint32_t& one : *each) {
+                        one = times();
+                    }
+                }
                 pushed.leftSome = times();
             } else if (what == "searched") {
                 m_state.drape->searchedWithin = words.real();
-                if (m_state.drape->searchedWithin <= 0.0) throw Problem{"near cloth is searched for within more than 0 cm"};
+                if (m_state.drape->searchedWithin <= 0.0) {
+                    throw Problem{"near cloth is searched for within more than 0 cm"};
+                }
             } else if (what == "parts") {
-                for (int& times : m_state.drape->lookedForParts) times = static_cast<int>(words.count());
+                for (int& times : m_state.drape->lookedForParts) {
+                    times = static_cast<int>(words.count());
+                }
             } else {
                 throw Problem{std::format("\"{}\" is nothing this version knows of a drape", what)};
             }
@@ -994,37 +1335,52 @@ private:
 
     static double readEagerness(Words& words) {
         const double eagerness = words.real();
-        if (eagerness < 0.0 || eagerness > 1.0) throw Problem{"cloth is pushed out with 0 to 1 of the full strength"};
+        if (eagerness < 0.0 || eagerness > 1.0) {
+            throw Problem{"cloth is pushed out with 0 to 1 of the full strength"};
+        }
         return eagerness;
     }
 
     static double readLeast(Words& words) {
         const double least = words.real();
-        if (least < 0.0) throw Problem{"a part of the cloth is no smaller than 0"};
+        if (least < 0.0) {
+            throw Problem{"a part of the cloth is no smaller than 0"};
+        }
         return least;
     }
 
     void readCloth(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.size() == m_drape.panels) throw Problem{"there is more cloth than the drape announces"};
-        if (!m_drape.latestWhole(*m_state.drape)) throw Problem{"the cloth before this one is cut short"};
+        if (!m_state.drape || m_state.drape->panels.size() == m_drape.panels) {
+            throw Problem{"there is more cloth than the drape announces"};
+        }
+        if (!m_drape.latestWhole(*m_state.drape)) {
+            throw Problem{"the cloth before this one is cut short"};
+        }
         DrapedPanel cloth;
         cloth.panel = knownPanel(words);
         cloth.anchor = words.vec2();
         m_drape.particles = words.count(mostOfAnAvatar);
         m_drape.triangles = words.count(mostOfAnAvatar);
         while (!words.done()) {
-            if (const std::string how = words.word(); how == "draped") cloth.draped = true;
-            else if (how == "eager") cloth.eagernessOfParts = readEagerness(words);
-            else if (how == "least") cloth.leastOfParts = readLeast(words);
-            else if (how == "with") cloth.goesWith = knownPanel(words);
-            else throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
+            if (const std::string how = words.word(); how == "draped") {
+                cloth.draped = true;
+            } else if (how == "eager") {
+                cloth.eagernessOfParts = readEagerness(words);
+            } else if (how == "least") {
+                cloth.leastOfParts = readLeast(words);
+            } else if (how == "with") {
+                cloth.goesWith = knownPanel(words);
+            } else {
+                throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
+            }
         }
         m_state.drape->panels.push_back(std::move(cloth));
     }
 
     void readParticle(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().at.size() == m_drape.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().at.size() == m_drape.particles) {
             throw Problem{"there is a particle more than the cloth announces"};
+        }
         const Vec2 flat = words.vec2();
         const Vec3 at = words.vec3();
         m_state.drape->panels.back().flat.push_back(flat);
@@ -1032,42 +1388,54 @@ private:
     }
 
     void readClothTriangle(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().triangles.size() == m_drape.triangles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().triangles.size() == m_drape.triangles) {
             throw Problem{"there is a triangle more than the cloth announces"};
+        }
         m_state.drape->panels.back().triangles.push_back(readTriangle(words, m_drape.particles, "a triangle of the cloth names a particle that is not there"));
     }
 
     void readSpeed(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().speed.size() == m_drape.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().speed.size() == m_drape.particles) {
             throw Problem{"there is a speed more than the cloth has particles"};
+        }
         m_state.drape->panels.back().speed.push_back(words.vec3());
     }
 
     void readSearchedAt(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().searchedAt.size() == m_drape.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().searchedAt.size() == m_drape.particles) {
             throw Problem{"near cloth was searched for round a particle more than the cloth has"};
+        }
         SearchedFrom from{.at = words.vec3()};
-        if (!words.done()) from.further = words.real();
+        if (!words.done()) {
+            from.further = words.real();
+        }
         m_state.drape->panels.back().searchedAt.push_back(from);
     }
 
     void readSkinFoundAt(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().skinFoundAt.size() == m_drape.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().skinFoundAt.size() == m_drape.particles) {
             throw Problem{"the skin was looked for under a particle more than the cloth has"};
+        }
         m_state.drape->panels.back().skinFoundAt.push_back(words.vec3());
     }
 
     void readStopped(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty()) throw Problem{"a particle was stopped where no cloth is"};
+        if (!m_state.drape || m_state.drape->panels.empty()) {
+            throw Problem{"a particle was stopped where no cloth is"};
+        }
         const long long particle = words.whole();
-        if (particle < 0 || std::cmp_greater_equal(particle, m_drape.particles)) throw Problem{"a particle was stopped that the cloth does not have"};
+        if (particle < 0 || std::cmp_greater_equal(particle, m_drape.particles)) {
+            throw Problem{"a particle was stopped that the cloth does not have"};
+        }
         m_state.drape->panels.back().stopped.push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
     }
 
     // ---- The avatar ----
 
     void readAvatar(Words& words) {
-        if (m_body.avatar) throw Problem{"there is a second avatar"};
+        if (m_body.avatar) {
+            throw Problem{"there is a second avatar"};
+        }
         m_body.avatar = std::make_shared<Avatar>();
         m_body.avatar->name = words.word();
         m_body.points = words.count(mostOfAnAvatar);
@@ -1076,8 +1444,12 @@ private:
     }
 
     void readAvatarImport(Words& words) {
-        if (!m_body.avatar) throw Problem{"an import comes before the avatar it is of"};
-        if (m_body.imported) throw Problem{"there is a second import of the avatar"};
+        if (!m_body.avatar) {
+            throw Problem{"an import comes before the avatar it is of"};
+        }
+        if (m_body.imported) {
+            throw Problem{"there is a second import of the avatar"};
+        }
         m_body.avatar->readAs = readImport(words);
         m_body.imported = true;
     }
@@ -1085,12 +1457,16 @@ private:
     // These two fill the avatar through its pointer, so they could be const; they
     // are not, to stand in readLine's table with the rest.
     void readAvatarPoint(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!m_body.avatar || m_body.avatar->surface.points.size() == m_body.points) throw Problem{"there is a point more than the avatar announces"};
+        if (!m_body.avatar || m_body.avatar->surface.points.size() == m_body.points) {
+            throw Problem{"there is a point more than the avatar announces"};
+        }
         m_body.avatar->surface.points.push_back(words.vec3());
     }
 
     void readAvatarTriangle(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!m_body.avatar || m_body.avatar->surface.triangles.size() == m_body.triangles) throw Problem{"there is a triangle more than the avatar announces"};
+        if (!m_body.avatar || m_body.avatar->surface.triangles.size() == m_body.triangles) {
+            throw Problem{"there is a triangle more than the avatar announces"};
+        }
         m_body.avatar->surface.triangles.push_back(readTriangle(words, m_body.points, "a triangle of the avatar names a point that is not there"));
     }
 
@@ -1128,7 +1504,9 @@ enum class Written : uint8_t { All, NotOpened, NotAll };
 
 Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
     void* const opened = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (opened == INVALID_HANDLE_VALUE) return Written::NotOpened;
+    if (opened == INVALID_HANDLE_VALUE) {
+        return Written::NotOpened;
+    }
     bool all = true;
     while (all && !text.empty()) {
         const auto piece = static_cast<DWORD>(std::min<std::size_t>(text.size(), 1U << 30U));  // what one call can take
@@ -1150,12 +1528,16 @@ bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to
 
 Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
     const int opened = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (opened < 0) return Written::NotOpened;
+    if (opened < 0) {
+        return Written::NotOpened;
+    }
     bool all = true;
     while (all && !text.empty()) {
         const ssize_t taken = ::write(opened, text.data(), text.size());
         all = taken > 0;
-        if (all) text.remove_prefix(static_cast<std::size_t>(taken));
+        if (all) {
+            text.remove_prefix(static_cast<std::size_t>(taken));
+        }
     }
     all = all && ::fsync(opened) == 0;
     all = ::close(opened) == 0 && all;
@@ -1166,7 +1548,9 @@ Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
 bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to) {
     std::error_code failed;
     std::filesystem::rename(from, to, failed);
-    if (failed) return false;
+    if (failed) {
+        return false;
+    }
     const std::filesystem::path folder = to.has_parent_path() ? to.parent_path() : std::filesystem::path(".");
     if (const int opened = ::open(folder.c_str(), O_RDONLY); opened >= 0) {
         ::fsync(opened);  // the folder holds the new name
@@ -1200,7 +1584,9 @@ std::string writeFile(const std::string& path, std::string_view text) {
     beside += ".saving";
     std::error_code ignored;
     const Written written = writeToDisk(beside, text);
-    if (written == Written::NotOpened) return std::format("could not open \"{}\" for writing", path);
+    if (written == Written::NotOpened) {
+        return std::format("could not open \"{}\" for writing", path);
+    }
     if (written == Written::NotAll) {
         std::filesystem::remove(beside, ignored);
         return std::format("could not write \"{}\"", path);
@@ -1219,10 +1605,14 @@ std::variant<SavedScene, FileError> open(const std::string& path) {
     // thrown, where a stream that grows would stop short without a word.
     std::ifstream file(filePath(path), std::ios::binary | std::ios::ate);
     const std::streamoff size = file ? static_cast<std::streamoff>(file.tellg()) : -1;
-    if (size < 0) return FileError{0, std::format("could not open \"{}\"", path)};
+    if (size < 0) {
+        return FileError{0, std::format("could not open \"{}\"", path)};
+    }
     std::string text(static_cast<std::size_t>(size), '\0');
     file.seekg(0);
-    if (!file.read(text.data(), size)) return FileError{0, std::format("could not read \"{}\"", path)};
+    if (!file.read(text.data(), size)) {
+        return FileError{0, std::format("could not read \"{}\"", path)};
+    }
     return fromText(text);
 }
 

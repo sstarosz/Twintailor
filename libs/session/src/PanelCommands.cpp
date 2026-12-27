@@ -31,7 +31,9 @@ double angleOfOneLike(const Document& doc, PanelId source, Follow how) {
 // The box a panel that follows `source` takes up about its own origin, turned as it is on the table.
 std::optional<Bounds> boxOfOneLike(const Document& doc, const Result& shapes, PanelId source, Follow how) {
     const std::optional<Bounds> box = bounds(turned(shapes[source], doc.get(source).angle));
-    if (!box || how != Follow::MirroredInstance) return box;
+    if (!box || how != Follow::MirroredInstance) {
+        return box;
+    }
     return Bounds{{-box->max.x, box->min.y}, {-box->min.x, box->max.y}};
 }
 
@@ -84,10 +86,14 @@ std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result&
     Arrangement from = doc.get(source).arrangement;
     const Pattern& outline = shapes[source];
     const std::optional<Bounds> box = bounds(outline);
-    if (!from.placed || !box) return std::nullopt;
+    if (!from.placed || !box) {
+        return std::nullopt;
+    }
     const double flat = box->max.x - box->min.x, bent = std::abs(from.wrap) * std::numbers::pi / 180.0;
     const double width = bent > 1e-6 ? 2.0 * flat / bent * std::sin(std::min(bent, std::numbers::pi) / 2.0) : flat;
-    if (std::abs(from.at.x) < width / 4.0) return std::nullopt;
+    if (std::abs(from.at.x) < width / 4.0) {
+        return std::nullopt;
+    }
     // Said, though it may be the middle of the box: the instance's anchor is the image of this spot.
     from.anchor = sim::anchorOf(from, outline);
     return sim::mirrored(from);
@@ -103,7 +109,9 @@ struct OnSide {
 // place on the mirrored half is the same place on `instance`, whose edges are
 // the half's names flipped, as the mirror's images are.
 OnSide splitAt(OnEdge at, PanelId panel, OpId mirror, PanelId instance) {
-    if (at.edge.via.empty() || at.edge.via.back() != mirror) return {panel, std::move(at)};
+    if (at.edge.via.empty() || at.edge.via.back() != mirror) {
+        return {panel, std::move(at)};
+    }
     at.edge.via.pop_back();
     return {instance, std::move(at)};
 }
@@ -122,7 +130,9 @@ std::vector<SeamStretch> splitAt(const SeamStretch& stretch, const Pattern& whol
         return SeamStretch{start.panel, start.at, end.at, stretch.forwards};
     };
     // An edge that is gone (the seam is broken) is kept as it is named.
-    if (!first || !last) return {part(stretch.from, stretch.to)};
+    if (!first || !last) {
+        return {part(stretch.from, stretch.to)};
+    }
     const std::size_t count = whole.edges.size();
     const bool along = *first == *last && (stretch.forwards ? stretch.to.at >= stretch.from.at : stretch.to.at <= stretch.from.at);
     std::vector<SeamStretch> parts;
@@ -151,19 +161,27 @@ std::pair<Vec2, double> placeOfImage(const Panel& panel, const SymmetryAxis& axi
     const Vec2 flippedStart{-axis.start.x, axis.start.y};
     const Vec2 by = axis.start - turned(flippedStart, turn);
     double angle = std::remainder(panel.angle + turn, 360.0);
-    if (std::abs(angle) < 1e-9) angle = 0.0;
-    if (angle < -180.0 + 1e-9) angle += 360.0;
+    if (std::abs(angle) < 1e-9) {
+        angle = 0.0;
+    }
+    if (angle < -180.0 + 1e-9) {
+        angle += 360.0;
+    }
     return {panel.at + turned(by, panel.angle), angle};
 }
 
 // The source's last mirror switched off, and a mirrored instance in place of the half it made.
 std::expected<PanelId, std::string> splitAtMirror(Document& doc, const Result& before, PanelId source, const std::string& name) {
     const std::vector<OpId> mirrors = mirrorsOf(doc, source);
-    if (mirrors.empty()) return std::unexpected(doc.get(source).name + " has no mirror to split at: it is not mirrored, or its mirror is not applied last");
+    if (mirrors.empty()) {
+        return std::unexpected(doc.get(source).name + " has no mirror to split at: it is not mirrored, or its mirror is not applied last");
+    }
     const OpId mirror = mirrors.back();
     const Pattern& whole = before[source];
     const SymmetryAxis* axis = findBy(whole.axes, mirror, &SymmetryAxis::mirror);
-    if (!axis) return std::unexpected(doc.get(source).name + " cannot be split at its mirror, which has a problem: correct the mirror first");
+    if (!axis) {
+        return std::unexpected(doc.get(source).name + " cannot be split at its mirror, which has a problem: correct the mirror first");
+    }
     const Panel was = doc.get(source);
     const auto [at, angle] = placeOfImage(was, *axis);
     const PanelId instance = doc.add(Panel{.name = name, .at = at, .wearOrder = was.wearOrder});
@@ -193,7 +211,9 @@ std::expected<PanelId, std::string> splitAtMirror(Document& doc, const Result& b
             }
             *side = std::move(split);
         }
-        if (moved) doc.set(id, std::move(seam));
+        if (moved) {
+            doc.set(id, std::move(seam));
+        }
     }
     return instance;
 }
@@ -201,8 +221,12 @@ std::expected<PanelId, std::string> splitAtMirror(Document& doc, const Result& b
 } // namespace
 
 std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Document& doc, const Result& before) const {
-    if (panels.empty()) return std::unexpected("there is no panel to make another of");
-    for (const PanelId source : panels) static_cast<void>(doc.get(source));  // each is there, before anything is added
+    if (panels.empty()) {
+        return std::unexpected("there is no panel to make another of");
+    }
+    for (const PanelId source : panels) {
+        static_cast<void>(doc.get(source));  // each is there, before anything is added
+    }
     // The places are worked out from the document as it was.
     const std::vector<Vec2> places = panels.size() == 1 && !at ? std::vector<Vec2>{besideSource(doc, before, panels.front(), how)}
                                                                : groupPlaces(doc, before, panels, at, how);
@@ -214,7 +238,9 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
         const std::string name = firstFreeName(doc, doc.get(source).name + suffix);
         if (how == Follow::SplitAtMirror) {
             const std::expected<PanelId, std::string> half = splitAtMirror(doc, before, source, name);
-            if (!half) return std::unexpected(half.error());
+            if (!half) {
+                return std::unexpected(half.error());
+            }
             done.panels.push_back(*half);
         } else if (how == Follow::Copy) {
             // As its source in all but its name and where it is. In space it has no place yet: it would stand inside the source.
@@ -228,22 +254,33 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
             // Worn as its source is: a jacket's other front is a jacket's too.
             const PanelId panel = doc.add(Panel{.name = name, .at = places[i], .angle = angleOfOneLike(doc, source, how), .wearOrder = doc.get(source).wearOrder});
             doc.add(panel, Instance{.source = source, .mirrored = how == Follow::MirroredInstance});
-            if (how == Follow::MirroredInstance)
-                if (const std::optional<Arrangement> image = mirrorImageInSpace(doc, before, source)) doc.arrange(panel, *image);
+            if (how == Follow::MirroredInstance) {
+                if (const std::optional<Arrangement> image = mirrorImageInSpace(doc, before, source)) {
+                    doc.arrange(panel, *image);
+                }
+            }
             done.panels.push_back(panel);
         }
     }
     // Only when they are all there can they be sewn to each other: copies as their originals are, instances as
     // their sources are. A split's instance has the seams of its half already.
-    if (how == Follow::Copy) done.seams = doc.sewAsOriginals(copies).size();
-    else if (how != Follow::SplitAtMirror)
-        for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).added.size();
+    if (how == Follow::Copy) {
+        done.seams = doc.sewAsOriginals(copies).size();
+    } else if (how != Follow::SplitAtMirror) {
+        for (const PanelId panel : done.panels) {
+            done.seams += doc.sewAsSource(panel).added.size();
+        }
+    }
     return done;
 }
 
 std::expected<Nothing, std::string> DeletePanels::apply(Document& doc, const Result&) const {
-    if (panels.empty()) return std::unexpected("there is no panel to delete");
-    for (const PanelId panel : panels) doc.remove(panel);
+    if (panels.empty()) {
+        return std::unexpected("there is no panel to delete");
+    }
+    for (const PanelId panel : panels) {
+        doc.remove(panel);
+    }
     return Nothing{};
 }
 

@@ -27,10 +27,12 @@ TEST_CASE("every sample is whole: no problem in its layers, and every parameter 
         const Document doc = sample.build();
         INFO(sample.name);
         EXPECT((evaluate(doc).ok()), "it has no problem");
-        for (const Param parameter : doc.parameters())
+        for (const Param parameter : doc.parameters()) {
             EXPECT((canBeTypedInFormulas(doc.get(parameter).name)), "a parameter is named so that it can be typed in a formula: " + doc.get(parameter).name);
-        for (const MeasurementId measurement : doc.measurements())
+        }
+        for (const MeasurementId measurement : doc.measurements()) {
             EXPECT((canBeTypedInFormulas(doc.get(measurement).name)), "a measurement is named so that it can be typed in a formula: " + doc.get(measurement).name);
+        }
     }
 }
 
@@ -39,16 +41,23 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
 {
     for (const session::Sample& sample : session::samples()) {
         const std::string name = sample.name;
-        if (!name.contains("T-shirt") && !name.contains("Trousers") && !name.contains("Fitted shirt")) continue;
+        if (!name.contains("T-shirt") && !name.contains("Trousers") && !name.contains("Fitted shirt")) {
+            continue;
+        }
         INFO(name);
         const Document doc = sample.build();
         std::size_t named = 0, all = 0;
-        for (const PanelId panel : doc.panels())
+        for (const PanelId panel : doc.panels()) {
             for (const OpId layer : doc.operations(panel)) {
-                if (std::holds_alternative<Instance>(doc.get(layer))) continue;  // an instance is called by its source
+                if (std::holds_alternative<Instance>(doc.get(layer))) {
+                    continue;  // an instance is called by its source
+                }
                 ++all;
-                if (!doc.name(layer).empty()) ++named;
+                if (!doc.name(layer).empty()) {
+                    ++named;
+                }
             }
+        }
         EXPECT((named == all), "every layer drafted on its own has a name");
     }
     const auto body = std::ranges::find_if(session::samples(), [](const session::Sample& sample) { return std::string(sample.name).contains("T-shirt body"); });
@@ -56,18 +65,21 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
     const Document shirt = body->build();
     const PanelId front = shirt.panels().front();
     bool armhole = false;
-    for (const OpId layer : shirt.operations(front)) armhole = armhole || layerName(layer, shirt).ends_with(". Armhole");
+    for (const OpId layer : shirt.operations(front)) {
+        armhole = armhole || layerName(layer, shirt).ends_with(". Armhole");
+    }
     EXPECT(armhole, "the T-shirt's armhole is called so, by its place and its name");
 }
 
 // Sets the parameter of that name, as one typed in the dock would.
 static void setParameter(Document& doc, const std::string& name, double value)
 {
-    for (const Param parameter : doc.parameters())
+    for (const Param parameter : doc.parameters()) {
         if (doc.get(parameter).name == name) {
             doc.set(parameter, value);
             return;
         }
+    }
     FAIL("no parameter is named " + name);
 }
 
@@ -97,7 +109,9 @@ TEST_CASE("the waistband and skirt sample shares the waist: a wider waist widens
     EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 70.0 * 1.6, "the skirt, a copy of the band, is as wide as the waist and its gathers");
     EXPECT_NEAR(shapes[skirt].length(skirtRect.left()), 60.0, "and as long as skirt_length");
     EXPECT((doc.seams().size() == 3), "the band and the skirt are each sewn shut, and the skirt to the band");
-    for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
+    for (const SeamId seam : doc.seams()) {
+        EXPECT((shapes[seam].sewn()), "every seam is sewn");
+    }
 
     setParameter(doc, "waist", 80_cm);
     shapes = evaluate(doc);
@@ -126,7 +140,9 @@ TEST_CASE("the circle skirt sample fits its waistband at every fullness: the rad
             EXPECT_NEAR(shapes[half].length(ring(half).startSide()), 60.0, "its side is as long as skirt_length");
             EXPECT_NEAR(shapes[half].edge(ring(half).inner()).arc->radius, 70.0 / (2 * std::numbers::pi * fullness), "its inner radius is worked out from the waist and the fullness");
         }
-        for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
+        for (const SeamId seam : doc.seams()) {
+            EXPECT((shapes[seam].sewn()), "every seam is sewn");
+        }
     }
 
     setParameter(doc, "waist", 80_cm);
@@ -303,8 +319,11 @@ TEST_CASE("the fitted shirt sample is taken in to the waist by its side seams an
     const OpRef<AddPoint> frontWaist = layer<AddPoint>(doc, front, 3), backWaist = layer<AddPoint>(doc, back, 3);
     const auto darts = [&](PanelId panel) {
         std::vector<OpRef<Dart>> found;
-        for (const OpId op : doc.operations(panel))
-            if (std::holds_alternative<Dart>(doc.get(op))) found.emplace_back(op);
+        for (const OpId op : doc.operations(panel)) {
+            if (std::holds_alternative<Dart>(doc.get(op))) {
+                found.emplace_back(op);
+            }
+        }
         return found;
     };
     REQUIRE((darts(front).size() == 2 && darts(back).size() == 1));
@@ -319,8 +338,11 @@ TEST_CASE("the fitted shirt sample is taken in to the waist by its side seams an
     // How much longer one side of the seams between the front and the back is than the other, for each side of the body.
     const auto sidesApart = [&](const Result& shapes) {
         double a = 0.0, b = 0.0;
-        for (const SeamResult& sewn : shapes.seams)
-            if (!sewn.partsA.empty() && !sewn.partsB.empty() && sewn.partsA.front().edge.panel == front && sewn.partsB.front().edge.panel == back) a += sewn.lengthA, b += sewn.lengthB;
+        for (const SeamResult& sewn : shapes.seams) {
+            if (!sewn.partsA.empty() && !sewn.partsB.empty() && sewn.partsA.front().edge.panel == front && sewn.partsB.front().edge.panel == back) {
+                a += sewn.lengthA, b += sewn.lengthB;
+            }
+        }
         return std::abs(a - b) / 2.0;
     };
 
@@ -515,11 +537,16 @@ struct Sides {
 static Sides sidesOf(const Pattern& pattern) {
     const Bounds box = bounds(pattern).value();
     Sides sides;
-    for (const Edge& edge : pattern.edges)
+    for (const Edge& edge : pattern.edges) {
         for (const Vec2 p : edgePoints(pattern, edge)) {
-            if (std::abs(p.x - box.min.x) < 1e-6) sides.left = std::max(sides.left, box.max.y - p.y);
-            if (std::abs(p.x - box.max.x) < 1e-6) sides.right = std::max(sides.right, box.max.y - p.y);
+            if (std::abs(p.x - box.min.x) < 1e-6) {
+                sides.left = std::max(sides.left, box.max.y - p.y);
+            }
+            if (std::abs(p.x - box.max.x) < 1e-6) {
+                sides.right = std::max(sides.right, box.max.y - p.y);
+            }
         }
+    }
     return sides;
 }
 
@@ -531,8 +558,11 @@ TEST_CASE("the pleated skirt sample is navy with one pleat in red")
 {
     const Document doc = session::samples()[10].build();
     std::vector<std::string> red;
-    for (const PanelId panel : doc.panels())
-        if (doc.fabricOf(panel) != doc.fabrics().front()) red.push_back(doc.get(panel).name);
+    for (const PanelId panel : doc.panels()) {
+        if (doc.fabricOf(panel) != doc.fabrics().front()) {
+            red.push_back(doc.get(panel).name);
+        }
+    }
     EXPECT((red == std::vector<std::string>{"red pleat"}), "one panel is not cut from the first fabric");
     EXPECT(doc.get(doc.fabrics().back()).front.red > 150, "it is cut from a red one");
 }
@@ -551,7 +581,9 @@ TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose
         EXPECT_NEAR((pattern.length(ringOf(half).inner())), (36.0 + 12 * 4.0), "36 cm of waist and 12 pleats 2 cm deep there");
         EXPECT((std::ranges::all_of(pattern.pleats, [](const Pleat& pleat) { return pleat.centre.has_value(); })), "and they fan out from the ring's centre");
     }
-    for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
+    for (const SeamId seam : doc.seams()) {
+        EXPECT((shapes[seam].sewn()), "every seam is sewn");
+    }
     const double radius = 36.0 / radians(60.0);
     const double hemAt60 = shapes[panels[1]].length(ringOf(panels[1]).outer());
     EXPECT_NEAR((hemAt60), (84.0 * (radius + 40.0) / radius), "the hem is longer than the waist as it is further from the centre: 181.7 cm of cloth");
@@ -566,8 +598,9 @@ TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose
     setParameter(doc, "fold_opens", 60.0);
     shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    for (const PanelId half : {panels[1], panels[2]})
+    for (const PanelId half : {panels[1], panels[2]}) {
         EXPECT((std::ranges::all_of(shapes[half].pleats, [](const Pleat& pleat) { return pleat.pressed[0].opens == 60.0 && pleat.pressed[1].opens == 60.0; })), "fold_opens opens every fold of both halves towards the hem");
+    }
 }
 
 TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats: 37.5 cm long at the wearer's right side and 42.5 cm at the left, trued across the pleats")
@@ -583,9 +616,11 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
     const Sides front = frontSides(shapes), back = sidesOf(shapes[panels[2]]);
     EXPECT((near(front.left, 37.5) && near(back.right, 37.5)), "the skirt is 37.5 cm long at the wearer's right side, on the front and on the back");
     EXPECT((near(front.right, 42.5) && near(back.left, 42.5)), "and 42.5 cm at the left, so the side seams fit");
-    for (const PanelId half : {panels[1], panels[2], panels[3]})
-        for (const Pleat& pleat : shapes[half].pleats)
+    for (const PanelId half : {panels[1], panels[2], panels[3]}) {
+        for (const Pleat& pleat : shapes[half].pleats) {
             EXPECT((std::abs(pleat.farStart.y - pleat.farEnd.y) < 1e-6), "the hem is trued: each pleat's fold and the line it is laid on end together");
+        }
+    }
 
     setParameter(doc, "hem_slant", 4_cm);
     const Result steeper = evaluate(doc);
@@ -622,21 +657,28 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
             for (const auto& [layer, above] : {std::pair{layers[4], lower}, std::pair{layers[5], upper}}) {
                 const std::vector<OpId> own = doc.operations(half == panels[2] ? panels[2] : panels[1]);
                 const InternalLine& line = pattern.line(OpRef<LineBetween>(own[layer == layers[4] ? 4 : 5]).line());
-                if (half != panels[3])
+                if (half != panels[3]) {
                     EXPECT((near(hem.left - (top - line.start.y), above)), "a ribbon line is " + std::to_string(above) + " cm above the hem at the left side" + when);
-                if (half == panels[2] || half == panels[3])
+                }
+                if (half == panels[2] || half == panels[3]) {
                     EXPECT((near(hem.right - (top - line.end.y), above)), "and at the right" + when);
+                }
                 REQUIRE(!line.flat.empty());
                 // How high the flat line is where it meets one of a pleat's lines below the hip line.
                 const auto heightAt = [&](double x) {
                     std::optional<double> y;
-                    for (const Vec2 p : line.flat)
-                        if (std::abs(p.x - x) < 1e-6) y = p.y;
+                    for (const Vec2 p : line.flat) {
+                        if (std::abs(p.x - x) < 1e-6) {
+                            y = p.y;
+                        }
+                    }
                     return y;
                 };
                 for (const Pleat& pleat : pattern.pleats) {
                     const PleatLines lines = linesOf(pleat);
-                    if (!lines.inPanel[0] || !lines.inPanel[2]) continue;  // a pleat a split goes through
+                    if (!lines.inPanel[0] || !lines.inPanel[2]) {
+                        continue;  // a pleat a split goes through
+                    }
                     const std::optional<double> fold = heightAt(lines.fold[2].x), laidOn = heightAt(lines.laidOn[2].x);
                     EXPECT((fold && laidOn && near(*fold, *laidOn)), "it is trued: a pleat's fold and the line it is laid on are marked as high" + when);
                 }
@@ -669,8 +711,11 @@ TEST_CASE("the fitted shirt sample has long sleeves: each cap is as long as its 
     };
     const auto between = [&](const Result& in, PanelId a, PanelId b) {
         SewnSides found;
-        for (const SeamResult& sewn : in.seams)
-            if (on(sewn.partsA, a) && on(sewn.partsB, b)) ++found.seams, found.a += sewn.lengthA, found.b += sewn.lengthB;
+        for (const SeamResult& sewn : in.seams) {
+            if (on(sewn.partsA, a) && on(sewn.partsB, b)) {
+                ++found.seams, found.a += sewn.lengthA, found.b += sewn.lengthB;
+            }
+        }
         return found;
     };
     for (const PanelId sleeve : {leftSleeve, rightSleeve}) {
@@ -757,8 +802,11 @@ TEST_CASE("the collar of the samples' shirts is cut from cloth many times stiffe
         REQUIRE(sample != session::samples().end());
         const Document doc = sample->build();
         const auto fabricOf = [&](const std::string& name) -> const Fabric& {
-            for (const PanelId panel : doc.panels())
-                if (doc.get(panel).name == name) return doc.get(doc.fabricOf(panel));
+            for (const PanelId panel : doc.panels()) {
+                if (doc.get(panel).name == name) {
+                    return doc.get(doc.fabricOf(panel));
+                }
+            }
             FAIL("no panel is named " + name);
             return doc.get(FabricId{});
         };
@@ -777,8 +825,11 @@ TEST_CASE("the school uniform sample is three garments of three fabrics, each of
     REQUIRE(uniform != session::samples().end());
     Document doc = uniform->build();
     const auto named = [&](const std::string& name) {
-        for (const PanelId panel : doc.panels())
-            if (doc.get(panel).name == name) return panel;
+        for (const PanelId panel : doc.panels()) {
+            if (doc.get(panel).name == name) {
+                return panel;
+            }
+        }
         FAIL("no panel is named " + name);
         return PanelId{};
     };
@@ -791,7 +842,9 @@ TEST_CASE("the school uniform sample is three garments of three fabrics, each of
         for (const SeamResult& seam : shapes.seams) {
             REQUIRE(seam.sewn());
             const std::string a = doc.get(seam.partsA.front().edge.panel).name, b = doc.get(seam.partsB.front().edge.panel).name;
-            if (!a.starts_with("jacket") || a.contains("sleeve") || !b.contains("sleeve")) continue;
+            if (!a.starts_with("jacket") || a.contains("sleeve") || !b.contains("sleeve")) {
+                continue;
+            }
             ++caps;
             EXPECT((seam.lengthB > seam.lengthA && seam.lengthB < 1.1 * seam.lengthA), "each half of a cap is a little longer than its armhole");
         }

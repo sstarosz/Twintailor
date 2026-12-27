@@ -17,7 +17,9 @@ ShapeCard::ShapeCard(QWidget* parent) : CardFor("shape", {}, parent) {
     const auto choice = [&](const char* name, const char* text, const char* tip, session::RoundSize size) {
         QToolButton* button = addChoice(m_row, name, text, tip);
         connect(button, &QToolButton::clicked, this, [this, size] {
-            if (!m_what || m_size == size) return;
+            if (!m_what || m_size == size) {
+                return;
+            }
             m_size = size;
             emit sizeChosen(size);
             m_entries.front().field->setFocus();
@@ -51,7 +53,9 @@ void ShapeCard::open(const session::Outcome::ShapeField& what, const Shown& show
         m_row->removeWidget(frame);
         m_row->insertWidget(place == 0 ? 0 : place + 3, frame);
     }
-    for (QToolButton* size : {m_radius, m_diameterButton, m_circumferenceButton}) size->setVisible(shown.round);
+    for (QToolButton* size : {m_radius, m_diameterButton, m_circumferenceButton}) {
+        size->setVisible(shown.round);
+    }
     // A shape opened again takes back only what was typed since.
     m_caption->setText(shown.caption + (shown.justDrawn ? " · Enter keeps · Esc takes it back" : " · Enter keeps · Esc leaves it as it was"));
     m_cancel->setToolTip(shown.justDrawn ? "Take the shape back · Esc" : "Leave it as it was · Esc");

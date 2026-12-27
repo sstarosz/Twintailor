@@ -19,8 +19,11 @@ struct Pen {
         QPainterPath path;
         bool first = true;
         for (const QPointF point : points) {
-            if (first) path.moveTo(point);
-            else path.lineTo(point);
+            if (first) {
+                path.moveTo(point);
+            } else {
+                path.lineTo(point);
+            }
             first = false;
         }
         p.drawPath(path);
@@ -110,14 +113,18 @@ void draw(Icon which, Pen& d) {
         d.line({4, 6}, {20, 18}); d.line({4, 18}, {20, 6});
         d.lines({{15, 6}, {20, 6}, {20, 11}}); d.lines({{15, 18}, {20, 18}, {20, 13}});
         break;
-    case Icon::Sew: d.line({4, 7}, {20, 7}); d.line({4, 17}, {20, 17}); for (const double x : {8.0, 12.0, 16.0}) d.dashed({x, 7}, {x, 17}); break;
+    case Icon::Sew: d.line({4, 7}, {20, 7}); d.line({4, 17}, {20, 17}); for (const double x : {8.0, 12.0, 16.0}) { d.dashed({x, 7}, {x, 17}); }break;
     case Icon::SewSeveral:  // one edge sewn to two
         d.line({3, 7}, {11, 7}); d.line({13, 7}, {21, 7}); d.line({3, 17}, {21, 17});
-        for (const double x : {6.0, 9.0, 15.0, 18.0}) d.dashed({x, 7}, {x, 17});
+        for (const double x : {6.0, 9.0, 15.0, 18.0}) {
+            d.dashed({x, 7}, {x, 17});
+        }
         break;
     case Icon::Measure:  // a tape's strip with its marks
         p.drawRoundedRect(QRectF(2.5, 8, 19, 8), 1, 1);
-        for (const double x : {6.0, 10.0, 14.0, 18.0}) d.line({x, 8}, {x, 12});
+        for (const double x : {6.0, 10.0, 14.0, 18.0}) {
+            d.line({x, 8}, {x, 12});
+        }
         break;
     case Icon::MeasureAlong: {  // a tape laid over a curve, with a mark at each end
         QPainterPath over; over.moveTo(4, 17); over.cubicTo(8, 4, 15, 20, 20, 7); p.drawPath(over);
@@ -208,7 +215,9 @@ void draw(Icon which, Pen& d) {
         break;
     case Icon::SeamMode:  // a seam: a line with stitches across it
         d.line({3, 12}, {21, 12});
-        for (const double x : {7.0, 12.0, 17.0}) d.line({x - 2, 7}, {x + 2, 17});
+        for (const double x : {7.0, 12.0, 17.0}) {
+            d.line({x - 2, 7}, {x + 2, 17});
+        }
         break;
     case Icon::Freeze:  // a snowflake: three bars across each other, each with a barb at both ends
         for (const double angle : {0.0, 60.0, 120.0}) {

@@ -15,7 +15,9 @@ std::optional<Number> readNumber(std::string_view text) {
     // from_chars is told where the text ends, so it need not end with a zero.
     const char* const end = text.data() + text.size();
     const auto [stopped, error] = std::from_chars(text.data(), end, value);  // NOLINT(bugprone-suspicious-stringview-data-usage)
-    if (error != std::errc{} || stopped != end) return std::nullopt;
+    if (error != std::errc{} || stopped != end) {
+        return std::nullopt;
+    }
     return value;
 }
 

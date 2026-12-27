@@ -28,9 +28,13 @@ inline Axes axesAlong(Vec3 forward) {
 // runs (almost) along the plane, or would meet it behind where it starts.
 inline std::optional<Vec3> onPlane(const Ray& ray, Vec3 through, Vec3 normal) {
     const double facing = dot(ray.direction, normal);
-    if (std::abs(facing) < 1e-3) return std::nullopt;
+    if (std::abs(facing) < 1e-3) {
+        return std::nullopt;
+    }
     const double t = dot(through - ray.from, normal) / facing;
-    if (t <= 0.0) return std::nullopt;
+    if (t <= 0.0) {
+        return std::nullopt;
+    }
     return ray.from + ray.direction * t;
 }
 

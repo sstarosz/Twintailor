@@ -96,7 +96,9 @@ struct Meshed {
     Placement positions;
     std::size_t particles = 0, triangles = 0;
     explicit Meshed(const Document& doc) : mesh(meshOf(doc, evaluate(doc))), positions(arranged(doc, mesh)) {
-        for (const PanelMesh& panel : mesh.panels) particles += panel.points.size(), triangles += panel.triangles.size();
+        for (const PanelMesh& panel : mesh.panels) {
+            particles += panel.points.size(), triangles += panel.triangles.size();
+        }
     }
 };
 
@@ -124,19 +126,28 @@ TEST_CASE("where a seam is closed an OBJ has one vertex for its two sides, and a
     const Two start;
     Meshed made(start.doc);
     REQUIRE(made.mesh.stitches.size() > 3);
-    for (const Stitch& stitch : made.mesh.stitches) made.positions[stitch.panelB][stitch.pointB] = made.positions[stitch.panelA][stitch.pointA];
+    for (const Stitch& stitch : made.mesh.stitches) {
+        made.positions[stitch.panelB][stitch.pointB] = made.positions[stitch.panelA][stitch.pointA];
+    }
     const Read closed(objOf(start.doc, made.mesh, made.positions).text);
     EXPECT(closed.v.size() == made.particles - made.mesh.stitches.size(), "a vertex less for each stitch");
     EXPECT((closed.vt.size() == made.particles && closed.vn.size() == made.particles), "the pattern still has both sides");
     std::map<std::pair<std::size_t, std::size_t>, int> edges;
-    for (const Read::Group& group : closed.groups)
-        for (const auto& face : group.faces)
-            for (std::size_t c = 0; c < 3; ++c) ++edges[std::minmax(face[c], face[(c + 1) % 3])];
+    for (const Read::Group& group : closed.groups) {
+        for (const auto& face : group.faces) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                ++edges[std::minmax(face[c], face[(c + 1) % 3])];
+            }
+        }
+    }
     // Two rectangles joined along one side: what is left on one face only goes round both.
     const auto along = [&](const PanelMesh& panel) {
         std::map<std::pair<uint32_t, uint32_t>, int> sides;
-        for (const auto& t : panel.triangles)
-            for (std::size_t c = 0; c < 3; ++c) ++sides[std::minmax(t[c], t[(c + 1) % 3])];
+        for (const auto& t : panel.triangles) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                ++sides[std::minmax(t[c], t[(c + 1) % 3])];
+            }
+        }
         return std::ranges::count_if(sides, [](const auto& side) { return side.second == 1; });
     };
     const auto open = std::ranges::count_if(edges, [](const auto& edge) { return edge.second == 1; });
@@ -158,10 +169,14 @@ TEST_CASE("an OBJ read back has the particles where they are and the same triang
     std::size_t point = 0, triangle = 0, first = 0;
     bool there = true, same = true;
     for (std::size_t p = 0; p < made.mesh.panels.size(); ++p) {
-        for (const Vec3& at : made.positions[p]) there = there && length(loaded->points[point++] - at) < 1e-5;
+        for (const Vec3& at : made.positions[p]) {
+            there = there && length(loaded->points[point++] - at) < 1e-5;
+        }
         for (const auto& t : made.mesh.panels[p].triangles) {
             const auto& got = loaded->triangles[triangle++];
-            for (int c = 0; c < 3; ++c) same = same && got[c] == first + t[c];  // in the same order: the front stays the front
+            for (int c = 0; c < 3; ++c) {
+                same = same && got[c] == first + t[c];  // in the same order: the front stays the front
+            }
         }
         first += made.mesh.panels[p].points.size();
     }
@@ -181,21 +196,28 @@ TEST_CASE("on an avatar read from a file in metres, z up, the OBJ is in metres, 
     // The cloth's first particles are put where the document has the avatar's points.
     const BodySurface& worn = start.doc.avatar()->surface;
     REQUIRE(made.positions[0].size() >= worn.points.size());
-    for (std::size_t i = 0; i < worn.points.size(); ++i) made.positions[0][i] = worn.points[i];
+    for (std::size_t i = 0; i < worn.points.size(); ++i) {
+        made.positions[0][i] = worn.points[i];
+    }
 
     const Obj obj = objOf(start.doc, made.mesh, made.positions);
     const Read read(obj.text);
     EXPECT(read.firstLine == "# Twintailor, 2 panels, m", "it says its unit");
     REQUIRE(read.v.size() == made.particles);
     bool lined = true;
-    for (std::size_t i = 0; i < file.points.size(); ++i) lined = lined && length(read.v[i] - file.points[i]) < 1e-5;
+    for (std::size_t i = 0; i < file.points.size(); ++i) {
+        lined = lined && length(read.v[i] - file.points[i]) < 1e-5;
+    }
     EXPECT(lined, "where the cloth touches the body, it has the file's own numbers");
 
     const auto normals = clothNormals(made.mesh, made.positions);
     std::size_t at = 0;
     bool turnedBack = true;
-    for (const auto& panel : normals)
-        for (const Vec3& n : panel) turnedBack = turnedBack && length(read.vn[at++] - Vec3{n.x, -n.z, n.y}) < 1e-5;
+    for (const auto& panel : normals) {
+        for (const Vec3& n : panel) {
+            turnedBack = turnedBack && length(read.vn[at++] - Vec3{n.x, -n.z, n.y}) < 1e-5;
+        }
+    }
     EXPECT(turnedBack, "and the normals are turned with them");
 }
 
@@ -223,8 +245,11 @@ TEST_CASE("an OBJ's normals are the cloth's")
     const auto normals = clothNormals(made.mesh, made.positions);
     std::size_t at = 0;
     bool same = true;
-    for (const auto& panel : normals)
-        for (const Vec3& n : panel) same = same && at < read.vn.size() && length(read.vn[at++] - n) < 1e-5;
+    for (const auto& panel : normals) {
+        for (const Vec3& n : panel) {
+            same = same && at < read.vn.size() && length(read.vn[at++] - n) < 1e-5;
+        }
+    }
     EXPECT((same && at == made.particles), "one by one");
 }
 
@@ -236,7 +261,9 @@ TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square f
     const Read read(objOf(start.doc, made.mesh, made.positions).text);
     REQUIRE(read.vt.size() == made.particles);
     Vec2 low{1e9, 1e9}, high{-1e9, -1e9};
-    for (const Vec2& uv : read.vt) low = {std::min(low.x, uv.x), std::min(low.y, uv.y)}, high = {std::max(high.x, uv.x), std::max(high.y, uv.y)};
+    for (const Vec2& uv : read.vt) {
+        low = {std::min(low.x, uv.x), std::min(low.y, uv.y)}, high = {std::max(high.x, uv.x), std::max(high.y, uv.y)};
+    }
     EXPECT((low.x >= 0.0 && low.y >= 0.0 && high.x <= 1.0 && high.y <= 1.0), "every one inside the square");
     // Where the table has each particle: its panel turned about its origin, then moved.
     Vec2 min{1e9, 1e9}, max{-1e9, -1e9};
@@ -254,8 +281,9 @@ TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square f
     EXPECT(std::abs((high.x - low.x) - width / side) < 1e-5, "as wide a part of the square as of the layout");
     EXPECT(std::abs((high.x - low.x) / (high.y - low.y) - width / height) < 1e-4, "the layout keeps its proportions");
     bool there = true;
-    for (std::size_t k = 0; k < onTable.size(); ++k)
+    for (std::size_t k = 0; k < onTable.size(); ++k) {
         there = there && std::abs(read.vt[k].x - (onTable[k].x - min.x) / side) < 1e-5 && std::abs(read.vt[k].y - (onTable[k].y - min.y) / side) < 1e-5;
+    }
     EXPECT(there, "each where the table has it, up on the table being up in the square");
 }
 
@@ -273,8 +301,9 @@ TEST_CASE("a panel left out of an OBJ is not in it, and the others keep their UV
     const std::size_t skipped = made.mesh.panels[0].points.size();
     REQUIRE(read.v.size() == made.mesh.panels[1].points.size());
     bool kept = true;
-    for (std::size_t k = 0; k < read.vt.size(); ++k)
+    for (std::size_t k = 0; k < read.vt.size(); ++k) {
         kept = kept && read.vt[k].x == all.vt[skipped + k].x && read.vt[k].y == all.vt[skipped + k].y;
+    }
     EXPECT(kept, "its UVs are where they were with both");
     const auto loaded = readObj(obj.text);
     EXPECT((loaded && loaded->triangles.size() == made.mesh.panels[1].triangles.size()), "and its faces count from 1 again");
@@ -337,7 +366,9 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
         for (const auto& f : group.faces) {
             const Vec3 face = normalized(cross(read.v[f[1]] - read.v[f[0]], read.v[f[2]] - read.v[f[0]]));
             sum = sum + face;
-            for (const std::size_t corner : f) agree = agree && dot(face, read.vn[corner]) > 0.99;
+            for (const std::size_t corner : f) {
+                agree = agree && dot(face, read.vn[corner]) > 0.99;
+            }
         }
         EXPECT(agree, "the normals point the way the corners run");
         return normalized(sum);

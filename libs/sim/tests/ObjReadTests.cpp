@@ -63,7 +63,9 @@ TEST_CASE("a surface read from OBJ text is a body")
     double deepest = 1e9;
     for (int i = 0; i < 180; ++i) {
         cloth.step(body);
-        for (const Vec3& p : cloth.positions()[0]) deepest = std::min(deepest, distanceTo(body, p));
+        for (const Vec3& p : cloth.positions()[0]) {
+            deepest = std::min(deepest, distanceTo(body, p));
+        }
     }
     double highest = -1e9, lowest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
@@ -106,8 +108,11 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
     for (int i = 0; i < many; ++i) {
         const std::string at = std::to_string(i);
         text += "v " + at + " 0 0\nv " + at + " 1 0\n# a comment of some length, to make the file large\nv " + at + " 0 1\n";
-        if (i % 2 == 0) text += "f -3 -2 -1\n";
-        else text += "f " + std::to_string(3 * i + 1) + " " + std::to_string(3 * i + 2) + " " + std::to_string(3 * i + 3) + "\n";
+        if (i % 2 == 0) {
+            text += "f -3 -2 -1\n";
+        } else {
+            text += "f " + std::to_string(3 * i + 1) + " " + std::to_string(3 * i + 2) + " " + std::to_string(3 * i + 3) + "\n";
+        }
     }
     REQUIRE(text.size() > 5'000'000);
     const auto read = readObj(text);

@@ -34,8 +34,12 @@ public:
     std::variant<Expr, TextError> run() {
         std::optional<Expr> result = sum();
         skipSpaces();
-        if (result && m_at < m_text.size()) fail(std::format("unexpected '{}'", m_text[m_at]));
-        if (m_error) return *m_error;
+        if (result && m_at < m_text.size()) {
+            fail(std::format("unexpected '{}'", m_text[m_at]));
+        }
+        if (m_error) {
+            return *m_error;
+        }
         return *result;
     }
 
@@ -54,9 +58,13 @@ private:
         std::optional<Expr> left = (this->*part)();
         while (left) {
             const Step* step = take(one.sign) ? &one : take(other.sign) ? &other : nullptr;
-            if (!step) break;
+            if (!step) {
+                break;
+            }
             const std::optional<Expr> right = (this->*part)();
-            if (!right) return std::nullopt;
+            if (!right) {
+                return std::nullopt;
+            }
             left = step->join(*left, *right);
         }
         return left;
@@ -64,10 +72,14 @@ private:
 
     // Every number, name, bracket and minus sign comes through here once.
     std::optional<Expr> unary() {
-        if (++m_parts > mostParts) return fail("the formula is too long; put a part of it in a parameter of its own");
+        if (++m_parts > mostParts) {
+            return fail("the formula is too long; put a part of it in a parameter of its own");
+        }
         if (take('-')) {
             std::optional<Expr> operand = unary();
-            if (!operand) return std::nullopt;
+            if (!operand) {
+                return std::nullopt;
+            }
             return -*operand;
         }
         return primary();
@@ -75,23 +87,35 @@ private:
 
     std::optional<Expr> primary() {
         skipSpaces();
-        if (m_at >= m_text.size()) return fail("the formula is incomplete");
+        if (m_at >= m_text.size()) {
+            return fail("the formula is incomplete");
+        }
         const char c = m_text[m_at];
 
         if (take('(')) {
             std::optional<Expr> inner = sum();
-            if (!inner) return std::nullopt;
-            if (!take(')')) return fail("missing ')'");
+            if (!inner) {
+                return std::nullopt;
+            }
+            if (!take(')')) {
+                return fail("missing ')'");
+            }
             return inner;
         }
-        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') return number();
-        if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') return named();
+        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') {
+            return number();
+        }
+        if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
+            return named();
+        }
         return fail(std::format("unexpected '{}'", c));
     }
 
     std::optional<Expr> number() {
         const std::size_t start = m_at;
-        while (m_at < m_text.size() && (std::isdigit(static_cast<unsigned char>(m_text[m_at])) || m_text[m_at] == '.')) ++m_at;
+        while (m_at < m_text.size() && (std::isdigit(static_cast<unsigned char>(m_text[m_at])) || m_text[m_at] == '.')) {
+            ++m_at;
+        }
         const std::string_view digits = m_text.substr(start, m_at - start);
         const std::optional<double> read = readNumber<double>(digits);
         if (!read) {
@@ -103,8 +127,9 @@ private:
         const std::size_t beforeUnit = m_at;
         skipSpaces();
         const std::string_view unit = peekWord();
-        if (unit == "cm" || unit == "deg") m_at += unit.size();
-        else if (unit == "mm") {
+        if (unit == "cm" || unit == "deg") {
+            m_at += unit.size();
+        } else if (unit == "mm") {
             m_at += unit.size();
             value /= 10.0;
         } else if (m_text.substr(m_at).starts_with(degreeSign)) {
@@ -112,7 +137,9 @@ private:
         } else if (m_text.substr(m_at).starts_with("%")) {
             m_at += 1;
             value /= 100.0;  // a fraction: 66.7 % is 0.667
-        } else m_at = beforeUnit;
+        } else {
+            m_at = beforeUnit;
+        }
         return Expr(value);
     }
 
@@ -129,19 +156,33 @@ private:
             }
             std::vector<Expr> arguments;
             for (std::size_t i = 0; i < expected; ++i) {
-                if (i > 0 && !take(',')) return fail(std::format("{} needs {} values", word, expected));
+                if (i > 0 && !take(',')) {
+                    return fail(std::format("{} needs {} values", word, expected));
+                }
                 std::optional<Expr> argument = sum();
-                if (!argument) return std::nullopt;
+                if (!argument) {
+                    return std::nullopt;
+                }
                 arguments.push_back(*argument);
             }
-            if (!take(')')) return fail("missing ')'");
-            if (word == "abs") return abs(arguments[0]);
-            if (word == "min") return min(arguments[0], arguments[1]);
-            if (word == "max") return max(arguments[0], arguments[1]);
+            if (!take(')')) {
+                return fail("missing ')'");
+            }
+            if (word == "abs") {
+                return abs(arguments[0]);
+            }
+            if (word == "min") {
+                return min(arguments[0], arguments[1]);
+            }
+            if (word == "max") {
+                return max(arguments[0], arguments[1]);
+            }
             return clamp(arguments[0], arguments[1], arguments[2]);
         }
 
-        if (word == "pi") return Expr(pi);
+        if (word == "pi") {
+            return Expr(pi);
+        }
         const std::vector<Param> parameters = m_doc.parameters();
         const auto named = std::ranges::find_if(parameters, [&](Param p) { return m_doc.get(p).name == word; });
         const std::vector<MeasurementId> measurements = m_doc.measurements();
@@ -150,20 +191,28 @@ private:
             m_at = start;
             return fail(std::format("'{}' is the name of a parameter and of a measurement; rename one of them", word));
         }
-        if (named != parameters.end()) return Expr(*named);
-        if (measured != measurements.end()) return Expr(*measured);
+        if (named != parameters.end()) {
+            return Expr(*named);
+        }
+        if (measured != measurements.end()) {
+            return Expr(*measured);
+        }
         m_at = start;
         return fail(std::format("there is no parameter or measurement named '{}'", word));
     }
 
     std::string_view peekWord() const {
         std::size_t end = m_at;
-        while (end < m_text.size() && (std::isalnum(static_cast<unsigned char>(m_text[end])) || m_text[end] == '_')) ++end;
+        while (end < m_text.size() && (std::isalnum(static_cast<unsigned char>(m_text[end])) || m_text[end] == '_')) {
+            ++end;
+        }
         return m_text.substr(m_at, end - m_at);
     }
 
     void skipSpaces() {
-        while (m_at < m_text.size() && std::isspace(static_cast<unsigned char>(m_text[m_at]))) ++m_at;
+        while (m_at < m_text.size() && std::isspace(static_cast<unsigned char>(m_text[m_at]))) {
+            ++m_at;
+        }
     }
 
     bool take(char c) {
@@ -176,7 +225,9 @@ private:
     }
 
     std::nullopt_t fail(std::string message) {
-        if (!m_error) m_error = TextError{m_at, std::move(message)};
+        if (!m_error) {
+            m_error = TextError{m_at, std::move(message)};
+        }
         return std::nullopt;
     }
 
@@ -196,10 +247,16 @@ using Kind = ExprNode::Kind;
 std::string rounded(double value, int decimals) {
     std::string out = std::format("{:.{}f}", value, decimals);
     if (out.contains('.')) {
-        while (out.back() == '0') out.pop_back();
-        if (out.back() == '.') out.pop_back();
+        while (out.back() == '0') {
+            out.pop_back();
+        }
+        if (out.back() == '.') {
+            out.pop_back();
+        }
     }
-    if (out == "-0") out = "0";
+    if (out == "-0") {
+        out = "0";
+    }
     return out;
 }
 
@@ -257,7 +314,9 @@ std::string written(const ExprNode& n, const Document& doc) {
 } // namespace
 
 bool canBeTypedInFormulas(std::string_view name) {
-    if (name.empty() || std::isdigit(static_cast<unsigned char>(name.front()))) return false;
+    if (name.empty() || std::isdigit(static_cast<unsigned char>(name.front()))) {
+        return false;
+    }
     static constexpr auto taken = std::to_array<std::string_view>({"pi", "min", "max", "abs", "clamp", "cm", "mm", "deg"});
     const auto allowed = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     return std::ranges::all_of(name, allowed) && !std::ranges::contains(taken, name);
@@ -269,11 +328,18 @@ std::string formatExpr(const Expr& expr, const Document& doc) { return written(E
 
 std::variant<Expr, TextError> parseValue(std::string_view text, Unit unit, const Document& doc) {
     std::size_t start = std::min(text.find_first_not_of(' '), text.size());
-    if (text.substr(start).starts_with('=')) ++start;
+    if (text.substr(start).starts_with('=')) {
+        ++start;
+    }
     std::variant<Expr, TextError> read = parseExpr(text.substr(start), doc);
-    if (Expr* value = std::get_if<Expr>(&read); value && unit == Unit::Fraction && !text.contains('%'))
-        if (const std::optional<double> number = asNumber(*value)) *value = Expr(*number / 100.0);
-    if (TextError* problem = std::get_if<TextError>(&read)) problem->position += start;
+    if (Expr* value = std::get_if<Expr>(&read); value && unit == Unit::Fraction && !text.contains('%')) {
+        if (const std::optional<double> number = asNumber(*value)) {
+            *value = Expr(*number / 100.0);
+        }
+    }
+    if (TextError* problem = std::get_if<TextError>(&read)) {
+        problem->position += start;
+    }
     return read;
 }
 
@@ -300,7 +366,9 @@ std::string_view unitSymbol(Unit unit) {
 std::string formatValue(double value, Unit unit) {
     // A degree sign sits on the number; a word or a per cent sign is a space apart.
     const std::string_view symbol = unitSymbol(unit);
-    if (symbol.empty()) return formatNumber(value, unit);
+    if (symbol.empty()) {
+        return formatNumber(value, unit);
+    }
     return formatNumber(value, unit) + (unit == Unit::Angle ? "" : " ") + std::string(symbol);
 }
 

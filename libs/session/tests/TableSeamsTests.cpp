@@ -37,8 +37,12 @@ TEST_CASE("a seam on the table has its two sewn edges where the panels are, and 
     Sewn sewn;
     const std::vector<TableSeam> seams = sewn.seams();
     REQUIRE((seams.size() == 2 && seams[0].seam == sewn.sides && seams[0].parts.size() == 2));
-    for (const Vec2& point : seams[0].parts[0].along) EXPECT_NEAR(point.x, 20.0, 1e-9);
-    for (const Vec2& point : seams[0].parts[1].along) EXPECT_NEAR(point.x, 40.0, 1e-9);
+    for (const Vec2& point : seams[0].parts[0].along) {
+        EXPECT_NEAR(point.x, 20.0, 1e-9);
+    }
+    for (const Vec2& point : seams[0].parts[1].along) {
+        EXPECT_NEAR(point.x, 40.0, 1e-9);
+    }
     EXPECT((!seams[0].parts[0].sideB && seams[0].parts[1].sideB), "the first side's part, then the second's");
     EXPECT((seams[0].parts[0].along.front().y == 0.0 && seams[0].parts[1].along.front().y == 0.0), "each as it is walked: both from the bottom");
     REQUIRE(seams[0].links.size() == 2);
@@ -82,8 +86,9 @@ TEST_CASE("a seam sewn from one place, as a dart's legs from its tip, has no lin
     EXPECT((seams[2].fromOnePlace && seams[2].parts.size() == 2 && seams[2].links.empty()), "the legs are sewn from one place, the tip: the seam has its two legs and no links");
     EXPECT((!seams[0].fromOnePlace && !seams[1].fromOnePlace), "the seams beside it are not");
     REQUIRE((seams[0].links.size() == 1 && seams[1].links.size() == 1));
-    for (const TableSeam& beside : {seams[0], seams[1]})
+    for (const TableSeam& beside : {seams[0], seams[1]}) {
         EXPECT((std::abs(beside.links[0].first.x - 20.0) > 5.0), "each keeps the link at the panel's corner, and has none to an end of the opening");
+    }
 }
 
 TEST_CASE("a click takes the seam with the nearest sewn edge, or where none is near, the nearest link")

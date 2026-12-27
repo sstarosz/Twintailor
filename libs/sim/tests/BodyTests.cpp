@@ -27,9 +27,10 @@ TEST_CASE("a body made while someone watches ends at 1; called off, it is nothin
     EXPECT(distanceTo(made, {0, 80, 0}) < -3.0, "and a body");
     bool same = true;
     const Body plain = bodyFrom(surface);
-    for (double x = -23.0; x < 23.0; x += 0.7)
+    for (double x = -23.0; x < 23.0; x += 0.7) {
         same = same && distanceTo(made, {x, 80.3, 1.1}) == distanceTo(plain, {x, 80.3, 1.1}) &&
                distanceTo(made, {x, 150.2, x / 2}) == distanceTo(plain, {x, 150.2, x / 2});
+    }
     EXPECT(same, "the same body, made on however many threads");
 
     Progress off;
@@ -56,7 +57,9 @@ TEST_CASE("under a round narrower than the grid is fine, contactOnRounds does no
 TEST_CASE("a thin rod with corners at its ends alone is a round all along")
 {
     const DistanceField field(tests::limb({0, 100, -15}, {0, 100, 15}, 0.5, 0.5, 32));
-    for (const double z : {-10.0, 3.2, 7.0}) EXPECT(field.contactOnRounds({0, 100.5, z}).distance < 0.02, "its skin is not outside it");
+    for (const double z : {-10.0, 3.2, 7.0}) {
+        EXPECT(field.contactOnRounds({0, 100.5, z}).distance < 0.02, "its skin is not outside it");
+    }
 }
 
 TEST_CASE("the middle of a gap narrower than the grid is fine is outside, as far from both sides")
@@ -67,7 +70,9 @@ TEST_CASE("the middle of a gap narrower than the grid is fine is outside, as far
         const BodySurface other = tests::limb({-15, 100, -out}, {15, 100, -out}, 4, 4, 48);
         const auto first = static_cast<uint32_t>(arms.points.size());
         arms.points.insert(arms.points.end(), other.points.begin(), other.points.end());
-        for (const auto& [a, b, c] : other.triangles) arms.triangles.push_back({first + a, first + b, first + c});
+        for (const auto& [a, b, c] : other.triangles) {
+            arms.triangles.push_back({first + a, first + b, first + c});
+        }
         const DistanceField field(arms);
         for (const double x : {-7.3, 0.2, 5.0}) {
             EXPECT(std::abs(field.contact({x, 100, 0}).distance - gap / 2.0) < 0.13, "half the gap from both, but for half the way between two known places");
@@ -83,7 +88,9 @@ TEST_CASE("the distance to a finger beside an arm runs on without a jump, from t
     const BodySurface finger = tests::limb({-6, 100, 5.1}, {6, 100, 5.1}, 0.7, 0.7, 48);
     const auto first = static_cast<uint32_t>(hand.points.size());
     hand.points.insert(hand.points.end(), finger.points.begin(), finger.points.end());
-    for (const auto& [a, b, c] : finger.triangles) hand.triangles.push_back({first + a, first + b, first + c});
+    for (const auto& [a, b, c] : finger.triangles) {
+        hand.triangles.push_back({first + a, first + b, first + c});
+    }
     const DistanceField field(hand);
     constexpr double step = 0.01;
     double most = 0.0;
@@ -115,23 +122,30 @@ TEST_CASE("a field's distances near a surface are the true ones")
         double nearest = 1e30;
         for (const auto& t : read->triangles) {
             const Vec3 a = read->points[t[0]], b = read->points[t[1]], c = read->points[t[2]];
-            for (int i = 0; i <= 150; ++i)
-                for (int k = 0; k <= 150 - i; ++k) nearest = std::min(nearest, length(p - (a + (b - a) * (i / 150.0) + (c - a) * (k / 150.0))));
+            for (int i = 0; i <= 150; ++i) {
+                for (int k = 0; k <= 150 - i; ++k) {
+                    nearest = std::min(nearest, length(p - (a + (b - a) * (i / 150.0) + (c - a) * (k / 150.0))));
+                }
+            }
         }
         return nearest;
     };
     // At the field's own grid points, which are a cm apart from its corner (6 cm out from the lowest point).
     double worst = 0.0;
     int asked = 0;
-    for (int x = -3; x <= 37; x += 2)
-        for (int y = -3; y <= 28; y += 3)
+    for (int x = -3; x <= 37; x += 2) {
+        for (int y = -3; y <= 28; y += 3) {
             for (int z = -3; z <= 9; z += 2) {
                 const Vec3 p{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)};
                 const double away = truly(p);
-                if (away > 3.5) continue;
+                if (away > 3.5) {
+                    continue;
+                }
                 ++asked;
                 worst = std::max(worst, std::abs(std::abs(field.contact(p).distance) - away));
             }
+        }
+    }
     EXPECT(asked > 200, "enough points near it");
     EXPECT(worst < 0.25, "none of them further out than the sampling is coarse");
 }
@@ -152,7 +166,9 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
     const BodySurface arm = tests::limb({0, 115, 0}, {40, 100, 0}, 5, 4);
     const auto trunk = static_cast<uint32_t>(limbs.points.size());
     limbs.points.insert(limbs.points.end(), arm.points.begin(), arm.points.end());
-    for (const auto& [a, b, c] : arm.triangles) limbs.triangles.push_back({trunk + a, trunk + b, trunk + c});
+    for (const auto& [a, b, c] : arm.triangles) {
+        limbs.triangles.push_back({trunk + a, trunk + b, trunk + c});
+    }
     const double overlapping = bodyFrom(limbs).field->steepest();
     std::printf("      steepest: %.2f for a cube, %.2f for overlapping limbs\n", clean, overlapping);
     EXPECT((overlapping > 1.5), "overlapping surfaces: the distance jumps where they cross, and the cloth asks the body every time");
@@ -162,7 +178,7 @@ TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
 {
     // An upright trunk 24 cm thick: 4 cm in from the skin and deeper, the way out was thought to be up.
     const DistanceField field(tests::limb({0, 40, 0}, {0, 160, 0}, 12, 12, 96));
-    for (const double from : {11.0, 9.0, 7.0, 5.0, 3.0, 1.5})
+    for (const double from : {11.0, 9.0, 7.0, 5.0, 3.0, 1.5}) {
         for (int k = 0; k < 12; ++k) {
             const double angle = 2.0 * pi * k / 12 + 0.1;
             const Vec3 aside{std::cos(angle), 0, std::sin(angle)};
@@ -170,6 +186,7 @@ TEST_CASE("deep inside a body the nearest way out is known, as near its skin")
             EXPECT(std::abs(contact.distance + (12.0 - from)) < 0.25, "how deep it is");
             EXPECT(dot(contact.outward, aside) > 0.95, "and out is aside, not up");
         }
+    }
     EXPECT(field.steepest() < 1.1, "and nowhere does the distance jump");
 }
 
@@ -188,7 +205,9 @@ TEST_CASE("a large surface that is inside out has a grid too, and one called off
         const double said = DistanceField(ball, &progress).contact(middle).distance;
         EXPECT((said > 1e6 || said == whole), "all of it or nothing");
     }
-    for (std::array<uint32_t, 3>& t : ball.triangles) std::swap(t[1], t[2]);
+    for (std::array<uint32_t, 3>& t : ball.triangles) {
+        std::swap(t[1], t[2]);
+    }
     EXPECT(DistanceField(ball).contact(middle).distance < -3.0, "its middle is inside all the same");
 }
 

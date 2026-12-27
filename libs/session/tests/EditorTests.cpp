@@ -96,8 +96,9 @@ TEST_CASE("the changes of one edit are one undo step")
     OnePanel start;
     Editor editor(start.doc);
     const Edit drag = editor.begin();
-    for (int value = 81; value <= 90; ++value)
+    for (int value = 81; value <= 90; ++value) {
         REQUIRE(editor.change(drag, [&](Document& doc) { doc.set(start.waist, Expr(value)); }));
+    }
     editor.commit(drag);
     EXPECT_NEAR(width(editor, start.panel, start.rect), 90.0, "the drag ends at 90");
     EXPECT(editor.undo(), "it can be undone");

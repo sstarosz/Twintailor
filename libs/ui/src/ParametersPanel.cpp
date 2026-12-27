@@ -90,7 +90,9 @@ ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
 void ParametersPanel::showMeasurements(const Document& doc) {
     const std::vector<MeasurementId> measurements = doc.measurements();
     if (!std::ranges::equal(measurements, m_measures, {}, {}, &MeasureRow::measurement)) {
-        for (const MeasureRow& row : m_measures) retire(row.row);
+        for (const MeasureRow& row : m_measures) {
+            retire(row.row);
+        }
         m_measures.clear();
         emit measurementPointed(std::nullopt);  // the row pointed at may be gone
         for (const MeasurementId id : measurements) {
@@ -102,7 +104,9 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.name->setObjectName("measurementName");
             made.name->setFrame(false);
             connect(made.name, &QLineEdit::editingFinished, this, [this, id, name = made.name] {
-                if (name->isModified()) emit measurementRenamed(id, name->text().trimmed());
+                if (name->isModified()) {
+                    emit measurementRenamed(id, name->text().trimmed());
+                }
                 name->setModified(false);
             });
             made.length = new QLabel(made.row);
@@ -112,7 +116,9 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.ease->setPlaceholderText("ease");
             made.ease->setToolTip("Room to leave for a garment, added to this length wherever a formula uses it: 2 cm, or -3 % for a stocking that is tighter than the body");
             connect(made.ease, &QLineEdit::editingFinished, this, [this, id, ease = made.ease] {
-                if (ease->isModified()) emit measurementEased(id, ease->text().trimmed());
+                if (ease->isModified()) {
+                    emit measurementEased(id, ease->text().trimmed());
+                }
                 ease->setModified(false);
             });
             made.lie = new QComboBox(made.row);
@@ -127,7 +133,9 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.bin = smallButton(Icon::Delete, theme::quiet, "Remove this measurement", made.row);
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
-            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) across->addWidget(widget);
+            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) {
+                across->addWidget(widget);
+            }
             m_measured->addWidget(made.row);
             m_measures.push_back(made);
         }
@@ -161,8 +169,9 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
     const std::vector<Param> parameters = doc.parameters();
     // The rows are made again only when the list itself changed.
     bool same = parameters.size() == m_rows.size();
-    for (std::size_t i = 0; same && i < parameters.size(); ++i)
+    for (std::size_t i = 0; same && i < parameters.size(); ++i) {
         same = m_rows[i].parameter == parameters[i] && m_rows[i].field->unit() == doc.get(parameters[i]).unit;
+    }
     if (!same) {
         while (const QLayoutItem* item = m_grid->takeAt(0)) {
             retire(item->widget());
@@ -175,7 +184,9 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             name->setObjectName("parameterName");
             name->setFrame(false);
             connect(name, &QLineEdit::editingFinished, this, [this, parameter, name] {
-                if (name->isModified()) emit renamed(parameter, name->text().trimmed());
+                if (name->isModified()) {
+                    emit renamed(parameter, name->text().trimmed());
+                }
                 name->setModified(false);
             });
             auto* field = new ValueField(doc.get(parameter).unit, this);
@@ -222,8 +233,11 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
                                              : QString("%1 %2 use %3: a change of it changes them all.").arg(using_).arg(using_ == 1 ? "field" : "fields").arg(name));
         }
         QString words;
-        for (const Error& error : shapes.errors)
-            if (const Param* where = std::get_if<Param>(&error.where); where && *where == row.parameter) words = QString::fromStdString(error.message);
+        for (const Error& error : shapes.errors) {
+            if (const Param* where = std::get_if<Param>(&error.where); where && *where == row.parameter) {
+                words = QString::fromStdString(error.message);
+            }
+        }
         row.problem->setText(words);
         row.problem->setVisible(!words.isEmpty());
     }

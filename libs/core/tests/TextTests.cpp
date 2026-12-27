@@ -20,7 +20,9 @@ TEST_CASE("formulas round-trip through text")
     const auto roundTrip = [&](const char* text, double expected, const char* shown) {
         const std::variant<Expr, TextError> parsed = parseExpr(text, doc);
         EXPECT((std::holds_alternative<Expr>(parsed)), text);
-        if (!std::holds_alternative<Expr>(parsed)) return;
+        if (!std::holds_alternative<Expr>(parsed)) {
+            return;
+        }
         const Expr expr = std::get<Expr>(parsed);
         EXPECT((formatExpr(expr, doc) == shown), shown);
         Param probe = doc.add(Parameter{.name = "probe", .value = expr});
@@ -116,7 +118,9 @@ TEST_CASE("a chain of one kind of step is read from the left, and times before p
     EXPECT_NEAR((comesTo("10 - 4 + 3")), (9.0), "mixed");
     EXPECT_NEAR((comesTo("100 / 5 * 2")), (40.0), "mixed the other way");
     EXPECT_NEAR((comesTo("1 + 2 * 3 - 4 / 2")), (5.0), "times and divide first");
-    for (const char* half : {"1 +", "1 -", "1 *", "1 /"}) EXPECT((std::holds_alternative<TextError>(parseExpr(half, doc))), half);
+    for (const char* half : {"1 +", "1 -", "1 *", "1 /"}) {
+        EXPECT((std::holds_alternative<TextError>(parseExpr(half, doc))), half);
+    }
 }
 
 TEST_CASE("a number in a formula is read and written in its own way")
@@ -159,7 +163,9 @@ TEST_CASE("a formula too long to type is refused, and the longest one that is ta
     Document doc;
     const auto sum = [](int numbers) {
         std::string text = "1";
-        for (int i = 1; i < numbers; ++i) text += " + 1";
+        for (int i = 1; i < numbers; ++i) {
+            text += " + 1";
+        }
         return text;
     };
     const std::variant<Expr, TextError> longest = parseExpr(sum(200), doc);

@@ -9,7 +9,9 @@ namespace twintailor::session {
 
 std::vector<Vec2> onTable(const Panel& panel, const Pattern& shape, const Edge& edge) {
     std::vector<Vec2> along = edgePoints(shape, edge);
-    for (Vec2& point : along) point = turned(point, panel.angle) + panel.at;
+    for (Vec2& point : along) {
+        point = turned(point, panel.angle) + panel.at;
+    }
     return along;
 }
 
@@ -19,7 +21,9 @@ bool reaches(std::span<const Vec2> along, Vec2 corner, Vec2 opposite) {
     const auto crosses = [&box](Vec2 a, Vec2 b) {
         double enter = 0.0, leave = 1.0;  // the part of the line that is between both pairs of sides
         const auto between = [&](double start, double run, double low, double high) {
-            if (run == 0.0) return start >= low && start <= high;
+            if (run == 0.0) {
+                return start >= low && start <= high;
+            }
             const auto [first, last] = std::minmax({(low - start) / run, (high - start) / run});  // by value
             enter = std::max(enter, first);
             leave = std::min(leave, last);
@@ -27,8 +31,11 @@ bool reaches(std::span<const Vec2> along, Vec2 corner, Vec2 opposite) {
         };
         return between(a.x, b.x - a.x, box.min.x, box.max.x) && between(a.y, b.y - a.y, box.min.y, box.max.y);
     };
-    for (std::size_t i = 1; i < along.size(); ++i)
-        if (crosses(along[i - 1], along[i])) return true;
+    for (std::size_t i = 1; i < along.size(); ++i) {
+        if (crosses(along[i - 1], along[i])) {
+            return true;
+        }
+    }
     return false;
 }
 
