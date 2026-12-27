@@ -2173,7 +2173,7 @@ bool SelfContact::isLeftToItsSeam(const Particles& cloth, const Touch& touch) co
 }
 
 Nearest SelfContact::nearestLaidFlat(const Touch& touch) const {
-    if (touch.seam == Touch::noSeam) return nearestOf(touch, flatAt_);
+    if (!nearby_ || touch.seam == Touch::noSeam) return nearestOf(touch, flatAt_);
     return nearestOf({.who = {0, 1, 2, 3}, .sides = touch.sides}, nearby_->laidFlat(touch, flatAt_));
 }
 
@@ -2244,7 +2244,10 @@ void SelfContact::findCrossings(const Particles& cloth) {
         if (lookAtSide_[pair.which[0]] == 0 && lookAtSide_[pair.which[1]] == 0) return;
         const auto lookAt = [&](uint32_t a, uint32_t b, uint32_t face) {
             if (face == none || !goesThrough(cloth, a, b, face)) return;
-            if (pair.seam == Touch::noSeam) return found.push_back({a, b, face});
+            if (pair.seam == Touch::noSeam) {
+                found.push_back({a, b, face});
+                return;
+            }
             for (const uint32_t i : {a, b, faces_[face][0], faces_[face][1], faces_[face][2]}) std::atomic_ref(throughAtSeam_[i]).store(1, std::memory_order_relaxed);
         };
         for (const uint32_t face : sideFaces_[pair.which[1]]) lookAt(pair.who[0], pair.who[1], face);
