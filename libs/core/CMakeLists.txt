@@ -20,7 +20,6 @@ twintailor_library(core SOURCES
 twintailor_library(version SOURCES src/Version.cpp)
 set(version ${PROJECT_VERSION})
 set(commit unknown)
-find_package(Git QUIET)
 if(Git_FOUND)
     set(git COMMAND ${GIT_EXECUTABLE} -C ${PROJECT_SOURCE_DIR})
     set(quietly OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)

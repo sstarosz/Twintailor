@@ -64,7 +64,7 @@ jobs:
       - name: Build the rating, without the window
         shell: pwsh
         run: |
-          cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_QT_APP=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_UI=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
 

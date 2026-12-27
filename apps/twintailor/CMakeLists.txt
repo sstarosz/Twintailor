@@ -5,14 +5,10 @@ target_link_libraries(twintailor-cli PRIVATE twintailor::version)
 twintailor_warnings(twintailor-cli)
 install(TARGETS twintailor-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-# The program: it opens the window of libs/ui. Built when that is, unless
-# TWINTAILOR_WINDOW is off.
-if(NOT TARGET twintailor::ui OR NOT TWINTAILOR_WINDOW)
+# The program: it opens the window of libs/ui.
+if(NOT TWINTAILOR_BUILD_UI)
     return()
 endif()
-# Qt is looked for here too: windeployqt and the deploy script are seen only
-# where it was.
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
 
 add_executable(twintailor WIN32 main.cpp)
 # On Windows the program carries its icon and its version. assets/icon/twintailor.svg is the picture;

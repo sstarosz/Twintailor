@@ -1,12 +1,5 @@
-# The 3D view's drawing, with Vulkan through Vulkan-Hpp. Built when the
-# Vulkan headers and glslangValidator are found: both come with the Vulkan
-# SDK (CMake finds it through the VULKAN_SDK variable the installer sets).
-# Vulkan itself is loaded when the program runs, so nothing is linked.
-find_package(Vulkan QUIET COMPONENTS glslangValidator)
-if(NOT Vulkan_FOUND OR NOT TARGET Vulkan::Headers OR NOT Vulkan_GLSLANG_VALIDATOR_EXECUTABLE)
-    message(STATUS "The Vulkan SDK was not found: the 3D view is not built. Install it from vulkan.lunarg.com.")
-    return()
-endif()
+# The 3D view's drawing, with Vulkan through Vulkan-Hpp. Vulkan itself is
+# loaded when the program runs, so nothing is linked.
 
 # The shaders, compiled to SPIR-V arrays in headers, so the program needs no files beside it.
 set(shader_headers)

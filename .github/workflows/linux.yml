@@ -107,9 +107,9 @@ jobs:
       matrix:
         include:
           - reads: clang-tidy
-            ask: -DTWINTAILOR_CLANG_TIDY=ON
+            ask: -DTWINTAILOR_CLANG_TIDY=checks
           - reads: clang-analyzer
-            ask: -DTWINTAILOR_BUILD_TESTS=OFF -DTWINTAILOR_WINDOW=OFF -DTWINTAILOR_CLANG_ANALYZER=ON
+            ask: -DTWINTAILOR_CLANG_TIDY=analyzer -DTWINTAILOR_BUILD_TESTS=OFF
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:

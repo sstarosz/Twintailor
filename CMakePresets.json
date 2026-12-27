@@ -2,17 +2,20 @@
     "version": 8,
     "configurePresets": [
         {
-            "name": "x64-win-msvc2026",
-            "displayName": "Windows, MSVC, vcpkg",
+            "name": "base",
+            "hidden": true,
             "generator": "Ninja Multi-Config",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "installDir": "${sourceDir}/out/install/${presetName}",
-            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        },
+        {
+            "name": "x64-win-msvc2026",
+            "inherits": "base",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "cl.exe",
                 "VCPKG_TARGET_TRIPLET": "x64-windows",
-                "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64",
-                "TWINTAILOR_CLANG_TIDY": "OFF"
+                "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64"
             },
             "condition": {
                 "type": "equals",
@@ -22,39 +25,18 @@
         },
         {
             "name": "x64-win-msvc2026-tidy",
-            "displayName": "clang-tidy's checks, without its static analyzer",
             "inherits": "x64-win-msvc2026",
-            "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "cacheVariables": {
-                "TWINTAILOR_BUILD_TESTS": "ON",
-                "TWINTAILOR_WINDOW": "ON",
-                "TWINTAILOR_CLANG_TIDY": "ON"
-            }
+            "cacheVariables": { "TWINTAILOR_CLANG_TIDY": "checks" }
         },
         {
             "name": "x64-win-msvc2026-analyze",
-            "displayName": "clang-tidy's static analyzer on the libraries (no tests, no program)",
-            "inherits": "x64-win-msvc2026-tidy",
-            "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "cacheVariables": {
-                "TWINTAILOR_CLANG_TIDY": "OFF",
-                "TWINTAILOR_BUILD_TESTS": "OFF",
-                "TWINTAILOR_WINDOW": "OFF",
-                "TWINTAILOR_CLANG_ANALYZER": "ON"
-            }
+            "inherits": "x64-win-msvc2026",
+            "cacheVariables": { "TWINTAILOR_CLANG_TIDY": "analyzer", "TWINTAILOR_BUILD_TESTS": "OFF" }
         },
         {
             "name": "x64-linux-gcc",
-            "displayName": "Linux, GCC, vcpkg",
-            "generator": "Ninja Multi-Config",
-            "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "installDir": "${sourceDir}/out/install/${presetName}",
-            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-            "cacheVariables": {
-                "CMAKE_CXX_COMPILER": "g++",
-                "VCPKG_TARGET_TRIPLET": "x64-linux",
-                "TWINTAILOR_CLANG_TIDY": "OFF"
-            },
+            "inherits": "base",
+            "cacheVariables": { "CMAKE_CXX_COMPILER": "g++", "VCPKG_TARGET_TRIPLET": "x64-linux" },
             "condition": {
                 "type": "equals",
                 "lhs": "${hostSystemName}",
@@ -63,250 +45,82 @@
         },
         {
             "name": "x64-linux-clang",
-            "displayName": "Linux, Clang, vcpkg",
             "inherits": "x64-linux-gcc",
-            "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "cacheVariables": {
-                "CMAKE_CXX_COMPILER": "clang++"
-            }
+            "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
         }
     ],
     "buildPresets": [
-        {
-            "name": "x64-win-msvc2026-debug",
-            "configurePreset": "x64-win-msvc2026",
-            "configuration": "Debug"
-        },
-        {
-            "name": "x64-win-msvc2026-release",
-            "configurePreset": "x64-win-msvc2026",
-            "configuration": "Release"
-        },
+        { "name": "x64-win-msvc2026-debug", "configurePreset": "x64-win-msvc2026", "configuration": "Debug" },
+        { "name": "x64-win-msvc2026-release", "configurePreset": "x64-win-msvc2026", "configuration": "Release" },
         {
             "name": "x64-win-msvc2026-relwithdebinfo",
             "configurePreset": "x64-win-msvc2026",
             "configuration": "RelWithDebInfo"
         },
-        {
-            "name": "x64-win-msvc2026-tidy",
-            "displayName": "Run clang-tidy's checks (Debug)",
-            "configurePreset": "x64-win-msvc2026-tidy",
-            "configuration": "Debug"
-        },
+        { "name": "x64-win-msvc2026-tidy", "configurePreset": "x64-win-msvc2026-tidy", "configuration": "Debug" },
         {
             "name": "x64-win-msvc2026-analyze",
-            "displayName": "Run the static analyzer on the libraries (Debug)",
             "configurePreset": "x64-win-msvc2026-analyze",
             "configuration": "Debug"
         },
-        {
-            "name": "x64-linux-gcc-debug",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Debug"
-        },
-        {
-            "name": "x64-linux-gcc-release",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Release"
-        },
+        { "name": "x64-linux-gcc-debug", "configurePreset": "x64-linux-gcc", "configuration": "Debug" },
+        { "name": "x64-linux-gcc-release", "configurePreset": "x64-linux-gcc", "configuration": "Release" },
         {
             "name": "x64-linux-gcc-relwithdebinfo",
             "configurePreset": "x64-linux-gcc",
             "configuration": "RelWithDebInfo"
         },
-        {
-            "name": "x64-linux-clang-release",
-            "configurePreset": "x64-linux-clang",
-            "configuration": "Release"
-        }
+        { "name": "x64-linux-clang-release", "configurePreset": "x64-linux-clang", "configuration": "Release" }
     ],
     "testPresets": [
         {
-            "name": "x64-win-msvc2026-release",
-            "displayName": "All tests (Release)",
-            "configurePreset": "x64-win-msvc2026",
+            "name": "all",
+            "hidden": true,
             "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 8, "timeout": 600 }
         },
         {
-            "name": "x64-win-msvc2026-ci",
-            "displayName": "Unit and integration tests, no benchmarks (Release, as CI runs them)",
-            "configurePreset": "x64-win-msvc2026",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "exclude": {
-                    "label": "benchmark"
-                }
-            }
+            "name": "ci",
+            "hidden": true,
+            "inherits": "all",
+            "filter": { "exclude": { "label": "benchmark" } }
         },
         {
-            "name": "x64-win-msvc2026-quick",
-            "displayName": "While working: unit and integration tests without the slow ones (Release)",
-            "configurePreset": "x64-win-msvc2026",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "exclude": {
-                    "label": "slow|benchmark"
-                }
-            }
+            "name": "quick",
+            "hidden": true,
+            "inherits": "all",
+            "filter": { "exclude": { "label": "slow|benchmark" } }
         },
+        {
+            "name": "benchmarks",
+            "hidden": true,
+            "inherits": "all",
+            "output": { "verbosity": "verbose" },
+            "execution": { "repeat": { "mode": "until-pass", "count": 3 } },
+            "filter": { "include": { "label": "benchmark" } }
+        },
+        { "name": "x64-win-msvc2026-release", "inherits": "all", "configurePreset": "x64-win-msvc2026" },
+        { "name": "x64-win-msvc2026-ci", "inherits": "ci", "configurePreset": "x64-win-msvc2026" },
+        { "name": "x64-win-msvc2026-quick", "inherits": "quick", "configurePreset": "x64-win-msvc2026" },
         {
             "name": "x64-win-msvc2026-unit",
-            "displayName": "Unit tests (Debug)",
+            "inherits": "all",
             "configurePreset": "x64-win-msvc2026",
             "configuration": "Debug",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "include": {
-                    "label": "unit"
-                }
-            }
+            "filter": { "include": { "label": "unit" } }
         },
         {
             "name": "x64-win-msvc2026-integration",
-            "displayName": "Integration tests (Release)",
+            "inherits": "all",
             "configurePreset": "x64-win-msvc2026",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "include": {
-                    "label": "integration"
-                }
-            }
+            "filter": { "include": { "label": "integration" } }
         },
-        {
-            "name": "x64-win-msvc2026-benchmarks",
-            "displayName": "Benchmarks (Release)",
-            "configurePreset": "x64-win-msvc2026",
-            "configuration": "Release",
-            "output": {
-                "verbosity": "verbose"
-            },
-            "filter": {
-                "include": {
-                    "label": "benchmark"
-                }
-            },
-            "execution": {
-                "repeat": {
-                    "mode": "until-pass",
-                    "count": 3
-                }
-            }
-        },
-        {
-            "name": "x64-linux-gcc-release",
-            "displayName": "All tests (Release)",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            }
-        },
-        {
-            "name": "x64-linux-clang-release",
-            "displayName": "All tests (Release)",
-            "configurePreset": "x64-linux-clang",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            }
-        },
-        {
-            "name": "x64-linux-gcc-ci",
-            "displayName": "Unit and integration tests, no benchmarks (Release, as CI runs them)",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "exclude": {
-                    "label": "benchmark"
-                }
-            }
-        },
-        {
-            "name": "x64-linux-gcc-quick",
-            "displayName": "While working: unit and integration tests without the slow ones (Release)",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Release",
-            "output": {
-                "outputOnFailure": true
-            },
-            "execution": {
-                "jobs": 8,
-                "timeout": 600
-            },
-            "filter": {
-                "exclude": {
-                    "label": "slow|benchmark"
-                }
-            }
-        },
-        {
-            "name": "x64-linux-gcc-benchmarks",
-            "displayName": "Benchmarks (Release)",
-            "configurePreset": "x64-linux-gcc",
-            "configuration": "Release",
-            "output": {
-                "verbosity": "verbose"
-            },
-            "filter": {
-                "include": {
-                    "label": "benchmark"
-                }
-            },
-            "execution": {
-                "repeat": {
-                    "mode": "until-pass",
-                    "count": 3
-                }
-            }
-        }
+        { "name": "x64-win-msvc2026-benchmarks", "inherits": "benchmarks", "configurePreset": "x64-win-msvc2026" },
+        { "name": "x64-linux-gcc-release", "inherits": "all", "configurePreset": "x64-linux-gcc" },
+        { "name": "x64-linux-gcc-ci", "inherits": "ci", "configurePreset": "x64-linux-gcc" },
+        { "name": "x64-linux-gcc-quick", "inherits": "quick", "configurePreset": "x64-linux-gcc" },
+        { "name": "x64-linux-gcc-benchmarks", "inherits": "benchmarks", "configurePreset": "x64-linux-gcc" },
+        { "name": "x64-linux-clang-release", "inherits": "all", "configurePreset": "x64-linux-clang" }
     ]
 }

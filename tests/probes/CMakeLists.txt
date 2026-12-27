@@ -1,8 +1,7 @@
 # A program that makes pictures of the window without a screen: each card on
 # the table, to look at a change of the window by eye (WindowShots.cpp says how
 # to run it). Built when the window is.
-if(TARGET twintailor::ui)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+if(TWINTAILOR_BUILD_UI)
     add_executable(twintailor_window_shots WindowShots.cpp)
     target_link_libraries(twintailor_window_shots PRIVATE twintailor::ui)
     twintailor_warnings(twintailor_window_shots)
@@ -70,9 +69,8 @@ set_tests_properties("probes: the quick check sees a band that is folded over wh
 # on, to look at a change of the solver over many cases (ClothProbe.cpp says
 # how to run it). They check nothing; one short run is a test that the program
 # still works.
-# The sheet's pictures of the 3D view are drawn by the renderer, which is built only with the Vulkan SDK.
-if(NOT TARGET twintailor::render)
-    message(STATUS "The 3D view is not built: the cloth probe is not built either.")
+# The sheet's pictures of the 3D view are drawn by the renderer.
+if(NOT TWINTAILOR_BUILD_UI)
     return()
 endif()
 add_executable(twintailor_cloth_probe ClothProbe.cpp Sheet.cpp Sheet.h Views.cpp Views.h)

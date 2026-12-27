@@ -12,19 +12,20 @@ function(twintailor_warnings target)
             target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized -Wno-restrict)
         endif()
     endif()
-    if(TWINTAILOR_WARNINGS_AS_ERRORS)
-        set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
-    endif()
+    set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
     twintailor_clang_tidy(${target})
 endfunction()
 
 # clang-tidy, which looks for mistakes the compiler does not. The one that comes
 # with Visual Studio is taken first, so that it is the compiler's own age.
 function(twintailor_find_clang_tidy)
+    if(NOT TWINTAILOR_CLANG_TIDY MATCHES "^(checks|analyzer)$")
+        message(FATAL_ERROR "TWINTAILOR_CLANG_TIDY is OFF, checks or analyzer, not ${TWINTAILOR_CLANG_TIDY}.")
+    endif()
     find_program(TWINTAILOR_CLANG_TIDY_PROGRAM clang-tidy HINTS "$ENV{VCINSTALLDIR}/Tools/Llvm/x64/bin")
     if(NOT TWINTAILOR_CLANG_TIDY_PROGRAM)
         message(FATAL_ERROR "clang-tidy was not found. Install it (on Windows: add \"C++ Clang tools for Windows\" "
-                            "in the Visual Studio Installer), or do not ask for it: leave TWINTAILOR_CLANG_TIDY and TWINTAILOR_CLANG_ANALYZER off.")
+                            "in the Visual Studio Installer), or do not ask for it: leave TWINTAILOR_CLANG_TIDY off.")
     endif()
 endfunction()
 
@@ -56,7 +57,7 @@ set(TWINTAILOR_NOT_FOR_TESTS
 # checked: a new library or folder of tests is named there. The static
 # analyzer is run apart from the other checks, in a build of its own.
 function(twintailor_clang_tidy target)
-    if(NOT TWINTAILOR_CLANG_TIDY AND NOT TWINTAILOR_CLANG_ANALYZER)
+    if(NOT TWINTAILOR_CLANG_TIDY)
         return()
     endif()
     set(command "${TWINTAILOR_CLANG_TIDY_PROGRAM}")
@@ -67,10 +68,8 @@ function(twintailor_clang_tidy target)
         # words it knows, and its complaint about the others is turned off.
         list(APPEND command "--extra-arg=/EHsc" "--extra-arg=/std:c++latest" "--extra-arg=-Wno-unused-command-line-argument")
     endif()
-    if(TWINTAILOR_WARNINGS_AS_ERRORS)
-        list(APPEND command "--warnings-as-errors=*")
-    endif()
-    if(TWINTAILOR_CLANG_ANALYZER)
+    list(APPEND command "--warnings-as-errors=*")
+    if(TWINTAILOR_CLANG_TIDY STREQUAL "analyzer")
         # Added to the checks of .clang-tidy, after them.
         list(APPEND command "--checks=-*,clang-analyzer-*")
     else()

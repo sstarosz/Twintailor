@@ -144,7 +144,7 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
     }
 
     function build(version, targets) {
-        const made = inLinux(version, `{ [ -x /kept/vcpkg/vcpkg ] || /kept/vcpkg/bootstrap-vcpkg.sh -disableMetrics; } && cmake --preset x64-linux-gcc -DTWINTAILOR_BUILD_QT_APP=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache && cmake --build --preset x64-linux-gcc-release ${targets.length ? `--target ${targets.join(' ')}` : ''}`, `${version}.build.log`);
+        const made = inLinux(version, `{ [ -x /kept/vcpkg/vcpkg ] || /kept/vcpkg/bootstrap-vcpkg.sh -disableMetrics; } && cmake --preset x64-linux-gcc -DTWINTAILOR_BUILD_UI=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache && cmake --build --preset x64-linux-gcc-release ${targets.length ? `--target ${targets.join(' ')}` : ''}`, `${version}.build.log`);
         if (made.ok) return;
         const wrong = made.said.split('\n').filter((line) => /error|FAILED/.test(line)).slice(0, 8).join('\n');
         find('WORSE', `${version === 'mine' ? commit : `main ${main}`} does not build with GCC on Linux: ${join(folder, `${version}.build.log`)}\n${wrong}`);

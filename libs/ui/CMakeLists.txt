@@ -1,18 +1,5 @@
 # The window's parts (Qt 6 Widgets), a library, so that tests can drive them
-# without a screen; the program that opens it is in apps/twintailor. Built when
-# Qt 6 is found: on Windows the presets point CMAKE_PREFIX_PATH at
-# C:/Qt/6.12.0/msvc2022_64.
-find_package(Qt6 6.5 QUIET COMPONENTS Widgets)  # 6.5: apps/twintailor's qt_generate_deploy_app_script
-if(NOT Qt6_FOUND)
-    message(STATUS "Qt 6 was not found: the Qt window is not built. Set CMAKE_PREFIX_PATH to your Qt to build it.")
-    return()
-endif()
-# Its 3D view draws with libs/render, which needs the Vulkan SDK.
-if(NOT TARGET twintailor::render)
-    message(STATUS "The Qt window needs the Vulkan SDK for its 3D view: it is not built.")
-    return()
-endif()
-
+# without a screen; the program that opens it is in apps/twintailor.
 twintailor_library(ui
     SOURCES
         src/Application.cpp

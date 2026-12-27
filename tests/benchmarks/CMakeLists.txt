@@ -47,8 +47,7 @@ add_test(NAME "benchmark: the cloth goes the same way however many cores work on
 set_tests_properties("benchmark: the cloth goes the same way however many cores work on it, and in whatever order" PROPERTIES LABELS integration-slow TIMEOUT 300 FIXTURES_REQUIRED folders-of-the-step)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
-if(TARGET twintailor_ui)
-    find_package(Qt6 6.2 REQUIRED COMPONENTS Core)
+if(TWINTAILOR_BUILD_UI)
     add_executable(twintailor_qt_window_benchmarks QtWindowBenchmarks.cpp)
     target_link_libraries(twintailor_qt_window_benchmarks PRIVATE twintailor::ui)
     twintailor_warnings(twintailor_qt_window_benchmarks)

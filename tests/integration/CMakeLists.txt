@@ -88,10 +88,8 @@ twintailor_discover_slow_and_other_tests(twintailor_failure_tests LABEL integrat
 # Built when the window is. Its tests are listed when ctest runs (not when
 # built), with Qt's libraries on the path; the avatars are put beside them,
 # as beside the program.
-if(TARGET twintailor_ui)
-    # Targets are seen only where Qt was found. Qt Test sends keys as the system does;
-    # it is for the tests only and is not shipped.
-    find_package(Qt6 6.2 REQUIRED COMPONENTS Core Test)
+if(TWINTAILOR_BUILD_UI)
+    # Qt Test sends keys as the system does; it is for the tests only and is not shipped.
     add_executable(twintailor_qt_window_tests QtWindowTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
     target_link_libraries(twintailor_qt_window_tests PRIVATE twintailor::ui Qt6::Test Catch2::Catch2WithMain)
     target_include_directories(twintailor_qt_window_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -133,7 +131,7 @@ add_test(NAME "release: twintailor-cli --version prints the version and ends" CO
 set_tests_properties("release: twintailor-cli --version prints the version and ends" PROPERTIES
     LABELS integration TIMEOUT 60
     PASS_REGULAR_EXPRESSION "${version_line}")
-if(TARGET twintailor)
+if(TWINTAILOR_BUILD_UI)
     add_test(NAME "release: twintailor --version prints the version and ends" COMMAND twintailor --version)
     set_tests_properties("release: twintailor --version prints the version and ends" PROPERTIES
         LABELS integration TIMEOUT 60
