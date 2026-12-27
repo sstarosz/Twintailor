@@ -1043,7 +1043,7 @@ public:
         }
     }
     // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(m_pieces); }
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return m_pieces; }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p,
                 double reach,

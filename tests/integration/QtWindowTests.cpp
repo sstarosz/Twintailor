@@ -8893,7 +8893,7 @@ QColor pixelAt(TableView* table,
                QPointF at) {
     QApplication::processEvents();
     const QImage picture = table->grab().toImage();
-    return QColor(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+    return {picture.pixel((at * picture.devicePixelRatio()).toPoint())};
 }
 
 // Amber, the selection's colour, and the paler colour of what is lit.
@@ -11174,7 +11174,7 @@ struct PleatedFront {
     QColor colourAt(QPointF at) const {
         QApplication::processEvents();
         const QImage picture = table->grab().toImage();
-        return QColor(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+        return {picture.pixel((at * picture.devicePixelRatio()).toPoint())};
     }
     void doubleClick(QPointF at) {
         click(table, at);

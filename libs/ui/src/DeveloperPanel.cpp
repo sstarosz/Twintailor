@@ -213,7 +213,7 @@ private:
     }
     QRectF plotArea() const {
         const double scale = fontMetrics().horizontalAdvance("100.0 ms") + 8.0;
-        return QRectF(scale, 8.0, std::max(1.0, width() - scale - 4.0), std::max(1.0, height() - 16.0));
+        return {scale, 8.0, std::max(1.0, width() - scale - 4.0), std::max(1.0, height() - 16.0)};
     }
     // The height of the chart: room for a sixtieth of a second and for the slowest step kept.
     double topMilliseconds() const {

@@ -8,7 +8,6 @@
 # misc-include-cleaner                  a header's includes are for its users too
 # misc-no-recursion                     formulas are trees, and panels are made from panels
 # misc-non-private-member-variables-in-classes   plain structs describe things
-# modernize-return-braced-init-list     a returned type is named where it helps a reader
 # modernize-use-designated-initializers  Vec2{x, y} says enough
 # modernize-use-nodiscard               on nearly every reading function: noise
 # modernize-use-trailing-return-type    the return type comes first
@@ -17,7 +16,6 @@
 # readability-function-cognitive-complexity   a reader's judgement
 # readability-identifier-length         a, b, x, y are the plain words
 # readability-implicit-bool-conversion  `if (pointer)` is plain
-# readability-inconsistent-ifelse-braces   readability-braces-around-statements asks for them all
 # readability-isolate-declaration       double x = 0.0, y = 0.0;
 # readability-magic-numbers             geometry is full of 2 and 360
 # readability-math-missing-parentheses  the precedence of arithmetic is known
@@ -39,7 +37,6 @@ Checks: >
   -misc-no-recursion,
   -misc-non-private-member-variables-in-classes,
   modernize-*,
-  -modernize-return-braced-init-list,
   -modernize-use-designated-initializers,
   -modernize-use-nodiscard,
   -modernize-use-trailing-return-type,
@@ -50,7 +47,6 @@ Checks: >
   -readability-function-cognitive-complexity,
   -readability-identifier-length,
   -readability-implicit-bool-conversion,
-  -readability-inconsistent-ifelse-braces,
   -readability-isolate-declaration,
   -readability-magic-numbers,
   -readability-math-missing-parentheses,
