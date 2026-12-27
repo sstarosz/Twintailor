@@ -110,6 +110,8 @@ These are goals. Where the program falls short of them is in
   They go stale and mislead the next reader, human or agent.
 - Messages to the user are one short sentence that says what to do next; more
   goes in the tooltip.
+- Text is printed with `std::print` and `std::println`, not `printf`, `puts` or
+  `std::cout`. Older tests, benchmarks and probes still use `printf`.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
   ones), no global or hidden state anywhere in the program (only the cloth
   solver may break this and the other rules of style, where that makes it faster,

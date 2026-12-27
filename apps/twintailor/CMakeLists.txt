@@ -1,3 +1,10 @@
+# The program for a terminal: it needs neither Qt nor Vulkan.
+include(GNUInstallDirs)
+add_executable(twintailor-cli cli.cpp)
+target_link_libraries(twintailor-cli PRIVATE twintailor::core)
+twintailor_warnings(twintailor-cli)
+install(TARGETS twintailor-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
 # The program: it opens the window of libs/ui. Built when that is, unless
 # TWINTAILOR_WINDOW is off.
 if(NOT TARGET twintailor::ui OR NOT TWINTAILOR_WINDOW)
@@ -36,7 +43,6 @@ twintailor_avatars_beside(twintailor)
 # --config Release --prefix <folder> puts the program, Qt's libraries, the
 # avatars and the licences in <folder> (Qt's plugins in <folder>/plugins).
 # Elsewhere than on Windows, <folder>/bin takes the place of <folder>.
-include(GNUInstallDirs)
 file(GLOB avatars CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/*.obj")
 install(TARGETS twintailor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${avatars} DESTINATION ${CMAKE_INSTALL_BINDIR}/assets)
