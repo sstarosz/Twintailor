@@ -1555,7 +1555,7 @@ PanelMesh meshPanel(PanelId panel,
     mesh.layerGap = apartWhenTouching(fabric.thickness, fabric.thickness);
 
     // How large the mesh would be.
-    const Bounds box = *bounds(mesh.points);
+    const Bounds box = bounds(mesh.points).value_or(Bounds{});
     const double rowHeight = d * std::numbers::sqrt3 / 2.0;
     if ((box.max.x - box.min.x) / d * ((box.max.y - box.min.y) / rowHeight) > static_cast<double>(mostPoints)) {
         mesh.problem = panelTooLarge;

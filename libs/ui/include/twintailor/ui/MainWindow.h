@@ -222,11 +222,12 @@ private:
         if (!m_numberDragged || !m_session.editing(*m_numberDragged)) {
             return;  // something else was done: the drag is over
         }
+        const session::Edit drag = *m_numberDragged;
         QElapsedTimer took;
         took.start();
-        answer(m_session.preview(*m_numberDragged, command), nullptr, &took);
+        answer(m_session.preview(drag, command), nullptr, &took);
         if (phase == session::DragPhase::End) {
-            m_session.commit(*m_numberDragged);
+            m_session.commit(drag);
         }
     }
     // What was typed into a field that measures `unit`; empty, with the field marked, if it does not read.

@@ -189,6 +189,10 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **The cloth is rated on physics**: 126 small set-ups with a known right answer.
   Of 100 points 0.2.0 gets 62, and 0.3 had 81 on 24 December. Every change of the
   cloth is rated before it goes in.
+- **`twintailor-cli`**, a program for the terminal beside the one with the window.
+  For now it says its version: `twintailor-cli --version`.
+- **The version says more**, there and in Help > About: how many commits it is
+  after the last release, and when it was built.
 - **It builds on Linux too**, and GitHub builds and tests it there. The download
   is for Windows only.
 - **Known limits, issues and this list are sorted by module**, such as Fabrics or

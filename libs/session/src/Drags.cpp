@@ -14,6 +14,12 @@
 
 namespace twintailor::session {
 
+Offset movedOn(const Offset& was,
+               Vec2 by) {
+    const std::optional<double> x = asNumber(was.x), y = asNumber(was.y);
+    return x && y ? Offset{Expr(*x + by.x), Expr(*y + by.y)} : was;
+}
+
 std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc,
                                                                      const Result& shapes,
                                                                      const std::vector<PanelCorner>& corners,

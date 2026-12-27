@@ -379,7 +379,9 @@ bool Outliner::pressToPick(const QMouseEvent* event) {
     if (const int from = m_panels->indexOfChild(currentItem()), to = m_panels->indexOfChild(const_cast<QTreeWidgetItem*>(item));
         extends && !toggles && from >= 0) {
         for (int row = from; row != to; row += to > from ? 1 : -1) {
-            picked.push_back(*panelOf(m_panels->child(row)));
+            if (const std::optional<PanelId> between = panelOf(m_panels->child(row))) {
+                picked.push_back(*between);
+            }
         }
     }
     picked.push_back(*panel);
@@ -750,8 +752,8 @@ std::vector<SeamId> Outliner::seamsShown() const { return idsUnder<SeamId>(m_sea
 std::vector<PanelId> Outliner::panelsLit() const {
     std::vector<PanelId> lit;
     for (int i = 0; i < m_panels->childCount(); ++i) {
-        if (m_panels->child(i)->isSelected()) {
-            lit.push_back(*panelOf(m_panels->child(i)));
+        if (const std::optional<PanelId> panel = panelOf(m_panels->child(i)); panel && m_panels->child(i)->isSelected()) {
+            lit.push_back(*panel);
         }
     }
     return lit;

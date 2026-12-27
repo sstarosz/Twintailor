@@ -1,8 +1,6 @@
 #include "twintailor/core/File.h"
 
 #ifdef _WIN32
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
 #include <fcntl.h>
@@ -147,7 +145,7 @@ bool setExtras(OpData& data,
     if (values.size() != wanted) {
         return false;
     }
-    if (AddPoint* point = std::get_if<AddPoint>(&data)) {
+    if (auto* point = std::get_if<AddPoint>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) {
             return false;  // not a way of measuring we know
         }
@@ -163,32 +161,32 @@ bool setExtras(OpData& data,
         dart->measured = static_cast<AddPoint::Measured>(values[0]);
         dart->legs = static_cast<Dart::Legs>(values[1]);
     }
-    if (Instance* instance = std::get_if<Instance>(&data)) {
+    if (auto* instance = std::get_if<Instance>(&data)) {
         instance->mirrored = values[0] != 0;
         instance->exact = values[1] != 0;
     }
-    if (Offcut* offcut = std::get_if<Offcut>(&data)) {
+    if (auto* offcut = std::get_if<Offcut>(&data)) {
         offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     }
     if (Cut* cut = std::get_if<Cut>(&data)) {
         cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
     }
-    if (Mirror* mirror = std::get_if<Mirror>(&data)) {
+    if (auto* mirror = std::get_if<Mirror>(&data)) {
         mirror->appliedLast = values[0] != 0;
     }
-    if (SetLength* set = std::get_if<SetLength>(&data)) {
+    if (auto* set = std::get_if<SetLength>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) {
             return false;  // not a way of keeping we know
         }
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
     }
-    if (SetLineLength* set = std::get_if<SetLineLength>(&data)) {
+    if (auto* set = std::get_if<SetLineLength>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) {
             return false;
         }
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
     }
-    if (Pleats* pleats = std::get_if<Pleats>(&data)) {
+    if (auto* pleats = std::get_if<Pleats>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) {
             return false;  // not a kind of pleat we know
         }
@@ -531,10 +529,10 @@ std::string toText(const Document& doc,
 namespace {
 
 template <std::size_t... I>
-std::optional<OpData> emptyOperation(std::size_t index,
-                                     std::index_sequence<I...>) {
-    std::optional<OpData> made;
-    (void)((index == I ? (made.emplace(std::in_place_index<I>), true) : false) || ...);
+OpData emptyOperation(std::size_t index,
+                      std::index_sequence<I...>) {
+    OpData made;
+    (void)((index == I ? (made.emplace<I>(), true) : false) || ...);
     return made;
 }
 // Where `name` is among `names`: which type, unit or axis a file means by it.
@@ -1030,30 +1028,31 @@ private:
         if (!m_panel) {
             throw Problem{"an operation comes before any panel"};
         }
+        const PanelId panel = *m_panel;
         const OpId id{fresh(words.id())};
         const std::string type = words.word();
         const std::optional<std::size_t> kind = placeOf(typeNames, type);
         if (!kind) {
             throw Problem{std::format("\"{}\" is not a kind of operation this version knows", type)};
         }
-        std::optional<OpData> data = emptyOperation(*kind, std::make_index_sequence<std::variant_size_v<OpData>>{});
+        OpData data = emptyOperation(*kind, std::make_index_sequence<std::variant_size_v<OpData>>{});
         const bool enabled = words.whole() != 0;
         const std::size_t formulas = words.count();
         // A crease saved without its opening opens by nothing.
-        const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
+        const bool creaseWithoutOpening = std::holds_alternative<Crease>(data) && formulas + 1 == fields(data).size();
         // A line saved without where its bulge is highest is an arc.
-        const bool lineOfAnArc = std::holds_alternative<LineBetween>(*data) && formulas + 1 == fields(*data).size();
+        const bool lineOfAnArc = std::holds_alternative<LineBetween>(data) && formulas + 1 == fields(data).size();
         // Pleats saved without how far down they are stitched were stitched down to the hip line.
-        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas == 4;
+        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(data) && formulas == 4;
         // Pleats saved without how their folds are pressed were folded flat and held, all the way.
-        const bool pleatsPressedFlat = std::holds_alternative<Pleats>(*data) && formulas == 5;
+        const bool pleatsPressedFlat = std::holds_alternative<Pleats>(data) && formulas == 5;
         // A point saved without an offset is on its edge.
-        const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
+        const bool pointWithoutOffset = std::holds_alternative<AddPoint>(data) && formulas + 2 == fields(data).size();
         // A dart saved without a height had its depth and its tail as distances from its widest place (from
         // the edge, on the edge); without how far in it is from its edge, it is on the edge.
         const bool dartWithoutHeight =
-            std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat &&
+            std::holds_alternative<Dart>(data) && (formulas + 1 == fields(data).size() || formulas + 4 == fields(data).size());
+        if (formulas != fields(data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat &&
             !pointWithoutOffset && !dartWithoutHeight) {
             throw Problem{std::format("a {} has a different number of values", type)};
         }
@@ -1062,21 +1061,21 @@ private:
             for (Expr& value : saved) {
                 value = readExpr(words);
             }
-            std::get<Dart>(*data) = dartOfDepthAndTail(saved);
+            std::get<Dart>(data) = dartOfDepthAndTail(saved);
         } else {
             for (std::size_t i = 0; i < formulas; ++i) {
-                *fieldAt(*data, i) = readExpr(words);
+                *fieldAt(data, i) = readExpr(words);
             }
         }
         if (pleatsWithoutStitching) {
-            std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
+            std::get<Pleats>(data).stitchedDown = std::get<Pleats>(data).hipDown;
         }
         const std::size_t slots = words.count();
-        if (slots != references(*data).size()) {
+        if (slots != references(data).size()) {
             throw Problem{std::format("a {} has a different number of references", type)};
         }
         for (std::size_t i = 0; i < slots; ++i) {
-            if (setReferenceAt(*data, i, readReference(words)) != ReferenceChange::Done) {
+            if (setReferenceAt(data, i, readReference(words)) != ReferenceChange::Done) {
                 throw Problem{std::format("a reference of this {} is of the wrong kind", type)};
             }
         }
@@ -1084,11 +1083,11 @@ private:
         for (long long& value : more) {
             value = words.whole();
         }
-        if (!setExtras(*data, more)) {
+        if (!setExtras(data, more)) {
             throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
         }
         std::string name = words.done() ? std::string{} : words.word();
-        DocumentAccess::restore(m_doc, *m_panel, id, std::move(*data), enabled, std::move(name));
+        DocumentAccess::restore(m_doc, panel, id, std::move(data), enabled, std::move(name));
     }
 
     void readSeam(Words& words) {
@@ -1563,7 +1562,7 @@ bool moveOver(const std::filesystem::path& from,
 
 Written writeToDisk(const std::filesystem::path& file,
                     std::string_view text) {
-    const int opened = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    const int opened = ::creat(file.c_str(), 0666);
     if (opened < 0) {
         return Written::NotOpened;
     }
@@ -1589,6 +1588,7 @@ bool moveOver(const std::filesystem::path& from,
         return false;
     }
     const std::filesystem::path folder = to.has_parent_path() ? to.parent_path() : std::filesystem::path(".");
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the system has no other way to open a folder
     if (const int opened = ::open(folder.c_str(), O_RDONLY); opened >= 0) {
         ::fsync(opened);  // the folder holds the new name
         ::close(opened);

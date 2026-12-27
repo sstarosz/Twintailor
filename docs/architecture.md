@@ -69,7 +69,7 @@ and the 3D renderer displays the arranged or draped cloth.
 | `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread; `Threading` says how it runs), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames and the cloth's steps take, part by part, for View > Developer) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
-| `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
+| `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package; `cli.cpp` is `twintailor-cli`, the program for a terminal: `--version` | `ui`; `cli.cpp` only `version`, which is `core/Version.h` in a library of its own |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
 | `tests/scenes/` | Project files that show one thing each, to open in the window; `SceneTests` opens and plays them all | |
 | `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
@@ -374,8 +374,8 @@ The budgets and the measured times are in
   [0038](decisions/0038-clang-tidy-on-render.md) and
   [0041](decisions/0041-clang-tidy-on-the-window.md)), in the builds of its
   own that the presets `x64-win-msvc2026-tidy` (its checks) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the library files a
-  change touched) make, and in jobs of their own in CI
+  `x64-win-msvc2026-analyze` (its static analyzer, on the libraries)
+  make, and in jobs of their own in CI, on Linux
   ([0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)); a
   finding stops that build as a warning does. A check is turned off as locally

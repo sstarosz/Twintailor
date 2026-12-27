@@ -12,7 +12,7 @@ Locator::Locator(const PanelMesh& mesh) : m_mesh(mesh) {
     if (mesh.points.empty() || mesh.triangles.empty()) {
         return;
     }
-    m_box = *bounds(mesh.points);
+    m_box = bounds(mesh.points).value_or(Bounds{});
     // About two triangles to a cell.
     const Vec2 size = m_box.max - m_box.min;
     const double area = std::max(size.x * size.y, 1e-9);

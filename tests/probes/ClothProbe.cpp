@@ -56,6 +56,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/SceneState.h"
 #include "twintailor/render/Renderer.h"
 #include "twintailor/session/ReadyFabrics.h"
@@ -362,7 +363,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
                        .pinned = {plate},
                        .bodyShown = false};
     }
-    if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
+    if (const Strip* strip = findBy(strips, named, &Strip::name)) {
         PanelId band;
         Document document = documentOf(*strip, band);
         sim::Body nothing;

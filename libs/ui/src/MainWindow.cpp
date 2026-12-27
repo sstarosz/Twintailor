@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QPixmap>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -43,6 +44,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Version.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
@@ -62,7 +64,6 @@
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
-#include "twintailor/ui/Version.h"
 #include "Section.h"
 
 namespace twintailor::ui {
@@ -201,10 +202,9 @@ MainWindow::MainWindow(session::Threading threading,
                        QWidget* parent)
     : QMainWindow(parent), m_session(Document{}, threading) {
     showTitle("untitled");
-#ifndef Q_OS_WIN
-    // The largest picture alone: under Wayland the edge of a small one is shown in false colours.
-    setWindowIcon(QIcon(":/icon/twintailor-256.png"));
-#endif
+    // On Windows there is no such picture, and the window takes the icon of the program's file. The largest picture
+    // alone: under Wayland the edge of a small one is shown in false colours.
+    setWindowIcon(QPixmap(":/icon/twintailor-256.png"));
     resize(1600, 940);
     setDockNestingEnabled(true);
 
@@ -1404,7 +1404,7 @@ void MainWindow::connectParts() {
                 return;
             }
             session::FoldSeam fold{.seam = seam};
-            fold.*number = *typed;
+            fold.*number = typed;
             answer(m_session.run(fold));
         });
     };
@@ -1887,7 +1887,10 @@ void MainWindow::buildMenus() {
 
     QMenu* help = menuBar()->addMenu("Help");
     item(help, "About Twintailor", {}, this, [this] {
-        auto* about = new QMessageBox(QMessageBox::NoIcon, "About Twintailor", aboutText(), QMessageBox::Ok, this);
+        auto* about = new QMessageBox(QMessageBox::NoIcon, "About Twintailor",
+                                      QString::fromStdString(versionLine()) +
+                                          "\n\nMIT licence.\nQt is used under the LGPL 3. See THIRD-PARTY.md beside the program.",
+                                      QMessageBox::Ok, this);
         about->setObjectName("about");
         about->setAttribute(Qt::WA_DeleteOnClose);
         about->setTextInteractionFlags(Qt::TextSelectableByMouse);  // so that a report can copy the version
@@ -2644,7 +2647,7 @@ void MainWindow::keepRecoveryIn(const QString& folder,
     }
     m_recoveryFolder = own;
     m_recoveryLock = std::move(lock);
-    m_session.keepLog(session::actionLogIn(own.toStdString()), versionLine().toStdString());
+    m_session.keepLog(session::actionLogIn(own.toStdString()), versionLine());
     session::writeCrashDumpTo(session::crashDumpIn(own.toStdString()));
     m_autosave = std::make_unique<session::Autosave>(own.toStdString(), waitSeconds);
     offerRecovery(folder);

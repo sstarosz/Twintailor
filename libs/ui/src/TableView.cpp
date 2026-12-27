@@ -1183,8 +1183,10 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen,
             locked = why;
             return std::nullopt;
         }
-        const CubicCurve& cubic = *edge.cubic;  // only a free curve's edges have handles to be near
-        return Grab{Grab::Kind::Handle, d->panel, {}, edge.name, end, end ? cubic.control2 : cubic.control1, session::TableHandle::Middle};
+        if (const std::optional<CubicCurve>& cubic = edge.cubic) {  // as every edge with handles to be near has
+            return Grab{Grab::Kind::Handle,          d->panel, {}, edge.name, end, end ? cubic->control2 : cubic->control1,
+                        session::TableHandle::Middle};
+        }
     }
     for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
         const Vertex& vertex = d->pattern.vertices[i];
@@ -1412,6 +1414,9 @@ void TableView::dragTo(QPointF screen,
                        bool snapping,
                        bool oneAxis,
                        bool released) {
+    if (!m_drag) {
+        return;
+    }
     Drag& drag = *m_drag;
     if (!drag.moved && !released && distance(screen, drag.pressedOnScreen) < 3.0) {
         return;  // a click, so far
@@ -1647,8 +1652,8 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         const std::optional<session::TableHandle> wasHandle = m_gizmoOffered;
         const bool onGizmo = grab && grab->kind == Grab::Kind::Gizmo;
         m_offered = grab && !onGizmo ? std::optional<QPointF>(toScreen(grab->thingWasAt)) : std::nullopt;
-        if (grain) {
-            m_offered = (*grainArrow(grain->panel))[grain->tail ? 1 : 0];
+        if (const auto arrow = grain ? grainArrow(grain->panel) : std::nullopt) {
+            m_offered = (*arrow)[grain->tail ? 1 : 0];
         }
         m_gizmoOffered = onGizmo ? std::optional(grab->handle) : std::nullopt;
         if (grain) {
@@ -1870,13 +1875,13 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
             return;
         }
         for (const auto& [box, edge] : m_lengthLabels) {
-            if (box.contains(at)) {
+            if (m_selected && box.contains(at)) {
                 emit gestured(session::EditLength{*m_selected, edge});
                 return;
             }
         }
         for (const auto& [box, line] : m_lineLabels) {
-            if (box.contains(at)) {
+            if (m_selected && box.contains(at)) {
                 emit gestured(session::EditLineLength{*m_selected, line});
                 return;
             }
@@ -1907,7 +1912,7 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     // In the corner mode a double-click on a length of the chosen panel types it.
     if (pickingCorners() && m_selected) {
         for (const auto& [box, edge] : m_lengthLabels) {
-            if (box.contains(at)) {
+            if (m_selected && box.contains(at)) {
                 emit gestured(session::EditLength{*m_selected, edge});
                 return;
             }
@@ -1929,7 +1934,7 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     if (grouped()) {
         return;
     }
-    if (const std::optional<EdgeRef> edge = edgeAt(at)) {
+    if (const std::optional<EdgeRef> edge = edgeAt(at); edge && m_selected) {
         emit gestured(session::EditLength{*m_selected, *edge});
         // Inside a panel drawn as a rectangle, circle or ring, its card opens again.
     } else if (const Drawn* d = under(toTable(at))) {
@@ -2258,7 +2263,7 @@ void TableView::pressWithTool(QPointF screen,
             if (m_tool == Tool::Line && !m_lineFrom) {
                 m_lineFrom = LineStart{offer->panel, *offer->place, offer->placeAt};
                 emit hinted("Now click where the line ends: a corner, a place on an edge, or inside the panel. Esc cancels.");
-            } else if (m_tool == Tool::Line) {
+            } else if (m_tool == Tool::Line && m_lineFrom) {
                 const LineStart first = *m_lineFrom;
                 m_lineFrom.reset();
                 emit gestured(session::DrawLine{first.panel, first.place, *offer->place});
@@ -2426,7 +2431,7 @@ void TableView::take(const SeamStretch& stretch) {
     if (m_tool == Tool::Sew && !m_sewFrom) {
         m_sewFrom = stretch;
         emit hinted("Now click the edge to sew it to, or drag along an outline: it runs the way that sews the two straight. Esc cancels.");
-    } else if (m_tool == Tool::Sew) {
+    } else if (m_tool == Tool::Sew && m_sewFrom) {
         const SeamStretch first = *m_sewFrom;
         m_sewFrom.reset();
         emit gestured(session::Sew{.a = {first}, .b = {walked(stretch, !first.forwards)}});
@@ -2463,6 +2468,9 @@ std::optional<OnEdge> TableView::outlinePlaceAt(const Drawn& d,
 }
 
 void TableView::dragAlongOutline(QPointF screen) {
+    if (!m_alongOutline) {
+        return;
+    }
     AlongOutline& held = *m_alongOutline;
     const Drawn* d = drawnOf(held.panel);
     if (!d) {
@@ -3422,7 +3430,7 @@ void TableView::openCrease(const session::Outcome::CreaseField& what,
         const AlongLine middle = placeAlong(onTheScreen, 0.5);
         place.by = toTable(middle.at);
         place.outward = lineSideways(middle.ahead);
-        place.clearOf.push_back(*bounds(along));
+        place.clearOf.push_back(bounds(along).value_or(Bounds{}));
     }
     m_creaseCard->open(what, shown);
     openBeside(*m_creaseCard, std::move(place));
@@ -3787,7 +3795,7 @@ void TableView::paintLengthEdit(QPainter& p) {
     p.setFont(small);
     const QFontMetricsF metrics(small);
     for (int i = 0; i < 3; ++i) {
-        const bool on = *m_typing->keeping == set->keeps[i];
+        const bool on = m_typing->keeping == set->keeps[i];
         if (set->beside) {
             p.setPen(QPen(faint, 1.0));
             p.drawLine(set->at[i], set->target[i] + (set->at[i] - set->target[i]) *
@@ -4117,7 +4125,7 @@ void TableView::paintEvent(QPaintEvent*) {
             }
             // Thousands of thin lines: one batch, without smoothing.
             QVector<QLineF> sides;
-            sides.reserve(static_cast<qsizetype>(mesh->triangles.size() * 2));
+            sides.reserve(static_cast<qsizetype>(mesh->triangles.size()) * 2);
             for (const std::array<std::uint32_t, 3>& t : mesh->triangles) {
                 for (int i = 0; i < 3; ++i) {
                     if (t[i] < t[(i + 1) % 3]) {

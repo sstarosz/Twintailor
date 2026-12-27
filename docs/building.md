@@ -67,41 +67,31 @@ vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
 
 `x64-linux-clang` is the same with Clang. The benchmarks' limits and baselines
 are those of MSVC on the owner's PC: on another machine compare a branch with
-`main`, not with them. There is no package to hand out and no clang-tidy preset
-for Linux.
+`main`, not with them. There is no package to hand out for Linux.
+clang-tidy has no preset there: `-DTWINTAILOR_CLANG_TIDY=ON` turns it on.
 
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own:
 
-    cmake --preset x64-win-msvc2026-tidy               # its checks, on what you changed
+    cmake --preset x64-win-msvc2026-tidy               # its checks
     cmake --build --preset x64-win-msvc2026-tidy
 
-    cmake --preset x64-win-msvc2026-analyze            # its static analyzer, on what you changed
+    cmake --preset x64-win-msvc2026-analyze            # its static analyzer
     cmake --build --preset x64-win-msvc2026-analyze
 
 The static analyzer follows every path through a function, and is most of
 clang-tidy's time, so it is apart from the other checks and builds only the
 libraries.
 
-Both read only the files changed since `origin/main` (and what is not committed
-yet): a changed `.cpp`, and a changed header through one `.cpp` that includes it.
-What the change of a header makes wrong in the other files that include it is
-found on `main`, where all is read. The list is written when the preset is
-configured, so configure it again after changing other files.
-`-DTWINTAILOR_CLANG_TIDY=ALL` and `-DTWINTAILOR_CLANG_ANALYZER=ALL` read every
-file; `-DTWINTAILOR_ANALYZE_SINCE=<commit>` counts changes from another commit. A
-change of `.clang-tidy` has every file read too.
-
 A finding stops either build as a warning does. The folders are kept between
-runs, so after a change only the files it touched are checked again. Run both
-before pushing a change to a library, and the first before any other change. A
-few checks are not asked of the tests, benchmarks and probes
-(`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why). CI
-runs each as a job of its own, beside the build and the tests, on the files a pull
-request changed, and on all of them for `main`
+runs, so after a change only the files it touched are checked again. CI reads
+all the code on Linux for every pull request, so build them when you changed what
+only Windows compiles, or to see a finding before CI does
 ([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
-[0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
-`-DTWINTAILOR_CLANG_TIDY=...` or `-DTWINTAILOR_CLANG_ANALYZER=...` turns one on in
+[0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)). A
+few checks are not asked of the tests, benchmarks and probes
+(`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why).
+`-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=ON` turns one on in
 any other build folder (not both together). A change of `.clang-tidy`
 alone builds nothing again: build the tidy folder from clean to check
 with it.
@@ -145,8 +135,9 @@ To run the same tests locally:
     ctest --preset x64-win-msvc2026-ci
 
 `.github/workflows/linux.yml` does the same on Ubuntu 26.04, in jobs of its own
-beside the Windows ones: GCC builds everything and runs the tests, half of them on
-each of two runners (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything.
+beside the Windows ones: GCC builds everything and runs the tests, the unit and the
+integration tests on a runner each (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything, in Debug,
+while clang-tidy reads it.
 A job of a minute checks the layout of the code. A release does not wait for
 this workflow. It tells whether the program works on Linux;
 Windows stays the measure. It differs from Windows' run in this:
@@ -155,7 +146,12 @@ Windows stays the measure. It differs from Windows' run in this:
 - The window's tests see one font, Liberation Sans, which is as wide as Arial. With
   the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
   ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.
-- clang-tidy does not run ([#561](https://github.com/sstarosz/Twintailor/issues/561)).
+- The compiler may round a product and a sum at once, which MSVC does not, so meshes and drapes can differ
+  a little from Windows'.
+- clang-tidy and its static analyzer run here, and not on Windows. What only
+  Windows compiles they do not read: the code under `_WIN32` (saving a file, the
+  crash dump) and the tests of the crash dump and of
+  drawing into a window. The two Windows presets read that.
 
 The Vulkan SDK is named by its number and each action by its commit, with the
 version in a comment, so that a commit is built the same way on another day.

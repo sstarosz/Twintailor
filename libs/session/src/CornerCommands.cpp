@@ -236,8 +236,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc,
                 const OpRef<LineBetween> drawn(m.corner.op);
                 const bool atStart = m.corner == drawn.start();
                 const Offset& was = atStart ? line->fromOffset : line->toOffset;
-                doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset,
-                        Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
+                doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, movedOn(was, m.by));
                 continue;
             }
         }
@@ -249,8 +248,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc,
         const Mover mover = moverOf(doc, m.panel, m.corner, together);
         if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&mover)) {
             // A Point layer's own corner is moved by the layer's offset: one layer says where it is.
-            const Offset& was = doc.get(*point).offset;
-            doc.set(*point, &AddPoint::offset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
+            doc.set(*point, &AddPoint::offset, movedOn(doc.get(*point).offset, m.by));
             moved.push_back({&m, *point});
             continue;
         }
@@ -259,9 +257,9 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc,
             moved.push_back({&m, doc.add(m.panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)})});
             continue;
         }
-        const double x = *asNumber(doc.get(*kept).dx) + m.by.x, y = *asNumber(doc.get(*kept).dy) + m.by.y;
-        doc.set(*kept, &AdjustPoint::dx, Expr(x));
-        doc.set(*kept, &AdjustPoint::dy, Expr(y));
+        const Offset now = movedOn({doc.get(*kept).dx, doc.get(*kept).dy}, m.by);
+        doc.set(*kept, &AdjustPoint::dx, now.x);
+        doc.set(*kept, &AdjustPoint::dy, now.y);
         moved.push_back({&m, *kept});
     }
     if (!together) {
@@ -285,13 +283,12 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc,
             }
             right = false;
             if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&m.by)) {
-                const Offset& has = doc.get(*point).offset;
-                doc.set(*point, &AddPoint::offset, Offset{Expr(*asNumber(has.x) + off.x), Expr(*asNumber(has.y) + off.y)});
+                doc.set(*point, &AddPoint::offset, movedOn(doc.get(*point).offset, off));
             } else {
                 const OpRef<AdjustPoint> adjust = std::get<OpRef<AdjustPoint>>(m.by);
-                const double x = *asNumber(doc.get(adjust).dx) + off.x, y = *asNumber(doc.get(adjust).dy) + off.y;
-                doc.set(adjust, &AdjustPoint::dx, Expr(x));
-                doc.set(adjust, &AdjustPoint::dy, Expr(y));
+                const Offset put = movedOn({doc.get(adjust).dx, doc.get(adjust).dy}, off);
+                doc.set(adjust, &AdjustPoint::dx, put.x);
+                doc.set(adjust, &AdjustPoint::dy, put.y);
             }
         }
         if (right) {

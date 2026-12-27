@@ -266,12 +266,10 @@ void divideAt(Document& doc,
 
     std::array<std::vector<Spot>, 2> cuts;
     for (const double share : shares) {
-        const std::array<std::optional<Spot>, 2> here{spotAt(*walks[0], share), spotAt(*walks[1], share)};
-        if (!here[0] || !here[1]) {
-            continue;
-        }
-        for (std::size_t s = 0; s < 2; ++s) {
-            cuts[s].push_back(*here[s]);
+        const std::optional<Spot> one = spotAt(*walks[0], share), other = spotAt(*walks[1], share);
+        if (one && other) {
+            cuts[0].push_back(*one);
+            cuts[1].push_back(*other);
         }
     }
     if (cuts[0].empty()) {
@@ -438,15 +436,22 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc,
     const bool atEnd = drawn.reversed() ? !endHandle : endHandle;
     const Vec2 own = turned(by, -doc.get(panel).angle);
     const Vec2 moved = acrossTheMirrors(doc, before, panel, own, drawn.through, std::nullopt);
-    const OpRef<Bezier> curve = *curveOf(doc, panel, drawn.edge);
+    const std::optional<OpRef<Bezier>> shaping = curveOf(doc, panel, drawn.edge);
+    if (!shaping) {
+        return std::unexpected("this edge is no free curve");
+    }
+    const OpRef<Bezier> curve = *shaping;
     // A Scale after the curve stretches the handle's offset, so the offset moves by the drag divided by it.
     double stretchX = 1.0, stretchY = 1.0;
     bool later = false;
     for (const OpId op : doc.operations(panel)) {
         if (later && doc.enabled(op)) {
-            if (const Scale* scale = std::get_if<Scale>(&doc.get(op)); scale && asNumber(scale->x) && asNumber(scale->y)) {
-                stretchX *= *asNumber(scale->x);
-                stretchY *= *asNumber(scale->y);
+            if (const Scale* scale = std::get_if<Scale>(&doc.get(op))) {
+                const std::optional<double> x = asNumber(scale->x), y = asNumber(scale->y);
+                if (x && y) {
+                    stretchX *= *x;
+                    stretchY *= *y;
+                }
             }
         }
         if (op == OpId(curve)) {
@@ -460,7 +465,7 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc,
         stretchY = 1.0;
     }
     const Offset& was = atEnd ? doc.get(curve).endHandle : doc.get(curve).startHandle;
-    const Offset handle{*asNumber(was.x) + moved.x / stretchX, *asNumber(was.y) + moved.y / stretchY};
+    const Offset handle = movedOn(was, {moved.x / stretchX, moved.y / stretchY});
     doc.set(curve, atEnd ? &Bezier::endHandle : &Bezier::startHandle, handle);
     return Nothing{};
 }
@@ -628,11 +633,12 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern,
         }
         return std::pair{nearest, off};
     };
-    const double drawn = toward ? length(*toward - inside) : 0.0;
+    const Vec2 to = toward.value_or(inside);
+    const double drawn = length(to - inside);
     const bool byHand = drawn >= 1.0;
-    const Vec2 way = byHand ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
+    const Vec2 way = byHand ? (to - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
     // The middle of its widest place: where it was clicked, or half way along what was drawn.
-    Vec2 middle = byHand ? (inside + *toward) * 0.5 : inside;
+    Vec2 middle = byHand ? (inside + to) * 0.5 : inside;
     std::optional<Under> best;
     for (const Edge& edge : pattern.edges) {
         if (edge.seam) {
@@ -663,7 +669,7 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern,
         // The end where it was pressed stays there: the dart runs from it the way it leans, as far as the pointer
         // went that way, and its widest place is half way along that.
         const Vec2 leaning = (in * std::cos(radians(under.lean)) + ahead * std::sin(radians(under.lean))) * (tipLast ? 1.0 : -1.0);
-        const double along = dot(*toward - inside, leaning);
+        const double along = dot(to - inside, leaning);
         if (along < 1.0) {
             return std::nullopt;
         }
@@ -775,7 +781,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc,
     if (ends[0].through != ends[1].through) {
         return std::unexpected(acrossTheMirror);
     }
-    if (ends[0].corner && ends[1].corner && *ends[0].corner == *ends[1].corner) {
+    if (ends[0].corner && ends[0].corner == ends[1].corner) {
         return std::unexpected("a line needs two different ends");
     }
 
@@ -783,8 +789,8 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc,
     // edge's start, which is the start of the piece it is then on: neither moves the other.
     std::array<std::size_t, 2> order{0, 1};
     std::array<std::optional<AddPoint::Measured>, 2> measuredFrom;
-    const EdgePoint* const a = ends[0].onEdge ? &*ends[0].onEdge : nullptr;
-    const EdgePoint* const b = ends[1].onEdge ? &*ends[1].onEdge : nullptr;
+    const std::optional<EdgePoint>& a = ends[0].onEdge;
+    const std::optional<EdgePoint>& b = ends[1].onEdge;
     if (a && b && a->edge == b->edge) {
         const std::optional<double> x = asNumber(a->along), y = asNumber(b->along);
         if (x && y) {
@@ -809,7 +815,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc,
             KeptPlace kept = fromTheNearerEnd(doc, before, panel, *end.onEdge, measuredFrom[i]);
             placed[i] = {doc.add(panel, AddPoint{.at = std::move(kept.at), .measured = kept.measured}).corner(), {}};
         } else {
-            const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
+            const std::optional<Anchored> anchored = end.inside ? anchoredAt(shape, *end.inside) : std::nullopt;
             if (!anchored) {
                 return std::unexpected("there is no outline to draw a line in");
             }

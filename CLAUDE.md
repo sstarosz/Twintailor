@@ -98,6 +98,10 @@ These are goals. Where the program falls short of them is in
 - clang-tidy (`.clang-tidy`) reads all C++: the libraries, the program, the tests
   and the probes. A finding is mended, not switched off; where it is wrong, a
   `NOLINTNEXTLINE(check)` with the reason stands above that one line.
+- No compiler flag that changes how numbers are rounded, and no code or test that
+  needs one rounding: what fails for that is mended itself.
+- `_WIN32` only where standard C++ and Qt have no way to do it: GitHub's
+  clang-tidy does not read what is under it.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in
@@ -106,6 +110,8 @@ These are goals. Where the program falls short of them is in
   They go stale and mislead the next reader, human or agent.
 - Messages to the user are one short sentence that says what to do next; more
   goes in the tooltip.
+- Text is printed with `std::print` and `std::println`, not `printf`, `puts` or
+  `std::cout`. Older tests, benchmarks and probes still use `printf`.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
   ones), no global or hidden state anywhere in the program (only the cloth
   solver may break this and the other rules of style, where that makes it faster,
@@ -141,12 +147,11 @@ These are goals. Where the program falls short of them is in
   twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-quick -R
   "core:"`, which leaves the slow tests out). The whole build and all the tests
   are for the end; run the slow ones of what you changed before that.
-- Before the pull request build the two clang-tidy presets:
-  `x64-win-msvc2026-tidy` (its checks, on the files you changed) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the library files among
-  them),
-  each as `cmake --preset <name>` and `cmake --build --preset <name>`. The
-  normal build does not run clang-tidy, and CI does
+- The normal build does not run clang-tidy. CI has it read all the code on Linux,
+  for every pull request. What only Windows compiles it does not see there: when you
+  changed that, build the presets `x64-win-msvc2026-tidy` (its checks) and
+  `x64-win-msvc2026-analyze` (its static analyzer) before the pull request, each as
+  `cmake --preset <name>` and `cmake --build --preset <name>`
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](docs/decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
 - **A change to the simulator (`libs/sim`) comes with proof that the cloth is not

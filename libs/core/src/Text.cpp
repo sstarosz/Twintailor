@@ -39,10 +39,10 @@ public:
         if (result && m_at < m_text.size()) {
             fail(std::format("unexpected '{}'", m_text[m_at]));
         }
-        if (m_error) {
-            return *m_error;
+        if (result && !m_error) {
+            return *result;
         }
-        return *result;
+        return m_error.value_or(TextError{});
     }
 
 private:
@@ -355,7 +355,7 @@ std::variant<Expr, TextError> parseValue(std::string_view text,
             *value = Expr(*number / 100.0);
         }
     }
-    if (TextError* problem = std::get_if<TextError>(&read)) {
+    if (auto* problem = std::get_if<TextError>(&read)) {
         problem->position += start;
     }
     return read;

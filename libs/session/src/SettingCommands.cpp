@@ -122,7 +122,7 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc,
                                formatValue(coarsestParticleDistance, Unit::Length) + ".");
     }
     for (const PanelId panel : panels) {
-        doc.setParticleDistance(panel, *cm);
+        doc.setParticleDistance(panel, cm);
     }
     return Nothing{};
 }

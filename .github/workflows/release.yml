@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   notes:
-    name: The tag and its notes
+    name: release notes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -43,7 +43,7 @@ jobs:
       version: ${{ needs.notes.outputs.version }}
 
   draft:
-    name: Draft the release
+    name: release draft
     needs: [notes, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

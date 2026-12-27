@@ -463,10 +463,11 @@ std::optional<std::vector<Vec3>> shortestWay(const BodySurface& body,
     for (int sweep = 0; sweep < mostSweeps; ++sweep) {
         double moved = 0.0;
         for (std::size_t i = 1; i + 1 < points.size(); ++i) {
-            if (!edge[i]) {
+            const std::optional<std::pair<Vec3, Vec3>>& along = edge[i];
+            if (!along) {
                 continue;
             }
-            const auto& [one, other] = *edge[i];
+            const auto& [one, other] = *along;
             const auto cost = [&](double t) {
                 const Vec3 p = one + (other - one) * t;
                 return apart(points[i - 1], p) + apart(p, points[i + 1]);

@@ -27,6 +27,7 @@ endif()
 # The program is at the top of the folder: it is what a user looks for.
 set(needed
     twintailor.exe
+    twintailor-cli.exe
     Qt6Core.dll
     Qt6Gui.dll
     Qt6Widgets.dll
@@ -51,7 +52,7 @@ endforeach()
 # Every kind of file the package may hold. Something new that ships needs its
 # notice in THIRD-PARTY.md first, and then a line here.
 set(allowed
-    "twintailor\\.exe"
+    "twintailor(-cli)?\\.exe"
     "Qt6(Core|Gui|Widgets)\\.dll"
     "qt\\.conf"
     "plugins/platforms/qwindows\\.dll"
@@ -89,7 +90,7 @@ if(NOT result EQUAL 0)
     message(FATAL_ERROR "The installed program did not start (${result}). ${errors}")
 endif()
 string(REPLACE "." "\\." pattern "${VERSION}")
-if(NOT output MATCHES "Twintailor ${pattern} \\(([0-9a-f]+|unknown)\\)")
+if(NOT output MATCHES "Twintailor ${pattern}(\\+[0-9]+)? \\(([0-9a-f]+|unknown)\\), built [0-9][0-9]-[0-9][0-9]-20[0-9][0-9] [0-9][0-9]:[0-9][0-9]")
     message(FATAL_ERROR "The installed program says '${output}', not version ${VERSION}.")
 endif()
 

@@ -1071,6 +1071,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   Editor on the right (a panel's operations as layers, and how fine its cloth is; or the
   simulation's or a fabric's settings).
   Its 3D view is drawn by the graphics card, with Vulkan.
+- **In a terminal** `twintailor-cli --version`, beside the program, says which version it is, as
+  Help > About does: `Twintailor 0.2.0+90 (702127cc), built 27-12-2026 17:08` is 90 commits
+  after the release 0.2.0. A release has no `+`.
 
 ## Export
 

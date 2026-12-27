@@ -32,11 +32,13 @@
 #include <QMouseEvent>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QCursor>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStatusBar>
+#include <QSysInfo>
 #include <QToolTip>
 #include <QTabBar>
 #include <QTemporaryDir>
@@ -113,6 +115,8 @@ Q_GUI_EXPORT void qt_handleWheelEvent(QWindow* window,
 QT_END_NAMESPACE
 
 namespace {
+
+bool onWindows() { return QSysInfo::kernelType() == "winnt"; }
 
 // A panel's inside filled in amber, the selection's colour, over what it was before.
 bool filled(QColor now,
@@ -398,16 +402,18 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
 }
 
 // #36
-#ifndef Q_OS_WIN
 TEST_CASE("the window carries Twintailor's icon where the system does not take it from the program's file",
           "[qt]") {
     const Window w;
     const QIcon icon = w.window.windowIcon();
+    if (onWindows()) {
+        EXPECT(icon.isNull(), "Windows takes it from the program's file");
+        return;
+    }
     REQUIRE(!icon.isNull());
     EXPECT((icon.availableSizes().contains(QSize(256, 256))), "large enough for a list of programs");
     EXPECT((icon.pixmap(256, 256).toImage().pixelColor(128, 128).alpha() > 0), "and its picture is read");
 }
-#endif
 
 TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample",
           "[qt][slow]") {
@@ -7397,7 +7403,9 @@ TEST_CASE("Export OBJ replaces a file that another program holds for a moment; o
     EXPECT(exported, "it is exported once the file is let go");
     EXPECT(bytes() == whole, "the whole garment is in the file");
 
-#ifdef _WIN32  // elsewhere a file that is read can still be replaced
+    if (!onWindows()) {
+        return;  // a file that is read can still be replaced
+    }
     putOldInItsPlace();
     const std::ifstream kept(filePath(path.toStdString()), std::ios::binary);
     REQUIRE(kept.is_open());
@@ -7405,7 +7413,6 @@ TEST_CASE("Export OBJ replaces a file that another program holds for a moment; o
     EXPECT(w.window.helpLine().startsWith("Could not write"), "and why is said");
     EXPECT(bytes() == "old", "the old file is as it was");
     EXPECT(QDir(folder.path()).entryList(QDir::Files).size() == 1, "nothing is left beside it");
-#endif
 }
 
 TEST_CASE("Export OBJ writes the pattern as it is, also with only the table shown; with nothing to export it is greyed",
@@ -7442,7 +7449,9 @@ TEST_CASE("Help > About names the version, the commit and the licences",
     REQUIRE(about != nullptr);
     EXPECT(about->isVisible(), "it is shown, and the window goes on");
     const QString text = about->text();
-    EXPECT(text.startsWith("Twintailor " TWINTAILOR_PROJECT_VERSION " ("), "the version CMakeLists.txt names, and the commit");
+    EXPECT(text.startsWith("Twintailor " TWINTAILOR_PROJECT_VERSION), "the version CMakeLists.txt names");
+    EXPECT(text.contains(QRegularExpression(R"(^\S+ [0-9.]+(\+\d+)? \(\w+\), built \d\d-\d\d-20\d\d \d\d:\d\d\n)")),
+           "how many commits after it, the commit, and when it was built");
     EXPECT((text.contains("MIT") && text.contains("LGPL 3") && text.contains("THIRD-PARTY.md")),
            "the licences, and where the rest is said");
     about->close();
