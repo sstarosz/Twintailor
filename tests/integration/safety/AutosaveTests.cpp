@@ -1,7 +1,7 @@
 // Integration tests of the recovery copy (libs/session, Autosave.cpp): it is
 // written to disk, so it is tested here and not beside the library, whose
 // unit tests read and write no files. The window's part is in
-// QtWindowTests.cpp.
+// WindowTests.cpp.
 
 #include <chrono>
 #include <filesystem>
@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "EmptyFolder.h"
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/session/Autosave.h"
@@ -25,17 +26,9 @@
 
 using namespace twintailor;
 using namespace twintailor::session;
+using tests::emptyFolder;
 
 namespace {
-
-// An empty folder of this test's own, beside the test program.
-std::string emptyFolder(const char* name) {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER) / name;
-    std::filesystem::remove_all(folder);
-    std::filesystem::create_directories(folder);
-    const std::u8string utf8 = folder.generic_u8string();
-    return {utf8.begin(), utf8.end()};
-}
 
 struct Band {
     Document doc;

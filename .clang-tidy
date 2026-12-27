@@ -55,4 +55,4 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberPrefix: m_
 
 # Our own headers, and no one else's: not what Qt makes in the build folder.
-HeaderFilterRegex: '(libs[\\/](core|sim|session|render|ui)[\\/](include|src|tests)|apps[\\/]twintailor|tests[\\/](benchmarks|integration|probes|support))[\\/]([A-Za-z]+[\\/])*[A-Za-z]+\.h$'
+HeaderFilterRegex: '(libs[\\/](core|sim|session|render|ui)[\\/](include|src|tests)|apps[\\/]twintailor|tests[\\/](benchmarks|integration|rating|support|tools))[\\/]([A-Za-z]+[\\/])*[A-Za-z]+\.h$'

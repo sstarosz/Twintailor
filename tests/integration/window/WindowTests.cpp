@@ -139,7 +139,7 @@ QImage closeUp(QWidget* widget) {
 // when the run ends.
 Application& application() {
     static int argc = 1;
-    static std::array name = std::to_array("twintailor_qt_window_tests");
+    static std::array name = std::to_array("twintailor_window_tests");
     static std::array<char*, 2> argv{name.data(), nullptr};
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");

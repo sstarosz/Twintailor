@@ -14,7 +14,7 @@
 
 What a frame and a cloth step may cost is checked by two benchmark programs,
 `twintailor_core_and_sim_benchmarks` (core, meshing, cloth) and
-`twintailor_qt_window_benchmarks` (whole frames of the window, 1600 x 900,
+`twintailor_window_benchmarks` (whole frames of the window, 1600 x 900,
 without a screen: there the 3D view is drawn off screen and read back, which
 costs more than showing it). Each measurement is held to a limit in
 milliseconds and to its own baseline (`tests/benchmarks/baselines/`): a test fails
@@ -31,7 +31,7 @@ After a change that makes something faster, or a deliberate trade, write new
 baselines from an optimised build and commit them with the change:
 
     twintailor_core_and_sim_benchmarks tests/benchmarks/baselines/CoreAndSim.txt --update
-    twintailor_qt_window_benchmarks    tests/benchmarks/baselines/QtWindow.txt --update
+    twintailor_window_benchmarks       tests/benchmarks/baselines/Window.txt --update
 
 The limits stand beside each measurement in the two programs, which print them with the time they took. A drag also reports its slowest
 1 frame in 20, held to twice the limit, and its worst frame: what a drag feels like is its slow frames.
@@ -94,8 +94,8 @@ something they should not.
 Times still drift, on a rented machine by a fifth within minutes. **Counted instructions do not**: the same steps give the same
 count to a few in a million, however busy the machine is. On Linux, with Valgrind (`valgrind` in every distribution) and Node.js:
 
-    node tests/benchmarks/stepCounts.mjs <twintailor_step_cost of main> out/cost --name main
-    node tests/benchmarks/stepCounts.mjs <twintailor_step_cost of the branch> out/cost --name mine --beside main
+    node tests/tools/stepCounts.mjs <twintailor_step_cost of main> out/cost --name main
+    node tests/tools/stepCounts.mjs <twintailor_step_cost of the branch> out/cost --name mine --beside main
 
 It says for each garment what one core does alone, what is shared out, and what that makes on 8 cores (one of them is left for the
 window), then the functions that do more or less than before. "Missed" is how often a step would look for memory that a core like

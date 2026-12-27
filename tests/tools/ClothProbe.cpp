@@ -88,14 +88,14 @@ struct Request {
     std::vector<std::optional<std::size_t>> fabrics{
         std::nullopt};  // which of the ready fabrics all panels are cut from; none: as the garment has them
     bool crossings = true;
-    bool quiet = false;                                        // only the table at the end
-    std::string csv;                                           // a file the lines are also written to, if named
-    std::string obj;                                           // a folder each case's last drape is written to, if named
-    std::string sheet;                                         // a folder the pictures and the page of this run are written to, if named
-    std::string name = "this build";                           // what the sheet calls this run
-    std::string beside;                                        // the sheet's folder of an earlier run, shown next to this one, if named
-    std::vector<probes::Looked> views = probes::usualViews();  // from where the sheet's pictures of the 3D view are taken
-    std::size_t movers = 0;                                    // how many of the particles that moved most in the last step are listed
+    bool quiet = false;                                      // only the table at the end
+    std::string csv;                                         // a file the lines are also written to, if named
+    std::string obj;                                         // a folder each case's last drape is written to, if named
+    std::string sheet;                                       // a folder the pictures and the page of this run are written to, if named
+    std::string name = "this build";                         // what the sheet calls this run
+    std::string beside;                                      // the sheet's folder of an earlier run, shown next to this one, if named
+    std::vector<tools::Looked> views = tools::usualViews();  // from where the sheet's pictures of the 3D view are taken
+    std::size_t movers = 0;                                  // how many of the particles that moved most in the last step are listed
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
 };
@@ -233,9 +233,9 @@ std::optional<Request> requestFrom(int argc,
                 throw std::invalid_argument(
                     "--view needs yaw,pitch or yaw,pitch,from,to or yaw,pitch,from,to,closer, as in --view 30,20,0,0.3,2.");
             }
-            probes::Looked looked{.name = "view-" + std::to_string(request.views.size() - probes::usualViews().size() + 1),
-                                  .yaw = numbers[0],
-                                  .pitch = numbers[1]};
+            tools::Looked looked{.name = "view-" + std::to_string(request.views.size() - tools::usualViews().size() + 1),
+                                 .yaw = numbers[0],
+                                 .pitch = numbers[1]};
             if (numbers.size() >= 4) {
                 looked.from = numbers[2], looked.to = numbers[3];
             }
@@ -606,8 +606,8 @@ struct Ending {
     std::size_t arrangedCrossings = 0;  // as it was arranged, before it moved
     std::string state;
     bool stopped = false;
-    std::string picture;                   // its file in the sheet's folder, if a sheet is written
-    std::vector<probes::SheetView> views;  // the 3D view's pictures of it there, if they could be drawn
+    std::string picture;                  // its file in the sheet's folder, if a sheet is written
+    std::vector<tools::SheetView> views;  // the 3D view's pictures of it there, if they could be drawn
 };
 
 // The cloth as it hangs, as a file would keep it: what a session opens to show it.
@@ -812,11 +812,11 @@ Ending drape(const Request& request,
     if (!request.sheet.empty()) {
         picture = file + ".png";
         std::filesystem::create_directories(request.sheet);
-        if (!probes::writePng(std::filesystem::path(request.sheet) / picture, probes::pictureOf(mesh, asArranged, cloth.positions()))) {
+        if (!tools::writePng(std::filesystem::path(request.sheet) / picture, tools::pictureOf(mesh, asArranged, cloth.positions()))) {
             throw std::invalid_argument(request.sheet + " cannot be written to; name a folder you can write to, such as one under out/.");
         }
     }
-    std::vector<probes::SheetView> views;
+    std::vector<tools::SheetView> views;
     if (!request.sheet.empty() && renderer) {
         SceneState state{.inactive = garment.inactive,
                          .frozen = garment.frozen,
@@ -826,8 +826,8 @@ Ending drape(const Request& request,
                          .bodySeeThrough = false,
                          .groundOff = garment.body->floor == sim::noGround,
                          .drape = savedDrapeOf(mesh, cloth)};
-        std::expected<std::vector<probes::SheetView>, std::string> drawn =
-            probes::writeViews(*renderer, garment.document, std::move(state), request.views, request.sheet, file);
+        std::expected<std::vector<tools::SheetView>, std::string> drawn =
+            tools::writeViews(*renderer, garment.document, std::move(state), request.views, request.sheet, file);
         if (drawn) {
             views = std::move(*drawn);
         } else {
@@ -869,12 +869,12 @@ void printEndings(const std::vector<Ending>& endings,
 }
 
 // The run as its sheet has it: the numbers of the table at the end, as text.
-probes::Sheet sheetOf(const Request& request,
-                      const std::vector<Ending>& endings) {
-    probes::Sheet sheet{.name = request.name,
-                        .columns = {"ms/step", "fastest cm/s", "crossings", "lapped", "at start", "in body", "skin through",
-                                    "widest stitch cm", "stretch", "folded %", "state"},
-                        .cases = {}};
+tools::Sheet sheetOf(const Request& request,
+                     const std::vector<Ending>& endings) {
+    tools::Sheet sheet{.name = request.name,
+                       .columns = {"ms/step", "fastest cm/s", "crossings", "lapped", "at start", "in body", "skin through",
+                                   "widest stitch cm", "stretch", "folded %", "state"},
+                       .cases = {}};
     const auto number = [](const char* how, double value) {
         std::array<char, 32> text{};
         std::snprintf(text.data(), text.size(), how, value);
@@ -947,7 +947,7 @@ int main(int argc,
         if (!request->sheet.empty()) {
             const std::optional<std::filesystem::path> beside =
                 request->beside.empty() ? std::nullopt : std::optional<std::filesystem::path>(request->beside);
-            if (const std::optional<std::string> problem = probes::write(sheetOf(*request, endings), request->sheet, beside)) {
+            if (const std::optional<std::string> problem = tools::write(sheetOf(*request, endings), request->sheet, beside)) {
                 std::fprintf(stderr, "%s\n", problem->c_str());
                 return 2;
             }

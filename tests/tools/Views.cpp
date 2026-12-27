@@ -11,7 +11,7 @@
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Threading.h"
 
-namespace twintailor::probes {
+namespace twintailor::tools {
 
 namespace {
 
@@ -85,4 +85,4 @@ std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& 
     return written;
 }
 
-}  // namespace twintailor::probes
+}  // namespace twintailor::tools

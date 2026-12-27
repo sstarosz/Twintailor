@@ -1,9 +1,9 @@
 // What a step of the cloth costs in instructions, counted by Valgrind: the same answer every time, however busy the machine
 // is, and so the way to compare two versions of the solver where times cannot be trusted. Linux only.
 //
-//   node tests/benchmarks/stepCounts.mjs <twintailor_step_cost of main> out/cost --name main
-//   node tests/benchmarks/stepCounts.mjs <twintailor_step_cost of the branch> out/cost --name mine --beside main
-//   node tests/benchmarks/stepCounts.mjs <twintailor_step_cost> out/cost --name mine 9 "15 1"      samples, and one with 1 cm particles
+//   node tests/tools/stepCounts.mjs <twintailor_step_cost of main> out/cost --name main
+//   node tests/tools/stepCounts.mjs <twintailor_step_cost of the branch> out/cost --name mine --beside main
+//   node tests/tools/stepCounts.mjs <twintailor_step_cost> out/cost --name mine 9 "15 1"      samples, and one with 1 cm particles
 //
 // The second line compares with main. "8 cores" is what one core does alone and a seventh of what is shared out: all cores
 // but one work on the cloth. It leaves out waiting: for memory, for each other and for the slowest. Of the first of these the
@@ -29,7 +29,7 @@ const option = (word) => {
 const name = option('--name') ?? 'now', beside = option('--beside');
 const [program, folder] = asked.splice(0, 2);
 if (!folder || asked.some((scene) => !/^\d+( [\d.]+)?$/.test(scene))) {
-    console.error('node tests/benchmarks/stepCounts.mjs <twintailor_step_cost> <folder> [--name <name>] [--beside <name>] [<sample> or "<sample> <cm>" ...]');
+    console.error('node tests/tools/stepCounts.mjs <twintailor_step_cost> <folder> [--name <name>] [--beside <name>] [<sample> or "<sample> <cm>" ...]');
     process.exit(1);
 }
 const scenes = (asked.length ? asked : ['0', '8', '11', '14', '15']).map((scene) => scene.split(' '));

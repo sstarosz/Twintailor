@@ -558,7 +558,7 @@ struct Canvas {
                int top,
                int large,
                Rgb colour = words) {
-        probes::writeWords(text, left, top, large, [&](int x, int y) { set(x, y, colour); });
+        tools::writeWords(text, left, top, large, [&](int x, int y) { set(x, y, colour); });
     }
 };
 
@@ -1021,7 +1021,7 @@ Canvas pictureOf(const std::string& title,
           std::pair{"through its lap", colourOf(Fault::ThroughLap)}, std::pair{"skin shows", colourOf(Fault::SkinShows)},
           std::pair{"(dim: hidden)", Rgb{170, 174, 184}}, std::pair{"cloth's back", clothBack}, std::pair{"narrow pieces", narrowFront}}) {
         canvas.write(text, left, canvas.height - legendHigh + 4, 2, colour);
-        left += probes::widthOf(text, 2) + 30;
+        left += tools::widthOf(text, 2) + 30;
     }
     return canvas;
 }
@@ -1148,7 +1148,7 @@ int main(int argc,
             const std::filesystem::path picture = folder / std::format("{}.{}.png", of, name);
             const Canvas canvas =
                 pictureOf(what, *now, name, before, beside, findings, skin, which == 0 ? "as it opens" : "after the pull");
-            if (!probes::writePng(picture, canvas.width, canvas.height, canvas.pixels)) {
+            if (!tools::writePng(picture, canvas.width, canvas.height, canvas.pixels)) {
                 return std::fprintf(stderr, "%s cannot be written.\n", picture.string().c_str()), 1;
             }
             std::printf("%s\n", what.c_str());

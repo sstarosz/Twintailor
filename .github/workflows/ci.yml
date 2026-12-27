@@ -4,10 +4,10 @@ name: CI
 # not in the lists, because the tests and the package read them.
 on:
   pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   workflow_dispatch:
   # release.yml builds a tag's release with this same job.
   workflow_call:

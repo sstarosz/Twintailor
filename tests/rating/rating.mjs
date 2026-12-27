@@ -146,7 +146,7 @@ export function history(runs, repository) {
         "▲ and ▼ are the points won and lost since the merge before, over the set-ups both have. The time of a step is not counted.", "",
         `| Merged | Change | ${scored.map(part => part === all ? "All" : titled(part)).join(" | ")} |`, `| --- | --- |${" ---: |".repeat(scored.length)}`,
         ...newest.map(row), "",
-        "Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).", ""].join("\n");
+        "Written by `tests/rating/rating.mjs`; every answer is in [`runs`](runs).", ""].join("\n");
 }
 const twinned = (run, other, part) => run.cases.some(c => within(part, c) && twin(other, c));
 

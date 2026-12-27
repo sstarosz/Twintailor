@@ -1,6 +1,6 @@
 // Benchmarks of the Qt window: how long a frame takes while nothing happens,
 // while a panel or a corner is dragged on the table, while the 3D view is
-// orbited and while the cloth runs. Judged against baselines/QtWindow.txt;
+// orbited and while the cloth runs. Judged against baselines/Window.txt;
 // see Perf.h.
 //
 // The rows after "the cloth runs on its own thread" look for what the owner

@@ -61,7 +61,7 @@ physics would not give.
 - Measure before changing it, at several particle sizes, and look at the pictures. One sample proves little.
 - A change comes with its [physics rating](docs/cloth-physics.md) beside `main`, which GitHub comments on the pull request.
   Explain or fix each set-up that ends worse. It blocks nothing; the owner weighs it.
-- Before handing it over, run `node tests/probes/beforeHandOver.mjs` on Linux, look at each picture and report what it showed
+- Before handing it over, run `node tests/tools/beforeHandOver.mjs` on Linux, look at each picture and report what it showed
   ([how](docs/cloth-sheet.md#before-a-changed-solver-is-handed-over)).
 - A change made for speed may move the drape by a few
   percent more than chance does, and says how much; more than that is a change of the physics, and is proposed as one.
@@ -86,7 +86,7 @@ physics would not give.
   code of each [module](docs/architecture.md#modules) it changes. Several small issues go in one, one commit each. It names no path
   of the owner's machine, no "Requested by" and no claude.ai link.
 - A change of what the window shows has labelled pictures, before and after (`twintailor_window_shots`), on the `pictures` branch.
-- An effect seen only on a special pattern comes with that pattern in `tests/scenes/`, and the description says what to press and see.
+- An effect seen only on a special pattern comes with that pattern in `tests/integration/garments/scenes/`, and the description says what to press and see.
 - An improvement outside the request is drafted in `scratch/<topic>-issues.md`, and the owner decides whether it is filed.
 - Write a limit down in `docs/known-limits.md`, never hide it. Keep the user guide and the limits current.
 - **Never write down what is obvious or quickly found**, in a comment or a document: what a known tool is, what the next line does,

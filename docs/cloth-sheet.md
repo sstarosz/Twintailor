@@ -19,11 +19,11 @@ Build the probe (once on each branch, in a Developer Prompt):
 
 On `main`, write the run to compare with:
 
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\main --name main
+    out\build\x64-win-msvc2026\tests\tools\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\main --name main
 
 On the branch, build again and write its run beside that one:
 
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\mine --name "my change" --beside out\sheets\main
+    out\build\x64-win-msvc2026\tests\tools\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\mine --name "my change" --beside out\sheets\main
 
 Open `out\sheets\mine\sheet.html`. The sheets are under `out/`, which git
 does not keep, so they stay when the branch changes.
@@ -34,8 +34,8 @@ One command finds here what else is found late, on GitHub's Linux or on the
 owner's PC. It needs a Linux machine with Docker, git and Node.js that does
 nothing else meanwhile, such as a cloud container:
 
-    node tests/probes/beforeHandOver.mjs                 (what is committed, beside the main it is built on)
-    node tests/probes/beforeHandOver.mjs --only time     (one part: time, garments, uniform, tests)
+    node tests/tools/beforeHandOver.mjs                 (what is committed, beside the main it is built on)
+    node tests/tools/beforeHandOver.mjs --only time     (one part: time, garments, uniform, tests)
 
 It builds both versions in a copy of GitHub's Linux and asks, one after another:
 

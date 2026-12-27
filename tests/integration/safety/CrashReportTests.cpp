@@ -1,7 +1,7 @@
 // Integration tests of the log of actions and the crash report (libs/session,
 // CrashReport.cpp): they are files, so they are tested here and not beside the
 // library, whose unit tests read and write no files. The window's part is in
-// QtWindowTests.cpp.
+// WindowTests.cpp.
 
 #include <filesystem>
 #include <fstream>
@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "EmptyFolder.h"
 #include "Expect.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/ChangeRules.h"
@@ -25,17 +26,9 @@
 
 using namespace twintailor;
 using namespace twintailor::session;
+using tests::emptyFolder;
 
 namespace {
-
-// An empty folder of this test's own, beside the test program.
-std::string emptyFolder(const char* name) {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER) / name;
-    std::filesystem::remove_all(folder);
-    std::filesystem::create_directories(folder);
-    const std::u8string utf8 = folder.generic_u8string();
-    return {utf8.begin(), utf8.end()};
-}
 
 std::vector<std::string> linesOf(const std::string& file) {
     std::ifstream in(filePath(file));

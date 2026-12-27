@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <new>
 #include <string>
 #include <thread>
@@ -16,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Change.h"
+#include "EmptyFolder.h"
 #include "Expect.h"
 #include "Memory.h"
 #include "twintailor/core/Avatar.h"
@@ -246,15 +246,13 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
 }
 
 TEST_CASE("a recovery copy that runs out of memory is a copy that could not be written") {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER);
-    std::filesystem::create_directories(folder);
-    const std::u8string utf8 = folder.generic_u8string();
+    const std::string folder = tests::emptyFolder("copy without memory");
     Square start;
     for (int i = 0; i < 200; ++i) {
         start.doc.add(Parameter{.name = "parameter " + std::to_string(i), .value = i});  // a large file
     }
     const Session session(start.doc, Threading::OneStepPerAdvance);
-    Autosave autosave(std::string(utf8.begin(), utf8.end()), 0.0);
+    Autosave autosave(folder, 0.0);
     {
         const NoMemoryElsewhere failing;
         autosave.write(session, "square", "");
@@ -264,7 +262,7 @@ TEST_CASE("a recovery copy that runs out of memory is a copy that could not be w
         autosave.forget();  // waits for it, and must not fail with it
     }
     const std::expected<void, std::string> written = autosave.writeNow(session, "square", "");
-    EXPECT((written.has_value() && hasRecovery(std::string(utf8.begin(), utf8.end()))), "with memory again, it is written at once");
+    EXPECT((written.has_value() && hasRecovery(folder)), "with memory again, it is written at once");
 }
 
 TEST_CASE("an avatar file that runs out of memory on one of the cores gives the error to whoever read it") {
@@ -544,14 +542,11 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
 
 // #157
 TEST_CASE("a pattern file that runs out of memory while it is read is never opened in part") {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER);
-    std::filesystem::create_directories(folder);
     Square start;
     for (int i = 0; i < 2000; ++i) {
         start.doc.add(Parameter{.name = "parameter " + std::to_string(i), .value = i});  // a large file
     }
-    const std::u8string utf8 = (folder / "large.twintail").generic_u8string();
-    const std::string path(utf8.begin(), utf8.end());
+    const std::string path = tests::emptyFolder("large file") + "/large.twintail";
     REQUIRE(save(start.doc, path).empty());
     const std::string whole = toText(start.doc);
     for (const std::size_t from : {std::size_t{512}, std::size_t{4096}, std::size_t{32768}}) {

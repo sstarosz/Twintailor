@@ -1,12 +1,12 @@
 // The check before a branch that changes the solver is handed over: what would be found late, on GitHub's Linux or on the
 // owner's PC, found here first. It needs Docker, git and Node.js, and a machine that does nothing else meanwhile.
 //
-//   node tests/probes/beforeHandOver.mjs                         what is committed here, beside the main it is built on
-//   node tests/probes/beforeHandOver.mjs --commit <c> --main <c>
-//   node tests/probes/beforeHandOver.mjs --only time,uniform     of: time, garments, uniform, tests
+//   node tests/tools/beforeHandOver.mjs                         what is committed here, beside the main it is built on
+//   node tests/tools/beforeHandOver.mjs --commit <c> --main <c>
+//   node tests/tools/beforeHandOver.mjs --only time,uniform     of: time, garments, uniform, tests
 //
 // Both versions are built in a copy of GitHub's Linux (its packages are read from .github/workflows/linux.yml), and both are asked by
-// the programs of this checkout's tests/probes. Everything is kept in out/hand-over, so a second run builds only what changed
+// the programs of this checkout's tests/tools. Everything is kept in out/hand-over, so a second run builds only what changed
 // and does not play main's garments again. docs/cloth-sheet.md says how to read the answer.
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -15,7 +15,7 @@ import { chownSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const probes = dirname(fileURLToPath(import.meta.url)), root = resolve(probes, '../..');
+const tools = dirname(fileURLToPath(import.meta.url)), root = resolve(tools, '../..');
 const parts = ['time', 'garments', 'uniform', 'tests'];
 const slower = 10, muchSlower = 25;  // % of a step: main beside itself stays under the first
 const trousersShirtStockingsUniform = ['7', '9', '10', '15'];
@@ -128,7 +128,7 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
     // ---- The two versions ----
 
     const built = 'out/build/x64-linux-gcc/tests';
-    const quickCheck = `${built}/probes/Release/twintailor_quick_check`, stepCost = `${built}/benchmarks/Release/twintailor_step_cost`;
+    const quickCheck = `${built}/tools/Release/twintailor_quick_check`, stepCost = `${built}/tools/Release/twintailor_step_cost`;
 
     function takeOut(version, which) {
         const at = join(folder, version);
@@ -136,9 +136,9 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
         const there = (...words) => execFileSync('git', ['-c', 'safe.directory=*', '-c', 'advice.detachedHead=false', '-C', at, ...words], { stdio: ['ignore', 'ignore', 'inherit'] });
         there('fetch', '-q', root, git('rev-parse', which));
         there('checkout', '-q', '-f', '--detach', which);
-        for (const file of readdirSync(probes)) {
-            const to = join(at, 'tests/probes', file);
-            if (!existsSync(to) || !readFileSync(to).equals(readFileSync(join(probes, file)))) copyFileSync(join(probes, file), to);
+        for (const file of readdirSync(tools)) {
+            const to = join(at, 'tests/tools', file);
+            if (!existsSync(to) || !readFileSync(to).equals(readFileSync(join(tools, file)))) copyFileSync(join(tools, file), to);
         }
         execFileSync('chown', ['-R', user.join(':'), at]);
     }
@@ -153,7 +153,7 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
 
     // ---- What is asked ----
 
-    const kept = `beside-${main}-${hashOf(...readdirSync(probes).filter((file) => /\.(cpp|h)$/.test(file)).sort().map((file) => readFileSync(join(probes, file))))}`;
+    const kept = `beside-${main}-${hashOf(...readdirSync(tools).filter((file) => /\.(cpp|h)$/.test(file)).sort().map((file) => readFileSync(join(tools, file))))}`;
 
     function askTime() {
         const cost = `/kept/${kept}`;
@@ -184,7 +184,7 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
     }
 
     // GitHub runs all tests. These are those a change of the solver can fail.
-    const ofTheSolver = "-E '^(core|render|analyzer|release|autosave|crash reports|saving):'";
+    const ofTheSolver = "-E '^(core|render|release):'";
     function failed(version, which) {
         const file = `${version}.tests.xml`;
         rmSync(join(folder, file), { force: true });
@@ -232,7 +232,7 @@ RUN locale-gen de_DE.UTF-8 && g++ -Q --help=target | grep -q -- '-march=.*x86-64
     }
     chownSync(folder, ...user);
     copyFileSync([process.env.SSL_CERT_FILE, '/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt'].find((file) => file && existsSync(file)), join(folder, 'certificates.crt'));
-    if (git('status', '--porcelain', '--untracked-files=no')) say('What is not committed is left out, except in tests/probes');
+    if (git('status', '--porcelain', '--untracked-files=no')) say('What is not committed is left out, except in tests/tools');
     makeImage();
     if (!existsSync(join(folder, 'vcpkg/scripts'))) {
         execFileSync('git', ['clone', '-q', 'https://github.com/microsoft/vcpkg.git', join(folder, 'vcpkg')], { stdio: 'inherit' });

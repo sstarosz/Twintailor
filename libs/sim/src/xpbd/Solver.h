@@ -641,7 +641,7 @@ public:
     void neverHung(uint32_t panel);  // it takes no part yet; cloth with nothing left to sew counts as draped when it is made
 
 private:
-    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp, which runs each part of a step by itself, and ConservationTests.cpp
+    friend struct SolverParts;  // tests/tools/SolverParts.cpp, which runs each part of a step by itself, and ConservationTests.cpp
     struct Link {
         uint32_t a = 0, b = 0;
         double rest = 0.0;

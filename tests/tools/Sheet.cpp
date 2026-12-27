@@ -9,7 +9,7 @@
 
 #include "twintailor/core/Math.h"
 
-namespace twintailor::probes {
+namespace twintailor::tools {
 
 namespace {
 
@@ -457,4 +457,4 @@ std::optional<std::string> write(const Sheet& sheet,
     return std::nullopt;
 }
 
-}  // namespace twintailor::probes
+}  // namespace twintailor::tools

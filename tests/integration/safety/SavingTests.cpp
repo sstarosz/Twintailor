@@ -12,21 +12,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "EmptyFolder.h"
 #include "Expect.h"
 #include "twintailor/core/File.h"
 
 using namespace twintailor;
+using tests::emptyFolder;
 
 namespace {
-
-// An empty folder of this test's own, beside the test program.
-std::string emptyFolder(const char* name) {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER) / name;
-    std::filesystem::remove_all(folder);
-    std::filesystem::create_directories(folder);
-    const std::u8string utf8 = folder.generic_u8string();
-    return {utf8.begin(), utf8.end()};
-}
 
 std::string textOf(const std::string& path) {
     const std::ifstream file(filePath(path), std::ios::binary);

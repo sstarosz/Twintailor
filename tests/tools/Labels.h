@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace twintailor::probes {
+namespace twintailor::tools {
 
 // From the space to the tilde; a letter is five columns, its top the lowest bit.
 inline constexpr std::array<std::array<std::uint8_t, 5>, 95> letters{{
@@ -64,4 +64,4 @@ void writeWords(std::string_view words,
     }
 }
 
-}  // namespace twintailor::probes
+}  // namespace twintailor::tools

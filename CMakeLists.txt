@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(TWINTAILOR_BUILD_TESTS "Unit tests, integration tests, benchmarks and probes" ON)
+option(TWINTAILOR_BUILD_TESTS "The tests, the rating, the benchmarks and the tools for the cloth" ON)
 option(TWINTAILOR_BUILD_UI "The 3D view, the window and the program; needs Qt 6 and the Vulkan SDK" ON)
 # Each makes a build several times slower, the analyzer most of all: so it is run by itself.
 set(TWINTAILOR_CLANG_TIDY OFF CACHE STRING "What clang-tidy asks of the code: OFF, checks or analyzer")

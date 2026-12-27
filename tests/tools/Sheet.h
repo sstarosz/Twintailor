@@ -12,7 +12,7 @@
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
-namespace twintailor::probes {
+namespace twintailor::tools {
 
 // A picture as rows of colours, each a number of the palette writePng writes.
 struct Picture {
@@ -68,4 +68,4 @@ std::optional<std::string> write(const Sheet& sheet,
                                  const std::filesystem::path& folder,
                                  const std::optional<std::filesystem::path>& beside);
 
-}  // namespace twintailor::probes
+}  // namespace twintailor::tools

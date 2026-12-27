@@ -3,10 +3,10 @@ name: Linux
 
 on:
   pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   workflow_dispatch:
 
 concurrency:
@@ -35,7 +35,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [unit, integration]
+        include:
+          - tests: unit
+            labels: unit
+          - tests: all other
+            labels: integration|release|rating|tools
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
@@ -81,7 +85,7 @@ jobs:
         run: cmake --build --preset x64-linux-gcc-release
 
       - name: Test
-        run: ctest --preset x64-linux-gcc-ci -L ${{ matrix.tests }}
+        run: ctest --preset x64-linux-gcc-ci -L "${{ matrix.labels }}"
 
   # What only Windows compiles is not read here (docs/building.md).
   clang-tidy:

@@ -9,11 +9,11 @@ the solver it tests. Each runs with 2 cm and with 1 cm between particles, as the
 9 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
+    out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
 After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast`, `tangled` or `rest` runs one test):
 
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
+    out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
 `--twice` does every set-up two times and asks that both are the same to the last digit, which takes twice as long. Cloth that is lost in either run is not the same. Two of
 the set-ups are always done twice.

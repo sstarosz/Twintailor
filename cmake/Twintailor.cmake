@@ -24,7 +24,7 @@ function(twintailor_find_clang_tidy)
     endif()
 endfunction()
 
-# What is right in a test, benchmark or probe: an exception that gets out fails it, as it should, chance is the same in
+# What is right in a test, benchmark or tool: an exception that gets out fails it, as it should, chance is the same in
 # every run on purpose, and pi is written out where it is what is tested.
 set(TWINTAILOR_NOT_FOR_TESTS
     ,-bugprone-exception-escape

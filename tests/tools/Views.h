@@ -15,7 +15,7 @@
 #include "twintailor/core/SceneState.h"
 #include "twintailor/render/Renderer.h"
 
-namespace twintailor::probes {
+namespace twintailor::tools {
 
 // From where a case is looked at. The camera turns about the middle of the cloth and stands as far off as
 // shows all of the part asked for.
@@ -41,4 +41,4 @@ std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& 
                                                               const std::filesystem::path& folder,
                                                               const std::string& stem);
 
-}  // namespace twintailor::probes
+}  // namespace twintailor::tools

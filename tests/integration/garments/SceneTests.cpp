@@ -1,4 +1,4 @@
-// The scenes kept in tests/scenes, each played as the window plays it. This
+// The scenes kept in scenes, each played as the window plays it. This
 // says that they still open and run, not that the cloth is right: that is what
 // the solver's tests and the physics rating are for.
 
@@ -53,7 +53,7 @@ double furthestMoved(const sim::Placement& from,
 
 }  // namespace
 
-TEST_CASE("every scene kept in tests/scenes opens and plays") {
+TEST_CASE("every scene kept beside this test opens and plays") {
     const std::vector<std::filesystem::path> files = scenes();
     REQUIRE(!files.empty());
     for (const std::filesystem::path& file : files) {
