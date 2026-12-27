@@ -118,6 +118,9 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - They are asked for a whole layer of room, not for the wedge of a fold: no fold is pressed there, and with the wedge's room 8 of
   60 went on failing, as the stitches have the last word in a sub-step and pull the two through what little room is left.
 - Only once the seams of the garment are shut. Drawn to its seam, cloth has to find its way past what lies there.
+- What goes through itself there already is passed by until it is clear. A seam that snaps shut can flip the corner at its end, at a skirt's
+  hem, through the other side's; the seam's own bend turns it back. Kept apart, or moved out as other crossed cloth is, it stayed so at 11 of
+  48 starts, and new cloth went on from it through the other side when the skirt was made longer. Either of the two alone held it.
 
 What follows, on Linux:
 
@@ -126,6 +129,6 @@ What follows, on Linux:
 - A sheet of two halves that sinks in a heap whose folds run aslant to its seam goes through itself at 1 of 24 distances, before at 9.
   The same sheet of one piece does at 3.
 
-Tried, and not kept: to look at them while the seams are drawn shut too. A T-shirt then went through itself at 10 places and not 19 (mean of 48
+Tried, and not kept: to look at them while the seams are drawn shut too. A T-shirt then went through itself at 10 places and not 20 (mean of 48
 starts; 23 before), but its seams took 0.51 seconds to shut and not 0.38, and at 2 of the 48 starts they were not shut after 2 seconds.
 From when all stitches are within 2 cm: 20 places, and one start that did not shut.

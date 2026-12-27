@@ -282,6 +282,7 @@ private:
     friend struct SolverParts;
     template <class Wanted> void workOutRoom(const Wanted& wanted);  // of the particles that this is wanted of, the room they have and not the least of it
     static bool isDrawnTogether(const Particles& cloth, const Touch& touch);  // by a seam that is not shut yet, on either side of which they lie
+    bool isLeftToItsSeam(const Particles& cloth, const Touch& touch) const;  // so, or through each other there
     // The same for a pair with the cloth laid flat, across a seam too: how near the two are there.
     Nearest nearestLaidFlat(const Touch& touch) const;
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
@@ -315,6 +316,7 @@ private:
     bool lookedThrough_ = false;                  // whether findCrossings() looked at any just now
     std::vector<uint32_t> pointOf_;               // of each particle: one of those it is sewn to, the same for all of them
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
+    std::vector<uint8_t> throughAtSeam_;          // and whether it goes through what lies on the other side of a seam there: that is not moved out
     enum class Beside : std::uint8_t { Nothing = 0, ItsGarment = 1, Another = 2 };
     std::vector<std::uint8_t> besideLayer_;       // of each particle: whether the search found another panel near it, or a fold of its own: of its garment, of another, or both
     uint32_t inVain_ = 0;                         // how many times in a row tangled cloth was moved out and some was left

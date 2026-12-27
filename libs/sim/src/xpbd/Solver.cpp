@@ -1875,7 +1875,7 @@ void SelfContact::know(const Particles& cloth, std::vector<std::array<uint32_t, 
     // Room for cloth as it is once folded up, asked for now and not while it moves.
     const std::size_t count = cloth.flat.size();
     asked_.reserve(count);
-    through_.reserve(count), wayOut_.reserve(count), fromAnother_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count);
+    through_.reserve(count), wayOut_.reserve(count), fromAnother_.reserve(count), untangledAt_.reserve(count), tangled_.reserve(count), throughAtSeam_.reserve(count);
     push_.reserve(count), pushAlone_.reserve(count), isMoved_.reserve(count);
     part_.reserve(count), facing_.reserve(faces_.size()), acrossFace_.reserve(faces_.size()), lookAtSide_.reserve(sides_.size()), goneSquared_.reserve(count);
     together_.reserve(8 * count), pushed_.reserve(8 * count), pushedAt_.reserve(8 * count), pushedInOrder_.reserve(8 * count), ofTangle_.reserve(count), tangles_.reserve(count);
@@ -2166,6 +2166,12 @@ bool SelfContact::isDrawnTogether(const Particles& cloth, const Touch& touch) {
     return touch.seam != Touch::noSeam && cloth.isSewn(touch.who[0]);
 }
 
+// A seam that snaps shut can flip the corner at its end through the other side's. The seam's own bend turns it back; kept apart, or
+// moved out as other crossed cloth is, the two would stay as they are.
+bool SelfContact::isLeftToItsSeam(const Particles& cloth, const Touch& touch) const {
+    return isDrawnTogether(cloth, touch) || (touch.seam != Touch::noSeam && std::ranges::any_of(touch.who, [&](uint32_t i) { return throughAtSeam_[i] != 0; }));
+}
+
 Nearest SelfContact::nearestLaidFlat(const Touch& touch) const {
     if (touch.seam == Touch::noSeam) return nearestOf(touch, flatAt_);
     return nearestOf({.who = {0, 1, 2, 3}, .sides = touch.sides}, nearby_->laidFlat(touch, flatAt_));
@@ -2206,13 +2212,14 @@ void SelfContact::findCrossings(const Particles& cloth) {
         const auto twice = [&](std::size_t i) { return 4.0 * dot(cloth.at[i] - untangledAt_[i], cloth.at[i] - untangledAt_[i]); };
         workOutRoom([&](std::size_t i) { return tangled_[i] == 0 && !cloth.isSewn(i) && std::isfinite(room_[i]) && twice(i) > room_[i] * room_[i]; });
         inStretches(count, [&](std::size_t from, std::size_t to, std::size_t) {
-            for (std::size_t i = from; i < to; ++i) lookAt_[i] = tangled_[i] != 0 || cloth.isSewn(i) || !std::isfinite(room_[i]) || twice(i) > room_[i] * room_[i] ? 1 : 0;
+            for (std::size_t i = from; i < to; ++i) lookAt_[i] = tangled_[i] != 0 || throughAtSeam_[i] != 0 || cloth.isSewn(i) || !std::isfinite(room_[i]) || twice(i) > room_[i] * room_[i] ? 1 : 0;
         });
         lookThrough = std::ranges::contains(lookAt_, char{1});
     }
     lookedThrough_ = lookThrough;
     if (!lookThrough) return;
     tangled_.assign(count, 0);
+    throughAtSeam_.assign(count, 0);
     through_.clear();
     const bool began = std::exchange(seamsBegin_, false);
     if (!nearby_) return;
@@ -2235,11 +2242,13 @@ void SelfContact::findCrossings(const Particles& cloth) {
     const auto lookAtPair = [&](const Touch& pair, Finds<Through>::Into& found) {
         if (isDrawnTogether(cloth, pair)) return;
         if (lookAtSide_[pair.which[0]] == 0 && lookAtSide_[pair.which[1]] == 0) return;
-        const std::array<uint32_t, 4>& who = pair.who;
-        for (const uint32_t face : sideFaces_[pair.which[1]])
-            if (face != none && goesThrough(cloth, who[0], who[1], face)) found.push_back({who[0], who[1], face});
-        for (const uint32_t face : sideFaces_[pair.which[0]])
-            if (face != none && goesThrough(cloth, who[2], who[3], face)) found.push_back({who[2], who[3], face});
+        const auto lookAt = [&](uint32_t a, uint32_t b, uint32_t face) {
+            if (face == none || !goesThrough(cloth, a, b, face)) return;
+            if (pair.seam == Touch::noSeam) return found.push_back({a, b, face});
+            for (const uint32_t i : {a, b, faces_[face][0], faces_[face][1], faces_[face][2]}) std::atomic_ref(throughAtSeam_[i]).store(1, std::memory_order_relaxed);
+        };
+        for (const uint32_t face : sideFaces_[pair.which[1]]) lookAt(pair.who[0], pair.who[1], face);
+        for (const uint32_t face : sideFaces_[pair.which[0]]) lookAt(pair.who[2], pair.who[3], face);
     };
     if (nearby_->listsAll()) {
         const auto firstSides = static_cast<std::size_t>(std::ranges::partition_point(near, [](const Touch& touch) { return !touch.sides; }) - near.begin());
@@ -2462,7 +2471,7 @@ void SelfContact::moveLayersTogether(const Particles& cloth) {
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         for (const Touch& touch : near.subspan(from, to - from)) {
             const std::array<uint32_t, 4>& who = touch.who;
-            if ((isMoved_[who[0]] | isMoved_[who[1]] | isMoved_[who[2]] | isMoved_[who[3]]) == 0 || isDrawnTogether(cloth, touch)) continue;
+            if ((isMoved_[who[0]] | isMoved_[who[1]] | isMoved_[who[2]] | isMoved_[who[3]]) == 0 || isLeftToItsSeam(cloth, touch)) continue;
             const uint32_t its = cloth.panelOf[who[0]], theirs = cloth.panelOf[who[3]];
             if (garmentOf_[its] != garmentOf_[theirs]) continue;
             if (tangled_[who[0]] != 0 && tangled_[who[3]] != 0) continue;  // through each other already
@@ -2623,7 +2632,7 @@ void SelfContact::measureRoom(const Particles& cloth, double touching) {
         std::vector<Wall> walls = std::move(wallsIn_[stretch]);
         std::vector<std::array<uint32_t, 2>> goTogether = std::move(goTogetherIn_[stretch]);
         const auto look = [&](const Touch& touch) {
-            if (isDrawnTogether(cloth, touch)) return;
+            if (isLeftToItsSeam(cloth, touch)) return;
             const std::array<uint32_t, 4>& who = touch.who;
             const bool sides = touch.sides;
             const double atLeast = atLeastApart(touch);
