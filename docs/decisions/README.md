@@ -170,4 +170,3 @@ Write "reason not recorded" rather than guessing one.
 | 0158 | [Scenes to open are kept in the repository and played by a test](0158-scenes-to-open-are-kept-as-tests.md) | 24 December 2026 |
 | 0160 | [The cloth finds which part of it is on the wrong side](0160-the-cloth-finds-which-part-is-on-the-wrong-side.md) | 25 December 2026 |
 | 0161 | [The way out of the body is known at any depth](0161-the-way-out-is-known-at-any-depth.md) | 25 December 2026 |
-| 0162 | [One code style, kept by clang-format and clang-tidy](0162-one-code-style.md) | 27 December 2026 |

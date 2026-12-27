@@ -118,7 +118,7 @@ otherwise: Visual Studio's, in `VC/Tools/Llvm/x64/bin`, or
 Do not run clang-format by itself or let an editor format a file on save: with
 each parameter on its own line it also breaks `std::expected<void, std::string>`
 at the comma. The script keeps such a type in one piece
-([decision 0162](decisions/0162-one-code-style.md)).
+([conventions](conventions.md#layout-and-names-of-the-code)).
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

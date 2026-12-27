@@ -366,14 +366,13 @@ The budgets and the measured times are in
   has them, and any report fails them: a picture that looks right does not say
   that Vulkan was used right.
 - **All C++ is laid out by clang-format** (`.clang-format`, `cmake/format.mjs`,
-  decision [0162](decisions/0162-one-code-style.md)).
+  [conventions](conventions.md#layout-and-names-of-the-code)).
 - **All C++ is checked by clang-tidy** (`.clang-tidy`, decisions
   [0029](decisions/0029-clang-tidy-on-core.md),
   [0033](decisions/0033-clang-tidy-on-sim-and-const.md),
   [0036](decisions/0036-clang-tidy-on-session.md),
-  [0038](decisions/0038-clang-tidy-on-render.md),
-  [0041](decisions/0041-clang-tidy-on-the-window.md) and
-  [0162](decisions/0162-one-code-style.md)), in the builds of its
+  [0038](decisions/0038-clang-tidy-on-render.md) and
+  [0041](decisions/0041-clang-tidy-on-the-window.md)), in the builds of its
   own that the presets `x64-win-msvc2026-tidy` (its checks) and
   `x64-win-msvc2026-analyze` (its static analyzer, on the library files a
   change touched) make, and in jobs of their own in CI
