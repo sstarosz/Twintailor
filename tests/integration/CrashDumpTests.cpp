@@ -37,6 +37,7 @@ std::string emptyFolder(const char* name) {
 int crash(const std::string& dump,
           const char* how) {
     const std::string command = std::string("\"\"") + TWINTAILOR_CRASHING_PROGRAM + "\" \"" + dump + "\" " + how + "\"";
+    // NOLINTNEXTLINE(bugprone-command-processor): our own program, with words this file wrote
     return std::system(command.c_str());
 }
 
@@ -50,7 +51,7 @@ struct Read {
 std::optional<Read> read(const std::string& file) {
     std::ifstream in(filePath(file), std::ios::binary);
     const std::string bytes(std::istreambuf_iterator<char>(in), {});
-    if (bytes.size() < 4 || bytes.compare(0, 4, "MDMP") != 0) {
+    if (!bytes.starts_with("MDMP")) {
         return std::nullopt;
     }
     void* const base = const_cast<char*>(bytes.data());
