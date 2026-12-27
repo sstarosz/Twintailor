@@ -20,7 +20,9 @@ namespace twintailor::session {
 // table: for one, the middle of its own box, turned as the panel is; for
 // several, the middle of the box that holds them where the table has them. Empty
 // if none has an outline.
-std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels);
+std::optional<Vec2> middleOfPanels(const Document& doc,
+                                   const Result& shapes,
+                                   const std::vector<PanelId>& panels);
 
 enum class TableHandle {
     Middle,  // Scale: evenly
@@ -32,8 +34,8 @@ enum class TableHandle {
 
 struct TableGizmo {
     GizmoMode mode = GizmoMode::Scale;
-    Vec2 centre;             // the middle of the panel's box, on the table
-    double angle = 0.0;      // the panel's angle on the table: the scale handles follow its own axes
+    Vec2 centre;         // the middle of the panel's box, on the table
+    double angle = 0.0;  // the panel's angle on the table: the scale handles follow its own axes
     double cmPerPixel = 1.0;
 };
 
@@ -45,16 +47,20 @@ inline constexpr double tablePlanePixels = 10.0;   // half the square between x 
 inline constexpr double tableReachPixels = 9.0;    // how near a handle the pointer must be to take it
 
 // Where an arrow or a scale handle ends (AlongX, AlongY), on the table.
-Vec2 handleEnd(const TableGizmo& gizmo, TableHandle along);
+Vec2 handleEnd(const TableGizmo& gizmo,
+               TableHandle along);
 // The corners of the scale gizmo's square between x and y, in order, on the table.
 std::array<Vec2, 4> planeCorners(const TableGizmo& gizmo);
 
 // The handle under a table point, if any: the middle square first, then the
 // square between x and y (Scale), then the nearest arrow; for Rotate, the ring.
-std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at);
+std::optional<TableHandle> handleAt(const TableGizmo& gizmo,
+                                    Vec2 at);
 
 // How many degrees, counter-clockwise, the ring has been turned about the centre.
-double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now);
+double turnBy(const TableGizmo& gizmo,
+              Vec2 pressed,
+              Vec2 now);
 
 // How many times as big along the panel's own x and y: a handle by how much
 // farther from the middle the mouse is along it, the square between x and y
@@ -64,6 +70,9 @@ double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now);
 struct Factors {
     double x = 1.0, y = 1.0;
 };
-Factors scaleBy(const TableGizmo& gizmo, TableHandle handle, Vec2 pressed, Vec2 now);
+Factors scaleBy(const TableGizmo& gizmo,
+                TableHandle handle,
+                Vec2 pressed,
+                Vec2 now);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

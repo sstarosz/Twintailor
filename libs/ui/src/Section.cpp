@@ -5,7 +5,10 @@
 
 namespace twintailor::ui {
 
-Section::Section(const QString& title, QWidget* parent) : QWidget(parent), m_title(title) {
+Section::Section(const QString& title,
+                 QWidget* parent)
+    : QWidget(parent),
+      m_title(title) {
     m_header = new QPushButton(title, this);
     m_header->setObjectName("sectionHeader");
     m_header->setCheckable(true);
@@ -31,4 +34,4 @@ void Section::setOpen(bool open) {
 
 bool Section::isOpen() const { return m_content->isVisible(); }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

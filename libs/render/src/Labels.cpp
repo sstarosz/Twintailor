@@ -15,14 +15,14 @@ namespace twintailor::render {
 
 namespace {
 
-constexpr double textPixels = 15.0;     // how tall a digit is on the screen, in pixels of the screen's own scale
-constexpr double strokePixels = 1.9;    // how thick a stroke is
-constexpr double outlinePixels = 1.3;   // how far the outline reaches round a stroke
-constexpr double gapPixels = 7.0;       // between the place and the words
-constexpr double gridHeight = 6.0;      // the grid a digit is drawn on: 4 wide, 6 tall
-constexpr double gap = 1.6;             // between characters, in grid units
-constexpr int roundSides = 10;          // of the dot at a corner of a stroke
-constexpr double behindPixels = 1.0;    // how far behind the words their outline lies, so that the words are on top
+constexpr double textPixels = 15.0;    // how tall a digit is on the screen, in pixels of the screen's own scale
+constexpr double strokePixels = 1.9;   // how thick a stroke is
+constexpr double outlinePixels = 1.3;  // how far the outline reaches round a stroke
+constexpr double gapPixels = 7.0;      // between the place and the words
+constexpr double gridHeight = 6.0;     // the grid a digit is drawn on: 4 wide, 6 tall
+constexpr double gap = 1.6;            // between characters, in grid units
+constexpr int roundSides = 10;         // of the dot at a corner of a stroke
+constexpr double behindPixels = 1.0;   // how far behind the words their outline lies, so that the words are on top
 constexpr Colour outlineColour{0.03F, 0.04F, 0.06F, 0.55F};
 
 constexpr double rimPixels = 1.7;
@@ -31,7 +31,12 @@ constexpr Colour rimColour{0.97F, 0.98F, 1.0F, 1.0F};
 using Line = std::vector<Vec2>;  // a line of the grid through these points
 
 // Points along an ellipse from one angle to another, in degrees counter-clockwise from the right.
-Line arc(double cx, double cy, double rx, double ry, double from, double to) {
+Line arc(double cx,
+         double cy,
+         double rx,
+         double ry,
+         double from,
+         double to) {
     const int steps = std::max(4, static_cast<int>(std::ceil(std::abs(to - from) / 15.0)));
     Line points;
     for (int i = 0; i <= steps; ++i) {
@@ -40,7 +45,8 @@ Line arc(double cx, double cy, double rx, double ry, double from, double to) {
     }
     return points;
 }
-Line joined(Line first, const Line& then) {
+Line joined(Line first,
+            const Line& then) {
     first.insert(first.end(), then.begin(), then.end());
     return first;
 }
@@ -72,7 +78,11 @@ std::optional<Glyph> glyphOf(char c) {
     case '9': return Glyph{4.0, {turned(arc(3.5, 2.4, 3.4, 3.6, 100, 180)), turned(arc(2, 2, 1.9, 2.0, 0, 360))}};
     case '.': return Glyph{0.2, {{{0.1, 0.0}, {0.1, 0.0}}}};
     case 'c': return Glyph{4.0, {arc(2, 2, 1.9, 2.0, 45, 315)}};
-    case 'm': return Glyph{6.4, {{{0.0, 0.0}, {0.0, 4.0}}, joined(arc(1.6, 2.6, 1.6, 1.4, 180, 0), {{3.2, 0.0}}), joined(arc(4.8, 2.6, 1.6, 1.4, 180, 0), {{6.4, 0.0}})}};
+    case 'm':
+        return Glyph{6.4,
+                     {{{0.0, 0.0}, {0.0, 4.0}},
+                      joined(arc(1.6, 2.6, 1.6, 1.4, 180, 0), {{3.2, 0.0}}),
+                      joined(arc(4.8, 2.6, 1.6, 1.4, 180, 0), {{6.4, 0.0}})}};
     case ' ': return Glyph{1.6, {}};
     default: return std::nullopt;
     }
@@ -85,18 +95,25 @@ struct Writing {
 };
 
 // A round dot, flat to the writing.
-void addDot(Surface& into, const Writing& writing, Vec2 at, double radius) {
+void addDot(Surface& into,
+            const Writing& writing,
+            Vec2 at,
+            double radius) {
     const auto first = static_cast<std::uint32_t>(into.points.size());
     into.points.push_back(pointOf(writing.at(at)));
     for (int i = 0; i < roundSides; ++i) {
         const double angle = 2.0 * std::numbers::pi * i / roundSides;
         into.points.push_back(pointOf(writing.at({at.x + radius * std::cos(angle), at.y + radius * std::sin(angle)})));
-        into.triangles.insert(into.triangles.end(), {first, first + 1 + static_cast<std::uint32_t>(i), first + 1 + static_cast<std::uint32_t>((i + 1) % roundSides)});
+        into.triangles.insert(into.triangles.end(), {first, first + 1 + static_cast<std::uint32_t>(i),
+                                                     first + 1 + static_cast<std::uint32_t>((i + 1) % roundSides)});
     }
 }
 
 // A line of the grid, `thickness` wide, with round ends and corners.
-void addLine(Surface& into, const Writing& writing, const Line& line, double thickness) {
+void addLine(Surface& into,
+             const Writing& writing,
+             const Line& line,
+             double thickness) {
     const double half = thickness / 2.0;
     for (std::size_t i = 0; i < line.size(); ++i) {
         addDot(into, writing, line[i], half);
@@ -110,14 +127,16 @@ void addLine(Surface& into, const Writing& writing, const Line& line, double thi
         }
         const Vec2 side{-(b.y - a.y) / reach * half, (b.x - a.x) / reach * half};
         const auto first = static_cast<std::uint32_t>(into.points.size());
-        for (const Vec2 corner : {Vec2{a.x - side.x, a.y - side.y}, Vec2{b.x - side.x, b.y - side.y}, Vec2{b.x + side.x, b.y + side.y}, Vec2{a.x + side.x, a.y + side.y}}) {
+        for (const Vec2 corner : {Vec2{a.x - side.x, a.y - side.y}, Vec2{b.x - side.x, b.y - side.y}, Vec2{b.x + side.x, b.y + side.y},
+                                  Vec2{a.x + side.x, a.y + side.y}}) {
             into.points.push_back(pointOf(writing.at(corner)));
         }
         into.triangles.insert(into.triangles.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
     }
 }
 
-void put(std::vector<Surface>& overlay, Surface surface) {
+void put(std::vector<Surface>& overlay,
+         Surface surface) {
     if (surface.triangles.empty()) {
         return;
     }
@@ -126,10 +145,16 @@ void put(std::vector<Surface>& overlay, Surface surface) {
 }
 
 // Whether a surface with this normal at `at` faces the eye.
-bool facesEye(const View& view, Vec3 at, const Point& normal) { return dot(spaceOf(normal), normalized(view.eye - at)) > 0.0; }
+bool facesEye(const View& view,
+              Vec3 at,
+              const Point& normal) {
+    return dot(spaceOf(normal), normalized(view.eye - at)) > 0.0;
+}
 
 // Space covered by one pixel of the screen's own scale, at the depth of a place; none behind the eye.
-std::optional<double> perPixelAt(const View& view, Vec3 at, double pixel) {
+std::optional<double> perPixelAt(const View& view,
+                                 Vec3 at,
+                                 double pixel) {
     const double depth = dot(at - view.eye, view.forward);
     if (depth <= 1e-3) {
         return std::nullopt;
@@ -137,15 +162,19 @@ std::optional<double> perPixelAt(const View& view, Vec3 at, double pixel) {
     return depth / view.focal * pixel;
 }
 
-} // namespace
+}  // namespace
 
-void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, const View& view, double pixel) {
+void addLabels(std::vector<Surface>& overlay,
+               const std::vector<Label>& labels,
+               const View& view,
+               double pixel) {
     for (const Label& label : labels) {
         if (label.places.empty() || label.text.empty()) {
             continue;
         }
         const Vec3 eye = view.eye;
-        const Vec3 at = spaceOf(*std::ranges::min_element(label.places, {}, [&](const Point& place) { return length(spaceOf(place) - eye); }));
+        const Vec3 at =
+            spaceOf(*std::ranges::min_element(label.places, {}, [&](const Point& place) { return length(spaceOf(place) - eye); }));
         const std::optional<double> perPixel = perPixelAt(view, at, pixel);
         if (!perPixel) {
             continue;
@@ -172,9 +201,12 @@ void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, 
         const double unit = textPixels / gridHeight * *perPixel;  // cm
         const double away = gapPixels * *perPixel;
         // The middle of the words, beside the place.
-        const Vec3 middle = label.beside == Beside::Below ? at - view.up * (gridHeight / 2.0 * unit + away) : at + view.right * (width / 2.0 * unit + away);
+        const Vec3 middle =
+            label.beside == Beside::Below ? at - view.up * (gridHeight / 2.0 * unit + away) : at + view.right * (width / 2.0 * unit + away);
         const Vec3 nearer = normalized(view.eye - at) * (behindPixels * *perPixel);
-        const Writing words{.origin = middle + nearer - view.right * (width / 2.0 * unit) - view.up * (gridHeight / 2.0 * unit), .right = view.right * unit, .up = view.up * unit};
+        const Writing words{.origin = middle + nearer - view.right * (width / 2.0 * unit) - view.up * (gridHeight / 2.0 * unit),
+                            .right = view.right * unit,
+                            .up = view.up * unit};
         const Writing back{.origin = words.origin - nearer, .right = words.right, .up = words.up};
         const double stroke = strokePixels / textPixels * gridHeight, edge = outlinePixels / textPixels * gridHeight;
         Surface outline{.colour = outlineColour, .lit = false}, text{.colour = label.colour, .lit = false};
@@ -193,7 +225,10 @@ void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, 
     }
 }
 
-void addMarkers(std::vector<Surface>& overlay, const std::vector<Marker>& markers, const View& view, double pixel) {
+void addMarkers(std::vector<Surface>& overlay,
+                const std::vector<Marker>& markers,
+                const View& view,
+                double pixel) {
     for (const Marker& marker : markers) {
         const Vec3 at = spaceOf(marker.place);
         const std::optional<double> perPixel = perPixelAt(view, at, pixel);
@@ -217,4 +252,4 @@ void addMarkers(std::vector<Surface>& overlay, const std::vector<Marker>& marker
     }
 }
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

@@ -11,8 +11,7 @@
 using namespace twintailor;
 using namespace twintailor::session;
 
-TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered changes")
-{
+TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered changes") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "piece"});
     bool shapes = true;
@@ -29,8 +28,7 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     EXPECT((changes && offersFor(doc, panel).size() == 13), "then thirteen changes, no shape");
 }
 
-TEST_CASE("an added shape works at once; a change that needs an edge asks for it")
-{
+TEST_CASE("an added shape works at once; a change that needs an edge asks for it") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const Added rect = addOffered(doc, panel, Offer::Rectangle);
@@ -42,8 +40,7 @@ TEST_CASE("an added shape works at once; a change that needs an edge asks for it
     EXPECT((curve.toChoose.has_value()), "and its edge is to be chosen next");
 }
 
-TEST_CASE("an instance follows another panel; a cut is along the panel's latest line")
-{
+TEST_CASE("an instance follows another panel; a cut is along the panel's latest line") {
     Document doc;
     const PanelId source = doc.add(Panel{.name = "source"});
     const OpRef<Rect> r = doc.add(source, Rect{.width = 40_cm, .height = 30_cm});
@@ -57,8 +54,7 @@ TEST_CASE("an instance follows another panel; a cut is along the panel's latest 
     EXPECT((!cut.toChoose), "so nothing is left to choose");
 }
 
-TEST_CASE("a scale can be added from the list, and starts at the size the panel has")
-{
+TEST_CASE("a scale can be added from the list, and starts at the size the panel has") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
@@ -73,8 +69,7 @@ TEST_CASE("a scale can be added from the list, and starts at the size the panel 
     EXPECT((result.ok() && std::abs(result[panel].length(rect.bottom()) - 30.0) < 1e-9), "and changes nothing until it is set");
 }
 
-TEST_CASE("a length for one edge is offered for a shape, and asks for its edge")
-{
+TEST_CASE("a length for one edge is offered for a shape, and asks for its edge") {
     Document doc;
     const PanelId empty = doc.add(Panel{.name = "empty"});
     const PanelId panel = doc.add(Panel{.name = "piece"});
@@ -90,15 +85,15 @@ TEST_CASE("a length for one edge is offered for a shape, and asks for its edge")
     EXPECT((offeredFor(panel) && !offeredFor(empty)), "a panel with a shape is offered it, an empty one is not");
 
     const Added added = addOffered(doc, panel, Offer::SetLength);
-    EXPECT((std::holds_alternative<SetLength>(doc.get(added.operation)) && added.toChoose.has_value()), "it is added, and its edge is to be chosen next");
+    EXPECT((std::holds_alternative<SetLength>(doc.get(added.operation)) && added.toChoose.has_value()),
+           "it is added, and its edge is to be chosen next");
     doc.set(added.operation, *added.toChoose, Reference(rect.top()));
     const Result result = evaluate(doc);
     EXPECT((result.ok() && std::get<SetLength>(doc.get(added.operation)).edge == rect.top()), "once the edge is chosen it works");
     EXPECT_NEAR((result[panel].length(rect.top())), (20.0), "the top gets the 20 cm the added length starts at");
 }
 
-TEST_CASE("a cut is along the latest line that is on, however it was drawn")
-{
+TEST_CASE("a cut is along the latest line that is on, however it was drawn") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> r = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
@@ -112,21 +107,20 @@ TEST_CASE("a cut is along the latest line that is on, however it was drawn")
     EXPECT((std::get<Cut>(doc.get(second.operation)).along == angled.line()), "switched off, the one before it");
 }
 
-TEST_CASE("a dart is offered for a shape, asks for its edge, and once it is chosen is a V into it")
-{
+TEST_CASE("a dart is offered for a shape, asks for its edge, and once it is chosen is a V into it") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
     const Added added = addOffered(doc, panel, Offer::Dart);
-    EXPECT((std::holds_alternative<Dart>(doc.get(added.operation)) && added.toChoose.has_value()), "it is added, and its edge is to be chosen next");
+    EXPECT((std::holds_alternative<Dart>(doc.get(added.operation)) && added.toChoose.has_value()),
+           "it is added, and its edge is to be chosen next");
     doc.set(added.operation, *added.toChoose, Reference(rect.top()));
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     EXPECT_NEAR((result[panel].position(OpRef<Dart>(added.operation).tip()).y), 20.0, "10 cm deep, in from the top");
 }
 
-TEST_CASE("every kind of operation can be added from the list, but for a piece cut off and a line's length")
-{
+TEST_CASE("every kind of operation can be added from the list, but for a piece cut off and a line's length") {
     // A new kind of operation fails here until it is offered, or named here with why it is not.
     Document doc;
     const PanelId other = doc.add(Panel{.name = "other"});
@@ -147,16 +141,17 @@ TEST_CASE("every kind of operation can be added from the list, but for a piece c
     }
     // An Offcut is made by Split alone, and a line's length by the Length tool on the line.
     EXPECT((kinds.size() == std::variant_size_v<OpData> - 2), "all the others are offered");
-    EXPECT((!std::ranges::contains(kinds, OpData(Offcut{}).index()) && !std::ranges::contains(kinds, OpData(SetLineLength{}).index())), "those two are not");
+    EXPECT((!std::ranges::contains(kinds, OpData(Offcut{}).index()) && !std::ranges::contains(kinds, OpData(SetLineLength{}).index())),
+           "those two are not");
 }
 
-TEST_CASE("pleats are offered for a shape, ask for their edge, and once it is chosen widen the panel")
-{
+TEST_CASE("pleats are offered for a shape, ask for their edge, and once it is chosen widen the panel") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
     const Added added = addOffered(doc, panel, Offer::Pleats);
-    EXPECT((std::holds_alternative<Pleats>(doc.get(added.operation)) && added.toChoose.has_value()), "they are added, and their edge is to be chosen next");
+    EXPECT((std::holds_alternative<Pleats>(doc.get(added.operation)) && added.toChoose.has_value()),
+           "they are added, and their edge is to be chosen next");
     doc.set(added.operation, *added.toChoose, Reference(rect.top()));
     const Result result = evaluate(doc);
     EXPECT_NEAR((result[panel].length(rect.top())), (30.0 + 6 * 4.0), "six pleats 2 cm deep take 24 cm more cloth");

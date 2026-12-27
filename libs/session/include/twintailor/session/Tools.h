@@ -7,7 +7,30 @@ namespace twintailor::session {
 // Sew joins one edge to one edge in two clicks; Sew several joins edges to edges, M to N, a side at a time.
 // Pleats folds cloth along a straight edge or the inner edge of a ring; Crease along an internal line; Dart takes a V out of an edge.
 // Curve bends an edge or a line into an arc with a circle in its middle to drag; Free curve gives an edge two handles.
-enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Dart, Curve, FreeCurve, Line, Length, Mirror, Pleats, Crease, Cut, Split, Sew, SewSeveral, Measure, MeasureAlong };
+enum class Tool {
+    Select,
+    Move,
+    Rotate,
+    Scale,
+    Rectangle,
+    Circle,
+    Ring,
+    Point,
+    Dart,
+    Curve,
+    FreeCurve,
+    Line,
+    Length,
+    Mirror,
+    Pleats,
+    Crease,
+    Cut,
+    Split,
+    Sew,
+    SewSeveral,
+    Measure,
+    MeasureAlong
+};
 
 // A tool's name, for its button and the help line.
 constexpr const char* nameOf(Tool tool) {
@@ -43,39 +66,27 @@ constexpr const char* hintFor(Tool tool) {
     switch (tool) {
     case Tool::Select:
         return "Shift holds a drag to one axis, Ctrl snaps to the grid. Shift-click or a box selects several panels; a box on one panel selects its corners. Delete removes; Ctrl+C, V and D copy.";
-    case Tool::Move:
-        return "Drag an arrow to move along it, a square to move in its plane. Ctrl: whole centimetres.";
-    case Tool::Rotate:
-        return "Drag a ring to turn about its axis. Ctrl: steps of 15°.";
-    case Tool::Scale:
-        return "Drag a handle to stretch along it, the middle to scale evenly. Ctrl: steps of 10 %.";
-    case Tool::Rectangle:
-        return "Drag on the table.";
+    case Tool::Move: return "Drag an arrow to move along it, a square to move in its plane. Ctrl: whole centimetres.";
+    case Tool::Rotate: return "Drag a ring to turn about its axis. Ctrl: steps of 15°.";
+    case Tool::Scale: return "Drag a handle to stretch along it, the middle to scale evenly. Ctrl: steps of 10 %.";
+    case Tool::Rectangle: return "Drag on the table.";
     case Tool::Circle:
-    case Tool::Ring:
-        return "Drag from the centre out.";
+    case Tool::Ring: return "Drag from the centre out.";
     case Tool::Point:
         return "Click an edge: a point goes there. Drag it to move it; double-click it to type how far it is from the corner.";
     case Tool::Dart:
         return "Click an edge: a dart goes into it, sewn shut. Press inside a panel and drag: a dart with two tips is drawn from one tip to the other, leaning as you draw it; Ctrl: square to its edge, or 45°. A click inside puts one of the usual size. Then drag its points to correct it, or type its numbers in its card.";
-    case Tool::Curve:
-        return "Click an edge or a line: it bends into an arc. Drag the circle in its middle to shape it.";
-    case Tool::FreeCurve:
-        return "Click an edge: it becomes a free curve. Drag its two handles to shape it.";
-    case Tool::Line:
-        return "Click where it starts, then where it ends.";
-    case Tool::Length:
-        return "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee.";
-    case Tool::Mirror:
-        return "Click a straight edge.";
+    case Tool::Curve: return "Click an edge or a line: it bends into an arc. Drag the circle in its middle to shape it.";
+    case Tool::FreeCurve: return "Click an edge: it becomes a free curve. Drag its two handles to shape it.";
+    case Tool::Line: return "Click where it starts, then where it ends.";
+    case Tool::Length: return "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee.";
+    case Tool::Mirror: return "Click a straight edge.";
     case Tool::Pleats:
         return "Click a straight edge, or the inner edge of a ring: pleats are spread evenly along it, to the side across; on a ring they fan out. Then type how many and how deep, and choose which way they turn.";
     case Tool::Crease:
         return "Click an internal line: the cloth folds along it, flat towards the front, and a card opens with its angle, hold and opening. Click it again to fold the other way. Click a fold of a pleat to give that one fold numbers of its own.";
-    case Tool::Cut:
-        return "Click a line across a panel, then the piece that stays.";
-    case Tool::Split:
-        return "Click an internal line.";
+    case Tool::Cut: return "Click a line across a panel, then the piece that stays.";
+    case Tool::Split: return "Click an internal line.";
     case Tool::Sew:
         return "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start.";
     case Tool::SewSeveral:
@@ -98,7 +109,8 @@ enum class SelectionMode { Panel, Corner, Edge, Seam };
 
 // What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
 // chosen, and what can be done with it is said.
-constexpr const char* hintFor(SelectionMode mode, bool oneSeam = false) {
+constexpr const char* hintFor(SelectionMode mode,
+                              bool oneSeam = false) {
     if (mode == SelectionMode::Panel) {
         return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 2 chooses corners, 3 edges, 4 seams.";
     }
@@ -133,7 +145,10 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // Select (Q) too, is only a click.
 // With the Measure tools a drag does nothing: their clicks are for the body.
 enum class ClothDrag { Nothing, Carry, Pull };
-constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
+constexpr ClothDrag clothDrag(Tool tool,
+                              bool draped,
+                              bool playing,
+                              bool onSelected) {
     if (measuring(tool)) {
         return ClothDrag::Nothing;
     }
@@ -146,4 +161,4 @@ constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelec
     return ClothDrag::Nothing;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

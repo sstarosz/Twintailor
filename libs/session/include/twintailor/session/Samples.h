@@ -23,4 +23,4 @@ const std::vector<Sample>& samples();
 // panels have places of their own is left alone.
 void layOutOnTheTable(Document& doc);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

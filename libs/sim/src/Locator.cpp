@@ -51,7 +51,8 @@ Locator::Found Locator::find(Vec2 spot) const {
     uint32_t closest = 0;
     for (std::size_t t = 0; t < m_mesh.triangles.size(); ++t) {
         const auto& c = m_mesh.triangles[t];
-        const double away = std::min({distanceToSegment(spot, m_mesh.points[c[0]], m_mesh.points[c[1]]), distanceToSegment(spot, m_mesh.points[c[1]], m_mesh.points[c[2]]),
+        const double away = std::min({distanceToSegment(spot, m_mesh.points[c[0]], m_mesh.points[c[1]]),
+                                      distanceToSegment(spot, m_mesh.points[c[1]], m_mesh.points[c[2]]),
                                       distanceToSegment(spot, m_mesh.points[c[2]], m_mesh.points[c[0]])});
         if (away < nearest) {
             nearest = away;
@@ -61,7 +62,8 @@ Locator::Found Locator::find(Vec2 spot) const {
     return {m_mesh.triangles[closest], weights(closest, spot)};
 }
 
-Locator::Found Locator::highest(Vec2 spot, std::span<const double> height) const {
+Locator::Found Locator::highest(Vec2 spot,
+                                std::span<const double> height) const {
     Found top;
     if (m_cells.empty()) {
         return top;
@@ -78,7 +80,8 @@ Locator::Found Locator::highest(Vec2 spot, std::span<const double> height) const
     return top;
 }
 
-Locator::Beyond Locator::beyond(const Found& nearest, Vec2 spot) const {
+Locator::Beyond Locator::beyond(const Found& nearest,
+                                Vec2 spot) const {
     Found on{.corners = nearest.corners};
     Vec2 there = spot;
     double apart = 1e300;
@@ -104,7 +107,8 @@ int Locator::columnOf(double x) const { return std::clamp(static_cast<int>((x - 
 
 int Locator::rowOf(double y) const { return std::clamp(static_cast<int>((y - m_box.min.y) / m_cell), 0, m_rows - 1); }
 
-std::array<double, 3> Locator::weights(uint32_t triangle, Vec2 spot) const {
+std::array<double, 3> Locator::weights(uint32_t triangle,
+                                       Vec2 spot) const {
     const auto& c = m_mesh.triangles[triangle];
     const Vec2 a = m_mesh.points[c[0]], b = m_mesh.points[c[1]], d = m_mesh.points[c[2]];
     const double whole = cross(b - a, d - a);
@@ -123,4 +127,4 @@ std::array<double, 3> Locator::weights(uint32_t triangle, Vec2 spot) const {
     return {1.0 - second - third, second, third};
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

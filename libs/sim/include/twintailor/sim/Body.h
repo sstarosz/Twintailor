@@ -34,13 +34,15 @@ inline constexpr double noGround = -1000.0;
 // What the cloth rests on; with no field, no body.
 struct Body {
     std::shared_ptr<const DistanceField> field{};  // how far the points around its surface are from it
-    double floor = 0.0;                          // the height of the floor, in cm; noGround: the ground is off
-    friend bool operator==(const Body&, const Body&) = default;
+    double floor = 0.0;                            // the height of the floor, in cm; noGround: the ground is off
+    friend bool operator==(const Body&,
+                           const Body&) = default;
 };
 
 // How far a point is from the body's surface; negative inside. Large and
 // positive where there is no body.
-double distanceTo(const Body& body, Vec3 point);
+double distanceTo(const Body& body,
+                  Vec3 point);
 
 // How far a point is from a surface (negative inside) and which way is out.
 struct Contact {
@@ -69,7 +71,8 @@ struct Progress {
 // surface larger than 100 km, it holds nothing and every point is far from it.
 class DistanceField {
 public:
-    explicit DistanceField(const BodySurface& surface, Progress* progress = nullptr);
+    explicit DistanceField(const BodySurface& surface,
+                           Progress* progress = nullptr);
     Contact contact(Vec3 point) const;
     // The same, but never outside where the skin is rounder than the grid is fine: slower, for the few places it matters.
     Contact contactOnRounds(Vec3 point) const;
@@ -81,13 +84,28 @@ public:
 
 private:
     // The distances near the surface; false if it was called off.
-    bool measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress);
-    bool measureDeep(const BodySurface& surface, std::span<const uint32_t> nearest, Progress* progress);  // and those deeper inside
-    void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
+    bool measure(const BodySurface& surface,
+                 std::vector<uint32_t>& nearest,
+                 Progress* progress);
+    bool measureDeep(const BodySurface& surface,
+                     std::span<const uint32_t> nearest,
+                     Progress* progress);  // and those deeper inside
+    void measureGaps(const BodySurface& surface,
+                     std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
-    template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;
-    std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * m_ny + y) * m_nx + x; }
-    float at(int x, int y, int z) const { return m_distance[indexOf(x, y, z)]; }
+    template <class DistanceOf>
+    Contact contactBy(Vec3 point,
+                      const DistanceOf& distanceOf) const;
+    std::size_t indexOf(int x,
+                        int y,
+                        int z) const {
+        return (static_cast<std::size_t>(z) * m_ny + y) * m_nx + x;
+    }
+    float at(int x,
+             int y,
+             int z) const {
+        return m_distance[indexOf(x, y, z)];
+    }
 
     Vec3 m_origin;
     double m_cell = 0.0, m_band = 0.0;  // between the grid's points; how far from the surface it is exact
@@ -107,6 +125,7 @@ private:
 };
 
 // A body that is the given surface, ready to collide with (see DistanceField).
-Body bodyFrom(const BodySurface& surface, Progress* progress = nullptr);
+Body bodyFrom(const BodySurface& surface,
+              Progress* progress = nullptr);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

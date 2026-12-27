@@ -18,4 +18,4 @@ inline void retire(QWidget* row) {
     row->deleteLater();
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

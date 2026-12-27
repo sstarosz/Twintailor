@@ -31,7 +31,10 @@ struct Touch {
     std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
     double apart = 0.0;               // and how far apart the two were then
     std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
-    friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
+    friend bool operator==(const Touch& a,
+                           const Touch& b) {
+        return a.who == b.who && a.sides == b.sides;
+    }
 };
 
 // For how many pairs of each particle there is room from the start: garments worn over one another have some 20 to 40. The list grows with more.
@@ -44,7 +47,8 @@ struct Nearest {
     std::array<double, 4> share{};
     double apart = 0.0;
 };
-Nearest nearestOf(const Touch& touch, std::span<const Vec3> at);
+Nearest nearestOf(const Touch& touch,
+                  std::span<const Vec3> at);
 
 // Where a particle is in the flat pattern of its sheet, and which sheet that is.
 struct InPattern {
@@ -54,7 +58,8 @@ struct InPattern {
     // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
     // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
     std::span<const uint32_t> sewnFirst, sewnTo;
-    bool foldedNeighbours = false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
+    bool foldedNeighbours =
+        false;  // neighbours of one sheet are looked at where it is folded between them, and passed by only where it lies flat
     // The sides on creases pressed short of shut. Neighbours of one layer on either side of one, as where it ends, are passed by.
     std::span<const std::array<uint32_t, 2>> creased{};
     // Of each triangle, which layer it is in once its sheet is folded: from one crease to the next. Two layers may meet
@@ -68,17 +73,25 @@ struct InPattern {
 // The triangles, or the sides, that each particle is a corner of, in their order.
 struct AtParticles {
     std::vector<uint32_t> first, all;
-    std::span<const uint32_t> at(std::size_t particle) const { return std::span(all).subspan(first[particle], first[particle + 1] - first[particle]); }
-    static AtParticles of(std::size_t particles, std::span<const std::array<uint32_t, 3>> triangles);
-    static AtParticles of(std::size_t particles, std::span<const std::array<uint32_t, 2>> sides);
+    std::span<const uint32_t> at(std::size_t particle) const {
+        return std::span(all).subspan(first[particle], first[particle + 1] - first[particle]);
+    }
+    static AtParticles of(std::size_t particles,
+                          std::span<const std::array<uint32_t, 3>> triangles);
+    static AtParticles of(std::size_t particles,
+                          std::span<const std::array<uint32_t, 2>> sides);
 };
 
 // For a std::vector whose memory is not cleared when it is made longer: most of a Finds is never used.
 template <class T>
 struct Uncleared : std::allocator<T> {
     Uncleared() = default;
-    template <class Other> explicit(false) Uncleared(const Uncleared<Other>& /*other*/) {}
-    template <class Other> struct rebind { using other = Uncleared<Other>; };
+    template <class Other>
+    explicit(false) Uncleared(const Uncleared<Other>& /*other*/) {}
+    template <class Other>
+    struct rebind {
+        using other = Uncleared<Other>;
+    };
     void construct(T* /*one*/) {}
 };
 
@@ -91,7 +104,11 @@ public:
     Finds() = default;
     Finds(Finds&&) noexcept = default;
     Finds& operator=(Finds&&) noexcept = default;
-    Finds(const Finds& other) : m_memory(other.m_memory.size()), m_many(other.m_many), m_taken(other.m_taken), m_noRoom(other.m_noRoom) {
+    Finds(const Finds& other)
+        : m_memory(other.m_memory.size()),
+          m_many(other.m_many),
+          m_taken(other.m_taken),
+          m_noRoom(other.m_noRoom) {
         for (std::size_t run = 0; run < std::min(m_taken, m_many.size()); ++run) {
             std::ranges::copy(other[run], m_memory.data() + run * inARun);
         }
@@ -104,7 +121,8 @@ public:
     }
     ~Finds() = default;
     // Emptied, for so many stretches. It asks for memory only when nearly as much was found before as there is room for.
-    void ready(std::size_t stretches, std::size_t least) {
+    void ready(std::size_t stretches,
+               std::size_t least) {
         std::size_t found = 0;
         for (std::size_t run = 0; run < size(); ++run) {
             found += (*this)[run].size();
@@ -124,7 +142,10 @@ public:
     // Where one stretch puts what it finds.
     class Into {
     public:
-        Into(Finds& all, std::size_t stretch) : m_all(all), m_noRoom(all.m_noRoom[stretch]) {}
+        Into(Finds& all,
+             std::size_t stretch)
+            : m_all(all),
+              m_noRoom(all.m_noRoom[stretch]) {}
         ~Into() { endRun(); }
         Into(const Into&) = delete;
         Into& operator=(const Into&) = delete;
@@ -180,17 +201,26 @@ private:
 class Nearby {
 public:
     Nearby() = default;
-    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut, std::span<const char> frozen = {},
+    Nearby(std::vector<std::array<uint32_t, 3>> faces,
+           std::vector<std::array<uint32_t, 2>> sides,
+           const InPattern& pattern,
+           std::span<const char> leftOut,
+           std::span<const char> frozen = {},
            const std::atomic<bool>* stop = nullptr);  // once `stop` is set it is soon made, and good for nothing
-    void useListsOf(Nearby& before);  // the memory of a search that is no longer needed
+    void useListsOf(Nearby& before);                  // the memory of a search that is no longer needed
     // Every pair nearer than `reach`: particles with triangles, particle by particle, then sides with sides, side by side,
     // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
     // over one another ended up through each other more often. The list is good until the next search.
-    std::span<const Touch> within(std::span<const Vec3> at, double reach);
+    std::span<const Touch> within(std::span<const Vec3> at,
+                                  double reach);
     // The same in its three parts, one after the other, each to be timed by itself. `further`: of each particle, how much
     // further away than `reach` what it may touch is looked for, for one that moves fast; none if it is empty.
-    void enclose(std::span<const Vec3> at, std::span<const double> further = {});
-    void find(std::span<const Vec3> at, double reach) { find(at, reach, reach, 0.0); }
+    void enclose(std::span<const Vec3> at,
+                 std::span<const double> further = {});
+    void find(std::span<const Vec3> at,
+              double reach) {
+        find(at, reach, reach, 0.0);
+    }
     void putInOrder();
     std::span<const Touch> all() const { return m_touches; }  // what the latest search found
     // Those sewn to it, or to a neighbour of it in its pattern, or next to one that is sewn to it.
@@ -201,38 +231,56 @@ public:
     // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). Folded neighbours are few, and all listed. And it finds which side of a
     // triangle is less than about `piercing` from which triangle: only those can go through each other before one of them has
     // moved half as far. The places it is asked with after that are those of the search, not the ones of now.
-    void find(std::span<const Vec3> at, double reach, double close, double piercing);
+    void find(std::span<const Vec3> at,
+              double reach,
+              double close,
+              double piercing);
     struct Pierce {
         uint32_t side = 0, face = 0;
     };
     const Finds<Pierce>& mayPierce() const { return m_piercing; }
     // Those that may go through each other because one of the two has moved further than `than` since.
-    const Finds<Pierce>& movedMayPierce(std::span<const double> moved, double than);
+    const Finds<Pierce>& movedMayPierce(std::span<const double> moved,
+                                        double than);
     const std::array<uint32_t, 3>& sidesOf(uint32_t face) const { return m_sidesOfFace[face]; }
-    bool isPair(std::span<const Vec3> at, uint32_t side, uint32_t other) const;  // whether two sides are a pair of the search, listed or not
+    bool isPair(std::span<const Vec3> at,
+                uint32_t side,
+                uint32_t other) const;  // whether two sides are a pair of the search, listed or not
     // The pairs that are not listed and may be nearer than `near` now, as far as each particle has moved since; in the order of the list.
-    std::span<const Touch> farPairs(std::span<const Vec3> at, std::span<const double> moved, std::span<const double> ahead, double near);
+    std::span<const Touch> farPairs(std::span<const Vec3> at,
+                                    std::span<const double> moved,
+                                    std::span<const double> ahead,
+                                    double near);
     // Of two groups of panels that no listed pair joins, whether a pair that is not listed does: join(one, other) for each two found.
-    const Finds<std::array<uint32_t, 2>>& joined(std::span<const Vec3> at, std::span<const uint32_t> groupOf);
+    const Finds<std::array<uint32_t, 2>>& joined(std::span<const Vec3> at,
+                                                 std::span<const uint32_t> groupOf);
     double close() const { return m_close; }  // the pairs nearer than this are all listed
     bool listsAll() const { return m_close >= m_reach; }
-    static bool isBefore(const Touch& a, const Touch& b);  // in the order of the list
+    static bool isBefore(const Touch& a,
+                         const Touch& b);  // in the order of the list
     // How far apart the nearest of the pairs that the particle is in was, listed or not; infinite where there is none.
-    double nearestTo(uint32_t particle, std::span<const Vec3> at) const;
+    double nearestTo(uint32_t particle,
+                     std::span<const Vec3> at) const;
 
 private:
     struct Eight {
         std::array<std::array<float, 8>, 3> low, high;
-        uint32_t met(const std::array<float, 3>& from, const std::array<float, 3>& to) const;
+        uint32_t met(const std::array<float, 3>& from,
+                     const std::array<float, 3>& to) const;
     };
     struct Groups {
-        std::vector<uint32_t> things;  // eight to a group; `none` after the last
-        std::vector<Eight> boxes;      // the groups of things, then the groups of those, and so on
-        std::vector<uint32_t> levels;  // where each of those begins, and where the last ends
+        std::vector<uint32_t> things;   // eight to a group; `none` after the last
+        std::vector<Eight> boxes;       // the groups of things, then the groups of those, and so on
+        std::vector<uint32_t> levels;   // where each of those begins, and where the last ends
         std::vector<uint32_t> placeOf;  // of each thing, where it stands in `things`
         void gather(std::span<const Vec3> middles);
-        template <class BoxOf> void enclose(const BoxOf& boxOf);
-        template <class Each> void eachMet(const std::array<float, 3>& from, const std::array<float, 3>& to, uint32_t first, const Each& each) const;
+        template <class BoxOf>
+        void enclose(const BoxOf& boxOf);
+        template <class Each>
+        void eachMet(const std::array<float, 3>& from,
+                     const std::array<float, 3>& to,
+                     uint32_t first,
+                     const Each& each) const;
         std::size_t size() const { return things.size() / 8; }
     };
     // Of a group, which of the eight are passed by, a bit for each.
@@ -247,23 +295,46 @@ private:
     // Of each particle its neighbour triangles, or of each side its neighbour sides, that come after it.
     struct Neighbour {
         uint32_t which = 0;
-        float flat = 0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
+        float flat =
+            0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
     };
     struct Neighbours {
         std::vector<uint32_t> first;
         std::vector<Neighbour> all;
     };
     void findSidesOfFaces(const std::atomic<bool>* stop);
-    template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, Finds<Found>& into, const Each& each);
+    template <class Found,
+              class Each>
+    void eachPair(const Groups& asking,
+                  const Groups& asked,
+                  const PassedBy& passedBy,
+                  float reach,
+                  Finds<Found>& into,
+                  const Each& each);
     // The things of `asked` that may be nearer than `within`, which may shrink on the way, to the one at `place` of `asking`.
-    template <class Each> static void eachNear(const Groups& asking, uint32_t place, const Groups& asked, const PassedBy* passedBy, const double& within, const Each& each);
+    template <class Each>
+    static void eachNear(const Groups& asking,
+                         uint32_t place,
+                         const Groups& asked,
+                         const PassedBy* passedBy,
+                         const double& within,
+                         const Each& each);
     bool stillFor(const Touch& touch) const;  // all of it is frozen
-    bool surelyBeside(uint32_t side, uint32_t face, std::span<const Vec3> at, double far) const;
+    bool surelyBeside(uint32_t side,
+                      uint32_t face,
+                      std::span<const Vec3> at,
+                      double far) const;
     double furtherBoth(const Touch& touch) const;  // how much further than `reach` the two are looked for
-    bool isOfSearch(const Touch& touch, std::span<const Vec3> at) const;  // whether the search looks as far as the two are apart
-    void setCell(Touch& touch, std::span<const Vec3> at) const;
-    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, m_faces[face][0], m_faces[face][1], m_faces[face][2]}, false, false, {particle, face}}; }
-    Touch twoSides(uint32_t a, uint32_t b) const {
+    bool isOfSearch(const Touch& touch,
+                    std::span<const Vec3> at) const;  // whether the search looks as far as the two are apart
+    void setCell(Touch& touch,
+                 std::span<const Vec3> at) const;
+    Touch cornerAndFace(uint32_t particle,
+                        uint32_t face) const {
+        return {{particle, m_faces[face][0], m_faces[face][1], m_faces[face][2]}, false, false, {particle, face}};
+    }
+    Touch twoSides(uint32_t a,
+                   uint32_t b) const {
         const uint32_t s = a < b ? a : b, o = a < b ? b : a;
         return {{m_sides[s][0], m_sides[s][1], m_sides[o][0], m_sides[o][1]}, true, false, {s, o}};
     }
@@ -272,15 +343,15 @@ private:
     std::vector<std::array<uint32_t, 2>> m_sides;
     std::vector<char> m_leftOut;
     std::vector<std::vector<uint32_t>> m_bySeam;  // of each particle, in order; empty where nothing is sewn
-    std::vector<double> m_further;  // of each particle, as enclose() was told
-    std::vector<char> m_frozen;  // empty when none is
+    std::vector<double> m_further;                // of each particle, as enclose() was told
+    std::vector<char> m_frozen;                   // empty when none is
     Groups m_byParticle, m_byFace, m_bySide;
     PassedBy m_facesPassedBy, m_sidesPassedBy;  // by a particle, by a side
-    PassedBy m_particlesPassedBy;              // by a triangle: the same pairs as m_facesPassedBy
-    PassedBy m_facesPassedBySide;              // by a side: the triangles all of whose sides it passes by
+    PassedBy m_particlesPassedBy;               // by a triangle: the same pairs as m_facesPassedBy
+    PassedBy m_facesPassedBySide;               // by a side: the triangles all of whose sides it passes by
     std::vector<std::array<uint32_t, 3>> m_sidesOfFace;
     Neighbours m_neighbourFaces, m_neighbourSides;
-    std::vector<Vec3> m_middleOfFace, m_middleOfSide;  // times their corners
+    std::vector<Vec3> m_middleOfFace, m_middleOfSide;    // times their corners
     double m_reach = 0.0, m_close = 0.0, m_perCm = 1.0;  // of the latest search
     Finds<Touch> m_found;
     std::vector<Touch> m_touches;
@@ -293,4 +364,4 @@ private:
     AtParticles m_facesAt, m_sidesAt;
 };
 
-} // namespace twintailor::sim::xpbd
+}  // namespace twintailor::sim::xpbd

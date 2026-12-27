@@ -57,15 +57,15 @@ std::vector<std::string> saidIn(const std::string& file) {
 
 bool there(const std::string& file) { return std::filesystem::exists(filePath(file)); }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a line of the log is on disk at once, and old lines go while the heading stays")
-{
+TEST_CASE("a line of the log is on disk at once, and old lines go while the heading stays") {
     const std::string file = actionLogIn(emptyFolder("log"));
     ActionLog log(file, "Twintailor 1.2.3", 3);
     log.note("first");
     log.note("an error\nin two lines");
-    EXPECT((saidIn(file) == std::vector<std::string>{"Twintailor 1.2.3", "first", "an error in two lines"}), "written while the log is open");
+    EXPECT((saidIn(file) == std::vector<std::string>{"Twintailor 1.2.3", "first", "an error in two lines"}),
+           "written while the log is open");
     EXPECT((linesOf(file)[1].find("0.0") != std::string::npos), "with the time since it began");
     for (int i = 0; i < 20; ++i) {
         log.note("line " + std::to_string(i));
@@ -75,8 +75,7 @@ TEST_CASE("a line of the log is on disk at once, and old lines go while the head
            "the heading and the latest lines, never many more than asked for");
 }
 
-TEST_CASE("the session notes what is done before it is done, a drag once, and no names")
-{
+TEST_CASE("the session notes what is done before it is done, a drag once, and no names") {
     const std::string file = actionLogIn(emptyFolder("session"));
     Document doc;
     const Param waist = doc.add(Parameter{.name = "secret waist", .value = 80});
@@ -111,10 +110,25 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     session.note("Save");
     session.open(Document{});
 
-    const std::vector<std::string> expected{"heading",       "SetField",        "MovePanels, previewed", "Commit",          "MovePanels, previewed",
-                                            "Cancel",        "Undo",            "Redo",                  "Play",            "PullCloth",
-                                            "Commit",        "Pause",           "Hide a panel",          "Deactivate a panel", "See through the body",
-                                            "ResetCloth",    "Export OBJ",      "Save",                  "Open a pattern"};
+    const std::vector<std::string> expected{"heading",
+                                            "SetField",
+                                            "MovePanels, previewed",
+                                            "Commit",
+                                            "MovePanels, previewed",
+                                            "Cancel",
+                                            "Undo",
+                                            "Redo",
+                                            "Play",
+                                            "PullCloth",
+                                            "Commit",
+                                            "Pause",
+                                            "Hide a panel",
+                                            "Deactivate a panel",
+                                            "See through the body",
+                                            "ResetCloth",
+                                            "Export OBJ",
+                                            "Save",
+                                            "Open a pattern"};
     std::string all = "each thing once, in order:";
     for (const std::string& said : saidIn(file)) {
         all += "\n  " + said;
@@ -130,8 +144,7 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     EXPECT((!there(file)), "and nothing more is noted");
 }
 
-TEST_CASE("a run that left a log gets a report with it and the pattern last copied; the last few stay")
-{
+TEST_CASE("a run that left a log gets a report with it and the pattern last copied; the last few stay") {
     const std::string folder = emptyFolder("report"), run = folder + "/run", reports = folder + "/crash-reports";
     std::filesystem::create_directories(filePath(run));
     EXPECT((!keepCrashReport(run, reports, "2026-01-01")), "no log, no report");
@@ -151,9 +164,11 @@ TEST_CASE("a run that left a log gets a report with it and the pattern last copi
 
     const std::optional<std::string> report = keepCrashReport(run, reports, "2026-01-02");
     REQUIRE(report);
-    EXPECT((*report == reports + "/2026-01-02" && saidIn(actionLogIn(*report)).back() == "Play" && !there(actionLogIn(run))), "the log is moved into it");
+    EXPECT((*report == reports + "/2026-01-02" && saidIn(actionLogIn(*report)).back() == "Play" && !there(actionLogIn(run))),
+           "the log is moved into it");
     const std::variant<SavedScene, FileError> kept = twintailor::open(*report + "/pattern.twintail");
-    EXPECT((std::holds_alternative<SavedScene>(kept) && std::get<SavedScene>(kept).document.panels().size() == 1), "with the pattern, which opens");
+    EXPECT((std::holds_alternative<SavedScene>(kept) && std::get<SavedScene>(kept).document.panels().size() == 1),
+           "with the pattern, which opens");
     EXPECT((there(crashDumpIn(*report)) && !there(crashDumpIn(run))), "and the crash dump");
     EXPECT((hasRecovery(run)), "and the recovery copy is left to be offered");
     EXPECT((!keepCrashReport(run, reports, "2026-01-02")), "reported once");

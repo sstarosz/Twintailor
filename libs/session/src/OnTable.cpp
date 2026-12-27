@@ -7,7 +7,9 @@
 
 namespace twintailor::session {
 
-std::vector<Vec2> onTable(const Panel& panel, const Pattern& shape, const Edge& edge) {
+std::vector<Vec2> onTable(const Panel& panel,
+                          const Pattern& shape,
+                          const Edge& edge) {
     std::vector<Vec2> along = edgePoints(shape, edge);
     for (Vec2& point : along) {
         point = turned(point, panel.angle) + panel.at;
@@ -15,8 +17,11 @@ std::vector<Vec2> onTable(const Panel& panel, const Pattern& shape, const Edge& 
     return along;
 }
 
-bool reaches(std::span<const Vec2> along, Vec2 corner, Vec2 opposite) {
-    const Bounds box{{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y)}, {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
+bool reaches(std::span<const Vec2> along,
+             Vec2 corner,
+             Vec2 opposite) {
+    const Bounds box{{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y)},
+                     {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
     // Whether the line from a to b has a point in the box.
     const auto crosses = [&box](Vec2 a, Vec2 b) {
         double enter = 0.0, leave = 1.0;  // the part of the line that is between both pairs of sides
@@ -39,4 +44,4 @@ bool reaches(std::span<const Vec2> along, Vec2 corner, Vec2 opposite) {
     return false;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

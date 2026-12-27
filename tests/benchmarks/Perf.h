@@ -31,7 +31,8 @@ namespace perf {
 inline constexpr double tolerance = 1.4;  // slower than this times the baseline is a regression
 
 template <class Work>
-double bestMilliseconds(Work work, int runs) {
+double bestMilliseconds(Work work,
+                        int runs) {
     double best = 1e300;
     for (int i = 0; i < runs; ++i) {
         const auto began = std::chrono::steady_clock::now();
@@ -99,7 +100,8 @@ inline constexpr double referenceYardstick = 10.0;
 
 class Report {
 public:
-    Report(int argc, char** argv) {
+    Report(int argc,
+           char** argv) {
         for (int i = 1; i < argc; ++i) {
             const std::string word = argv[i];
             if (word == "--update") {
@@ -140,14 +142,20 @@ public:
     // this machine's yardstick compares, and is a coarse net: the baseline
     // is the fine one.
     template <class Work>
-    double time(const std::string& name, double limit, Work work, int runs = 7) {
+    double time(const std::string& name,
+                double limit,
+                Work work,
+                int runs = 7) {
         return record(name, limit, bestMilliseconds(work, runs));
     }
 
     // Judges a time that was measured some other way. `againstBaseline` false:
     // held to the limit alone, and not kept in the baseline (a statistic of
     // the worst frames moves too much from run to run for a ratio to mean anything).
-    double record(const std::string& name, double limit, double milliseconds, bool againstBaseline = true) {
+    double record(const std::string& name,
+                  double limit,
+                  double milliseconds,
+                  bool againstBaseline = true) {
         const double units = milliseconds / m_yardstick;
         const double scaledLimit = limit * std::max(m_yardstick / referenceYardstick, 1.0);
         const auto before = m_baseline.find(name);
@@ -175,14 +183,17 @@ public:
     // the time one frame in twenty is slower than against twice the limit (a
     // row of its own, so that a stutter is caught that the mean hides). The
     // worst frame is shown.
-    void frames(const std::string& name, double limit, const Frames& frames) {
+    void frames(const std::string& name,
+                double limit,
+                const Frames& frames) {
         record(name, limit, frames.mean());
         record(name + ", slowest 1 in 20", limit * 2.0, frames.slowestOneInTwenty(), false);
         std::printf("%-46s %9.3f   (worst of %zu frames)\n", "", frames.worst(), frames.count());
     }
 
     // A plain condition, for things that must hold whatever the machine.
-    void expect(bool holds, const std::string& what) {
+    void expect(bool holds,
+                const std::string& what) {
         std::printf("%s  %s\n", holds ? "ok  " : "FAIL", what.c_str());
         if (!holds) {
             ++m_failures;
@@ -222,4 +233,4 @@ private:
     int m_failures = 0;
 };
 
-} // namespace perf
+}  // namespace perf

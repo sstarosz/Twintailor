@@ -29,62 +29,82 @@ public:
         bool shown = true;
         bool ready = true;
         bool seeThrough = false;
-        friend bool operator==(const Body&, const Body&) = default;
+        friend bool operator==(const Body&,
+                               const Body&) = default;
     };
     // The rows of settings, which are not a thing in the scene: chosen, the Attribute Editor shows them.
     struct Simulation {
-        friend bool operator==(Simulation, Simulation) = default;
+        friend bool operator==(Simulation,
+                               Simulation) = default;
     };
     using Setting = std::variant<Simulation, FabricId>;
     // `selected` is the current row and `others` the panels selected with it: all their rows are lit.
     // `setting`: its row is the one chosen, when no panel or seam is.
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<PanelId>& others, const Body& body, const std::vector<SeamId>& chosen = {},
+    void show(const Document& doc,
+              const Result& shapes,
+              std::optional<PanelId> selected,
+              const std::vector<PanelId>& others,
+              const Body& body,
+              const std::vector<SeamId>& chosen = {},
               std::optional<Setting> setting = std::nullopt);
     void showBody(const Body& body);  // the body's row alone
     // Which panels are hidden in 3D, which are deactivated and which are frozen: their rows say so.
-    void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive, const std::vector<PanelId>& frozen);
-    void showSeamStates(const std::vector<SeamId>& hidden);  // which seams have no lines in 3D
+    void showPanelStates(const std::vector<PanelId>& hidden,
+                         const std::vector<PanelId>& inactive,
+                         const std::vector<PanelId>& frozen);
+    void showSeamStates(const std::vector<SeamId>& hidden);                // which seams have no lines in 3D
     void showMeasurementStates(const std::vector<MeasurementId>& hidden);  // which measurements have no tape in 3D
     // The columns of the buttons: the eye (the body's and the panels') and activation,
     // which on the body's row is where it is made see-through.
     static constexpr int eyeColumn = 2, activeColumn = 3, seeThroughColumn = activeColumn, freezeColumn = 4;
-    QString bodyShown() const;        // the words on its row
+    QString bodyShown() const;  // the words on its row
 
     // For tests and the window: the panels in the order shown.
     std::vector<PanelId> panelsShown() const;
     std::vector<FabricId> fabricsShown() const;
     QString rowName(FabricId fabric) const;
     std::vector<PanelId> panelsLit() const;  // those whose rows are lit as selected, in the order shown
-    void choose(PanelId panel);                   // as a click on its row
-    void rename(PanelId panel, const QString& name);  // as typing a name into its row
-    void rename(FabricId fabric, const QString& name);
-    QString bodySeeThroughHint() const;                              // the words on the row's other button
+    void choose(PanelId panel);              // as a click on its row
+    void rename(PanelId panel,
+                const QString& name);  // as typing a name into its row
+    void rename(FabricId fabric,
+                const QString& name);
+    QString bodySeeThroughHint() const;  // the words on the row's other button
     std::vector<SeamId> seamsShown() const;
 
 signals:
     void settingChosen(twintailor::ui::Outliner::Setting setting);
     void fabricAdded(const twintailor::Fabric& fabric);
     void fabricCopyRequested(twintailor::FabricId fabric);
-    void fabricRenamed(twintailor::FabricId fabric, QString name);
+    void fabricRenamed(twintailor::FabricId fabric,
+                       QString name);
     void fabricDeleteRequested(twintailor::FabricId fabric);
     void panelChosen(twintailor::PanelId panel);
     // Ctrl-click (Toggle, one panel) or Shift-click (Add, the rows from the current one to the clicked, which is last).
-    void panelsPicked(std::vector<twintailor::PanelId> panels, twintailor::session::Pick how);
+    void panelsPicked(std::vector<twintailor::PanelId> panels,
+                      twintailor::session::Pick how);
     void seamChosen(twintailor::SeamId seam);
-    void renamed(twintailor::PanelId panel, QString name);
+    void renamed(twintailor::PanelId panel,
+                 QString name);
     void copyRequested(twintailor::PanelId panel);
     void deleteRequested(twintailor::PanelId panel);
     // Base only: a panel kept as a base for instances, not cut from cloth.
-    void baseOnlyChanged(twintailor::PanelId panel, bool baseOnly);
+    void baseOnlyChanged(twintailor::PanelId panel,
+                         bool baseOnly);
     void seamDeleteRequested(twintailor::SeamId seam);
     // The body's eye was clicked: shown or hidden.
     void bodyShownChanged(bool shown);
     void bodySeeThroughChanged(bool seeThrough);
-    void panelShownChanged(twintailor::PanelId panel, bool shown);
-    void panelActiveChanged(twintailor::PanelId panel, bool active);
-    void panelFrozenChanged(twintailor::PanelId panel, bool frozen);
-    void seamShownChanged(twintailor::SeamId seam, bool shown);
-    void measurementShownChanged(twintailor::MeasurementId measurement, bool shown);
+    void panelShownChanged(twintailor::PanelId panel,
+                           bool shown);
+    void panelActiveChanged(twintailor::PanelId panel,
+                            bool active);
+    void panelFrozenChanged(twintailor::PanelId panel,
+                            bool frozen);
+    void seamShownChanged(twintailor::SeamId seam,
+                          bool shown);
+    void measurementShownChanged(twintailor::MeasurementId measurement,
+                                 bool shown);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
@@ -93,7 +113,9 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     bool viewportEvent(QEvent* event) override;  // follows the pointer, to light the button under it
-    void drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+    void drawRow(QPainter* painter,
+                 const QStyleOptionViewItem& option,
+                 const QModelIndex& index) const override;
 
 private:
     QModelIndex buttonAt(QPoint at) const;  // the cell of the row's button there; not valid where there is none
@@ -108,14 +130,14 @@ private:
     void showState(QTreeWidgetItem* item);  // a panel row's buttons and colour
     QTreeWidgetItem* rowOf(Setting setting) const;
     void offerFabrics(QPoint where);  // the menu of the ready ones, at a place on the screen
-    void showSeamRows();                    // the seams' eyes, and the one on "Seams"
-    void showMeasurementRows();    // the measurements' eyes, and the one on "Measurements"
+    void showSeamRows();              // the seams' eyes, and the one on "Seams"
+    void showMeasurementRows();       // the measurements' eyes, and the one on "Measurements"
 
     std::vector<PanelId> m_hidden, m_inactive, m_frozen;
     std::vector<SeamId> m_hiddenSeams;
     std::vector<MeasurementId> m_hiddenMeasurements;
     std::optional<QPoint> m_pointer;  // in the viewport; none: it is elsewhere
-    bool m_onButton = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
+    bool m_onButton = false;          // the button held went down on a row's button, or picked panels: the tree hears nothing of it
 
     Body m_bodyNow{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
     QTreeWidgetItem* m_simulation;
@@ -128,4 +150,4 @@ private:
     std::string m_shown;     // what the rows were made from: they are made again only when it changes
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

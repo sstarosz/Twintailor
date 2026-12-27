@@ -19,7 +19,8 @@ namespace twintailor::session {
 namespace {
 
 // "panel1", "panel2" ...: the first name of this kind that is free.
-std::string numberedName(const Document& doc, const std::string& base) {
+std::string numberedName(const Document& doc,
+                         const std::string& base) {
     return firstFreeNumbered(base, 1, [&](const std::string& name) { return panelNamed(doc, name); });
 }
 
@@ -29,7 +30,9 @@ struct DrawnPoint {
     EdgePoint at;
     std::vector<OpId> through;  // the mirrors whose image it was shown in
 };
-DrawnPoint onDrawnSide(const Document& doc, PanelId panel, const EdgePoint& shown) {
+DrawnPoint onDrawnSide(const Document& doc,
+                       PanelId panel,
+                       const EdgePoint& shown) {
     const DrawnEdge drawn = drawnSide(doc, panel, shown.edge);
     if (!drawn.reversed()) {
         return {{drawn.edge, shown.along}, drawn.through};
@@ -50,7 +53,8 @@ struct Anchored {
     CornerRef corner;
     Offset offset;
 };
-std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
+std::optional<Anchored> anchoredAt(const Pattern& shape,
+                                   Vec2 at) {
     std::optional<std::pair<CornerRef, Vec2>> nearest;
     const auto consider = [&](const CornerRef& name, Vec2 position) {
         if (!nearest || length(at - position) < length(at - nearest->second)) {
@@ -70,7 +74,8 @@ std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
 }
 
 // Where a place on an edge is, by length along it.
-Vec2 placeOf(const Pattern& pattern, const OnEdge& place) {
+Vec2 placeOf(const Pattern& pattern,
+             const OnEdge& place) {
     const std::vector<Vec2> points = edgePoints(pattern, pattern.edge(place.edge));
     double total = 0.0;
     for (std::size_t i = 1; i < points.size(); ++i) {
@@ -89,7 +94,9 @@ Vec2 placeOf(const Pattern& pattern, const OnEdge& place) {
 
 // A corner added on an edge splits it in two, and the part after it has a new name. The seams' ends on a split edge
 // move to the piece they lie on now, at the same place, so that a seam over the edge sews both pieces.
-void moveSeamEndsOntoPieces(Document& doc, const Result& before, const Result& after) {
+void moveSeamEndsOntoPieces(Document& doc,
+                            const Result& before,
+                            const Result& after) {
     for (const SeamId id : doc.seams()) {
         Seam seam = doc.get(id);
         bool moved = false;
@@ -142,7 +149,8 @@ void moveSeamEndsOntoPieces(Document& doc, const Result& before, const Result& a
                         if (!now->pattern.contains(candidate)) {
                             continue;
                         }
-                        const OnEdge place{candidate, std::round(fractionAlong(now->pattern, now->pattern.edge(candidate), at) * 1e6) / 1e6};
+                        const OnEdge place{candidate,
+                                           std::round(fractionAlong(now->pattern, now->pattern.edge(candidate), at) * 1e6) / 1e6};
                         if (const double away = length(placeOf(now->pattern, place) - at); away < off - 1e-6) {
                             off = away, nearest = place;
                         }
@@ -173,7 +181,8 @@ struct WalkedSide {
 };
 
 // Nothing when one of its edges is gone.
-std::optional<WalkedSide> walked(const Result& now, const std::vector<SeamStretch>& side) {
+std::optional<WalkedSide> walked(const Result& now,
+                                 const std::vector<SeamStretch>& side) {
     WalkedSide walk;
     for (std::size_t i = 0; i < side.size(); ++i) {
         const PanelResult* panel = findBy(now.panels, side[i].panel, &PanelResult::panel);
@@ -195,7 +204,8 @@ std::optional<WalkedSide> walked(const Result& now, const std::vector<SeamStretc
 constexpr double nearly = 1e-6;  // cm
 
 // Where on a side the share of its length is, or nothing at its very start or end.
-std::optional<Spot> spotAt(const WalkedSide& side, double share) {
+std::optional<Spot> spotAt(const WalkedSide& side,
+                           double share) {
     const double target = share * side.length;
     double done = 0.0;
     for (std::size_t i = 0; i < side.parts.size(); ++i) {
@@ -218,7 +228,8 @@ std::optional<Spot> spotAt(const WalkedSide& side, double share) {
 }
 
 // A side in as many pieces as it has cuts, and one more: every stretch whole or cut where the cuts say.
-std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& side, const std::vector<Spot>& cuts) {
+std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& side,
+                                               const std::vector<Spot>& cuts) {
     std::vector<std::vector<SeamStretch>> pieces(1);
     std::size_t next = 0;
     for (std::size_t k = 0; k < side.size(); ++k) {
@@ -244,7 +255,11 @@ std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& s
 // Divides one seam at these shares of its length, the same share of each side: it becomes as many seams as there
 // are parts between them, which sew together what the one seam sewed. The first keeps the seam's place in the
 // document. A share at the start or the end of either side divides nothing.
-void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<const WalkedSide*, 2>& walks, std::vector<double> shares) {
+void divideAt(Document& doc,
+              SeamId id,
+              const Seam& seam,
+              const std::array<const WalkedSide*, 2>& walks,
+              std::vector<double> shares) {
     std::ranges::sort(shares);
     const auto [first, last] = std::ranges::unique(shares, [&](double x, double y) { return y - x < nearly / walks[0]->length; });
     shares.erase(first, last);
@@ -276,7 +291,10 @@ void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<const
 
 // What a dart in an edge does to the seams over it: each sews the edge on either side of the dart and not its
 // legs, and is divided there into two. `after` is the pattern with the dart made.
-void divideSeamsAtDart(Document& doc, const Result& before, const Result& after, OpRef<Dart> dart) {
+void divideSeamsAtDart(Document& doc,
+                       const Result& before,
+                       const Result& after,
+                       OpRef<Dart> dart) {
     moveSeamEndsOntoPieces(doc, before, after);
     const auto isLeg = [&](const SewnPart& part) { return part.edge.edge.op == dart.id; };
     for (const SeamId id : doc.seams()) {
@@ -300,7 +318,8 @@ void divideSeamsAtDart(Document& doc, const Result& before, const Result& after,
                 const auto past = std::ranges::find_if_not(first, parts.end(), isLeg);
                 std::vector<SeamStretch> pieces;
                 if (first != parts.begin()) {
-                    pieces.push_back({stretch.panel, stretch.from, OnEdge{std::prev(first)->edge.edge, std::prev(first)->to}, stretch.forwards});
+                    pieces.push_back(
+                        {stretch.panel, stretch.from, OnEdge{std::prev(first)->edge.edge, std::prev(first)->to}, stretch.forwards});
                 }
                 if (past != parts.end()) {
                     pieces.push_back({stretch.panel, OnEdge{past->edge.edge, past->from}, stretch.to, stretch.forwards});
@@ -349,7 +368,11 @@ struct KeptPlace {
     EdgePoint at;
     AddPoint::Measured measured = AddPoint::Measured::Share;
 };
-KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId panel, EdgePoint drawn, std::optional<AddPoint::Measured> from = {}) {
+KeptPlace fromTheNearerEnd(const Document& doc,
+                           const Result& before,
+                           PanelId panel,
+                           EdgePoint drawn,
+                           std::optional<AddPoint::Measured> from = {}) {
     KeptPlace kept{std::move(drawn), AddPoint::Measured::Share};
     const std::optional<double> share = asNumber(kept.at.along);
     if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(kept.at.edge)) {
@@ -374,16 +397,18 @@ KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId pa
     return kept;
 }
 
-} // namespace
+}  // namespace
 
-std::expected<AddPanel::Done, std::string> AddPanel::apply(Document& doc, const Result&) const {
+std::expected<AddPanel::Done, std::string> AddPanel::apply(Document& doc,
+                                                           const Result&) const {
     const char* kind = std::holds_alternative<Rect>(shape) ? "panel" : std::holds_alternative<Circle>(shape) ? "circle" : "ring";
     const PanelId panel = doc.add(Panel{.name = name.empty() ? numberedName(doc, kind) : name, .at = at});
     const OpId first = std::visit([&](const auto& starting) { return OpId(doc.add(panel, starting)); }, shape);
     return Done{panel, first};
 }
 
-std::expected<CurveEdge::Done, std::string> CurveEdge::apply(Document& doc, const Result& before) const {
+std::expected<CurveEdge::Done, std::string> CurveEdge::apply(Document& doc,
+                                                             const Result& before) const {
     // On a symmetric panel, bending a mirrored edge bends its original: both follow.
     const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
     if (curveOf(doc, panel, drawn)) {
@@ -398,10 +423,12 @@ std::expected<CurveEdge::Done, std::string> CurveEdge::apply(Document& doc, cons
         return std::unexpected(handles.error());
     }
     const auto [first, second] = *handles;
-    return Done{doc.add(panel, Bezier{.edge = drawn, .startHandle = {Expr(first.x), Expr(first.y)}, .endHandle = {Expr(second.x), Expr(second.y)}})};
+    return Done{doc.add(
+        panel, Bezier{.edge = drawn, .startHandle = {Expr(first.x), Expr(first.y)}, .endHandle = {Expr(second.x), Expr(second.y)}})};
 }
 
-std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc,
+                                                           const Result& before) const {
     if (std::string why = handleLock(doc, panel, edge, endHandle); !why.empty()) {
         return std::unexpected(std::move(why));
     }
@@ -438,7 +465,8 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     return Nothing{};
 }
 
-std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result& before) const {
+std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc,
+                                                             const Result& before) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     // A neck point stays where it is from the centre front when the panel is made wider.
     const KeptPlace kept = fromTheNearerEnd(doc, before, panel, onDrawnSide(doc, panel, at).at);
@@ -447,11 +475,15 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner()};
 }
 
-double leanByHand(double degrees, bool snapping) {
-    return snapping ? std::clamp(std::round(degrees / 45.0) * 45.0, -45.0, 45.0) : std::clamp(std::round(degrees * 10.0) / 10.0, -80.0, 80.0);
+double leanByHand(double degrees,
+                  bool snapping) {
+    return snapping ? std::clamp(std::round(degrees / 45.0) * 45.0, -45.0, 45.0)
+                    : std::clamp(std::round(degrees * 10.0) / 10.0, -80.0, 80.0);
 }
 
-void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
+void sewDart(Document& doc,
+             const Result& before,
+             OpRef<Dart> dart) {
     const PanelId panel = doc.panelOf(dart.id);
     const Result after = evaluate(doc);
     const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel);
@@ -460,7 +492,10 @@ void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
     }
     // A dart switched off kept the seam of its legs: it is not sewn a second time.
     const auto sewnAlready = [&](const EdgeRef& leg) {
-        return std::ranges::any_of(doc.seams(), [&](SeamId id) { return std::ranges::any_of(doc.get(id).a, [&](const SeamStretch& stretch) { return stretch.panel == panel && stretch.from.edge == leg; }); });
+        return std::ranges::any_of(doc.seams(), [&](SeamId id) {
+            return std::ranges::any_of(doc.get(id).a,
+                                       [&](const SeamStretch& stretch) { return stretch.panel == panel && stretch.from.edge == leg; });
+        });
     };
     if (!now->pattern.contains(dart.foot())) {
         // Into an edge: the seams over the edge sew it on either side of the dart.
@@ -489,8 +524,10 @@ void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
             other.role = std::to_underlying(role);
             return other;
         };
-        const EdgeRef second = leg(Dart::Edge::SecondLeg), firstTail = leg(Dart::Edge::FirstTailLeg), secondTail = leg(Dart::Edge::SecondTailLeg);
-        if (!now->pattern.contains(second) || !now->pattern.contains(firstTail) || !now->pattern.contains(secondTail) || sewnAlready(edge.name)) {
+        const EdgeRef second = leg(Dart::Edge::SecondLeg), firstTail = leg(Dart::Edge::FirstTailLeg),
+                      secondTail = leg(Dart::Edge::SecondTailLeg);
+        if (!now->pattern.contains(second) || !now->pattern.contains(firstTail) || !now->pattern.contains(secondTail) ||
+            sewnAlready(edge.name)) {
             continue;
         }
         // Each side is walked from the tail to the tip, whichever way its legs run: an image's run the other way.
@@ -505,7 +542,9 @@ void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
     }
 }
 
-void unsewDart(Document& doc, const Result& before, OpId dart) {
+void unsewDart(Document& doc,
+               const Result& before,
+               OpId dart) {
     // The seam of a removed dart's legs has nothing else to sew. That of a dart switched off stays, and sews
     // nothing until the dart is switched on.
     for (const SeamId id : doc.contains(dart) ? std::vector<SeamId>{} : doc.seams()) {
@@ -558,7 +597,10 @@ void unsewDart(Document& doc, const Result& before, OpId dart) {
     }
 }
 
-std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward, bool snapping) {
+std::optional<DartFoot> dartFootFor(const Pattern& pattern,
+                                    Vec2 inside,
+                                    std::optional<Vec2> toward,
+                                    bool snapping) {
     struct Under {
         const Edge* edge = nullptr;
         Vec2 at;
@@ -601,7 +643,8 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::op
             continue;
         }
         // The most upright wins; of two that lean within 5 degrees of each other, the nearer.
-        const Under under{&edge, nearest->first, nearest->second, degrees(std::acos(std::clamp(std::abs(dot(middle - nearest->first, way)) / nearest->second, 0.0, 1.0)))};
+        const Under under{&edge, nearest->first, nearest->second,
+                          degrees(std::acos(std::clamp(std::abs(dot(middle - nearest->first, way)) / nearest->second, 0.0, 1.0)))};
         if (!best || under.lean < best->lean - 5.0 || (under.lean <= best->lean + 5.0 && under.off < best->off)) {
             best = under;
         }
@@ -642,7 +685,8 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::op
     return under;
 }
 
-std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Result& before) const {
+std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc,
+                                                         const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(at.edge)) {
         return std::unexpected("there is no such edge");
     }
@@ -652,7 +696,8 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
     if (fromEdge > 0.0) {
         const double in = tenth(fromEdge);
         if (in < 1.0) {
-            return std::unexpected("A dart inside the panel needs 1 cm between it and the edge. Click further in, or on the edge for a dart into it.");
+            return std::unexpected(
+                "A dart inside the panel needs 1 cm between it and the edge. Click further in, or on the edge for a dart into it.");
         }
         // 2 cm wide, as deep and with as long a tail as asked; a tail that would reach the edge ends half a
         // centimetre from it, and where the panel has no room for the dart it is half the size, or a quarter.
@@ -667,7 +712,8 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
             doc.set(dart, &Dart::depth, Expr((toTip - toTail) / 2.0));
             doc.set(dart, &Dart::tail, Expr((toTail - toTip) / 2.0));
         };
-        const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .fromEdge = Expr(in), .lean = Expr(leaning)});
+        const OpRef<Dart> dart =
+            doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .fromEdge = Expr(in), .lean = Expr(leaning)});
         sized(dart, 1.0);
         Result after = evaluate(doc);
         for (const double smaller : {0.5, 0.25}) {
@@ -688,12 +734,14 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
     if (const std::optional<double> fromNearer = asNumber(kept.at.along); fromNearer && kept.measured != AddPoint::Measured::Share) {
         kept.at.along = Expr(std::max(*fromNearer, tenth(width / 2.0 + 0.1)));
     }
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .height = Expr(tenth(width * 5.0))});
+    const OpRef<Dart> dart =
+        doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .height = Expr(tenth(width * 5.0))});
     sewDart(doc, before, dart);
     return Done{dart};
 }
 
-std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result& before) const {
+std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc,
+                                                         const Result& before) const {
     if (!doc.contains(panel)) {
         return std::unexpected("there is no such panel");
     }
@@ -768,7 +816,8 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
             placed[i] = *anchored;
         }
     }
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset});
+    const OpRef<LineBetween> line = doc.add(
+        panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset});
     if (ends[0].onEdge || ends[1].onEdge) {
         moveSeamEndsOntoPieces(doc, before, evaluate(doc));
     }
@@ -777,11 +826,15 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
 
 namespace {
 
-std::size_t placeAmong(const std::vector<OpId>& layers, OpId layer) { return static_cast<std::size_t>(std::ranges::find(layers, layer) - layers.begin()); }
+std::size_t placeAmong(const std::vector<OpId>& layers,
+                       OpId layer) {
+    return static_cast<std::size_t>(std::ranges::find(layers, layer) - layers.begin());
+}
 
-} // namespace
+}  // namespace
 
-std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc,
+                                                       const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(line)) {
         return std::unexpected("there is no such line");
     }
@@ -859,7 +912,8 @@ std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc, const Resu
         moveSeamEndsOntoPieces(made, before, after);
         last = std::move(made);
         const Pattern& shape = after[panel];
-        if (!after.failed(point) && !after.failed(layer) && shape.contains(line) && length((atStart ? shape.line(line).start : shape.line(line).end) - wanted) < 0.1) {
+        if (!after.failed(point) && !after.failed(layer) && shape.contains(line) &&
+            length((atStart ? shape.line(line).start : shape.line(line).end) - wanted) < 0.1) {
             break;
         }
     }
@@ -867,7 +921,8 @@ std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> BendLine::apply(Document& doc,
+                                                    const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(line)) {
         return std::unexpected("there is no such line");
     }
@@ -894,7 +949,8 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
         if (const std::optional<double> at = asNumber(between->bulgeAt); at && wanted != 0.0) {
             const auto shareOf = [&](Vec2 p) { return dot(p - drawn.start, along) / (chord * chord); };
             const double now = drawn.bulge == 0.0 ? *at : shareOf(topOfLine(drawn));
-            doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulgeAt, Expr(std::clamp(std::round((*at + shareOf(*through) - now) * 100.0) / 100.0, 0.1, 0.9)));
+            doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulgeAt,
+                    Expr(std::clamp(std::round((*at + shareOf(*through) - now) * 100.0) / 100.0, 0.1, 0.9)));
         }
     } else {
         if (std::abs(drawn.bulge) > 1e-9) {
@@ -907,7 +963,8 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> ArcEdge::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> ArcEdge::apply(Document& doc,
+                                                   const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(edge)) {
         return std::unexpected("there is no such edge");
     }
@@ -956,7 +1013,8 @@ std::expected<Nothing, std::string> ArcEdge::apply(Document& doc, const Result& 
     return Nothing{};
 }
 
-std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result& before) const {
+std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc,
+                                                           const Result& before) const {
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = keep});
     // A cut that cannot be made is refused, with why, and leaves no layer behind; what it breaks after it
     // is allowed, as a problem there.
@@ -982,7 +1040,8 @@ std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const 
     return Done{cut};
 }
 
-std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const Result& before) const {
+std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc,
+                                                           const Result& before) const {
     if (!doc.contains(panel)) {
         return std::unexpected("there is no such line to fold along");
     }
@@ -1006,10 +1065,13 @@ std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const 
         }
     }
     if (ofPleat && own) {
-        return std::unexpected("this fold has a crease of its own already, and its pleat sets which way it turns: change the angle, the hold or the opening in its Crease layer");
+        return std::unexpected(
+            "this fold has a crease of its own already, and its pleat sets which way it turns: change the angle, the hold or the opening in its Crease layer");
     }
     if (ofPleat) {
-        return Done{doc.add(panel, Crease{.line = line, .angle = Expr(std::abs(ofPleat->angle)), .hold = Expr(ofPleat->hold), .opens = Expr(ofPleat->opens)})};
+        return Done{doc.add(
+            panel,
+            Crease{.line = line, .angle = Expr(std::abs(ofPleat->angle)), .hold = Expr(ofPleat->hold), .opens = Expr(ofPleat->opens)})};
     }
     if (!own) {
         return Done{doc.add(panel, Crease{.line = line})};
@@ -1022,7 +1084,8 @@ std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const 
     return Done{*own};
 }
 
-std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, const Result&) const {
+std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc,
+                                                               const Result&) const {
     // The panel keeps one side; a new panel is what the cut removes.
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = Cut::Side::Left});
     const Panel& source = doc.get(panel);
@@ -1032,11 +1095,13 @@ std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, co
     return Done{part};
 }
 
-std::expected<AddMirror::Done, std::string> AddMirror::apply(Document& doc, const Result&) const {
+std::expected<AddMirror::Done, std::string> AddMirror::apply(Document& doc,
+                                                             const Result&) const {
     return Done{doc.add(panel, Mirror{.across = across})};
 }
 
-std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, const Result& before) const {
+std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc,
+                                                             const Result& before) const {
     // On a symmetric panel, pleats on a mirrored edge go on its original: both have them.
     const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
     const Pattern& shape = before[panel];
@@ -1067,7 +1132,8 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
         hipDown = std::round(std::min(18_cm, reach / 3.0) * 2.0) / 2.0;
     }
     const double hipWidth = std::round(1.25 * width * 2.0) / 2.0;  // to the half centimetre
-    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipDown = Expr(hipDown), .hipWidth = Expr(hipWidth)})};
+    return Done{doc.add(
+        panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipDown = Expr(hipDown), .hipWidth = Expr(hipWidth)})};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

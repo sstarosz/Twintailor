@@ -9,8 +9,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("line that misses the panel is an error")
-{
+TEST_CASE("line that misses the panel is an error") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
@@ -23,8 +22,7 @@ TEST_CASE("line that misses the panel is an error")
     EXPECT((result[panel].edges.size() == 4), "the rectangle is untouched");
 }
 
-TEST_CASE("line between two corners of the outline")
-{
+TEST_CASE("line between two corners of the outline") {
     Document doc;
     Param height = doc.add(Parameter{.name = "height", .value = 30_cm});
     PanelId panel = doc.add(Panel{.name = "panel"});
@@ -50,8 +48,7 @@ TEST_CASE("line between two corners of the outline")
     EXPECT((evaluate(doc).failed(line)), "a line from a point to itself is an error");
 }
 
-TEST_CASE("bezier with handles along the edge is straight")
-{
+TEST_CASE("bezier with handles along the edge is straight") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
@@ -66,8 +63,7 @@ TEST_CASE("bezier with handles along the edge is straight")
     EXPECT((std::abs(result[panel].length(rect.top()) - 30.0) < 1e-9), "and here the curve is the straight edge");
 }
 
-TEST_CASE("bezier length is measured along the curve")
-{
+TEST_CASE("bezier length is measured along the curve") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
@@ -79,5 +75,6 @@ TEST_CASE("bezier length is measured along the curve")
 
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
-    EXPECT((std::abs(result[panel].length(rect.right()) - 10.0 * pi / 2.0) < 0.003), "a quarter circle of radius 10, to the Bezier's accuracy");
+    EXPECT((std::abs(result[panel].length(rect.right()) - 10.0 * pi / 2.0) < 0.003),
+           "a quarter circle of radius 10, to the Bezier's accuracy");
 }

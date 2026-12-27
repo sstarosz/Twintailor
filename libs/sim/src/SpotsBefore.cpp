@@ -19,7 +19,10 @@ namespace {
 
 class Way {
 public:
-    explicit Way(std::vector<Vec2> points) : m_points(std::move(points)), m_far(m_points.size(), 0.0) {
+    explicit Way(std::vector<Vec2> points)
+        : m_points(std::move(points)),
+          m_far(m_points.size(),
+                0.0) {
         for (std::size_t i = 1; i < m_points.size(); ++i) {
             m_far[i] = m_far[i - 1] + length(m_points[i] - m_points[i - 1]);
         }
@@ -52,7 +55,8 @@ private:
     std::vector<double> m_far;
 };
 
-std::vector<Vec2> placesOf(const PanelMesh& mesh, std::span<const uint32_t> points) {
+std::vector<Vec2> placesOf(const PanelMesh& mesh,
+                           std::span<const uint32_t> points) {
     std::vector<Vec2> places;
     for (const uint32_t i : points) {
         places.push_back(mesh.points[i]);
@@ -60,7 +64,8 @@ std::vector<Vec2> placesOf(const PanelMesh& mesh, std::span<const uint32_t> poin
     return places;
 }
 
-std::vector<uint32_t> pointsOf(const PanelMesh& mesh, std::size_t crease) {
+std::vector<uint32_t> pointsOf(const PanelMesh& mesh,
+                               std::size_t crease) {
     std::vector<uint32_t> points;
     for (const Hinge& hinge : mesh.hinges) {
         if (hinge.crease == crease) {
@@ -81,7 +86,14 @@ struct Known {
     double now, before;
 };
 
-void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMesh& was, std::span<const uint32_t> lineBefore, std::vector<Known> held, Vec2 shift, Moved& moved, std::optional<Known> otherwise = std::nullopt) {
+void follow(const PanelMesh& now,
+            std::span<const uint32_t> line,
+            const PanelMesh& was,
+            std::span<const uint32_t> lineBefore,
+            std::vector<Known> held,
+            Vec2 shift,
+            Moved& moved,
+            std::optional<Known> otherwise = std::nullopt) {
     if (line.size() < 2 || lineBefore.size() < 2) {
         return;
     }
@@ -113,7 +125,8 @@ void follow(const PanelMesh& now, std::span<const uint32_t> line, const PanelMes
         } else if (next == known.size()) {
             then = known.back().before + far - known.back().now;
         } else {
-            then = std::lerp(known[next - 1].before, known[next].before, (far - known[next - 1].now) / (known[next].now - known[next - 1].now));
+            then = std::lerp(known[next - 1].before, known[next].before,
+                             (far - known[next - 1].now) / (known[next].now - known[next - 1].now));
         }
         if (!moved[line[k]]) {
             moved[line[k]] = before.at(then) - now.points[line[k]] - shift;
@@ -141,14 +154,17 @@ struct Pieces {
 };
 
 // Whether a line bends at a point inside it, and does not only pass it.
-bool turnsAt(const PanelMesh& mesh, std::span<const uint32_t> line, std::size_t at) {
+bool turnsAt(const PanelMesh& mesh,
+             std::span<const uint32_t> line,
+             std::size_t at) {
     constexpr double straight = 0.996;  // the cosine of 5 degrees
     const Vec2 here = mesh.points[line[at]];
     return dot(normalized(here - mesh.points[line[at - 1]]), normalized(mesh.points[line[at + 1]] - here)) < straight;
 }
 
 // Laplace's equation on the mesh, with the weights of its triangles' angles (cotangents), by conjugate gradients.
-std::vector<Vec2> spreadOver(const PanelMesh& mesh, const Moved& known) {
+std::vector<Vec2> spreadOver(const PanelMesh& mesh,
+                             const Moved& known) {
     const std::size_t count = mesh.points.size();
     struct Side {
         uint32_t a, b;
@@ -217,13 +233,17 @@ std::vector<Vec2> spreadOver(const PanelMesh& mesh, const Moved& known) {
     return moved;
 }
 
-std::size_t pleatFolds(const PanelMesh& mesh) { return static_cast<std::size_t>(std::ranges::count_if(mesh.creases, &CreaseLine::laidShut)); }
+std::size_t pleatFolds(const PanelMesh& mesh) {
+    return static_cast<std::size_t>(std::ranges::count_if(mesh.creases, &CreaseLine::laidShut));
+}
 
 // Whether both have the same edges, whatever divides them: a mirror and a cut bring pleats, or take them, with the
 // cloth they are in.
-bool sameEdges(const PanelMesh& a, const PanelMesh& b) {
+bool sameEdges(const PanelMesh& a,
+               const PanelMesh& b) {
     const auto in = [](const PanelMesh& one, const PanelMesh& other) {
-        return std::ranges::all_of(one.edges, [&](const EdgeParticles& edge) { return std::ranges::contains(other.edges, edge.whole, &EdgeParticles::whole); });
+        return std::ranges::all_of(
+            one.edges, [&](const EdgeParticles& edge) { return std::ranges::contains(other.edges, edge.whole, &EdgeParticles::whole); });
     };
     return in(a, b) && in(b, a);
 }
@@ -255,7 +275,9 @@ std::vector<std::array<uint32_t, 3>> facingFront(const PanelMesh& shut) {
 
 // How far to move what is in `now`'s coordinates to have it in `was`'s: as the corners of sewn edges that both have
 // lie, or else as the anchors do.
-Vec2 shiftBetween(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was) {
+Vec2 shiftBetween(const PanelMesh& now,
+                  const std::vector<bool>& sewn,
+                  const PanelMesh& was) {
     Vec2 sum{};
     int counted = 0;
     for (const EdgeParticles& edge : now.edges) {
@@ -269,7 +291,8 @@ Vec2 shiftBetween(const PanelMesh& now, const std::vector<bool>& sewn, const Pan
 }
 
 // Whether a line of points turns back on itself, as an edge does whose pleats are laid shut.
-bool foldsBack(const PanelMesh& mesh, std::span<const uint32_t> line) {
+bool foldsBack(const PanelMesh& mesh,
+               std::span<const uint32_t> line) {
     for (std::size_t k = 2; k < line.size(); ++k) {
         if (dot(mesh.points[line[k]] - mesh.points[line[k - 1]], mesh.points[line[k - 1]] - mesh.points[line[k - 2]]) < 0.0) {
             return true;
@@ -294,7 +317,11 @@ std::vector<Vec2> goingOn(const std::vector<Vec2>& line) {
 }
 
 // `flat` is `laid` before its pleats were laid shut, or itself where they are as they were.
-std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat, const std::vector<bool>& sewn, const PanelMesh& was, Vec2 shift) {
+std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid,
+                                    const PanelMesh& flat,
+                                    const std::vector<bool>& sewn,
+                                    const PanelMesh& was,
+                                    Vec2 shift) {
     const bool laidShut = &laid != &flat;
     Moved moved(laid.points.size());
     if (!laidShut && laid.creases.size() == was.creases.size()) {
@@ -315,7 +342,9 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat
     }
     // Only an edge sewn at both its ends is spread evenly: one that ends at a hem grows at the hem.
     std::vector<int> meets(laid.points.size(), 0);
-    const auto isSewn = [&](const EdgeParticles& edge) { return edge.points.size() > 1 && std::ranges::all_of(edge.points, [&](uint32_t i) { return sewn[i]; }); };
+    const auto isSewn = [&](const EdgeParticles& edge) {
+        return edge.points.size() > 1 && std::ranges::all_of(edge.points, [&](uint32_t i) { return sewn[i]; });
+    };
     for (const EdgeParticles& edge : laid.edges) {
         if (isSewn(edge)) {
             ++meets[edge.points.front()], ++meets[edge.points.back()];
@@ -331,7 +360,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat
         const EdgeRef& whole = laid.edges[first].whole;
         Pieces line, before;
         line.add(laid.edges[first]);
-        while (from < laid.edges.size() && laid.edges[from].whole == whole && laid.edges[from].points.front() == line.points.back() && isSewn(laid.edges[from])) {
+        while (from < laid.edges.size() && laid.edges[from].whole == whole && laid.edges[from].points.front() == line.points.back() &&
+               isSewn(laid.edges[from])) {
             line.add(laid.edges[from++]);
         }
         for (const EdgeParticles& edge : was.edges) {
@@ -346,7 +376,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat
         // pleats lay it when an end is free.
         if (laidShut && (foldsBack(laid, line.points) || foldsBack(was, before.points))) {
             const Vec2 start = laid.points[line.points.front()], across = laid.points[line.points.back()] - start;
-            const bool held = meets[line.points.front()] > 1 && meets[line.points.back()] > 1 && line.corners.front().name == before.corners.front().name &&
+            const bool held = meets[line.points.front()] > 1 && meets[line.points.back()] > 1 &&
+                              line.corners.front().name == before.corners.front().name &&
                               line.corners.back().name == before.corners.back().name && dot(across, across) > 0.0;
             const Way wayBefore(goingOn(placesOf(was, before.points)));
             for (const uint32_t i : line.points) {
@@ -396,9 +427,11 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid, const PanelMesh& flat
     return spots;
 }
 
-} // namespace
+}  // namespace
 
-std::vector<Spot> spotsBefore(const PanelMesh& now, const std::vector<bool>& sewn, const PanelMesh& was) {
+std::vector<Spot> spotsBefore(const PanelMesh& now,
+                              const std::vector<bool>& sewn,
+                              const PanelMesh& was) {
     std::vector<Spot> spots;
     spots.reserve(now.points.size());
     if (pleatFolds(now) == pleatFolds(was) || !sameEdges(now, was)) {
@@ -420,9 +453,10 @@ std::vector<Spot> spotsBefore(const PanelMesh& now, const std::vector<bool>& sew
         if (!on.inside) {
             on = front.beyond(front.find(faces[i]), faces[i]).outline;
         }
-        spots.push_back({on.blend(was.points.data()) + faces[i] - on.blend(laidBefore.points.data()), folded.height[i] - on.blend(foldedBefore.height.data())});
+        spots.push_back({on.blend(was.points.data()) + faces[i] - on.blend(laidBefore.points.data()),
+                         folded.height[i] - on.blend(foldedBefore.height.data())});
     }
     return spots;
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

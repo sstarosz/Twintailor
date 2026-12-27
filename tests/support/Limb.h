@@ -15,7 +15,11 @@ namespace twintailor::tests {
 
 // Closed, its triangles counter-clockwise seen from outside, with `around`
 // points round it (6 at least).
-inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, int around = 14) {
+inline BodySurface limb(Vec3 from,
+                        Vec3 to,
+                        double fromRadius,
+                        double toRadius,
+                        int around = 14) {
     around = std::max(around, 6);
     constexpr int rings = 4;  // from an end's pole to its widest ring
     BodySurface surface;
@@ -50,7 +54,9 @@ inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, 
     const auto last = static_cast<std::uint32_t>(surface.points.size());
     surface.points.push_back(to + along * toRadius);
 
-    const auto at = [&](std::size_t ring, int i) { return 1 + static_cast<std::uint32_t>(ring) * around + static_cast<std::uint32_t>(i % around); };
+    const auto at = [&](std::size_t ring, int i) {
+        return 1 + static_cast<std::uint32_t>(ring) * around + static_cast<std::uint32_t>(i % around);
+    };
     for (int i = 0; i < around; ++i) {
         surface.triangles.push_back({0, at(0, i + 1), at(0, i)});
         for (std::size_t r = 0; r + 1 < profile.size(); ++r) {
@@ -62,4 +68,4 @@ inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, 
     return surface;
 }
 
-} // namespace twintailor::tests
+}  // namespace twintailor::tests

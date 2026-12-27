@@ -10,7 +10,8 @@
 
 namespace twintailor::session {
 
-std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes) {
+std::vector<TableCorner> tableCorners(const Document& doc,
+                                      const Result& shapes) {
     std::vector<TableCorner> corners;
     for (const PanelResult& result : shapes.panels) {
         if (!doc.contains(result.panel)) {
@@ -24,7 +25,8 @@ std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes)
         }
         // The end of a line is a corner of its own only where it is off the outline.
         for (const InnerPoint& point : result.pattern.points) {
-            if (const std::optional<OutlinePoint> near = nearestOnOutline(result.pattern, point.position); !near || length(near->position - point.position) > 1e-5) {
+            if (const std::optional<OutlinePoint> near = nearestOnOutline(result.pattern, point.position);
+                !near || length(near->position - point.position) > 1e-5) {
                 corners.push_back({result.panel, point.name, turned(point.position, panel.angle) + panel.at});
             }
         }
@@ -32,7 +34,10 @@ std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes)
     return corners;
 }
 
-std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners, Vec2 at, double reach, std::optional<PanelId> chosen) {
+std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners,
+                                    Vec2 at,
+                                    double reach,
+                                    std::optional<PanelId> chosen) {
     constexpr double onePlace = 1e-6;  // cm
     std::optional<TableCorner> nearest;
     double off = reach;
@@ -46,7 +51,9 @@ std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners, Vec2 a
     return nearest;
 }
 
-std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners, Vec2 corner, Vec2 opposite) {
+std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners,
+                                   Vec2 corner,
+                                   Vec2 opposite) {
     const Bounds box = *bounds(std::array{corner, opposite});
     std::vector<TableCorner> taken;
     std::ranges::copy_if(corners, std::back_inserter(taken), [&](const TableCorner& one) {
@@ -55,4 +62,4 @@ std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners, Vec2 co
     return taken;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

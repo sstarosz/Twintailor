@@ -47,7 +47,8 @@ struct LongWinded : std::bad_alloc {
 // While there is one, nothing large can be had on any thread but this one.
 // Small things still can: the library's own bookkeeping for its threads.
 struct NoMemoryElsewhere {
-    explicit NoMemoryElsewhere(std::size_t from = 4096, bool longWinded = false) {
+    explicit NoMemoryElsewhere(std::size_t from = 4096,
+                               bool longWinded = false) {
         spared = true;
         tooLarge = from;
         wordy = longWinded;
@@ -114,7 +115,10 @@ void* operator new(std::size_t size) {
     throw std::bad_alloc();
 }
 void operator delete(void* made) noexcept { giveBack(made); }
-void operator delete(void* made, std::size_t) noexcept { giveBack(made); }
+void operator delete(void* made,
+                     std::size_t) noexcept {
+    giveBack(made);
+}
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -135,9 +139,9 @@ struct Square {
 
 // A tetrahedron to wear: working out how to collide with it takes a large grid.
 std::shared_ptr<const Avatar> body() {
-    return std::make_shared<const Avatar>(
-        Avatar{.name = "body.obj",
-               .surface = {.points = {{-20, 0, -20}, {20, 0, -20}, {0, 150, 0}, {0, 0, 20}}, .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}}});
+    return std::make_shared<const Avatar>(Avatar{.name = "body.obj",
+                                                 .surface = {.points = {{-20, 0, -20}, {20, 0, -20}, {0, 150, 0}, {0, 0, 20}},
+                                                             .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}}});
 }
 
 // Frames until update() has something to tell, or a few seconds have passed.
@@ -151,12 +155,14 @@ std::optional<std::string> told(Session& session) {
     return std::nullopt;
 }
 
-bool says(const std::optional<std::string>& news, const char* words) { return news && news->find(words) != std::string::npos; }
+bool says(const std::optional<std::string>& news,
+          const char* words) {
+    return news && news->find(words) != std::string::npos;
+}
 
 }  // namespace
 
-TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and the rest goes on")
-{
+TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and the rest goes on") {
     Square start;
     start.doc.setAvatar(body());
     // Nothing of a megabyte or more: the body's grid is far larger, while the threads that mesh the panels
@@ -167,7 +173,8 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
     const std::optional<std::string> news = told(session);
     EXPECT((says(news, "avatar could not be made ready") && says(news, std::bad_alloc().what())), "told, and why");
     EXPECT((!session.update() && !session.update()), "once");
-    EXPECT((!session.bodyReady() && session.bodyProblem() == news && !session.bodyProgress()), "no body to collide with, and none being made");
+    EXPECT((!session.bodyReady() && session.bodyProblem() == news && !session.bodyProgress()),
+           "no body to collide with, and none being made");
     EXPECT((!session.clothShown() && session.simulating()), "so the cloth waits instead of falling through it");
     EXPECT((tests::change(session, [&](Document& doc) { doc.set(start.width, Expr(90)); })), "and the pattern can still be changed");
     EXPECT((!session.update() && !session.mesh()->panels.empty()), "and meshed");
@@ -178,8 +185,7 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
     EXPECT((session.bodyReady() && !session.bodyProblem()), "without the one that failed there is nothing in the way");
 }
 
-TEST_CASE("a mesh that cannot be made is said once; the one before stays, and the next change is tried again")
-{
+TEST_CASE("a mesh that cannot be made is said once; the one before stays, and the next change is tried again") {
     Square start;
     Session session(start.doc, Threading::OwnThread);
     const auto frames = [&](auto done) {
@@ -208,8 +214,7 @@ TEST_CASE("a mesh that cannot be made is said once; the one before stays, and th
     EXPECT((session.obj().has_value()), "and all is well again");
 }
 
-TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth can be started again")
-{
+TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth can be started again") {
     Square start;
     Session session(start.doc, Threading::OwnThread);
     for (int frame = 0; frame < 1000 && session.meshesMade() == 0; ++frame) {
@@ -235,8 +240,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
     EXPECT((session.clothShown() && session.cloth().time > 0.0), "and runs again");
 }
 
-TEST_CASE("a recovery copy that runs out of memory is a copy that could not be written")
-{
+TEST_CASE("a recovery copy that runs out of memory is a copy that could not be written") {
     const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER);
     std::filesystem::create_directories(folder);
     const std::u8string utf8 = folder.generic_u8string();
@@ -258,8 +262,7 @@ TEST_CASE("a recovery copy that runs out of memory is a copy that could not be w
     EXPECT((written.has_value() && hasRecovery(std::string(utf8.begin(), utf8.end()))), "with memory again, it is written at once");
 }
 
-TEST_CASE("an avatar file that runs out of memory on one of the cores gives the error to whoever read it")
-{
+TEST_CASE("an avatar file that runs out of memory on one of the cores gives the error to whoever read it") {
     if (std::thread::hardware_concurrency() <= 2) {
         SKIP("with so few cores a file is read on this thread alone");
     }
@@ -272,8 +275,7 @@ TEST_CASE("an avatar file that runs out of memory on one of the cores gives the 
     CHECK_THROWS_AS(sim::readObj(text), std::bad_alloc);
 }
 
-TEST_CASE("an undo or a redo that runs out of memory changes nothing")
-{
+TEST_CASE("an undo or a redo that runs out of memory changes nothing") {
     const Square start;
     Document one = start.doc;
     const long askedFirst = asked;
@@ -304,15 +306,15 @@ TEST_CASE("an undo or a redo that runs out of memory changes nothing")
             }
             INFO((redoing ? "redo" : "undo") << " with memory for " << allocations);
             REQUIRE(editor.document().panels().size() == 1);
-            EXPECT((width() == before && editor.step() == step && (redoing ? editor.canRedo() : editor.canUndo())), "the document and the history are as they were");
+            EXPECT((width() == before && editor.step() == step && (redoing ? editor.canRedo() : editor.canUndo())),
+                   "the document and the history are as they were");
             REQUIRE((redoing ? editor.redo() : editor.undo()));
             EXPECT((width() == after), "and with memory again it is done");
         }
     }
 }
 
-TEST_CASE("an error on the cloth's thread whose words cannot be kept is still said, and the program goes on")
-{
+TEST_CASE("an error on the cloth's thread whose words cannot be kept is still said, and the program goes on") {
     const Square start;
     Session session(start.doc, Threading::OwnThread);
     for (int frame = 0; frame < 1000 && session.meshesMade() == 0; ++frame) {
@@ -327,8 +329,7 @@ TEST_CASE("an error on the cloth's thread whose words cannot be kept is still sa
     EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
 }
 
-TEST_CASE("a cloth that failed before a restore reached it is still told of")
-{
+TEST_CASE("a cloth that failed before a restore reached it is still told of") {
     const Square start;
     const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
     const sim::Placement at = sim::arranged(start.doc, *mesh);
@@ -359,8 +360,7 @@ bool movingTakesMemory(const Document& doc) {
 }  // namespace
 
 // #194
-TEST_CASE("a change that runs out of memory while the outlines are worked out changes nothing, and says so")
-{
+TEST_CASE("a change that runs out of memory while the outlines are worked out changes nothing, and says so") {
     const Square start;
     if (movingTakesMemory(start.doc)) {
         SKIP("in this build running out of memory in a move ends the program");
@@ -394,8 +394,7 @@ TEST_CASE("a change that runs out of memory while the outlines are worked out ch
 }
 
 // #194
-TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outlines as they were")
-{
+TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outlines as they were") {
     const Square start;
     if (movingTakesMemory(start.doc)) {
         SKIP("in this build running out of memory in a move ends the program");
@@ -433,15 +432,15 @@ TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outli
             INFO("case " << what << ", the allocation after " << after);
             REQUIRE((editor.shapes().panels.size() == 1 && editor.shapes().ok()));
             if (failed) {
-                EXPECT((*asNumber(editor.document().get(start.width).value) == before && editor.version() == version), "nothing is changed");
+                EXPECT((*asNumber(editor.document().get(start.width).value) == before && editor.version() == version),
+                       "nothing is changed");
             }
         }
     }
 }
 
 // #157
-TEST_CASE("a pattern that runs out of memory while it is opened keeps the one that is open, and its cloth")
-{
+TEST_CASE("a pattern that runs out of memory while it is opened keeps the one that is open, and its cloth") {
     const Square start;
     if (movingTakesMemory(start.doc)) {
         SKIP("in this build running out of memory in a move ends the program");
@@ -468,8 +467,8 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
 }
 
 // #193
-TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on", "[slow]")
-{
+TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on",
+          "[slow]") {
     Square start;
     const PanelId second = start.doc.add(Panel{.name = "second", .at = {150, 0}});
     start.doc.add(second, Rect{.width = 50_cm, .height = 50_cm});
@@ -496,7 +495,8 @@ TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of
         }
         ++told;
         INFO("the allocation after " << after);
-        EXPECT((session.mesh()->panels.size() == 1 && session.mesh()->panels[0].panel == start.panel && !session.mesh()->panels[0].triangles.empty()),
+        EXPECT((session.mesh()->panels.size() == 1 && session.mesh()->panels[0].panel == start.panel &&
+                !session.mesh()->panels[0].triangles.empty()),
                "the mesh holds the panel that is left, as it was");
         EXPECT((!session.obj().has_value()), "an export does not pass it off as the pattern as it is");
         REQUIRE((tests::change(session, [&](Document& doc) { doc.set(start.width, Expr(90)); })));
@@ -505,8 +505,7 @@ TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of
     EXPECT((told > 0), "the mesher ran out of memory and said so");
 }
 
-TEST_CASE("running out of memory while a panel is meshed is told as that, not as an outline that crosses itself")
-{
+TEST_CASE("running out of memory while a panel is meshed is told as that, not as an outline that crosses itself") {
     const Square start(20);  // small: the mesh is made once for every allocation it takes
     if (movingTakesMemory(start.doc)) {
         SKIP("in this build running out of memory in a move ends the program");
@@ -536,8 +535,7 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
 }
 
 // #157
-TEST_CASE("a pattern file that runs out of memory while it is read is never opened in part")
-{
+TEST_CASE("a pattern file that runs out of memory while it is read is never opened in part") {
     const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER);
     std::filesystem::create_directories(folder);
     Square start;
@@ -564,8 +562,7 @@ TEST_CASE("a pattern file that runs out of memory while it is read is never open
     }
 }
 
-TEST_CASE("cloth that falls over a body asks for no more memory each time more of it comes near the skin")
-{
+TEST_CASE("cloth that falls over a body asks for no more memory each time more of it comes near the skin") {
     const Square square(60);
     const std::shared_ptr<const Avatar> worn = body();
     const sim::Body on = sim::bodyFrom(worn->surface);
@@ -587,8 +584,7 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     EXPECT((asks < 6), "less than once in ten steps");
 }
 
-TEST_CASE("cloth that falls into a heap asks for no memory after its first step, though it folds more and more")
-{
+TEST_CASE("cloth that falls into a heap asks for no memory after its first step, though it folds more and more") {
     const Square square(60);
     const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
     sim::Placement start(1);
@@ -606,8 +602,8 @@ TEST_CASE("cloth that falls into a heap asks for no memory after its first step,
     EXPECT((asks == 0), "not once");
 }
 
-TEST_CASE("two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step")
-{
+TEST_CASE(
+    "two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step") {
     const Square square(60);
     const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
     sim::Placement start(1);
@@ -633,8 +629,7 @@ TEST_CASE("two cloths worked on at once, so that the workers are busy with the o
     EXPECT((asks < 30), "less than once in a step, the start of this test's own thread with them");
 }
 
-TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for no memory again once a panel was left out and taken back")
-{
+TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for no memory again once a panel was left out and taken back") {
     Document doc;
     for (const double at : {3.0, -3.0}) {
         const PanelId panel = doc.add(Panel{.name = "sheet"});

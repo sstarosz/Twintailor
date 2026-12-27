@@ -16,15 +16,17 @@ namespace {
 // ScalePanels), and what it was like before.
 struct ScalePart {
     PanelId panel;
-    std::optional<OpId> layer{};  // the Scale layer changed; empty to add one
-    std::optional<OpId> shape{};  // the starting operation whose lengths are scaled instead of a layer
+    std::optional<OpId> layer{};      // the Scale layer changed; empty to add one
+    std::optional<OpId> shape{};      // the starting operation whose lengths are scaled instead of a layer
     double baseA = 1.0, baseB = 1.0;  // the layer's x and y, or the shape's two lengths
-    Vec2 middle{};              // the middle of its box on the table
-    Vec2 ownMiddle{};           // the same in the panel's own coordinates
-    std::optional<Vec2> anchor;  // the anchor it is placed in space by, if one is said
+    Vec2 middle{};                    // the middle of its box on the table
+    Vec2 ownMiddle{};                 // the same in the panel's own coordinates
+    std::optional<Vec2> anchor;       // the anchor it is placed in space by, if one is said
 };
 
-std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Result& shapes, PanelId panel) {
+std::expected<ScalePart, std::string> scalePartOf(const Document& doc,
+                                                  const Result& shapes,
+                                                  PanelId panel) {
     const Panel& placed = doc.get(panel);
     ScalePart part{.panel = panel, .anchor = placed.arrangement.anchor};
     if (const std::optional<Bounds> box = bounds(shapes[panel])) {
@@ -54,7 +56,9 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
     }
     // No Scale layer to change: scale the starting shape's own lengths, so nothing is added.
     // Not when an edge has a length of its own (SetLength): that would stay as it is.
-    const bool setsLengths = std::ranges::any_of(layers, [&](OpId op) { return (doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op))) || std::holds_alternative<SetLineLength>(doc.get(op)); });
+    const bool setsLengths = std::ranges::any_of(layers, [&](OpId op) {
+        return (doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op))) || std::holds_alternative<SetLineLength>(doc.get(op));
+    });
     const OpId first = layers.front();
     if (doc.enabled(first) && !setsLengths) {
         const OpData& data = doc.get(first);
@@ -79,9 +83,15 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
 }
 
 // A thousandth, so that the numbers stay readable.
-double times(double base, double factor) { return factor == 1.0 ? base : std::max(std::round(base * factor * 1000.0) / 1000.0, 0.001); }
+double times(double base,
+             double factor) {
+    return factor == 1.0 ? base : std::max(std::round(base * factor * 1000.0) / 1000.0, 0.001);
+}
 
-void scale(Document& doc, const ScalePart& part, double x, double y) {
+void scale(Document& doc,
+           const ScalePart& part,
+           double x,
+           double y) {
     if (!part.shape) {
         const OpRef<Scale> layer(part.layer ? *part.layer : doc.add(part.panel, Scale{}).id);
         doc.set(layer, &Scale::x, Expr(times(part.baseA, x)));
@@ -100,7 +110,9 @@ void scale(Document& doc, const ScalePart& part, double x, double y) {
 }
 
 // Where a panel starts a move or a turn in space from.
-std::expected<Arrangement, std::string> placeInSpace(const Document& doc, const Result& shapes, PanelId panel) {
+std::expected<Arrangement, std::string> placeInSpace(const Document& doc,
+                                                     const Result& shapes,
+                                                     PanelId panel) {
     const Panel& placed = doc.get(panel);
     if (placed.arrangement.placed) {
         return placed.arrangement;
@@ -112,16 +124,18 @@ std::expected<Arrangement, std::string> placeInSpace(const Document& doc, const 
     return first;
 }
 
-} // namespace
+}  // namespace
 
-std::expected<Nothing, std::string> MovePanels::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> MovePanels::apply(Document& doc,
+                                                      const Result&) const {
     for (const PanelId panel : panels) {
         doc.place(panel, doc.get(panel).at + by);
     }
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> TurnPanels::apply(Document& doc,
+                                                      const Result& before) const {
     for (const PanelId panel : panels) {
         static_cast<void>(doc.get(panel));  // each is there
     }
@@ -137,7 +151,8 @@ std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Resul
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> ScalePanels::apply(Document& doc,
+                                                       const Result& before) const {
     if (x == 1.0 && y == 1.0) {
         return Nothing{};
     }
@@ -155,12 +170,14 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Resu
     }
     const bool evenly = std::abs(x - y) < 1e-9;
     if (panels.size() > 1 && !evenly) {
-        return std::unexpected("several panels are scaled evenly only. Scale them the same in x and y, or click one panel to stretch it one way.");
+        return std::unexpected(
+            "several panels are scaled evenly only. Scale them the same in x and y, or click one panel to stretch it one way.");
     }
     // A circle's radius and a ring's radius are one length: there is no stretching them one way.
     for (const ScalePart& part : parts) {
         if (part.shape && !evenly && !std::holds_alternative<Rect>(doc.get(*part.shape))) {
-            return std::unexpected("a circle or a ring is scaled evenly only. Scale it the same in x and y, or change its lengths in the Attribute Editor.");
+            return std::unexpected(
+                "a circle or a ring is scaled evenly only. Scale it the same in x and y, or change its lengths in the Attribute Editor.");
         }
     }
 
@@ -222,7 +239,8 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc,
+                                                            const Result& before) const {
     std::expected<Arrangement, std::string> place = placeInSpace(doc, before, panel);
     if (!place) {
         return std::unexpected(std::move(place.error()));
@@ -233,7 +251,8 @@ std::expected<Nothing, std::string> MovePanelInSpace::apply(Document& doc, const
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc,
+                                                            const Result& before) const {
     const std::expected<Arrangement, std::string> place = placeInSpace(doc, before, panel);
     if (!place) {
         return std::unexpected(place.error());
@@ -244,11 +263,12 @@ std::expected<Nothing, std::string> TurnPanelInSpace::apply(Document& doc, const
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> PlaceFromTable::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> PlaceFromTable::apply(Document& doc,
+                                                          const Result&) const {
     // No place of its own: the editor gives it one from the table.
     const Arrangement none{.anchor = doc.get(panel).arrangement.anchor};
     doc.arrange(panel, none);
     return Nothing{};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

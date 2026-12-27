@@ -95,24 +95,28 @@ struct Meshed {
     ClothMesh mesh;
     Placement positions;
     std::size_t particles = 0, triangles = 0;
-    explicit Meshed(const Document& doc) : mesh(meshOf(doc, evaluate(doc))), positions(arranged(doc, mesh)) {
+    explicit Meshed(const Document& doc)
+        : mesh(meshOf(doc,
+                      evaluate(doc))),
+          positions(arranged(doc,
+                             mesh)) {
         for (const PanelMesh& panel : mesh.panels) {
             particles += panel.points.size(), triangles += panel.triangles.size();
         }
     }
 };
 
-} // namespace
+}  // namespace
 
-TEST_CASE("an OBJ holds every particle, its place in the pattern and its normal, and a group per panel")
-{
+TEST_CASE("an OBJ holds every particle, its place in the pattern and its normal, and a group per panel") {
     const Two start;
     const Meshed made(start.doc);
     const Obj obj = objOf(start.doc, made.mesh, made.positions);
     const Read read(obj.text);
     EXPECT((obj.panels == 2 && obj.leftOut == 0 && obj.unmeshed == 0), "both panels are written");
     EXPECT(read.firstLine == "# Twintailor, 2 panels, cm", "it says what it is, and its units");
-    EXPECT((read.v.size() == made.particles && read.vt.size() == made.particles && read.vn.size() == made.particles), "a v, a vt and a vn per particle");
+    EXPECT((read.v.size() == made.particles && read.vt.size() == made.particles && read.vn.size() == made.particles),
+           "a v, a vt and a vn per particle");
     REQUIRE(read.groups.size() == 2);
     EXPECT((read.groups[0].name == "front" && read.groups[1].name == "side"), "a group per panel, with its name");
     EXPECT((read.groups[0].faces.size() == made.mesh.panels[0].triangles.size() &&
@@ -121,8 +125,7 @@ TEST_CASE("an OBJ holds every particle, its place in the pattern and its normal,
     EXPECT(read.facesAlike, "each corner names the same v, vt and vn");
 }
 
-TEST_CASE("where a seam is closed an OBJ has one vertex for its two sides, and a place in the pattern for each; where it is open, two")
-{
+TEST_CASE("where a seam is closed an OBJ has one vertex for its two sides, and a place in the pattern for each; where it is open, two") {
     const Two start;
     Meshed made(start.doc);
     REQUIRE(made.mesh.stitches.size() > 3);
@@ -151,14 +154,15 @@ TEST_CASE("where a seam is closed an OBJ has one vertex for its two sides, and a
         return std::ranges::count_if(sides, [](const auto& side) { return side.second == 1; });
     };
     const auto open = std::ranges::count_if(edges, [](const auto& edge) { return edge.second == 1; });
-    EXPECT(open == along(made.mesh.panels[0]) + along(made.mesh.panels[1]) - 2 * (std::ssize(made.mesh.stitches) - 1), "the seam is an edge inside the garment, not its border");
+    EXPECT(open == along(made.mesh.panels[0]) + along(made.mesh.panels[1]) - 2 * (std::ssize(made.mesh.stitches) - 1),
+           "the seam is an edge inside the garment, not its border");
     const Stitch& first = made.mesh.stitches.front();
     made.positions[first.panelB][first.pointB].x += 0.1;
-    EXPECT(Read(objOf(start.doc, made.mesh, made.positions).text).v.size() == closed.v.size() + 1, "a stitch 1 mm open has a vertex on each side");
+    EXPECT(Read(objOf(start.doc, made.mesh, made.positions).text).v.size() == closed.v.size() + 1,
+           "a stitch 1 mm open has a vertex on each side");
 }
 
-TEST_CASE("an OBJ read back has the particles where they are and the same triangles")
-{
+TEST_CASE("an OBJ read back has the particles where they are and the same triangles") {
     const Two start;
     const Meshed made(start.doc);
     const Obj obj = objOf(start.doc, made.mesh, made.positions);
@@ -184,12 +188,11 @@ TEST_CASE("an OBJ read back has the particles where they are and the same triang
     EXPECT(same, "with the same corners in the same order");
 }
 
-TEST_CASE("on an avatar read from a file in metres, z up, the OBJ is in metres, z up, lined up with the file's points")
-{
+TEST_CASE("on an avatar read from a file in metres, z up, the OBJ is in metres, z up, lined up with the file's points") {
     Two start;
     // A tetrahedron about as tall as a person, as such a file has it.
     const BodySurface file{.points = {{0.4, 0.1, 0.02}, {-0.2, 0.1, 0.02}, {0.1, -0.2, 0.02}, {0.1, 0.0, 1.76}},
-                       .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
+                           .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
     const AvatarImport how = standing(file, {.unit = 100.0, .up = Axis::Z, .facing = Axis::MinusY});
     start.doc.setAvatar(std::make_shared<const Avatar>(avatarOf(file, "me.obj", how)));
     Meshed made(start.doc);
@@ -221,11 +224,11 @@ TEST_CASE("on an avatar read from a file in metres, z up, the OBJ is in metres, 
     EXPECT(turnedBack, "and the normals are turned with them");
 }
 
-TEST_CASE("an OBJ's first line says the unit of the avatar's file")
-{
+TEST_CASE("an OBJ's first line says the unit of the avatar's file") {
     Two start;
     const auto firstLine = [&](const AvatarImport& how) {
-        const BodySurface file{.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
+        const BodySurface file{.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}},
+                               .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
         start.doc.setAvatar(std::make_shared<const Avatar>(avatarOf(file, "me.obj", how)));
         const Meshed made(start.doc);
         return Read(objOf(start.doc, made.mesh, made.positions).text).firstLine;
@@ -237,8 +240,7 @@ TEST_CASE("an OBJ's first line says the unit of the avatar's file")
            "rescaled, what one unit of the file came to be");
 }
 
-TEST_CASE("an OBJ's normals are the cloth's")
-{
+TEST_CASE("an OBJ's normals are the cloth's") {
     const Two start;
     const Meshed made(start.doc);
     const Read read(objOf(start.doc, made.mesh, made.positions).text);
@@ -253,8 +255,7 @@ TEST_CASE("an OBJ's normals are the cloth's")
     EXPECT((same && at == made.particles), "one by one");
 }
 
-TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square from 0 to 1")
-{
+TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square from 0 to 1") {
     Two start;
     start.doc.turn(start.side, 90.0);  // lying down
     const Meshed made(start.doc);
@@ -282,13 +283,13 @@ TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square f
     EXPECT(std::abs((high.x - low.x) / (high.y - low.y) - width / height) < 1e-4, "the layout keeps its proportions");
     bool there = true;
     for (std::size_t k = 0; k < onTable.size(); ++k) {
-        there = there && std::abs(read.vt[k].x - (onTable[k].x - min.x) / side) < 1e-5 && std::abs(read.vt[k].y - (onTable[k].y - min.y) / side) < 1e-5;
+        there = there && std::abs(read.vt[k].x - (onTable[k].x - min.x) / side) < 1e-5 &&
+                std::abs(read.vt[k].y - (onTable[k].y - min.y) / side) < 1e-5;
     }
     EXPECT(there, "each where the table has it, up on the table being up in the square");
 }
 
-TEST_CASE("a panel left out of an OBJ is not in it, and the others keep their UVs")
-{
+TEST_CASE("a panel left out of an OBJ is not in it, and the others keep their UVs") {
     const Two start;
     const Meshed made(start.doc);
     const Read all(objOf(start.doc, made.mesh, made.positions).text);
@@ -309,8 +310,7 @@ TEST_CASE("a panel left out of an OBJ is not in it, and the others keep their UV
     EXPECT((loaded && loaded->triangles.size() == made.mesh.panels[1].triangles.size()), "and its faces count from 1 again");
 }
 
-TEST_CASE("group names are made safe for OBJ and no two are the same")
-{
+TEST_CASE("group names are made safe for OBJ and no two are the same") {
     Document doc;
     for (const char* name : {"left sleeve", "left_sleeve", "a#b\\c\td", "", "łata"}) {
         const PanelId panel = doc.add(Panel{.name = name});
@@ -326,8 +326,7 @@ TEST_CASE("group names are made safe for OBJ and no two are the same")
     EXPECT(read.groups[4].name == "łata", "letters of other languages stay");
 }
 
-TEST_CASE("a panel without cloth, one the positions do not fit and one that is gone are not written")
-{
+TEST_CASE("a panel without cloth, one the positions do not fit and one that is gone are not written") {
     Two start;
     const PanelId crossed = start.doc.add(Panel{.name = "no cloth"});
     start.doc.add(crossed, Rect{.width = 10_cm, .height = 10_cm});
@@ -347,8 +346,7 @@ TEST_CASE("a panel without cloth, one the positions do not fit and one that is g
     EXPECT(Read(none.text).v.empty(), "nothing is written for it");
 }
 
-TEST_CASE("a mirrored instance placed as its source's mirror image faces the mirrored way")
-{
+TEST_CASE("a mirrored instance placed as its source's mirror image faces the mirrored way") {
     Document doc;
     const PanelId right = doc.add(Panel{.name = "right"});
     doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
@@ -379,17 +377,21 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
 }
 
 // #349
-TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean surface: no stretched face, three different vertices to each, none twice, no edge on more than two")
-{
+TEST_CASE(
+    "an exported skirt with pleats cut across by a curved hem is one clean surface: no stretched face, three different vertices to each, none twice, no edge on more than two") {
     Document doc;
     doc.set(FabricId{}, Fabric{.thickness = 0.3_cm});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
+    doc.add(panel,
+            Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
     const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
     const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
     // A hem that sags across the front, above the hip line at the sides and below it between.
-    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});
+    const OpRef<LineBetween> hem = doc.add(
+        panel,
+        LineBetween{
+            .from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});
     doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
     const Meshed made(doc);
     const Obj obj = objOf(doc, made.mesh, made.positions);

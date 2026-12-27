@@ -11,8 +11,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("rectangle has named edges and corners")
-{
+TEST_CASE("rectangle has named edges and corners") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
@@ -29,8 +28,7 @@ TEST_CASE("rectangle has named edges and corners")
     EXPECT_NEAR((shape.position(rect.topRight()).y), (20.0), "top-right y");
 }
 
-TEST_CASE("ring sector inner edge has the requested length")
-{
+TEST_CASE("ring sector inner edge has the requested length") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
@@ -51,8 +49,7 @@ TEST_CASE("ring sector inner edge has the requested length")
     EXPECT_NEAR((shape.position(ring.outerEnd()).x), (radius + 60.0), "outer end x");
 }
 
-TEST_CASE("full circle keeps the same four edges")
-{
+TEST_CASE("full circle keeps the same four edges") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
@@ -67,8 +64,7 @@ TEST_CASE("full circle keeps the same four edges")
     EXPECT_NEAR((shape.position(ring.outerStart()).y), (shape.position(ring.outerEnd()).y), "sides coincide in y");
 }
 
-TEST_CASE("circle and its slices")
-{
+TEST_CASE("circle and its slices") {
     Document doc;
     Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
     PanelId panel = doc.add(Panel{.name = "panel"});
@@ -78,8 +74,10 @@ TEST_CASE("circle and its slices")
     EXPECT((result.ok()), "no errors");
     EXPECT((result[panel].edges.size() == 1 && result[panel].vertices.size() == 1), "a whole circle is one edge with one corner");
     EXPECT_NEAR((result[panel].length(circle.arc())), (20.0 * pi), "its length is the circumference");
-    EXPECT((encloses(result[panel], Vec2{0, 0}) && encloses(result[panel], Vec2{7, 7}) && !encloses(result[panel], Vec2{8, 8})), "inside and outside");
-    EXPECT((std::abs(bounds(result[panel])->max.x - bounds(result[panel])->min.x - 20.0) < 0.02), "as wide as its diameter, within drawing tolerance");
+    EXPECT((encloses(result[panel], Vec2{0, 0}) && encloses(result[panel], Vec2{7, 7}) && !encloses(result[panel], Vec2{8, 8})),
+           "inside and outside");
+    EXPECT((std::abs(bounds(result[panel])->max.x - bounds(result[panel])->min.x - 20.0) < 0.02),
+           "as wide as its diameter, within drawing tolerance");
 
     doc.set(sweep, 90_deg);
     result = evaluate(doc);
@@ -94,8 +92,7 @@ TEST_CASE("circle and its slices")
     EXPECT_NEAR((evaluate(plain)[p].length(whole.arc())), (10.0 * pi), "sweep defaults to a whole circle");
 }
 
-TEST_CASE("a full ring closes on itself")
-{
+TEST_CASE("a full ring closes on itself") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "ring"});
     OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
@@ -110,8 +107,7 @@ TEST_CASE("a full ring closes on itself")
     EXPECT((std::ranges::none_of(evaluate(half)[h].vertices, &Vertex::seam)), "and their ends are corners");
 }
 
-TEST_CASE("a sweep within a millionth of a degree of a full turn is a whole turn")
-{
+TEST_CASE("a sweep within a millionth of a degree of a full turn is a whole turn") {
     Document doc;
     const PanelId round = doc.add(Panel{.name = "round"});
     const OpRef<Circle> circle = doc.add(round, Circle{.radius = 10_cm, .sweep = 360.0 - 1e-7});
@@ -120,6 +116,7 @@ TEST_CASE("a sweep within a millionth of a degree of a full turn is a whole turn
 
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
-    EXPECT((result[round].vertices.size() == 1 && result[round].edge(circle.arc()).start == result[round].edge(circle.arc()).end), "a circle with no slice");
+    EXPECT((result[round].vertices.size() == 1 && result[round].edge(circle.arc()).start == result[round].edge(circle.arc()).end),
+           "a circle with no slice");
     EXPECT((result[ring].edge(sector.startSide()).seam && result[ring].edge(sector.endSide()).seam), "and a ring closed on itself");
 }

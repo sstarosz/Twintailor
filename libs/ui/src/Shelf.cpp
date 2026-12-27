@@ -48,7 +48,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Shift+T"},
 });
 
-} // namespace
+}  // namespace
 
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     m_tabs = new QTabBar(this);
@@ -94,7 +94,8 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     }
     action(SelectionMode::Panel)->setChecked(true);
 
-    const auto fileAction = [&](Icon picture, const char* objectName, const QString& text, QKeySequence::StandardKey key, const QString& tip) {
+    const auto fileAction = [&](Icon picture, const char* objectName, const QString& text, QKeySequence::StandardKey key,
+                                const QString& tip) {
         auto* made = new QAction(icon(picture), text, this);
         made->setObjectName(objectName);
         made->setShortcut(key);
@@ -122,22 +123,28 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     m_reset = new QAction(icon(Icon::Reset), "Reset the cloth", this);
     m_reset->setToolTip("Reset the cloth  ·  drop it again from where the panels are placed");
     m_resetSelected = new QAction(icon(Icon::ResetSelected), "Reset the selected panels", this);
-    m_resetSelected->setToolTip("Reset the selected panels  ·  drop only their cloth again from where they are placed;\nthe other panels keep their drape");
+    m_resetSelected->setToolTip(
+        "Reset the selected panels  ·  drop only their cloth again from where they are placed;\nthe other panels keep their drape");
     m_resetSelected->setEnabled(false);
 
     m_instance = new QAction(icon(Icon::Instance, theme::instance), "Instance", this);
-    m_instance->setToolTip("Instance  ·  a panel that follows the selected one entirely, sewn as it is.\nSeveral selected panels get one each.");
+    m_instance->setToolTip(
+        "Instance  ·  a panel that follows the selected one entirely, sewn as it is.\nSeveral selected panels get one each.");
     m_mirroredInstance = new QAction(icon(Icon::Mirror, theme::instance), "Mirrored instance", this);
-    m_mirroredInstance->setToolTip("Mirrored instance  ·  follows the selected panel, flipped left to right, sewn as it is.\nSeveral selected panels get one each.");
+    m_mirroredInstance->setToolTip(
+        "Mirrored instance  ·  follows the selected panel, flipped left to right, sewn as it is.\nSeveral selected panels get one each.");
     m_splitAtMirror = new QAction(icon(Icon::Mirror, theme::symmetry), "Split at the mirror", this);
     m_splitAtMirror->setToolTip("Split at the mirror  ·  the selected mirrored panel becomes its half and a mirrored instance of it,\n"
                                 "as two fronts that open at the middle. What was sewn to the mirrored half is sewn to the instance.");
     m_bake = new QAction(icon(Icon::FormulaToNumber, theme::formula), "Formulas to numbers", this);
-    m_bake->setToolTip("Formulas to numbers  ·  every formula of the selected panel becomes the number it comes to now,\nso that it follows no parameter. Useful on a copy.");
+    m_bake->setToolTip(
+        "Formulas to numbers  ·  every formula of the selected panel becomes the number it comes to now,\nso that it follows no parameter. Useful on a copy.");
     m_placeFromTable = new QAction(icon(Icon::Reset, theme::quiet), "Place in space from the table", this);
-    m_placeFromTable->setToolTip("Place in space from the table  ·  put the selected panel in space where the table has it, as when it was new");
+    m_placeFromTable->setToolTip(
+        "Place in space from the table  ·  put the selected panel in space where the table has it, as when it was new");
     m_sewAsSource = new QAction(icon(Icon::Instance, theme::seam), "Sew as source", this);
-    m_sewAsSource->setToolTip("Sew as source  ·  sew the selected instances as the panels they follow are sewn,\nfor seams made after the instances were");
+    m_sewAsSource->setToolTip(
+        "Sew as source  ·  sew the selected instances as the panels they follow are sewn,\nfor seams made after the instances were");
     for (QAction* panelAction : {m_instance, m_mirroredInstance, m_splitAtMirror, m_bake, m_placeFromTable, m_sewAsSource}) {
         panelAction->setEnabled(false);
     }
@@ -150,9 +157,9 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
 
     m_layoutGroup = new QActionGroup(this);
     for (const auto& [which, picture, name] : {std::tuple{ViewLayout::SpaceOnly, Icon::SpaceOnly, "3D view only"},
-                                                std::tuple{ViewLayout::TableOnly, Icon::TableOnly, "Table only"},
-                                                std::tuple{ViewLayout::SideBySide, Icon::SideBySide, "Side by side"},
-                                                std::tuple{ViewLayout::Stacked, Icon::Stacked, "Stacked"}}) {
+                                               std::tuple{ViewLayout::TableOnly, Icon::TableOnly, "Table only"},
+                                               std::tuple{ViewLayout::SideBySide, Icon::SideBySide, "Side by side"},
+                                               std::tuple{ViewLayout::Stacked, Icon::Stacked, "Stacked"}}) {
         auto* action = new QAction(icon(picture, theme::quiet), name, this);
         action->setCheckable(true);
         action->setActionGroup(m_layoutGroup);
@@ -299,4 +306,4 @@ QAction* Shelf::layout(ViewLayout which) const {
     return nullptr;
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

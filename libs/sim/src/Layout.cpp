@@ -28,8 +28,12 @@ namespace {
 class Orientation {
 public:
     explicit Orientation(const Arrangement& in)
-        : m_cosRoll(std::cos(radians(in.roll))), m_sinRoll(std::sin(radians(in.roll))), m_cosTilt(std::cos(radians(in.tilt))),
-          m_sinTilt(std::sin(radians(in.tilt))), m_cosTurn(std::cos(radians(in.turn))), m_sinTurn(std::sin(radians(in.turn))) {}
+        : m_cosRoll(std::cos(radians(in.roll))),
+          m_sinRoll(std::sin(radians(in.roll))),
+          m_cosTilt(std::cos(radians(in.tilt))),
+          m_sinTilt(std::sin(radians(in.tilt))),
+          m_cosTurn(std::cos(radians(in.turn))),
+          m_sinTurn(std::sin(radians(in.turn))) {}
 
     // Where a direction of the panel's own points in space.
     Vec3 applied(Vec3 p) const {
@@ -50,7 +54,8 @@ private:
 
 // Standing upright a step in front of the body, where the table has the spot
 // `anchor` of a panel.
-Arrangement standingWhereTheTableHasIt(const Panel& panel, Vec2 anchor) {
+Arrangement standingWhereTheTableHasIt(const Panel& panel,
+                                       Vec2 anchor) {
     const Vec2 there = onTable(panel, anchor);
     // Into [low, high): how many times round it went, and where it lands.
     const auto wrapped = [](double at, double low, double high) {
@@ -81,7 +86,9 @@ constexpr double forgiven = 1.0;  // cm of width by which a short stretch may ch
 // wrapped round.
 class Rows {
 public:
-    Rows(const PanelMesh& mesh, const Bounds& box) : m_lowest(box.min.y) {
+    Rows(const PanelMesh& mesh,
+         const Bounds& box)
+        : m_lowest(box.min.y) {
         const std::size_t count = heights(box);
         for (std::size_t k = 0; k < count; ++k) {
             const double at = height(box, k);
@@ -126,7 +133,10 @@ public:
     // where they are shut. Each height is as wide as the panel's box is there folded, as `across` says
     // (`box` as cut), so that a hem a later layer cut on a slant or curved leaves the heights it
     // shortens laid as the rest, not about a middle of their own.
-    template <class Across> Rows(const Bounds& box, const Across& across) : m_lowest(box.min.y) {
+    template <class Across>
+    Rows(const Bounds& box,
+         const Across& across)
+        : m_lowest(box.min.y) {
         const std::size_t count = heights(box);
         for (std::size_t k = 0; k < count; ++k) {
             m_rows.push_back(across(height(box, k)));
@@ -154,7 +164,8 @@ private:
         return count;
     }
     // The k-th height, just inside the box, so that the lowest and the highest rows cross the sides.
-    double height(const Bounds& box, std::size_t k) const {
+    double height(const Bounds& box,
+                  std::size_t k) const {
         return std::clamp(box.min.y + m_step * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
     }
 
@@ -167,9 +178,13 @@ private:
 // the lowest cloth within `near` of where it lies, and the floor is eased over three times that, so
 // that the cloth between pleats slopes where it climbed in a step: each point is put as high above its
 // floor as it was folded above it. `z` is each point's height as folded, `at` where it lies.
-void layersLieWhereTheyOverlap(std::span<const Vec2> at, std::span<double> z, double near) {
+void layersLieWhereTheyOverlap(std::span<const Vec2> at,
+                               std::span<double> z,
+                               double near) {
     near = std::max(near, 0.05);
-    const auto cell = [&](Vec2 p) { return std::pair{static_cast<long long>(std::floor(p.x / near)), static_cast<long long>(std::floor(p.y / near))}; };
+    const auto cell = [&](Vec2 p) {
+        return std::pair{static_cast<long long>(std::floor(p.x / near)), static_cast<long long>(std::floor(p.y / near))};
+    };
     const auto key = [](long long x, long long y) { return x * 1000003LL + y; };
     std::unordered_map<long long, std::vector<std::size_t>> grid;
     for (std::size_t i = 0; i < at.size(); ++i) {
@@ -222,14 +237,18 @@ void layersLieWhereTheyOverlap(std::span<const Vec2> at, std::span<double> z, do
 struct Opened {
     double middle, shut, open;
 };
-Opened openedAt(const PanelMesh& flat, std::span<const CreaseLine> shut, const Bounds& box, double y) {
+Opened openedAt(const PanelMesh& flat,
+                std::span<const CreaseLine> shut,
+                const Bounds& box,
+                double y) {
     const auto at = [&](std::span<const CreaseLine> creases, double x) { return laidAlongCreases(creases, flat.anchor, {x, y}, 0.0); };
     const Vec3 low = at(shut, box.min.x), high = at(shut, box.max.x);
     return {(low.x + high.x) / 2.0, length(high - low), length(at(flat.creases, box.max.x) - at(flat.creases, box.min.x))};
 }
 
 // The middle of a panel about an apex: the way from it to the panel's points, on the whole.
-std::optional<Fan> fanAbout(const PanelMesh& flat, Vec2 apex) {
+std::optional<Fan> fanAbout(const PanelMesh& flat,
+                            Vec2 apex) {
     Vec2 sum{};
     for (const Vec2 point : flat.points) {
         if (length(point - apex) > 1e-9) {
@@ -291,7 +310,8 @@ std::optional<Fan> ringOf(const PanelMesh& flat) {
         centre = a + Vec2{b.y * dot(m, m) - m.y * dot(b, b), m.x * dot(b, b) - b.x * dot(m, m)} * (1.0 / d);
     }
     for (const EdgeParticles* arc : arcs) {
-        const auto [low, high] = std::ranges::minmax(arc->points | std::views::transform([&](uint32_t i) { return length(at(i) - *centre); }));
+        const auto [low, high] =
+            std::ranges::minmax(arc->points | std::views::transform([&](uint32_t i) { return length(at(i) - *centre); }));
         if (high - low > std::max(near, 0.005 * high)) {
             return std::nullopt;
         }
@@ -306,7 +326,7 @@ std::optional<Fan> ringOf(const PanelMesh& flat) {
     return fanAbout(flat, *centre);
 }
 
-} // namespace
+}  // namespace
 
 std::optional<Fan> fanOf(const PanelMesh& flat) {
     std::vector<const CreaseLine*> across;
@@ -344,13 +364,17 @@ std::optional<Fan> fanOf(const PanelMesh& flat) {
     return fanAbout(flat, apex);
 }
 
-Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap, const std::optional<Fan>& fan) {
+Vec3 laidAlongCreases(std::span<const CreaseLine> creases,
+                      Vec2 root,
+                      Vec2 flat,
+                      double gap,
+                      const std::optional<Fan>& fan) {
     // The creases between the point and the root, the nearest the root first, each with how far its line is from it.
     struct Between {
         Vec2 from, along;
-        bool onLeft;       // the point's side is the left of the line, looking along it
+        bool onLeft;  // the point's side is the left of the line, looking along it
         bool onTheLine;
-        double turn;       // radians, the way the point's side turns about the line looking along it
+        double turn;  // radians, the way the point's side turns about the line looking along it
         double lift;
         double fromRoot;
     };
@@ -366,7 +390,9 @@ Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat,
             if (!fan) {
                 return cross(along, at - crease.start);
             }
-            const auto round = [&](Vec2 p) { return length(p - fan->apex) > 1e-9 ? std::remainder(angleOf(p - fan->apex) - fan->middle, 2.0 * std::numbers::pi) : 0.0; };
+            const auto round = [&](Vec2 p) {
+                return length(p - fan->apex) > 1e-9 ? std::remainder(angleOf(p - fan->apex) - fan->middle, 2.0 * std::numbers::pi) : 0.0;
+            };
             const double outwards = dot(along, crease.start - fan->apex) > 0.0 ? 1.0 : -1.0;
             return (round(at) - round((crease.start + crease.end) * 0.5)) * length(at - fan->apex) * outwards;
         };
@@ -381,7 +407,8 @@ Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat,
         const bool onLeft = onTheLine ? rootSide <= 0.0 : pointSide > 0.0;
         const double angle = crease.angleAt(flat);
         const double turn = radians(angle) * (onLeft ? 1.0 : -1.0);
-        between.push_back({crease.start, along, onLeft, onTheLine, turn, std::copysign(gap / 2.0 * std::sin(std::abs(radians(angle)) / 2.0), angle), std::abs(rootSide)});
+        between.push_back({crease.start, along, onLeft, onTheLine, turn,
+                           std::copysign(gap / 2.0 * std::sin(std::abs(radians(angle)) / 2.0), angle), std::abs(rootSide)});
     }
     std::ranges::sort(between, {}, &Between::fromRoot);
     Vec3 at{flat.x, flat.y, 0.0};
@@ -401,9 +428,13 @@ Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat,
     return at;
 }
 
-Vec2 onTable(const Panel& panel, Vec2 own) { return turned(own, panel.angle) + panel.at; }
+Vec2 onTable(const Panel& panel,
+             Vec2 own) {
+    return turned(own, panel.angle) + panel.at;
+}
 
-Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh) {
+Arrangement arrangementOf(const Document& doc,
+                          const PanelMesh& mesh) {
     if (!doc.contains(mesh.panel)) {
         return {};
     }
@@ -414,7 +445,8 @@ Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh) {
     return standingWhereTheTableHasIt(panel, mesh.anchor);
 }
 
-Arrangement firstPlace(const Panel& panel, const Pattern& outline) {
+Arrangement firstPlace(const Panel& panel,
+                       const Pattern& outline) {
     if (!bounds(outline)) {
         return {};
     }
@@ -426,7 +458,8 @@ Arrangement firstPlace(const Panel& panel, const Pattern& outline) {
     return place;
 }
 
-Vec2 anchorOf(const Arrangement& arrangement, const Pattern& outline) {
+Vec2 anchorOf(const Arrangement& arrangement,
+              const Pattern& outline) {
     if (arrangement.anchor) {
         return *arrangement.anchor;
     }
@@ -448,7 +481,11 @@ Arrangement mirrored(const Arrangement& arrangement) {
     return image;
 }
 
-Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before, const Pattern& after, Vec2 anchorBefore) {
+Vec2 anchorAfterChange(const Document& doc,
+                       PanelId panel,
+                       const Pattern& before,
+                       const Pattern& after,
+                       Vec2 anchorBefore) {
     // How far each sewn edge's middle moved in the panel's own coordinates.
     struct SewnEdge {
         Vec2 by;
@@ -485,8 +522,11 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
             }
         }
         const auto start = [&](std::size_t k) { return pattern.vertices[pieces[k]->start].position; };
-        const auto endBefore = [&](std::size_t k) { return pattern.vertices[pieces[(k + pieces.size() - 1) % pieces.size()]->end].position; };
-        const auto first = std::ranges::max(std::views::iota(std::size_t{0}, pieces.size()), {}, [&](std::size_t k) { return twintailor::length(start(k) - endBefore(k)); });
+        const auto endBefore = [&](std::size_t k) {
+            return pattern.vertices[pieces[(k + pieces.size() - 1) % pieces.size()]->end].position;
+        };
+        const auto first = std::ranges::max(std::views::iota(std::size_t{0}, pieces.size()), {},
+                                            [&](std::size_t k) { return twintailor::length(start(k) - endBefore(k)); });
         double length = 0.0;
         for (const Edge* const piece : pieces) {
             length += pattern.length(piece->name);
@@ -533,9 +573,14 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
     return anchorBefore + Vec2{by.x / counted, by.y / counted};
 }
 
-Vec3 inSpace(const Arrangement& arrangement, Vec3 own) { return Orientation(arrangement).applied(own); }
+Vec3 inSpace(const Arrangement& arrangement,
+             Vec3 own) {
+    return Orientation(arrangement).applied(own);
+}
 
-Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degrees) {
+Arrangement turnedAbout(const Arrangement& arrangement,
+                        Vec3 axis,
+                        double degrees) {
     const double size = length(axis);
     if (size < 1e-12) {
         return arrangement;
@@ -566,12 +611,18 @@ Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degree
     return now;
 }
 
-Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degrees, Vec3 through) {
+Arrangement turnedAbout(const Arrangement& arrangement,
+                        Vec3 axis,
+                        double degrees,
+                        Vec3 through) {
     Arrangement now = turnedAbout(arrangement, axis, degrees);
     now.at = through + Motion{.before = arrangement, .after = now}.turned(arrangement.at - through);
     return now;
 }
-Folded foldedAlong(const PanelMesh& flat, std::span<const CreaseLine> creases, const std::optional<Fan>& fan, bool flatOnItself) {
+Folded foldedAlong(const PanelMesh& flat,
+                   std::span<const CreaseLine> creases,
+                   const std::optional<Fan>& fan,
+                   bool flatOnItself) {
     Folded folded;
     folded.at.reserve(flat.points.size());
     folded.height.reserve(flat.points.size());
@@ -592,12 +643,12 @@ Folded foldedAlong(const PanelMesh& flat, std::span<const CreaseLine> creases, c
     return folded;
 }
 
-
 Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Orientation(before).undone(direction)); }
 
 Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + after.at; }
 
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
+std::vector<Vec3> arrangedPanel(const Arrangement& in,
+                                const PanelMesh& given) {
     // Creases laid shut are folded right back here, the way they turn, whatever they are pressed to.
     std::optional<PanelMesh> shutWhereLaid;
     if (std::ranges::any_of(given.creases, &CreaseLine::laidShut)) {
@@ -624,8 +675,12 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
     }
     if (creased) {
         constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
-        const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom; });
-        opening = right && std::ranges::any_of(flat.creases, [](const CreaseLine& crease) { return crease.across && std::abs(crease.angle - crease.endAngle) > 1e-6; });
+        const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) {
+            return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom;
+        });
+        opening = right && std::ranges::any_of(flat.creases, [](const CreaseLine& crease) {
+                      return crease.across && std::abs(crease.angle - crease.endAngle) > 1e-6;
+                  });
         std::vector<CreaseLine> shut = flat.creases;
         if (opening) {
             for (CreaseLine& crease : shut) {
@@ -693,9 +748,10 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
     // The front of its narrow end is where the arrangement's place is, not its anchor, so that a waist stays
     // where it is round the body when the fan is made longer, wider or fuller.
     struct Cone {
-        Vec2 apex, down;  // of the flat fan: its apex, and the way from there to its middle
+        Vec2 apex, down;                   // of the flat fan: its apex, and the way from there to its middle
         double middle = 0.0, round = 0.0;  // the angle about the apex of the folded fan's middle, and how far round it goes
-        double sine = 0.0, nearest = 0.0, share = 0.0;  // of the angle between the cone's side and its axis; how far from the apex the narrow end is
+        double sine = 0.0, nearest = 0.0,
+               share = 0.0;  // of the angle between the cone's side and its axis; how far from the apex the narrow end is
     };
     std::optional<Cone> cone;
     if (fan && bent) {
@@ -710,7 +766,13 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
         }
         if (const double round = high - low; round > 1e-6 && std::abs(wrap) > round) {
             const double middle = fan->middle + (low + high) / 2.0;
-            cone = Cone{fan->apex, unitAt(middle), middle, round, round / std::abs(wrap), nearest, std::min(1.0, (std::abs(wrap) - round) / (0.5 * round))};
+            cone = Cone{fan->apex,
+                        unitAt(middle),
+                        middle,
+                        round,
+                        round / std::abs(wrap),
+                        nearest,
+                        std::min(1.0, (std::abs(wrap) - round) / (0.5 * round))};
         }
     }
 
@@ -732,9 +794,11 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
         }
         if (cone) {
             const double out = length(point - cone->apex);
-            const double angle = std::remainder(angleOf(point - cone->apex) - cone->middle, 2.0 * std::numbers::pi) * std::abs(wrap) / cone->round;
+            const double angle =
+                std::remainder(angleOf(point - cone->apex) - cone->middle, 2.0 * std::numbers::pi) * std::abs(wrap) / cone->round;
             const double round = out * cone->sine - behind[i];
-            const Vec2 level = cone->down * ((out - cone->nearest) * std::sqrt(1.0 - cone->sine * cone->sine)) + leftOf(cone->down) * (round * std::sin(angle));
+            const Vec2 level = cone->down * ((out - cone->nearest) * std::sqrt(1.0 - cone->sine * cone->sine)) +
+                               leftOf(cone->down) * (round * std::sin(angle));
             const Vec3 onIt{level.x, level.y, (round * std::cos(angle) - cone->nearest * cone->sine) * (wrap > 0.0 ? 1.0 : -1.0)};
             p = p + (onIt - p) * cone->share;
         }
@@ -757,7 +821,10 @@ class Underneath {
 public:
     explicit Underneath(double cell) : m_cell(cell) {}
 
-    void add(Vec3 at, Vec3 out, double layerGap, double particleDistance) {
+    void add(Vec3 at,
+             Vec3 out,
+             double layerGap,
+             double particleDistance) {
         const std::size_t index = m_particles.size();
         m_particles.push_back({at, out, layerGap, particleDistance});
         m_cells[keyOf(cellOf(at))].push_back(static_cast<uint32_t>(index));
@@ -772,7 +839,8 @@ public:
         Vec3 facing;
         double layerGap = 0.0;
     };
-    std::optional<Over> over(Vec3 at, double reach) const {
+    std::optional<Over> over(Vec3 at,
+                             double reach) const {
         const std::array<long long, 3> low = cellOf(at - Vec3{reach, reach, reach}), high = cellOf(at + Vec3{reach, reach, reach});
         std::optional<Over> found;
         double nearest = reach * reach;
@@ -809,7 +877,8 @@ private:
         double layerGap = 0.0, particleDistance = 0.0;
     };
     std::array<long long, 3> cellOf(Vec3 at) const {
-        return {static_cast<long long>(std::floor(at.x / m_cell)), static_cast<long long>(std::floor(at.y / m_cell)), static_cast<long long>(std::floor(at.z / m_cell))};
+        return {static_cast<long long>(std::floor(at.x / m_cell)), static_cast<long long>(std::floor(at.y / m_cell)),
+                static_cast<long long>(std::floor(at.z / m_cell))};
     }
     // Cells within a few metres of the body, each its own key.
     static long long keyOf(std::array<long long, 3> cell) { return ((cell[0] + 4096) * 8192 + (cell[1] + 4096)) * 8192 + (cell[2] + 4096); }
@@ -854,7 +923,9 @@ std::vector<std::vector<uint32_t>> neighboursOf(const PanelMesh& mesh) {
 // layer gaps out from that cloth, along the way that cloth faces: a particle over no cloth is moved only
 // as its neighbours are. The moves are smoothed over the panel, so its shape is kept nearly, and none is
 // longer than deepestUnder and the gap.
-void movedOut(std::vector<Vec3>& at, const PanelMesh& mesh, const Underneath& underneath) {
+void movedOut(std::vector<Vec3>& at,
+              const PanelMesh& mesh,
+              const Underneath& underneath) {
     // What a particle needs: to be at least `out` along `facing` from where it was arranged.
     struct Need {
         Vec3 facing;
@@ -921,7 +992,9 @@ void movedOut(std::vector<Vec3>& at, const PanelMesh& mesh, const Underneath& un
 // Every panel moved out from the body until it lies outside the cloth of every lower wear order, each
 // particle as far as it needs (movedOut), and the panels of one wear order are moved as the panels under
 // them are.
-void wornOverLowerOrders(const Document& doc, const ClothMesh& cloth, Placement& placement) {
+void wornOverLowerOrders(const Document& doc,
+                         const ClothMesh& cloth,
+                         Placement& placement) {
     std::vector<int> orders(cloth.panels.size(), 0);
     for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
         if (doc.contains(cloth.panels[i].panel)) {
@@ -960,9 +1033,10 @@ void wornOverLowerOrders(const Document& doc, const ClothMesh& cloth, Placement&
     }
 }
 
-} // namespace
+}  // namespace
 
-Placement arranged(const Document& doc, const ClothMesh& cloth) {
+Placement arranged(const Document& doc,
+                   const ClothMesh& cloth) {
     Placement placement;
     placement.reserve(cloth.panels.size());
     for (const PanelMesh& mesh : cloth.panels) {
@@ -972,4 +1046,4 @@ Placement arranged(const Document& doc, const ClothMesh& cloth) {
     return placement;
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

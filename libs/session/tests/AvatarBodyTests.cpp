@@ -18,10 +18,9 @@ std::shared_ptr<const Avatar> ball(double radius) {
     return std::make_shared<const Avatar>(sim::avatarOf(tests::limb({0, 100, 0}, {0, 100, 0}, radius, radius), "ball.obj"));
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("another avatar is another body, there to be seen at once and ready to be met a moment later")
-{
+TEST_CASE("another avatar is another body, there to be seen at once and ready to be met a moment later") {
     AvatarBody body;
     EXPECT((body.readyFor(nullptr) && !body.follow(nullptr)), "no avatar is no work");
     const std::shared_ptr<const Avatar> small = ball(10);
@@ -39,8 +38,7 @@ TEST_CASE("another avatar is another body, there to be seen at once and ready to
     EXPECT((body.follow(ball(15)) && !body.prepared().field), "another takes its place: nothing to meet until it is ready");
 }
 
-TEST_CASE("a body shown in place of the avatar's is only shown")
-{
+TEST_CASE("a body shown in place of the avatar's is only shown") {
     AvatarBody body;
     body.follow(ball(10));
     const auto other = std::make_shared<const BodySurface>(ball(20)->surface);

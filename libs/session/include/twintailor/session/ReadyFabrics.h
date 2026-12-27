@@ -13,4 +13,4 @@ namespace twintailor::session {
 // The first is the one a new document has.
 const std::vector<Fabric>& readyFabrics();
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -61,12 +61,14 @@ static Document manyPanels() {
 
 // A closed, smooth surface with about as many triangles as an avatar: an
 // egg 30 cm wide and 60 cm tall, standing at chest height.
-static BodySurface egg(int around = 140, int rings = 70) {
+static BodySurface egg(int around = 140,
+                       int rings = 70) {
     BodySurface surface;
     for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
             const double up = pi * r / rings, turn = 2.0 * pi * a / around;
-            surface.points.push_back({15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
+            surface.points.push_back(
+                {15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
         }
     }
     const auto at = [&](int r, int a) { return static_cast<uint32_t>(r * around + a % around); };
@@ -99,7 +101,8 @@ static std::string objText(const BodySurface& surface) {
     return text;
 }
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     perf::Report report(argc, argv);
     if (!report.worthRunning()) {
         return 0;
@@ -108,7 +111,10 @@ int main(int argc, char** argv) {
     // ---- Core ----
     const Document many = manyPanels();
     report.time("evaluate 40 panels of 6 operations", 12.0, [&] { evaluate(many); });
-    report.time("copy that document (an undo step)", 0.5, [&] { Document copy = many; (void)copy; });
+    report.time("copy that document (an undo step)", 0.5, [&] {
+        Document copy = many;
+        (void)copy;
+    });
     report.time("write it as text", 3.0, [&] { toText(many); });
     const std::string text = toText(many);
     report.time("read it back", 4.0, [&] { fromText(text); });
@@ -125,7 +131,8 @@ int main(int argc, char** argv) {
     large.add(cloak, Mirror{.across = quarter.left()});
     large.add(cloak, Mirror{.across = quarter.bottom()});
     const Result outline = evaluate(large);
-    report.time("mesh a 120 x 160 cm panel at 1 cm (22,200 particles)", 100.0, [&] { meshOf(large, outline, {.particleDistance = 1_cm}); }, 3);
+    report.time(
+        "mesh a 120 x 160 cm panel at 1 cm (22,200 particles)", 100.0, [&] { meshOf(large, outline, {.particleDistance = 1_cm}); }, 3);
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     report.time("arrange its particles in space", 0.5, [&] { arranged(doc, mesh); });
 
@@ -163,7 +170,10 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 60; ++i) {
             cloth.step(scanned);
         }
-        report.time("carry the cloth over to the same mesh", 6.0, [&] { Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh); (void)carried; });
+        report.time("carry the cloth over to the same mesh", 6.0, [&] {
+            Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+            (void)carried;
+        });
     }
     // One step of a gizmo drag in 3D: the Pleated skirt sample, draped for a second, its front carried a millimetre.
     {
@@ -178,8 +188,10 @@ int main(int argc, char** argv) {
         Arrangement there = pleated.get(front).arrangement;
         there.at.x += 0.1;
         const std::vector<Moved> moved{{front, Motion{.before = pleated.get(front).arrangement, .after = there}}};
-        report.time("carry a draped pleated skirt's front through space: a step of a gizmo drag", 8.0,
-                    [&] { Cloth carried = Cloth::continued(folds, start, cloth, folds, moved); (void)carried; });
+        report.time("carry a draped pleated skirt's front through space: a step of a gizmo drag", 8.0, [&] {
+            Cloth carried = Cloth::continued(folds, start, cloth, folds, moved);
+            (void)carried;
+        });
     }
 
     // ---- The trousers sample on the project's avatar (#54) ----

@@ -21,7 +21,9 @@ class ActionLog {
 public:
     // Begins a log in `file` (UTF-8): `heading` is its first line and stays;
     // after it come the latest lines, at least `kept` of them.
-    ActionLog(std::string file, std::string heading, std::size_t kept = 500);
+    ActionLog(std::string file,
+              std::string heading,
+              std::size_t kept = 500);
 
     // Adds a line, with the seconds since the log began; line breaks become
     // spaces. What cannot be written is dropped: a log never stops the program.
@@ -48,6 +50,9 @@ std::string actionLogIn(const std::string& run);
 // without its avatar, is put beside them. Of the reports there the last `kept`
 // by name stay. Returns the new folder; empty: the run left neither, or no report
 // could be made.
-std::optional<std::string> keepCrashReport(const std::string& run, const std::string& reports, const std::string& name, std::size_t kept = 5);
+std::optional<std::string> keepCrashReport(const std::string& run,
+                                           const std::string& reports,
+                                           const std::string& name,
+                                           std::size_t kept = 5);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

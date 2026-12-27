@@ -11,10 +11,12 @@ namespace twintailor::render {
 namespace {
 
 // The surface extensions a window may need, whichever system this is.
-constexpr std::array windowExtensions{"VK_KHR_surface", "VK_KHR_win32_surface", "VK_KHR_xcb_surface", "VK_KHR_xlib_surface", "VK_KHR_wayland_surface", "VK_EXT_metal_surface"};
+constexpr std::array windowExtensions{"VK_KHR_surface",      "VK_KHR_win32_surface",   "VK_KHR_xcb_surface",
+                                      "VK_KHR_xlib_surface", "VK_KHR_wayland_surface", "VK_EXT_metal_surface"};
 
 // Those of `wanted` that are among the extensions offered.
-std::vector<const char*> offered(const std::vector<vk::ExtensionProperties>& have, std::span<const char* const> wanted) {
+std::vector<const char*> offered(const std::vector<vk::ExtensionProperties>& have,
+                                 std::span<const char* const> wanted) {
     std::vector<const char*> found;
     for (const char* name : wanted) {
         if (std::ranges::any_of(have, [&](const vk::ExtensionProperties& one) { return std::strcmp(one.extensionName, name) == 0; })) {
@@ -24,7 +26,9 @@ std::vector<const char*> offered(const std::vector<vk::ExtensionProperties>& hav
     return found;
 }
 
-std::uint32_t memoryType(const Card& card, std::uint32_t allowed, vk::MemoryPropertyFlags wanted) {
+std::uint32_t memoryType(const Card& card,
+                         std::uint32_t allowed,
+                         vk::MemoryPropertyFlags wanted) {
     const vk::PhysicalDeviceMemoryProperties memory = card.physical.getMemoryProperties();
     for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i) {
         if ((allowed & (1U << i)) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted) {
@@ -34,7 +38,7 @@ std::uint32_t memoryType(const Card& card, std::uint32_t allowed, vk::MemoryProp
     throw std::runtime_error("The graphics card has no memory of the kind needed.");
 }
 
-} // namespace
+}  // namespace
 
 std::expected<void, std::string> Card::open(bool forWindows) {
     std::vector<const char*> extensions;
@@ -56,8 +60,9 @@ std::expected<void, std::string> Card::open(bool forWindows) {
     bool found = false;
     for (vk::raii::PhysicalDevice& card : cards) {
         const std::vector<vk::QueueFamilyProperties> families = card.getQueueFamilyProperties();
-        const auto drawing = std::ranges::find_if(
-            families, [](const vk::QueueFamilyProperties& one) { return static_cast<bool>(one.queueFlags & vk::QueueFlagBits::eGraphics); });
+        const auto drawing = std::ranges::find_if(families, [](const vk::QueueFamilyProperties& one) {
+            return static_cast<bool>(one.queueFlags & vk::QueueFlagBits::eGraphics);
+        });
         if (drawing == families.end()) {
             continue;
         }
@@ -96,12 +101,14 @@ std::expected<void, std::string> Card::open(bool forWindows) {
     drawsIntoWindows = !extensions.empty() && !deviceExtensions.empty();
     queue = vk::raii::Queue(device, family, 0);
     m_pool = vk::raii::CommandPool(device, vk::CommandPoolCreateInfo(vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family));
-    m_commands = std::move(vk::raii::CommandBuffers(device, vk::CommandBufferAllocateInfo(*m_pool, vk::CommandBufferLevel::ePrimary, 1)).front());
+    m_commands =
+        std::move(vk::raii::CommandBuffers(device, vk::CommandBufferAllocateInfo(*m_pool, vk::CommandBufferLevel::ePrimary, 1)).front());
     m_done = vk::raii::Fence(device, vk::FenceCreateInfo());
     return {};
 }
 
-void Card::handOver(vk::Semaphore after, vk::Semaphore then) {
+void Card::handOver(vk::Semaphore after,
+                    vk::Semaphore then) {
     // What waits for a picture of a window is the drawing into it.
     const vk::PipelineStageFlags waitAt = vk::PipelineStageFlagBits::eColorAttachmentOutput;
     const vk::CommandBuffer list = *m_commands;
@@ -143,7 +150,10 @@ void waitBeforeGoing(const vk::raii::Device& device) {
     }
 }
 
-Buffer Buffer::of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags kind) {
+Buffer Buffer::of(const Card& card,
+                  vk::DeviceSize bytes,
+                  vk::BufferUsageFlags usage,
+                  vk::MemoryPropertyFlags kind) {
     Buffer made;
     made.buffer = vk::raii::Buffer(card.device, vk::BufferCreateInfo({}, bytes, usage, vk::SharingMode::eExclusive));
     const vk::MemoryRequirements needs = made.buffer.getMemoryRequirements();
@@ -153,7 +163,9 @@ Buffer Buffer::of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags u
     return made;
 }
 
-void Buffer::fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags usage) {
+void Buffer::fit(const Card& card,
+                 vk::DeviceSize needed,
+                 vk::BufferUsageFlags usage) {
     if (needed <= size) {
         return;
     }
@@ -164,17 +176,27 @@ void Buffer::fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags u
     *this = std::move(made);
 }
 
-Image::Image(const Card& card, vk::Extent2D extent, vk::Format format, vk::ImageUsageFlags usage, vk::ImageAspectFlags aspect) {
-    image = vk::raii::Image(card.device, vk::ImageCreateInfo({}, vk::ImageType::e2D, format, vk::Extent3D(extent, 1), 1, 1, vk::SampleCountFlagBits::e1,
-                                                             vk::ImageTiling::eOptimal, usage, vk::SharingMode::eExclusive, {}, vk::ImageLayout::eUndefined));
+Image::Image(const Card& card,
+             vk::Extent2D extent,
+             vk::Format format,
+             vk::ImageUsageFlags usage,
+             vk::ImageAspectFlags aspect) {
+    image = vk::raii::Image(card.device, vk::ImageCreateInfo({}, vk::ImageType::e2D, format, vk::Extent3D(extent, 1), 1, 1,
+                                                             vk::SampleCountFlagBits::e1, vk::ImageTiling::eOptimal, usage,
+                                                             vk::SharingMode::eExclusive, {}, vk::ImageLayout::eUndefined));
     const vk::MemoryRequirements needs = image.getMemoryRequirements();
-    memory = vk::raii::DeviceMemory(card.device, vk::MemoryAllocateInfo(needs.size, memoryType(card, needs.memoryTypeBits, vk::MemoryPropertyFlagBits::eDeviceLocal)));
+    memory = vk::raii::DeviceMemory(
+        card.device, vk::MemoryAllocateInfo(needs.size, memoryType(card, needs.memoryTypeBits, vk::MemoryPropertyFlagBits::eDeviceLocal)));
     image.bindMemory(*memory, 0);
     view = viewOf(card, *image, format, aspect);
 }
 
-vk::raii::ImageView viewOf(const Card& card, vk::Image image, vk::Format format, vk::ImageAspectFlags aspect) {
-    return {card.device, vk::ImageViewCreateInfo({}, image, vk::ImageViewType::e2D, format, {}, vk::ImageSubresourceRange(aspect, 0, 1, 0, 1))};
+vk::raii::ImageView viewOf(const Card& card,
+                           vk::Image image,
+                           vk::Format format,
+                           vk::ImageAspectFlags aspect) {
+    return {card.device,
+            vk::ImageViewCreateInfo({}, image, vk::ImageViewType::e2D, format, {}, vk::ImageSubresourceRange(aspect, 0, 1, 0, 1))};
 }
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

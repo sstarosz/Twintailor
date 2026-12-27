@@ -21,4 +21,4 @@ std::optional<Number> readNumber(std::string_view text) {
     return value;
 }
 
-} // namespace twintailor
+}  // namespace twintailor

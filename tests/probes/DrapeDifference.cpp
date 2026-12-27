@@ -58,10 +58,17 @@ struct Draped {
 };
 
 // The same on every machine and with every library: the standard library's distributions are not.
-double upTo(double most, std::mt19937_64& numbers) { return most * (static_cast<double>(numbers() >> 11) * 0x1p-52 - 1.0); }
+double upTo(double most,
+            std::mt19937_64& numbers) {
+    return most * (static_cast<double>(numbers() >> 11) * 0x1p-52 - 1.0);
+}
 
 // Start 0 is where the garment is arranged; the others are beside it.
-Draped drape(const ClothMesh& mesh, Placement start, const Body& body, double seconds, unsigned which) {
+Draped drape(const ClothMesh& mesh,
+             Placement start,
+             const Body& body,
+             double seconds,
+             unsigned which) {
     std::mt19937_64 numbers(which);
     if (which > 0) {
         for (std::size_t p = 0; p < start.size(); ++p) {
@@ -77,7 +84,12 @@ Draped drape(const ClothMesh& mesh, Placement start, const Body& body, double se
     return {.at = cloth.positions(), .fastest = cloth.fastest(), .crossings = testing::crossings(mesh, cloth.positions())};
 }
 
-std::vector<Draped> drapeAll(const ClothMesh& mesh, const Placement& start, const Body& body, double seconds, unsigned from, unsigned starts) {
+std::vector<Draped> drapeAll(const ClothMesh& mesh,
+                             const Placement& start,
+                             const Body& body,
+                             double seconds,
+                             unsigned from,
+                             unsigned starts) {
     std::vector<Draped> all(starts);
     std::atomic<unsigned> next{0};
     const auto take = [&] {
@@ -94,7 +106,10 @@ std::vector<Draped> drapeAll(const ClothMesh& mesh, const Placement& start, cons
     return all;
 }
 
-void write(const std::filesystem::path& path, const ClothMesh& mesh, double seconds, const std::vector<Draped>& all) {
+void write(const std::filesystem::path& path,
+           const ClothMesh& mesh,
+           double seconds,
+           const std::vector<Draped>& all) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, seconds);
     keeping::write(out, all.size());
@@ -102,7 +117,9 @@ void write(const std::filesystem::path& path, const ClothMesh& mesh, double seco
         keeping::write(out, one.fastest), keeping::write(out, one.crossings), keeping::writePlaces(out, mesh, one.at);
     }
 }
-std::optional<std::vector<Draped>> read(const std::filesystem::path& path, const ClothMesh& mesh, double seconds) {
+std::optional<std::vector<Draped>> read(const std::filesystem::path& path,
+                                        const ClothMesh& mesh,
+                                        double seconds) {
     std::ifstream in(path, std::ios::binary);
     double ran = 0.0;
     std::size_t count = 0;
@@ -126,7 +143,10 @@ std::optional<std::vector<Draped>> read(const std::filesystem::path& path, const
 constexpr std::size_t allPanels = static_cast<std::size_t>(-1);
 
 // The share of the particles, of one panel or of all, that lie further apart than that in the two.
-double differing(const Placement& a, const Placement& b, double apart, std::size_t only) {
+double differing(const Placement& a,
+                 const Placement& b,
+                 double apart,
+                 std::size_t only) {
     std::size_t far = 0, all = 0;
     for (std::size_t p = 0; p < a.size(); ++p) {
         if (only != allPanels && only != p) {
@@ -149,7 +169,8 @@ struct Difference {
 // apart[i][k]: drapes i and k, the first half of them of one version and the other half of the other, from the same starts in the
 // same order. Where `dealt` says so, the two drapes of a start change places. Two drapes from the same start are not compared:
 // they go alike for a while, which two starts do not.
-Difference differenceOf(const std::vector<std::vector<double>>& apart, const std::vector<char>& dealt) {
+Difference differenceOf(const std::vector<std::vector<double>>& apart,
+                        const std::vector<char>& dealt) {
     const std::size_t starts = dealt.size();
     Difference sum;
     for (std::size_t s = 0; s < starts; ++s) {
@@ -166,17 +187,23 @@ Difference differenceOf(const std::vector<std::vector<double>>& apart, const std
     return {.first = sum.first / pairs, .second = sum.second / pairs, .between = sum.between / pairs};
 }
 
-double mean(const std::vector<Draped>& all, auto what) {
-    return std::accumulate(all.begin(), all.end(), 0.0, [&](double sum, const Draped& one) { return sum + static_cast<double>(what(one)); }) / static_cast<double>(all.size());
+double mean(const std::vector<Draped>& all,
+            auto what) {
+    return std::accumulate(all.begin(), all.end(), 0.0,
+                           [&](double sum, const Draped& one) { return sum + static_cast<double>(what(one)); }) /
+           static_cast<double>(all.size());
 }
 
 struct Found {
     Difference difference;
-    double sameStart = 0.0;    // how much the two drapes from the first start differ, which is the one a user sees
-    double byChance = 0.0;     // of what chance alone gives, 95 % is below this
-    double chance = 0.0;       // the share of random deals that differ as much
+    double sameStart = 0.0;  // how much the two drapes from the first start differ, which is the one a user sees
+    double byChance = 0.0;   // of what chance alone gives, 95 % is below this
+    double chance = 0.0;     // the share of random deals that differ as much
 };
-Found find(const std::vector<Draped>& before, const std::vector<Draped>& now, double apartBy, std::size_t panel) {
+Found find(const std::vector<Draped>& before,
+           const std::vector<Draped>& now,
+           double apartBy,
+           std::size_t panel) {
     std::vector<const Draped*> all;
     for (const Draped& one : before) {
         all.push_back(&one);
@@ -204,18 +231,29 @@ Found find(const std::vector<Draped>& before, const std::vector<Draped>& now, do
     }
     std::ranges::sort(byChance);
     found.byChance = byChance[static_cast<std::size_t>(0.95 * deals)];
-    found.chance = static_cast<double>(1 + std::ranges::count_if(byChance, [&](double more) { return more >= found.difference.more() - 1e-12; })) / (deals + 1);
+    found.chance =
+        static_cast<double>(1 + std::ranges::count_if(byChance, [&](double more) { return more >= found.difference.more() - 1e-12; })) /
+        (deals + 1);
     return found;
 }
 
 double alike(const Found& found) { return 100.0 * (1.0 - std::max(0.0, found.difference.more())); }
 
-void compare(const Document& doc, const ClothMesh& mesh, const std::vector<Draped>& before, const std::vector<Draped>& now, double apartBy, const std::string& other, const std::string& name) {
+void compare(const Document& doc,
+             const ClothMesh& mesh,
+             const std::vector<Draped>& before,
+             const std::vector<Draped>& now,
+             double apartBy,
+             const std::string& other,
+             const std::string& name) {
     const Found whole = find(before, now, apartBy, allPanels);
     std::printf("  cloth more than %.0f mm apart, in two drapes:\n", apartBy * 10.0);
-    std::printf("    two starts of %-20s %5.1f %%\n    two starts of %-20s %5.1f %%\n    two starts, one of each            %5.1f %%\n    the same start in both             %5.1f %%\n", other.c_str(), 100.0 * whole.difference.first,
-                name.c_str(), 100.0 * whole.difference.second, 100.0 * whole.difference.between, 100.0 * whole.sameStart);
-    std::printf("  ALIKE %.1f %%: %s differs from %s by %.1f %% of the cloth more than by chance", alike(whole), name.c_str(), other.c_str(), 100.0 - alike(whole));
+    std::printf(
+        "    two starts of %-20s %5.1f %%\n    two starts of %-20s %5.1f %%\n    two starts, one of each            %5.1f %%\n    the same start in both             %5.1f %%\n",
+        other.c_str(), 100.0 * whole.difference.first, name.c_str(), 100.0 * whole.difference.second, 100.0 * whole.difference.between,
+        100.0 * whole.sameStart);
+    std::printf("  ALIKE %.1f %%: %s differs from %s by %.1f %% of the cloth more than by chance", alike(whole), name.c_str(),
+                other.c_str(), 100.0 - alike(whole));
     if (whole.chance <= 0.05) {
         std::printf(". That is a real difference: chance alone gives up to %.1f %%.\n", 100.0 * whole.byChance);
     } else {
@@ -231,15 +269,18 @@ void compare(const Document& doc, const ClothMesh& mesh, const std::vector<Drape
         }
     }
     std::ranges::stable_sort(panels, {}, [](const auto& panel) { return alike(panel.second); });
-    std::printf("  by panel, the least alike first:\n    %-28s %8s %14s %14s %12s\n", "", "alike", "two starts of", "one of each", "same start");
+    std::printf("  by panel, the least alike first:\n    %-28s %8s %14s %14s %12s\n", "", "alike", "two starts of", "one of each",
+                "same start");
     for (const auto& [p, found] : panels) {
-        std::printf("    %-28s %6.1f %% %12.1f %% %12.1f %% %10.1f %%%s\n", std::string(doc.get(mesh.panels[p].panel).name).c_str(), alike(found), 100.0 * found.difference.first, 100.0 * found.difference.between, 100.0 * found.sameStart,
+        std::printf("    %-28s %6.1f %% %12.1f %% %12.1f %% %10.1f %%%s\n", std::string(doc.get(mesh.panels[p].panel).name).c_str(),
+                    alike(found), 100.0 * found.difference.first, 100.0 * found.difference.between, 100.0 * found.sameStart,
                     found.chance <= 0.05 / static_cast<double>(panels.size()) ? "   a real difference" : "");
     }
 
     const auto crossed = [](const Draped& one) { return one.crossings; };
     const auto fast = [](const Draped& one) { return one.fastest; };
-    std::printf("  cloth through cloth: %.1f places on average, before %.1f; fastest at the end: %.1f cm/s, before %.1f\n", mean(now, crossed), mean(before, crossed), mean(now, fast), mean(before, fast));
+    std::printf("  cloth through cloth: %.1f places on average, before %.1f; fastest at the end: %.1f cm/s, before %.1f\n",
+                mean(now, crossed), mean(before, crossed), mean(now, fast), mean(before, fast));
     for (const auto& [of, drapes] : {std::pair{&other, &before}, std::pair{&name, &now}}) {
         std::printf("    by start, %-24s", of->c_str());
         for (const Draped& one : *drapes) {
@@ -255,9 +296,10 @@ std::optional<double> numberIn(const char* text) {
     return end != text && *end == '\0' && number > 0.0 ? std::optional(number) : std::nullopt;
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     std::filesystem::path folder;
     std::string name = "now", beside;
     std::vector<std::string> scenes;
@@ -292,14 +334,18 @@ int main(int argc, char** argv) {
         }
     }
     if (folder.empty() || scenes.empty()) {
-        return std::fprintf(stderr, "Name a folder to keep the drapes in, and samples by number or .twintail files: twintailor_drape_difference out/drapes 9 11\n"), 1;
+        return std::fprintf(
+                   stderr,
+                   "Name a folder to keep the drapes in, and samples by number or .twintail files: twintailor_drape_difference out/drapes 9 11\n"),
+               1;
     }
     std::filesystem::create_directories(folder);
 
     for (const std::string& scene : scenes) {
         Document doc;
         std::string title = scene, file = std::filesystem::path(scene).stem().string();
-        if (const std::optional<double> sample = numberIn(scene.c_str()); sample && *sample <= static_cast<double>(session::samples().size())) {
+        if (const std::optional<double> sample = numberIn(scene.c_str());
+            sample && *sample <= static_cast<double>(session::samples().size())) {
             const session::Sample& found = session::samples()[static_cast<std::size_t>(*sample) - 1];
             doc = found.build();
             title = found.name;
@@ -321,7 +367,9 @@ int main(int argc, char** argv) {
         std::printf("%s, %.1f s\n", title.c_str(), seconds);
         std::fflush(stdout);
         if (!onlyKept) {
-            write(pathOf(name), mesh, seconds, drapeAll(mesh, arranged(doc, mesh), project::avatar(), seconds, static_cast<unsigned>(from), static_cast<unsigned>(starts)));
+            write(pathOf(name), mesh, seconds,
+                  drapeAll(mesh, arranged(doc, mesh), project::avatar(), seconds, static_cast<unsigned>(from),
+                           static_cast<unsigned>(starts)));
         }
         if (beside.empty()) {
             continue;

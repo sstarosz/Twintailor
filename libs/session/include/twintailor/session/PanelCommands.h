@@ -57,7 +57,8 @@ struct DuplicatePanels {
     constexpr ChangeRules rules() const {
         return {.ifItBreaks = IfItBreaks::Allow, .grows = how == Follow::SplitAtMirror ? Grows::WhereDragged : Grows::AwayFromSeams};
     }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // Panels removed with what they hold. Whatever used one (an instance, a seam)
@@ -68,7 +69,8 @@ struct DeletePanels {
     std::vector<PanelId> panels;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

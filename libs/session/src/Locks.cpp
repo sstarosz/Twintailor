@@ -26,13 +26,15 @@ bool usesAFormula(const OpData& operation) {
 }
 
 // The instance a panel starts as, if it does.
-const Instance* instanceOf(const Document& doc, PanelId panel) {
+const Instance* instanceOf(const Document& doc,
+                           PanelId panel) {
     const std::vector<OpId> layers = doc.operations(panel);
     return layers.empty() ? nullptr : std::get_if<Instance>(&doc.get(layers.front()));
 }
 
 // Why a corner of an exact copy can't be dragged: its shape is its source's.
-std::string exactCopyLock(const Document& doc, const Instance& instance) {
+std::string exactCopyLock(const Document& doc,
+                          const Instance& instance) {
     const std::string source = doc.contains(instance.source) ? doc.get(instance.source).name : std::string("its source");
     return std::format("Locked: this panel is an exact copy of {}. Change {}, or untick Exact copy in its Instance layer.", source, source);
 }
@@ -40,7 +42,8 @@ std::string exactCopyLock(const Document& doc, const Instance& instance) {
 // The names of the parameters an operation's formulas are, "hem" or "hem and height", when each of its
 // formulas is a parameter alone (NameLength): those are changed by typing a length on the table.
 // Empty when one of them computes anything.
-std::string namedLengths(const Document& doc, const OpData& operation) {
+std::string namedLengths(const Document& doc,
+                         const OpData& operation) {
     std::vector<std::string> names;
     for (const Field& field : fields(operation)) {
         if (asNumber(field.value)) {
@@ -62,7 +65,9 @@ std::string namedLengths(const Document& doc, const OpData& operation) {
 }
 
 // Why a corner that a formula places can't be dragged, and where it is changed.
-std::string lockedBy(const Document& doc, const OpData& operation, std::string_view what) {
+std::string lockedBy(const Document& doc,
+                     const OpData& operation,
+                     std::string_view what) {
     if (const std::string named = namedLengths(doc, operation); !named.empty()) {
         return std::format("Locked: {} {}. Double-click a length on the table to change it.", what, named);
     }
@@ -72,7 +77,11 @@ std::string lockedBy(const Document& doc, const OpData& operation, std::string_v
 // Whether a formula's adjustment of `corner` is among the layers that shape `panel`: its own that are
 // on, up to `until`, and those of the panel it was cut from (up to the cut). Those of the panel it is an
 // instance of lock nothing: a drag adds a layer to the instance, and leaves the source's formulas be.
-bool adjustedByAFormula(const Document& doc, PanelId panel, const CornerRef& corner, std::optional<OpId> until = std::nullopt, int depth = 0) {
+bool adjustedByAFormula(const Document& doc,
+                        PanelId panel,
+                        const CornerRef& corner,
+                        std::optional<OpId> until = std::nullopt,
+                        int depth = 0) {
     if (depth > 16) {
         return false;  // panels made from each other in a loop
     }
@@ -108,7 +117,9 @@ struct HeldEdge {
 // on the edge later leaves it in force: the edge of that name is shorter, and the formula still
 // places the corners it moved. Those are asked of the outline as the length left it, which is worked
 // out only for a length that the edge of its name does not have at the end.
-std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc, const Result& shapes, PanelId panel) {
+std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc,
+                                          const Result& shapes,
+                                          PanelId panel) {
     std::vector<HeldEdge> held;
     const Pattern& shape = shapes[panel];
     const std::vector<OpId>& layers = doc.operations(panel);
@@ -119,16 +130,18 @@ std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc, const Result& sha
             continue;
         }
         if (shape.contains(set->edge)) {
-            if (const std::optional<LengthSetting> inForce = lengthSetBy(doc, shapes, panel, set->edge); inForce && inForce->operation == op) {
+            if (const std::optional<LengthSetting> inForce = lengthSetBy(doc, shapes, panel, set->edge);
+                inForce && inForce->operation == op) {
                 const Edge& edge = shape.edge(set->edge);
                 held.push_back({op, shape.vertices[edge.start].name, shape.vertices[edge.end].name});
                 continue;
             }
         }
-        const bool lastOfItsEdge = std::ranges::none_of(layers.begin() + static_cast<std::ptrdiff_t>(at) + 1, layers.end(), [&](OpId later) {
-            const SetLength* other = std::get_if<SetLength>(&doc.get(later));
-            return other && other->edge == set->edge && doc.enabled(later);
-        });
+        const bool lastOfItsEdge =
+            std::ranges::none_of(layers.begin() + static_cast<std::ptrdiff_t>(at) + 1, layers.end(), [&](OpId later) {
+                const SetLength* other = std::get_if<SetLength>(&doc.get(later));
+                return other && other->edge == set->edge && doc.enabled(later);
+            });
         const std::optional<double> length = valueOf(set->length, shapes);
         if (!lastOfItsEdge || !length || at + 1 == layers.size()) {
             continue;
@@ -140,7 +153,9 @@ std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc, const Result& sha
         const Edge& edge = left.edge(set->edge);
         const Vertex& start = left.vertices[edge.start];
         const Vertex& end = left.vertices[edge.end];
-        const auto stayed = [&](const Vertex& corner) { return shape.contains(corner.name) && twintailor::length(shape.position(corner.name) - corner.position) <= 1e-6; };
+        const auto stayed = [&](const Vertex& corner) {
+            return shape.contains(corner.name) && twintailor::length(shape.position(corner.name) - corner.position) <= 1e-6;
+        };
         if (stayed(start) && stayed(end)) {
             held.push_back({op, start.name, end.name});
         }
@@ -149,15 +164,24 @@ std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc, const Result& sha
 }
 
 // Why the drawn corner `drawn` can't be dragged, with the edges that formulas hold already found.
-std::string lockOf(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& drawn, const std::vector<HeldEdge>& held);
+std::string lockOf(const Document& doc,
+                   const Result& shapes,
+                   PanelId panel,
+                   const CornerRef& drawn,
+                   const std::vector<HeldEdge>& held);
 
-} // namespace
+}  // namespace
 
-std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& corner) {
+std::string cornerLock(const Document& doc,
+                       const Result& shapes,
+                       PanelId panel,
+                       const CornerRef& corner) {
     return lockOf(doc, shapes, panel, drawnSide(doc, panel, corner).corner, edgesHeldByFormulas(doc, shapes, panel));
 }
 
-std::vector<std::string> cornerLocks(const Document& doc, const Result& shapes, PanelId panel) {
+std::vector<std::string> cornerLocks(const Document& doc,
+                                     const Result& shapes,
+                                     PanelId panel) {
     const std::vector<HeldEdge> held = edgesHeldByFormulas(doc, shapes, panel);
     std::vector<std::string> locks;
     for (const Vertex& corner : shapes[panel].vertices) {
@@ -168,7 +192,11 @@ std::vector<std::string> cornerLocks(const Document& doc, const Result& shapes, 
 
 namespace {
 
-std::string lockOf(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& drawn, const std::vector<HeldEdge>& held) {
+std::string lockOf(const Document& doc,
+                   const Result& shapes,
+                   PanelId panel,
+                   const CornerRef& drawn,
+                   const std::vector<HeldEdge>& held) {
     const Instance* instance = instanceOf(doc, panel);
     if (instance && instance->exact) {
         return exactCopyLock(doc, *instance);
@@ -205,9 +233,12 @@ std::string lockOf(const Document& doc, const Result& shapes, PanelId panel, con
     return {};
 }
 
-} // namespace
+}  // namespace
 
-std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, bool endHandle) {
+std::string handleLock(const Document& doc,
+                       PanelId panel,
+                       const EdgeRef& edge,
+                       bool endHandle) {
     if (const Instance* instance = instanceOf(doc, panel); instance && instance->exact) {
         return exactCopyLock(doc, *instance);
     }
@@ -226,7 +257,9 @@ std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, 
     return {};
 }
 
-std::optional<std::string> bulgeLock(const Document& doc, PanelId panel, const EdgeRef& edge) {
+std::optional<std::string> bulgeLock(const Document& doc,
+                                     PanelId panel,
+                                     const EdgeRef& edge) {
     // On the mirrored side of a symmetric panel, the circle stands for the original edge's.
     const std::optional<OpRef<Curve>> arc = arcOf(doc, panel, drawnSide(doc, panel, edge).edge);
     if (!arc) {
@@ -241,4 +274,4 @@ std::optional<std::string> bulgeLock(const Document& doc, PanelId panel, const E
     return std::string{};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

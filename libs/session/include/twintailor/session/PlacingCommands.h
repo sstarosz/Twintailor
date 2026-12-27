@@ -25,7 +25,8 @@ struct MovePanels {
     Vec2 by;  // in cm
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // Panels turned on the table by as many degrees, about their middle
@@ -37,7 +38,8 @@ struct TurnPanels {
     double degrees;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // Panels made as many times as big, along each one's own x and y: 1 is as it
@@ -62,7 +64,8 @@ struct ScalePanels {
     double x = 1.0, y = 1.0;
 
     static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A panel carried through space, by as much in cm. One without a place of its
@@ -74,7 +77,8 @@ struct MovePanelInSpace {
     Vec3 by;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A panel turned in space: about which axis, how many degrees
@@ -89,7 +93,8 @@ struct TurnPanelInSpace {
     std::optional<Vec3> about{};
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A panel's place in space given up, so that it gets one again from where the
@@ -100,7 +105,8 @@ struct PlaceFromTable {
     PanelId panel;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

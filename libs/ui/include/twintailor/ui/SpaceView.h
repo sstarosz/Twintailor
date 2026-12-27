@@ -42,8 +42,11 @@ public:
 
     // What to show, and with which tool: it says which gizmo the selected panel shows.
     // How wide a pixel is the view says itself (SceneOptions::pixel).
-    void show(const session::Session& session, session::Tool tool, render::SceneOptions options);
-    void showTime(std::optional<double> seconds, bool sewing);
+    void show(const session::Session& session,
+              session::Tool tool,
+              render::SceneOptions options);
+    void showTime(std::optional<double> seconds,
+                  bool sewing);
     void frame();  // everything in view
 
     // How the view draws, for the help line and for tests.
@@ -57,8 +60,12 @@ public:
     const render::Picture* picture() const;
 
     // What the hands do to the camera, from whichever surface they are on.
-    void press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers keys);
-    void moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers keys);
+    void press(QPointF at,
+               Qt::MouseButton button,
+               Qt::KeyboardModifiers keys);
+    void moveTo(QPointF at,
+                Qt::MouseButtons held,
+                Qt::KeyboardModifiers keys);
     void release(Qt::MouseButton button);
     void cancel();  // forgets a drag of a panel or of the cloth
     void wheel(double steps);
@@ -85,12 +92,16 @@ public:
 signals:
     // A click (not a drag) with the left button: the panel under it, if any. With Shift or Ctrl held it is
     // Toggle: the panel joins the selected ones, or goes out of them.
-    void panelClicked(std::optional<twintailor::PanelId> panel, twintailor::session::Pick how);
+    void panelClicked(std::optional<twintailor::PanelId> panel,
+                      twintailor::session::Pick how);
     // The selected panel dragged by its gizmo or by itself: carried
     // (MoveInSpace), turned (TurnInSpace) or scaled (ScalePanel).
     void gestured(const twintailor::session::Gesture& gesture);
     // The draped cloth pulled by a particle (an index into its panel's mesh) towards `to`, in space.
-    void clothPulled(twintailor::PanelId panel, std::uint32_t point, twintailor::Vec3 to, twintailor::session::DragPhase phase);
+    void clothPulled(twintailor::PanelId panel,
+                     std::uint32_t point,
+                     twintailor::Vec3 to,
+                     twintailor::session::DragPhase phase);
     // The left button pressed on the cloth, or on a panel where it is arranged, with any tool but a measuring one,
     // playing or paused, before any drag: the spot pressed.
     void clothPressed(const twintailor::render::ClothHit& hit);
@@ -123,13 +134,13 @@ private:
     std::shared_ptr<const render::Scene> m_scene = std::make_shared<const render::Scene>();
     render::BodyShape m_body;  // made once for a body, however often the scene is
     std::optional<Bounds3> m_extent;
-    std::optional<PanelId> m_selected;          // the panel the gizmo moves
+    std::optional<PanelId> m_selected;  // the panel the gizmo moves
     // What a drag on cloth does depends on these (session::clothDrag).
     session::Tool m_tool = session::Tool::Select;
-    bool m_draped = false;                      // the cloth is simulated
-    bool m_playing = false;                     // and it runs
-    std::optional<render::Gizmo> m_gizmo;       // its gizmo where it stands, turned as it is
-    std::optional<session::GizmoMode> m_mode;   // which gizmo it shows; none: Select
+    bool m_draped = false;                     // the cloth is simulated
+    bool m_playing = false;                    // and it runs
+    std::optional<render::Gizmo> m_gizmo;      // its gizmo where it stands, turned as it is
+    std::optional<session::GizmoMode> m_mode;  // which gizmo it shows; none: Select
     bool m_framed = false;
     // What the scene was made from, to make it again only when that changed.
     struct Shown {
@@ -147,7 +158,7 @@ private:
     TapeLie m_lie = TapeLie::Level;  // how a measurement clicked now would lie: Shift says across
     bool m_more = false;             // Ctrl: the tape along the skin goes on through another spot
     bool m_joins = false;            // Shift or Ctrl: a click on a panel adds it to the selected ones, or takes it out
-    bool m_movedFromPress = false;  // the button held has moved beyond a click
+    bool m_movedFromPress = false;   // the button held has moved beyond a click
 
     // The selected panel held, by a handle of its gizmo or by a spot on it
     // (then `gizmo` is a Move gizmo at that spot and `handle` is its Middle).
@@ -156,14 +167,15 @@ private:
         render::Gizmo gizmo;
         render::GizmoHandle handle;
         bool byGizmo = true;
-        Vec3 by;               // the last move reported
-        render::Turn turn;          // the last turn reported
-        session::Factors scale;     // the last scale reported
-        bool started = false;       // the drag has been reported to begin
+        Vec3 by;                 // the last move reported
+        render::Turn turn;       // the last turn reported
+        session::Factors scale;  // the last scale reported
+        bool started = false;    // the drag has been reported to begin
     };
     std::optional<Carrying> m_carrying;
     // What such a drag reports: all of it so far, as the gizmo's mode has it.
-    static session::Gesture reportOf(const Carrying& held, session::DragPhase phase);
+    static session::Gesture reportOf(const Carrying& held,
+                                     session::DragPhase phase);
     // The draped cloth held by a particle.
     struct Pulling {
         render::ClothHit held;
@@ -175,4 +187,4 @@ private:
     std::optional<render::GizmoHandle> m_hovered;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

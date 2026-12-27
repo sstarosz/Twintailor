@@ -27,4 +27,4 @@ inline const sim::Body& avatar() {
 inline constexpr double avatarHips = 78.0;
 inline constexpr double avatarWaist = 102.0;
 
-} // namespace twintailor::project
+}  // namespace twintailor::project

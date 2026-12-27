@@ -51,4 +51,4 @@ private:
     QString m_named;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

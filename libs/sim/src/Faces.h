@@ -16,4 +16,4 @@ namespace twintailor::sim {
 // origin.
 Bounds3 boxOfFaces(const BodySurface& surface);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

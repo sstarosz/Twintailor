@@ -37,8 +37,8 @@ struct Crumpled {
     std::vector<char> leftOut;
     std::vector<uint32_t> layer;  // of each triangle, if the pattern has a crease
 
-    explicit Crumpled(uint32_t across, double flatness = 1.0)
-    {
+    explicit Crumpled(uint32_t across,
+                      double flatness = 1.0) {
         std::mt19937 random(7);
         const auto upTo = [&](double most) { return most * static_cast<double>(random() % 10000) / 10000.0; };
         for (uint32_t y = 0; y < across; ++y) {
@@ -66,22 +66,19 @@ struct Crumpled {
         leftOut.assign(at.size(), 0);
     }
     // A crease up the pattern at `x`.
-    void creaseAt(double x)
-    {
+    void creaseAt(double x) {
         crease = x;
         for (const std::array<uint32_t, 3>& f : faces) {
             layer.push_back((flat[f[0]].x + flat[f[1]].x + flat[f[2]].x) / 3.0 < x ? 0 : 1);
         }
     }
     double crease = std::numeric_limits<double>::infinity();
-    [[nodiscard]] std::vector<Touch> found(double reach) const 
-    {
+    [[nodiscard]] std::vector<Touch> found(double reach) const {
         Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}, false, {}, layer}, leftOut);
         const std::span<const Touch> near = nearby.within(at, reach);
         return {near.begin(), near.end()};
     }
-    [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const
-    {
+    [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const {
         const auto apart = [&](std::initializer_list<uint32_t> ones, std::initializer_list<uint32_t> others) {
             // Beside a crease two that lie on either side of it are no neighbours, though near in the pattern.
             const auto on = [&](double side) {
@@ -123,22 +120,23 @@ struct Crumpled {
     }
 };
 
-std::vector<Touch> sorted(std::vector<Touch> touches)
-{
+std::vector<Touch> sorted(std::vector<Touch> touches) {
     std::ranges::sort(touches, {}, [](const Touch& touch) { return std::tuple(touch.sides, touch.who); });
     return touches;
 }
 
-void expectAll(const Crumpled& cloth, double reach, const std::string& which)
-{
+void expectAll(const Crumpled& cloth,
+               double reach,
+               const std::string& which) {
     const std::vector<Touch> inTurn = cloth.foundInTurn(reach);
     EXPECT((!inTurn.empty()), which + ": some of it is near");
     EXPECT((sorted(cloth.found(reach)) == sorted(inTurn)), which + ": each pair that is near is found, once");
 }
 
 // Of `stretches` that work at once, one finds as many as `most` and the others next to nothing.
-void find(Finds<uint32_t>& finds, std::size_t stretches, uint32_t most)
-{
+void find(Finds<uint32_t>& finds,
+          std::size_t stretches,
+          uint32_t most) {
     std::vector<std::jthread> threads;
     for (std::size_t stretch = 0; stretch < stretches; ++stretch) {
         threads.emplace_back([&finds, stretch, most] {
@@ -153,8 +151,7 @@ void find(Finds<uint32_t>& finds, std::size_t stretches, uint32_t most)
     }
 }
 
-std::vector<uint32_t> allOf(const Finds<uint32_t>& finds)
-{
+std::vector<uint32_t> allOf(const Finds<uint32_t>& finds) {
     std::vector<uint32_t> all;
     for (std::size_t run = 0; run < finds.size(); ++run) {
         all.insert(all.end(), finds[run].begin(), finds[run].end());
@@ -163,10 +160,9 @@ std::vector<uint32_t> allOf(const Finds<uint32_t>& finds)
     return all;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("what stretches find in the memory they share is all there, once, also where there is more than room for")
-{
+TEST_CASE("what stretches find in the memory they share is all there, once, also where there is more than room for") {
     constexpr std::size_t stretches = 8;
     for (const uint32_t most : {0U, 1U, 256U, 257U, 5000U, 100000U}) {
         Finds<uint32_t> finds;
@@ -190,8 +186,7 @@ TEST_CASE("what stretches find in the memory they share is all there, once, also
     }
 }
 
-TEST_CASE("the search finds just the pairs that trying every pair finds")
-{
+TEST_CASE("the search finds just the pairs that trying every pair finds") {
     const Crumpled cloth(22);
     for (const double reach : {0.1, 0.7, 2.5}) {
         expectAll(cloth, reach, "crumpled cloth");
@@ -225,8 +220,7 @@ TEST_CASE("the search finds just the pairs that trying every pair finds")
 }
 
 // #248
-TEST_CASE("the search finds neighbours too where the cloth is folded between them, if it is asked to")
-{
+TEST_CASE("the search finds neighbours too where the cloth is folded between them, if it is asked to") {
     const Crumpled cloth(22);
     constexpr double reach = 0.7;
     Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, {}, {}, true}, cloth.leftOut);
@@ -245,7 +239,10 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
         if (nearest == 0.0 || nearest >= 1.5 || nearestOf(touch, cloth.at).apart >= reach) {
             return;
         }
-        const auto between = [&](const auto& places) { return length((touch.sides ? places[touch.who[0]] + places[touch.who[1]] : places[touch.who[0]] * 3.0) - places[touch.who[2]] - places[touch.who[3]] - (touch.sides ? decltype(places[0] - places[0]){} : places[touch.who[1]])); };
+        const auto between = [&](const auto& places) {
+            return length((touch.sides ? places[touch.who[0]] + places[touch.who[1]] : places[touch.who[0]] * 3.0) - places[touch.who[2]] -
+                          places[touch.who[3]] - (touch.sides ? decltype(places[0] - places[0]){} : places[touch.who[1]]));
+        };
         if (between(cloth.at) < 0.8 * between(cloth.flat)) {
             expected.push_back(touch);
         }
@@ -262,11 +259,11 @@ TEST_CASE("the search finds neighbours too where the cloth is folded between the
     }
     EXPECT((others > 0 && expected.size() > others), "some of what is near are neighbours, some are not");
     EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "each pair is found, once");
-    EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others), "and the neighbours are said to be ones");
+    EXPECT((static_cast<std::size_t>(std::ranges::count(found, true, &Touch::neighbours)) == expected.size() - others),
+           "and the neighbours are said to be ones");
 }
 
-TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not")
-{
+TEST_CASE("neighbours on either side of a pressed crease are passed by, those on one side of it are not") {
     const Crumpled cloth(22);
     // A crease along a line of particles across the sheet: every side whose two ends lie on it.
     const double line = cloth.flat[cloth.flat.size() / 2].x;
@@ -300,8 +297,7 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     EXPECT((neighbours(creased) == expected), "those across it are passed by, and no others");
 }
 
-TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
-{
+TEST_CASE("the search passes by a pair that is frozen on both sides, and no other") {
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
     std::fill_n(frozen.begin(), frozen.size() / 2, char{1});
@@ -314,21 +310,21 @@ TEST_CASE("the search passes by a pair that is frozen on both sides, and no othe
     EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "those that are, and no others");
 }
 
-TEST_CASE("the search lists what it finds in the same order each time")
-{
+TEST_CASE("the search lists what it finds in the same order each time") {
     const Crumpled cloth(22);
     const std::vector<Touch> first = cloth.found(0.7);
     static_cast<void>(Crumpled(16).found(2.5));
     EXPECT((cloth.found(0.7) == first), "another search between does not change it");
     for (const Touch& touch : first) {
-        const bool right = touch.sides ? cloth.sides[touch.which[0]] == std::array{touch.who[0], touch.who[1]} && cloth.sides[touch.which[1]] == std::array{touch.who[2], touch.who[3]}
-                                       : touch.which[0] == touch.who[0] && cloth.faces[touch.which[1]] == std::array{touch.who[1], touch.who[2], touch.who[3]};
+        const bool right = touch.sides ? cloth.sides[touch.which[0]] == std::array{touch.who[0], touch.who[1]} &&
+                                             cloth.sides[touch.which[1]] == std::array{touch.who[2], touch.who[3]}
+                                       : touch.which[0] == touch.who[0] &&
+                                             cloth.faces[touch.which[1]] == std::array{touch.who[1], touch.who[2], touch.who[3]};
         REQUIRE(right);
     }
 }
 
-TEST_CASE("a search that lists only what is close tells of the rest when asked")
-{
+TEST_CASE("a search that lists only what is close tells of the rest when asked") {
     constexpr double reach = 1.6, close = 0.9, near = 0.6, piercing = 0.3;
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
@@ -356,12 +352,17 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     }
     expected.clear();
     std::ranges::copy_if(all, std::back_inserter(expected), [&](const Touch& touch) {
-        const auto most = [&](std::size_t from, std::size_t to) { return *std::max_element(touch.who.begin() + static_cast<std::ptrdiff_t>(from), touch.who.begin() + static_cast<std::ptrdiff_t>(to), [&](uint32_t a, uint32_t b) { return moved[a] < moved[b]; }); };
+        const auto most = [&](std::size_t from, std::size_t to) {
+            return *std::max_element(touch.who.begin() + static_cast<std::ptrdiff_t>(from),
+                                     touch.who.begin() + static_cast<std::ptrdiff_t>(to),
+                                     [&](uint32_t a, uint32_t b) { return moved[a] < moved[b]; });
+        };
         const std::size_t first = touch.sides ? 2 : 1;
         return touch.apart >= close && touch.apart - moved[most(0, first)] - moved[most(first, 4)] < near;
     });
     EXPECT((!expected.empty()), "some of the rest may have come near");
-    EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, std::vector<double>(moved.size(), 0.0), near), expected)), "and is found, in the same order");
+    EXPECT((std::ranges::equal(some.farPairs(cloth.at, moved, std::vector<double>(moved.size(), 0.0), near), expected)),
+           "and is found, in the same order");
 
     std::vector<double> nearest(cloth.at.size(), std::numeric_limits<double>::infinity());
     for (const Touch& touch : all) {
@@ -374,7 +375,8 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     }
 
     const auto goesThrough = [&](uint32_t side, uint32_t face) {
-        const Vec3 a = now[cloth.sides[side][0]], b = now[cloth.sides[side][1]], p = now[cloth.faces[face][0]], q = now[cloth.faces[face][1]], r = now[cloth.faces[face][2]];
+        const Vec3 a = now[cloth.sides[side][0]], b = now[cloth.sides[side][1]], p = now[cloth.faces[face][0]],
+                   q = now[cloth.faces[face][1]], r = now[cloth.faces[face][2]];
         const auto turn = [](Vec3 one, Vec3 two, Vec3 three, Vec3 from) { return dot(cross(two - one, three - one), from - one) > 0.0; };
         const bool round = turn(a, b, p, q);
         return turn(p, q, r, a) != turn(p, q, r, b) && turn(a, b, q, r) == round && turn(a, b, r, p) == round;
@@ -412,8 +414,7 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     EXPECT((through > 0), "cloth goes through cloth after it moved, and each place is among those that may");
 }
 
-TEST_CASE("a search that lists only what is close still lists every folded neighbour")
-{
+TEST_CASE("a search that lists only what is close still lists every folded neighbour") {
     constexpr double reach = 1.6, close = 0.4;
     const Crumpled cloth(22);
     const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}, true};
@@ -424,13 +425,13 @@ TEST_CASE("a search that lists only what is close still lists every folded neigh
     some.putInOrder();
     std::vector<Touch> expected;
     std::ranges::copy_if(all, std::back_inserter(expected), [&](const Touch& touch) { return touch.neighbours || touch.apart < close; });
-    EXPECT((std::ranges::any_of(expected, [&](const Touch& touch) { return touch.neighbours && touch.apart >= close; })), "some folded neighbours are further apart than what is close");
+    EXPECT((std::ranges::any_of(expected, [&](const Touch& touch) { return touch.neighbours && touch.apart >= close; })),
+           "some folded neighbours are further apart than what is close");
     EXPECT((expected.size() < all.size()), "some of the rest is not listed");
     EXPECT((std::ranges::equal(some.all(), expected)), "the neighbours are listed all the same, in the same order");
 }
 
-TEST_CASE("what is sewn together passes by each other's neighbours")
-{
+TEST_CASE("what is sewn together passes by each other's neighbours") {
     const Crumpled cloth(22);
     // The first particle sewn to one a turn of the roll further on, where the cloth lies on it.
     constexpr uint32_t further = 13;
@@ -439,7 +440,9 @@ TEST_CASE("what is sewn together passes by each other's neighbours")
     std::fill_n(sewnFirst.begin() + 1, further, 1U);
     Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo, {}}, cloth.leftOut);
     const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
-    const auto nextTo = [&](uint32_t i, uint32_t to) { return dot(cloth.flat[i] - cloth.flat[to], cloth.flat[i] - cloth.flat[to]) < 1.5 * 1.5; };
+    const auto nextTo = [&](uint32_t i, uint32_t to) {
+        return dot(cloth.flat[i] - cloth.flat[to], cloth.flat[i] - cloth.flat[to]) < 1.5 * 1.5;
+    };
     std::vector<Touch> expected = cloth.foundInTurn(1.5);
     std::erase_if(expected, [&](const Touch& touch) {
         const std::size_t firsts = touch.sides ? 2 : 1;
@@ -458,8 +461,7 @@ TEST_CASE("what is sewn together passes by each other's neighbours")
     EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "those, and no others");
 }
 
-TEST_CASE("a place that is no number stops neither the search nor what is near elsewhere")
-{
+TEST_CASE("a place that is no number stops neither the search nor what is near elsewhere") {
     Crumpled cloth(16);
     cloth.at[5].x = std::numeric_limits<double>::quiet_NaN();
     cloth.at[77].z = std::numeric_limits<double>::infinity();

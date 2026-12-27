@@ -4,7 +4,8 @@
 
 namespace twintailor::ui {
 
-bool Application::notify(QObject* receiver, QEvent* event) {
+bool Application::notify(QObject* receiver,
+                         QEvent* event) {
     try {
         return QApplication::notify(receiver, event);
     } catch (const std::exception& problem) {
@@ -21,4 +22,4 @@ bool Application::notify(QObject* receiver, QEvent* event) {
     return true;  // the event is done with
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

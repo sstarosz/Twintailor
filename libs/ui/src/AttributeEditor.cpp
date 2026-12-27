@@ -48,20 +48,32 @@ namespace twintailor::ui {
 namespace {
 
 // A layer's card: lighter when open, and outlined brighter while the panel is shown as of that step.
-QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
+QString cardStyle(const QString& selector,
+                  bool open,
+                  bool lookedBackTo) {
     return QString("%1 { background: %2; border: 1px solid %3; border-radius: 6px; }")
-        .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
+        .arg(selector, open ? theme::header.name() : theme::panel.name(),
+             (lookedBackTo ? theme::cardEdgeViewed
+              : open       ? theme::cardEdgeOpen
+                           : theme::cardEdge)
+                 .name());
 }
 
 // The band a card's icon and name sit on, a little darker than the card: all of it lights under the pointer,
 // not the name in a box of its own.
-QString bandStyle(const QString& band, const QString& name, bool open) {
-    return QString("%1 { background: %2; border-radius: 5px; } %1:hover { background: %3; } %4:hover { background: transparent; border: 1px solid transparent; }")
+QString bandStyle(const QString& band,
+                  const QString& name,
+                  bool open) {
+    return QString(
+               "%1 { background: %2; border-radius: 5px; } %1:hover { background: %3; } %4:hover { background: transparent; border: 1px solid transparent; }")
         .arg(band, (open ? theme::cardBandOpen : theme::cardBand).name(), theme::hoveredBand.name(), name);
 }
 
 // A seam's card, open with its numbers to change or closed to its one line.
-void openSeamCard(QFrame& card, QFrame& head, QWidget& folding, bool open) {
+void openSeamCard(QFrame& card,
+                  QFrame& head,
+                  QWidget& folding,
+                  bool open) {
     card.setStyleSheet(cardStyle("QFrame#" + card.objectName(), open, false));
     card.layout()->setContentsMargins(0, 0, 0, open ? 8 : 0);
     head.setStyleSheet(bandStyle("#seamHead", "#seamName", open));
@@ -72,7 +84,13 @@ void openSeamCard(QFrame& card, QFrame& head, QWidget& folding, bool open) {
 // small and quiet at its right end, in the room the words leave.
 class ElidedButton : public QPushButton {
 public:
-    ElidedButton(const QString& words, QWidget* parent, const QString& note = {}) : QPushButton(words, parent), m_words(words), m_note(note) {
+    ElidedButton(const QString& words,
+                 QWidget* parent,
+                 const QString& note = {})
+        : QPushButton(words,
+                      parent),
+          m_words(words),
+          m_note(note) {
         setAccessibleDescription(note);
     }
 
@@ -106,7 +124,8 @@ private:
 };
 
 // A name before what it names, quieter than it.
-QLabel* quietLabel(const QString& words, QWidget* parent) {
+QLabel* quietLabel(const QString& words,
+                   QWidget* parent) {
     auto* label = new QLabel(words, parent);
     label->setStyleSheet(theme::textColour(theme::quiet));
     return label;
@@ -119,7 +138,7 @@ QGridLayout* gridIn(const Section& section) {
     return grid;
 }
 
-} // namespace
+}  // namespace
 
 AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     setObjectName("attributeEditor");
@@ -175,17 +194,24 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     // Lengths in cm, turns in degrees. Each section's numbers are in the order of its fields.
     using session::SpaceField;
     m_spaceSection = placeSection("In space", {"Position", "Rotation", "Wrap"},
-                                  {{SpaceField::X, "x", Unit::Length, 0, 0}, {SpaceField::Y, "y", Unit::Length, 0, 1}, {SpaceField::Z, "z", Unit::Length, 0, 2},
-                                   {SpaceField::Turn, "Turn (about y)", Unit::Angle, 1, 0}, {SpaceField::Tilt, "Tilt", Unit::Angle, 1, 1},
-                                   {SpaceField::Roll, "Roll", Unit::Angle, 1, 2}, {SpaceField::Wrap, "Wrap", Unit::Angle, 2, 0}},
+                                  {{SpaceField::X, "x", Unit::Length, 0, 0},
+                                   {SpaceField::Y, "y", Unit::Length, 0, 1},
+                                   {SpaceField::Z, "z", Unit::Length, 0, 2},
+                                   {SpaceField::Turn, "Turn (about y)", Unit::Angle, 1, 0},
+                                   {SpaceField::Tilt, "Tilt", Unit::Angle, 1, 1},
+                                   {SpaceField::Roll, "Roll", Unit::Angle, 1, 2},
+                                   {SpaceField::Wrap, "Wrap", Unit::Angle, 2, 0}},
                                   m_space);
     using session::TableField;
     m_tableSection = placeSection("On the table", {"Position", "Rotation"},
-                                  {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
+                                  {{TableField::X, "x", Unit::Length, 0, 0},
+                                   {TableField::Y, "y", Unit::Length, 0, 1},
+                                   {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
                                   m_table);
 
     // A number that every selected panel is given, and the line of what they have beneath it.
-    const auto panelNumber = [this](QGridLayout* grid, int row, Unit unit, const char* name, double dragStep, const Limits& limits, ValueLine*& line, auto typed, auto dragged) {
+    const auto panelNumber = [this](QGridLayout* grid, int row, Unit unit, const char* name, double dragStep, const Limits& limits,
+                                    ValueLine*& line, auto typed, auto dragged) {
         auto* field = new ValueField(unit, grid->parentWidget());
         field->setObjectName(name);
         field->setDragStep(dragStep);
@@ -196,12 +222,12 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         grid->setColumnStretch(1, 1);
         connect(field, &ValueField::typed, this, [this, typed](const QString& text) {
             if (m_panel) {
-                emit (this->*typed)(*m_panel, text);
+                emit(this->*typed)(*m_panel, text);
             }
         });
         connect(field, &ValueField::dragged, this, [this, dragged](double value, session::DragPhase phase) {
             if (m_panel) {
-                emit (this->*dragged)(*m_panel, value, phase);
+                emit(this->*dragged)(*m_panel, value, phase);
             }
         });
         return field;
@@ -224,15 +250,16 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     grainName->setToolTip("Which way the fabric's warp runs in this panel: 0° is straight up in the panel, 90° across it, 45° on the bias. "
                           "View > Grain on the table shows it as an arrow. Several panels selected take it together.");
     ofPanel->addWidget(grainName, 1, 0);
-    m_grain = panelNumber(ofPanel, 1, Unit::Angle, "panelGrain", 1.0, Limits::between(-180.0, 180.0), m_grainLine, &AttributeEditor::grainTyped, &AttributeEditor::grainDragged);
+    m_grain = panelNumber(ofPanel, 1, Unit::Angle, "panelGrain", 1.0, Limits::between(-180.0, 180.0), m_grainLine,
+                          &AttributeEditor::grainTyped, &AttributeEditor::grainDragged);
     column->addWidget(m_panelFabricSection);
 
     // Which cloth this panel is worn over: a jacket's panels over a shirt's.
     m_wornSection = new Section("Worn", m_page);
     QGridLayout* worn = gridIn(*m_wornSection);
     worn->addWidget(quietLabel("Order", m_wornSection->content()), 0, 0);
-    m_wearOrder = panelNumber(worn, 0, Unit::None, "wearOrder", 0.05, Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)), m_wearOrderLine,
-                              &AttributeEditor::wearOrderTyped, &AttributeEditor::wearOrderDragged);
+    m_wearOrder = panelNumber(worn, 0, Unit::None, "wearOrder", 0.05, Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)),
+                              m_wearOrderLine, &AttributeEditor::wearOrderTyped, &AttributeEditor::wearOrderDragged);
     m_wearOrder->setToolTip("0 is worn next to the body, 1 over it: give a jacket's panels 1 over a shirt's 0. "
                             "A panel starts outside the cloth of every lower order. Several panels selected take it together.");
     m_wornSection->setOpen(false);
@@ -242,12 +269,15 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     m_particlesSection = new Section("Particles", m_page);
     QGridLayout* particles = gridIn(*m_particlesSection);
     particles->addWidget(quietLabel("Distance", m_particlesSection->content()), 0, 0);
-    m_distance = panelNumber(particles, 0, Unit::Length, "particleDistance", 0.05, Limits::between(finestParticleDistance, coarsestParticleDistance), m_distanceLine,
-                             &AttributeEditor::particleDistanceTyped, &AttributeEditor::particleDistanceDragged);
-    m_distance->setToolTip("Roughly how far apart this panel's cloth particles are, and those of every other selected panel. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
+    m_distance =
+        panelNumber(particles, 0, Unit::Length, "particleDistance", 0.05, Limits::between(finestParticleDistance, coarsestParticleDistance),
+                    m_distanceLine, &AttributeEditor::particleDistanceTyped, &AttributeEditor::particleDistanceDragged);
+    m_distance->setToolTip(
+        "Roughly how far apart this panel's cloth particles are, and those of every other selected panel. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
     m_meshCounts = quietLabel({}, m_particlesSection->content());
     m_meshCounts->setObjectName("meshCounts");
-    m_meshCounts->setToolTip("The cloth of the selected panels. Select several (Ctrl-click, or a box round them) and the distance is given to them all, in one undo step.");
+    m_meshCounts->setToolTip(
+        "The cloth of the selected panels. Select several (Ctrl-click, or a box round them) and the distance is given to them all, in one undo step.");
     // Cut off at the dock's edge: long counts do not widen the editor, which would move what is in it.
     m_meshCounts->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     particles->addWidget(m_meshCounts, 2, 0, 1, 2);
@@ -260,7 +290,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     simulation->addWidget(quietLabel("Ground", m_simulationSection->content()), 0, 0);
     m_ground = new QCheckBox(m_simulationSection->content());
     m_ground->setObjectName("groundOn");
-    m_ground->setToolTip("The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
+    m_ground->setToolTip(
+        "The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
     simulation->addWidget(m_ground, 0, 1);
     simulation->setColumnStretch(1, 1);
     connect(m_ground, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
@@ -281,8 +312,10 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         connect(button, &QPushButton::clicked, this, [this, back] { pickColour(back); });
         return button;
     };
-    m_front = colourButton(0, "Front", "fabricFront", "The colour of the fabric's front, in 3D and on the table. Click to pick another.", false);
-    m_back = colourButton(1, "Back", "fabricBack", "The colour of the fabric's back. Until one is picked, it is a darker shade of the front.", true);
+    m_front =
+        colourButton(0, "Front", "fabricFront", "The colour of the fabric's front, in 3D and on the table. Click to pick another.", false);
+    m_back = colourButton(1, "Back", "fabricBack",
+                          "The colour of the fabric's back. Until one is picked, it is a darker shade of the front.", true);
     m_backAsFront = smallButton(Icon::Reset, theme::text, "Make the back a darker shade of the front again", m_lookSection->content());
     m_backAsFront->setObjectName("fabricBackAsFront");
     look->addWidget(m_backAsFront, 1, 2);
@@ -299,20 +332,30 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         double dragStep;
     };
     static constexpr std::array<Said, fabricNumbers.size()> said{{
-        {"Thickness", "How thick the fabric is: 0.02 cm is a silk, 0.1 cm a denim, 0.3 cm a wool coating. The 3D view draws the cloth this thick; "
-                      "layers of cloth that touch lie this far apart.", 0.01},
+        {"Thickness",
+         "How thick the fabric is: 0.02 cm is a silk, 0.1 cm a denim, 0.3 cm a wool coating. The 3D view draws the cloth this thick; "
+         "layers of cloth that touch lie this far apart.",
+         0.01},
         {"Weight", "What a square metre weighs: 70 g/m² is a silk, 200 a shirt, 350 a denim.", 2.0},
-        {"Stiffness, warp", "How hard it is to bend so that its warp curves, the threads that run with the grain: 1 µN·m is a silk or a jersey, "
-                            "5 a shirt, 11 a wool suiting, 36 a denim.", 0.1},
+        {"Stiffness, warp",
+         "How hard it is to bend so that its warp curves, the threads that run with the grain: 1 µN·m is a silk or a jersey, "
+         "5 a shirt, 11 a wool suiting, 36 a denim.",
+         0.1},
         {"Stiffness, weft", "The same for its weft, the threads across the grain: mostly less, 18 µN·m for a denim.", 0.1},
         {"Friction", "How firmly it holds on the body, the floor and other cloth: 0 slides freely, 0.2 is a silk, 0.4 a denim.", 0.005},
-        {"Stretch, warp", "How much longer it gets pulled along its warp, the threads that run with the grain, by 100 gf for each cm of its width "
-                          "(E100 of the FAST test): 1 % is a shirt, 15 % a jersey, 0 does not stretch.", 0.1},
+        {"Stretch, warp",
+         "How much longer it gets pulled along its warp, the threads that run with the grain, by 100 gf for each cm of its width "
+         "(E100 of the FAST test): 1 % is a shirt, 15 % a jersey, 0 does not stretch.",
+         0.1},
         {"Stretch, weft", "The same along its weft, the threads across the grain: 2 % is a shirt, 30 % a jersey.", 0.1},
-        {"Stretch, bias", "How much longer it gets pulled between the two, lightly: 5 gf for each cm (EB5 of the FAST test). "
-                          "0.6 % is a denim, 1 % a shirt, 5 % a silk or a jersey. The more, the softer it falls where it is cut on the bias.", 0.05},
-        {"Damping", "How fast it stops swinging by itself, by the friction of its threads (its loss factor at one swing a second): "
-                    "20 % suits a wool, 40 % a denim, 50 % a jersey; at 0 only the air stops it. Cloth at rest hangs the same.", 1.0},
+        {"Stretch, bias",
+         "How much longer it gets pulled between the two, lightly: 5 gf for each cm (EB5 of the FAST test). "
+         "0.6 % is a denim, 1 % a shirt, 5 % a silk or a jersey. The more, the softer it falls where it is cut on the bias.",
+         0.05},
+        {"Damping",
+         "How fast it stops swinging by itself, by the friction of its threads (its loss factor at one swing a second): "
+         "20 % suits a wool, 40 % a denim, 50 % a jersey; at 0 only the air stops it. Cloth at rest hangs the same.",
+         1.0},
     }};
     for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {
         const FabricNumber& which = fabricNumbers[i];
@@ -329,7 +372,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         field->setLimits(Limits::between(which.least, which.most));
         fabric->addWidget(field, static_cast<int>(i), 1);
         connect(field, &ValueField::typed, this, [this, number = which.number](const QString& text) { emit fabricTyped(number, text); });
-        connect(field, &ValueField::dragged, this, [this, number = which.number](double value, session::DragPhase phase) { emit fabricDragged(number, value, phase); });
+        connect(field, &ValueField::dragged, this,
+                [this, number = which.number](double value, session::DragPhase phase) { emit fabricDragged(number, value, phase); });
     }
     fabric->setColumnStretch(1, 1);
     m_physicsSection->setVisible(false);
@@ -391,8 +435,13 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 // Here, where the open seams it keeps are whole types.
 AttributeEditor::~AttributeEditor() = default;
 
-void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
-                           const std::vector<SeamId>& seams, const std::optional<Settings>& settings, const std::vector<PanelId>& others) {
+void AttributeEditor::show(const Document& doc,
+                           const Result& shapes,
+                           std::optional<PanelId> panel,
+                           std::optional<OpId> viewed,
+                           const std::vector<SeamId>& seams,
+                           const std::optional<Settings>& settings,
+                           const std::vector<PanelId>& others) {
     if (panel && !doc.contains(*panel)) {
         panel.reset();
     }
@@ -475,8 +524,10 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
 void AttributeEditor::showLook(const Fabric& fabric) {
     m_look = fabric;
     const auto fill = [](QPushButton* button, const FabricColour& colour) {
-        const QString style = QString("QPushButton { background: %1; border: 1px solid %2; border-radius: 4px; } QPushButton:hover, QPushButton:focus { border: 2px solid %3; }")
-                                  .arg(QColor(colour.red, colour.green, colour.blue).name(), theme::quiet.name(), theme::offered.name());
+        const QString style =
+            QString(
+                "QPushButton { background: %1; border: 1px solid %2; border-radius: 4px; } QPushButton:hover, QPushButton:focus { border: 2px solid %3; }")
+                .arg(QColor(colour.red, colour.green, colour.blue).name(), theme::quiet.name(), theme::offered.name());
         if (button->styleSheet() != style) {
             button->setStyleSheet(style);
         }
@@ -493,7 +544,8 @@ void AttributeEditor::pickColour(bool ofBack) {
     dialog->setWindowTitle(QString::fromStdString(m_look.name) + (ofBack ? ": back" : ": front"));
     // Shown on the cloth as it is moved. One picked at once, with no move before it, has none to keep.
     connect(dialog, &QColorDialog::currentColorChanged, this, [this, ofBack](const QColor& moved) {
-        const FabricColour colour{static_cast<std::uint8_t>(moved.red()), static_cast<std::uint8_t>(moved.green()), static_cast<std::uint8_t>(moved.blue())};
+        const FabricColour colour{static_cast<std::uint8_t>(moved.red()), static_cast<std::uint8_t>(moved.green()),
+                                  static_cast<std::uint8_t>(moved.blue())};
         if (ofBack) {
             emit coloursMoved(m_look.front, colour);
         } else {
@@ -504,7 +556,8 @@ void AttributeEditor::pickColour(bool ofBack) {
     dialog->open();  // the window waits for it, so it is still this fabric that is shown
 }
 
-void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
+void AttributeEditor::showPanelFabric(const Document& doc,
+                                      PanelId panel) {
     m_fabrics = doc.fabrics();
     // What it is cut from while nothing is chosen for it, and why.
     const std::optional<PanelId> from = doc.cutAs(panel);
@@ -540,7 +593,8 @@ void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {
     if (counts->panels > 1) {
         said = QString("%1 panels · ").arg(counts->panels);
     }
-    m_meshCounts->setText(said + QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches));
+    m_meshCounts->setText(
+        said + QString("%1 particles · %2 triangles · %3 stitches").arg(counts->particles).arg(counts->triangles).arg(counts->stitches));
 }
 
 QString AttributeEditor::meshShown() const { return m_meshCounts->text(); }
@@ -562,7 +616,8 @@ void AttributeEditor::addOperation(session::Offer offer) {
 
 void AttributeEditor::viewStep(OpId layer) { emit stepViewed(m_viewed && *m_viewed == layer ? std::nullopt : std::optional<OpId>(layer)); }
 
-ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
+ValueField* AttributeEditor::field(OpId layer,
+                                   FieldId id) const {
     for (const OpenField& open : m_openFields) {
         if (open.layer == layer && open.id == id) {
             return open.value;
@@ -574,7 +629,8 @@ ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
 ValueField* AttributeEditor::fabricField(FabricNumber::Of number) const {
-    return m_fabricFields[static_cast<std::size_t>(std::ranges::find(fabricNumbers, number, &FabricNumber::number) - fabricNumbers.begin())];
+    return m_fabricFields[static_cast<std::size_t>(std::ranges::find(fabricNumbers, number, &FabricNumber::number) -
+                                                   fabricNumbers.begin())];
 }
 
 ValueField* AttributeEditor::tableField(session::TableField field) const { return m_table[static_cast<std::size_t>(field)]; }
@@ -586,44 +642,46 @@ ValueField* AttributeEditor::tableField(session::TableField field) const { retur
 namespace {
 
 Icon iconOf(const OpData& op) {
-    return std::visit([](const auto& typed) {
-        using T = std::decay_t<decltype(typed)>;
-        if constexpr (std::is_same_v<T, Rect>) {
-            return Icon::Rectangle;
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            return Icon::Circle;
-        } else if constexpr (std::is_same_v<T, RingSector>) {
-            return Icon::Ring;
-        } else if constexpr (std::is_same_v<T, Instance>) {
-            return Icon::Instance;
-        } else if constexpr (std::is_same_v<T, Offcut>) {
-            return Icon::Split;
-        } else if constexpr (std::is_same_v<T, Curve> || std::is_same_v<T, Bezier>) {
-            return Icon::Curve;
-        } else if constexpr (std::is_same_v<T, Line> || std::is_same_v<T, LineBetween>) {
-            return Icon::Line;
-        } else if constexpr (std::is_same_v<T, Cut>) {
-            return Icon::Cut;
-        } else if constexpr (std::is_same_v<T, Mirror>) {
-            return Icon::Mirror;
-        } else if constexpr (std::is_same_v<T, AddPoint>) {
-            return Icon::Point;
-        } else if constexpr (std::is_same_v<T, Scale>) {
-            return Icon::Scale;
-        } else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) {
-            return Icon::SetLength;
-        } else if constexpr (std::is_same_v<T, Pleats>) {
-            return Icon::Pleats;
-        } else if constexpr (std::is_same_v<T, Crease>) {
-            return Icon::Crease;
-        } else if constexpr (std::is_same_v<T, Dart>) {
-            return Icon::Dart;
-        } else {
-            // Every layer names its icon: a new kind of layer stops the build here until it has one.
-            static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
-            return Icon::Select;  // a corner moved
-        }
-    }, op);
+    return std::visit(
+        [](const auto& typed) {
+            using T = std::decay_t<decltype(typed)>;
+            if constexpr (std::is_same_v<T, Rect>) {
+                return Icon::Rectangle;
+            } else if constexpr (std::is_same_v<T, Circle>) {
+                return Icon::Circle;
+            } else if constexpr (std::is_same_v<T, RingSector>) {
+                return Icon::Ring;
+            } else if constexpr (std::is_same_v<T, Instance>) {
+                return Icon::Instance;
+            } else if constexpr (std::is_same_v<T, Offcut>) {
+                return Icon::Split;
+            } else if constexpr (std::is_same_v<T, Curve> || std::is_same_v<T, Bezier>) {
+                return Icon::Curve;
+            } else if constexpr (std::is_same_v<T, Line> || std::is_same_v<T, LineBetween>) {
+                return Icon::Line;
+            } else if constexpr (std::is_same_v<T, Cut>) {
+                return Icon::Cut;
+            } else if constexpr (std::is_same_v<T, Mirror>) {
+                return Icon::Mirror;
+            } else if constexpr (std::is_same_v<T, AddPoint>) {
+                return Icon::Point;
+            } else if constexpr (std::is_same_v<T, Scale>) {
+                return Icon::Scale;
+            } else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) {
+                return Icon::SetLength;
+            } else if constexpr (std::is_same_v<T, Pleats>) {
+                return Icon::Pleats;
+            } else if constexpr (std::is_same_v<T, Crease>) {
+                return Icon::Crease;
+            } else if constexpr (std::is_same_v<T, Dart>) {
+                return Icon::Dart;
+            } else {
+                // Every layer names its icon: a new kind of layer stops the build here until it has one.
+                static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
+                return Icon::Select;  // a corner moved
+            }
+        },
+        op);
 }
 
 bool appliedLast(const OpData& op) {
@@ -642,7 +700,8 @@ bool sizedByItsFirstNumber(const OpData& op) {
 
 // A layer's value at a glance: its first field with its unit, and a rectangle's two; nothing where that
 // number would say little.
-QString summaryOf(const OpData& op, const Result& shapes) {
+QString summaryOf(const OpData& op,
+                  const Result& shapes) {
     if (appliedLast(op)) {
         return "on top";
     }
@@ -670,7 +729,8 @@ QString summaryStyleOf(const OpData& op) {
 
 // What a layer uses and chooses, in words: when it changes (undo, a choice),
 // the rows are made again so that they show it.
-std::string choicesOf(const OpData& op, const Document& doc) {
+std::string choicesOf(const OpData& op,
+                      const Document& doc) {
     std::string words;
     for (const ReferenceField& reference : references(op)) {
         words += "|" + nameOf(reference.value, doc);
@@ -705,9 +765,10 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     return words;
 }
 
-} // namespace
+}  // namespace
 
-void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
+void AttributeEditor::rebuildLayers(const Document& doc,
+                                    const Result& shapes) {
     // Newest on top; a mirror applied last is on top of everything.
     std::vector<OpId> order = doc.operations(*m_panel);
     std::ranges::reverse(order);
@@ -732,8 +793,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     // So each row's kind is part of what it was made from, or its fields would be read from another operation.
     std::string signature = std::to_string(m_panel->value) + "@" + (m_viewed ? std::to_string(m_viewed->value) : "-");
     for (const OpId op : order) {
-        signature += "," + std::to_string(op.value) + ":" + std::to_string(doc.get(op).index()) + (doc.enabled(op) ? "+" : "-") + (isOpen(op) ? "o" : "c") +
-                     problemOf(op).toStdString() + "|" + doc.name(op) + choicesOf(doc.get(op), doc);
+        signature += "," + std::to_string(op.value) + ":" + std::to_string(doc.get(op).index()) + (doc.enabled(op) ? "+" : "-") +
+                     (isOpen(op) ? "o" : "c") + problemOf(op).toStdString() + "|" + doc.name(op) + choicesOf(doc.get(op), doc);
     }
     if (signature != m_shownLayers) {
         // Everything is made, laid out and then painted at once, so that the rows never show blank.
@@ -809,11 +870,15 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             row->setSpacing(4);
             boxColumn->addWidget(head);
             QToolButton* eye = op == base ? smallButton(Icon::Lock, theme::quiet, "The base shape", box)
-                                          : smallButton(on ? Icon::Eye : Icon::EyeShut, on ? theme::text : theme::quiet, on ? "Switch off" : "Switch on", box);
+                                          : smallButton(on ? Icon::Eye : Icon::EyeShut, on ? theme::text : theme::quiet,
+                                                        on ? "Switch off" : "Switch on", box);
             eye->setObjectName("eye");
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
-            const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
+            const QColor colour = !problem.isEmpty()       ? theme::error
+                                  : appliedLast(operation) ? theme::symmetry
+                                  : on && !afterViewed     ? theme::text
+                                                           : theme::quiet;
             // Its own name if it has one, with its kind small beside it; or its kind alone.
             const QString kindName = QString::fromUtf8(label(operation));
             const QString ownName = QString::fromStdString(doc.name(op));
@@ -863,7 +928,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             connect(bin, &QToolButton::clicked, this, [this, op] { emit layerRemoved(op); });
             // The pencil puts a box in the name's place on the bar; Enter or a click elsewhere takes what was
             // typed, Escape leaves the name as it was.
-            QToolButton* pencil = smallButton(Icon::Rename, theme::quiet, "Rename this layer. With an empty name it is called " + kindName + ".", box);
+            QToolButton* pencil =
+                smallButton(Icon::Rename, theme::quiet, "Rename this layer. With an empty name it is called " + kindName + ".", box);
             pencil->setObjectName("rename");
             auto* naming = new NameField(box);
             naming->setObjectName("layerOwnName");
@@ -963,7 +1029,10 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     list->setCurrentIndex(now);
                     takeWheelOnlyWithFocus(*list);
                     fitItsPlace(*list);
-                    connect(list, &QComboBox::activated, this, [this, choose](int chosen) { chooseFromDocument(); choose(chosen); });
+                    connect(list, &QComboBox::activated, this, [this, choose](int chosen) {
+                        chooseFromDocument();
+                        choose(chosen);
+                    });
                     grid->addWidget(list, line++, 1);
                     return list;
                 };
@@ -972,7 +1041,10 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     tickBox->setObjectName(objectName);
                     tickBox->setChecked(ticked);
                     tickBox->setToolTip(tip);
-                    connect(tickBox, &QCheckBox::clicked, this, [this, tick](bool now) { chooseFromDocument(); tick(now); });
+                    connect(tickBox, &QCheckBox::clicked, this, [this, tick](bool now) {
+                        chooseFromDocument();
+                        tick(now);
+                    });
                     grid->addWidget(tickBox, line++, 0, 1, 2);
                 };
                 if (const Cut* cut = std::get_if<Cut>(&operation)) {
@@ -999,24 +1071,29 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                             start = startInFull, end = endInFull;
                         }
                     }
-                    QComboBox* keeps = addChoice("Keeps", "keeps", {"both ends move evenly", start + " stays", end + " stays"}, static_cast<int>(set->keeping), keepsChosen);
+                    QComboBox* keeps = addChoice("Keeps", "keeps", {"both ends move evenly", start + " stays", end + " stays"},
+                                                 static_cast<int>(set->keeping), keepsChosen);
                     keeps->setItemData(1, startInFull + " stays", Qt::ToolTipRole);
                     keeps->setItemData(2, endInFull + " stays", Qt::ToolTipRole);
                     keeps->setToolTip("Which corner of the edge stays where it is while the edge gets its length. "
                                       "On a half panel mirrored across an edge, keep the corner on the mirror.");
                 }
                 if (const SetLineLength* set = std::get_if<SetLineLength>(&operation)) {
-                    addChoice("Keeps", "keeps", {"both ends move evenly", "the start of the line stays", "the end of the line stays"}, static_cast<int>(set->keeping), keepsChosen)
+                    addChoice("Keeps", "keeps", {"both ends move evenly", "the start of the line stays", "the end of the line stays"},
+                              static_cast<int>(set->keeping), keepsChosen)
                         ->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
                 }
                 if (const AddPoint* point = std::get_if<AddPoint>(&operation)) {
-                    addChoice("Measured", "pointMeasured", {"as a share of the edge", "in cm from the edge's start", "in cm from the edge's end"}, static_cast<int>(point->measured),
+                    addChoice("Measured", "pointMeasured",
+                              {"as a share of the edge", "in cm from the edge's start", "in cm from the edge's end"},
+                              static_cast<int>(point->measured),
                               [this, op](int chosen) { emit pointMeasureChosen(op, static_cast<AddPoint::Measured>(chosen)); })
                         ->setToolTip("How the point's place on its edge is kept when the edge changes: its share of the edge,\n"
                                      "or so many cm from one of the edge's corners. Choosing another keeps the point where it is.");
                 }
                 if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
-                    addChoice("Kind", "pleatKind", {"knife, towards the end", "knife, towards the start", "box", "inverted box"}, static_cast<int>(pleats->kind),
+                    addChoice("Kind", "pleatKind", {"knife, towards the end", "knife, towards the start", "box", "inverted box"},
+                              static_cast<int>(pleats->kind),
                               [this, op](int chosen) { emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); })
                         ->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
                                      "A box pleat is two knife pleats laid away from each other, with a box between them.\n"
@@ -1035,9 +1112,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                             [this, op](bool ticked) { emit mirrorLastChanged(op, ticked); });
                 }
                 if (const Instance* instance = std::get_if<Instance>(&operation)) {
-                    addTick("Mirrored", "mirrored", instance->mirrored, "Follows the source flipped left to right, as the other sleeve does.",
+                    addTick("Mirrored", "mirrored", instance->mirrored,
+                            "Follows the source flipped left to right, as the other sleeve does.",
                             [this, op, exact = instance->exact](bool ticked) { emit instanceChanged(op, ticked, exact); });
-                    addTick("Exact copy", "exactCopy", instance->exact, "Stays as its source is: its shape is changed only in the source. Unticked: it can be drafted further.",
+                    addTick("Exact copy", "exactCopy", instance->exact,
+                            "Stays as its source is: its shape is changed only in the source. Unticked: it can be drafted further.",
                             [this, op, mirrored = instance->mirrored](bool ticked) { emit instanceChanged(op, mirrored, ticked); });
                 }
                 for (const Field& f : fields(operation)) {
@@ -1169,7 +1248,9 @@ void AttributeEditor::sayOpenSeams() {
         if (card.state->text() != state) {
             card.state->setText(state);
         }
-        const QString colour = theme::textColour(!card.open.isEmpty() ? theme::error : card.uneven && !card.off ? theme::uneven : theme::quiet);
+        const QString colour = theme::textColour(!card.open.isEmpty()       ? theme::error
+                                                 : card.uneven && !card.off ? theme::uneven
+                                                                            : theme::quiet);
         if (card.state->styleSheet() != colour) {
             card.state->setStyleSheet(colour);
         }
@@ -1195,7 +1276,10 @@ QString AttributeEditor::openShown(SeamId seam) const {
 // second side round, a bin that removes it and a switch. Which edges are sewn,
 // and why a seam is broken or left open, is in the card's tooltip, so that
 // every card has the same height and the layers below stay where they are.
-void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
+void AttributeEditor::rebuildSeams(const Document& doc,
+                                   const Result& shapes,
+                                   std::optional<PanelId> own,
+                                   const std::vector<SeamId>& selected) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams()) {
         if (own ? doc.get(id).sews(*own) : std::ranges::contains(selected, id)) {
@@ -1218,9 +1302,13 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         QStringList names;
         for (const SeamStretch& stretch : side) {
             const std::string panel = doc.contains(stretch.panel) ? doc.get(stretch.panel).name : std::string("a removed panel");
-            const auto place = [&](const OnEdge& end) { return nameOf(Reference(end.edge), doc) + " at " + formatValue(end.at, Unit::Fraction); };
+            const auto place = [&](const OnEdge& end) {
+                return nameOf(Reference(end.edge), doc) + " at " + formatValue(end.at, Unit::Fraction);
+            };
             const bool whole = stretch.from.edge == stretch.to.edge && std::abs(std::abs(stretch.to.at - stretch.from.at) - 1.0) < 1e-9;
-            names << QString::fromStdString((whole ? nameOf(Reference(stretch.from.edge), doc) : "from " + place(stretch.from) + " to " + place(stretch.to)) + " on " + panel);
+            names << QString::fromStdString(
+                (whole ? nameOf(Reference(stretch.from.edge), doc) : "from " + place(stretch.from) + " to " + place(stretch.to)) + " on " +
+                panel);
         }
         return names.join(",\n");
     };
@@ -1263,7 +1351,9 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
-        const auto ofALayerOff = [&](const SeamStretch& stretch) { return doc.contains(stretch.from.edge.op) && !doc.enabled(stretch.from.edge.op); };
+        const auto ofALayerOff = [&](const SeamStretch& stretch) {
+            return doc.contains(stretch.from.edge.op) && !doc.enabled(stretch.from.edge.op);
+        };
         row.waits = row.broken && std::ranges::all_of(seam.a, ofALayerOff) && std::ranges::all_of(seam.b, ofALayerOff);
         if (row.waits) {
             row.lengths = "Off";
@@ -1290,10 +1380,12 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             }
             row.about = "Switched off: it sews nothing until its switch is clicked.\n" + row.about;
         }
-        row.about += QString::fromStdString("\nFold " + formatValue(seam.fold, Unit::Angle) + ", opens " + formatValue(seam.opens, Unit::Angle) + ", hold " + formatValue(seam.hold, Unit::Fraction)
-                                            + ". Click the card to open or close it.");
+        row.about +=
+            QString::fromStdString("\nFold " + formatValue(seam.fold, Unit::Angle) + ", opens " + formatValue(seam.opens, Unit::Angle) +
+                                   ", hold " + formatValue(seam.hold, Unit::Fraction) + ". Click the card to open or close it.");
         // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
-        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o") + (row.waits ? "w" : "");
+        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") +
+                     (row.uneven ? "u" : "") + (row.on ? "" : "o") + (row.waits ? "w" : "");
         rows.push_back(row);
     }
     m_seamsSection->setVisible(!rows.empty());
@@ -1344,7 +1436,11 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         const SeamId id = row.id;
         connect(partner, &QPushButton::clicked, this, [this, id] { toggleSeam(id); });
         // Uneven lengths in orange, so a gathered seam stands out from an even one.
-        const QColor said = row.waits ? theme::quiet : row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
+        const QColor said = row.waits    ? theme::quiet
+                            : row.broken ? theme::error
+                            : !row.on    ? theme::quiet
+                            : row.uneven ? theme::uneven
+                                         : theme::text;
         auto* lengths = new QLabel(row.lengths, head);
         lengths->setObjectName("seamLengths");
         lengths->setStyleSheet(theme::textColour(said));
@@ -1356,7 +1452,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
         QToolButton* reversed = smallButton(Icon::Twist, row.reversed ? theme::seam : theme::quiet,
                                             "Turn the second side round: swap which of its ends meets which.\n"
-                                            "The dotted links on the table show which do.", head);
+                                            "The dotted links on the table show which do.",
+                                            head);
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
@@ -1382,14 +1479,14 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         pressing->setColumnStretch(1, 1);
         int next = 0;
         const auto number = [&](const char* what, const char* objectName, Unit unit, double value,
-                                std::optional<double> session::FoldSeam::* which,
-                                void (AttributeEditor::*typed)(SeamId, const QString&), const char* tip) {
+                                std::optional<double> session::FoldSeam::* which, void (AttributeEditor::*typed)(SeamId, const QString&),
+                                const char* tip) {
             pressing->addWidget(new QLabel(what, card), next, 0);
             auto* field = new ValueField(unit, card);
             field->setObjectName(objectName);
             field->show(value);
             field->setToolTip(tip);
-            connect(field, &ValueField::typed, this, [this, id, typed](const QString& text) { emit (this->*typed)(id, text); });
+            connect(field, &ValueField::typed, this, [this, id, typed](const QString& text) { emit(this->*typed)(id, text); });
             connect(field, &ValueField::dragged, this, [this, id, which](double pulled, session::DragPhase phase) {
                 session::FoldSeam fold{.seam = id, .pulled = true};
                 fold.*which = pulled;
@@ -1402,17 +1499,31 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                                   "Fold: how far the cloth is turned at this seam, as a crease turns it at its line.\n"
                                   "180: one side folded flat onto the other, towards the front; -180: towards the back; 0: no fold.\n"
                                   "For a seam that runs down a pleat's fold.");
-        ValueField* opens = number("Opens", "seamOpens", Unit::Angle, row.opens, &session::FoldSeam::opens, &AttributeEditor::seamOpensTyped,
-                                   "Opens: how many degrees less the cloth is turned at the seam's lower end than at its upper end.\n"
-                                   "A fold of 180 that opens 180 is folded right back at the top and not at all at the hem, as a pleat that opens.");
-        ValueField* hold = number("Hold", "seamHold", Unit::Fraction, row.hold, &session::FoldSeam::hold, &AttributeEditor::seamHoldTyped,
-                                  "Hold: how firmly the seam keeps its fold. 100 %: firmly; 0 %: not at all, the cloth bends as it pleases.");
+        ValueField* opens =
+            number("Opens", "seamOpens", Unit::Angle, row.opens, &session::FoldSeam::opens, &AttributeEditor::seamOpensTyped,
+                   "Opens: how many degrees less the cloth is turned at the seam's lower end than at its upper end.\n"
+                   "A fold of 180 that opens 180 is folded right back at the top and not at all at the hem, as a pleat that opens.");
+        ValueField* hold =
+            number("Hold", "seamHold", Unit::Fraction, row.hold, &session::FoldSeam::hold, &AttributeEditor::seamHoldTyped,
+                   "Hold: how firmly the seam keeps its fold. 100 %: firmly; 0 %: not at all, the cloth bends as it pleases.");
         openSeamCard(*card, *head, *folding, std::ranges::contains(m_unfolded, id));
         head->installEventFilter(this);
         card->installEventFilter(this);
         m_seamRows->addWidget(card);
-        m_seamCards.push_back({.card = card, .head = head, .folding = folding, .lengths = lengths, .state = state, .fold = fold, .opens = opens, .hold = hold, .gathered = row.gathered, .about = row.about, .open = {},
-                               .broken = row.broken, .uneven = row.uneven, .off = !row.on});
+        m_seamCards.push_back({.card = card,
+                               .head = head,
+                               .folding = folding,
+                               .lengths = lengths,
+                               .state = state,
+                               .fold = fold,
+                               .opens = opens,
+                               .hold = hold,
+                               .gathered = row.gathered,
+                               .about = row.about,
+                               .open = {},
+                               .broken = row.broken,
+                               .uneven = row.uneven,
+                               .off = !row.on});
     }
     sayOpenSeams();
 }
@@ -1459,7 +1570,8 @@ QRect AttributeEditor::placeOf(OpId layer) const {
 // Where a dragged layer lands is read off the rows as the layout places them (not
 // as they slide): the free rows whose middle is above `y` are newer than it, the
 // rest older. A mirror applied last never moves, and nothing goes below the base.
-std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) const {
+std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer,
+                                                             int y) const {
     std::vector<OpId> passed;  // the other layers that can be passed, newest first
     for (const LayerRow& row : m_rows) {
         if (!(row.layer == layer) && !std::ranges::contains(m_onTop, row.layer)) {
@@ -1481,7 +1593,8 @@ std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) 
 
 // The dragged row moves to just above `above` in the layout and every row that
 // has to move slides to its new place, so that the gap follows the mouse.
-void AttributeEditor::makeRoom(QWidget* row, OpId above) {
+void AttributeEditor::makeRoom(QWidget* row,
+                               OpId above) {
     const LayerRow* found = findBy(m_rows, above, &LayerRow::layer);
     if (!found || m_layerRows->indexOf(row) == m_layerRows->indexOf(found->card) - 1) {
         return;
@@ -1540,11 +1653,15 @@ void AttributeEditor::endDrag(bool drop) {
     if (drop && was.drop && was.drop->to != now) {
         later([this, layer = was.layer, to = was.drop->to] { emit layerMoved(layer, to); });
     } else {
-        later([this] { m_shownLayers.clear(); emit layerOpened(); });  // put back as it was
+        later([this] {
+            m_shownLayers.clear();
+            emit layerOpened();
+        });  // put back as it was
     }
 }
 
-bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
+bool AttributeEditor::eventFilter(QObject* watched,
+                                  QEvent* event) {
     if (const LayerRow* row = findBy(m_rows, watched, &LayerRow::card)) {
         if (event->type() == QEvent::Enter) {
             hoverLayer(row->layer);
@@ -1616,7 +1733,8 @@ bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
             auto* picture = new QLabel(m_layerPage);
             picture->setPixmap(row->grab());
             picture->setAttribute(Qt::WA_TransparentForMouseEvents);
-            picture->setStyleSheet(QString("border: 1px solid %1; border-radius: 6px; background: %2;").arg(theme::cardEdgeViewed.name(), theme::header.name()));
+            picture->setStyleSheet(QString("border: 1px solid %1; border-radius: 6px; background: %2;")
+                                       .arg(theme::cardEdgeViewed.name(), theme::header.name()));
             picture->setGeometry(row->geometry());
             auto* fade = new QGraphicsOpacityEffect(picture);
             fade->setOpacity(0.9);
@@ -1668,4 +1786,4 @@ bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
     return false;
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

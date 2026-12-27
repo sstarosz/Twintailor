@@ -30,13 +30,14 @@ constexpr bool eachNamedApart(std::variant<C...>*) {
     return true;
 }
 
-static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)), "no two commands are noted alike");
-static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth", "a command is noted by its name");
+static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)),
+              "no two commands are noted alike");
+static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth",
+              "a command is noted by its name");
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a command that cannot be done says why and changes nothing")
-{
+TEST_CASE("a command that cannot be done says why and changes nothing") {
     Front start;
     Editor editor(start.doc);
     const std::uint64_t version = editor.version();
@@ -47,8 +48,7 @@ TEST_CASE("a command that cannot be done says why and changes nothing")
     EXPECT((editor.version() == version && !editor.canUndo() && !editor.unsaved()), "nothing changed, and there is nothing to undo");
 }
 
-TEST_CASE("a preview of a drag takes the place of the one before: it says how far in all, and the edit is one undo step")
-{
+TEST_CASE("a preview of a drag takes the place of the one before: it says how far in all, and the edit is one undo step") {
     Plain start;
     Editor editor(start.doc);
     MoveCorners move{.corners = {{start.panel, start.rect.topRight()}}, .by = {0, 2}};
@@ -65,25 +65,25 @@ TEST_CASE("a preview of a drag takes the place of the one before: it says how fa
     const Edit second = editor.begin();
     REQUIRE(editor.preview(second, move));
     editor.commit(second);
-    EXPECT((heightOf(editor, start.panel, start.rect.topRight()) == 47.0 && editor.document().operations(start.panel).size() == 2), "and so does the next");
+    EXPECT((heightOf(editor, start.panel, start.rect.topRight()) == 47.0 && editor.document().operations(start.panel).size() == 2),
+           "and so does the next");
     EXPECT((editor.undo() && heightOf(editor, start.panel, start.rect.topRight()) == 45.0), "one undo for the second drag");
     EXPECT((editor.undo() && editor.document().operations(start.panel).size() == 1 && !editor.canUndo()), "and one for the first");
 }
 
-TEST_CASE("an edit that is cancelled leaves nothing: neither a change nor something to redo")
-{
+TEST_CASE("an edit that is cancelled leaves nothing: neither a change nor something to redo") {
     Plain start;
     Editor editor(start.doc);
     const Edit drag = editor.begin();
     REQUIRE(editor.preview(drag, MoveCorners{.corners = {{start.panel, start.rect.topRight()}}, .by = {3, 0}}));
     REQUIRE(editor.preview(drag, MoveCorners{.corners = {{start.panel, start.rect.topRight()}}, .by = {6, 0}}));
     EXPECT((editor.cancel(drag)), "it is taken back");
-    EXPECT((editor.document().operations(start.panel).size() == 1 && !editor.canUndo() && !editor.canRedo() && !editor.unsaved()), "as if it never was");
+    EXPECT((editor.document().operations(start.panel).size() == 1 && !editor.canUndo() && !editor.canRedo() && !editor.unsaved()),
+           "as if it never was");
     EXPECT((!editor.cancel(drag) && !editor.editing(drag)), "the edit is over");
 }
 
-TEST_CASE("a preview that cannot be done leaves the one before")
-{
+TEST_CASE("a preview that cannot be done leaves the one before") {
     Front start;
     Editor editor(start.doc);
     const Edit drag = editor.begin();
@@ -94,8 +94,7 @@ TEST_CASE("a preview that cannot be done leaves the one before")
     EXPECT((editor.undo() && editor.shapes()[start.panel].length(start.rect.bottom()) == 20.0 && !editor.canUndo()), "one undo step");
 }
 
-TEST_CASE("several commands run in one edit are one undo step, and one that cannot be done leaves the others")
-{
+TEST_CASE("several commands run in one edit are one undo step, and one that cannot be done leaves the others") {
     Front start;
     Editor editor(start.doc);
     const Edit edit = editor.begin();
@@ -105,12 +104,12 @@ TEST_CASE("several commands run in one edit are one undo step, and one that cann
     EXPECT((!editor.run(edit, SetField{start.width, Expr(-5)}) && editor.editing(edit)), "refused, and the edit goes on");
     editor.commit(edit);
     EXPECT((editor.document().panels().size() == 2 && editor.shapes()[start.panel].length(start.rect.bottom()) == 30.0), "both are done");
-    EXPECT((editor.undo() && editor.document().panels().size() == 1 && editor.shapes()[start.panel].length(start.rect.bottom()) == 20.0 && !editor.canUndo()),
+    EXPECT((editor.undo() && editor.document().panels().size() == 1 && editor.shapes()[start.panel].length(start.rect.bottom()) == 20.0 &&
+            !editor.canUndo()),
            "and one undo takes both back");
 }
 
-TEST_CASE("a preview takes the place of the preview before it and keeps what was run in the edit")
-{
+TEST_CASE("a preview takes the place of the preview before it and keeps what was run in the edit") {
     Plain start;
     Editor editor(start.doc);
     const MoveCorners up{.corners = {{start.panel, start.rect.topRight()}}, .by = {0, 2}};
@@ -119,13 +118,14 @@ TEST_CASE("a preview takes the place of the preview before it and keeps what was
     REQUIRE(editor.run(edit, DuplicatePanels{.panels = {start.panel}}));
     REQUIRE(editor.preview(edit, up));
     REQUIRE(editor.preview(edit, up));
-    EXPECT((heightOf(editor, start.panel, start.rect.topRight()) == 44.0), "the preview before the command stays; the two after it are one");
+    EXPECT((heightOf(editor, start.panel, start.rect.topRight()) == 44.0),
+           "the preview before the command stays; the two after it are one");
     EXPECT((editor.document().panels().size() == 2), "and so does what was run");
-    EXPECT((editor.cancel(edit) && editor.document().panels().size() == 1 && heightOf(editor, start.panel, start.rect.topRight()) == 40.0), "all of it is taken back");
+    EXPECT((editor.cancel(edit) && editor.document().panels().size() == 1 && heightOf(editor, start.panel, start.rect.topRight()) == 40.0),
+           "all of it is taken back");
 }
 
-TEST_CASE("an edit is over once something else is done; what it made stays, and it changes nothing more")
-{
+TEST_CASE("an edit is over once something else is done; what it made stays, and it changes nothing more") {
     Front start;
     Editor editor(start.doc);
     const auto width = [&] { return editor.shapes()[start.panel].length(start.rect.bottom()); };

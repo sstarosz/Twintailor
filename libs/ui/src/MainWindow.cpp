@@ -76,12 +76,17 @@ QString assetsFolder() { return QCoreApplication::applicationDirPath() + "/asset
 constexpr const char* patternFiles = "Patterns (*.twintail)";
 
 // A file named in a folder; the name alone where there is no folder to name.
-QString inFolder(const QString& folder, const QString& name) { return folder.isEmpty() ? name : QDir(folder).filePath(name); }
+QString inFolder(const QString& folder,
+                 const QString& name) {
+    return folder.isEmpty() ? name : QDir(folder).filePath(name);
+}
 
 // Whether a field is the length bar's or one of a card's on the table, which show what is typed in them already and
 // decide themselves when they are left.
-bool onTheTable(const TableView& table, const QWidget* typing) {
-    return typing && (typing == table.lengthEditor() || std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
+bool onTheTable(const TableView& table,
+                const QWidget* typing) {
+    return typing && (typing == table.lengthEditor() ||
+                      std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
 }
 
 // The pointer that says "wait", for as long as this is there.
@@ -98,7 +103,9 @@ constexpr const char* waitingHint = "Preparing the avatar. The cloth starts when
 // After a change has paused the cloth (Session).
 constexpr const char* pausedHint = "The change paused the cloth: press Space to play it again.";
 
-QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* window) {
+QDockWidget* makeDock(const QString& title,
+                      QWidget* content,
+                      QMainWindow* window) {
     auto* dock = new QDockWidget(title, window);
     dock->setObjectName(title);
     dock->setWidget(content);
@@ -107,7 +114,8 @@ QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* windo
 }
 
 // What a point's card shows of its layer.
-PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
+PointCard::Shown shownPoint(const Document& doc,
+                            OpRef<AddPoint> layer) {
     const AddPoint& point = doc.get(layer);
     const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, doc); };
     const Pattern before = outlineBefore(doc, layer.id);
@@ -120,14 +128,21 @@ PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
 
 // What a shape's card shows of its starting layer: every number, in the layer's order, a circle's radius as the
 // size it is typed as.
-ShapeCard::Shown shownShape(const Document& doc, OpId layer, session::RoundSize size, bool justDrawn) {
+ShapeCard::Shown shownShape(const Document& doc,
+                            OpId layer,
+                            session::RoundSize size,
+                            bool justDrawn) {
     const OpData& shape = doc.get(layer);
     const bool circle = std::holds_alternative<Circle>(shape);
-    ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)), .numbers = {}, .round = circle, .size = circle ? size : session::RoundSize::Radius, .justDrawn = justDrawn};
+    ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)),
+                           .numbers = {},
+                           .round = circle,
+                           .size = circle ? size : session::RoundSize::Radius,
+                           .justDrawn = justDrawn};
     for (const Field& field : fields(shape)) {
         const bool radius = circle && field.id == FieldId{0};
         const QString word = !radius || shown.size == session::RoundSize::Radius ? QString::fromUtf8(field.label).toLower()
-                             : shown.size == session::RoundSize::Diameter       ? QString("diameter")
+                             : shown.size == session::RoundSize::Diameter        ? QString("diameter")
                                                                                  : QString("circumference");
         shown.numbers.push_back({.field = field.id,
                                  .word = word,
@@ -139,7 +154,8 @@ ShapeCard::Shown shownShape(const Document& doc, OpId layer, session::RoundSize 
 }
 
 // What the table marks of the point whose card is open: nothing when none is.
-std::optional<TableView::PointMeasure> pointMeasure(const session::Session& session, const std::optional<session::Outcome::PointField>& what) {
+std::optional<TableView::PointMeasure> pointMeasure(const session::Session& session,
+                                                    const std::optional<session::Outcome::PointField>& what) {
     const Document& doc = session.document();
     if (!what || !doc.contains(what->layer) || !doc.contains(what->panel)) {
         return std::nullopt;
@@ -169,7 +185,10 @@ std::optional<TableView::PointMeasure> pointMeasure(const session::Session& sess
 // A flag that is up for as long as this is there.
 class Raised {
 public:
-    explicit Raised(bool& flag) : m_flag(flag), m_was(std::exchange(flag, true)) {}
+    explicit Raised(bool& flag)
+        : m_flag(flag),
+          m_was(std::exchange(flag,
+                              true)) {}
     ~Raised() { m_flag = m_was; }
     Raised(const Raised&) = delete;
     Raised& operator=(const Raised&) = delete;
@@ -179,9 +198,13 @@ private:
     bool m_was;
 };
 
-} // namespace
+}  // namespace
 
-MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWindow(parent), m_session(Document{}, threading) {
+MainWindow::MainWindow(session::Threading threading,
+                       QWidget* parent)
+    : QMainWindow(parent),
+      m_session(Document{},
+                threading) {
     showTitle("untitled");
 #ifndef Q_OS_WIN
     // The largest picture alone: under Wayland the edge of a small one is shown in false colours.
@@ -246,8 +269,9 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     m_problemNote = new QLabel(this);
     m_problemNote->setObjectName("problemNote");
     m_problemNote->setWordWrap(true);
-    m_problemNote->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %1; border-radius: 5px; padding: 4px 7px; }")
-                                    .arg(theme::error.name(), theme::header.name()));
+    m_problemNote->setStyleSheet(
+        QString("QLabel { color: %1; background: %2; border: 1px solid %1; border-radius: 5px; padding: 4px 7px; }")
+            .arg(theme::error.name(), theme::header.name()));
     m_problemNote->hide();
 
     m_help = new QLabel(this);
@@ -379,7 +403,8 @@ Outliner::Body MainWindow::bodyNow() const {
             .seeThrough = m_session.bodySeeThrough()};
 }
 
-void MainWindow::startPicking(OpId layer, ReferenceId reference) {
+void MainWindow::startPicking(OpId layer,
+                              ReferenceId reference) {
     m_picking = Picking{layer, reference};
     useTool(Tool::Select);
     refresh();
@@ -389,14 +414,17 @@ void MainWindow::select(std::optional<PanelId> panel) {
     if (panel && !m_session.document().contains(*panel)) {
         panel.reset();
     }
-    if (panel == m_drafting.selection.panel && m_drafting.selection.others.empty() && m_drafting.selection.seams.empty() && m_drafting.selection.edges.empty()) {
+    if (panel == m_drafting.selection.panel && m_drafting.selection.others.empty() && m_drafting.selection.seams.empty() &&
+        m_drafting.selection.edges.empty()) {
         return;
     }
     m_drafting.handle(m_session, session::SelectPanel{panel});
     refresh();
 }
 
-bool MainWindow::panelsAreSelected() const { return m_drafting.selection.seams.empty() && m_drafting.selection.edges.empty() && m_drafting.selection.lines.empty(); }
+bool MainWindow::panelsAreSelected() const {
+    return m_drafting.selection.seams.empty() && m_drafting.selection.edges.empty() && m_drafting.selection.lines.empty();
+}
 
 void MainWindow::selectSeam(SeamId seam) {
     if (!m_session.document().contains(seam) || m_drafting.selection.seams == std::vector<SeamId>{seam}) {
@@ -460,7 +488,8 @@ void MainWindow::tick() {
         refresh();
     }
     showSpace();
-    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().time) : std::nullopt, m_session.clothShown() && m_session.cloth().sewing);
+    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().time) : std::nullopt,
+                      m_session.clothShown() && m_session.cloth().sewing);
     showPreparing(m_session.bodyProgress());
     m_outliner->showBody(bodyNow());
     m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.inactivePanels(), m_session.frozenPanels());
@@ -473,8 +502,8 @@ void MainWindow::tick() {
     showMeshCounts();
     m_attributes->showOpenSeams(m_session.cloth().open);
     if (m_autosave) {
-        if (const std::optional<std::string> problem =
-                m_autosave->update(m_session, static_cast<double>(m_clock.nsecsElapsed()) / 1e9, m_title.toStdString(), m_path.toStdString())) {
+        if (const std::optional<std::string> problem = m_autosave->update(m_session, static_cast<double>(m_clock.nsecsElapsed()) / 1e9,
+                                                                          m_title.toStdString(), m_path.toStdString())) {
             say(QString::fromStdString(*problem), true);
         }
     }
@@ -549,7 +578,9 @@ void MainWindow::showMeshCounts() {
     m_attributes->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
 }
 
-bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField* field, const QElapsedTimer* since) {
+bool MainWindow::answer(const std::expected<void, std::string>& done,
+                        ValueField* field,
+                        const QElapsedTimer* since) {
     if (!done) {
         const QString why = QString::fromStdString(done.error());
         say("Not changed: " + why, true);
@@ -596,7 +627,8 @@ void MainWindow::refresh() {
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
     std::erase_if(m_drafting.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
     std::erase_if(m_drafting.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
-    if (!m_drafting.selection.panels().empty() || !seams.empty() || !m_drafting.selection.corners.empty() || !m_drafting.selection.edges.empty()) {
+    if (!m_drafting.selection.panels().empty() || !seams.empty() || !m_drafting.selection.corners.empty() ||
+        !m_drafting.selection.edges.empty()) {
         m_settingChosen.reset();
     }
     if (const std::optional<FabricId> fabric = chosenFabric(); fabric && !doc.contains(*fabric)) {
@@ -610,7 +642,8 @@ void MainWindow::refresh() {
     }
     const std::vector<PanelId> chosen = m_drafting.selection.panels();
     m_shelf->resetSelected()->setEnabled(!chosen.empty());
-    m_shelf->sewAsSource()->setEnabled(std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
+    m_shelf->sewAsSource()->setEnabled(
+        std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
     // Each selected panel is mirrored at the end, where it can be split.
     const auto mirroredLast = [&](PanelId panel) {
         return doc.contains(panel) && std::ranges::any_of(doc.operations(panel), [&](OpId op) {
@@ -636,8 +669,9 @@ void MainWindow::refresh() {
         settings = doc.get(*fabric);
     }
     m_attributes->show(doc, shapes, selected, m_viewUntil, seams, settings, m_drafting.selection.others);
-    m_table->show(doc, m_viewUntil ? m_past : shapes, selected, m_drafting.selection.corners, m_drafting.tool, m_drafting.selection.others, seams, m_drafting.mode(),
-                  m_drafting.selection.edges, m_drafting.selection.lines, m_session.inactivePanels(), m_session.frozenPanels());
+    m_table->show(doc, m_viewUntil ? m_past : shapes, selected, m_drafting.selection.corners, m_drafting.tool, m_drafting.selection.others,
+                  seams, m_drafting.mode(), m_drafting.selection.edges, m_drafting.selection.lines, m_session.inactivePanels(),
+                  m_session.frozenPanels());
     lightPointedLayer();
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
@@ -653,13 +687,17 @@ void MainWindow::refresh() {
                               : std::holds_alternative<CornerRef>(slot) ? TableView::Choice::Kind::Corner
                                                                         : TableView::Choice::Kind::Line;
             choice = TableView::Choice{doc.panelOf(m_picking->operation), kind, outlineBefore(doc, m_picking->operation)};
-            const std::size_t offered = kind == TableView::Choice::Kind::Edge     ? choice->candidates.edges.size()
-                                        : kind == TableView::Choice::Kind::Corner ? choice->candidates.vertices.size() + choice->candidates.points.size()
-                                                                                  : choice->candidates.lines.size();
-            const char* what = kind == TableView::Choice::Kind::Edge ? "an edge" : kind == TableView::Choice::Kind::Corner ? "a corner" : "a line";
+            const std::size_t offered = kind == TableView::Choice::Kind::Edge ? choice->candidates.edges.size()
+                                        : kind == TableView::Choice::Kind::Corner
+                                            ? choice->candidates.vertices.size() + choice->candidates.points.size()
+                                            : choice->candidates.lines.size();
+            const char* what = kind == TableView::Choice::Kind::Edge     ? "an edge"
+                               : kind == TableView::Choice::Kind::Corner ? "a corner"
+                                                                         : "a line";
             if (offered == 0) {
-                say(kind == TableView::Choice::Kind::Line ? "This panel has no line to choose yet. Draw one with the Line tool first. Esc cancels."
-                                                          : "There is nothing to choose on this panel at this point. Esc cancels.",
+                say(kind == TableView::Choice::Kind::Line
+                        ? "This panel has no line to choose yet. Draw one with the Line tool first. Esc cancels."
+                        : "There is nothing to choose on this panel at this point. Esc cancels.",
                     true);
             } else {
                 say(QString("Click ") + what + " on the highlighted panel. Esc cancels.");
@@ -695,17 +733,20 @@ void MainWindow::on(const session::Gesture& gesture) {
         return;
     }
     // Looking back at an earlier step, the pattern does not change; placing panels in space still does.
-    const bool placesInSpace = std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
-    const bool changesNothing = std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||
-                                std::holds_alternative<session::SelectEdges>(gesture) || std::holds_alternative<session::SelectSeams>(gesture) ||
-                                std::holds_alternative<session::CopySelection>(gesture);
+    const bool placesInSpace =
+        std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
+    const bool changesNothing =
+        std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||
+        std::holds_alternative<session::SelectEdges>(gesture) || std::holds_alternative<session::SelectSeams>(gesture) ||
+        std::holds_alternative<session::CopySelection>(gesture);
     if (m_viewUntil && !changesNothing && !placesInSpace) {
         m_table->cancel();
         say("Showing an earlier step: press Escape to show all steps and change the pattern again.", true);
         return;
     }
     const Raised handling(m_gesturing);
-    const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) || std::holds_alternative<session::EditLineLength>(gesture) ||
+    const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) ||
+                               std::holds_alternative<session::EditLineLength>(gesture) ||
                                std::holds_alternative<session::UseShapeLength>(gesture);
     QElapsedTimer took;  // a drag's every step is a change, shown again in every dock
     took.start();
@@ -717,12 +758,13 @@ void MainWindow::on(const session::Gesture& gesture) {
     if (!done.notice.empty()) {
         say(QString::fromStdString(done.notice), done.refused);
         // A drag's next step leaves the words of the last; not why the drag was refused, which stay till it ends.
-    } else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint &&
-               !m_problemNote->isVisible()) {
+    } else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) &&
+               helpLine() != pausedHint && !m_problemNote->isVisible()) {
         say({});
     }
     // What can be done with the seam just chosen.
-    if (std::holds_alternative<session::SelectSeams>(gesture) && m_drafting.mode() == session::SelectionMode::Seam && done.notice.empty() && helpLine() != pausedHint) {
+    if (std::holds_alternative<session::SelectSeams>(gesture) && m_drafting.mode() == session::SelectionMode::Seam && done.notice.empty() &&
+        helpLine() != pausedHint) {
         say(hintFor(m_drafting.mode(), m_drafting.selection.seams.size() == 1));
     }
     m_shelf->setTool(m_drafting.tool);  // a drawing tool that has done its work is back to Select
@@ -781,13 +823,16 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setCrease) {
         // A crease the gesture made is in the typing edit: what is set on its card is one undo step with it.
         const Crease& crease = m_session.document().get(done.setCrease->layer);
-        m_table->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
+        m_table->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle),
+                                              .hold = text(crease.hold, Unit::Fraction),
+                                              .opens = text(crease.opens, Unit::Angle)});
     } else if (done.setShape) {
         // The panel was drawn in the typing edit: what is set on its card is one undo step with it. A ring hangs
         // down from where it was placed.
         const bool ring = std::holds_alternative<RingSector>(m_session.document().get(done.setShape->layer));
         const bool justDrawn = !std::holds_alternative<session::EditShape>(gesture);
-        m_table->openShape(*done.setShape, shownShape(m_session.document(), done.setShape->layer, session::RoundSize::Radius, justDrawn), ring);
+        m_table->openShape(*done.setShape, shownShape(m_session.document(), done.setShape->layer, session::RoundSize::Radius, justDrawn),
+                           ring);
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         m_table->openPoint(*done.setPoint, shownPoint(m_session.document(), done.setPoint->layer));
@@ -795,9 +840,11 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setCorner) {
         // What is typed on the corner's card is one typing edit.
         m_table->openCorner(*done.setCorner);
-    } else if ((lengthGesture && !m_table->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
-               std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture) ||
-               std::holds_alternative<session::DrawRect>(gesture) || std::holds_alternative<session::DrawCircle>(gesture) || std::holds_alternative<session::DrawRing>(gesture)) {
+    } else if ((lengthGesture && !m_table->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) ||
+               std::holds_alternative<session::PleatEdge>(gesture) || std::holds_alternative<session::AddDartOn>(gesture) ||
+               std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture) ||
+               std::holds_alternative<session::DrawRect>(gesture) || std::holds_alternative<session::DrawCircle>(gesture) ||
+               std::holds_alternative<session::DrawRing>(gesture)) {
         m_drafting.commitTyping(m_session);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     m_gesturing = false;
@@ -852,7 +899,9 @@ void MainWindow::stopPicking() {
 
 bool MainWindow::pausedByChange() const { return m_shelf->simulate()->isChecked() && !m_session.simulating() && m_session.clothShown(); }
 
-void MainWindow::noteProblem(const QString& why, const QWidget& over, QPoint at) {
+void MainWindow::noteProblem(const QString& why,
+                             const QWidget& over,
+                             QPoint at) {
     if (why.isEmpty() || !over.isVisible()) {
         return;
     }
@@ -880,7 +929,8 @@ void MainWindow::lightPointedLayer() {
     m_table->lightLayer(session::litBy(doc, m_viewUntil ? m_past : m_session.editor().shapes(), *m_layerPointed));
 }
 
-void MainWindow::say(const QString& words, bool problem) {
+void MainWindow::say(const QString& words,
+                     bool problem) {
     m_problemNote->hide();  // what was refused before is said no more
     QString line = words;
     if (pausedByChange()) {
@@ -1159,7 +1209,8 @@ void MainWindow::connectParts() {
         say(next);
         m_shelf->undo()->setEnabled(m_session.editor().canUndo() || m_table->sewing());  // undo takes chosen edges back
     });
-    connect(m_attributes, &AttributeEditor::referenceClicked, this, [this](OpId layer, ReferenceId reference) { startPicking(layer, reference); });
+    connect(m_attributes, &AttributeEditor::referenceClicked, this,
+            [this](OpId layer, ReferenceId reference) { startPicking(layer, reference); });
     connect(m_attributes, &AttributeEditor::operationOffered, this, [this](PanelId panel, session::Offer offer) {
         if (!m_session.document().contains(panel)) {
             return;
@@ -1233,7 +1284,8 @@ void MainWindow::connectParts() {
             bool inPercent = false;
             if (!text.isEmpty()) {
                 inPercent = text.contains('%');  // a share has its sign; anything else is cm
-                const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), inPercent ? Unit::Fraction : Unit::Length, m_session.document());
+                const std::variant<Expr, TextError> parsed =
+                    parseValue(text.toStdString(), inPercent ? Unit::Fraction : Unit::Length, m_session.document());
                 const std::optional<double> number = std::holds_alternative<Expr>(parsed) ? asNumber(std::get<Expr>(parsed)) : std::nullopt;
                 if (!number) {
                     say("The ease is a number of cm or a share: 2 cm, -3 %. Type one, or nothing.", true);
@@ -1251,8 +1303,10 @@ void MainWindow::connectParts() {
         }
         answer(m_session.run(session::PlaceMeasurement{measurement, doc.get(measurement).spots, lie}));
     });
-    connect(m_parameters, &ParametersPanel::placeRequested, this, [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
-    runs(m_parameters, &ParametersPanel::measurementRemoved, [](MeasurementId measurement) { return session::RemoveMeasurement{measurement}; });
+    connect(m_parameters, &ParametersPanel::placeRequested, this,
+            [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
+    runs(m_parameters, &ParametersPanel::measurementRemoved,
+         [](MeasurementId measurement) { return session::RemoveMeasurement{measurement}; });
     connect(m_parameters, &ParametersPanel::measurementPointed, this, [this](std::optional<MeasurementId> measurement) {
         m_litMeasurement = measurement;
         showSpace();
@@ -1339,7 +1393,8 @@ void MainWindow::connectParts() {
         answer(m_session.run(session::SetSeam{seam, std::move(turned)}));
     });
     // A number of a seam's fold, as typed on its card: how far, how much less at the lower end, how firmly.
-    const auto foldTyped = [this](SeamId seam, const QString& text, Unit unit, std::optional<double> session::FoldSeam::* number, const char* whenNoNumber) {
+    const auto foldTyped = [this](SeamId seam, const QString& text, Unit unit, std::optional<double> session::FoldSeam::* number,
+                                  const char* whenNoNumber) {
         onceShown([this, seam, text, unit, number, whenNoNumber] {
             if (!m_session.document().contains(seam)) {
                 return;
@@ -1362,10 +1417,12 @@ void MainWindow::connectParts() {
         foldTyped(seam, text, Unit::Angle, &session::FoldSeam::degrees, "A seam's fold is a number of degrees: type one from -180 to 180.");
     });
     connect(m_attributes, &AttributeEditor::seamOpensTyped, this, [foldTyped](SeamId seam, const QString& text) {
-        foldTyped(seam, text, Unit::Angle, &session::FoldSeam::opens, "How far a seam's fold opens is a number of degrees: type one from -180 to 180.");
+        foldTyped(seam, text, Unit::Angle, &session::FoldSeam::opens,
+                  "How far a seam's fold opens is a number of degrees: type one from -180 to 180.");
     });
     connect(m_attributes, &AttributeEditor::seamHoldTyped, this, [foldTyped](SeamId seam, const QString& text) {
-        foldTyped(seam, text, Unit::Fraction, &session::FoldSeam::hold, "How firmly a seam holds its fold is a share: type one from 0 to 100 %.");
+        foldTyped(seam, text, Unit::Fraction, &session::FoldSeam::hold,
+                  "How firmly a seam holds its fold is a share: type one from 0 to 100 %.");
     });
     connect(m_attributes, &AttributeEditor::seamDragged, this, [this](const session::FoldSeam& fold, session::DragPhase phase) {
         if (m_session.document().contains(fold.seam)) {
@@ -1382,14 +1439,22 @@ void MainWindow::connectParts() {
             answer(m_session.run(session::RemoveSeam{seam}));
         }
     });
-    runs(m_attributes, &AttributeEditor::panelReferenceChosen, [](OpId layer, ReferenceId reference, PanelId panel) { return session::SetReference{layer, reference, Reference(panel)}; });
-    runs(m_attributes, &AttributeEditor::cutSideChosen, [](OpId layer, Cut::Side side) { return session::SetCutSide{OpRef<Cut>(layer), side}; });
-    runs(m_attributes, &AttributeEditor::pointMeasureChosen, [](OpId layer, AddPoint::Measured measured) { return session::SetPointMeasure{OpRef<AddPoint>(layer), measured}; });
-    runs(m_attributes, &AttributeEditor::pleatKindChosen, [](OpId layer, Pleats::Kind kind) { return session::SetPleatKind{OpRef<Pleats>(layer), kind}; });
-    runs(m_attributes, &AttributeEditor::dartLegsChosen, [](OpId layer, Dart::Legs legs) { return session::SetDartLegs{OpRef<Dart>(layer), legs}; });
-    runs(m_attributes, &AttributeEditor::lengthKeepingChosen, [](OpId layer, SetLength::Keeping keeping) { return session::SetKeeping{layer, keeping}; });
-    runs(m_attributes, &AttributeEditor::mirrorLastChanged, [](OpId layer, bool last) { return session::SetMirrorLast{OpRef<Mirror>(layer), last}; });
-    runs(m_attributes, &AttributeEditor::instanceChanged, [](OpId layer, bool mirrored, bool exact) { return session::SetInstance{OpRef<Instance>(layer), mirrored, exact}; });
+    runs(m_attributes, &AttributeEditor::panelReferenceChosen,
+         [](OpId layer, ReferenceId reference, PanelId panel) { return session::SetReference{layer, reference, Reference(panel)}; });
+    runs(m_attributes, &AttributeEditor::cutSideChosen,
+         [](OpId layer, Cut::Side side) { return session::SetCutSide{OpRef<Cut>(layer), side}; });
+    runs(m_attributes, &AttributeEditor::pointMeasureChosen,
+         [](OpId layer, AddPoint::Measured measured) { return session::SetPointMeasure{OpRef<AddPoint>(layer), measured}; });
+    runs(m_attributes, &AttributeEditor::pleatKindChosen,
+         [](OpId layer, Pleats::Kind kind) { return session::SetPleatKind{OpRef<Pleats>(layer), kind}; });
+    runs(m_attributes, &AttributeEditor::dartLegsChosen,
+         [](OpId layer, Dart::Legs legs) { return session::SetDartLegs{OpRef<Dart>(layer), legs}; });
+    runs(m_attributes, &AttributeEditor::lengthKeepingChosen,
+         [](OpId layer, SetLength::Keeping keeping) { return session::SetKeeping{layer, keeping}; });
+    runs(m_attributes, &AttributeEditor::mirrorLastChanged,
+         [](OpId layer, bool last) { return session::SetMirrorLast{OpRef<Mirror>(layer), last}; });
+    runs(m_attributes, &AttributeEditor::instanceChanged,
+         [](OpId layer, bool mirrored, bool exact) { return session::SetInstance{OpRef<Instance>(layer), mirrored, exact}; });
     connect(m_attributes, &AttributeEditor::layerMoved, this, [this](OpId layer, std::size_t to) {
         // A layer dragged to where it cannot go is quietly left where it is.
         if (const auto moved = m_session.run(session::MoveLayer{layer, to})) {
@@ -1412,7 +1477,8 @@ void MainWindow::connectParts() {
         }
         m_viewUntil = layer;
         m_table->cancel();
-        say(layer ? "Showing the panel as it was at this step. Nothing is changed on the table until you show all steps again." : QString());
+        say(layer ? "Showing the panel as it was at this step. Nothing is changed on the table until you show all steps again."
+                  : QString());
         refresh();
     });
     connect(m_attributes, &AttributeEditor::fieldTyped, this, [this](OpId layer, FieldId id, const QString& text) {
@@ -1422,8 +1488,8 @@ void MainWindow::connectParts() {
         if (!m_session.document().contains(layer)) {
             return;
         }
-        const auto done = m_session.run(m_drafting.typingIn(m_session),
-                                        session::SetKeeping{layer, keeping, session::Grows::InPlaceUnlessSewn});
+        const auto done =
+            m_session.run(m_drafting.typingIn(m_session), session::SetKeeping{layer, keeping, session::Grows::InPlaceUnlessSewn});
         if (!done) {
             m_table->showLengthProblem(QString::fromStdString(done.error()));
         }
@@ -1433,7 +1499,8 @@ void MainWindow::connectParts() {
         say(endsSaid(now) + ". Enter applies, Esc cancels.", !done);
         refresh();
     });
-    connect(m_table, &TableView::lengthEdited, this, [this](OpId layer, FieldId id, const QString& text) { previewLength(layer, id, text); });
+    connect(m_table, &TableView::lengthEdited, this,
+            [this](OpId layer, FieldId id, const QString& text) { previewLength(layer, id, text); });
     connect(m_table, &TableView::lengthCommitted, this, [this](OpId layer, FieldId id, const QString& text) {
         previewLength(layer, id, text);  // what is in the field, if it was not shown yet
         m_drafting.commitTyping(m_session);
@@ -1494,19 +1561,23 @@ void MainWindow::connectParts() {
     setsNumbersOf(m_table->pointCard());
     connect(m_table->cornerCard(), &Card::edited, this, [this] { setCorner(); });
     connect(m_table->pleatsCard(), &PleatsCard::kindChosen, this, [this, card = m_table->pleatsCard()](Pleats::Kind kind) {
-        chosenOn(card, [kind](OpRef<Pleats> layer) { return session::SetPleatKind{layer, kind}; }, [this, card](OpRef<Pleats> layer) { card->showKind(m_session.document().get(layer).kind); });
+        chosenOn(
+            card, [kind](OpRef<Pleats> layer) { return session::SetPleatKind{layer, kind}; },
+            [this, card](OpRef<Pleats> layer) { card->showKind(m_session.document().get(layer).kind); });
     });
     connect(m_table->dartCard(), &DartCard::legsChosen, this, [this, card = m_table->dartCard()](Dart::Legs legs) {
         // A bow made smaller for concave legs is shown.
-        chosenOn(card, [legs](OpRef<Dart> layer) { return session::SetDartLegs{layer, legs}; },
-                 [this, card](OpRef<Dart> layer) {
-                     const Dart& now = m_session.document().get(layer);
-                     card->showLegs(now.legs, fieldText(now.bow, Unit::Length, m_session.document()));
-                 });
+        chosenOn(
+            card, [legs](OpRef<Dart> layer) { return session::SetDartLegs{layer, legs}; },
+            [this, card](OpRef<Dart> layer) {
+                const Dart& now = m_session.document().get(layer);
+                card->showLegs(now.legs, fieldText(now.bow, Unit::Length, m_session.document()));
+            });
     });
     connect(m_table->pointCard(), &PointCard::measureChosen, this, [this, card = m_table->pointCard()](AddPoint::Measured measured) {
-        chosenOn(card, [measured](OpRef<AddPoint> layer) { return session::SetPointMeasure{layer, measured}; },
-                 [this, card](OpRef<AddPoint> layer) { card->showNumbers(shownPoint(m_session.document(), layer)); });
+        chosenOn(
+            card, [measured](OpRef<AddPoint> layer) { return session::SetPointMeasure{layer, measured}; },
+            [this, card](OpRef<AddPoint> layer) { card->showNumbers(shownPoint(m_session.document(), layer)); });
     });
     connect(m_table->shapeCard(), &ShapeCard::sizeChosen, this, [this](session::RoundSize size) {
         ShapeCard& card = *m_table->shapeCard();
@@ -1521,13 +1592,15 @@ void MainWindow::connectParts() {
     connect(m_attributes, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {
             const auto* inSpace = std::get_if<session::SpaceField>(&place.field);
-            typed(place, text, inSpace ? m_attributes->spaceField(*inSpace) : m_attributes->tableField(std::get<session::TableField>(place.field)));
+            typed(place, text,
+                  inSpace ? m_attributes->spaceField(*inSpace) : m_attributes->tableField(std::get<session::TableField>(place.field)));
         });
     });
     connect(m_outliner, &Outliner::copyRequested, this, [this](PanelId panel) { on(session::AddBeside{panel, session::Follow::Copy}); });
     // Instances and their seams are made for every selected panel; the rest of the shelf acts on the shown one.
     connect(m_shelf, &Shelf::instanceRequested, this, [this] { on(session::DuplicateSelection{session::Follow::Instance}); });
-    connect(m_shelf, &Shelf::mirroredInstanceRequested, this, [this] { on(session::DuplicateSelection{session::Follow::MirroredInstance}); });
+    connect(m_shelf, &Shelf::mirroredInstanceRequested, this,
+            [this] { on(session::DuplicateSelection{session::Follow::MirroredInstance}); });
     connect(m_shelf, &Shelf::splitAtMirrorRequested, this, [this] { on(session::DuplicateSelection{session::Follow::SplitAtMirror}); });
     connect(m_shelf, &Shelf::sewAsSourceRequested, this, [this] { on(session::SewAsSource{}); });
     connect(m_shelf, &Shelf::bakeRequested, this, [this] {
@@ -1549,9 +1622,7 @@ void MainWindow::connectParts() {
         }
     });
     runs(m_outliner, &Outliner::baseOnlyChanged, [](PanelId panel, bool baseOnly) { return session::SetConstruction{panel, baseOnly}; });
-    connect(m_outliner, &Outliner::deleteRequested, this, [this](PanelId panel) {
-        on(session::DeletePanel{panel});
-    });
+    connect(m_outliner, &Outliner::deleteRequested, this, [this](PanelId panel) { on(session::DeletePanel{panel}); });
 
     // A particle distance, a wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
@@ -1583,7 +1654,9 @@ void MainWindow::connectParts() {
                [](const std::vector<PanelId>& panels, const Expr& order) { return session::SetWearOrder{panels, order}; });
     setsPanels(&AttributeEditor::grainTyped, &AttributeEditor::grainDragged, &AttributeEditor::grain,
                // What comes to no number is refused as one out of range.
-               [](const std::vector<PanelId>& panels, const Expr& degrees) { return session::SetGrain{panels, asNumber(degrees).value_or(std::numeric_limits<double>::quiet_NaN())}; });
+               [](const std::vector<PanelId>& panels, const Expr& degrees) {
+                   return session::SetGrain{panels, asNumber(degrees).value_or(std::numeric_limits<double>::quiet_NaN())};
+               });
     connect(m_table, &TableView::grainDragged, this, [this, withIt](PanelId panel, double degrees, session::DragPhase phase) {
         if (m_session.document().contains(panel)) {
             dragField(phase, session::SetGrain{withIt(panel), degrees});
@@ -1632,8 +1705,13 @@ void MainWindow::connectParts() {
 namespace {
 
 // A menu item that calls `does`; the same in every Qt 6.
-template <class Owner, class Does>
-QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, Owner* owner, Does does) {
+template <class Owner,
+          class Does>
+QAction* item(QMenu* menu,
+              const QString& text,
+              const QKeySequence& shortcut,
+              Owner* owner,
+              Does does) {
     QAction* action = menu->addAction(text);
     action->setShortcut(shortcut);
     QObject::connect(action, &QAction::triggered, owner, does);
@@ -1641,8 +1719,15 @@ QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, Ow
 }
 
 // One that is on or off, with a tick.
-template <class Owner, class Does>
-QAction* switchItem(QMenu* menu, const QString& text, const char* name, bool on, const QString& tip, Owner* owner, Does does) {
+template <class Owner,
+          class Does>
+QAction* switchItem(QMenu* menu,
+                    const QString& text,
+                    const char* name,
+                    bool on,
+                    const QString& tip,
+                    Owner* owner,
+                    Does does) {
     QAction* action = item(menu, text, {}, owner, does);
     action->setObjectName(name);
     action->setCheckable(true);
@@ -1651,7 +1736,7 @@ QAction* switchItem(QMenu* menu, const QString& text, const char* name, bool on,
     return action;
 }
 
-} // namespace
+}  // namespace
 
 void MainWindow::buildMenus() {
     QMenu* file = menuBar()->addMenu("File");
@@ -1683,8 +1768,8 @@ void MainWindow::buildMenus() {
         if (!takeWhatIsTyped()) {
             return;
         }
-        const QString path =
-            QFileDialog::getSaveFileName(this, "Export OBJ", inFolder(folderFor(Files::Exports), m_title + ".obj"), "Wavefront OBJ (*.obj)");
+        const QString path = QFileDialog::getSaveFileName(this, "Export OBJ", inFolder(folderFor(Files::Exports), m_title + ".obj"),
+                                                          "Wavefront OBJ (*.obj)");
         if (!path.isEmpty()) {
             exportObj(path);
         }
@@ -1760,28 +1845,38 @@ void MainWindow::buildMenus() {
         tick();
     })->setObjectName("freezePanels");
     view->addSeparator();
-    m_seeThroughAction = switchItem(view, "See-through body", "seeThroughBody", m_session.bodySeeThrough(), {}, this, [this](bool on) { showBodySeeThrough(on); });
-    m_bodyWireAction = switchItem(view, "Body wireframe", "bodyWire", false, "Draws the triangles of the avatar over it in 3D.", this, [this] { showSpace(); });
-    m_floorGridAction = switchItem(view, "Floor grid", "floorGrid", true, "Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.",
-                                   this, [this] { showSpace(); });
-    m_measurementsAction = switchItem(view, "Measurements", "measurements", true,
-                                      "Shows or hides the tape of every measurement on the body in 3D, as the eye on Measurements in the Outliner does. Each measurement's own eye is there too.",
-                                      this, [this](bool shown) {
-        for (const MeasurementId measurement : m_session.document().measurements()) {
-            m_session.setMeasurementShown(measurement, shown);
-        }
-        tick();
-    });
-    m_markInstancesAction = switchItem(view, "Instances in violet", "markInstances", false, "In 3D, draws instances violet, as the table does.", this, [this](bool on) { markInstances(on); });
+    m_seeThroughAction = switchItem(view, "See-through body", "seeThroughBody", m_session.bodySeeThrough(), {}, this,
+                                    [this](bool on) { showBodySeeThrough(on); });
+    m_bodyWireAction = switchItem(view, "Body wireframe", "bodyWire", false, "Draws the triangles of the avatar over it in 3D.", this,
+                                  [this] { showSpace(); });
+    m_floorGridAction = switchItem(
+        view, "Floor grid", "floorGrid", true,
+        "Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.", this,
+        [this] { showSpace(); });
+    m_measurementsAction = switchItem(
+        view, "Measurements", "measurements", true,
+        "Shows or hides the tape of every measurement on the body in 3D, as the eye on Measurements in the Outliner does. Each measurement's own eye is there too.",
+        this, [this](bool shown) {
+            for (const MeasurementId measurement : m_session.document().measurements()) {
+                m_session.setMeasurementShown(measurement, shown);
+            }
+            tick();
+        });
+    m_markInstancesAction = switchItem(view, "Instances in violet", "markInstances", false,
+                                       "In 3D, draws instances violet, as the table does.", this, [this](bool on) { markInstances(on); });
     switchItem(view, "Grid on the table", "tableGrid", m_table->gridShown(), {}, m_table, &TableView::setGridShown);
     switchItem(view, "Lengths on the table", "tableLengths", m_table->lengthsShown(),
-               "Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.", m_table, &TableView::setLengthsShown);
-    switchItem(view, "Grain on the table", "tableGrain", m_table->grainShown(),
-               "Draws an arrow on every panel along its fabric's warp. Select a panel and drag an end of its arrow to turn it; Ctrl holds it to every 15°.", m_table, &TableView::setGrainShown);
-    switchItem(view, "Every seam in full", "everySeamInFull", m_table->allSeamsShown(),
-               "Draws every seam on the table in full: which way it runs, what meets, its stitch lines and the numbers of its stretches.\n"
-               "Off, seams of panels that are not selected are faint, and stitch lines show only on the seam under the pointer and the selected seams.",
-               m_table, &TableView::setAllSeamsShown);
+               "Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.",
+               m_table, &TableView::setLengthsShown);
+    switchItem(
+        view, "Grain on the table", "tableGrain", m_table->grainShown(),
+        "Draws an arrow on every panel along its fabric's warp. Select a panel and drag an end of its arrow to turn it; Ctrl holds it to every 15°.",
+        m_table, &TableView::setGrainShown);
+    switchItem(
+        view, "Every seam in full", "everySeamInFull", m_table->allSeamsShown(),
+        "Draws every seam on the table in full: which way it runs, what meets, its stitch lines and the numbers of its stretches.\n"
+        "Off, seams of panels that are not selected are faint, and stitch lines show only on the seam under the pointer and the selected seams.",
+        m_table, &TableView::setAllSeamsShown);
     // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
     m_shelf->mesh()->setIconVisibleInMenu(false);
     view->addAction(m_shelf->mesh());
@@ -1813,7 +1908,8 @@ void MainWindow::buildMenus() {
 
 // A button of a dock or of the toolbar takes no focus, so a click on it would leave the field
 // typed in as it is, and change the pattern under it.
-bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+bool MainWindow::eventFilter(QObject* watched,
+                             QEvent* event) {
     if (watched == m_problemNote && event->type() == QEvent::MouseButtonPress) {
         m_problemNote->hide();
         return true;  // the click goes no further, to the table under it
@@ -1822,7 +1918,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
         // The length bar and the cards on the table are left as they are: leaving them is for them to decide.
-        if (typing && pressed && typing->window() == this && !onTheTable(*m_table, typing) && pressed != typing && !typing->isAncestorOf(pressed)) {
+        if (typing && pressed && typing->window() == this && !onTheTable(*m_table, typing) && pressed != typing &&
+            !typing->isAncestorOf(pressed)) {
             takeWhatIsTyped();
         }
     }
@@ -1831,7 +1928,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 
 bool MainWindow::takeWhatIsTyped() {
     if (m_table->lengthEditor() && !m_table->lengthCard()->problem().isEmpty()) {
-        say(QString("The length being typed cannot be used (%1). Correct it or press Esc, then try again.").arg(m_table->lengthCard()->problem()), true);
+        say(QString("The length being typed cannot be used (%1). Correct it or press Esc, then try again.")
+                .arg(m_table->lengthCard()->problem()),
+            true);
         return false;
     }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
@@ -1844,7 +1943,10 @@ bool MainWindow::takeWhatIsTyped() {
     return m_problemsSaid == before;
 }
 
-void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* field) {
+void MainWindow::typed(OpId layer,
+                       FieldId id,
+                       const QString& text,
+                       ValueField* field) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -1853,7 +1955,9 @@ void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* 
     }
 }
 
-void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
+void MainWindow::typed(const session::PanelField& place,
+                       const QString& text,
+                       ValueField* field) {
     if (!m_session.document().contains(place.panel)) {
         return;
     }
@@ -1863,7 +1967,9 @@ void MainWindow::typed(const session::PanelField& place, const QString& text, Va
     }
 }
 
-std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {
+std::optional<Expr> MainWindow::read(const QString& text,
+                                     Unit unit,
+                                     ValueField* field) {
     std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, m_session.document());
     // A field that holds a number only takes no formula, whatever it names.
     if (const Expr* typed = std::get_if<Expr>(&value); typed && field && field->numberOnly() && !asNumber(*typed)) {
@@ -1881,7 +1987,9 @@ std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField*
     return std::get<Expr>(value);
 }
 
-void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
+void MainWindow::previewLength(OpId layer,
+                               FieldId id,
+                               const QString& text) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -1897,7 +2005,8 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     const Expr value = std::get<Expr>(parsed);
     // A length that is a parameter alone is typed as the parameter, so the edge keeps its name.
     session::SetField set{.field = session::OperationField{layer, id}, .value = value, .grows = session::Grows::InPlaceUnlessSewn};
-    if (const auto& typing = m_table->lengthBeingTyped(); typing && typing->parameter && m_session.document().contains(*typing->parameter)) {
+    if (const auto& typing = m_table->lengthBeingTyped();
+        typing && typing->parameter && m_session.document().contains(*typing->parameter)) {
         set.field = *typing->parameter;
     }
     // A preview: what is typed so far takes the place of what was typed before.
@@ -1914,7 +2023,10 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     refresh();
 }
 
-void MainWindow::setOnCard(Card& card, OpId layer, FieldId id, const QString& text) {
+void MainWindow::setOnCard(Card& card,
+                           OpId layer,
+                           FieldId id,
+                           const QString& text) {
     if (!m_session.document().contains(layer)) {
         return;
     }
@@ -1941,8 +2053,12 @@ void MainWindow::setOnCard(Card& card, OpId layer, FieldId id, const QString& te
     }
 }
 
-template <class LayerCard, class Command, class Show>
-void MainWindow::chosenOn(LayerCard* card, Command command, Show show) {
+template <class LayerCard,
+          class Command,
+          class Show>
+void MainWindow::chosenOn(LayerCard* card,
+                          Command command,
+                          Show show) {
     if (!card->what() || !m_session.document().contains(card->what()->layer)) {
         return;
     }
@@ -1979,7 +2095,9 @@ void MainWindow::setCorner() {
         return;
     }
     const session::Outcome::CornerField& what = *card.what();
-    const auto done = m_session.preview(m_drafting.typingIn(m_session), session::MoveCorners{{session::PanelCorner{what.panel, what.corner}}, Vec2{*across, *up} - what.at});
+    const auto done =
+        m_session.preview(m_drafting.typingIn(m_session),
+                          session::MoveCorners{{session::PanelCorner{what.panel, what.corner}}, Vec2{*across, *up} - what.at});
     card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the corner is as it was
     if (done) {
         refresh();
@@ -2040,9 +2158,13 @@ void MainWindow::cancelLength() {
 
 QString MainWindow::lengthStatus(const session::Outcome::LengthField& what) const {
     // A length that is a parameter alone changes the parameter, and with it everything that uses it.
-    const QString named = what.parameter ? QString::fromStdString("Type " + what.parameterName + ": everything that uses " + what.parameterName + " follows. ") : QString();
+    const QString named =
+        what.parameter
+            ? QString::fromStdString("Type " + what.parameterName + ": everything that uses " + what.parameterName + " follows. ")
+            : QString();
     if (!what.keeping) {
-        return what.parameter ? named + "Enter applies, Esc cancels." : QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
+        return what.parameter ? named + "Enter applies, Esc cancels."
+                              : QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
     }
     return named + endsSaid(*what.keeping) + ". Click another anchor to change it. Enter applies, Esc cancels.";
 }
@@ -2054,7 +2176,10 @@ QString MainWindow::endsSaid(SetLength::Keeping keeping) const {
     return m_table->anchorWord(keeping) + " end fixed · the other end moves";
 }
 
-Unit MainWindow::unitOf(OpId layer, FieldId id) const { return fields(m_session.document().get(layer))[id.index].unit; }
+Unit MainWindow::unitOf(OpId layer,
+                        FieldId id) const {
+    return fields(m_session.document().get(layer))[id.index].unit;
+}
 
 //----------------------------------------------------------------------------
 // Documents opened, saved and exported, and what the program remembers between
@@ -2066,9 +2191,11 @@ namespace {
 constexpr std::array<const char*, 3> folderKeys = {"patternFolder", "avatarFolder", "exportFolder"};
 constexpr const char* markInstancesKey = "instancesInViolet";
 
-} // namespace
+}  // namespace
 
-bool MainWindow::open(Document document, const QString& title, SceneState state) {
+bool MainWindow::open(Document document,
+                      const QString& title,
+                      SceneState state) {
     stopChoosing();
     // A document that names no body (a new one, or a file from before avatars were saved) takes the one shown.
     if (!document.avatar()) {
@@ -2084,7 +2211,8 @@ bool MainWindow::open(Document document, const QString& title, SceneState state)
     // have a layer with the same number.
     m_table->closeLength();
     if (!laidOut || !m_session.open(std::move(document), std::move(state))) {
-        say("There is not enough memory to open " + title + ", so the pattern before it is as it was. Close other programs and try again.", true);
+        say("There is not enough memory to open " + title + ", so the pattern before it is as it was. Close other programs and try again.",
+            true);
         return false;
     }
     if (m_autosave) {
@@ -2117,7 +2245,8 @@ bool MainWindow::openFile(const QString& path) {
         return false;
     }
     if (const FileError* problem = std::get_if<FileError>(&opened)) {
-        say(QString::fromStdString(problem->line ? "Line " + std::to_string(problem->line) + ": " + problem->message : problem->message), true);
+        say(QString::fromStdString(problem->line ? "Line " + std::to_string(problem->line) + ": " + problem->message : problem->message),
+            true);
         return false;
     }
     auto& scene = std::get<SavedScene>(opened);
@@ -2166,7 +2295,8 @@ bool MainWindow::exportObj(const QString& path) {
         say(QString("Could not write the OBJ file: %1. Choose another place and export again.").arg(QString::fromStdString(problem)), true);
         return false;
     }
-    QString words = QString("Exported %1 %2 to %3.").arg(obj->panels).arg(obj->panels == 1 ? "panel" : "panels", QDir::toNativeSeparators(path));
+    QString words =
+        QString("Exported %1 %2 to %3.").arg(obj->panels).arg(obj->panels == 1 ? "panel" : "panels", QDir::toNativeSeparators(path));
     if (obj->leftOut > 0) {
         words += QString(" Left out: %1 hidden.").arg(obj->leftOut);
     }
@@ -2185,7 +2315,8 @@ bool MainWindow::save() {
 }
 
 bool MainWindow::saveWhereAsked(const QString& dialog) {
-    const QString path = QFileDialog::getSaveFileName(this, dialog, inFolder(folderFor(Files::Patterns), m_title + ".twintail"), patternFiles);
+    const QString path =
+        QFileDialog::getSaveFileName(this, dialog, inFolder(folderFor(Files::Patterns), m_title + ".twintail"), patternFiles);
     return !path.isEmpty() && saveAs(path);
 }
 
@@ -2268,7 +2399,8 @@ QString MainWindow::folderFor(Files files) const {
     return files == Files::Exports ? folderFor(Files::Patterns) : QString();
 }
 
-void MainWindow::rememberFolder(Files files, const QString& file) {
+void MainWindow::rememberFolder(Files files,
+                                const QString& file) {
     const QFileInfo chosen(file);
     if (!chosen.dir().exists()) {
         return;
@@ -2309,7 +2441,9 @@ std::expected<BodySurface, QString> readSurface(const QString& path) {
 }
 
 // A surface read from `path` as an avatar, named as the file is; or why there is none.
-std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurface& file, const QString& path, const AvatarImport& readAs) {
+std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurface& file,
+                                                                 const QString& path,
+                                                                 const AvatarImport& readAs) {
     try {
         return std::make_shared<const Avatar>(sim::avatarOf(file, QFileInfo(path).fileName().toStdString(), readAs));
     } catch (const std::bad_alloc&) {
@@ -2317,9 +2451,10 @@ std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurfa
     }
 }
 
-} // namespace
+}  // namespace
 
-bool MainWindow::loadAvatar(const QString& path, const AvatarImport& readAs) {
+bool MainWindow::loadAvatar(const QString& path,
+                            const AvatarImport& readAs) {
     const std::optional<BodySurface> file = readChosenAvatar(path);
     if (!file) {
         return false;
@@ -2450,7 +2585,7 @@ bool MainWindow::wear(const std::shared_ptr<const Avatar>& avatar) {
     if (worn && *worn == *avatar) {
         return true;  // the one that is on: nothing to change
     }
-    m_shelf->simulate()->setChecked(false);      // the cloth starts again on another body
+    m_shelf->simulate()->setChecked(false);  // the cloth starts again on another body
     const auto toBePlaced = [this] {
         const Document& doc = m_session.document();
         return std::ranges::count_if(doc.measurements(), [&](MeasurementId id) { return !doc.get(id).placed(); });
@@ -2472,8 +2607,7 @@ void MainWindow::openSample(std::size_t index) {
     // The project's avatars are read as they are: in cm, y up, where they should stand.
     const QString path = assetsFolder() + "/" + sample.avatar;
     const std::expected<BodySurface, QString> file = readSurface(path);
-    const std::expected<std::shared_ptr<const Avatar>, QString> avatar =
-        file ? avatarFrom(*file, path, {}) : std::unexpected(file.error());
+    const std::expected<std::shared_ptr<const Avatar>, QString> avatar = file ? avatarFrom(*file, path, {}) : std::unexpected(file.error());
     if (avatar) {
         document.setAvatar(*avatar);
     }
@@ -2508,7 +2642,8 @@ MainWindow::~MainWindow() {
 
 // Each run keeps its copy in a folder of its own, and holds a lock there while
 // it runs: a folder whose lock can be taken is of a run that has stopped.
-void MainWindow::keepRecoveryIn(const QString& folder, double waitSeconds) {
+void MainWindow::keepRecoveryIn(const QString& folder,
+                                double waitSeconds) {
     const QString own = QDir(folder).absoluteFilePath(QUuid::createUuid().toString(QUuid::WithoutBraces));
     auto lock = std::make_unique<QLockFile>(own + "/running");
     lock->setStaleLockTime(0);  // only a program that has stopped gives its lock up, however old it is
@@ -2551,7 +2686,8 @@ void MainWindow::offerRecovery(const QString& folder) {
             QDir(theirs).removeRecursively();
         };
         const std::string stopped = theirs.toStdString();
-        const QString when = QFileInfo(QString::fromStdString(session::actionLogIn(stopped))).lastModified().toString("yyyy-MM-dd HH-mm-ss");
+        const QString when =
+            QFileInfo(QString::fromStdString(session::actionLogIn(stopped))).lastModified().toString("yyyy-MM-dd HH-mm-ss");
         const std::optional<std::string> report = session::keepCrashReport(stopped, reports.toStdString(), when.toStdString());
         if (report && reported.isEmpty()) {
             reported = QString("A crash report is in %1").arg(QDir::toNativeSeparators(QString::fromStdString(*report)));
@@ -2570,7 +2706,8 @@ void MainWindow::offerRecovery(const QString& folder) {
         if (!reported.isEmpty()) {
             question += "\n\n" + reported;
         }
-        QMessageBox box(QMessageBox::Question, "Twintailor", question, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel, this);
+        QMessageBox box(QMessageBox::Question, "Twintailor", question, QMessageBox::Open | QMessageBox::Discard | QMessageBox::Cancel,
+                        this);
         box.setTextInteractionFlags(Qt::TextSelectableByMouse);  // so that the report's place can be copied
         box.button(QMessageBox::Discard)->setText("Delete");
         box.button(QMessageBox::Cancel)->setText("Not Now");
@@ -2635,7 +2772,8 @@ void MainWindow::cannotGoOn(const QString& error) {
         m_session.note("Error: " + error.toStdString());
     } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): out of memory, most likely: the report goes without the words
     }
-    const QString words = QString("Twintailor met an error it cannot go on from, and has to close (%1).\n\n").arg(error) + copyBeforeEnding();
+    const QString words =
+        QString("Twintailor met an error it cannot go on from, and has to close (%1).\n\n").arg(error) + copyBeforeEnding();
     // The message not at once: the error may have come out of the middle of drawing.
     QTimer::singleShot(0, this, [this, words] {
         auto* box = new QMessageBox(QMessageBox::Critical, "Twintailor", words, QMessageBox::Close, this);
@@ -2666,4 +2804,4 @@ QString MainWindow::copyBeforeEnding() {
     }
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

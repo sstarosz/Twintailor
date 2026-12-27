@@ -22,16 +22,20 @@ constexpr int namesSaid = 3;
 
 // Between the dots the line gives round numbers, at least ten of them unless they are whole. How many there are to
 // one, and not how large each is: 14 / 10 is 1.4, and 14 * 0.1 is not.
-double stepsToOne(double span, const ValueField& field) {
+double stepsToOne(double span,
+                  const ValueField& field) {
     if (field.limits().whole) {
         return 1.0;
     }
     return std::max(1.0, std::pow(10.0, std::ceil(1.0 - std::log10(span) - 1e-9)));
 }
 
-} // namespace
+}  // namespace
 
-ValueLine::ValueLine(ValueField& field, QWidget* parent) : QWidget(parent), m_field(field) {
+ValueLine::ValueLine(ValueField& field,
+                     QWidget* parent)
+    : QWidget(parent),
+      m_field(field) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);
@@ -197,4 +201,4 @@ void ValueLine::paintEvent(QPaintEvent*) {
     painter.drawEllipse(at(*m_pointed), 7.5, 7.5);
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

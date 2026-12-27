@@ -32,34 +32,61 @@ public:
     // What is wrong with what was typed or chosen, under the fields; empty: nothing is.
     void showProblem(const QString& problem);
     QString problem() const;
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    bool eventFilter(QObject* watched,
+                     QEvent* event) override;
 
 signals:
-    void edited(twintailor::FieldId field, const QString& text);  // every change of a number's text
+    void edited(twintailor::FieldId field,
+                const QString& text);  // every change of a number's text
     void kept();
     void cancelled();
     void removed(twintailor::OpId layer);  // Delete: the card is closed, and the layer is to go
 
 protected:
     // `name` is what the names of its parts start with: "dart" for "dartCard", "dartApply".
-    Card(const QString& name, const QString& caption, QWidget* parent);
+    Card(const QString& name,
+         const QString& caption,
+         QWidget* parent);
     // A row under the ones before it, with a word at its start if one is given.
-    QHBoxLayout* addRow(const QString& word = {}, const QString& name = {}, const QString& tip = {});
+    QHBoxLayout* addRow(const QString& word = {},
+                        const QString& name = {},
+                        const QString& tip = {});
     // The frame a number is typed in, with the word for it before it, as it is read: "wide 2 cm".
-    QFrame* addFrame(QHBoxLayout* row, const QString& word = {});
-    ValueField* addField(QFrame* frame, Unit unit, const QString& name, const QString& tip);
-    ValueField* addNumber(QHBoxLayout* row, Unit unit, const QString& word, const QString& name, const QString& tip);
-    QToolButton* addButton(QHBoxLayout* row, const QString& name, const QString& text, const QString& tip);
+    QFrame* addFrame(QHBoxLayout* row,
+                     const QString& word = {});
+    ValueField* addField(QFrame* frame,
+                         Unit unit,
+                         const QString& name,
+                         const QString& tip);
+    ValueField* addNumber(QHBoxLayout* row,
+                          Unit unit,
+                          const QString& word,
+                          const QString& name,
+                          const QString& tip);
+    QToolButton* addButton(QHBoxLayout* row,
+                           const QString& name,
+                           const QString& text,
+                           const QString& tip);
     // One of the card's choices, of which one is checked.
-    QToolButton* addChoice(QHBoxLayout* row, const QString& name, const QString& text, const QString& tip);
-    void addApplyAndCancel(QHBoxLayout* row, const QString& cancelTip = "Take the changes back · Esc");
+    QToolButton* addChoice(QHBoxLayout* row,
+                           const QString& name,
+                           const QString& text,
+                           const QString& tip);
+    void addApplyAndCancel(QHBoxLayout* row,
+                           const QString& cancelTip = "Take the changes back · Esc");
     // Which field of the layer a number sets, what it takes and its text, without saying that it was typed.
-    void put(ValueField* field, FieldId id, const Limits& limits, const QString& text);
+    void put(ValueField* field,
+             FieldId id,
+             const Limits& limits,
+             const QString& text);
     // Shows the card, this number selected for typing.
     void openAt(ValueField& first);
     void remove(OpId layer);  // closes it and says removed
     // Where a number pulled to `value` stops.
-    virtual double stopped(const ValueField& /*field*/, double value) const { return value; }
+    virtual double stopped(const ValueField& /*field*/,
+                           double value) const {
+        return value;
+    }
     // The wheel stays on the card, as clicks do: the table zoomed under it would move what is being set.
     void wheelEvent(QWheelEvent* event) override;
 
@@ -97,4 +124,4 @@ protected:
     std::optional<What> m_what;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

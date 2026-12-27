@@ -39,7 +39,8 @@ inline constexpr double standingStepForward = 15.0_cm;
 // The arrangement a panel's mesh is drawn with. For a panel that has not
 // been arranged, this is where the 2D table has it, standing upright in
 // front of the body; `placed` is then false.
-Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh);
+Arrangement arrangementOf(const Document& doc,
+                          const PanelMesh& mesh);
 
 // The place in space a panel gets once, when it is new: where the 2D table
 // has it now (wrapped into the space around the body, see standingAcross),
@@ -48,11 +49,13 @@ Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh);
 // outline with no corners yet.
 //
 //   doc.arrange(id, sim::firstPlace(doc.get(id), shapes[id]));
-Arrangement firstPlace(const Panel& panel, const Pattern& outline);
+Arrangement firstPlace(const Panel& panel,
+                       const Pattern& outline);
 
 // The spot of a panel that its arrangement places: the anchor it was given,
 // else the middle of its outline's box.
-Vec2 anchorOf(const Arrangement& arrangement, const Pattern& outline);
+Vec2 anchorOf(const Arrangement& arrangement,
+              const Pattern& outline);
 
 // Where a panel's anchor goes when its outline changes from `before` to
 // `after`, so that its sewn edges stay where they are in space. It moves with
@@ -61,7 +64,11 @@ Vec2 anchorOf(const Arrangement& arrangement, const Pattern& outline);
 // of them; a panel sewn to nothing grows about the middle of its box. An edge
 // that a point or a dart divided is one edge still, and a seam that sews the
 // panel to itself alone (a dart's legs) does not count.
-Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before, const Pattern& after, Vec2 anchorBefore);
+Vec2 anchorAfterChange(const Document& doc,
+                       PanelId panel,
+                       const Pattern& before,
+                       const Pattern& after,
+                       Vec2 anchorBefore);
 
 // The mirror image of an arrangement across x = 0, the body's middle, for a
 // panel whose outline is the other's mirrored (Instance::mirrored): every
@@ -80,14 +87,15 @@ Arrangement mirrored(const Arrangement& arrangement);
 //   Vec3 there = motion(here);
 struct Motion {
     Arrangement before, after;
-    Vec3 operator()(Vec3 point) const;      // where a point of the panel goes
-    Vec3 turned(Vec3 direction) const;      // how a direction (a speed) turns
+    Vec3 operator()(Vec3 point) const;  // where a point of the panel goes
+    Vec3 turned(Vec3 direction) const;  // how a direction (a speed) turns
 };
 
 // Which way a direction of the panel's own flat coordinates (x and y as on
 // the table, z out of its front) points in space once it is arranged, by its
 // turn, tilt and roll. Its wrap is not followed: this is the panel at its anchor.
-Vec3 inSpace(const Arrangement& arrangement, Vec3 own);
+Vec3 inSpace(const Arrangement& arrangement,
+             Vec3 own);
 
 // The arrangement turned `degrees` about `axis` (a direction in space; the
 // turn is counter-clockwise looking down the axis at its tip), about its
@@ -96,11 +104,16 @@ Vec3 inSpace(const Arrangement& arrangement, Vec3 own);
 // becomes part of the turn.
 //
 //   doc.arrange(panel, sim::turnedAbout(was, {0, 1, 0}, 30.0));  // as a turn of 30°
-Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degrees);
+Arrangement turnedAbout(const Arrangement& arrangement,
+                        Vec3 axis,
+                        double degrees);
 
 // The same about an axis through `through`, a point in space: the anchor goes
 // round it, so that what a draped panel has there stays where it is.
-Arrangement turnedAbout(const Arrangement& arrangement, Vec3 axis, double degrees, Vec3 through);
+Arrangement turnedAbout(const Arrangement& arrangement,
+                        Vec3 axis,
+                        double degrees,
+                        Vec3 through);
 
 // A panel and how it was moved.
 struct Moved {
@@ -120,6 +133,7 @@ struct Moved {
 // longer than 15 cm and the gap. Its Arrangement stays as it is.
 //
 // Panels arranged in exactly one place are left in it here: Cloth starts them a layer apart.
-Placement arranged(const Document& doc, const ClothMesh& cloth);
+Placement arranged(const Document& doc,
+                   const ClothMesh& cloth);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

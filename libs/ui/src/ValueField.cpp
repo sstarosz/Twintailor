@@ -30,7 +30,9 @@ namespace {
 
 // Restyling is not free and show() runs on every change of the document, so
 // a mark that is already right is left alone. An unset mark styles as false.
-void mark(QLineEdit& field, const char* property, bool on) {
+void mark(QLineEdit& field,
+          const char* property,
+          bool on) {
     if (field.property(property).toBool() == on) {
         return;
     }
@@ -43,7 +45,8 @@ void mark(QLineEdit& field, const char* property, bool on) {
 constexpr double dragSlack = 3.0;
 
 // Change per pixel of a drag: small numbers move in finer steps.
-double stepFor(Unit unit, double value) {
+double stepFor(Unit unit,
+               double value) {
     if (unit == Unit::Fraction) {
         return 0.001;
     }
@@ -56,18 +59,24 @@ double stepFor(Unit unit, double value) {
 // The room at the field's right end for its unit, and between the unit and the text.
 constexpr int unitGap = 6;
 
-} // namespace
+}  // namespace
 
-QString fieldText(double value, Unit unit) { return QString::fromStdString(formatNumber(value, unit)); }
+QString fieldText(double value,
+                  Unit unit) {
+    return QString::fromStdString(formatNumber(value, unit));
+}
 
-QString fieldText(const Expr& value, Unit unit, const Document& doc) {
+QString fieldText(const Expr& value,
+                  Unit unit,
+                  const Document& doc) {
     const std::optional<double> number = asNumber(value);
     return number ? fieldText(*number, unit) : QString::fromStdString("= " + formatExpr(value, doc));
 }
 
 // A dragged number goes no further than the field's limits: to a limit it may be, or a grain short of one it may
 // not be. A count is the nearest whole number inside them.
-double ValueField::heldToLimits(double value, double grain) const {
+double ValueField::heldToLimits(double value,
+                                double grain) const {
     if (std::isfinite(m_limits.low)) {
         value = std::max(value, m_limits.lowIncluded ? m_limits.low : m_limits.low + grain);
     }
@@ -82,7 +91,10 @@ double ValueField::heldToLimits(double value, double grain) const {
     return value;
 }
 
-ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), m_unit(unit) {
+ValueField::ValueField(Unit unit,
+                       QWidget* parent)
+    : QLineEdit(parent),
+      m_unit(unit) {
     // A click must not give focus by itself: Qt gives it before the press
     // reaches the field, and a focused field types instead of dragging. The
     // field takes focus itself, on a click without a drag or on a formula.
@@ -101,7 +113,8 @@ QSize ValueField::sizeHint() const {
     // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
     ensurePolished();
     const QMargins text = textMargins(), contents = contentsMargins();
-    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.00")) + 4 + text.left() + text.right() + contents.left() + contents.right();
+    const int room =
+        fontMetrics().horizontalAdvance(QStringLiteral("-000.00")) + 4 + text.left() + text.right() + contents.left() + contents.right();
     QStyleOptionFrame option;
     initStyleOption(&option);
     QSize hint = QLineEdit::sizeHint();
@@ -109,7 +122,9 @@ QSize ValueField::sizeHint() const {
     return hint;
 }
 
-void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
+void ValueField::show(const Expr& value,
+                      const Document& doc,
+                      const Result& shapes) {
     if (hasFocus() && isModified()) {
         return;  // the user is typing
     }
@@ -151,7 +166,8 @@ void ValueField::show(double value) {
     mark(*this, "mixed", false);
 }
 
-void ValueField::showRange(double low, double high) {
+void ValueField::showRange(double low,
+                           double high) {
     if (hasFocus() && isModified()) {
         return;  // the user is typing
     }
@@ -163,7 +179,10 @@ void ValueField::showRange(double low, double high) {
     mark(*this, "mixed", true);
 }
 
-void ValueField::showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip) {
+void ValueField::showText(const QString& text,
+                          std::optional<double> number,
+                          std::optional<double> worked,
+                          const QString& tip) {
     m_number = number;
     m_worked = worked;
     m_shown = text;
@@ -252,7 +271,8 @@ int ValueField::numberLength() const {
     }
     const QString typed = text();
     int length = 0;
-    while (length < typed.size() && (typed[length].isSpace() || typed[length].isDigit() || typed[length] == '.' || typed[length] == '-' || typed[length] == '+')) {
+    while (length < typed.size() &&
+           (typed[length].isSpace() || typed[length].isDigit() || typed[length] == '.' || typed[length] == '-' || typed[length] == '+')) {
         ++length;
     }
     while (length > 0 && typed[length - 1].isSpace()) {
@@ -336,7 +356,10 @@ void ValueField::mousePressEvent(QMouseEvent* event) {
         // pull or a click for typing is known when the mouse moves or the button comes up.
         m_clickedIn = !hasFocus();
         if (const std::optional<double> number = typedNumber()) {
-            m_drag = Drag{.lastX = event->position().x(), .start = *number, .step = m_dragStep ? *m_dragStep : stepFor(m_unit, *number), .pressedAt = event->position()};
+            m_drag = Drag{.lastX = event->position().x(),
+                          .start = *number,
+                          .step = m_dragStep ? *m_dragStep : stepFor(m_unit, *number),
+                          .pressedAt = event->position()};
             event->accept();
             return;
         }
@@ -348,7 +371,10 @@ void ValueField::mousePressEvent(QMouseEvent* event) {
     }
     if (event->button() == Qt::LeftButton && !hasFocus()) {
         if (m_number) {
-            m_drag = Drag{.lastX = event->position().x(), .start = *m_number, .step = m_dragStep ? *m_dragStep : stepFor(m_unit, *m_number), .pressedAt = event->position()};
+            m_drag = Drag{.lastX = event->position().x(),
+                          .start = *m_number,
+                          .step = m_dragStep ? *m_dragStep : stepFor(m_unit, *m_number),
+                          .pressedAt = event->position()};
             event->accept();
             return;
         }
@@ -551,7 +577,8 @@ void ValueField::refuse(const QString& why) {
     setToolTip(why);
 }
 
-void refuseWhatIsPulled(QWidget& card, const QString& why) {
+void refuseWhatIsPulled(QWidget& card,
+                        const QString& why) {
     if (why.isEmpty()) {
         return;
     }
@@ -562,4 +589,4 @@ void refuseWhatIsPulled(QWidget& card, const QString& why) {
     }
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

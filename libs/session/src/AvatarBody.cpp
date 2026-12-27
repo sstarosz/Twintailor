@@ -17,7 +17,7 @@ std::shared_ptr<const BodySurface> surfaceOf(const std::shared_ptr<const Avatar>
     return {avatar, &avatar->surface};
 }
 
-} // namespace
+}  // namespace
 
 AvatarBody::~AvatarBody() { giveUp(); }  // the future waits for its work, which now ends soon
 
@@ -45,7 +45,7 @@ bool AvatarBody::follow(const std::shared_ptr<const Avatar>& avatar) {
     // The background work holds the surface too, which never changes; and how it gets on.
     m_preparing = avatar ? std::async(std::launch::async,
                                       [surface = m_surface, progress = m_progress] { return sim::bodyFrom(*surface, progress.get()); })
-                        : std::future<sim::Body>{};
+                         : std::future<sim::Body>{};
     return true;
 }
 
@@ -57,8 +57,9 @@ std::optional<std::string> AvatarBody::takeIfReady() {
         m_prepared = m_preparing.get();
         return std::nullopt;
     } catch (const std::exception& problem) {
-        m_problem = std::format("The avatar could not be made ready for the cloth ({}), so the cloth waits. Save your work and start Twintailor again.",
-                                problem.what());
+        m_problem = std::format(
+            "The avatar could not be made ready for the cloth ({}), so the cloth waits. Save your work and start Twintailor again.",
+            problem.what());
         return m_problem;
     }
 }
@@ -78,4 +79,4 @@ bool AvatarBody::showInstead(std::shared_ptr<const BodySurface> other) {
     return true;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

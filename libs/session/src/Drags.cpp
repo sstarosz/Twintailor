@@ -14,8 +14,10 @@
 
 namespace twintailor::session {
 
-std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes,
-                                                                     const std::vector<PanelCorner>& corners, Vec2 onTable) {
+std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc,
+                                                                     const Result& shapes,
+                                                                     const std::vector<PanelCorner>& corners,
+                                                                     Vec2 onTable) {
     std::vector<MovingCorner> moving;
     std::string locked;
     for (const auto& [panel, corner] : corners) {
@@ -47,7 +49,8 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
     // Whether a panel this one is an instance of moves the same corner.
     const auto followed = [&](const MovingCorner& m) {
         for (std::optional<Instance> of = doc.instanceOf(m.panel); of; of = doc.instanceOf(of->source)) {
-            if (std::ranges::any_of(moving, [&](const MovingCorner& other) { return other.panel == of->source && other.corner == m.corner; })) {
+            if (std::ranges::any_of(moving,
+                                    [&](const MovingCorner& other) { return other.panel == of->source && other.corner == m.corner; })) {
                 return true;
             }
         }
@@ -58,7 +61,9 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
     return own;
 }
 
-std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
+std::optional<OpRef<Bezier>> curveOf(const Document& doc,
+                                     PanelId panel,
+                                     const EdgeRef& edge) {
     std::optional<OpRef<Bezier>> found;
     for (const OpId op : doc.operations(panel)) {
         if (const Bezier* bezier = std::get_if<Bezier>(&doc.get(op))) {
@@ -70,7 +75,9 @@ std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const E
     return found;
 }
 
-std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
+std::optional<OpRef<Curve>> arcOf(const Document& doc,
+                                  PanelId panel,
+                                  const EdgeRef& edge) {
     std::optional<OpRef<Curve>> found;
     for (const OpId op : doc.operations(panel)) {
         if (!doc.enabled(op)) {
@@ -86,7 +93,8 @@ std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const Edge
     return found;
 }
 
-std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape, const Edge& edge) {
+std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape,
+                                                                  const Edge& edge) {
     const Vec2 start = shape.vertices[edge.start].position, end = shape.vertices[edge.end].position;
     const auto tenth = [](double v) { return std::round(v * 10.0) / 10.0; };
     if (edge.arc) {
@@ -101,4 +109,4 @@ std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern&
     return std::pair{first, Vec2{-first.x, -first.y}};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -27,11 +27,13 @@ constexpr std::array<Offered, 17> everything{{
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
     {Offer::Pleats, "Pleats", "fold cloth along a straight edge or a ring's inner edge (easier with the Pleats tool)", false},
     {Offer::Crease, "Crease", "fold cloth along a line, as pressed (easier with the Crease tool)", false},
-    {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)", false},
+    {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)",
+     false},
 }};
 
 // The panel's latest line that is on, for what is made along one; none, and it is still to be chosen.
-LineRef latestLine(const Document& doc, PanelId panel) {
+LineRef latestLine(const Document& doc,
+                   PanelId panel) {
     LineRef latest{};
     for (const OpId op : doc.operations(panel)) {
         if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) {
@@ -42,7 +44,9 @@ LineRef latestLine(const Document& doc, PanelId panel) {
 }
 
 // What each starts as.
-OpData startOf(const Document& doc, PanelId panel, Offer offer) {
+OpData startOf(const Document& doc,
+               PanelId panel,
+               Offer offer) {
     switch (offer) {
     case Offer::Rectangle: return Rect{.width = 20_cm, .height = 20_cm};
     case Offer::Circle: return Circle{.radius = 20_cm};
@@ -73,9 +77,10 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     return Rect{.width = 20_cm, .height = 20_cm};
 }
 
-} // namespace
+}  // namespace
 
-std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
+std::vector<Offered> offersFor(const Document& doc,
+                               PanelId panel) {
     const bool empty = doc.operations(panel).empty();
     std::vector<Offered> offers;
     for (const Offered& offer : everything) {
@@ -86,7 +91,9 @@ std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
     return offers;
 }
 
-Added addOffered(Document& doc, PanelId panel, Offer offer) {
+Added addOffered(Document& doc,
+                 PanelId panel,
+                 Offer offer) {
     const OpId added = std::visit([&](auto operation) { return OpId(doc.add(panel, std::move(operation))); }, startOf(doc, panel, offer));
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;
@@ -97,4 +104,4 @@ Added addOffered(Document& doc, PanelId panel, Offer offer) {
     return {added, toChoose};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

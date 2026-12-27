@@ -19,34 +19,46 @@ namespace twintailor::session {
 struct TableEdge {
     PanelEdge side;
     std::vector<Vec2> along;
-    friend bool operator==(const TableEdge&, const TableEdge&) = default;
+    friend bool operator==(const TableEdge&,
+                           const TableEdge&) = default;
 };
 
 // Every edge of the cloth, panel by panel; a whole ring's closing slit is not one.
-std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes);
+std::vector<TableEdge> tableEdges(const Document& doc,
+                                  const Result& shapes);
 
 // The edge a click at `at` takes: the nearest within `reach` cm.
-std::optional<PanelEdge> edgeAt(std::span<const TableEdge> edges, Vec2 at, double reach);
+std::optional<PanelEdge> edgeAt(std::span<const TableEdge> edges,
+                                Vec2 at,
+                                double reach);
 
 // The edges a box between two opposite corners takes: those it holds or crosses.
-std::vector<PanelEdge> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite);
+std::vector<PanelEdge> edgesIn(std::span<const TableEdge> edges,
+                               Vec2 corner,
+                               Vec2 opposite);
 
 // A line inside a panel where the table has it, as points from its start to its end: one a layer drew, or
 // a fold of a pleat, visible or inner, as far as the panel has it.
 struct TableLine {
     PanelLine line;
     std::vector<Vec2> along;
-    friend bool operator==(const TableLine&, const TableLine&) = default;
+    friend bool operator==(const TableLine&,
+                           const TableLine&) = default;
 };
 
 // Every line inside every panel, panel by panel.
-std::vector<TableLine> tableLines(const Document& doc, const Result& shapes);
+std::vector<TableLine> tableLines(const Document& doc,
+                                  const Result& shapes);
 
 // The line a click at `at` takes: the nearest within `reach` cm.
-std::optional<PanelLine> lineAt(std::span<const TableLine> lines, Vec2 at, double reach);
+std::optional<PanelLine> lineAt(std::span<const TableLine> lines,
+                                Vec2 at,
+                                double reach);
 
 // The lines a box between two opposite corners takes: those it holds or crosses.
-std::vector<PanelLine> linesIn(std::span<const TableLine> lines, Vec2 corner, Vec2 opposite);
+std::vector<PanelLine> linesIn(std::span<const TableLine> lines,
+                               Vec2 corner,
+                               Vec2 opposite);
 
 // What a layer does, where the table has it, lit while the layer is pointed at in the Attribute Editor: what
 // it made, if anything (a Rectangle's edges, an Add point's corner, a Line's line, a mirror's other half);
@@ -57,6 +69,8 @@ struct LitByLayer {
     std::vector<TableLine> lines;
     std::vector<TableCorner> corners;
 };
-LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer);
+LitByLayer litBy(const Document& doc,
+                 const Result& shapes,
+                 OpId layer);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -12,8 +12,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("panels have a place and clicks snap to the outline")
-{
+TEST_CASE("panels have a place and clicks snap to the outline") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel", .at = {5.0, 7.0}});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
@@ -30,8 +29,7 @@ TEST_CASE("panels have a place and clicks snap to the outline")
     EXPECT((!nearestOnOutline(Pattern{}, Vec2{}).has_value()), "nothing to snap to on an empty outline");
 }
 
-TEST_CASE("how far along an edge a point is, from its start, straight or curved")
-{
+TEST_CASE("how far along an edge a point is, from its start, straight or curved") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "p"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
@@ -44,11 +42,11 @@ TEST_CASE("how far along an edge a point is, from its start, straight or curved"
     EXPECT_NEAR(fractionAlong(shape, top, {-70.0, 20.0}), 1.0, "past its end is its end");
     const Edge& right = shape.edge(rect.right());  // bows out to the right, from the bottom up
     EXPECT_NEAR(fractionAlong(shape, right, {45.0, 10.0}), 0.5, "the middle of a curve is half way along it");
-    EXPECT((fractionAlong(shape, right, {41.0, 2.0}) < 0.2 && fractionAlong(shape, right, {41.0, 18.0}) > 0.8), "near an end, near that end's number");
+    EXPECT((fractionAlong(shape, right, {41.0, 2.0}) < 0.2 && fractionAlong(shape, right, {41.0, 18.0}) > 0.8),
+           "near an end, near that end's number");
 }
 
-TEST_CASE("outlines can be drawn and hit-tested")
-{
+TEST_CASE("outlines can be drawn and hit-tested") {
     Document doc;
     PanelId square = doc.add(Panel{.name = "square"});
     doc.add(square, Rect{.width = 10_cm, .height = 20_cm});
@@ -72,8 +70,7 @@ TEST_CASE("outlines can be drawn and hit-tested")
     EXPECT_NEAR((midpoint(result[ring], result[ring].edge(sector.inner())).y), (-70.0 / pi), "midpoint lies on the arc");
 }
 
-TEST_CASE("an arc can become a free curve that follows it")
-{
+TEST_CASE("an arc can become a free curve that follows it") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "slice"});
     OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm, .sweep = 90_deg});
@@ -85,7 +82,8 @@ TEST_CASE("an arc can become a free curve that follows it")
         return;
     }
     const Vec2 start = shape.vertices[arc.start].position, end = shape.vertices[arc.end].position;
-    doc.add(panel, Bezier{.edge = circle.arc(), .startHandle = {follow->control1.x - start.x, follow->control1.y - start.y},
+    doc.add(panel, Bezier{.edge = circle.arc(),
+                          .startHandle = {follow->control1.x - start.x, follow->control1.y - start.y},
                           .endHandle = {follow->control2.x - end.x, follow->control2.y - end.y}});
     Result r = evaluate(doc);
     EXPECT((r.ok()), "no errors");
@@ -93,8 +91,7 @@ TEST_CASE("an arc can become a free curve that follows it")
 }
 
 // So large that a straight piece of it strays from the arc by less than numbers can tell.
-TEST_CASE("an arc of an enormous radius is still drawn as a curve")
-{
+TEST_CASE("an arc of an enormous radius is still drawn as a curve") {
     for (const double radius : {1e12, 1e18, 1e300}) {
         INFO(radius << " cm");
         Document doc;
@@ -109,8 +106,7 @@ TEST_CASE("an arc of an enormous radius is still drawn as a curve")
     }
 }
 
-TEST_CASE("small things the window needs")
-{
+TEST_CASE("small things the window needs") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
@@ -127,12 +123,12 @@ TEST_CASE("small things the window needs")
     EXPECT_NEAR((curved.back().x), (0.0), "to its end");
 
     EXPECT((canBeTypedInFormulas("waist") && canBeTypedInFormulas("skirt_length2")), "ordinary names");
-    EXPECT((!canBeTypedInFormulas("") && !canBeTypedInFormulas("2waist") && !canBeTypedInFormulas("hip size")), "not empty, digit-first or spaced");
+    EXPECT((!canBeTypedInFormulas("") && !canBeTypedInFormulas("2waist") && !canBeTypedInFormulas("hip size")),
+           "not empty, digit-first or spaced");
     EXPECT((!canBeTypedInFormulas("pi") && !canBeTypedInFormulas("min") && !canBeTypedInFormulas("cm")), "not a word formulas use");
 }
 
-TEST_CASE("a pleat a split goes through says its stitches in both pieces: the one has its fold, the other the line it is laid on")
-{
+TEST_CASE("a pleat a split goes through says its stitches in both pieces: the one has its fold, the other the line it is laid on") {
     // 12 cm at the band, two pleats 3 cm deep stitched 8 cm down, split down the inner fold of the first from the right.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
@@ -162,43 +158,56 @@ TEST_CASE("a pleat a split goes through says its stitches in both pieces: the on
     EXPECT((std::abs(length(one[0].fold[1] - one[0].fold[0]) - 8.0) < 1e-9), "8 cm down, as a whole pleat's");
 }
 
-TEST_CASE("a pleat's stitches run down its visible fold from the pleated edge as far as it is stitched down, each stretch with one as long of the line it is laid on")
-{
+TEST_CASE(
+    "a pleat's stitches run down its visible fold from the pleated edge as far as it is stitched down, each stretch with one as long of the line it is laid on") {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.
     const auto stitched = [](double hipDown, double down) {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = Expr(hipDown > 0.0 ? 30.0 : 0.0), .stitchedDown = Expr(down)});
+        doc.add(panel, Pleats{.edge = rect.top(),
+                              .count = 2,
+                              .depth = 3_cm,
+                              .hipDown = Expr(hipDown),
+                              .hipWidth = Expr(hipDown > 0.0 ? 30.0 : 0.0),
+                              .stitchedDown = Expr(down)});
         const Result result = evaluate(doc);
         REQUIRE(result.ok());
         return std::pair{stitchesOf(result[panel].pleats[0]), linesOf(result[panel].pleats[0])};
     };
     const auto downTo = [](const std::vector<PleatStitches>& stitches) { return stitches.front().fold[0].y - stitches.back().fold[1].y; };
     const auto asLong = [](const std::vector<PleatStitches>& stitches) {
-        return std::ranges::all_of(stitches, [](const PleatStitches& s) { return std::abs(length(s.fold[1] - s.fold[0]) - length(s.laidOn[1] - s.laidOn[0])) < 1e-9; });
+        return std::ranges::all_of(stitches, [](const PleatStitches& s) {
+            return std::abs(length(s.fold[1] - s.fold[0]) - length(s.laidOn[1] - s.laidOn[0])) < 1e-9;
+        });
     };
     EXPECT(stitched(8, 0).first.empty(), "not stitched: none");
     const auto [half, lines] = stitched(8, 4);
     REQUIRE(half.size() == 1);
-    EXPECT((half[0].fold[0] == lines.fold[0] && half[0].laidOn[0] == lines.laidOn[0] && std::abs(downTo(half) - 4.0) < 1e-9 && asLong(half)), "4 cm of 8: one stretch from the pleated edge, 4 cm down");
+    EXPECT(
+        (half[0].fold[0] == lines.fold[0] && half[0].laidOn[0] == lines.laidOn[0] && std::abs(downTo(half) - 4.0) < 1e-9 && asLong(half)),
+        "4 cm of 8: one stretch from the pleated edge, 4 cm down");
     const auto toTheHip = stitched(8, 8).first;
-    EXPECT((toTheHip.size() == 1 && toTheHip[0].fold[1] == lines.fold[1] && toTheHip[0].laidOn[1] == lines.laidOn[1]), "8 cm: to the hip line");
+    EXPECT((toTheHip.size() == 1 && toTheHip[0].fold[1] == lines.fold[1] && toTheHip[0].laidOn[1] == lines.laidOn[1]),
+           "8 cm: to the hip line");
     const auto past = stitched(8, 14).first;
-    EXPECT((past.size() == 2 && past[1].fold[0] == lines.fold[1] && std::abs(downTo(past) - 14.0) < 1e-9 && asLong(past)), "14 cm: to the hip line and 6 cm on under it");
+    EXPECT((past.size() == 2 && past[1].fold[0] == lines.fold[1] && std::abs(downTo(past) - 14.0) < 1e-9 && asLong(past)),
+           "14 cm: to the hip line and 6 cm on under it");
     const auto all = stitched(8, 100).first;
-    EXPECT((all.size() == 2 && all[1].fold[1] == lines.fold[2] && all[1].laidOn[1] == lines.laidOn[2]), "further than the panel reaches: all the way");
+    EXPECT((all.size() == 2 && all[1].fold[1] == lines.fold[2] && all[1].laidOn[1] == lines.laidOn[2]),
+           "further than the panel reaches: all the way");
     const auto noHip = stitched(0, 5).first;
     EXPECT((noHip.size() == 1 && std::abs(downTo(noHip) - 5.0) < 1e-9 && asLong(noHip)), "with no hip line: one stretch straight down");
 }
 
-TEST_CASE("the hip line of pleats crosses the panel from side to side, as wide as the panel is there folded; pleats without one have none")
-{
+TEST_CASE(
+    "the hip line of pleats crosses the panel from side to side, as wide as the panel is there folded; pleats without one have none") {
     // 36 cm at the waist with 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down, 50 cm wide folded.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const OpRef<Pleats> pleats =
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const std::vector<HipLine> lines = hipLinesOf(result[panel]);

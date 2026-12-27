@@ -9,8 +9,7 @@
 using namespace twintailor;
 using namespace twintailor::session;
 
-TEST_CASE("a dragged corner moves in its panel's own coordinates, and counts once")
-{
+TEST_CASE("a dragged corner moves in its panel's own coordinates, and counts once") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "turned", .angle = 90.0});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
@@ -21,8 +20,7 @@ TEST_CASE("a dragged corner moves in its panel's own coordinates, and counts onc
     EXPECT_NEAR(moving->front().by.y, 0.0, "and not along y");
 }
 
-TEST_CASE("an instance's corner that its source moves is left out")
-{
+TEST_CASE("an instance's corner that its source moves is left out") {
     Document doc;
     const PanelId source = doc.add(Panel{.name = "source"});
     const OpRef<Rect> rect = doc.add(source, Rect{.width = 20_cm, .height = 10_cm});
@@ -34,8 +32,7 @@ TEST_CASE("an instance's corner that its source moves is left out")
     EXPECT(moving->front().panel == source, "the source moves, and the instance follows it");
 }
 
-TEST_CASE("with every corner placed by a formula there is why, and with no such corner nothing to say")
-{
+TEST_CASE("with every corner placed by a formula there is why, and with no such corner nothing to say") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const PanelId panel = doc.add(Panel{.name = "band"});
@@ -49,8 +46,7 @@ TEST_CASE("with every corner placed by a formula there is why, and with no such 
     EXPECT(none.error().empty(), "there was no corner to speak of");
 }
 
-TEST_CASE("the free curve that shapes an edge is the last one that is switched on")
-{
+TEST_CASE("the free curve that shapes an edge is the last one that is switched on") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "curved"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});

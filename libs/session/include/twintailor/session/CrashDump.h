@@ -20,4 +20,4 @@ void writeCrashDumpTo(const std::string& file);
 // The dump's file in the folder of a run.
 std::string crashDumpIn(const std::string& run);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

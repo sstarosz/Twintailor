@@ -17,7 +17,9 @@ class AvatarDialog : public QDialog {
     Q_OBJECT
 public:
     // `fileSize` is the size of the file's box in its own units (sim::sizeOf).
-    AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* parent = nullptr);
+    AvatarDialog(Vec3 fileSize,
+                 const AvatarImport& guess,
+                 QWidget* parent = nullptr);
 
     // The unit, scale, up and facing as chosen; where it stands is not chosen here.
     AvatarImport choice() const { return m_choice; }
@@ -33,9 +35,11 @@ private:
     double fileHeight() const;  // in the file's units, with the chosen axis up
     // What was typed into the scale's or the height's field, and a number of
     // that field (a fraction, or cm). One that cannot be used marks the field.
-    void take(ValueField* field, const QString& text);
-    void use(ValueField* field, double value);
-    void chosen();      // shows the choice and says that it changed
+    void take(ValueField* field,
+              const QString& text);
+    void use(ValueField* field,
+             double value);
+    void chosen();  // shows the choice and says that it changed
     void showChoice();
     void listFacings();
 
@@ -48,4 +52,4 @@ private:
     QComboBox* m_facing;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

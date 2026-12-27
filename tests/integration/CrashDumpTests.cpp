@@ -34,7 +34,8 @@ std::string emptyFolder(const char* name) {
 }
 
 // Runs the program that crashes; what it ended with.
-int crash(const std::string& dump, const char* how) {
+int crash(const std::string& dump,
+          const char* how) {
     const std::string command = std::string("\"\"") + TWINTAILOR_CRASHING_PROGRAM + "\" \"" + dump + "\" " + how + "\"";
     return std::system(command.c_str());
 }
@@ -92,10 +93,9 @@ std::optional<Read> read(const std::string& file) {
     return read;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a crash writes a dump, and the symbols lead from it to the source file")
-{
+TEST_CASE("a crash writes a dump, and the symbols lead from it to the source file") {
     const std::string file = crashDumpIn(emptyFolder("memory"));
     EXPECT((crash(file, "memory") != 0), "the program still ends as a crashed one");
     const std::optional<Read> found = read(file);
@@ -104,8 +104,7 @@ TEST_CASE("a crash writes a dump, and the symbols lead from it to the source fil
     EXPECT((found->source.ends_with(L"CrashingProgram.cpp")), "where it was, by the symbols");
 }
 
-TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a refused argument write a dump too")
-{
+TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a refused argument write a dump too") {
     const std::string folder = emptyFolder("others");
     for (const char* how : {"abort", "thread", "stack", "argument"}) {
         const std::string file = folder + "/" + how + ".dmp";
@@ -119,8 +118,7 @@ TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a
     }
 }
 
-TEST_CASE("no dump without a crash, or without a place for it")
-{
+TEST_CASE("no dump without a crash, or without a place for it") {
     const std::string file = crashDumpIn(emptyFolder("none"));
     EXPECT((crash(file, "nothing") == 0 && !std::filesystem::exists(filePath(file))), "a program that ends well leaves none");
     EXPECT((crash("-", "memory") != 0 && !std::filesystem::exists(filePath(file))), "nor one that was given no place");

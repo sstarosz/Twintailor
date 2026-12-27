@@ -30,16 +30,17 @@ std::string whyNot(std::string_view text) {
     return read ? std::string() : read.error();
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a surface read from OBJ text is a body")
-{
+TEST_CASE("a surface read from OBJ text is a body") {
     // A cube as OBJ text, with quads, like a modelling program writes them.
-    const auto cube = readObj("# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
-                                       "vn 0 0 1\nf 5//1 6//1 7//1 8//1\nf 2 1 4 3\nf 6/1 2/1 3/1 7/1\nf 1 5 8 4\nf -1 -2 -6 -5\nf 1 2 6 5\n");
+    const auto cube = readObj(
+        "# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
+        "vn 0 0 1\nf 5//1 6//1 7//1 8//1\nf 2 1 4 3\nf 6/1 2/1 3/1 7/1\nf 1 5 8 4\nf -1 -2 -6 -5\nf 1 2 6 5\n");
     REQUIRE(cube.has_value());
     EXPECT((cube->points.size() == 8 && cube->triangles.size() == 12), "eight corners and six quads become twelve triangles");
-    EXPECT((whyNot("v 0 0 0\nv 1 0 0\nf 1 2 3\n").starts_with("line 3")), "a face naming a vertex that is not there is reported, with its line");
+    EXPECT((whyNot("v 0 0 0\nv 1 0 0\nf 1 2 3\n").starts_with("line 3")),
+           "a face naming a vertex that is not there is reported, with its line");
     EXPECT((whyNot("v 0 0\n").starts_with("line 1")), "so is a vertex without three numbers");
     EXPECT((!whyNot("v 0 0 0\n").empty()), "and text with no faces");
 
@@ -49,7 +50,8 @@ TEST_CASE("a surface read from OBJ text is a body")
     EXPECT((std::abs(distanceTo(body, {0, 10, 8}) + 2.0) < 0.05), "2 cm behind it is 2 cm inside");
     EXPECT((distanceTo(body, {0, 10, 0}) < -3.0), "the middle is inside");
     EXPECT((distanceTo(body, {0, 60, 0}) > 3.0 && distanceTo(body, {500, 0, 0}) > 3.0), "far away is outside");
-    EXPECT((std::abs(distanceTo(body, {11.5, 21.5, 0}) - std::hypot(1.5, 1.5)) < 0.15), "beyond an edge the distance is to the edge, and outside");
+    EXPECT((std::abs(distanceTo(body, {11.5, 21.5, 0}) - std::hypot(1.5, 1.5)) < 0.15),
+           "beyond an edge the distance is to the edge, and outside");
     const Contact front = body.field->contact({0, 10, 11});
     EXPECT((front.outward.z > 0.99), "the way out of a face is square to it");
 
@@ -78,9 +80,9 @@ TEST_CASE("a surface read from OBJ text is a body")
     EXPECT((highest > 20.2 && highest < 21.5 && lowest < 15.0), "it lies on top with its edges hanging over");
 }
 
-TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and spaces, and sign their numbers")
-{
-    const auto read = readObj("o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
+TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and spaces, and sign their numbers") {
+    const auto read = readObj(
+        "o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
     REQUIRE(read.has_value());
     REQUIRE((read->points.size() == 3 && read->triangles.size() == 1));
     const Vec3 first = read->points[0];
@@ -100,8 +102,7 @@ TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and 
     EXPECT((!whyNot("").empty()), "nothing is no body");
 }
 
-TEST_CASE("a large OBJ is read in pieces and comes out as written, faces counting back across the pieces")
-{
+TEST_CASE("a large OBJ is read in pieces and comes out as written, faces counting back across the pieces") {
     // Several megabytes: triangle after triangle, each with its three vertices before it.
     constexpr int many = 60000;
     std::string text;
@@ -145,8 +146,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
            "a vertex that is not there yet");
 }
 
-TEST_CASE("a text that begins with a byte-order mark is read as one without")
-{
+TEST_CASE("a text that begins with a byte-order mark is read as one without") {
     const auto read = readObj("\xEF\xBB\xBFv 9 9 9\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     REQUIRE(read.has_value());
     EXPECT((read->points.size() == 4 && read->points[0] == Vec3{9, 9, 9}), "its first vertex is the first");

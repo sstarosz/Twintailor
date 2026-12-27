@@ -5,7 +5,9 @@
 
 namespace twintailor::session {
 
-void Drapes::keep(const Editor& editor, std::uint64_t state, std::optional<Drape> drape) {
+void Drapes::keep(const Editor& editor,
+                  std::uint64_t state,
+                  std::optional<Drape> drape) {
     m_drapes.insert_or_assign(state, std::move(drape));
     std::erase_if(m_drapes, [&](const auto& entry) { return !editor.reaches(entry.first); });
     while (m_drapes.size() > kept) {
@@ -18,4 +20,4 @@ const std::optional<Drape>* Drapes::of(std::uint64_t state) const {
     return found == m_drapes.end() ? nullptr : &found->second;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -17,7 +17,9 @@
 
 namespace twintailor::session::testing {
 
-template <class T> std::size_t count(const Document& doc, PanelId panel) {
+template <class T>
+std::size_t count(const Document& doc,
+                  PanelId panel) {
     std::size_t n = 0;
     for (OpId op : doc.operations(panel)) {
         n += std::holds_alternative<T>(doc.get(op));
@@ -25,7 +27,9 @@ template <class T> std::size_t count(const Document& doc, PanelId panel) {
     return n;
 }
 
-template <class T> const T& last(const Document& doc, PanelId panel) {
+template <class T>
+const T& last(const Document& doc,
+              PanelId panel) {
     const T* found = nullptr;
     for (OpId op : doc.operations(panel)) {
         if (const T* t = std::get_if<T>(&doc.get(op))) {
@@ -37,7 +41,11 @@ template <class T> const T& last(const Document& doc, PanelId panel) {
 }
 
 // A drag as a window reports it: begun, moved once, ended.
-inline void drag(Drafting& drafting, Session& session, auto gesture, double dx, double dy) {
+inline void drag(Drafting& drafting,
+                 Session& session,
+                 auto gesture,
+                 double dx,
+                 double dy) {
     gesture.by = {}, gesture.phase = DragPhase::Begin;
     drafting.handle(session, gesture);
     gesture.by = {dx, dy}, gesture.phase = DragPhase::Continue;
@@ -73,14 +81,13 @@ struct Row {
     }
 };
 
-} // namespace twintailor::session::testing
+}  // namespace twintailor::session::testing
 
 using namespace twintailor;
 using namespace twintailor::session;
 using namespace twintailor::session::testing;
 
-TEST_CASE("a drag whose edit something else ended is over until the mouse is pressed again")
-{
+TEST_CASE("a drag whose edit something else ended is over until the mouse is pressed again") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -114,8 +121,7 @@ TEST_CASE("a drag whose edit something else ended is over until the mouse is pre
     EXPECT((at().x == 8.0), "pressed again, it drags");
 }
 
-TEST_CASE("the spot of the cloth pressed last goes with its panel, and stays while another panel goes")
-{
+TEST_CASE("the spot of the cloth pressed last goes with its panel, and stays while another panel goes") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -131,8 +137,7 @@ TEST_CASE("the spot of the cloth pressed last goes with its panel, and stays whi
     EXPECT((!drafting.clothSpot), "and does not come back with the panel: it is no part of the history");
 }
 
-TEST_CASE("a drag taken back leaves nothing to undo or redo, and the rest of it does nothing")
-{
+TEST_CASE("a drag taken back leaves nothing to undo or redo, and the rest of it does nothing") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -157,8 +162,7 @@ TEST_CASE("a drag taken back leaves nothing to undo or redo, and the rest of it 
     EXPECT((at().x == 8.0), "pressed again, it drags");
 }
 
-TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and what is done meanwhile stays")
-{
+TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and what is done meanwhile stays") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "plain"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
@@ -166,7 +170,8 @@ TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and w
     Drafting drafting;
     const auto layers = [&] { return session.document().operations(panel).size(); };
     const auto type = [&](const Outcome::LengthField& field, double length) {
-        REQUIRE(session.run(drafting.typingIn(session), SetField{.field = OperationField{field.operation, field.field}, .value = Expr(length)}));
+        REQUIRE(session.run(drafting.typingIn(session),
+                            SetField{.field = OperationField{field.operation, field.field}, .value = Expr(length)}));
     };
 
     const Outcome made = drafting.handle(session, EditLength{panel, rect.top(), true});
@@ -191,8 +196,7 @@ TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and w
 //----------------------------------------------------------------------------
 // What is selected.
 
-TEST_CASE("corners are picked to replace, to add or to toggle what is selected")
-{
+TEST_CASE("corners are picked to replace, to add or to toggle what is selected") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -203,24 +207,28 @@ TEST_CASE("corners are picked to replace, to add or to toggle what is selected")
     drafting.handle(session, SelectCorners{{{box, b}, {box, c}}, Pick::Replace});
     EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, b}, {box, c}}), "Replace leaves only what was picked");
     drafting.handle(session, SelectCorners{{{box, b}}, Pick::Add});
-    EXPECT((drafting.selection.corners.size() == 2), "Add of a corner already selected keeps it: a box over one corner does not take it out");
+    EXPECT((drafting.selection.corners.size() == 2),
+           "Add of a corner already selected keeps it: a box over one corner does not take it out");
     drafting.handle(session, SelectCorners{{{box, a}, {box, b}}, Pick::Add});
     EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, b}, {box, c}, {box, a}}), "Add joins the new ones");
     drafting.handle(session, SelectCorners{{{box, b}, {box, rect.bottomLeft()}}, Pick::Toggle});
-    EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, c}, {box, a}, {box, rect.bottomLeft()}}), "Toggle takes out the one selected and puts in the other");
+    EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, c}, {box, a}, {box, rect.bottomLeft()}}),
+           "Toggle takes out the one selected and puts in the other");
 }
 
-TEST_CASE("several panels are selected by Add and Toggle; the last one added is the one shown")
-{
+TEST_CASE("several panels are selected by Add and Toggle; the last one added is the one shown") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanel{row.a});
     drafting.handle(session, SelectCorners{{{row.a, OpRef<Rect>(session.document().operations(row.a)[0]).topRight()}}, Pick::Replace});
     drafting.handle(session, SelectPanel{row.b, Pick::Add});
-    EXPECT((drafting.selection.panel == row.b && drafting.selection.others == std::vector<PanelId>{row.a}), "Add makes the clicked panel the shown one and keeps the other");
+    EXPECT((drafting.selection.panel == row.b && drafting.selection.others == std::vector<PanelId>{row.a}),
+           "Add makes the clicked panel the shown one and keeps the other");
     EXPECT((drafting.selection.corners.empty()), "the corners belonged to the panel that is no longer shown");
-    EXPECT((drafting.selection.panels() == std::vector<PanelId>{row.b, row.a} && drafting.selection.has(row.a) && !drafting.selection.has(row.c)), "panels() lists the shown one first");
+    EXPECT((drafting.selection.panels() == std::vector<PanelId>{row.b, row.a} && drafting.selection.has(row.a) &&
+            !drafting.selection.has(row.c)),
+           "panels() lists the shown one first");
 
     drafting.handle(session, SelectPanel{row.b, Pick::Add});
     EXPECT((drafting.selection.panels().size() == 2), "Add of a panel already shown changes nothing");
@@ -230,7 +238,8 @@ TEST_CASE("several panels are selected by Add and Toggle; the last one added is 
     EXPECT((!drafting.selection.panel && drafting.selection.others.empty()), "and the last one leaves nothing selected");
 
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
-    EXPECT((drafting.selection.panels().size() == 2 && drafting.selection.has(row.a) && drafting.selection.has(row.b)), "a box over two panels selects both");
+    EXPECT((drafting.selection.panels().size() == 2 && drafting.selection.has(row.a) && drafting.selection.has(row.b)),
+           "a box over two panels selects both");
     drafting.handle(session, SelectPanels{{row.c}, Pick::Add});
     EXPECT((drafting.selection.panels().size() == 3), "a box with Add joins what is selected");
     drafting.handle(session, SelectPanels{{row.a}, Pick::Replace});
@@ -245,23 +254,22 @@ TEST_CASE("several panels are selected by Add and Toggle; the last one added is 
     EXPECT((!session.editor().canUndo()), "selecting changes no document");
 }
 
-TEST_CASE("a selected panel that no longer exists is dropped, and another selected one is shown")
-{
+TEST_CASE("a selected panel that no longer exists is dropped, and another selected one is shown") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b, row.c}, Pick::Replace});
     const PanelId shown = *drafting.selection.panel;
     drafting.handle(session, DeletePanel{shown});
-    EXPECT((drafting.selection.panels().size() == 2 && !drafting.selection.has(shown) && drafting.selection.panel.has_value()), "a deleted panel leaves the others selected, one of them shown");
+    EXPECT((drafting.selection.panels().size() == 2 && !drafting.selection.has(shown) && drafting.selection.panel.has_value()),
+           "a deleted panel leaves the others selected, one of them shown");
     session.undo();
     REQUIRE(tests::change(session, [&](Document& d) { d.remove(row.c); }, {.ifItBreaks = IfItBreaks::Allow}).has_value());
     drafting.forget(session.document());
     EXPECT((!drafting.selection.has(row.c)), "forget drops a panel that is gone from the document");
 }
 
-TEST_CASE("a seam is selected instead of panels, and let go of when a panel is selected or it is gone")
-{
+TEST_CASE("a seam is selected instead of panels, and let go of when a panel is selected or it is gone") {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a"});
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
@@ -297,8 +305,7 @@ TEST_CASE("a seam is selected instead of panels, and let go of when a panel is s
     EXPECT(drafting.selection.seams.empty(), "and cannot be");
 }
 
-TEST_CASE("selected corners stay with their panel: work on another panel lets go of them")
-{
+TEST_CASE("selected corners stay with their panel: work on another panel lets go of them") {
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
     const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 10_cm, .height = 10_cm});
@@ -309,17 +316,20 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     Drafting drafting;
     const auto withCorners = [&] { drafting.handle(session, SelectCorners{{{left, leftRect.topRight()}}, Pick::Replace}); };
     const OutlinePoint bottom{.edge = rect.bottom(), .along = 0.5, .position = {}}, top{.edge = rect.top(), .along = 0.5, .position = {}};
-    const std::vector<Gesture> work{BendEdge{right, rect.top()},      AddPointOn{right, bottom},     DrawLine{right, bottom, top},
-                                    CutAway{right, line.line(), Cut::Side::Left}, SplitAt{right, line.line()}, MirrorAcross{right, rect.left()},
-                                    EditLength{right, rect.top()},     UseShapeLength{right, rect.top()}};
+    const std::vector<Gesture> work{BendEdge{right, rect.top()},   AddPointOn{right, bottom},
+                                    DrawLine{right, bottom, top},  CutAway{right, line.line(), Cut::Side::Left},
+                                    SplitAt{right, line.line()},   MirrorAcross{right, rect.left()},
+                                    EditLength{right, rect.top()}, UseShapeLength{right, rect.top()}};
     for (const Gesture& gesture : work) {
         withCorners();
         drafting.handle(session, gesture);
         INFO("gesture " << gesture.index());
-        EXPECT((drafting.selection.panel == right && drafting.selection.corners.empty()), "the panel worked on is shown, with no corners of another");
+        EXPECT((drafting.selection.panel == right && drafting.selection.corners.empty()),
+               "the panel worked on is shown, with no corners of another");
         EXPECT((drafting.selection.panels() == std::vector<PanelId>{right}), "and it is the one selected, so Delete is about it");
         drafting.cancelTyping(session);
-        while (session.undo()) {}
+        while (session.undo()) {
+        }
     }
 
     // On a panel that is selected too, the others stay selected.
@@ -327,19 +337,21 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     drafting.handle(session, SelectPanel{left, Pick::Add});
     withCorners();
     drafting.handle(session, AddPointOn{right, bottom});
-    EXPECT((drafting.selection.panel == right && drafting.selection.others == std::vector<PanelId>{left} && drafting.selection.corners.empty()),
+    EXPECT((drafting.selection.panel == right && drafting.selection.others == std::vector<PanelId>{left} &&
+            drafting.selection.corners.empty()),
            "shown in place of the one that was");
 
     // A corner dragged is a corner of the panel that is shown.
     withCorners();
     drag(drafting, session, MoveCorner{right, rect.bottomRight(), {}, DragPhase::Begin}, 1.0, 0.0);
-    EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<PanelCorner>{{right, rect.bottomRight()}}), "dragged, it is selected on its panel");
+    EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<PanelCorner>{{right, rect.bottomRight()}}),
+           "dragged, it is selected on its panel");
 }
 
 // #134
 // #204
-TEST_CASE("a double-click on a shape's corner asks where it is to be on the table; typed, it is there in one undo step; one a formula places says why")
-{
+TEST_CASE(
+    "a double-click on a shape's corner asks where it is to be on the table; typed, it is there in one undo step; one a formula places says why") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
     const PanelId front = doc.add(Panel{.name = "front", .at = {100, 50}});
@@ -353,7 +365,8 @@ TEST_CASE("a double-click on a shape's corner asks where it is to be on the tabl
     const Outcome asked = drafting.handle(session, EditPoint{front, rect.topRight()});
     REQUIRE(asked.setCorner.has_value());
     const Vec2 was = session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50};
-    EXPECT((asked.setCorner->panel == front && asked.setCorner->corner == rect.topRight() && length(asked.setCorner->at - was) < 1e-9 && !asked.notice.empty()),
+    EXPECT((asked.setCorner->panel == front && asked.setCorner->corner == rect.topRight() && length(asked.setCorner->at - was) < 1e-9 &&
+            !asked.notice.empty()),
            "it asks for the corner, saying where it is on the table now");
     const Edit typing = drafting.typingIn(session);
     REQUIRE(session.preview(typing, MoveCorners{{PanelCorner{front, rect.topRight()}}, Vec2{125, 64} - asked.setCorner->at}));
@@ -361,14 +374,16 @@ TEST_CASE("a double-click on a shape's corner asks where it is to be on the tabl
     drafting.commitTyping(session);
     const Vec2 now = session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50};
     EXPECT((std::abs(now.x - 123.5) < 1e-9 && std::abs(now.y - 62.0) < 1e-9), "typed again, it is where it was typed last");
-    EXPECT((session.undo() && length(session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50} - was) < 1e-9), "one undo puts it back");
+    EXPECT((session.undo() && length(session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50} - was) < 1e-9),
+           "one undo puts it back");
 
     const Outcome locked = drafting.handle(session, EditPoint{driven, drivenRect.topRight()});
-    EXPECT((locked.refused && !locked.setCorner && locked.notice.find("width") != std::string::npos), "a corner a formula places is refused, naming the formula");
+    EXPECT((locked.refused && !locked.setCorner && locked.notice.find("width") != std::string::npos),
+           "a corner a formula places is refused, naming the formula");
 }
 
-TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a double-click asks for its place; set, then dragged, it is still one layer")
-{
+TEST_CASE(
+    "the Point tool adds one Point layer in cm from the nearer corner; a double-click asks for its place; set, then dragged, it is still one layer") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
@@ -377,11 +392,13 @@ TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a d
     drafting.use(Tool::Point);
     // The top runs from the right corner to the left: 0.7 along it is nearer its end.
     const Outcome added = drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.top(), .along = 0.7, .position = {}}});
-    EXPECT((!added.refused && !added.setPoint && session.document().operations(front).size() == 2), "a click adds the point and asks for nothing");
+    EXPECT((!added.refused && !added.setPoint && session.document().operations(front).size() == 2),
+           "a click adds the point and asks for nothing");
     const OpRef<AddPoint> point(session.document().operations(front).back());
     const Outcome clicked = drafting.handle(session, EditPoint{front, point.corner()});
     REQUIRE(clicked.setPoint.has_value());
-    EXPECT((OpId(clicked.setPoint->layer) == OpId(point) && clicked.setPoint->panel == front), "a double-click on the point asks for its place");
+    EXPECT((OpId(clicked.setPoint->layer) == OpId(point) && clicked.setPoint->panel == front),
+           "a double-click on the point asks for its place");
     EXPECT((session.document().get(point).measured == AddPoint::Measured::FromEnd), "it is measured from the corner it is nearer to");
     EXPECT_NEAR((*asNumber(session.document().get(point).at.along)), (21.0 * 0.3), "in cm: 6.3 cm from it");
     const std::vector<Field> numbers = fields(session.document().get(point));
@@ -392,22 +409,25 @@ TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a d
     const Edit typing = drafting.typingIn(session);
     REQUIRE(session.run(typing, SetField{OperationField{point, clicked.setPoint->place}, Expr(8.3_cm)}));
     drafting.commitTyping(session);
-    EXPECT_NEAR((session.editor().shapes()[front].position(point.corner()).x), (8.3), "typed, the neck point is 8.3 cm from the centre front");
+    EXPECT_NEAR((session.editor().shapes()[front].position(point.corner()).x), (8.3),
+                "typed, the neck point is 8.3 cm from the centre front");
 
     drag(drafting, session, MoveCorner{front, point.corner(), {}, DragPhase::Begin}, 0.0, -1.0);
     EXPECT((session.document().operations(front).size() == 2), "dragged, the panel still has the rectangle and the one Point layer");
     EXPECT((asNumber(session.document().get(point).offset.y) == -1.0), "whose offset is 1 cm down");
 
-    EXPECT((!drafting.handle(session, EditPoint{front, rect.topLeft()}).setPoint), "a shape's own corner has no place on an edge to ask for");
+    EXPECT((!drafting.handle(session, EditPoint{front, rect.topLeft()}).setPoint),
+           "a shape's own corner has no place on an edge to ask for");
 
     EXPECT((session.undo() && asNumber(session.document().get(point).offset.y) == 0.0), "undo takes the drag back");
-    EXPECT((session.undo() && asNumber(session.document().get(point).at.along) != 8.3 && session.document().operations(front).size() == 2), "once more what was typed for it");
+    EXPECT((session.undo() && asNumber(session.document().get(point).at.along) != 8.3 && session.document().operations(front).size() == 2),
+           "once more what was typed for it");
     EXPECT((session.undo() && session.document().operations(front).size() == 1), "and a third time the point");
 }
 
 // #100
-TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and asks for its numbers; a double-click on its tip asks again; it is one undo step with them")
-{
+TEST_CASE(
+    "the Dart tool puts a dart where an edge is clicked, sewn shut, and asks for its numbers; a double-click on its tip asks again; it is one undo step with them") {
     // A skirt's back: 40 cm at the waist, with a dart 2.5 cm wide and 12 cm long, 9 cm from the side.
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
@@ -418,11 +438,13 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and as
     const Outcome clicked = drafting.handle(session, AddDartOn{back, OutlinePoint{rect.top(), 9.0 / 40.0}});
     REQUIRE(clicked.setDart.has_value());
     const OpRef<Dart> dart = clicked.setDart->layer;
-    EXPECT((OpId(dart) == session.document().operations(back).back() && clicked.setDart->panel == back), "the dart added is the one to set");
-    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
+    EXPECT((OpId(dart) == session.document().operations(back).back() && clicked.setDart->panel == back),
+           "the dart added is the one to set");
+    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()),
+           "the tool has done its work, and the help line says what to do next");
     const std::vector<Field> numbers = fields(session.document().get(dart));
-    EXPECT((numbers[clicked.setDart->width.index].label == "Width" && numbers[clicked.setDart->height.index].label == "Height" && numbers[clicked.setDart->depth.index].label == "Depth" &&
-            numbers[clicked.setDart->bow.index].label == "Bow"),
+    EXPECT((numbers[clicked.setDart->width.index].label == "Width" && numbers[clicked.setDart->height.index].label == "Height" &&
+            numbers[clicked.setDart->depth.index].label == "Depth" && numbers[clicked.setDart->bow.index].label == "Bow"),
            "with the fields of its width, its height, its tip's own depth and its bow");
     EXPECT((session.document().seams().size() == 1), "its legs are sewn to each other");
 
@@ -437,18 +459,21 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and as
     EXPECT((shape.edge(dart.firstLeg()).arc.has_value()), "with concave legs");
 
     const Outcome again = drafting.handle(session, EditPoint{back, dart.tip()});
-    EXPECT((again.setDart && OpId(again.setDart->layer) == OpId(dart) && !again.setPoint), "a double-click on its tip asks for the dart's numbers again");
+    EXPECT((again.setDart && OpId(again.setDart->layer) == OpId(dart) && !again.setPoint),
+           "a double-click on its tip asks for the dart's numbers again");
     EXPECT((drafting.handle(session, EditPoint{back, dart.start()}).setDart.has_value()), "and so does one on an end of its opening");
 
-    EXPECT((session.undo() && count<Dart>(session.document(), back) == 0 && session.document().seams().empty()), "one undo takes the dart, its numbers and its seam back");
+    EXPECT((session.undo() && count<Dart>(session.document(), back) == 0 && session.document().seams().empty()),
+           "one undo takes the dart, its numbers and its seam back");
     drafting.use(Tool::Dart);
     REQUIRE(drafting.handle(session, AddDartOn{back, OutlinePoint{rect.top(), 0.5}}).setDart.has_value());
     drafting.cancelTyping(session);
-    EXPECT((count<Dart>(session.document(), back) == 0 && session.document().seams().empty() && !session.editor().canRedo()), "Esc takes it back, with nothing left to redo");
+    EXPECT((count<Dart>(session.document(), back) == 0 && session.document().seams().empty() && !session.editor().canRedo()),
+           "Esc takes it back, with nothing left to redo");
 }
 
-TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an end of its opening dragged makes it wider; it stays a dart with legs of one length")
-{
+TEST_CASE(
+    "a dart's tip dragged makes it deeper and takes it along its edge; an end of its opening dragged makes it wider; it stays a dart with legs of one length") {
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
@@ -468,7 +493,8 @@ TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an 
     EXPECT_NEAR(*asNumber(made().at.along), 12.0, "and 3 cm further along its edge");
     EXPECT_NEAR(at(dart.tip()).x, 28.0, "the tip is where it was dragged to");
     EXPECT_NEAR(at(dart.tip()).y, 18.0, "12 cm under the waist");
-    EXPECT_NEAR(session.editor().shapes()[back].length(dart.firstLeg()), session.editor().shapes()[back].length(dart.secondLeg()), "its legs are still the same length");
+    EXPECT_NEAR(session.editor().shapes()[back].length(dart.firstLeg()), session.editor().shapes()[back].length(dart.secondLeg()),
+                "its legs are still the same length");
 
     drag(drafting, session, MoveCorner{back, dart.end(), {}, DragPhase::Begin}, -0.5, 4.0);
     EXPECT_NEAR(*asNumber(made().width), 3.0, "an end of the opening dragged 0.5 cm outwards: the dart is 1 cm wider, about its middle");
@@ -482,8 +508,8 @@ TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an 
     EXPECT((session.undo() && deep() == 12.0), "one undo takes a drag back");
 }
 
-TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked and asks for its numbers; its tip, its tail, an end of its widest place and its foot dragged change the one layer")
-{
+TEST_CASE(
+    "the Dart tool puts a diamond where the inside of a panel is clicked and asks for its numbers; its tip, its tail, an end of its widest place and its foot dragged change the one layer") {
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
     doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
@@ -495,26 +521,35 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
         Session other(doc, Threading::OneStepPerAdvance);
         Drafting drawing;
         drawing.use(Tool::Dart);
-        const Outcome drawn = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 14.0}, .toward = Vec2{10.0, 26.0}});
+        const Outcome drawn =
+            drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 14.0}, .toward = Vec2{10.0, 26.0}});
         REQUIRE(drawn.setDart.has_value());
         const Dart& made = other.document().get(drawn.setDart->layer);
-        EXPECT((asNumber(made.fromEdge) == 20.0 && asNumber(made.height) == 12.0 && asNumber(made.depth) == 0.0 && asNumber(made.tail) == 0.0),
-               "a dart drawn from one place to another has its tips there: 20 cm in, 12 cm high, half each way, with nothing more of the tip's or the tail's own");
-        EXPECT((asNumber(made.width) == 2.0 && asNumber(made.lean) == 0.0 && other.editor().shapes().ok()), "2 cm wide, square to the hem, and its card opens");
+        EXPECT(
+            (asNumber(made.fromEdge) == 20.0 && asNumber(made.height) == 12.0 && asNumber(made.depth) == 0.0 && asNumber(made.tail) == 0.0),
+            "a dart drawn from one place to another has its tips there: 20 cm in, 12 cm high, half each way, with nothing more of the tip's or the tail's own");
+        EXPECT((asNumber(made.width) == 2.0 && asNumber(made.lean) == 0.0 && other.editor().shapes().ok()),
+               "2 cm wide, square to the hem, and its card opens");
         other.undo();
-        const Outcome leaning = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
+        const Outcome leaning =
+            drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
         REQUIRE(leaning.setDart.has_value());
         const Dart& turned = other.document().get(leaning.setDart->layer);
-        EXPECT((asNumber(turned.lean) == 33.7 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.height) == 14.4 && other.editor().shapes().ok()),
-               "drawn 8 cm across and 12 cm up it leans 33.7 degrees from square to the hem, towards the hem's end, 16 cm in and 14.4 cm high");
+        EXPECT(
+            (asNumber(turned.lean) == 33.7 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.height) == 14.4 &&
+             other.editor().shapes().ok()),
+            "drawn 8 cm across and 12 cm up it leans 33.7 degrees from square to the hem, towards the hem's end, 16 cm in and 14.4 cm high");
         other.undo();
-        const Outcome held = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}, .snapping = true});
+        const Outcome held = drawing.handle(
+            other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}, .snapping = true});
         REQUIRE(held.setDart.has_value());
         EXPECT((asNumber(other.document().get(held.setDart->layer).lean) == 45.0), "snapping, it leans 45 degrees");
         other.undo();
-        const Outcome again = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
+        const Outcome again =
+            drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
         REQUIRE(again.setDart.has_value());
-        EXPECT((length(other.editor().shapes()[back].position(again.setDart->layer.tail()) - Vec2{10.0, 10.0}) < 0.1), "its tail is where it was pressed, to a millimetre");
+        EXPECT((length(other.editor().shapes()[back].position(again.setDart->layer.tail()) - Vec2{10.0, 10.0}) < 0.1),
+               "its tail is where it was pressed, to a millimetre");
         const Vec2 tip = other.editor().shapes()[back].position(leaning.setDart->layer.tip());
         EXPECT((length(tip - Vec2{18.0, 22.0}) < 0.1), "its tip is where it was let go, to a millimetre");
     }
@@ -522,7 +557,8 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     REQUIRE(clicked.setDart.has_value());
     const OpRef<Dart> dart = clicked.setDart->layer;
     const std::vector<Field> numbers = fields(session.document().get(dart));
-    EXPECT((numbers[clicked.setDart->fromEdge.index].label == "From edge" && numbers[clicked.setDart->tail.index].label == "Tail"), "it asks for how far in from the edge it is and for its tail too");
+    EXPECT((numbers[clicked.setDart->fromEdge.index].label == "From edge" && numbers[clicked.setDart->tail.index].label == "Tail"),
+           "it asks for how far in from the edge it is and for its tail too");
     drafting.commitTyping(session);
     const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[back].position(corner); };
     const auto made = [&]() -> const Dart& { return session.document().get(dart); };
@@ -530,7 +566,8 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     const auto deep = [&] { return Dart::toTip(*asNumber(made().height), *asNumber(made().depth), true); };
     const auto tail = [&] { return Dart::toTail(*asNumber(made().height), *asNumber(made().tail)); };
     REQUIRE((session.editor().shapes().ok() && session.document().seams().size() == 1));
-    EXPECT((length(at(dart.tip()) - Vec2{10.0, 30.0}) < 1e-9 && length(at(dart.tail()) - Vec2{10.0, 12.0}) < 1e-9), "its widest place is where the click was: the tip 10 cm over it, the tail 8 cm under");
+    EXPECT((length(at(dart.tip()) - Vec2{10.0, 30.0}) < 1e-9 && length(at(dart.tail()) - Vec2{10.0, 12.0}) < 1e-9),
+           "its widest place is where the click was: the tip 10 cm over it, the tail 8 cm under");
 
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 0.0, 2.0);
     EXPECT((session.document().operations(back).size() == 2), "the tip dragged 2 cm up: no layer is added");
@@ -545,34 +582,41 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     EXPECT((session.editor().shapes().ok()), "with no problem");
 
     drag(drafting, session, MoveCorner{back, dart.end(), {}, DragPhase::Begin}, 0.5, 4.0);
-    EXPECT_NEAR(*asNumber(made().width), 3.0, "an end of the widest place dragged 0.5 cm outwards: the dart is 1 cm wider, about its middle");
+    EXPECT_NEAR(*asNumber(made().width), 3.0,
+                "an end of the widest place dragged 0.5 cm outwards: the dart is 1 cm wider, about its middle");
     EXPECT_NEAR(*asNumber(made().fromEdge), 24.0, "and dragged 4 cm up, the widest place is 4 cm further from the hem");
     EXPECT_NEAR(at(dart.tip()).y, 36.0, "the tip and the tail go with it");
 
     drag(drafting, session, MoveCorner{back, dart.foot(), {}, DragPhase::Begin}, -6.0, 9.0);
     EXPECT_NEAR(*asNumber(made().at.along), 4.0, "the foot dragged 6 cm left takes the dart 6 cm along the hem");
     EXPECT_NEAR(at(dart.foot()).y, 0.0, "and stays on the hem");
-    EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()), "it is still a dart, sewn shut");
+    EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()),
+           "it is still a dart, sewn shut");
     EXPECT((session.undo() && asNumber(made().at.along) == 10.0), "one undo takes a drag back");
 
     // Its widest place is at (10, 24) and its tip 12 cm over that.
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 3.0, -1.0);
-    EXPECT((asNumber(made().lean) == 15.3), "the tip dragged 3 cm right and 1 cm down leans the dart 15.3 degrees, towards the end of the hem");
+    EXPECT((asNumber(made().lean) == 15.3),
+           "the tip dragged 3 cm right and 1 cm down leans the dart 15.3 degrees, towards the end of the hem");
     EXPECT_NEAR(deep(), 11.4, "and it is as deep as the tip is far from its widest place, to a millimetre");
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 1.2, 2.0);
-    EXPECT((asNumber(made().lean) == 15.3), "the tip pulled out along the dart, under 1 cm to the side of its middle line, leaves the lean as it is");
+    EXPECT((asNumber(made().lean) == 15.3),
+           "the tip pulled out along the dart, under 1 cm to the side of its middle line, leaves the lean as it is");
     EXPECT_NEAR(deep(), 13.6, "and only makes it deeper");
     EXPECT((session.undo()), "taken back");
-    EXPECT((length(at(dart.tip()) - Vec2{13.0, 35.0}) < 0.1 && asNumber(made().at.along) == 10.0), "the tip is where it was dragged to, to a millimetre, and the foot stays");
-    EXPECT_NEAR(cross(at(dart.tail()) - Vec2{10.0, 24.0}, at(dart.tip()) - Vec2{10.0, 24.0}), 0.0, "the tail is on the same line, the other way");
+    EXPECT((length(at(dart.tip()) - Vec2{13.0, 35.0}) < 0.1 && asNumber(made().at.along) == 10.0),
+           "the tip is where it was dragged to, to a millimetre, and the foot stays");
+    EXPECT_NEAR(cross(at(dart.tail()) - Vec2{10.0, 24.0}, at(dart.tip()) - Vec2{10.0, 24.0}), 0.0,
+                "the tail is on the same line, the other way");
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, -3.0, 1.0);
     EXPECT((asNumber(made().lean) == 0.0), "the tip taken back over the middle of its widest place: the dart is square to the hem");
-    EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()), "it is still a dart, sewn shut");
+    EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()),
+           "it is still a dart, sewn shut");
 }
 
 // #346
-TEST_CASE("the neck corner on the centre front of a mirrored bodice, dragged sideways and down, moves only down; a move across the line typed for it is refused")
-{
+TEST_CASE(
+    "the neck corner on the centre front of a mirrored bodice, dragged sideways and down, moves only down; a move across the line typed for it is refused") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
@@ -587,12 +631,12 @@ TEST_CASE("the neck corner on the centre front of a mirrored bodice, dragged sid
 
     const OpRef<AdjustPoint> moved(session.document().operations(front).back());
     const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(2_cm)});
-    EXPECT((!typed && typed.error().find("moves only along it") != std::string::npos), "2 cm across the line typed for it is refused, and says it moves only along the line");
+    EXPECT((!typed && typed.error().find("moves only along it") != std::string::npos),
+           "2 cm across the line typed for it is refused, and says it moves only along the line");
     EXPECT((asNumber(session.document().get(moved).dx) == 0.0), "and it stays on the line");
 }
 
-TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step")
-{
+TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
     const SeamId first = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -624,8 +668,7 @@ TEST_CASE("seams are selected to replace, to add or to toggle, and Delete remove
     EXPECT((!session.document().contains(first) && session.document().contains(second)), "also when asked to delete whole panels");
 }
 
-TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool with a gizmo goes back to the panel mode")
-{
+TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool with a gizmo goes back to the panel mode") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -642,7 +685,8 @@ TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool
     drafting.handle(session, SelectSeams{{seam}});
     drafting.use(Tool::Sew);
     drafting.use(Tool::Select);
-    EXPECT((drafting.mode() == SelectionMode::Seam && drafting.selection.seams.size() == 1), "a drawing tool and Select leave the mode and the seam");
+    EXPECT((drafting.mode() == SelectionMode::Seam && drafting.selection.seams.size() == 1),
+           "a drawing tool and Select leave the mode and the seam");
     drafting.use(Tool::Rotate);
     EXPECT((drafting.mode() == SelectionMode::Panel && drafting.selection.seams.empty() && drafting.tool == Tool::Rotate),
            "Rotate works on panels: the panel mode, and the seam is let go");
@@ -651,13 +695,13 @@ TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool
     drafting.use(Tool::Scale);
     EXPECT(drafting.selection.seams.size() == 1, "in the panel mode already, a seam stays selected");
     drafting.handle(session, ChooseMode{SelectionMode::Panel});
-    EXPECT((drafting.selection.seams.empty() && drafting.tool == Tool::Scale), "choosing the panel mode lets the seam go and keeps the tool");
+    EXPECT((drafting.selection.seams.empty() && drafting.tool == Tool::Scale),
+           "choosing the panel mode lets the seam go and keeps the tool");
     EXPECT(!session.editor().canUndo(), "no mode changes the document");
 }
 
 // #201
-TEST_CASE("edges are picked to replace, to add or to toggle what is selected; edges, panels and seams are not selected together")
-{
+TEST_CASE("edges are picked to replace, to add or to toggle what is selected; edges, panels and seams are not selected together") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -693,8 +737,8 @@ TEST_CASE("edges are picked to replace, to add or to toggle what is selected; ed
     EXPECT(!session.editor().canUndo(), "selecting changes nothing");
 }
 
-TEST_CASE("the edge mode takes the Select tool and keeps its edges until a gizmo tool or another mode is chosen; Delete does not remove an edge")
-{
+TEST_CASE(
+    "the edge mode takes the Select tool and keeps its edges until a gizmo tool or another mode is chosen; Delete does not remove an edge") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -722,8 +766,7 @@ TEST_CASE("the edge mode takes the Select tool and keeps its edges until a gizmo
     EXPECT((drafting.mode() == SelectionMode::Panel && drafting.selection.edges.empty()), "Rotate works on panels");
 }
 
-TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curved, given a length or mirrored across by its tool")
-{
+TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curved, given a length or mirrored across by its tool") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -736,8 +779,10 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
         return drafting.onSelectedEdges(session.editor().shapes());
     };
 
-    EXPECT((!choose({right, left}, Tool::Select) && !choose({right, left}, Tool::Curve) && !choose({right, left}, Tool::Point)), "Select and Point do nothing, nor Curve to two");
-    EXPECT((!choose({right}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs two edges, and Curve one");
+    EXPECT((!choose({right, left}, Tool::Select) && !choose({right, left}, Tool::Curve) && !choose({right, left}, Tool::Point)),
+           "Select and Point do nothing, nor Curve to two");
+    EXPECT((!choose({right}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)),
+           "Sew needs two edges, and Curve one");
 
     std::optional<Gesture> act = choose({right, left}, Tool::Sew);
     REQUIRE((act && std::holds_alternative<SewEdges>(*act)));
@@ -745,7 +790,8 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     REQUIRE(session.document().seams().size() == 1);
     const Seam sewn = session.document().get(session.document().seams()[0]);
     EXPECT((sewn == Seam::between(right, left)), "as pieces lying side by side meet");
-    EXPECT((!done.refused && done.notice.contains("twist button") && drafting.selection.edges.empty()), "it says how to turn it round, and lets the edges go");
+    EXPECT((!done.refused && done.notice.contains("twist button") && drafting.selection.edges.empty()),
+           "it says how to turn it round, and lets the edges go");
     done = drafting.handle(session, *choose({right, left}, Tool::Sew));
     EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
     session.undo();
@@ -758,12 +804,14 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
            "in the panel mode, where its handles are dragged");
     EXPECT(done.notice.contains("handles"), "and it says so");
     done = drafting.handle(session, *choose({right}, Tool::FreeCurve));
-    EXPECT((count<Bezier>(session.document(), row.a) == 1 && drafting.mode() == SelectionMode::Panel), "a free curve already is only shown with its handles");
+    EXPECT((count<Bezier>(session.document(), row.a) == 1 && drafting.mode() == SelectionMode::Panel),
+           "a free curve already is only shown with its handles");
     session.undo();
 
     done = drafting.handle(session, *choose({right}, Tool::Curve));
     EXPECT((count<Curve>(session.document(), row.a) == 1 && count<Bezier>(session.document(), row.a) == 0), "Curve bends it into an arc");
-    EXPECT((drafting.mode() == SelectionMode::Panel && done.notice.contains("circle")), "in the panel mode, where the circle in its middle is dragged, and it says so");
+    EXPECT((drafting.mode() == SelectionMode::Panel && done.notice.contains("circle")),
+           "in the panel mode, where the circle in its middle is dragged, and it says so");
     session.undo();
 
     act = choose({{row.a, a.top()}}, Tool::Length);
@@ -776,11 +824,11 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     act = choose({right}, Tool::Mirror);
     REQUIRE(act.has_value());
     done = drafting.handle(session, *act);
-    EXPECT((count<Mirror>(session.document(), row.a) == 1 && drafting.selection.panel == row.a && done.notice.contains("Mirrored")), "mirrored across it");
+    EXPECT((count<Mirror>(session.document(), row.a) == 1 && drafting.selection.panel == row.a && done.notice.contains("Mirrored")),
+           "mirrored across it");
 }
 
-TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses a curved one")
-{
+TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses a curved one") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -796,12 +844,12 @@ TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses
     REQUIRE(session.run(CurveEdge{row.a, a.right()}).has_value());
     const std::uint64_t before = session.editor().version();
     const Outcome refused = drafting.handle(session, MirrorAcross{row.a, a.right()});
-    EXPECT((refused.refused && refused.notice.contains("straight") && session.editor().version() == before), "a mirror needs a straight edge");
+    EXPECT((refused.refused && refused.notice.contains("straight") && session.editor().version() == before),
+           "a mirror needs a straight edge");
 }
 
 // #271
-TEST_CASE("the corner mode selects corners of any panels, and keeps no panel without a corner")
-{
+TEST_CASE("the corner mode selects corners of any panels, and keeps no panel without a corner") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -813,21 +861,26 @@ TEST_CASE("the corner mode selects corners of any panels, and keeps no panel wit
     EXPECT(drafting.selection.panels().empty(), "panels with no corner selected are let go");
 
     drafting.handle(session, SelectCorners{{{row.a, a.topRight()}}, Pick::Toggle});
-    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners == std::vector<PanelCorner>{{row.a, a.topRight()}}), "a corner, with its panel");
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners == std::vector<PanelCorner>{{row.a, a.topRight()}}),
+           "a corner, with its panel");
     drafting.handle(session, SelectCorners{{{row.a, a.topLeft()}}, Pick::Toggle});
     EXPECT(drafting.selection.corners.size() == 2, "another of the same panel joins");
     drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
-    EXPECT((drafting.selection.panel == row.b && drafting.selection.corners.size() == 3), "one of another panel joins them, and its panel is shown");
+    EXPECT((drafting.selection.panel == row.b && drafting.selection.corners.size() == 3),
+           "one of another panel joins them, and its panel is shown");
     drag(drafting, session, MoveCorner{row.a, a.topLeft(), {}, DragPhase::Begin}, 0.0, 1.0);
     EXPECT((drafting.selection.corners.size() == 3 && drafting.selection.panel == row.a), "dragging one of them keeps them all selected");
-    EXPECT((count<AdjustPoint>(session.document(), row.a) == 2 && count<AdjustPoint>(session.document(), row.b) == 1), "and moves them all");
+    EXPECT((count<AdjustPoint>(session.document(), row.a) == 2 && count<AdjustPoint>(session.document(), row.b) == 1),
+           "and moves them all");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), row.b) == 0), "as one undo step");
     drafting.handle(session, ChooseMode{SelectionMode::Panel});
-    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2), "the panel mode keeps the shown panel's corners only");
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2),
+           "the panel mode keeps the shown panel's corners only");
     drafting.handle(session, ChooseMode{SelectionMode::Corner});
     drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
     drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
-    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2), "taken out again, the panel of one still selected is shown");
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2),
+           "taken out again, the panel of one still selected is shown");
     drafting.handle(session, SelectCorners{{{row.a, a.topRight()}, {row.a, a.topLeft()}}, Pick::Toggle});
     EXPECT((!drafting.selection.panel && drafting.selection.corners.empty()), "with the last one taken out, nothing is selected");
     const Outcome nothing = drafting.handle(session, DeleteSelection{});
@@ -849,8 +902,7 @@ TEST_CASE("the corner mode selects corners of any panels, and keeps no panel wit
     EXPECT((!drafting.selection.panel && drafting.selection.corners.empty()), "undo lets the corners go, and their panel with them");
 }
 
-TEST_CASE("in the corner mode a point added is selected, and Delete takes it out and leaves nothing selected")
-{
+TEST_CASE("in the corner mode a point added is selected, and Delete takes it out and leaves nothing selected") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -863,7 +915,8 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 1), "the new corner is selected");
 
     drafting.handle(session, DeleteSelection{});
-    EXPECT((count<AddPoint>(session.document(), row.a) == 0 && !drafting.selection.panel), "Delete takes it out, and nothing is left selected");
+    EXPECT((count<AddPoint>(session.document(), row.a) == 0 && !drafting.selection.panel),
+           "Delete takes it out, and nothing is left selected");
     drafting.handle(session, DeleteSelection{});
     EXPECT(session.document().panels().size() == 3, "pressed again, it removes no panel");
 
@@ -872,8 +925,7 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     EXPECT((refused.refused && drafting.selection.corners.size() == 1), "a shape's own corner is not removed, and stays selected");
 }
 
-TEST_CASE("Measure with one edge selected names its length; an edge named already keeps its name")
-{
+TEST_CASE("Measure with one edge selected names its length; an edge named already keeps its name") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
@@ -893,21 +945,26 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     EXPECT((!done.refused && done.notice.contains("length1") && drafting.tool == Tool::Select), "it says the name, and is back to Select");
     EXPECT_NEAR(session.editor().shapes()[named], 20.0, "as long as the top was");
     REQUIRE(done.nameLength.has_value());
-    EXPECT((done.nameLength->parameter == named && done.nameLength->name == "length1" && done.nameLength->edge == PanelEdge{row.a, a.top()}), "it asks for a name, for this edge's label");
+    EXPECT(
+        (done.nameLength->parameter == named && done.nameLength->name == "length1" && done.nameLength->edge == PanelEdge{row.a, a.top()}),
+        "it asks for a name, for this edge's label");
 
     // A name asked for is made in the same edit, so that the naming and the name are one undo step.
     const auto renamed = session.run(drafting.typingIn(session), RenameParameter{named, "hem"});
     REQUIRE(renamed.has_value());
     drafting.commitTyping(session);
     EXPECT(session.document().get(named).name == "hem", "the parameter has the name that was asked for");
-    EXPECT((drafting.handle(session, NameLength{row.a, a.top()}).notice.contains("hem already")), "and an edge named already says its new name");
+    EXPECT((drafting.handle(session, NameLength{row.a, a.top()}).notice.contains("hem already")),
+           "and an edge named already says its new name");
     drafting.commitTyping(session);
 
     const Outcome typed = drafting.handle(session, EditLength{row.a, a.top()});
-    EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "hem"), "a length typed on the table is the parameter's");
+    EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "hem"),
+           "a length typed on the table is the parameter's");
 
     const Outcome again = drafting.handle(session, NameLength{row.a, a.top()});
-    EXPECT((again.refused && again.notice.contains("hem already") && session.document().parameters().size() == 1), "an edge named already keeps its name, and no second is made");
+    EXPECT((again.refused && again.notice.contains("hem already") && session.document().parameters().size() == 1),
+           "an edge named already keeps its name, and no second is made");
     drafting.commitTyping(session);
     session.undo();
     EXPECT(session.document().parameters().empty(), "undo takes the length's naming and its name away in one step");
@@ -916,22 +973,25 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
 //----------------------------------------------------------------------------
 // What the tools of the table draw, cut and sew.
 
-TEST_CASE("bending a mirrored edge bends its original; a line may not cross the mirror")
-{
+TEST_CASE("bending a mirrored edge bends its original; a line may not cross the mirror") {
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.tool = Tool::FreeCurve;
     drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right()), true});
-    EXPECT((drafting.tool == Tool::Select && count<Bezier>(session.document(), half.panel) == 1 && last<Bezier>(session.document(), half.panel).edge == half.rect.right()), "the original edge is made a curve");
+    EXPECT((drafting.tool == Tool::Select && count<Bezier>(session.document(), half.panel) == 1 &&
+            last<Bezier>(session.document(), half.panel).edge == half.rect.right()),
+           "the original edge is made a curve");
     EXPECT((session.editor().shapes()[half.panel].edge(half.fold.image(half.rect.right())).cubic.has_value()), "so both sides are curves");
 
-    const Outcome across = drafting.handle(session, DrawLine{half.panel, OutlinePoint{half.rect.bottom(), 0.5, {}}, OutlinePoint{half.fold.image(half.rect.bottom()), 0.5, {}}});
-    EXPECT((across.refused && !across.notice.empty() && count<LineBetween>(session.document(), half.panel) == 0), "a line from one half to the other is refused, with why");
+    const Outcome across = drafting.handle(session, DrawLine{half.panel, OutlinePoint{half.rect.bottom(), 0.5, {}},
+                                                             OutlinePoint{half.fold.image(half.rect.bottom()), 0.5, {}}});
+    EXPECT((across.refused && !across.notice.empty() && count<LineBetween>(session.document(), half.panel) == 0),
+           "a line from one half to the other is refused, with why");
 }
 
-TEST_CASE("Curve bends an edge into an arc, outwards; the circle in its middle drags it through the pointer, one undo step; on a mirrored edge the original bends")
-{
+TEST_CASE(
+    "Curve bends an edge into an arc, outwards; the circle in its middle drags it through the pointer, one undo step; on a mirrored edge the original bends") {
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -941,8 +1001,10 @@ TEST_CASE("Curve bends an edge into an arc, outwards; the circle in its middle d
     REQUIRE(count<Curve>(session.document(), half.panel) == 1);
     const OpRef<Curve> arc(session.document().operations(half.panel).back());
     const Pattern& bent = session.editor().shapes()[half.panel];
-    EXPECT((session.document().get(arc).edge == half.rect.right() && bent.edge(image).arc && bent.edge(half.rect.right()).arc), "the original edge is bent, and its image follows");
-    EXPECT((*asNumber(session.document().get(arc).bulge) > 0.0 && !encloses(bent, midpoint(bent, bent.edge(half.rect.right())))), "outwards, by a gentle bulge");
+    EXPECT((session.document().get(arc).edge == half.rect.right() && bent.edge(image).arc && bent.edge(half.rect.right()).arc),
+           "the original edge is bent, and its image follows");
+    EXPECT((*asNumber(session.document().get(arc).bulge) > 0.0 && !encloses(bent, midpoint(bent, bent.edge(half.rect.right())))),
+           "outwards, by a gentle bulge");
 
     // The circle in the middle of the image dragged 2 cm further out: the image's own outward is away from the fold.
     const Pattern& now = session.editor().shapes()[half.panel];
@@ -957,14 +1019,16 @@ TEST_CASE("Curve bends an edge into an arc, outwards; the circle in its middle d
     EXPECT((session.editor().step() == steps + 1), "one undo step");
 
     // A bulge a formula gives is locked.
-    REQUIRE(tests::change(session, [&](Document& d) { d.set(arc, &Curve::bulge, Expr(d.add(Parameter{.name = "rise", .value = 3_cm}))); }).has_value());
+    REQUIRE(tests::change(session, [&](Document& d) {
+                d.set(arc, &Curve::bulge, Expr(d.add(Parameter{.name = "rise", .value = 3_cm})));
+            }).has_value());
     const Outcome locked = drafting.handle(session, MoveEdgeBend{half.panel, image, middle, DragPhase::Begin});
     drafting.handle(session, MoveEdgeBend{half.panel, image, middle + out * 2.0, DragPhase::End});
-    EXPECT((locked.notice.contains("formula") && !asNumber(session.document().get(arc).bulge)), "a bulge a formula gives stays, and says why");
+    EXPECT((locked.notice.contains("formula") && !asNumber(session.document().get(arc).bulge)),
+           "a bulge a formula gives stays, and says why");
 }
 
-TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between")
-{
+TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between") {
     Document doc;
     const PanelId slice = doc.add(Panel{.name = "slice"});
     const OpRef<Circle> quarter = doc.add(slice, Circle{.radius = 20_cm, .sweep = 90_deg});
@@ -974,7 +1038,8 @@ TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between
     Drafting drafting;
     const double arcBefore = session.editor().shapes()[slice].length(quarter.arc());
     const Outcome round = drafting.handle(session, BendEdge{slice, quarter.arc()});
-    EXPECT((round.refused && round.notice.contains("round already") && count<Curve>(session.document(), slice) == 0), "Curve leaves an arc as it is, and says why");
+    EXPECT((round.refused && round.notice.contains("round already") && count<Curve>(session.document(), slice) == 0),
+           "Curve leaves an arc as it is, and says why");
     drafting.handle(session, BendEdge{slice, quarter.arc(), true});
     const Pattern& bent = session.editor().shapes()[slice];
     EXPECT((count<Bezier>(session.document(), slice) == 1 && bent.edge(quarter.arc()).cubic.has_value()), "an arc becomes a free curve");
@@ -986,8 +1051,7 @@ TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between
     EXPECT((count<AdjustPoint>(session.document(), whole) == 0 && session.editor().shapes().ok()), "its only point stays put");
 }
 
-TEST_CASE("two edges are sewn once; a locked corner says why, and a length that follows its corners is given a setting")
-{
+TEST_CASE("two edges are sewn once; a locked corner says why, and a length that follows its corners is given a setting") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -1003,9 +1067,11 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
     EXPECT((again.refused), "and it is marked as refused");
 
     const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), {}, DragPhase::Begin});
-    EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("width") != std::string::npos), "a corner a formula places is locked, and says which parameter");
+    EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("width") != std::string::npos),
+           "a corner a formula places is locked, and says which parameter");
     EXPECT(locked.refused, "a refusal, which the window shows where the corner is (#347)");
-    EXPECT((locked.refusedAt && std::get<PanelCorner>(*locked.refusedAt) == PanelCorner{front, frontRect.bottomRight()}), "it says which corner it is about");
+    EXPECT((locked.refusedAt && std::get<PanelCorner>(*locked.refusedAt) == PanelCorner{front, frontRect.bottomRight()}),
+           "it says which corner it is about");
     drafting.handle(session, BendEdge{front, frontRect.top()});
     const Outcome bent = drafting.handle(session, MirrorAcross{front, frontRect.top()});
     EXPECT((bent.refused && bent.refusedAt && std::get<PanelEdge>(*bent.refusedAt) == PanelEdge{front, frontRect.top()}),
@@ -1020,8 +1086,7 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
            "once a corner was dragged the length follows the corners: the edge is given a length of its own to type");
 }
 
-TEST_CASE("a Sew tool's stretches are sewn as given; a seam opened again takes the changed ones in one undo step and stays selected")
-{
+TEST_CASE("a Sew tool's stretches are sewn as given; a seam opened again takes the changed ones in one undo step and stays selected") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
@@ -1039,15 +1104,15 @@ TEST_CASE("a Sew tool's stretches are sewn as given; a seam opened again takes t
     turned.b = {SeamStretch::whole({back, backRect.left()}, false)};
     turned.replacing = seam;
     drafting.handle(session, turned);
-    EXPECT((session.document().seams().size() == 1 && session.document().get(seam).b == turned.b), "the seam opened again takes the change");
+    EXPECT((session.document().seams().size() == 1 && session.document().get(seam).b == turned.b),
+           "the seam opened again takes the change");
     EXPECT((drafting.selection.seams == std::vector<SeamId>{seam} && !drafting.selection.panel), "and stays selected");
     EXPECT((session.undo() && session.document().get(seam) == Seam{.a = both.a, .b = both.b}), "and one undo brings it back");
     const Outcome twice = drafting.handle(session, Sew{.a = both.a, .b = both.b});
     EXPECT((twice.refused && session.document().seams().size() == 1), "the same stretches are not sewn twice");
 }
 
-TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work goes back to Select")
-{
+TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work goes back to Select") {
     Document doc;
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1057,15 +1122,16 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
            "W, E and R show their gizmo; Select and the drawing tools none");
     drafting.tool = Tool::Rectangle;
     drafting.handle(session, DrawRect{{0, 0}, 20, 10});
-    EXPECT((drafting.tool == Tool::Select && drafting.selection.panel.has_value()), "a rectangle drawn, the new panel is selected with Select");
+    EXPECT((drafting.tool == Tool::Select && drafting.selection.panel.has_value()),
+           "a rectangle drawn, the new panel is selected with Select");
     drafting.tool = Tool::Rotate;
     drafting.handle(session, SelectPanel{std::nullopt});
     EXPECT((drafting.tool == Tool::Rotate), "selecting keeps the tool");
 }
 
 // #240
-TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its numbers on its card; what is set there is one undo step with it, and Esc takes it back")
-{
+TEST_CASE(
+    "a shape drawn with the Rectangle, Circle or Ring tool asks for its numbers on its card; what is set there is one undo step with it, and Esc takes it back") {
     Document doc;
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1077,7 +1143,8 @@ TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its nu
     REQUIRE(rect.setShape.has_value());
     REQUIRE(std::holds_alternative<Rect>(session.document().get(rect.setShape->layer)));
     EXPECT((rect.setShape->panel == *drafting.selection.panel), "the rectangle's card is for the panel just drawn");
-    EXPECT((set(rect.setShape->layer, FieldId{0}, 30.0) && set(rect.setShape->layer, FieldId{1}, 20.0)), "its width and height are its first two numbers");
+    EXPECT((set(rect.setShape->layer, FieldId{0}, 30.0) && set(rect.setShape->layer, FieldId{1}, 20.0)),
+           "its width and height are its first two numbers");
     const Rect& made = session.document().get(OpRef<Rect>(rect.setShape->layer));
     EXPECT((asNumber(made.width) == 30.0 && asNumber(made.height) == 20.0), "a rectangle 30 by 20 cm");
     drafting.commitTyping(session);
@@ -1085,7 +1152,9 @@ TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its nu
 
     const Outcome circle = drafting.handle(session, DrawCircle{{0, 0}, 8});
     REQUIRE(circle.setShape.has_value());
-    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFrom(Expr(30.0), RoundSize::Diameter)) && set(circle.setShape->layer, FieldId{1}, 180.0)), "its radius and sweep are its numbers");
+    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFrom(Expr(30.0), RoundSize::Diameter)) &&
+            set(circle.setShape->layer, FieldId{1}, 180.0)),
+           "its radius and sweep are its numbers");
     const Circle& round = session.document().get(OpRef<Circle>(circle.setShape->layer));
     EXPECT((asNumber(round.radius) == 15.0 && asNumber(round.sweep) == 180.0), "a diameter of 30 cm gives a radius of 15 cm");
     EXPECT((asNumber(sizeOf(round.radius, RoundSize::Diameter)) == 30.0), "and the radius is shown as the diameter it was typed as");
@@ -1094,37 +1163,43 @@ TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its nu
 
     const Outcome ring = drafting.handle(session, DrawRing{{0, 0}, 80});
     REQUIRE(ring.setShape.has_value());
-    EXPECT((set(ring.setShape->layer, FieldId{0}, 68.0) && set(ring.setShape->layer, FieldId{1}, 270.0) && set(ring.setShape->layer, FieldId{2}, 55.0)),
+    EXPECT((set(ring.setShape->layer, FieldId{0}, 68.0) && set(ring.setShape->layer, FieldId{1}, 270.0) &&
+            set(ring.setShape->layer, FieldId{2}, 55.0)),
            "a ring's inner length, sweep and depth are its numbers");
     const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
-    EXPECT((asNumber(sector.innerLength) == 68.0 && asNumber(sector.sweep) == 270.0 && asNumber(sector.depth) == 55.0), "each sets the ring's own field");
-    EXPECT((!set(ring.setShape->layer, FieldId{2}, -5.0) && asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 55.0),
+    EXPECT((asNumber(sector.innerLength) == 68.0 && asNumber(sector.sweep) == 270.0 && asNumber(sector.depth) == 55.0),
+           "each sets the ring's own field");
+    EXPECT((!set(ring.setShape->layer, FieldId{2}, -5.0) &&
+            asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 55.0),
            "a depth below 0 is refused, and the ring stays as it was");
 }
 
-TEST_CASE("a diameter typed as a formula is halved for the radius, and doubled again to be shown")
-{
+TEST_CASE("a diameter typed as a formula is halved for the radius, and doubled again to be shown") {
     Document doc;
     const Param hip = doc.add(Parameter{.name = "hip", .value = 90.0, .unit = Unit::Length});
     const Result shapes = evaluate(doc);
-    EXPECT_NEAR((*valueOf(radiusFrom(Expr(hip) / 3, RoundSize::Diameter), shapes)), (15.0), "a third of the hip across is 15 cm from the centre");
-    EXPECT_NEAR((*valueOf(sizeOf(Expr(hip) / 6, RoundSize::Diameter), shapes)), (30.0), "and a sixth of it from the centre is 30 cm across");
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(hip) / 3, RoundSize::Diameter), shapes)), (15.0),
+                "a third of the hip across is 15 cm from the centre");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(hip) / 6, RoundSize::Diameter), shapes)), (30.0),
+                "and a sixth of it from the centre is 30 cm across");
 }
 
-TEST_CASE("a circumference typed is the length once round: the radius is it divided by two pi, a formula as well")
-{
+TEST_CASE("a circumference typed is the length once round: the radius is it divided by two pi, a formula as well") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70.0, .unit = Unit::Length});
     const Result shapes = evaluate(doc);
-    EXPECT_NEAR((*asNumber(radiusFrom(Expr(100.0), RoundSize::Circumference))), (100.0 / (2.0 * pi)), "100 cm round is 15.92 cm from the centre");
-    EXPECT_NEAR((*asNumber(sizeOf(radiusFrom(Expr(100.0), RoundSize::Circumference), RoundSize::Circumference))), (100.0), "and is shown as the 100 cm it was typed as");
-    EXPECT_NEAR((*valueOf(radiusFrom(Expr(waist), RoundSize::Circumference), shapes)), (70.0 / (2.0 * pi)), "a circle as long round as the waist");
-    EXPECT_NEAR((*valueOf(sizeOf(Expr(waist), RoundSize::Circumference), shapes)), (140.0 * pi), "and the waist as a radius is 2 pi waists round");
+    EXPECT_NEAR((*asNumber(radiusFrom(Expr(100.0), RoundSize::Circumference))), (100.0 / (2.0 * pi)),
+                "100 cm round is 15.92 cm from the centre");
+    EXPECT_NEAR((*asNumber(sizeOf(radiusFrom(Expr(100.0), RoundSize::Circumference), RoundSize::Circumference))), (100.0),
+                "and is shown as the 100 cm it was typed as");
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(waist), RoundSize::Circumference), shapes)), (70.0 / (2.0 * pi)),
+                "a circle as long round as the waist");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(waist), RoundSize::Circumference), shapes)), (140.0 * pi),
+                "and the waist as a radius is 2 pi waists round");
     EXPECT((asNumber(radiusFrom(Expr(12.0), RoundSize::Radius)) == 12.0), "a radius is kept as typed");
 }
 
-TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click inside a drawn shape opens its card again")
-{
+TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click inside a drawn shape opens its card again") {
     Session session;
     Drafting drafting;
     const Outcome ring = drafting.handle(session, DrawRing{{10, 50}, 80});
@@ -1135,17 +1210,22 @@ TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click
     for (const Vertex& corner : shape.vertices) {
         farthest = std::max(farthest, length(corner.position));
     }
-    EXPECT((std::abs(farthest - 80.0) < 0.1), "its outer edge is as far from the centre as the drag went, to the half centimetre its inner length is rounded to");
+    EXPECT((std::abs(farthest - 80.0) < 0.1),
+           "its outer edge is as far from the centre as the drag went, to the half centimetre its inner length is rounded to");
     const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
     EXPECT((asNumber(sector.sweep) == 180.0 && asNumber(sector.depth) == 60.0), "half a turn, three quarters of it cloth");
 
     const Outcome again = drafting.handle(session, EditShape{ring.setShape->panel});
     REQUIRE(again.setShape.has_value());
-    EXPECT((again.setShape->layer == ring.setShape->layer && again.setShape->panel == ring.setShape->panel), "the ring's card opens on its starting layer");
-    EXPECT((session.run(drafting.typingIn(session), SetField{OperationField{again.setShape->layer, FieldId{2}}, Expr(40.0)}).has_value()), "a number set there");
+    EXPECT((again.setShape->layer == ring.setShape->layer && again.setShape->panel == ring.setShape->panel),
+           "the ring's card opens on its starting layer");
+    EXPECT((session.run(drafting.typingIn(session), SetField{OperationField{again.setShape->layer, FieldId{2}}, Expr(40.0)}).has_value()),
+           "a number set there");
     drafting.cancelTyping(session);
-    EXPECT((asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 60.0), "Esc gives back the ring as it was before the card opened");
-    EXPECT((session.undo() && session.document().panels().empty()), "and one undo takes the ring away: opening its card was no step of its own");
+    EXPECT((asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 60.0),
+           "Esc gives back the ring as it was before the card opened");
+    EXPECT((session.undo() && session.document().panels().empty()),
+           "and one undo takes the ring away: opening its card was no step of its own");
 
     const Outcome rect = drafting.handle(session, DrawRect{{0, 0}, 12, 7});
     drafting.commitTyping(session);
@@ -1154,30 +1234,33 @@ TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click
 }
 
 // #250
-TEST_CASE("with the Measure tool a click on the body measures it; a measurement placed again keeps its name")
-{
+TEST_CASE("with the Measure tool a click on the body measures it; a measurement placed again keeps its name") {
     Document doc;
     // One flat piece of surface is enough to be laid a tape round.
-    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj", .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
-                                                                                  .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj",
+                                                        .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
+                                                                    .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.use(Tool::Measure);
     const Outcome beside = drafting.handle(session, MeasureAt{std::nullopt});
-    EXPECT((beside.notice.find("Click the body") != std::string::npos && session.document().measurements().empty()), "beside the body, it says what to click");
+    EXPECT((beside.notice.find("Click the body") != std::string::npos && session.document().measurements().empty()),
+           "beside the body, it says what to click");
 
     const SurfaceSpot side{1, 0.3, 0.3};
     const Outcome done = drafting.handle(session, MeasureAt{side});
     REQUIRE(session.document().measurements().size() == 1);
     const MeasurementId id = session.document().measurements().front();
-    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("round, level") != std::string::npos), "it says how far round");
+    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("round, level") != std::string::npos),
+           "it says how far round");
     EXPECT(drafting.tool == Tool::Measure, "and goes on measuring");
 
     drafting.use(Tool::Select);
     drafting.handle(session, PlaceAgain{id});
     EXPECT(drafting.tool == Tool::Measure, "placing again chooses the tool");
     drafting.handle(session, MeasureAt{side, TapeLie::Across});
-    EXPECT((session.document().measurements().size() == 1 && session.document().get(id).lie == TapeLie::Across), "the next click places that one");
+    EXPECT((session.document().measurements().size() == 1 && session.document().get(id).lie == TapeLie::Across),
+           "the next click places that one");
     drafting.handle(session, MeasureAt{side});
     EXPECT(session.document().measurements().size() == 2, "and the click after it makes a new one");
 
@@ -1187,14 +1270,12 @@ TEST_CASE("with the Measure tool a click on the body measures it; a measurement 
     EXPECT(session.document().measurements().size() == 3, "the tool chosen anew drops what was to be placed");
 }
 
-TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries")
-{
+TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries") {
     static_assert(clothDrag(Tool::Measure, true, true, true) == ClothDrag::Nothing);
     static_assert(clothDrag(Tool::Select, true, true, false) == ClothDrag::Pull);
 }
 
-TEST_CASE("a drag in 3D pulls the cloth only while it plays; paused, Select only selects and Move carries the selected panel")
-{
+TEST_CASE("a drag in 3D pulls the cloth only while it plays; paused, Select only selects and Move carries the selected panel") {
     for (const Tool tool : {Tool::Select, Tool::Move}) {
         EXPECT(clothDrag(tool, true, true, true) == ClothDrag::Pull, "playing, a drag pulls");
     }
@@ -1204,16 +1285,18 @@ TEST_CASE("a drag in 3D pulls the cloth only while it plays; paused, Select only
 }
 
 // #250
-TEST_CASE("with the Measure along tool two clicks measure the way along the skin; Ctrl goes on through more spots; Escape starts again")
-{
+TEST_CASE("with the Measure along tool two clicks measure the way along the skin; Ctrl goes on through more spots; Escape starts again") {
     Document doc;
-    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj", .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
-                                                                                  .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj",
+                                                        .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
+                                                                    .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.use(Tool::MeasureAlong);
     const SurfaceSpot first{0, 0.3, 0.3}, second{1, 0.3, 0.3}, third{2, 0.3, 0.3};
-    const auto click = [&](const SurfaceSpot& at, bool more = false) { return drafting.handle(session, MeasureAt{at, TapeLie::Along, more}); };
+    const auto click = [&](const SurfaceSpot& at, bool more = false) {
+        return drafting.handle(session, MeasureAt{at, TapeLie::Along, more});
+    };
     EXPECT(click(first).notice.find("1 spot so far") != std::string::npos, "the first click waits for the last");
     EXPECT((session.document().measurements().empty() && drafting.spotsSoFar().size() == 1), "it makes nothing yet");
     EXPECT(click(second, true).notice.find("2 spots so far") != std::string::npos, "Ctrl-click goes on through another");
@@ -1226,22 +1309,26 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     REQUIRE(session.document().measurements().size() == 1);
     const MeasurementId id = session.document().measurements().front();
     const Measurement& made = session.document().get(id);
-    EXPECT((made.lie == TapeLie::Along && made.spots == std::vector<SurfaceSpot>{first, second} && made.length > 0.0), "the second click makes it");
-    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("along the skin through 2 spots") != std::string::npos), "and says how far it is");
+    EXPECT((made.lie == TapeLie::Along && made.spots == std::vector<SurfaceSpot>{first, second} && made.length > 0.0),
+           "the second click makes it");
+    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("along the skin through 2 spots") != std::string::npos),
+           "and says how far it is");
     EXPECT((drafting.spotsSoFar().empty() && drafting.tool == Tool::MeasureAlong), "the tool goes on measuring, from the first spot");
 
     click(first);
     click(second, true);
     click(third);
     REQUIRE(session.document().measurements().size() == 2);
-    EXPECT(session.document().get(session.document().measurements().back()).spots.size() == 3, "through three spots with a Ctrl-click between");
+    EXPECT(session.document().get(session.document().measurements().back()).spots.size() == 3,
+           "through three spots with a Ctrl-click between");
 
     drafting.use(Tool::Select);
     drafting.handle(session, PlaceAgain{id});
     EXPECT(drafting.tool == Tool::MeasureAlong, "placing an along measurement again chooses the tool that lays it");
     click(third);
     click(first);
-    EXPECT((session.document().measurements().size() == 2 && session.document().get(id).spots == std::vector<SurfaceSpot>{third, first}), "two clicks place that one");
+    EXPECT((session.document().measurements().size() == 2 && session.document().get(id).spots == std::vector<SurfaceSpot>{third, first}),
+           "two clicks place that one");
 
     click(first);
     drafting.use(Tool::Measure);
@@ -1250,8 +1337,7 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
 }
 
-TEST_CASE("a click inside a panel on the table starts or ends a line there, as an offset from a corner, in the panel's own axes")
-{
+TEST_CASE("a click inside a panel on the table starts or ends a line there, as an offset from a corner, in the panel's own axes") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "turned", .at = {40, 10}, .angle = 90.0});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
@@ -1266,31 +1352,38 @@ TEST_CASE("a click inside a panel on the table starts or ends a line there, as a
     EXPECT_NEAR((drawn.start.y), (5.0), "and up");
     EXPECT((count<AddPoint>(session.document(), panel) == 0), "one layer, no corner added");
 
-    const Outcome onward = drafting.handle(session, DrawLine{panel, session.editor().shapes()[panel].lines.front().startCorner.value(), OutlinePoint{rect.top(), 0.5, {}}});
+    const Outcome onward = drafting.handle(
+        session, DrawLine{panel, session.editor().shapes()[panel].lines.front().startCorner.value(), OutlinePoint{rect.top(), 0.5, {}}});
     EXPECT((!onward.refused && session.editor().shapes()[panel].lines.size() == 2 && session.editor().shapes()[panel].vertices.size() == 5),
            "a line from the end of the first to a place on an edge, which gets a corner");
 }
 
-TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it as one undo step, and a formula's bulge is not dragged")
-{
+TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it as one undo step, and a formula's bulge is not dragged") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "box", .at = {10, 0}});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 5_cm}});
+    const OpRef<LineBetween> line = doc.add(
+        panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 5_cm}});
     const Param amount = doc.add(Parameter{.name = "amount", .value = 1_cm});
-    const OpRef<LineBetween> driven = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 8_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 8_cm}, .bulge = amount});
+    const OpRef<LineBetween> driven = doc.add(
+        panel,
+        LineBetween{
+            .from = rect.bottomLeft(), .fromOffset = {4_cm, 8_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 8_cm}, .bulge = amount});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const auto bulge = [&](OpRef<LineBetween> of) { return session.editor().shapes()[panel].line(of.line()).bulge; };
 
     drafting.use(Tool::Curve);
     const Outcome first = drafting.handle(session, BendLineAt{panel, line.line()});
-    EXPECT((!first.refused && drafting.tool == Tool::Select && std::abs(bulge(line) - 2.0) < 1e-9), "a click bends it a gentle sixth of its length, and Select is back for the handle");
+    EXPECT((!first.refused && drafting.tool == Tool::Select && std::abs(bulge(line) - 2.0) < 1e-9),
+           "a click bends it a gentle sixth of its length, and Select is back for the handle");
     const Outcome again = drafting.handle(session, BendLineAt{panel, line.line()});
     EXPECT((!again.notice.empty() && std::abs(bulge(line) - 2.0) < 1e-9), "a second click says to drag the handle and bends it no more");
 
     // The line's middle is at (10 + 10, 5) on the table; the pointer goes 3 cm below it.
-    const auto pull = [&](DragPhase phase, double down, LineRef which) { return drafting.handle(session, MoveLineBend{panel, which, Vec2{20.0, 5.0 - down}, phase}); };
+    const auto pull = [&](DragPhase phase, double down, LineRef which) {
+        return drafting.handle(session, MoveLineBend{panel, which, Vec2{20.0, 5.0 - down}, phase});
+    };
     pull(DragPhase::Begin, 0.0, line.line());
     pull(DragPhase::Continue, 3.0, line.line());
     pull(DragPhase::End, 3.0, line.line());
@@ -1303,12 +1396,12 @@ TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it 
     EXPECT((!locked.notice.empty() && std::abs(bulge(driven) - 1.0) < 1e-9), "a bulge a formula gives stays, and says why");
 }
 
-TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it stays inside the panel")
-{
+TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it stays inside the panel") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
-    const OpRef<LineBetween> low = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 1_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 1_cm}});
+    const OpRef<LineBetween> low = doc.add(
+        panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 1_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 1_cm}});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.use(Tool::Curve);
@@ -1317,8 +1410,7 @@ TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it 
     EXPECT((!bent.refused && bulge > 0.4 && bulge < 1.01), "the usual 2 cm would go through the bottom edge, so it is bent 1 cm");
 }
 
-TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their numbers, and is one undo step with them")
-{
+TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their numbers, and is one undo step with them") {
     // The skirt's front: 33 cm at the waist, 12 knife pleats each hiding 2 x 3 cm, 105 cm of cloth.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
@@ -1330,10 +1422,14 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
     drafting.use(Tool::Pleats);
     const Outcome clicked = drafting.handle(session, PleatEdge{panel, rect.top()});
     REQUIRE(clicked.setPleats.has_value());
-    EXPECT((OpId(clicked.setPleats->layer) == session.document().operations(panel).back() && clicked.setPleats->edge == PanelEdge{panel, rect.top()}), "the pleats added are the ones to set");
-    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
+    EXPECT((OpId(clicked.setPleats->layer) == session.document().operations(panel).back() &&
+            clicked.setPleats->edge == PanelEdge{panel, rect.top()}),
+           "the pleats added are the ones to set");
+    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()),
+           "the tool has done its work, and the help line says what to do next");
     const std::vector<Field> numbers = fields(session.document().get(clicked.setPleats->layer));
-    EXPECT((numbers[clicked.setPleats->count.index].label == "Count" && numbers[clicked.setPleats->depth.index].label == "Depth"), "with the fields of their count and depth");
+    EXPECT((numbers[clicked.setPleats->count.index].label == "Count" && numbers[clicked.setPleats->depth.index].label == "Depth"),
+           "with the fields of their count and depth");
 
     const Edit typing = drafting.typingIn(session);
     REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, clicked.setPleats->count}, Expr(12.0)}));
@@ -1346,10 +1442,13 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
     const Outcome again = drafting.handle(session, PleatEdge{panel, rect.top()});
     REQUIRE(again.setPleats.has_value());
     drafting.cancelTyping(session);
-    EXPECT((count<Pleats>(session.document(), panel) == 0 && !session.editor().canRedo()), "Esc takes them back, with nothing left to redo");
+    EXPECT((count<Pleats>(session.document(), panel) == 0 && !session.editor().canRedo()),
+           "Esc takes them back, with nothing left to redo");
 
     const Outcome curved = drafting.handle(session, PleatEdge{disc, circle.arc()});
-    EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats && count<Pleats>(session.document(), disc) == 0), "a curved edge is refused, with why");
+    EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats &&
+            count<Pleats>(session.document(), disc) == 0),
+           "a curved edge is refused, with why");
 }
 
 // A skirt's front, 33 by 45 cm with four pleats 2 cm deep along its top, and a lining 20 cm square with a line across
@@ -1367,26 +1466,32 @@ struct PleatsAndLine {
         pleats = doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 2_cm});
         lining = doc.add(Panel{.name = "lining", .at = {50, 0}});
         const OpRef<Rect> square = doc.add(lining, Rect{.width = 20_cm, .height = 20_cm});
-        across = doc.add(lining, LineBetween{.from = square.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = square.bottomLeft(), .toOffset = {20_cm, 10_cm}});
+        across = doc.add(
+            lining,
+            LineBetween{.from = square.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = square.bottomLeft(), .toOffset = {20_cm, 10_cm}});
     }
 };
 
-TEST_CASE("lines inside panels and the folds of pleats are picked as edges are, together with them, and let go as they are; Delete does not remove a line")
-{
+TEST_CASE(
+    "lines inside panels and the folds of pleats are picked as edges are, together with them, and let go as they are; Delete does not remove a line") {
     PleatsAndLine skirt;
     Session session(skirt.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const PanelLine fold{skirt.front, skirt.pleats.fold(2)}, inner{skirt.front, skirt.pleats.innerFold(2)}, line{skirt.lining, skirt.across.line()};
+    const PanelLine fold{skirt.front, skirt.pleats.fold(2)}, inner{skirt.front, skirt.pleats.innerFold(2)},
+        line{skirt.lining, skirt.across.line()};
     const PanelEdge top{skirt.front, skirt.rect.top()};
     const auto lines = [&] { return drafting.selection.lines; };
 
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
     drafting.handle(session, SelectEdges{.edges = {top}, .lines = {fold}});
-    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{top} && lines() == std::vector<PanelLine>{fold}), "an edge and a fold of a pleat are selected together");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{top} && lines() == std::vector<PanelLine>{fold}),
+           "an edge and a fold of a pleat are selected together");
     drafting.handle(session, SelectEdges{.edges = {}, .how = Pick::Toggle, .lines = {line, fold}});
-    EXPECT((lines() == std::vector<PanelLine>{line} && drafting.selection.edges.size() == 1), "Toggle adds a line a layer drew and takes the fold out; the edge stays");
+    EXPECT((lines() == std::vector<PanelLine>{line} && drafting.selection.edges.size() == 1),
+           "Toggle adds a line a layer drew and takes the fold out; the edge stays");
     drafting.handle(session, SelectEdges{.lines = {inner, {skirt.lining, skirt.pleats.fold(2)}, {skirt.front, LineRef{OpId{999}}}}});
-    EXPECT((lines() == std::vector<PanelLine>{inner} && drafting.selection.edges.empty()), "Replace leaves only a line that is there: the inner fold, not a fold on a panel without it, nor a line of no layer");
+    EXPECT((lines() == std::vector<PanelLine>{inner} && drafting.selection.edges.empty()),
+           "Replace leaves only a line that is there: the inner fold, not a fold on a panel without it, nor a line of no layer");
     for (const bool wholePanels : {false, true}) {
         const Outcome refused = drafting.handle(session, DeleteSelection{.wholePanels = wholePanels});
         EXPECT((refused.refused && refused.notice.contains("Delete does not remove a line")), "Delete says it does not remove a line");
@@ -1402,8 +1507,8 @@ TEST_CASE("lines inside panels and the folds of pleats are picked as edges are, 
     EXPECT(!session.editor().canUndo(), "selecting changes nothing");
 }
 
-TEST_CASE("one selected line is creased, curved, given a length or split by its tool as soon as the tool is chosen; with an edge selected too, the tool waits")
-{
+TEST_CASE(
+    "one selected line is creased, curved, given a length or split by its tool as soon as the tool is chosen; with an edge selected too, the tool waits") {
     PleatsAndLine skirt;
     Session session(skirt.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1419,7 +1524,8 @@ TEST_CASE("one selected line is creased, curved, given a length or split by its 
         const Kind* gesture = act ? std::get_if<Kind>(&*act) : nullptr;
         return gesture && gesture->panel == line.panel && gesture->line == line.line;
     };
-    EXPECT((!choose({}, Tool::Select) && !choose({}, Tool::Mirror) && !choose({}, Tool::Point)), "Select, Mirror and Point do nothing to a line");
+    EXPECT((!choose({}, Tool::Select) && !choose({}, Tool::Mirror) && !choose({}, Tool::Point)),
+           "Select, Mirror and Point do nothing to a line");
     EXPECT(on(choose({}, Tool::Crease), FoldAt{}), "Crease folds the cloth along it");
     EXPECT(on(choose({}, Tool::Curve), BendLineAt{}), "Curve bends it");
     EXPECT(on(choose({}, Tool::Length), EditLineLength{}), "Length asks for its length");
@@ -1427,8 +1533,8 @@ TEST_CASE("one selected line is creased, curved, given a length or split by its 
     EXPECT(!choose({{skirt.front, skirt.rect.top()}}, Tool::Crease), "with an edge selected too, Crease waits for its click");
 }
 
-TEST_CASE("a fold of a pleat clicked with the Crease tool or double-clicked gets a crease of its own, whose numbers are asked for in the same undo step; Esc leaves the fold to its Pleats layer")
-{
+TEST_CASE(
+    "a fold of a pleat clicked with the Crease tool or double-clicked gets a crease of its own, whose numbers are asked for in the same undo step; Esc leaves the fold to its Pleats layer") {
     PleatsAndLine skirt;
     Session session(skirt.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1446,14 +1552,19 @@ TEST_CASE("a fold of a pleat clicked with the Crease tool or double-clicked gets
     Outcome opened = drafting.handle(session, EditCrease{skirt.front, skirt.pleats.fold(2)});
     REQUIRE(opened.setCrease.has_value());
     const OpRef<Crease> crease = opened.setCrease->layer;
-    EXPECT((creases(skirt.front) == 1 && opened.setCrease->line == PanelLine{skirt.front, skirt.pleats.fold(2)} && opened.setCrease->ofPleat), "a double-click gives the fold a crease of its own");
-    EXPECT((asNumber(session.document().get(crease).angle) == 180.0 && asNumber(session.document().get(crease).hold) == 1.0), "with the numbers its Pleats layer gives it");
+    EXPECT(
+        (creases(skirt.front) == 1 && opened.setCrease->line == PanelLine{skirt.front, skirt.pleats.fold(2)} && opened.setCrease->ofPleat),
+        "a double-click gives the fold a crease of its own");
+    EXPECT((asNumber(session.document().get(crease).angle) == 180.0 && asNumber(session.document().get(crease).hold) == 1.0),
+           "with the numbers its Pleats layer gives it");
     const std::vector<Field> numbers = fields(session.document().get(crease));
-    EXPECT((numbers[opened.setCrease->angle.index].label == "Angle" && numbers[opened.setCrease->hold.index].label == "Hold" && numbers[opened.setCrease->opens.index].label == "Opens"),
+    EXPECT((numbers[opened.setCrease->angle.index].label == "Angle" && numbers[opened.setCrease->hold.index].label == "Hold" &&
+            numbers[opened.setCrease->opens.index].label == "Opens"),
            "and asks for its angle, hold and opening");
     REQUIRE(session.run(drafting.typingIn(session), SetField{OperationField{crease, opened.setCrease->angle}, Expr(90_deg)}));
     drafting.commitTyping(session);
-    EXPECT((second().creased[0] && std::abs(second().pressed[0].angle) == 90.0 && !second().creased[1]), "90 degrees typed presses that fold alone at a right angle");
+    EXPECT((second().creased[0] && std::abs(second().pressed[0].angle) == 90.0 && !second().creased[1]),
+           "90 degrees typed presses that fold alone at a right angle");
     EXPECT((session.undo() && creases(skirt.front) == 0), "one undo takes the crease and its numbers back");
 
     opened = drafting.handle(session, EditCrease{skirt.front, skirt.pleats.fold(2)});
@@ -1465,54 +1576,59 @@ TEST_CASE("a fold of a pleat clicked with the Crease tool or double-clicked gets
     REQUIRE(opened.setCrease.has_value());
     drafting.commitTyping(session);
     const Outcome again = drafting.handle(session, FoldAt{skirt.front, skirt.pleats.fold(2)});
-    EXPECT((!again.refused && again.setCrease && OpId(again.setCrease->layer) == OpId(opened.setCrease->layer) && creases(skirt.front) == 1),
-           "the Crease tool gives a fold a crease of its own, and a second click opens that one");
+    EXPECT(
+        (!again.refused && again.setCrease && OpId(again.setCrease->layer) == OpId(opened.setCrease->layer) && creases(skirt.front) == 1),
+        "the Crease tool gives a fold a crease of its own, and a second click opens that one");
     drafting.commitTyping(session);
 
     const Outcome none = drafting.handle(session, EditCrease{skirt.lining, skirt.across.line()});
-    EXPECT((none.refused && none.notice.contains("Crease tool") && !none.setCrease && creases(skirt.lining) == 0), "a line with no crease is refused: the Crease tool folds it");
+    EXPECT((none.refused && none.notice.contains("Crease tool") && !none.setCrease && creases(skirt.lining) == 0),
+           "a line with no crease is refused: the Crease tool folds it");
     const Outcome folded = drafting.handle(session, FoldAt{skirt.lining, skirt.across.line()});
     REQUIRE(folded.setCrease.has_value());
     drafting.commitTyping(session);
-    EXPECT((!folded.setCrease->ofPleat && asNumber(session.document().get(folded.setCrease->layer).angle) == 180.0), "the Crease tool folds a line flat, and asks for its numbers");
+    EXPECT((!folded.setCrease->ofPleat && asNumber(session.document().get(folded.setCrease->layer).angle) == 180.0),
+           "the Crease tool folds a line flat, and asks for its numbers");
     const Outcome turned = drafting.handle(session, FoldAt{skirt.lining, skirt.across.line()});
     drafting.commitTyping(session);
-    EXPECT((turned.setCrease && asNumber(session.document().get(folded.setCrease->layer).angle) == -180.0 && creases(skirt.lining) == 1), "a second click turns it the other way");
+    EXPECT((turned.setCrease && asNumber(session.document().get(folded.setCrease->layer).angle) == -180.0 && creases(skirt.lining) == 1),
+           "a second click turns it the other way");
     const Outcome edited = drafting.handle(session, EditCrease{skirt.lining, skirt.across.line()});
-    EXPECT((edited.setCrease && OpId(edited.setCrease->layer) == OpId(folded.setCrease->layer) && !edited.refused), "and a double-click on a line with a crease asks for its numbers");
+    EXPECT((edited.setCrease && OpId(edited.setCrease->layer) == OpId(folded.setCrease->layer) && !edited.refused),
+           "and a double-click on a line with a crease asks for its numbers");
     drafting.commitTyping(session);
 }
 
 //----------------------------------------------------------------------------
 // What is dragged on the table and in space.
 
-TEST_CASE("on a symmetric panel a mirrored corner moves its original, the mirrored way")
-{
+TEST_CASE("on a symmetric panel a mirrored corner moves its original, the mirrored way") {
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drag(drafting, session, MoveCorner{half.panel, half.fold.image(half.rect.bottomRight()), {}, DragPhase::Begin}, -4.0, 0.0);
     const Document& doc = session.document();
-    EXPECT((count<AdjustPoint>(doc, half.panel) == 1 && last<AdjustPoint>(doc, half.panel).corner == half.rect.bottomRight()), "the drawn corner is adjusted");
+    EXPECT((count<AdjustPoint>(doc, half.panel) == 1 && last<AdjustPoint>(doc, half.panel).corner == half.rect.bottomRight()),
+           "the drawn corner is adjusted");
     const Pattern& shape = session.editor().shapes()[half.panel];
     const double drawn = shape.position(half.rect.bottomRight()).x, image = shape.position(half.fold.image(half.rect.bottomRight())).x;
-    EXPECT((std::abs(drawn - 14.0) < 1e-9 && std::abs(drawn + image) < 1e-9), "dragged 4 cm out on the mirrored side, both sides grow 4 cm: it stays symmetric");
+    EXPECT((std::abs(drawn - 14.0) < 1e-9 && std::abs(drawn + image) < 1e-9),
+           "dragged 4 cm out on the mirrored side, both sides grow 4 cm: it stays symmetric");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), half.panel) == 0), "the drag is one undo step");
 }
 
-TEST_CASE("a corner on the mirror's axis only slides along it")
-{
+TEST_CASE("a corner on the mirror's axis only slides along it") {
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drag(drafting, session, MoveCorner{half.panel, half.rect.topLeft(), {}, DragPhase::Begin}, 5.0, 3.0);
     const Vec2 top = session.editor().shapes()[half.panel].position(half.rect.topLeft());
-    EXPECT((session.editor().shapes().ok() && std::abs(top.x) < 1e-9 && std::abs(top.y - 23.0) < 1e-9), "it goes up with the mouse, and not off the axis");
+    EXPECT((session.editor().shapes().ok() && std::abs(top.x) < 1e-9 && std::abs(top.y - 23.0) < 1e-9),
+           "it goes up with the mouse, and not off the axis");
     EXPECT((session.editor().shapes()[half.panel].axes.size() == 1), "the mirror still holds");
 }
 
-TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm before the line; the line goes on past its edge")
-{
+TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm before the line; the line goes on past its edge") {
     Half half;  // 10 by 20 cm, mirrored across its left edge at x = 0
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1541,18 +1657,19 @@ TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm befo
 
     const OpRef<AdjustPoint> moved = [&] {
         for (const OpId op : session.document().operations(half.panel)) {
-            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&session.document().get(op)); adjust && adjust->corner == half.rect.bottomRight()) {
+            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&session.document().get(op));
+                adjust && adjust->corner == half.rect.bottomRight()) {
                 return OpRef<AdjustPoint>(op);
             }
         }
         return OpRef<AdjustPoint>(OpId{});
     }();
     const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(-12_cm)});
-    EXPECT((!typed && typed.error().find("would cross the line") != std::string::npos), "12 cm towards the line typed for it is refused, and says it would cross the line");
+    EXPECT((!typed && typed.error().find("would cross the line") != std::string::npos),
+           "12 cm towards the line typed for it is refused, and says it would cross the line");
 }
 
-TEST_CASE("a panel turns about the middle of its box; a corner of a turned panel follows the mouse")
-{
+TEST_CASE("a panel turns about the middle of its box; a corner of a turned panel follows the mouse") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box", .at = {10, 10}});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1563,18 +1680,19 @@ TEST_CASE("a panel turns about the middle of its box; a corner of a turned panel
     const Panel& turned = session.document().get(box);
     const Vec2 middle = twintailor::turned(Vec2{10.0, 5.0}, turned.angle);
     EXPECT((std::abs(turned.angle + 90.0) < 1e-9), "it turns by the angle given");
-    EXPECT((std::abs(turned.at.x + middle.x - 20.0) < 1e-9 && std::abs(turned.at.y + middle.y - 15.0) < 1e-9), "about the middle of its box, which stays put");
+    EXPECT((std::abs(turned.at.x + middle.x - 20.0) < 1e-9 && std::abs(turned.at.y + middle.y - 15.0) < 1e-9),
+           "about the middle of its box, which stays put");
     EXPECT((session.document().operations(box).size() == 1), "turning only places it");
 
     // Turned a quarter clockwise, the panel's own +x points down the table.
     const Vec2 before = session.editor().shapes()[box].position(rect.topRight());
     drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 0.0, -3.0);
     const Vec2 after = session.editor().shapes()[box].position(rect.topRight());
-    EXPECT((std::abs(after.x - before.x - 3.0) < 1e-9 && std::abs(after.y - before.y) < 1e-9), "dragged down the table, the corner moves along the panel's own x");
+    EXPECT((std::abs(after.x - before.x - 3.0) < 1e-9 && std::abs(after.y - before.y) < 1e-9),
+           "dragged down the table, the corner moves along the panel's own x");
 }
 
-TEST_CASE("a corner held to one axis does not move along the other, even on a turned panel")
-{
+TEST_CASE("a corner held to one axis does not move along the other, even on a turned panel") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box", .at = {3, 4}, .angle = 30.0});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1605,30 +1723,29 @@ TEST_CASE("a corner held to one axis does not move along the other, even on a tu
     EXPECT((std::abs(after.x - before.x - 1.9) < 1e-9 && std::abs(after.y - before.y + 4.0) < 1e-9), "not held, it goes both ways");
 }
 
-TEST_CASE("selected corners held to one axis all keep their other coordinate")
-{
+TEST_CASE("selected corners held to one axis all keep their other coordinate") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectCorners{{{box, rect.topRight()}, {box, rect.bottomRight()}}, Pick::Replace});
-    const Vec2 top = session.editor().shapes()[box].position(rect.topRight()), bottom = session.editor().shapes()[box].position(rect.bottomRight());
+    const Vec2 top = session.editor().shapes()[box].position(rect.topRight()),
+               bottom = session.editor().shapes()[box].position(rect.bottomRight());
     drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin, Along::Y}, 3.3, 2.0);
-    const Vec2 top2 = session.editor().shapes()[box].position(rect.topRight()), bottom2 = session.editor().shapes()[box].position(rect.bottomRight());
+    const Vec2 top2 = session.editor().shapes()[box].position(rect.topRight()),
+               bottom2 = session.editor().shapes()[box].position(rect.bottomRight());
     EXPECT((top2.x == top.x && bottom2.x == bottom.x), "neither corner moves sideways");
     EXPECT((std::abs(top2.y - top.y - 2.0) < 1e-9 && std::abs(bottom2.y - bottom.y - 2.0) < 1e-9), "both move up together");
 }
 
-TEST_CASE("the axis a drag went furthest along")
-{
+TEST_CASE("the axis a drag went furthest along") {
     EXPECT((axisOf({5.0, 1.0}) == Along::X && axisOf({-5.0, 1.0}) == Along::X), "sideways, either way, is x");
     EXPECT((axisOf({1.0, -5.0}) == Along::Y && axisOf({0.0, 2.0}) == Along::Y), "up or down is y");
     EXPECT((axisOf({3.0, 3.0}) == Along::X), "a tie is x");
 }
 
-TEST_CASE("selected corners move together, as one undo step")
-{
+TEST_CASE("selected corners move together, as one undo step") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1638,14 +1755,15 @@ TEST_CASE("selected corners move together, as one undo step")
     drafting.handle(session, SelectCorners{{{box, rect.bottomRight()}}, Pick::Add});
     EXPECT((drafting.selection.corners.size() == 2 && drafting.selection.panel == box), "a second corner is added");
     drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 5.0, 0.0);
-    EXPECT((count<AdjustPoint>(session.document(), box) == 2 && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 25.0) < 1e-9), "dragging one moves both");
+    EXPECT(
+        (count<AdjustPoint>(session.document(), box) == 2 && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 25.0) < 1e-9),
+        "dragging one moves both");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), box) == 0), "and one undo takes them both back");
     drafting.handle(session, SelectCorners{{{box, rect.topRight()}}, Pick::Toggle});
     EXPECT((drafting.selection.corners.size() == 1), "clicking a selected corner with Shift takes it out");
 }
 
-TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and adds no layer, one undo step a drag")
-{
+TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and adds no layer, one undo step a drag") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box", .at = {10, 10}});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1658,7 +1776,8 @@ TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and ad
     };
     scaleBy(box, 1.5, 1.0);
     EXPECT((count<Scale>(session.document(), box) == 0), "no Scale layer is added: the rectangle itself changes");
-    EXPECT((asNumber(session.document().get(rect).width) == 30.0 && asNumber(session.document().get(rect).height) == 10.0), "half as wide again, as tall");
+    EXPECT((asNumber(session.document().get(rect).width) == 30.0 && asNumber(session.document().get(rect).height) == 10.0),
+           "half as wide again, as tall");
     const auto middleOf = [&]() {
         const Bounds own = *bounds(session.editor().shapes()[box]);
         return session.document().get(box).at + own.middle();
@@ -1666,10 +1785,12 @@ TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and ad
     EXPECT_NEAR((middleOf().x), (20.0), "the middle of the panel's box stays where it was on the table (10 + 10)");
     EXPECT_NEAR((middleOf().y), (15.0), "in y as well");
     scaleBy(box, 1.0, 2.0);
-    EXPECT((asNumber(session.document().get(rect).width) == 30.0 && asNumber(session.document().get(rect).height) == 20.0), "a second drag goes on from what it had");
+    EXPECT((asNumber(session.document().get(rect).width) == 30.0 && asNumber(session.document().get(rect).height) == 20.0),
+           "a second drag goes on from what it had");
     EXPECT((session.undo() && asNumber(session.document().get(rect).height) == 10.0), "one undo takes back the second drag");
     EXPECT((session.undo() && asNumber(session.document().get(rect).width) == 20.0), "and one more the first");
-    EXPECT((session.document().get(box).at.x == 10.0 && session.document().get(box).at.y == 10.0), "and one undo gave the place back with the shape");
+    EXPECT((session.document().get(box).at.x == 10.0 && session.document().get(box).at.y == 10.0),
+           "and one undo gave the place back with the shape");
 
     // A circle's radius, and a ring's two lengths, grow evenly; stretching one way is refused and changes nothing.
     Document round;
@@ -1681,17 +1802,19 @@ TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and ad
     drafting.handle(roundSession, ScalePanel{circle, 1.0, 1.0, DragPhase::Begin});
     const Outcome oval = drafting.handle(roundSession, ScalePanel{circle, 1.5, 1.0, DragPhase::Continue});
     EXPECT((oval.refused && oval.notice.find("evenly") != std::string::npos), "a circle is not stretched one way only");
-    EXPECT((count<Scale>(roundSession.document(), circle) == 0 && asNumber(roundSession.document().get(disc).radius) == 10.0), "and nothing was changed or added");
+    EXPECT((count<Scale>(roundSession.document(), circle) == 0 && asNumber(roundSession.document().get(disc).radius) == 10.0),
+           "and nothing was changed or added");
     drafting.handle(roundSession, ScalePanel{circle, 1.5, 1.5, DragPhase::End});
-    EXPECT((asNumber(roundSession.document().get(disc).radius) == 15.0 && count<Scale>(roundSession.document(), circle) == 0), "but it is scaled evenly, by its radius");
+    EXPECT((asNumber(roundSession.document().get(disc).radius) == 15.0 && count<Scale>(roundSession.document(), circle) == 0),
+           "but it is scaled evenly, by its radius");
     drafting.handle(roundSession, ScalePanel{skirt, 1.0, 1.0, DragPhase::Begin});
     drafting.handle(roundSession, ScalePanel{skirt, 2.0, 2.0, DragPhase::End});
-    EXPECT((asNumber(roundSession.document().get(ring).innerLength) == 120.0 && asNumber(roundSession.document().get(ring).depth) == 60.0 && asNumber(roundSession.document().get(ring).sweep) == 180.0),
+    EXPECT((asNumber(roundSession.document().get(ring).innerLength) == 120.0 && asNumber(roundSession.document().get(ring).depth) == 60.0 &&
+            asNumber(roundSession.document().get(ring).sweep) == 180.0),
            "a ring's waist and depth double, its sweep stays");
 }
 
-TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale layer, which the next drag keeps changing")
-{
+TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale layer, which the next drag keeps changing") {
     Document doc;
     const Param wide = doc.add(Parameter{.name = "wide", .value = 20.0, .unit = Unit::Length});
     const PanelId box = doc.add(Panel{.name = "box", .at = {10, 10}});
@@ -1713,7 +1836,8 @@ TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale lay
     EXPECT((session.document().get(box).at.x == 10.0), "the layer keeps the middle where it was, so the place stays");
     scaleBy(box, 1.0, 2.0);
     EXPECT((count<Scale>(session.document(), box) == 1), "a second drag changes the same Scale");
-    EXPECT((asNumber(last<Scale>(session.document(), box).x) == 1.5 && asNumber(last<Scale>(session.document(), box).y) == 2.0), "on top of what it had");
+    EXPECT((asNumber(last<Scale>(session.document(), box).x) == 1.5 && asNumber(last<Scale>(session.document(), box).y) == 2.0),
+           "on top of what it had");
     EXPECT((session.undo() && asNumber(last<Scale>(session.document(), box).y) == 1.0), "one undo takes back the second drag");
     EXPECT((session.undo() && count<Scale>(session.document(), box) == 0), "and one more the first, with its layer");
     scaleBy(twin, 2.0, 2.0);
@@ -1740,8 +1864,7 @@ TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale lay
     EXPECT((asNumber(last<Scale>(circleSession.document(), circle).x) == 1.5), "but it is scaled evenly");
 }
 
-TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in space, as one with a Scale layer is")
-{
+TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in space, as one with a Scale layer is") {
     // The same rectangle twice: of plain numbers, and with a formula (so that it is scaled by a layer).
     // With the anchor in the middle, away from it (as a seam may leave it), and with none said.
     for (const std::optional<Vec2> anchor : {std::optional<Vec2>(Vec2{10, 5}), std::optional<Vec2>(Vec2{4, 9}), std::optional<Vec2>()}) {
@@ -1781,20 +1904,21 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
             drafting.handle(session, ScalePanel{panel, 2.0, 2.0, DragPhase::End});
             EXPECT((length(middleInSpace(panel) - before) < 1e-6), "the middle of the panel stays at the same point in space");
             const Arrangement now = session.document().get(panel).arrangement;
-            EXPECT((now.at.x == was.at.x && now.at.y == was.at.y && now.at.z == was.at.z && now.turn == was.turn), "its place in space is not what moved");
+            EXPECT((now.at.x == was.at.x && now.at.y == was.at.y && now.at.z == was.at.z && now.turn == was.turn),
+                   "its place in space is not what moved");
             EXPECT((session.undo() && session.document().get(panel).arrangement == was), "one undo gives the anchor back with the shape");
             // Out and back again within one drag: exactly as it was.
             drafting.handle(session, ScalePanel{panel, 1.0, 1.0, DragPhase::Begin});
             drafting.handle(session, ScalePanel{panel, 1.7, 1.7, DragPhase::Continue});
             drafting.handle(session, ScalePanel{panel, 1.0, 1.0, DragPhase::End});
-            EXPECT((session.document().get(panel).arrangement == was), "a drag back to where it began leaves the arrangement exactly as it was");
+            EXPECT((session.document().get(panel).arrangement == was),
+                   "a drag back to where it began leaves the arrangement exactly as it was");
         }
         EXPECT((count<Scale>(session.document(), plain) == 0), "no layer was added to the plain one");
     }
 }
 
-TEST_CASE("a switched-off Scale is not the one the gizmo changes")
-{
+TEST_CASE("a switched-off Scale is not the one the gizmo changes") {
     Document doc;
     const Param wide = doc.add(Parameter{.name = "wide", .value = 20.0, .unit = Unit::Length});
     const PanelId box = doc.add(Panel{.name = "box"});
@@ -1809,8 +1933,7 @@ TEST_CASE("a switched-off Scale is not the one the gizmo changes")
     EXPECT((asNumber(session.document().get(off).x) == 1.5), "the switched-off one is left as it was");
 }
 
-TEST_CASE("a refused scale change does not take the next accepted one into an earlier undo step")
-{
+TEST_CASE("a refused scale change does not take the next accepted one into an earlier undo step") {
     Document doc;
     const PanelId circle = doc.add(Panel{.name = "circle"});
     doc.add(circle, Circle{.radius = 10_cm});
@@ -1822,11 +1945,11 @@ TEST_CASE("a refused scale change does not take the next accepted one into an ea
     EXPECT((drafting.handle(session, ScalePanel{circle, 1.5, 1.0, DragPhase::Continue}).refused), "stretching one way is refused");
     drafting.handle(session, ScalePanel{circle, 1.5, 1.5, DragPhase::End});
     EXPECT_NEAR((*asNumber(session.document().get(layer).x)), (1.8), "then the even change is accepted");
-    EXPECT((session.undo() && session.document().panels().size() == 2 && asNumber(session.document().get(layer).x) == 1.2), "one undo takes back only the drag");
+    EXPECT((session.undo() && session.document().panels().size() == 2 && asNumber(session.document().get(layer).x) == 1.2),
+           "one undo takes back only the drag");
 }
 
-TEST_CASE("a handle dragged under a later Scale follows the pointer")
-{
+TEST_CASE("a handle dragged under a later Scale follows the pointer") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1837,11 +1960,11 @@ TEST_CASE("a handle dragged under a later Scale follows the pointer")
     const double before = *asNumber(session.document().get(curve).startHandle.x);
     EXPECT((tests::change(session, [&](Document& d) { d.add(box, Scale{.x = 2.0, .y = 1.0}); }).has_value()), "a Scale after the curve");
     drag(drafting, session, MoveHandle{box, rect.bottom(), false, {}, DragPhase::Begin}, 4.0, 0.0);
-    EXPECT_NEAR((*asNumber(session.document().get(curve).startHandle.x) - before), (2.0), "4 cm of drag moves a handle that is drawn twice as wide by 2 cm of offset");
+    EXPECT_NEAR((*asNumber(session.document().get(curve).startHandle.x) - before), (2.0),
+                "4 cm of drag moves a handle that is drawn twice as wide by 2 cm of offset");
 }
 
-TEST_CASE("a symmetric panel is scaled before its mirror, and stays symmetric")
-{
+TEST_CASE("a symmetric panel is scaled before its mirror, and stays symmetric") {
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1849,7 +1972,8 @@ TEST_CASE("a symmetric panel is scaled before its mirror, and stays symmetric")
     drafting.handle(session, ScalePanel{half.panel, 2.0, 1.0, DragPhase::End});
     const Pattern& shape = session.editor().shapes()[half.panel];
     EXPECT((session.editor().shapes().ok()), "nothing breaks");
-    EXPECT_NEAR((shape.length(half.rect.bottom()) + shape.length(half.fold.image(half.rect.bottom()))), (40.0), "both halves are twice as wide");
+    EXPECT_NEAR((shape.length(half.rect.bottom()) + shape.length(half.fold.image(half.rect.bottom()))), (40.0),
+                "both halves are twice as wide");
     EXPECT_NEAR((shape.length(half.rect.bottom())), (shape.length(half.fold.image(half.rect.bottom()))), "and the same width");
     const double height = *asNumber(session.document().get(half.rect).height);
     drafting.handle(session, ScalePanel{half.panel, 1.0, 1.0, DragPhase::Begin});
@@ -1858,8 +1982,7 @@ TEST_CASE("a symmetric panel is scaled before its mirror, and stays symmetric")
            "the mirror applied last is looked past: the Rect under it is what changes");
 }
 
-TEST_CASE("a panel carried and turned in space is placed, not reshaped, one undo step a drag")
-{
+TEST_CASE("a panel carried and turned in space is placed, not reshaped, one undo step a drag") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1873,21 +1996,23 @@ TEST_CASE("a panel carried and turned in space is placed, not reshaped, one undo
     drafting.handle(session, MoveInSpace{box, {3, -2, 1}, DragPhase::Continue});
     drafting.handle(session, MoveInSpace{box, {4, -2, 1}, DragPhase::End});
     const Arrangement moved = session.document().get(box).arrangement;
-    EXPECT((moved.at.x == 9.0 && moved.at.y == 98.0 && moved.at.z == 21.0 && moved.turn == 30.0), "carried by how far it was dragged since the drag began");
-    EXPECT((session.editor().shapesVersion() == shapes && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 20.0) < 1e-9), "placing is not shape");
+    EXPECT((moved.at.x == 9.0 && moved.at.y == 98.0 && moved.at.z == 21.0 && moved.turn == 30.0),
+           "carried by how far it was dragged since the drag began");
+    EXPECT((session.editor().shapesVersion() == shapes && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 20.0) < 1e-9),
+           "placing is not shape");
     EXPECT((session.undo() && session.document().get(box).arrangement == was), "the whole drag is one undo step");
 
     drafting.handle(session, TurnInSpace{box, {0, 1, 0}, 0.0, DragPhase::Begin});
     drafting.handle(session, TurnInSpace{box, {0, 1, 0}, 20.0, DragPhase::Continue});
     drafting.handle(session, TurnInSpace{box, {0, 1, 0}, 15.0, DragPhase::End});
     const Arrangement turned = session.document().get(box).arrangement;
-    EXPECT((std::abs(turned.turn - 45.0) < 1e-9 && turned.at.x == was.at.x && turned.at.z == was.at.z), "turned about y by the angle since the drag began, about its anchor");
+    EXPECT((std::abs(turned.turn - 45.0) < 1e-9 && turned.at.x == was.at.x && turned.at.z == was.at.z),
+           "turned about y by the angle since the drag began, about its anchor");
     EXPECT((session.undo() && session.document().get(box).arrangement == was), "one undo step too");
     EXPECT((!session.editor().canUndo()), "and nothing else was changed");
 }
 
-TEST_CASE("a turn in space about a point, as a gizmo on fallen cloth asks for, carries the anchor round it")
-{
+TEST_CASE("a turn in space about a point, as a gizmo on fallen cloth asks for, carries the anchor round it") {
     Document doc;
     const PanelId box = doc.add(Panel{.name = "box"});
     doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
@@ -1898,13 +2023,13 @@ TEST_CASE("a turn in space about a point, as a gizmo on fallen cloth asks for, c
     drafting.handle(session, TurnInSpace{box, {0, 0, 1}, 30.0, DragPhase::Begin, about});
     drafting.handle(session, TurnInSpace{box, {0, 0, 1}, 90.0, DragPhase::End, about});
     const Arrangement now = session.document().get(box).arrangement;
-    EXPECT((std::abs(now.at.x + 30.0) < 1e-9 && std::abs(now.at.y - 60.0) < 1e-9 && std::abs(now.at.z - 20.0) < 1e-9), "the anchor went a quarter of the way round the point");
+    EXPECT((std::abs(now.at.x + 30.0) < 1e-9 && std::abs(now.at.y - 60.0) < 1e-9 && std::abs(now.at.z - 20.0) < 1e-9),
+           "the anchor went a quarter of the way round the point");
     EXPECT((std::abs(now.roll - 90.0) < 1e-9), "and the panel turned with it, by the angle since the drag began");
     EXPECT((session.undo() && session.document().get(box).arrangement.at.y == 100.0 && !session.editor().canUndo()), "one undo step");
 }
 
-TEST_CASE("several selected panels move together by as much as the one taken hold of, as one undo step")
-{
+TEST_CASE("several selected panels move together by as much as the one taken hold of, as one undo step") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -1916,23 +2041,26 @@ TEST_CASE("several selected panels move together by as much as the one taken hol
     EXPECT((doc.get(row.b).at.x == 52.0 && doc.get(row.b).at.y == -3.0), "the panel taken hold of is where it was dragged");
     EXPECT((doc.get(row.a).at.x == 12.0 && doc.get(row.a).at.y == -3.0), "the other selected panel moved by the same");
     EXPECT((doc.get(row.c).at.x == 80.0 && doc.get(row.c).at.y == 0.0), "a panel not selected stays");
-    EXPECT((session.undo() && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0), "one undo puts both back");
+    EXPECT((session.undo() && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0),
+           "one undo puts both back");
 
     // A panel that is not selected is moved alone, even if others are selected.
     drafting.handle(session, MovePanel{row.c, {80.0, 0.0}, DragPhase::Begin});
     drafting.handle(session, MovePanel{row.c, {90.0, 0.0}, DragPhase::End});
-    EXPECT((session.document().get(row.c).at.x == 90.0 && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0), "a panel outside the selection moves alone");
+    EXPECT((session.document().get(row.c).at.x == 90.0 && session.document().get(row.a).at.x == 0.0 &&
+            session.document().get(row.b).at.x == 40.0),
+           "a panel outside the selection moves alone");
 }
 
-TEST_CASE("several selected panels turn about the middle of the group; the shapes do not change")
-{
+TEST_CASE("several selected panels turn about the middle of the group; the shapes do not change") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
     const std::optional<Vec2> middle = middleOfPanels(session.document(), session.editor().shapes(), {row.a, row.b});
     REQUIRE(middle.has_value());
-    EXPECT((std::abs(middle->x - 30.0) < 1e-9 && std::abs(middle->y - 5.0) < 1e-9), "the middle of the box that holds a (0 to 20) and b (40 to 60)");
+    EXPECT((std::abs(middle->x - 30.0) < 1e-9 && std::abs(middle->y - 5.0) < 1e-9),
+           "the middle of the box that holds a (0 to 20) and b (40 to 60)");
     EXPECT((!middleOfPanels(session.document(), session.editor().shapes(), {}).has_value()), "no panels have no middle");
 
     drafting.handle(session, RotatePanel{row.a, 0.0, DragPhase::Begin});
@@ -1940,39 +2068,45 @@ TEST_CASE("several selected panels turn about the middle of the group; the shape
     const Document& doc = session.document();
     EXPECT((std::abs(doc.get(row.a).angle - 90.0) < 1e-9 && std::abs(doc.get(row.b).angle - 90.0) < 1e-9), "both turn by the angle given");
     // The middle is (30, 5): a's origin is 30 left and 5 below it, and a quarter turn counter-clockwise puts it 5 right and 30 below.
-    EXPECT((std::abs(doc.get(row.a).at.x - 35.0) < 1e-9 && std::abs(doc.get(row.a).at.y + 25.0) < 1e-9), "a's origin turned about the middle of the group");
+    EXPECT((std::abs(doc.get(row.a).at.x - 35.0) < 1e-9 && std::abs(doc.get(row.a).at.y + 25.0) < 1e-9),
+           "a's origin turned about the middle of the group");
     EXPECT((std::abs(doc.get(row.b).at.x - 35.0) < 1e-9 && std::abs(doc.get(row.b).at.y - 15.0) < 1e-9), "and so is b's");
-    EXPECT((std::abs(session.editor().shapes()[row.a].length(OpRef<Rect>(doc.operations(row.a)[0]).bottom()) - 20.0) < 1e-9), "turning is not shape");
-    EXPECT((session.undo() && session.document().get(row.a).angle == 0.0 && session.document().get(row.b).at.x == 40.0), "one undo turns them back");
-
+    EXPECT((std::abs(session.editor().shapes()[row.a].length(OpRef<Rect>(doc.operations(row.a)[0]).bottom()) - 20.0) < 1e-9),
+           "turning is not shape");
+    EXPECT((session.undo() && session.document().get(row.a).angle == 0.0 && session.document().get(row.b).at.x == 40.0),
+           "one undo turns them back");
 }
 
-TEST_CASE("several selected panels are scaled together about the middle of the group, evenly, one undo step")
-{
+TEST_CASE("several selected panels are scaled together about the middle of the group, evenly, one undo step") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
-    const auto widthOf = [&](PanelId panel) { return *asNumber(std::get<Rect>(session.document().get(session.document().operations(panel).front())).width); };
+    const auto widthOf = [&](PanelId panel) {
+        return *asNumber(std::get<Rect>(session.document().get(session.document().operations(panel).front())).width);
+    };
 
     drafting.handle(session, ScalePanel{row.a, 1.0, 1.0, DragPhase::Begin});
     const Outcome uneven = drafting.handle(session, ScalePanel{row.a, 1.5, 1.0, DragPhase::Continue});
-    EXPECT((uneven.refused && !uneven.notice.empty() && !session.editor().canUndo()), "stretched one way, they are refused with a sentence and nothing changes");
+    EXPECT((uneven.refused && !uneven.notice.empty() && !session.editor().canUndo()),
+           "stretched one way, they are refused with a sentence and nothing changes");
     drafting.handle(session, ScalePanel{row.a, 1.5, 1.5, DragPhase::Continue});
     drafting.handle(session, ScalePanel{row.a, 1.5, 1.5, DragPhase::End});
     const Document& doc = session.document();
-    EXPECT((widthOf(row.a) == 30.0 && widthOf(row.b) == 30.0 && widthOf(row.c) == 20.0), "both selected panels are half as big again; the third is left");
+    EXPECT((widthOf(row.a) == 30.0 && widthOf(row.b) == 30.0 && widthOf(row.c) == 20.0),
+           "both selected panels are half as big again; the third is left");
     EXPECT((count<Scale>(doc, row.a) == 0 && count<Scale>(doc, row.b) == 0), "no layer is added to either");
     // The middle of the group is (30, 5): a's origin was 30 left of it and 5 below, and is now 1.5 times as far.
-    EXPECT((std::abs(doc.get(row.a).at.x + 15.0) < 1e-9 && std::abs(doc.get(row.a).at.y + 2.5) < 1e-9), "a's place moved away from the middle of the group");
+    EXPECT((std::abs(doc.get(row.a).at.x + 15.0) < 1e-9 && std::abs(doc.get(row.a).at.y + 2.5) < 1e-9),
+           "a's place moved away from the middle of the group");
     EXPECT((std::abs(doc.get(row.b).at.x - 45.0) < 1e-9 && std::abs(doc.get(row.b).at.y + 2.5) < 1e-9), "and so did b's");
     const std::optional<Vec2> middle = middleOfPanels(doc, session.editor().shapes(), {row.a, row.b});
     EXPECT((middle && std::abs(middle->x - 30.0) < 1e-9 && std::abs(middle->y - 5.0) < 1e-9), "the middle of the group stays where it was");
-    EXPECT((session.undo() && widthOf(row.a) == 20.0 && widthOf(row.b) == 20.0 && session.document().get(row.b).at.x == 40.0), "one undo puts both back");
+    EXPECT((session.undo() && widthOf(row.a) == 20.0 && widthOf(row.b) == 20.0 && session.document().get(row.b).at.x == 40.0),
+           "one undo puts both back");
 }
 
-TEST_CASE("a group scales a panel that a formula sets by a layer, and keeps the middle of the group where it was")
-{
+TEST_CASE("a group scales a panel that a formula sets by a layer, and keeps the middle of the group where it was") {
     Document doc;
     const Param wide = doc.add(Parameter{.name = "wide", .value = 20.0, .unit = Unit::Length});
     const PanelId a = doc.add(Panel{.name = "a", .at = {0, 0}});
@@ -1993,12 +2127,12 @@ TEST_CASE("a group scales a panel that a formula sets by a layer, and keeps the 
     EXPECT((count<Scale>(session.document(), a) == 0 && count<Scale>(session.document(), b) == 1), "a is scaled itself, b by a layer");
     const Vec2 after = *middleOfPanels(session.document(), session.editor().shapes(), {a, b});
     EXPECT((std::abs(after.x - before.x) < 1e-9 && std::abs(after.y - before.y) < 1e-9), "the middle of the group does not move");
-    EXPECT((std::abs(box(a).min.x + 30.0) < 1e-9 && std::abs(box(b).max.x - 90.0) < 1e-9), "the whole arrangement is twice as big about it: 0 to 60 becomes -30 to 90");
+    EXPECT((std::abs(box(a).min.x + 30.0) < 1e-9 && std::abs(box(b).max.x - 90.0) < 1e-9),
+           "the whole arrangement is twice as big about it: 0 to 60 becomes -30 to 90");
     EXPECT((std::abs(box(b).max.x - box(b).min.x - 40.0) < 1e-9), "b is twice as wide");
 }
 
-TEST_CASE("the scale gizmo does not scale a rectangle's numbers past a length given to one of its edges")
-{
+TEST_CASE("the scale gizmo does not scale a rectangle's numbers past a length given to one of its edges") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "trousers"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
@@ -2008,7 +2142,8 @@ TEST_CASE("the scale gizmo does not scale a rectangle's numbers past a length gi
     drafting.handle(session, ScalePanel{panel, 1.0, 1.0, DragPhase::Begin});
     drafting.handle(session, ScalePanel{panel, 2.0, 2.0, DragPhase::Continue});
     drafting.handle(session, ScalePanel{panel, 2.0, 2.0, DragPhase::End});
-    EXPECT((count<Scale>(session.document(), panel) == 1 && asNumber(session.document().get(rect).width) == 20.0), "a Scale layer is added and the rectangle's own width is left alone");
+    EXPECT((count<Scale>(session.document(), panel) == 1 && asNumber(session.document().get(rect).width) == 20.0),
+           "a Scale layer is added and the rectangle's own width is left alone");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (60.0), "so the top is scaled with the rest");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.bottom())), (40.0), "and so is the bottom");
 }
@@ -2016,31 +2151,38 @@ TEST_CASE("the scale gizmo does not scale a rectangle's numbers past a length gi
 //----------------------------------------------------------------------------
 // An edge's length typed on the table.
 
-TEST_CASE("double-clicking an edge that nothing sets gives it a length of its own, as long as it is now, one undo step")
-{
+TEST_CASE("double-clicking an edge that nothing sets gives it a length of its own, as long as it is now, one undo step") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "shirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
-    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -3_cm, .dy = -4_cm});  // the shoulder slopes: its length is nobody's setting
+    doc.add(panel,
+            AdjustPoint{.corner = rect.topRight(), .dx = -3_cm, .dy = -4_cm});  // the shoulder slopes: its length is nobody's setting
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const double before = session.editor().shapes()[panel].length(rect.top());
 
     const Outcome typed = drafting.handle(session, EditLength{panel, rect.top()});
     REQUIRE(typed.typeLength.has_value());
-    EXPECT((count<SetLength>(session.document(), panel) == 1 && std::holds_alternative<SetLength>(session.document().get(typed.typeLength->operation))), "a length is added, and it is the one to type");
+    EXPECT((count<SetLength>(session.document(), panel) == 1 &&
+            std::holds_alternative<SetLength>(session.document().get(typed.typeLength->operation))),
+           "a length is added, and it is the one to type");
     EXPECT((typed.typeLength->field == FieldId{0} && typed.typeLength->label.find("Length of") == 0), "its one field, named for the edge");
-    EXPECT((last<SetLength>(session.document(), panel).edge == rect.top() && last<SetLength>(session.document(), panel).keeping == SetLength::Keeping::Middle), "of the edge, moving both ends");
+    EXPECT((last<SetLength>(session.document(), panel).edge == rect.top() &&
+            last<SetLength>(session.document(), panel).keeping == SetLength::Keeping::Middle),
+           "of the edge, moving both ends");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (before), "the shape has not changed");
     EXPECT((session.editor().shapes().ok()), "and it is no problem");
 
     const Outcome again = drafting.handle(session, EditLength{panel, rect.top()});
-    EXPECT((again.typeLength && again.typeLength->operation == typed.typeLength->operation && count<SetLength>(session.document(), panel) == 1), "the second double-click types into the same length, it adds none");
+    EXPECT((again.typeLength && again.typeLength->operation == typed.typeLength->operation &&
+            count<SetLength>(session.document(), panel) == 1),
+           "the second double-click types into the same length, it adds none");
 
     REQUIRE(tests::change(session, [&](Document& d) { d.set(typed.typeLength->operation, typed.typeLength->field, Expr(12_cm)); }));
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (12.0), "typing the number gives the edge that length");
 
-    EXPECT((session.undo() && session.undo() && count<SetLength>(session.document(), panel) == 0), "undo takes the typed length back, and one more the added layer");
+    EXPECT((session.undo() && session.undo() && count<SetLength>(session.document(), panel) == 0),
+           "undo takes the typed length back, and one more the added layer");
 
     // A rectangle's top is its width's business, as it was.
     Document plain;
@@ -2048,11 +2190,11 @@ TEST_CASE("double-clicking an edge that nothing sets gives it a length of its ow
     const OpRef<Rect> square = plain.add(box, Rect{.width = 20_cm, .height = 30_cm});
     Session boxSession(plain, Threading::OneStepPerAdvance);
     const Outcome width = drafting.handle(boxSession, EditLength{box, square.top()});
-    EXPECT((width.typeLength && width.typeLength->operation == OpId(square) && count<SetLength>(boxSession.document(), box) == 0), "an edge with a setting of its own still types that, and adds nothing");
+    EXPECT((width.typeLength && width.typeLength->operation == OpId(square) && count<SetLength>(boxSession.document(), box) == 0),
+           "an edge with a setting of its own still types that, and adds nothing");
 }
 
-TEST_CASE("an edge that cannot be given a length is refused with why, and no layer is left behind; a free curve can be given one")
-{
+TEST_CASE("an edge that cannot be given a length is refused with why, and no layer is left behind; a free curve can be given one") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
@@ -2063,14 +2205,14 @@ TEST_CASE("an edge that cannot be given a length is refused with why, and no lay
     Drafting drafting;
 
     const Outcome round = drafting.handle(session, EditLength{disc, circle.arc()});
-    EXPECT((!round.typeLength && round.refused && !round.notice.empty() && count<SetLength>(session.document(), disc) == 0), "a whole circle says why");
+    EXPECT((!round.typeLength && round.refused && !round.notice.empty() && count<SetLength>(session.document(), disc) == 0),
+           "a whole circle says why");
     EXPECT((session.editor().shapes().ok() && !session.editor().canUndo()), "nothing changed, nothing to undo");
     const Outcome curve = drafting.handle(session, EditLength{panel, rect.top()});
     EXPECT((curve.typeLength && !curve.refused && session.editor().shapes().ok()), "a free curve is given a length to type (#200)");
 }
 
-TEST_CASE("on a symmetric panel the length is given to the drawn side and keeps the fold where it is")
-{
+TEST_CASE("on a symmetric panel the length is given to the drawn side and keeps the fold where it is") {
     Half half;
     half.doc.add(half.panel, AdjustPoint{.corner = half.rect.topRight(), .dx = -2_cm, .dy = 0_cm});
     Session session(half.doc, Threading::OneStepPerAdvance);
@@ -2078,20 +2220,22 @@ TEST_CASE("on a symmetric panel the length is given to the drawn side and keeps 
 
     const Outcome typed = drafting.handle(session, EditLength{half.panel, half.fold.image(half.rect.top())});
     REQUIRE(typed.typeLength.has_value());
-    EXPECT((last<SetLength>(session.document(), half.panel).edge == half.rect.top()), "a double-click on the mirrored top makes the length of the drawn top");
-    EXPECT((last<SetLength>(session.document(), half.panel).keeping == SetLength::Keeping::End), "which keeps its end, the corner on the fold");
+    EXPECT((last<SetLength>(session.document(), half.panel).edge == half.rect.top()),
+           "a double-click on the mirrored top makes the length of the drawn top");
+    EXPECT((last<SetLength>(session.document(), half.panel).keeping == SetLength::Keeping::End),
+           "which keeps its end, the corner on the fold");
     REQUIRE(tests::change(session, [&](Document& d) { d.set(typed.typeLength->operation, typed.typeLength->field, Expr(12_cm)); }));
     EXPECT_NEAR((session.editor().shapes()[half.panel].length(half.fold.image(half.rect.top()))), (12.0), "both halves of the top follow");
     EXPECT_NEAR((session.editor().shapes()[half.panel].position(half.rect.topLeft()).x), (0.0), "and the fold stays on the axis");
 
     const Outcome side = drafting.handle(session, EditLength{half.panel, half.rect.right()});
     REQUIRE(side.typeLength.has_value());
-    EXPECT((last<SetLength>(session.document(), half.panel).edge == half.rect.right() && last<SetLength>(session.document(), half.panel).keeping == SetLength::Keeping::Middle),
+    EXPECT((last<SetLength>(session.document(), half.panel).edge == half.rect.right() &&
+            last<SetLength>(session.document(), half.panel).keeping == SetLength::Keeping::Middle),
            "an edge away from the fold moves both its ends");
 }
 
-TEST_CASE("the Length tool gives an edge a length of its own even where its shape sets it, and is then done")
-{
+TEST_CASE("the Length tool gives an edge a length of its own even where its shape sets it, and is then done") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "trousers"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 80_cm});
@@ -2101,7 +2245,8 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
 
     const Outcome made = drafting.handle(session, EditLength{panel, rect.top(), true});
     REQUIRE(made.typeLength.has_value());
-    EXPECT((count<SetLength>(session.document(), panel) == 1 && last<SetLength>(session.document(), panel).edge == rect.top()), "the top is given a length, though the rectangle's width sets it");
+    EXPECT((count<SetLength>(session.document(), panel) == 1 && last<SetLength>(session.document(), panel).edge == rect.top()),
+           "the top is given a length, though the rectangle's width sets it");
     EXPECT((drafting.tool == Tool::Select), "the tool has done its work");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (40.0), "the shape has not changed yet");
 
@@ -2111,7 +2256,9 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
 
     drafting.tool = Tool::Length;
     const Outcome again = drafting.handle(session, EditLength{panel, rect.top(), true});
-    EXPECT((again.typeLength && again.typeLength->operation == made.typeLength->operation && count<SetLength>(session.document(), panel) == 1), "a second click types into the same length");
+    EXPECT(
+        (again.typeLength && again.typeLength->operation == made.typeLength->operation && count<SetLength>(session.document(), panel) == 1),
+        "a second click types into the same length");
 
     const Outcome ankle = drafting.handle(session, EditLength{panel, rect.bottom(), true});
     EXPECT((ankle.typeLength && count<SetLength>(session.document(), panel) == 2), "and the bottom can be given its own");
@@ -2122,11 +2269,11 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
     Session roundSession(round, Threading::OneStepPerAdvance);
     drafting.tool = Tool::Length;
     const Outcome refused = drafting.handle(roundSession, EditLength{disc, circle.arc(), true});
-    EXPECT((refused.refused && drafting.tool == Tool::Length), "an edge that cannot have a length is refused, and the tool stays for another");
+    EXPECT((refused.refused && drafting.tool == Tool::Length),
+           "an edge that cannot have a length is refused, and the tool stays for another");
 }
 
-TEST_CASE("a length is the shape's setting or the edge's own, and either can be chosen again")
-{
+TEST_CASE("a length is the shape's setting or the edge's own, and either can be chosen again") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "trousers"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 80_cm});
@@ -2135,24 +2282,29 @@ TEST_CASE("a length is the shape's setting or the edge's own, and either can be 
 
     const Outcome shape = drafting.handle(session, EditLength{panel, rect.top()});
     REQUIRE(shape.typeLength.has_value());
-    EXPECT((!shape.typeLength->ownLength && shape.typeLength->canSwitch && shape.typeLength->operation == OpId(rect)), "a rectangle's top is its width, and the window may offer an edge of its own");
+    EXPECT((!shape.typeLength->ownLength && shape.typeLength->canSwitch && shape.typeLength->operation == OpId(rect)),
+           "a rectangle's top is its width, and the window may offer an edge of its own");
 
     const Outcome own = drafting.handle(session, EditLength{panel, rect.top(), true});
     REQUIRE(own.typeLength.has_value());
-    EXPECT((own.typeLength->ownLength && own.typeLength->canSwitch && own.typeLength->keeping == SetLength::Keeping::Middle && own.typeLength->edge == rect.top()),
+    EXPECT((own.typeLength->ownLength && own.typeLength->canSwitch && own.typeLength->keeping == SetLength::Keeping::Middle &&
+            own.typeLength->edge == rect.top()),
            "an own length says so, which end it keeps, and that the shape's setting can be chosen again");
     REQUIRE(tests::change(session, [&](Document& d) { d.set(own.typeLength->operation, own.typeLength->field, Expr(55_cm)); }));
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (55.0), "the top has its own length");
 
     const Outcome back = drafting.handle(session, UseShapeLength{panel, rect.top()});
-    EXPECT((back.typeLength && back.typeLength->operation == OpId(rect) && !back.typeLength->ownLength && count<SetLength>(session.document(), panel) == 0), "choosing the shape's setting removes the own length");
+    EXPECT((back.typeLength && back.typeLength->operation == OpId(rect) && !back.typeLength->ownLength &&
+            count<SetLength>(session.document(), panel) == 0),
+           "choosing the shape's setting removes the own length");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (40.0), "and the top is the rectangle's width again");
     EXPECT((session.undo() && count<SetLength>(session.document(), panel) == 1), "in one undo step");
 
     // An edge whose corners were moved is nobody's setting; there is nothing to go back to.
     REQUIRE(tests::change(session, [&](Document& d) { d.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 3_cm, .dy = 0_cm}); }));
     const Outcome lost = drafting.handle(session, UseShapeLength{panel, rect.top()});
-    EXPECT((lost.refused && !lost.notice.empty() && count<SetLength>(session.document(), panel) == 1), "when the shape's setting would not give the length, it says so and takes nothing away");
+    EXPECT((lost.refused && !lost.notice.empty() && count<SetLength>(session.document(), panel) == 1),
+           "when the shape's setting would not give the length, it says so and takes nothing away");
 
     Document shirt;
     const PanelId front = shirt.add(Panel{.name = "front"});
@@ -2160,11 +2312,11 @@ TEST_CASE("a length is the shape's setting or the edge's own, and either can be 
     shirt.add(front, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -4_cm});
     Session shirtSession(shirt, Threading::OneStepPerAdvance);
     const Outcome shoulder = drafting.handle(shirtSession, EditLength{front, body.top()});
-    EXPECT((shoulder.typeLength && shoulder.typeLength->ownLength && shoulder.typeLength->canSwitch), "an edge whose shape has a setting for it can switch, even after a corner was moved");
+    EXPECT((shoulder.typeLength && shoulder.typeLength->ownLength && shoulder.typeLength->canSwitch),
+           "an edge whose shape has a setting for it can switch, even after a corner was moved");
 }
 
-TEST_CASE("giving up an edge's own length is refused where the shape's setting would give it none, and the length stays")
-{
+TEST_CASE("giving up an edge's own length is refused where the shape's setting would give it none, and the length stays") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "Back of shirt"});
     const OpRef<Rect> body = doc.add(front, Rect{.width = 40_cm, .height = 30_cm});
@@ -2175,15 +2327,17 @@ TEST_CASE("giving up an edge's own length is refused where the shape's setting w
     const double before = session.editor().shapes()[front].length(body.top());
 
     const Outcome refused = drafting.handle(session, UseShapeLength{front, body.top()});
-    EXPECT((refused.refused && !refused.notice.empty() && count<SetLength>(session.document(), front) == 1), "nothing is taken away, and it says why");
+    EXPECT((refused.refused && !refused.notice.empty() && count<SetLength>(session.document(), front) == 1),
+           "nothing is taken away, and it says why");
     EXPECT_NEAR((session.editor().shapes()[front].length(body.top())), (before), "the edge is as it was");
-    EXPECT((refused.typeLength && refused.typeLength->ownLength && refused.typeLength->canSwitch), "and what is typed is still the edge's own length, for the window to show again");
-    EXPECT((refused.typeLength->caption == "Length of top edge"), "the caption names the edge, not the panel, which may be called anything");
+    EXPECT((refused.typeLength && refused.typeLength->ownLength && refused.typeLength->canSwitch),
+           "and what is typed is still the edge's own length, for the window to show again");
+    EXPECT((refused.typeLength->caption == "Length of top edge"),
+           "the caption names the edge, not the panel, which may be called anything");
     EXPECT((!session.editor().canUndo()), "with nothing to undo");
 }
 
-TEST_CASE("giving up an edge's own length keeps one that is switched off")
-{
+TEST_CASE("giving up an edge's own length keeps one that is switched off") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "trousers"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 80_cm});
@@ -2195,13 +2349,13 @@ TEST_CASE("giving up an edge's own length keeps one that is switched off")
 
     const Outcome back = drafting.handle(session, UseShapeLength{panel, rect.top()});
     EXPECT((back.typeLength && !back.typeLength->ownLength), "the shape's setting gives the top its length again");
-    EXPECT((count<SetLength>(session.document(), panel) == 1 && session.document().contains(alternative.id) && !session.document().contains(inForce.id)),
+    EXPECT((count<SetLength>(session.document(), panel) == 1 && session.document().contains(alternative.id) &&
+            !session.document().contains(inForce.id)),
            "the length in force is gone, and the one that was switched off is kept, as the user left it");
     EXPECT((!session.document().enabled(alternative.id)), "still off");
 }
 
-TEST_CASE("typing the distance between the ends of a line gives it a layer, as long as it is now, and moves the corners")
-{
+TEST_CASE("typing the distance between the ends of a line gives it a layer, as long as it is now, and moves the corners") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "leg"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
@@ -2216,35 +2370,42 @@ TEST_CASE("typing the distance between the ends of a line gives it a layer, as l
 
     const Outcome typed = drafting.handle(session, EditLineLength{panel, across.line.line()});
     REQUIRE(typed.typeLength.has_value());
-    EXPECT((typed.typeLength->line == across.line.line() && std::holds_alternative<SetLineLength>(session.document().get(typed.typeLength->operation))), "a layer is made, and it is the one to type");
-    EXPECT((count<SetLineLength>(session.document(), panel) == 1 && drafting.tool == Tool::Select), "one layer, and the Length tool has done its work");
+    EXPECT((typed.typeLength->line == across.line.line() &&
+            std::holds_alternative<SetLineLength>(session.document().get(typed.typeLength->operation))),
+           "a layer is made, and it is the one to type");
+    EXPECT((count<SetLineLength>(session.document(), panel) == 1 && drafting.tool == Tool::Select),
+           "one layer, and the Length tool has done its work");
     EXPECT_NEAR(width(), 20.0, "it is as long as the line was: nothing moves");
     EXPECT((session.editor().shapes().ok()), "and it is no problem");
 
     const Outcome again = drafting.handle(session, EditLineLength{panel, across.line.line()});
-    EXPECT((again.typeLength && again.typeLength->operation == typed.typeLength->operation && count<SetLineLength>(session.document(), panel) == 1), "a second click types into the same layer");
+    EXPECT((again.typeLength && again.typeLength->operation == typed.typeLength->operation &&
+            count<SetLineLength>(session.document(), panel) == 1),
+           "a second click types into the same layer");
 
     REQUIRE(tests::change(session, [&](Document& d) { d.set(typed.typeLength->operation, typed.typeLength->field, Expr(30_cm)); }));
     EXPECT_NEAR(width(), 30.0, "typing the number gives the line that length");
     REQUIRE(session.run(SetKeeping{typed.typeLength->operation, SetLength::Keeping::Start}));
     EXPECT((last<SetLineLength>(session.document(), panel).keeping == SetLength::Keeping::Start), "which end stays is the layer's too");
-    EXPECT((session.undo() && session.undo() && session.undo() && count<SetLineLength>(session.document(), panel) == 0), "undo takes it all back");
+    EXPECT((session.undo() && session.undo() && session.undo() && count<SetLineLength>(session.document(), panel) == 0),
+           "undo takes it all back");
 
     // A line with an end inside the panel has nothing to move.
     Document inside;
     const PanelId box = inside.add(Panel{.name = "box"});
     const OpRef<Rect> square = inside.add(box, Rect{.width = 20_cm, .height = 30_cm});
-    const OpRef<LineBetween> loose = inside.add(box, LineBetween{.from = square.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = square.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    const OpRef<LineBetween> loose = inside.add(
+        box, LineBetween{.from = square.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = square.bottomLeft(), .toOffset = {10_cm, 5_cm}});
     Session boxSession(inside, Threading::OneStepPerAdvance);
     const Outcome refused = drafting.handle(boxSession, EditLineLength{box, loose.line()});
-    EXPECT((!refused.typeLength && refused.refused && count<SetLineLength>(boxSession.document(), box) == 0), "refused, and no layer is left behind");
+    EXPECT((!refused.typeLength && refused.refused && count<SetLineLength>(boxSession.document(), box) == 0),
+           "refused, and no layer is left behind");
 }
 
 //----------------------------------------------------------------------------
 // Panels deleted, copied, pasted, added beside and sewn as others.
 
-TEST_CASE("a panel is deleted with its layers, one undo step; what used it shows a problem")
-{
+TEST_CASE("a panel is deleted with its layers, one undo step; what used it shows a problem") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2258,15 +2419,15 @@ TEST_CASE("a panel is deleted with its layers, one undo step; what used it shows
     EXPECT((done.notice.empty() && !session.document().contains(front)), "the panel is gone");
     EXPECT((!drafting.selection.panel.has_value()), "and nothing is selected any more");
     EXPECT((!session.editor().shapes().ok()), "the instance that followed it shows a problem; the delete was not refused");
-    EXPECT((session.undo() && session.document().contains(front) && session.editor().shapes().ok()), "one undo brings it back, and the instance is well again");
+    EXPECT((session.undo() && session.document().contains(front) && session.editor().shapes().ok()),
+           "one undo brings it back, and the instance is well again");
     EXPECT((!session.editor().canUndo()), "that was one step");
 
     drafting.handle(session, DeletePanel{PanelId{999}});
     EXPECT((!session.editor().canUndo()), "a panel that does not exist is nothing to delete");
 }
 
-TEST_CASE("Delete with no corner selected deletes the selected panel; with nothing selected it says so")
-{
+TEST_CASE("Delete with no corner selected deletes the selected panel; with nothing selected it says so") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2274,7 +2435,8 @@ TEST_CASE("Delete with no corner selected deletes the selected panel; with nothi
     Drafting drafting;
 
     const Outcome nothing = drafting.handle(session, DeleteSelection{});
-    EXPECT((nothing.refused && !nothing.notice.empty() && session.document().contains(front)), "nothing selected: a sentence and no change");
+    EXPECT((nothing.refused && !nothing.notice.empty() && session.document().contains(front)),
+           "nothing selected: a sentence and no change");
 
     drafting.handle(session, SelectPanel{front});
     drafting.handle(session, DeleteSelection{});
@@ -2282,8 +2444,7 @@ TEST_CASE("Delete with no corner selected deletes the selected panel; with nothi
     EXPECT((session.undo() && session.document().contains(front) && !session.editor().canUndo()), "as one undo step");
 }
 
-TEST_CASE("Delete removes corners added with the Point tool and refuses the corners of a shape")
-{
+TEST_CASE("Delete removes corners added with the Point tool and refuses the corners of a shape") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2297,7 +2458,8 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
 
     drafting.handle(session, SelectCorners{{{front, first}}, Pick::Replace});
     const Outcome done = drafting.handle(session, DeleteSelection{});
-    EXPECT((!done.refused && session.document().operations(front).size() == 2 && session.document().operations(front)[1] == layers[2]), "that point's layer is dropped");
+    EXPECT((!done.refused && session.document().operations(front).size() == 2 && session.document().operations(front)[1] == layers[2]),
+           "that point's layer is dropped");
     EXPECT((drafting.selection.corners.empty() && drafting.selection.panel == front), "no corner is selected now, the panel still is");
     EXPECT((session.undo() && session.document().operations(front).size() == 3), "undo brings the point back");
 
@@ -2309,18 +2471,19 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
     drafting.handle(session, SelectCorners{{{front, rect.topLeft()}}, Pick::Replace});
     const std::size_t steps = session.editor().version();
     const Outcome refused = drafting.handle(session, DeleteSelection{});
-    EXPECT((refused.refused && refused.notice.find("1. Rectangle") != std::string::npos && refused.notice.find("Remove or change that layer") != std::string::npos),
+    EXPECT((refused.refused && refused.notice.find("1. Rectangle") != std::string::npos &&
+            refused.notice.find("Remove or change that layer") != std::string::npos),
            "a corner of the rectangle says which layer it belongs to");
     EXPECT((refused.openLayer == layers[0]), "and that layer is the one to open");
     EXPECT((session.editor().version() == steps && drafting.selection.corners.size() == 1), "and nothing changes");
 
     drafting.handle(session, SelectCorners{{{front, first}, {front, rect.topLeft()}}, Pick::Replace});
     const Outcome mixed = drafting.handle(session, DeleteSelection{});
-    EXPECT((mixed.refused && session.document().operations(front).size() == 3), "one corner of a shape among the points refuses all of them");
+    EXPECT((mixed.refused && session.document().operations(front).size() == 3),
+           "one corner of a shape among the points refuses all of them");
 }
 
-TEST_CASE("a copied panel is pasted with its middle at the pointer and follows the same parameter")
-{
+TEST_CASE("a copied panel is pasted with its middle at the pointer and follows the same parameter") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
     const PanelId front = doc.add(Panel{.name = "front", .at = {5, 5}});
@@ -2333,16 +2496,19 @@ TEST_CASE("a copied panel is pasted with its middle at the pointer and follows t
     EXPECT((nothing.refused && !nothing.notice.empty() && !session.editor().canUndo()), "pasting before copying says so");
 
     const Outcome noneChosen = drafting.handle(session, CopySelection{});
-    EXPECT((noneChosen.refused && !noneChosen.notice.empty() && drafting.copied().empty()), "with nothing selected there is nothing to copy");
+    EXPECT((noneChosen.refused && !noneChosen.notice.empty() && drafting.copied().empty()),
+           "with nothing selected there is nothing to copy");
     drafting.handle(session, SelectPanel{front});
     const Outcome copied = drafting.handle(session, CopySelection{});
-    EXPECT((!copied.refused && !copied.notice.empty() && drafting.copied() == std::vector<PanelId>{front} && !session.editor().canUndo()), "copying remembers the panel and changes no document");
+    EXPECT((!copied.refused && !copied.notice.empty() && drafting.copied() == std::vector<PanelId>{front} && !session.editor().canUndo()),
+           "copying remembers the panel and changes no document");
 
     drafting.handle(session, PastePanel{Vec2{100, 40}});
     const std::vector<PanelId> panels = session.document().panels();
     REQUIRE(panels.size() == 2);
     const PanelId pasted = panels[1];
-    EXPECT((drafting.selection.panel == pasted && session.document().get(pasted).name == "front copy"), "the copy is selected and named for its source");
+    EXPECT((drafting.selection.panel == pasted && session.document().get(pasted).name == "front copy"),
+           "the copy is selected and named for its source");
     const Panel& placed = session.document().get(pasted);
     EXPECT_NEAR(placed.at.x + 10.0, 100.0, "the middle of its 20 cm width is under the pointer in x");
     EXPECT_NEAR(placed.at.y + 5.0, 40.0, "and its 10 cm height in y");
@@ -2350,16 +2516,17 @@ TEST_CASE("a copied panel is pasted with its middle at the pointer and follows t
     session.redo();
 
     drafting.handle(session, PastePanel{Vec2{100, 80}});
-    EXPECT((session.document().panels().size() == 3 && session.document().get(session.document().panels()[2]).name == "front copy 2"), "pasting again copies the same panel, with a free name");
+    EXPECT((session.document().panels().size() == 3 && session.document().get(session.document().panels()[2]).name == "front copy 2"),
+           "pasting again copies the same panel, with a free name");
 
     EXPECT(tests::change(session, [&](Document& d) { d.set(width, Expr(30_cm)); }).has_value(), "the parameter is changed");
     EXPECT_NEAR(session.editor().shapes()[front].length(rect.bottom()), 30.0, "the source follows the parameter");
-    EXPECT_NEAR(session.editor().shapes()[pasted].length(OpRef<Rect>(session.document().operations(pasted)[0]).bottom()), 30.0, "and so does the copy");
+    EXPECT_NEAR(session.editor().shapes()[pasted].length(OpRef<Rect>(session.document().operations(pasted)[0]).bottom()), 30.0,
+                "and so does the copy");
 }
 
 // #138
-TEST_CASE("pasted copies follow the pointer until they are put down, as one undo step, and a cancel takes them back unmade")
-{
+TEST_CASE("pasted copies follow the pointer until they are put down, as one undo step, and a cancel takes them back unmade") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2377,16 +2544,17 @@ TEST_CASE("pasted copies follow the pointer until they are put down, as one undo
     EXPECT_NEAR(middle(pasted).y, 60.0, "and in y");
     drafting.handle(session, PastePanel{Vec2{140, 70}, DragPhase::End});
     EXPECT_NEAR(middle(pasted).x, 140.0, "and is put down where it is let go");
-    EXPECT((session.undo() && session.document().panels().size() == 1 && !session.editor().canUndo()), "pasting and carrying it is one undo step");
+    EXPECT((session.undo() && session.document().panels().size() == 1 && !session.editor().canUndo()),
+           "pasting and carrying it is one undo step");
 
     drafting.handle(session, PastePanel{Vec2{100, 40}, DragPhase::Begin});
     drafting.handle(session, PastePanel{Vec2{130, 60}, DragPhase::Continue});
     drafting.handle(session, CancelDrag{});
-    EXPECT((session.document().panels().size() == 1 && !session.editor().canUndo()), "a cancel takes the copy back, and leaves no undo step");
+    EXPECT((session.document().panels().size() == 1 && !session.editor().canUndo()),
+           "a cancel takes the copy back, and leaves no undo step");
 }
 
-TEST_CASE("pasting without a place goes beside the original; a copied panel that is gone is refused")
-{
+TEST_CASE("pasting without a place goes beside the original; a copied panel that is gone is refused") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2396,7 +2564,8 @@ TEST_CASE("pasting without a place goes beside the original; a copied panel that
     drafting.handle(session, CopySelection{});
     drafting.handle(session, PastePanel{std::nullopt});
     const PanelId pasted = session.document().panels()[1];
-    EXPECT((session.document().get(pasted).at.x > 20.0 && session.document().get(pasted).at.y == 0.0), "just right of the original, as Duplicate does");
+    EXPECT((session.document().get(pasted).at.x > 20.0 && session.document().get(pasted).at.y == 0.0),
+           "just right of the original, as Duplicate does");
 
     drafting.handle(session, DeletePanel{front});
     const std::uint64_t version = session.editor().version();
@@ -2405,8 +2574,7 @@ TEST_CASE("pasting without a place goes beside the original; a copied panel that
     EXPECT((drafting.copied().empty()), "and nothing stays copied");
 }
 
-TEST_CASE("a copy keeps its source's turn on the table: pasted under the pointer, duplicated clear of it")
-{
+TEST_CASE("a copy keeps its source's turn on the table: pasted under the pointer, duplicated clear of it") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front", .at = {5, 5}, .angle = 30.0});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2437,8 +2605,7 @@ TEST_CASE("a copy keeps its source's turn on the table: pasted under the pointer
     EXPECT_NEAR(onTable(duplicated).min.y, onTable(front).min.y, "beside it");
 }
 
-TEST_CASE("a group of turned panels is copied with their turns, its middle under the pointer or clear of the originals")
-{
+TEST_CASE("a group of turned panels is copied with their turns, its middle under the pointer or clear of the originals") {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a", .angle = 90.0});
     doc.add(a, Rect{.width = 20_cm, .height = 10_cm});
@@ -2476,8 +2643,7 @@ TEST_CASE("a group of turned panels is copied with their turns, its middle under
     EXPECT_NEAR(box(panels[4], panels[5]).min.x, box(a, b).max.x + 12.0, "a duplicated group is 12 cm clear of the originals");
 }
 
-TEST_CASE("Delete takes all the selected panels in one undo step; with corners selected it still takes only corners")
-{
+TEST_CASE("Delete takes all the selected panels in one undo step; with corners selected it still takes only corners") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
@@ -2489,22 +2655,25 @@ TEST_CASE("Delete takes all the selected panels in one undo step; with corners s
 
     // The 3D view shows no corners: Delete there takes the panels, whatever corners the table has selected.
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
-    drafting.handle(session, SelectCorners{{{*drafting.selection.panel, OpRef<Rect>(session.document().operations(*drafting.selection.panel)[0]).topRight()}}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{*drafting.selection.panel,
+                                             OpRef<Rect>(session.document().operations(*drafting.selection.panel)[0]).topRight()}},
+                                           Pick::Replace});
     const std::vector<PanelId> before = session.document().panels();
     const Outcome corners = drafting.handle(session, DeleteSelection{});
-    EXPECT((corners.refused && session.document().panels() == before), "with a corner of a shape selected, Delete refuses it and takes no panel");
+    EXPECT((corners.refused && session.document().panels() == before),
+           "with a corner of a shape selected, Delete refuses it and takes no panel");
     drafting.handle(session, DeleteSelection{.wholePanels = true});
     EXPECT((session.document().panels() == std::vector<PanelId>{row.c}), "wholePanels takes the panels instead");
 }
 
-TEST_CASE("copied panels are pasted as a group with their places in it kept, selected, in one undo step")
-{
+TEST_CASE("copied panels are pasted as a group with their places in it kept, selected, in one undo step") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.c}, Pick::Replace});
     const Outcome copied = drafting.handle(session, CopySelection{});
-    EXPECT((!copied.refused && drafting.copied() == std::vector<PanelId>{row.a, row.c} && !session.editor().canUndo()), "both are remembered, in the document's order, and nothing changes");
+    EXPECT((!copied.refused && drafting.copied() == std::vector<PanelId>{row.a, row.c} && !session.editor().canUndo()),
+           "both are remembered, in the document's order, and nothing changes");
 
     drafting.handle(session, PastePanel{Vec2{200, 50}});
     const std::vector<PanelId> panels = session.document().panels();
@@ -2522,22 +2691,24 @@ TEST_CASE("copied panels are pasted as a group with their places in it kept, sel
     drafting.handle(session, PastePanel{std::nullopt});
     const std::vector<PanelId> again = session.document().panels();
     REQUIRE(again.size() == 7);
-    EXPECT((session.document().get(again[5]).at.x >= 0.0 + 100.0 && session.document().get(again[5]).at.y == 0.0), "without a place the group goes just right of the originals");
+    EXPECT((session.document().get(again[5]).at.x >= 0.0 + 100.0 && session.document().get(again[5]).at.y == 0.0),
+           "without a place the group goes just right of the originals");
     EXPECT((session.document().get(again[5]).name == "a copy 2"), "with a free name");
 
     REQUIRE(tests::change(session, [&](Document& d) { d.remove(row.a); }, {.ifItBreaks = IfItBreaks::Allow}).has_value());
     const std::size_t count = session.document().panels().size();
     drafting.handle(session, PastePanel{std::nullopt});
-    EXPECT((session.document().panels().size() == count + 1 && drafting.copied() == std::vector<PanelId>{row.c}), "a panel deleted since is left out; the rest are pasted");
+    EXPECT((session.document().panels().size() == count + 1 && drafting.copied() == std::vector<PanelId>{row.c}),
+           "a panel deleted since is left out; the rest are pasted");
 }
 
-TEST_CASE("Duplicate copies the selected panels just right of the group, keeping their layout, as one undo step")
-{
+TEST_CASE("Duplicate copies the selected panels just right of the group, keeping their layout, as one undo step") {
     Row row;
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const Outcome nothing = drafting.handle(session, DuplicateSelection{});
-    EXPECT((nothing.refused && !nothing.notice.empty() && session.document().panels().size() == 3), "with nothing selected it says what to do and changes nothing");
+    EXPECT((nothing.refused && !nothing.notice.empty() && session.document().panels().size() == 3),
+           "with nothing selected it says what to do and changes nothing");
 
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
     drafting.handle(session, DuplicateSelection{});
@@ -2548,17 +2719,19 @@ TEST_CASE("Duplicate copies the selected panels just right of the group, keeping
     EXPECT((!drafting.selection.has(row.a) && !drafting.selection.has(row.b)), "the copies are the selection now, not the originals");
     // The originals' box is 0 to 60; the copies go 12 cm beyond it, as far apart as the originals are.
     const PanelId first = doc.panels()[3], second = doc.panels()[4];
-    EXPECT((std::abs(doc.get(first).at.x - 72.0) < 1e-9 && std::abs(doc.get(second).at.x - 112.0) < 1e-9 && doc.get(first).at.y == 0.0), "just right of the group, at the same distance from each other");
+    EXPECT((std::abs(doc.get(first).at.x - 72.0) < 1e-9 && std::abs(doc.get(second).at.x - 112.0) < 1e-9 && doc.get(first).at.y == 0.0),
+           "just right of the group, at the same distance from each other");
     EXPECT((doc.get(first).name == "a copy" && doc.get(second).name == "b copy"), "each named after its source");
     EXPECT((session.undo() && session.document().panels().size() == 3), "one undo takes both copies away");
 
     drafting.handle(session, SelectPanel{row.c});
     drafting.handle(session, DuplicateSelection{});
-    EXPECT((session.document().panels().size() == 4 && drafting.selection.panel && *drafting.selection.panel != row.c && drafting.selection.others.empty()), "one selected panel is duplicated as Add beside does");
+    EXPECT((session.document().panels().size() == 4 && drafting.selection.panel && *drafting.selection.panel != row.c &&
+            drafting.selection.others.empty()),
+           "one selected panel is duplicated as Add beside does");
 }
 
-TEST_CASE("Add beside makes a copy, an instance or a mirrored instance just right of the source, selected")
-{
+TEST_CASE("Add beside makes a copy, an instance or a mirrored instance just right of the source, selected") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front", .at = {10, 3}});
     doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
@@ -2567,13 +2740,16 @@ TEST_CASE("Add beside makes a copy, an instance or a mirrored instance just righ
 
     drafting.handle(session, AddBeside{front, Follow::Copy});
     const PanelId copy = session.document().panels()[1];
-    EXPECT((session.document().get(copy).name == "front copy" && drafting.selection.panel == copy), "a copy, named for its source and selected");
-    EXPECT((session.document().get(copy).at.x >= 10.0 + 20.0 && session.document().get(copy).at.y == 3.0), "clear of the source's right edge, on its row");
+    EXPECT((session.document().get(copy).name == "front copy" && drafting.selection.panel == copy),
+           "a copy, named for its source and selected");
+    EXPECT((session.document().get(copy).at.x >= 10.0 + 20.0 && session.document().get(copy).at.y == 3.0),
+           "clear of the source's right edge, on its row");
     EXPECT((count<Rect>(session.document(), copy) == 1), "with the source's layers");
 
     drafting.handle(session, AddBeside{front, Follow::Instance});
     const PanelId instance = session.document().panels()[2];
-    EXPECT((count<Instance>(session.document(), instance) == 1 && !last<Instance>(session.document(), instance).mirrored), "an instance follows the source");
+    EXPECT((count<Instance>(session.document(), instance) == 1 && !last<Instance>(session.document(), instance).mirrored),
+           "an instance follows the source");
     drafting.handle(session, AddBeside{front, Follow::MirroredInstance});
     const PanelId mirrored = session.document().panels()[3];
     EXPECT((last<Instance>(session.document(), mirrored).mirrored), "a mirrored instance is its mirror image");
@@ -2581,21 +2757,23 @@ TEST_CASE("Add beside makes a copy, an instance or a mirrored instance just righ
     EXPECT((session.undo() && session.undo() && session.undo() && session.document().panels().size() == 1), "each is one undo step");
 }
 
-TEST_CASE("a mirrored instance of a panel at one side stands in space as its mirror image, in the same undo step")
-{
+TEST_CASE("a mirrored instance of a panel at one side stands in space as its mirror image, in the same undo step") {
     Document doc;
     const PanelId leg = doc.add(Panel{.name = "leg", .at = {40, 3}});
     doc.add(leg, Rect{.width = 30_cm, .height = 50_cm});
     // Off its middle, and turned every way it can be, so that a wrong sign shows.
-    doc.arrange(leg, Arrangement{.placed = true, .at = {11.5, 60, 20}, .turn = 20, .tilt = 10, .roll = 5, .wrap = 180, .anchor = Vec2{9, 31}});
+    doc.arrange(leg,
+                Arrangement{.placed = true, .at = {11.5, 60, 20}, .turn = 20, .tilt = 10, .roll = 5, .wrap = 180, .anchor = Vec2{9, 31}});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
     drafting.handle(session, AddBeside{leg, Follow::MirroredInstance});
     const PanelId other = session.document().panels()[1];
     const Arrangement there = session.document().get(other).arrangement;
-    EXPECT((there.placed && there.at.x == -11.5 && there.at.y == 60.0 && there.at.z == 20.0), "across the body's middle, as high and as far forward");
-    EXPECT((there.turn == -20.0 && there.tilt == 10.0 && there.roll == -5.0 && there.wrap == 180.0), "turned and rolled the other way, tilted and wrapped the same");
+    EXPECT((there.placed && there.at.x == -11.5 && there.at.y == 60.0 && there.at.z == 20.0),
+           "across the body's middle, as high and as far forward");
+    EXPECT((there.turn == -20.0 && there.tilt == 10.0 && there.roll == -5.0 && there.wrap == 180.0),
+           "turned and rolled the other way, tilted and wrapped the same");
     EXPECT((there.anchor == Vec2{-9, 31}), "about the mirror image of the same spot");
 
     // Every corner of the source has its mirror image in the instance, in space too.
@@ -2614,12 +2792,12 @@ TEST_CASE("a mirrored instance of a panel at one side stands in space as its mir
     }
 
     REQUIRE(tests::change(session, [&](Document& d) { d.arrange(leg, Arrangement{.placed = true, .at = {30, 80, 5}}); }));
-    EXPECT((session.document().get(other).arrangement == there), "a first place only: moving the source later leaves the instance where it is");
+    EXPECT((session.document().get(other).arrangement == there),
+           "a first place only: moving the source later leaves the instance where it is");
     EXPECT((session.undo() && session.undo() && session.document().panels().size() == 1), "the instance and its place are one undo step");
 }
 
-TEST_CASE("a source with no anchor of its own is mirrored about the middle of its outline")
-{
+TEST_CASE("a source with no anchor of its own is mirrored about the middle of its outline") {
     Document doc;
     const PanelId leg = doc.add(Panel{.name = "leg"});
     doc.add(leg, Rect{.width = 30_cm, .height = 50_cm});
@@ -2633,8 +2811,7 @@ TEST_CASE("a source with no anchor of its own is mirrored about the middle of it
     EXPECT((there.anchor == Vec2{-15, 25}), "the middle of the instance's outline");
 }
 
-TEST_CASE("a trouser leg bent far round, nearer the body's middle than a quarter of its flat width, is mirrored round the other leg")
-{
+TEST_CASE("a trouser leg bent far round, nearer the body's middle than a quarter of its flat width, is mirrored round the other leg") {
     Document doc;
     const PanelId leg = doc.add(Panel{.name = "leg"});
     doc.add(leg, Rect{.width = 37_cm, .height = 92_cm});
@@ -2647,8 +2824,7 @@ TEST_CASE("a trouser leg bent far round, nearer the body's middle than a quarter
     EXPECT((there.at == Vec3{8, 57, -23} && there.wrap == 300), "the mirror image, bent as the leg is");
 }
 
-TEST_CASE("instances of a panel on the body's middle, plain instances and copies stand where the table has them")
-{
+TEST_CASE("instances of a panel on the body's middle, plain instances and copies stand where the table has them") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front", .at = {10, 60}});
     doc.add(front, Rect{.width = 40_cm, .height = 20_cm});
@@ -2664,9 +2840,11 @@ TEST_CASE("instances of a panel on the body's middle, plain instances and copies
     drafting.handle(session, AddBeside{front, Follow::MirroredInstance});
     EXPECT(standsFromTheTable(session.document().panels()[1]), "on the middle: from the table, as any new panel");
 
-    REQUIRE(tests::change(session, [&](Document& d) { d.arrange(front, Arrangement{.placed = true, .at = {10, 104, 14}, .anchor = Vec2{20, 10}}); }));
+    REQUIRE(tests::change(
+        session, [&](Document& d) { d.arrange(front, Arrangement{.placed = true, .at = {10, 104, 14}, .anchor = Vec2{20, 10}}); }));
     drafting.handle(session, AddBeside{front, Follow::MirroredInstance});
-    EXPECT((session.document().get(session.document().panels()[2]).arrangement.at.x == -10.0), "a quarter of its width to a side: mirrored");
+    EXPECT((session.document().get(session.document().panels()[2]).arrangement.at.x == -10.0),
+           "a quarter of its width to a side: mirrored");
 
     drafting.handle(session, AddBeside{front, Follow::Instance});
     EXPECT(standsFromTheTable(session.document().panels()[3]), "a plain instance: from the table");
@@ -2674,8 +2852,7 @@ TEST_CASE("instances of a panel on the body's middle, plain instances and copies
     EXPECT(standsFromTheTable(session.document().panels()[4]), "a copy: from the table");
 }
 
-TEST_CASE("an instance is sewn as its source as it is made, in the same undo step, and says so")
-{
+TEST_CASE("an instance is sewn as its source as it is made, in the same undo step, and says so") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front());
     row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -2684,18 +2861,20 @@ TEST_CASE("an instance is sewn as its source as it is made, in the same undo ste
     Drafting drafting;
 
     const Outcome alone = drafting.handle(session, AddBeside{row.a, Follow::MirroredInstance});
-    EXPECT((session.document().seams().size() == 2 && alone.notice.empty()), "the back has no instance yet: nothing is sewn, and nothing to say");
+    EXPECT((session.document().seams().size() == 2 && alone.notice.empty()),
+           "the back has no instance yet: nothing is sewn, and nothing to say");
     const Outcome second = drafting.handle(session, AddBeside{row.b, Follow::MirroredInstance});
-    EXPECT((session.document().seams().size() == 4 && session.editor().shapes().seams.back().sewn()), "both seams come with the other instance");
+    EXPECT((session.document().seams().size() == 4 && session.editor().shapes().seams.back().sewn()),
+           "both seams come with the other instance");
     EXPECT((second.notice == "2 seams sewn as on b." && !second.refused), "and the help line says so");
-    EXPECT((session.undo() && session.document().seams().size() == 2 && session.document().panels().size() == 4), "one undo takes the instance and its seams");
+    EXPECT((session.undo() && session.document().seams().size() == 2 && session.document().panels().size() == 4),
+           "one undo takes the instance and its seams");
 
     const Outcome copied = drafting.handle(session, AddBeside{row.b, Follow::Copy});
     EXPECT((session.document().seams().size() == 2 && copied.notice.empty()), "a copy brings no seams");
 }
 
-TEST_CASE("instances of several selected panels are sewn to each other, in one undo step")
-{
+TEST_CASE("instances of several selected panels are sewn to each other, in one undo step") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front());
     row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -2707,7 +2886,9 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
     const Document& doc = session.document();
     REQUIRE((doc.panels().size() == 5 && doc.seams().size() == 2));
     const PanelId first = doc.panels()[3], second = doc.panels()[4];
-    EXPECT((doc.instanceOf(first) && doc.instanceOf(first)->source == row.a && !doc.instanceOf(first)->mirrored && doc.instanceOf(second)->source == row.b), "an instance of each");
+    EXPECT((doc.instanceOf(first) && doc.instanceOf(first)->source == row.a && !doc.instanceOf(first)->mirrored &&
+            doc.instanceOf(second)->source == row.b),
+           "an instance of each");
     EXPECT((doc.get(first).name == "a instance" && doc.get(second).name == "b instance"), "named after its source");
     const Seam& sewn = doc.get(doc.seams().back());
     EXPECT((sewn.a.front().panel == first && sewn.b.front().panel == second), "sewn to each other");
@@ -2718,8 +2899,7 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
 }
 
 // #72
-TEST_CASE("copies of two sewn panels come sewn to each other in the same undo step; a seam to a panel not copied is not copied")
-{
+TEST_CASE("copies of two sewn panels come sewn to each other in the same undo step; a seam to a panel not copied is not copied") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front()), c(row.doc.operations(row.c).front());
     row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
@@ -2734,15 +2914,16 @@ TEST_CASE("copies of two sewn panels come sewn to each other in the same undo st
     const PanelId first = doc.panels()[3], second = doc.panels()[4];
     const Seam& sewn = doc.get(doc.seams().back());
     const OpRef<Rect> firstRect(doc.operations(first).front()), secondRect(doc.operations(second).front());
-    EXPECT((sewn == Seam::between({first, firstRect.right()}, {second, secondRect.left()})), "the copies are sewn to each other, edge to edge as the originals");
+    EXPECT((sewn == Seam::between({first, firstRect.right()}, {second, secondRect.left()})),
+           "the copies are sewn to each other, edge to edge as the originals");
     EXPECT((made.notice == "1 seam sewn as on the panels they copy."), "and the help line says so");
     EXPECT((session.editor().shapes().seams.back().sewn()), "the seam can be sewn");
-    EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 2), "one undo takes the copies and their seam");
+    EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 2),
+           "one undo takes the copies and their seam");
 }
 
 // #70
-TEST_CASE("Sew as source says how many seams it left because the instance's edge is sewn to something else")
-{
+TEST_CASE("Sew as source says how many seams it left because the instance's edge is sewn to something else") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), c(row.doc.operations(row.c).front());
     row.doc.add(Seam::between({row.a, a.left()}, {row.a, a.right()}));
@@ -2753,13 +2934,13 @@ TEST_CASE("Sew as source says how many seams it left because the instance's edge
     Drafting drafting;
     drafting.handle(session, SelectPanel{tube});
     const Outcome done = drafting.handle(session, SewAsSource{});
-    EXPECT((done.notice.find("One seam is left out: the instance's edge is sewn to something else already.") != std::string::npos && session.document().seams().size() == 2),
+    EXPECT((done.notice.find("One seam is left out: the instance's edge is sewn to something else already.") != std::string::npos &&
+            session.document().seams().size() == 2),
            "the edge sewn by hand is not sewn twice, and the help line says so");
 }
 
 // #127
-TEST_CASE("instances of turned panels are turned as their sources, a mirrored one the mirrored way, and laid clear of them")
-{
+TEST_CASE("instances of turned panels are turned as their sources, a mirrored one the mirrored way, and laid clear of them") {
     for (const Follow how : {Follow::Instance, Follow::MirroredInstance}) {
         Document start;
         const PanelId wide = start.add(Panel{.name = "wide", .at = {0, 0}, .angle = 30.0});
@@ -2775,7 +2956,8 @@ TEST_CASE("instances of turned panels are turned as their sources, a mirrored on
         const PanelId first = doc.panels()[2], second = doc.panels()[3];
         const double sign = how == Follow::MirroredInstance ? -1.0 : 1.0;
         INFO((how == Follow::MirroredInstance ? "mirrored" : "plain"));
-        EXPECT((doc.get(first).angle == 30.0 * sign && doc.get(second).angle == -20.0 * sign), "each is turned as its source, a mirrored one the other way");
+        EXPECT((doc.get(first).angle == 30.0 * sign && doc.get(second).angle == -20.0 * sign),
+               "each is turned as its source, a mirrored one the other way");
         const auto box = [&](PanelId panel) {
             const Panel& placed = doc.get(panel);
             const Bounds own = *bounds(turned(session.editor().shapes()[panel], placed.angle));
@@ -2785,13 +2967,13 @@ TEST_CASE("instances of turned panels are turned as their sources, a mirrored on
         sources.include(box(tall).min);
         sources.include(box(tall).max);
         EXPECT((box(first).min.x > sources.max.x && box(second).min.x > sources.max.x), "both lie right of the sources, clear of them");
-        EXPECT((std::abs(box(first).max.x - box(first).min.x - (box(wide).max.x - box(wide).min.x)) < 1e-9), "each as wide as its source as it lies");
+        EXPECT((std::abs(box(first).max.x - box(first).min.x - (box(wide).max.x - box(wide).min.x)) < 1e-9),
+               "each as wide as its source as it lies");
     }
 }
 
 // #117
-TEST_CASE("an instance of a panel scaled with the gizmo grows with it and keeps the middle of its box, on the table and in space")
-{
+TEST_CASE("an instance of a panel scaled with the gizmo grows with it and keeps the middle of its box, on the table and in space") {
     Document start;
     const PanelId source = start.add(Panel{.name = "source"});
     start.add(source, Rect{.width = 20_cm, .height = 10_cm});
@@ -2810,11 +2992,11 @@ TEST_CASE("an instance of a panel scaled with the gizmo grows with it and keeps 
     REQUIRE(std::abs(bounds(session.editor().shapes()[follower])->max.x - 30.0) < 1e-9);
     EXPECT((length(middle() - before) < 1e-9), "the middle of the instance's box is where it was on the table");
     const std::optional<Vec2> anchor = session.document().get(follower).arrangement.anchor;
-    EXPECT((anchor && length(*anchor - Vec2{4 + 5, 2 + 2.5}) < 1e-9), "its anchor moves with the middle of its box, so that in space it stays");
+    EXPECT((anchor && length(*anchor - Vec2{4 + 5, 2 + 2.5}) < 1e-9),
+           "its anchor moves with the middle of its box, so that in space it stays");
 }
 
-TEST_CASE("mirrored instances of a group are laid out as its mirror image")
-{
+TEST_CASE("mirrored instances of a group are laid out as its mirror image") {
     Document start;
     const PanelId wide = start.add(Panel{.name = "wide", .at = {0, 0}});
     start.add(wide, Rect{.width = 30_cm, .height = 10_cm});
@@ -2839,32 +3021,36 @@ TEST_CASE("mirrored instances of a group are laid out as its mirror image")
     EXPECT((std::abs(w.min.y) < 1e-9 && std::abs(n.min.y - 4.0) < 1e-9), "each on its row");
 }
 
-TEST_CASE("Sew as source sews the selected instances for seams made after them, as one undo step")
-{
+TEST_CASE("Sew as source sews the selected instances for seams made after them, as one undo step") {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front());
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
     const Outcome noInstance = drafting.handle(session, SewAsSource{});
-    EXPECT((noInstance.refused && noInstance.notice.find("Select an instance") == 0 && !session.editor().canUndo()), "with no instance selected it says what to do");
+    EXPECT((noInstance.refused && noInstance.notice.find("Select an instance") == 0 && !session.editor().canUndo()),
+           "with no instance selected it says what to do");
 
     drafting.handle(session, DuplicateSelection{Follow::Instance});
     const std::vector<PanelId> instances = drafting.selection.panels();
     REQUIRE(instances.size() == 2);
     const std::uint64_t made = session.editor().step();
     const Outcome unsewn = drafting.handle(session, SewAsSource{});
-    EXPECT((unsewn.refused && unsewn.notice.find("without seams") != std::string::npos && session.editor().step() == made), "sources without seams: it says so, and adds no undo step");
+    EXPECT((unsewn.refused && unsewn.notice.find("without seams") != std::string::npos && session.editor().step() == made),
+           "sources without seams: it says so, and adds no undo step");
 
     drafting.handle(session, SewEdges{{row.a, a.right()}, {row.b, b.left()}});
     drafting.handle(session, SelectPanel{instances.front()});
     const Outcome done = drafting.handle(session, SewAsSource{});
-    EXPECT((!done.refused && done.notice == "1 seam sewn as on a." && session.document().seams().size() == 2), "one selected instance brings its seam");
+    EXPECT((!done.refused && done.notice == "1 seam sewn as on a." && session.document().seams().size() == 2),
+           "one selected instance brings its seam");
     EXPECT((session.undo() && session.document().seams().size() == 1), "one undo step");
     REQUIRE(session.redo());
 
     const std::uint64_t sewn = session.editor().step();
     drafting.handle(session, SelectPanels{instances, Pick::Replace});
     const Outcome again = drafting.handle(session, SewAsSource{});
-    EXPECT((again.refused && again.notice.find("Nothing to add") == 0 && session.editor().step() == sewn && session.document().seams().size() == 2), "with all there it adds none and says so");
+    EXPECT((again.refused && again.notice.find("Nothing to add") == 0 && session.editor().step() == sewn &&
+            session.document().seams().size() == 2),
+           "with all there it adds none and says so");
 }

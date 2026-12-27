@@ -25,7 +25,9 @@ OrbitCamera level() {
 }
 
 // A square facing the camera, `size` cm across, centred on (0, 100, z).
-Surface square(float size, float z, std::optional<PanelId> panel) {
+Surface square(float size,
+               float z,
+               std::optional<PanelId> panel) {
     const float h = size / 2.0f;
     return {.points = {{-h, 100.0f - h, z}, {h, 100.0f - h, z}, {h, 100.0f + h, z}, {-h, 100.0f + h, z}},
             .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
@@ -36,10 +38,9 @@ Surface square(float size, float z, std::optional<PanelId> panel) {
 
 constexpr ViewSize size{.width = 1200, .height = 900};
 
-} // namespace
+}  // namespace
 
-TEST_CASE("the panel under the mouse is found, unless the body is in front of it")
-{
+TEST_CASE("the panel under the mouse is found, unless the body is in front of it") {
     const OrbitCamera camera = level();
     Scene scene;
     scene.surfaces.push_back(square(40.0f, 0.0f, PanelId{7}));
@@ -58,11 +59,11 @@ TEST_CASE("the panel under the mouse is found, unless the body is in front of it
     Surface shaped{.points = {}, .normals = {}, .triangles = {}, .colour = {}};
     shaped.shape = std::make_shared<const Shape>(Shape{.points = nearer.points, .normals = nearer.normals, .triangles = nearer.triangles});
     scene.surfaces.back() = shaped;
-    EXPECT((!panelAt(scene, camera.view(size), {600, 450}) && panelAt(scene, camera.view(size), *beside) == PanelId{7}), "a shape is in the way as any surface is");
+    EXPECT((!panelAt(scene, camera.view(size), {600, 450}) && panelAt(scene, camera.view(size), *beside) == PanelId{7}),
+           "a shape is in the way as any surface is");
 }
 
-TEST_CASE("through a see-through body the cloth behind it is under the mouse")
-{
+TEST_CASE("through a see-through body the cloth behind it is under the mouse") {
     const OrbitCamera camera = level();
     Scene scene;
     Surface body = square(40.0f, 30.0f, std::nullopt);  // nearer the camera than the cloth
@@ -74,11 +75,11 @@ TEST_CASE("through a see-through body the cloth behind it is under the mouse")
     EXPECT((hit && hit->panel == PanelId{7}), "and pulled");
     const std::optional<PicturePoint> bodyAlone = pictureOf(camera.view(size), {15.0, 100.0, 30.0});
     REQUIRE(bodyAlone.has_value());
-    EXPECT((!panelAt(scene, camera.view(size), *bodyAlone) && !clothAt(scene, camera.view(size), *bodyAlone)), "with no cloth behind it, there is nothing there");
+    EXPECT((!panelAt(scene, camera.view(size), *bodyAlone) && !clothAt(scene, camera.view(size), *bodyAlone)),
+           "with no cloth behind it, there is nothing there");
 }
 
-TEST_CASE("the cloth under the mouse gives the spot and the nearest particle")
-{
+TEST_CASE("the cloth under the mouse gives the spot and the nearest particle") {
     const OrbitCamera camera = level();
     Scene scene;
     scene.surfaces.push_back(square(40.0f, 0.0f, PanelId{3}));
@@ -91,8 +92,7 @@ TEST_CASE("the cloth under the mouse gives the spot and the nearest particle")
     EXPECT((length(hit->at - Vec3{15.0, 112.0, 0.0}) < 1e-6), "the spot is where the ray meets the cloth");
 }
 
-TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, from either side, between the particles round it")
-{
+TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, from either side, between the particles round it") {
     const OrbitCamera camera = level();
     // The front of the cloth, then its back half a millimetre behind it, with only the back met.
     Surface cloth = square(40.0f, 0.05f, PanelId{3});
@@ -115,8 +115,7 @@ TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, fro
     EXPECT((!flatOf(sim::ClothMesh{}, *hit)), "a mesh without the panel has no such spot");
 }
 
-TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found between the particles of the cloth's triangle")
-{
+TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found between the particles of the cloth's triangle") {
     const OrbitCamera camera = level();
     // One layer of four particles, and after it two points beside a crease down the left side: each a tenth of
     // the way from a particle on the crease (0, 3) to the third of their triangle (1). The piece drawn is the
@@ -138,7 +137,8 @@ TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found
     // 3 cm from the left side, 10 cm up.
     const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *pictureOf(camera.view(size), {-17.0, 90.0, 0.0}));
     REQUIRE(hit.has_value());
-    EXPECT((hit->particles[0] < 4 && hit->particles[1] < 4 && hit->particles[2] < 4), "its particles are particles of the cloth, not points beside the crease");
+    EXPECT((hit->particles[0] < 4 && hit->particles[1] < 4 && hit->particles[2] < 4),
+           "its particles are particles of the cloth, not points beside the crease");
     EXPECT((std::abs(hit->shares[0] + hit->shares[1] + hit->shares[2] - 1.0) < 1e-9), "their shares add up to 1");
     EXPECT((hit->point == 0u), "the particle nearest the spot is the one on the crease below it");
     const std::optional<Vec2> flat = flatOf(mesh, *hit);
@@ -147,8 +147,7 @@ TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found
 }
 
 // #307
-TEST_CASE("cloth drawn with two sides gives the particle under the mouse from either side")
-{
+TEST_CASE("cloth drawn with two sides gives the particle under the mouse from either side") {
     const OrbitCamera camera = level();
     // The front of the cloth, then its back half a millimetre behind it: point k + 4 is particle k.
     Surface cloth = square(40.0f, 0.05f, PanelId{3});
@@ -166,8 +165,7 @@ TEST_CASE("cloth drawn with two sides gives the particle under the mouse from ei
     EXPECT((hit->point == 2u), "met on the back, the particle nearest the spot is still the top right corner");
 }
 
-TEST_CASE("a hand moved across the view keeps the spot it holds under the mouse")
-{
+TEST_CASE("a hand moved across the view keeps the spot it holds under the mouse") {
     OrbitCamera camera = level();
     camera.yaw = 40.0;
     camera.pitch = 25.0;
@@ -182,8 +180,7 @@ TEST_CASE("a hand moved across the view keeps the spot it holds under the mouse"
 }
 
 // #250
-TEST_CASE("the spot of the body under the mouse is found, whatever is in front of it")
-{
+TEST_CASE("the spot of the body under the mouse is found, whatever is in front of it") {
     const OrbitCamera camera = level();
     Scene scene;
     Surface body = square(40.0f, 0.0f, std::nullopt);
@@ -193,7 +190,9 @@ TEST_CASE("the spot of the body under the mouse is found, whatever is in front o
     const std::optional<SurfaceSpot> met = bodyAt(scene, camera.view(size), *spot);
     REQUIRE(met);
     // The spot is in the triangle, shares and all.
-    const auto at = [&](std::uint32_t corner) { return scene.surfaces[0].shownPoints()[scene.surfaces[0].shownTriangles()[met->triangle * 3 + corner]]; };
+    const auto at = [&](std::uint32_t corner) {
+        return scene.surfaces[0].shownPoints()[scene.surfaces[0].shownTriangles()[met->triangle * 3 + corner]];
+    };
     const double x = at(0).x + (at(1).x - at(0).x) * met->u + (at(2).x - at(0).x) * met->v;
     const double y = at(0).y + (at(1).y - at(0).y) * met->u + (at(2).y - at(0).y) * met->v;
     EXPECT((std::abs(x - 5.0) < 0.05 && std::abs(y - 90.0) < 0.05), "where the mouse is");

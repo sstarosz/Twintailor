@@ -23,21 +23,25 @@ namespace twintailor::ui {
 class ValueField : public QLineEdit {
     Q_OBJECT
 public:
-    explicit ValueField(Unit unit, QWidget* parent = nullptr);
+    explicit ValueField(Unit unit,
+                        QWidget* parent = nullptr);
 
     // Shows a value; leaves the text alone while the user is typing in it.
-    void show(const Expr& value, const Document& doc, const Result& shapes);
+    void show(const Expr& value,
+              const Document& doc,
+              const Result& shapes);
     // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. Whoever
     // reads what is typed into a field shown so refuses a formula (numberOnly).
     void show(double value);
     // Shows that the things it is for have different numbers: "1 to 2 cm". A number typed is for them all.
-    void showRange(double low, double high);
+    void showRange(double low,
+                   double high);
     bool numberOnly() const { return m_numberOnly; }
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since
-    void putBack();  // drops what is being typed, as Escape does
+    void putBack();        // drops what is being typed, as Escape does
     Unit unit() const { return m_unit; }
     // How much a drag changes the number per pixel; by default it follows the number's size.
     void setDragStep(double perPixel) { m_dragStep = perPixel; }
@@ -66,7 +70,8 @@ signals:
     // The user typed something different from what was shown.
     void typed(QString text);
     // The number was dragged to `value`; one drag goes Begin, Continue ..., End.
-    void dragged(double value, twintailor::session::DragPhase phase);
+    void dragged(double value,
+                 twintailor::session::DragPhase phase);
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -81,10 +86,15 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    friend void refuseWhatIsPulled(QWidget& card, const QString& why);
-    double heldToLimits(double value, double grain) const;
+    friend void refuseWhatIsPulled(QWidget& card,
+                                   const QString& why);
+    double heldToLimits(double value,
+                        double grain) const;
     void showCursor();
-    void showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip);
+    void showText(const QString& text,
+                  std::optional<double> number,
+                  std::optional<double> worked,
+                  const QString& tip);
     std::optional<double> typedNumber() const;
     QString unitWord() const;
     bool showsUnit() const;
@@ -104,17 +114,17 @@ private:
     bool m_dragWhileTyping = false;
     bool m_numberOnly = false;  // last shown as a number that is never a formula
     struct Drag {
-        double lastX;    // where the pointer was at the last move, in the field
-        double start;    // the number when the button went down
-        double step;     // change per pixel
+        double lastX;  // where the pointer was at the last move, in the field
+        double start;  // the number when the button went down
+        double step;   // change per pixel
         bool moving = false;
-        double value = 0.0;   // the last value reported
-        double pulled = 0.0;  // pixels, right is more: the whole way the mouse went
-        std::optional<QPoint> heldAt{};  // on the screen, where the hidden pointer is held while the number moves
+        double value = 0.0;                             // the last value reported
+        double pulled = 0.0;                            // pixels, right is more: the whole way the mouse went
+        std::optional<QPoint> heldAt{};                 // on the screen, where the hidden pointer is held while the number moves
         Qt::CursorShape shownBefore = Qt::ArrowCursor;  // the pointer over the field before it was hidden
-        QPointF pressedAt{};     // in the field, where a click places the text cursor
-        double taken = start;    // the last value reported and not refused
-        bool refusedNow = false;  // the value just reported was refused
+        QPointF pressedAt{};                            // in the field, where a click places the text cursor
+        double taken = start;                           // the last value reported and not refused
+        bool refusedNow = false;                        // the value just reported was refused
     };
     std::optional<Drag> m_drag;
     bool m_clickedIn = false;  // pressed while another widget had the focus
@@ -122,11 +132,15 @@ private:
 
 // What a field shows of a value: the number without its unit, which the field writes beside it, or a
 // formula after "=". For a field's text set by its owner, as a card sets it while a number is pulled.
-QString fieldText(double value, Unit unit);
-QString fieldText(const Expr& value, Unit unit, const Document& doc);
+QString fieldText(double value,
+                  Unit unit);
+QString fieldText(const Expr& value,
+                  Unit unit,
+                  const Document& doc);
 
 // A card's problem, while one of its numbers is pulled, is a refusal of that number: the pull stops at the
 // last value taken. With no number pulled it does nothing.
-void refuseWhatIsPulled(QWidget& card, const QString& why);
+void refuseWhatIsPulled(QWidget& card,
+                        const QString& why);
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

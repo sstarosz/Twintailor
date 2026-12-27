@@ -42,7 +42,7 @@ struct Surface {
     std::vector<Point> normals{};            // one per point
     std::vector<std::uint32_t> triangles{};  // three points each
     Colour colour{};
-    std::optional<PanelId> panel{};          // the panel it shows, for picking; none for the body
+    std::optional<PanelId> panel{};  // the panel it shows, for picking; none for the body
     // Of a panel's: how many points it has for each particle of the cloth, a whole layer of points each, so
     // that point k of the layers shows particle k % particles(). Drawn as thick as its fabric, it has a layer
     // on the front of the cloth, one on its back, and those two again lit as facing out across its outline.
@@ -55,11 +55,11 @@ struct Surface {
         float share = 0.0F;
     };
     std::vector<Between> between{};
-    bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
-    std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front
-    std::optional<Colour> wire{};            // the sides of its triangles, drawn over it in this colour
-    bool nearestOnly = false;                // of one that lets light through: only its nearest side is blended in
-    std::shared_ptr<const Shape> shape{};    // its geometry, in place of the three lists above, which are then empty
+    bool lit = true;                       // false: drawn in its colour alone, without light and shade (the gizmo)
+    std::optional<Colour> back{};          // its colour seen from behind; none: the same as from the front
+    std::optional<Colour> wire{};          // the sides of its triangles, drawn over it in this colour
+    bool nearestOnly = false;              // of one that lets light through: only its nearest side is blended in
+    std::shared_ptr<const Shape> shape{};  // its geometry, in place of the three lists above, which are then empty
 
     // The geometry that is drawn and picked, wherever it is held.
     const std::vector<Point>& shownPoints() const { return shape ? shape->points : points; }
@@ -73,7 +73,8 @@ struct Lines {
     std::vector<Point> points{};  // two per line
     Colour colour{};
     float width = 1.0F;  // in picture pixels; one where the card draws no wider (Renderer::widestLine)
-    float lift = 0.0F;   // drawn this many cm nearer the eye, on the same spot of the picture, so that a surface they lie on does not cut them
+    float lift =
+        0.0F;  // drawn this many cm nearer the eye, on the same spot of the picture, so that a surface they lie on does not cut them
     float behind = 0.0F;  // how much of them shows where a panel hides them, of 1; the body hides them whole whatever this says
 };
 
@@ -109,4 +110,4 @@ struct Scene {
     std::optional<Bounds3> chosen{};  // around what is selected and lit amber, for a view to frame; none: nothing is
 };
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

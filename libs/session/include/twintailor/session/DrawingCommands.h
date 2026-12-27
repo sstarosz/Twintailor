@@ -38,7 +38,8 @@ struct AddPanel {
         OpId shape;  // the starting layer: OpRef<Rect>(shape) names its edges
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // An edge made a free curve (a Bezier layer) that starts as the edge is: a
@@ -54,7 +55,8 @@ struct CurveEdge {
         OpRef<Bezier> curve;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A handle of a free curve moved by as much, on the table. A handle that a
@@ -68,7 +70,8 @@ struct MoveCurveHandle {
     Vec2 by;           // on the table, in cm
 
     static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A corner added on an edge (an AddPoint layer), splitting it in two: `at` says where as a
@@ -85,7 +88,8 @@ struct AddCorner {
         CornerRef corner;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A dart put in an edge (a Dart layer) with its middle at `at`, a share of the edge: the layer keeps it in cm
@@ -110,7 +114,8 @@ struct AddDart {
         OpRef<Dart> dart;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // Where a line starts or ends: a corner of the outline or the end of another line;
@@ -121,17 +126,22 @@ using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
 // The lean a dart gets that was drawn or turned by hand so many degrees from square to its edge: as it was
 // drawn, to a tenth of a degree, at most 80. Snapping, it is square to its edge or leans 45 degrees.
-double leanByHand(double degrees, bool snapping);
+double leanByHand(double degrees,
+                  bool snapping);
 
 // The seams a dart has, made for one that is in the document: its legs sewn to each other, on the drawn half
 // and on each image, and the seams over its edge on either side of it. AddDart does this, and so does a dart
 // switched on again in the layers. `before` has the panels without the dart.
-void sewDart(Document& doc, const Result& before, OpRef<Dart> dart);
+void sewDart(Document& doc,
+             const Result& before,
+             OpRef<Dart> dart);
 // And taken away, for a dart that was removed or switched off: the seams' ends on the part of its edge after
 // it go back onto the whole edge, so that a seam over the edge stays sewn. The seam of a removed dart's legs
 // goes; that of a dart switched off stays in the document and sews nothing until the dart is switched on.
 // `before` has the panels with the dart.
-void unsewDart(Document& doc, const Result& before, OpId dart);
+void unsewDart(Document& doc,
+               const Result& before,
+               OpId dart);
 
 // Where a dart inside a panel, clicked at `inside` (in the panel's own coordinates), is measured from: its foot,
 // the place of an edge square under it, and how far in it is from there. The edge is the one the dart stands
@@ -152,7 +162,10 @@ struct DartFoot {
     double lean = 0.0;      // degrees
     Vec2 widest{};          // the middle of its widest place, in the pattern's coordinates
 };
-std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {}, bool snapping = false);
+std::optional<DartFoot> dartFootFor(const Pattern& pattern,
+                                    Vec2 inside,
+                                    std::optional<Vec2> toward = {},
+                                    bool snapping = false);
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge, its place kept as AddCorner keeps one. Refused across the mirror of a symmetric panel, and for a
@@ -167,7 +180,8 @@ struct AddLine {
         OpRef<LineBetween> line;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // One end of an internal line put somewhere else. On a corner, the end of another line or a place on an
@@ -184,7 +198,8 @@ struct MoveLineEnd {
     LineEnd to;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // An internal line made to bulge, or straightened: its Bulge field, and Bulge at, where along the line it
@@ -201,7 +216,8 @@ struct BendLine {
     double gently = 1.0;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // An edge bent into an arc, or its arc changed: the Bulge of the arc layer that bends it, made when
@@ -218,7 +234,8 @@ struct ArcEdge {
     double gently = 1.0;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A panel cut along a line, keeping one side. Refused, with why, where the cut itself cannot be made (it would
@@ -235,7 +252,8 @@ struct CutPanel {
     };
     // The piece that stays is cut where it lies: it keeps its place on the table and in space.
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // An internal line given a crease (a Crease layer): folded flat towards the front of the panel, held firmly.
@@ -255,7 +273,8 @@ struct FoldLine {
         OpRef<Crease> crease;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A panel cut along a line into two: it keeps what is left of the line, and a new
@@ -271,7 +290,8 @@ struct SplitPanel {
     };
     // The piece that stays is cut where it lies: it keeps its place on the table and in space.
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A half panel completed by its mirror image across one of its edges.
@@ -285,7 +305,8 @@ struct AddMirror {
         OpRef<Mirror> mirror;
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // Pleats spread evenly along a straight edge or the inner edge of a ring (a Pleats
@@ -301,7 +322,8 @@ struct AddPleats {
     struct Done {
         OpRef<Pleats> pleats;
     };
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -30,6 +30,7 @@ struct ClothMesh;
 // nor does a stitch through the layers of a pleat:
 // it lays one layer of cloth on another. One with no face around it points up. A panel the
 // positions do not fit has an empty list.
-std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions);
+std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
+                                            const Placement& positions);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

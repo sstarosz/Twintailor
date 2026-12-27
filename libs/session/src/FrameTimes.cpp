@@ -37,7 +37,7 @@ FrameTimes::Times timesOf(std::span<const double> times) {
     return {.mean = sum / static_cast<double>(times.size()), .slowest = slowest, .count = times.size()};
 }
 
-} // namespace
+}  // namespace
 
 void FrameTimes::Latest::add(double milliseconds) {
     m_times[m_next] = milliseconds;
@@ -54,7 +54,8 @@ int FrameTimes::tickMilliseconds(double hertz) {
     return std::clamp(static_cast<int>(std::floor(1000.0 / hertz)), 2, 16);
 }
 
-void FrameTimes::shown(View view, double atMilliseconds) {
+void FrameTimes::shown(View view,
+                       double atMilliseconds) {
     std::optional<double>& last = m_lastShown[indexOf(view)];
     if (last && atMilliseconds - *last <= pause && atMilliseconds >= *last) {
         m_frames[indexOf(view)].add(atMilliseconds - *last);
@@ -62,12 +63,17 @@ void FrameTimes::shown(View view, double atMilliseconds) {
     last = atMilliseconds;
 }
 
-void FrameTimes::took(Work work, double milliseconds) { m_work[indexOf(work)].add(milliseconds); }
+void FrameTimes::took(Work work,
+                      double milliseconds) {
+    m_work[indexOf(work)].add(milliseconds);
+}
 
 FrameTimes::Times FrameTimes::of(View view) const { return m_frames[indexOf(view)].times(); }
 FrameTimes::Times FrameTimes::of(Work work) const { return m_work[indexOf(work)].times(); }
 
-void FrameTimes::stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth) {
+void FrameTimes::stepped(std::uint64_t count,
+                         const sim::StepTimes& step,
+                         std::uint64_t cloth) {
     if (count == 0 || m_steppedCount == count) {
         return;  // no step yet, or one already told of
     }
@@ -145,10 +151,13 @@ std::string FrameTimes::text(const std::optional<Cloth>& cloth) const {
         return t.count == 0 ? std::string() : std::format("  ·  {} {}", name, milliseconds(t.mean));
     };
     std::string line = frames("3D", View::Space) + "  ·  " + frames("table", View::Table);
-    line += work("change", Work::Change) + work("tick", Work::Tick) + work("table painting", Work::TablePainting) + work("3D drawing", Work::SpaceDrawing);
+    line += work("change", Work::Change) + work("tick", Work::Tick) + work("table painting", Work::TablePainting) +
+            work("3D drawing", Work::SpaceDrawing);
     if (cloth) {
         line += std::format("  ·  cloth step {}, {} particles, {}", milliseconds(cloth->stepMilliseconds), count(cloth->particles),
-                            cloth->sewing ? "sewing" : cloth->running ? "running" : "paused");
+                            cloth->sewing    ? "sewing"
+                            : cloth->running ? "running"
+                                             : "paused");
     }
     return line;
 }
@@ -159,10 +168,12 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
     if (whole.count == 0) {
         return lines + "No cloth steps yet.\n";
     }
-    lines += std::format("Cloth steps, the last {}: {} a step, 1 in 20 over {}\n", whole.count, milliseconds(whole.mean), milliseconds(whole.slowest));
+    lines += std::format("Cloth steps, the last {}: {} a step, 1 in 20 over {}\n", whole.count, milliseconds(whole.mean),
+                         milliseconds(whole.slowest));
     const auto add = [&](const std::string& name, const Times& t) {
         const double share = whole.mean > 0.0 ? 100.0 * t.mean / whole.mean : 0.0;
-        lines += std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", name, milliseconds(t.mean), milliseconds(t.slowest), share);
+        lines +=
+            std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", name, milliseconds(t.mean), milliseconds(t.slowest), share);
     };
     for (std::size_t part = 0; part < sim::stepParts; ++part) {
         const auto which = static_cast<sim::StepPart>(part);
@@ -173,9 +184,9 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
         add(std::string(group ? "  " : "") + std::string(sim::nameOf(which)), of(which));
     }
     const sim::StepTimes& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
-    lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n", count(latest.particles),
-                         latest.substeps, count(latest.pairsLookedAt), count(latest.tangled));
+    lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n",
+                         count(latest.particles), latest.substeps, count(latest.pairsLookedAt), count(latest.tangled));
     return lines;
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

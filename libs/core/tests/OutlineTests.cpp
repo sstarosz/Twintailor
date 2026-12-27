@@ -14,8 +14,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("cut keeps the chosen side")
-{
+TEST_CASE("cut keeps the chosen side") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
@@ -45,8 +44,7 @@ TEST_CASE("cut keeps the chosen side")
     EXPECT((!result[panel].contains(rect.left())), "right: left edge is gone");
 }
 
-TEST_CASE("cut through a curved edge shortens the arc")
-{
+TEST_CASE("cut through a curved edge shortens the arc") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
@@ -66,8 +64,7 @@ TEST_CASE("cut through a curved edge shortens the arc")
     EXPECT_NEAR((result[panel].length(ring.inner())), (70.0), "inner arc untouched");
 }
 
-TEST_CASE("cut through a free curve splits it exactly")
-{
+TEST_CASE("cut through a free curve splits it exactly") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
@@ -90,11 +87,11 @@ TEST_CASE("cut through a free curve splits it exactly")
 
     doc.set(cut, &Cut::keep, Cut::Side::Right);
     Result right = evaluate(doc);
-    EXPECT((std::abs(left[panel].length(rect.top()) + right[panel].length(rect.top()) - whole) < 1e-6), "the two pieces add up to the whole curve");
+    EXPECT((std::abs(left[panel].length(rect.top()) + right[panel].length(rect.top()) - whole) < 1e-6),
+           "the two pieces add up to the whole curve");
 }
 
-TEST_CASE("a cut between two corners made on one edge")
-{
+TEST_CASE("a cut between two corners made on one edge") {
     // A chord across a whole circle: both ends of the cut are on its one edge.
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
@@ -109,7 +106,8 @@ TEST_CASE("a cut between two corners made on one edge")
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT((result[panel].edges.size() == 3), "two pieces of the circle and the cut edge");
-    EXPECT_NEAR((result[panel].length(circle.arc()) + result[panel].length(chord.second.after(circle.arc()))), (15.0 * pi), "together three quarters of the circumference");
+    EXPECT_NEAR((result[panel].length(circle.arc()) + result[panel].length(chord.second.after(circle.arc()))), (15.0 * pi),
+                "together three quarters of the circumference");
     EXPECT_NEAR((result[panel].length(cut.edge())), (10.0 * std::sqrt(2.0)), "the chord");
 
     doc.set(cut, &Cut::keep, Cut::Side::Right);
@@ -126,13 +124,13 @@ TEST_CASE("a cut between two corners made on one edge")
     OpRef<Cut> flat = notch.add(n, Cut{.along = across.line.line(), .keep = Cut::Side::Left});
     result = evaluate(notch);
     EXPECT((result.ok()), "a chord across a curved top: no errors");
-    EXPECT((result[n].contains(rect.top()) && result[n].contains(across.second.after(rect.top()))), "the top edge's two ends survive, each with a name");
+    EXPECT((result[n].contains(rect.top()) && result[n].contains(across.second.after(rect.top()))),
+           "the top edge's two ends survive, each with a name");
     EXPECT((result[n].edges.size() == 6), "three sides, two pieces of the top, and the cut");
     (void)flat;
 }
 
-TEST_CASE("mirror joins two halves")
-{
+TEST_CASE("mirror joins two halves") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
@@ -152,8 +150,7 @@ TEST_CASE("mirror joins two halves")
     }
 }
 
-TEST_CASE("mirror across a curved edge is an error")
-{
+TEST_CASE("mirror across a curved edge is an error") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
@@ -163,8 +160,7 @@ TEST_CASE("mirror across a curved edge is an error")
     EXPECT((evaluate(doc).failed(mirror)), "reported");
 }
 
-TEST_CASE("sleeve cap is smooth across the mirror")
-{
+TEST_CASE("sleeve cap is smooth across the mirror") {
     Document doc;
     PanelId left = doc.add(Panel{.name = "left sleeve"});
     OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
@@ -210,10 +206,9 @@ bool closedLoop(const Pattern& shape) {
     return true;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a second cut along the same line, keeping the other side, would leave no cloth: it is refused and the first cut's piece stays")
-{
+TEST_CASE("a second cut along the same line, keeping the other side, would leave no cloth: it is refused and the first cut's piece stays") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
@@ -226,8 +221,7 @@ TEST_CASE("a second cut along the same line, keeping the other side, would leave
     EXPECT_NEAR((areaOf(result[panel])), (450.0), "the triangle of the first cut is left whole");
 }
 
-TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, whichever half of the side the second mirror names")
-{
+TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, whichever half of the side the second mirror names") {
     for (const bool namingTheImage : {false, true}) {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "quarter"});
@@ -240,7 +234,8 @@ TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, w
         EXPECT((result.ok()), "no errors");
         EXPECT((closedLoop(shape) && shape.edges.size() == 8 && shape.vertices.size() == 8), "two edges a side, and no double edge inside");
         EXPECT_NEAR((areaOf(shape)), (400.0), "the whole square");
-        EXPECT((!shape.contains(quarter.bottom()) && !shape.contains(first.image(quarter.bottom()))), "all of the side folded along is gone");
+        EXPECT((!shape.contains(quarter.bottom()) && !shape.contains(first.image(quarter.bottom()))),
+               "all of the side folded along is gone");
         EXPECT((!shape.contains(quarter.bottomLeft())), "and the corner in the middle of it");
         EXPECT((shape.contains(second.image(first.image(quarter.topRight())))), "the corner opposite the drawn one has its name");
         EXPECT((shape.axes.size() == 2), "both axes");
@@ -250,8 +245,7 @@ TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, w
     }
 }
 
-TEST_CASE("a mirror folds along the whole straight side that its edge is part of, also one split by a point, and again and again")
-{
+TEST_CASE("a mirror folds along the whole straight side that its edge is part of, also one split by a point, and again and again") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "half"});
     const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
@@ -260,7 +254,8 @@ TEST_CASE("a mirror folds along the whole straight side that its edge is part of
 
     Result result = evaluate(doc);
     EXPECT((result.ok() && closedLoop(result[panel]) && result[panel].edges.size() == 6), "as a mirror across the side unsplit");
-    EXPECT((!result[panel].contains(half.left()) && !result[panel].contains(point.corner())), "both pieces of the side and the point are gone");
+    EXPECT((!result[panel].contains(half.left()) && !result[panel].contains(point.corner())),
+           "both pieces of the side and the point are gone");
     EXPECT_NEAR((areaOf(result[panel])), (400.0), "twice the half");
     EXPECT_NEAR((length(result[panel].axes[0].end - result[panel].axes[0].start)), (20.0), "the axis is as long as the side");
 
@@ -270,12 +265,12 @@ TEST_CASE("a mirror folds along the whole straight side that its edge is part of
     result = evaluate(doc);
     EXPECT((result.ok() && closedLoop(result[panel])), "a third mirror works as the second does");
     EXPECT_NEAR((areaOf(result[panel])), (1600.0), "eight times the half");
-    EXPECT((!result[panel].contains(half.right()) && !result[panel].contains(across.image(half.right()))), "both pieces of the right side are gone");
+    EXPECT((!result[panel].contains(half.right()) && !result[panel].contains(across.image(half.right()))),
+           "both pieces of the right side are gone");
     EXPECT((result[panel].contains(across.image(mirror.image(half.right())))), "the side across from it stays");
 }
 
-TEST_CASE("mirror records its axis")
-{
+TEST_CASE("mirror records its axis") {
     Document doc;
     PanelId left = doc.add(Panel{.name = "left"});
     OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
@@ -295,8 +290,7 @@ TEST_CASE("mirror records its axis")
     EXPECT_NEAR((result[shifted].axes[0].start.x), (15.0), "axis at the right edge");
 }
 
-TEST_CASE("a corner is moved with the curves on it: a big arc, two corners of one arc, an arc left with no length")
-{
+TEST_CASE("a corner is moved with the curves on it: a big arc, two corners of one arc, an arc left with no length") {
     // A three-quarter arc is given a length; its angle stays.
     Document big;
     const PanelId bigPanel = big.add(Panel{.name = "slice"});
@@ -315,22 +309,31 @@ TEST_CASE("a corner is moved with the curves on it: a big arc, two corners of on
     const Result moved = evaluate(slice);
     REQUIRE(moved.ok());
     EXPECT_NEAR((moved[sliced].length(quarter.endSide())), (15.0), "the side has its length");
-    EXPECT((std::abs(moved[sliced].edge(quarter.arc()).arc->sweep - 90.0) < 1e-6), "and the arc, whose end moved with it, turns through the same angle");
+    EXPECT((std::abs(moved[sliced].edge(quarter.arc()).arc->sweep - 90.0) < 1e-6),
+           "and the arc, whose end moved with it, turns through the same angle");
 
     // A corner moved onto the other end of its arc leaves it no length: refused where it is, and the outline is as it was.
     Document flat;
     const PanelId flatPanel = flat.add(Panel{.name = "slice"});
     const OpRef<Circle> half = flat.add(flatPanel, Circle{.radius = 10_cm, .sweep = 90_deg});
     const Vec2 start = evaluate(flat)[flatPanel].position(half.start()), end = evaluate(flat)[flatPanel].position(half.end());
-    const OpRef<AdjustPoint> onto = flat.add(flatPanel, AdjustPoint{.corner = half.start(), .dx = Expr(end.x - start.x), .dy = Expr(end.y - start.y)});
+    const OpRef<AdjustPoint> onto =
+        flat.add(flatPanel, AdjustPoint{.corner = half.start(), .dx = Expr(end.x - start.x), .dy = Expr(end.y - start.y)});
     const Result refused = evaluate(flat);
     EXPECT((refused.failed(onto.id)), "the curved edge would have no length, and it says so on the layer");
     EXPECT_NEAR((refused[flatPanel].position(half.start()).x), (start.x), "and the corner stays where it was");
-    EXPECT_NEAR((refused[flatPanel].length(half.arc())), (evaluate([&] { Document d; const PanelId p = d.add(Panel{.name = "slice"}); d.add(p, Circle{.radius = 10_cm, .sweep = 90_deg}); return d; }())[PanelId{1}].length(half.arc())), "so the arc is whole");
+    EXPECT_NEAR((refused[flatPanel].length(half.arc())),
+                (evaluate([&] {
+                     Document d;
+                     const PanelId p = d.add(Panel{.name = "slice"});
+                     d.add(p, Circle{.radius = 10_cm, .sweep = 90_deg});
+                     return d;
+                 }())[PanelId{1}]
+                     .length(half.arc())),
+                "so the arc is whole");
 }
 
-TEST_CASE("flipping, turning and scaling move every position a pattern holds")
-{
+TEST_CASE("flipping, turning and scaling move every position a pattern holds") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
@@ -391,6 +394,7 @@ TEST_CASE("flipping, turning and scaling move every position a pattern holds")
         EXPECT((length(uneven[panel].position(v.name) - stretched(v.position)) < 1e-9), "a corner, stretched");
     }
     EXPECT((length(uneven[panel].line(line.line()).end - stretched(was.line(line.line()).end)) < 1e-9), "and a line");
-    EXPECT((uneven[panel].edge(rect.top()).arc && std::abs(uneven[panel].edge(rect.top()).arc->sweep - was.edge(rect.top()).arc->sweep) < 1e-9),
+    EXPECT((uneven[panel].edge(rect.top()).arc &&
+            std::abs(uneven[panel].edge(rect.top()).arc->sweep - was.edge(rect.top()).arc->sweep) < 1e-9),
            "an arc stays round, through the same angle");
 }

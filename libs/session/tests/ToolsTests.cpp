@@ -10,8 +10,7 @@
 
 using namespace twintailor::session;
 
-TEST_CASE("every tool has a name of its own and a hint for the help line, without a window")
-{
+TEST_CASE("every tool has a name of its own and a hint for the help line, without a window") {
     std::set<std::string> names;
     for (int each = 0; each <= static_cast<int>(Tool::MeasureAlong); ++each) {
         const auto tool = static_cast<Tool>(each);
@@ -23,8 +22,7 @@ TEST_CASE("every tool has a name of its own and a hint for the help line, withou
     static_assert(std::string_view(nameOf(Tool::Sew)) == "Sew", "a tool's name is known when the program is built");
 }
 
-TEST_CASE("every selection mode has a hint, and the seam mode says more with one seam chosen")
-{
+TEST_CASE("every selection mode has a hint, and the seam mode says more with one seam chosen") {
     for (const SelectionMode mode : {SelectionMode::Panel, SelectionMode::Corner, SelectionMode::Edge, SelectionMode::Seam}) {
         EXPECT((!std::string(hintFor(mode)).empty()), "the mode has a hint");
     }

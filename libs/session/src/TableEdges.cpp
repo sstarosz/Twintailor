@@ -13,7 +13,8 @@
 
 namespace twintailor::session {
 
-std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes) {
+std::vector<TableEdge> tableEdges(const Document& doc,
+                                  const Result& shapes) {
     std::vector<TableEdge> edges;
     for (const PanelResult& result : shapes.panels) {
         if (!doc.contains(result.panel)) {
@@ -32,8 +33,12 @@ std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes) {
 namespace {
 
 // The nearest of the things within `reach` of `at`, each with its points on the table.
-template <class Thing, class Name>
-std::optional<Name> nearestOf(std::span<const Thing> things, Name Thing::* name, Vec2 at, double reach) {
+template <class Thing,
+          class Name>
+std::optional<Name> nearestOf(std::span<const Thing> things,
+                              Name Thing::* name,
+                              Vec2 at,
+                              double reach) {
     std::optional<Name> nearest;
     double off = reach;
     for (const Thing& thing : things) {
@@ -46,8 +51,12 @@ std::optional<Name> nearestOf(std::span<const Thing> things, Name Thing::* name,
     return nearest;
 }
 
-template <class Thing, class Name>
-std::vector<Name> boxed(std::span<const Thing> things, Name Thing::* name, Vec2 corner, Vec2 opposite) {
+template <class Thing,
+          class Name>
+std::vector<Name> boxed(std::span<const Thing> things,
+                        Name Thing::* name,
+                        Vec2 corner,
+                        Vec2 opposite) {
     std::vector<Name> taken;
     for (const Thing& thing : things) {
         if (reaches(thing.along, corner, opposite)) {
@@ -57,13 +66,22 @@ std::vector<Name> boxed(std::span<const Thing> things, Name Thing::* name, Vec2 
     return taken;
 }
 
-} // namespace
+}  // namespace
 
-std::optional<PanelEdge> edgeAt(std::span<const TableEdge> edges, Vec2 at, double reach) { return nearestOf(edges, &TableEdge::side, at, reach); }
+std::optional<PanelEdge> edgeAt(std::span<const TableEdge> edges,
+                                Vec2 at,
+                                double reach) {
+    return nearestOf(edges, &TableEdge::side, at, reach);
+}
 
-std::vector<PanelEdge> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite) { return boxed(edges, &TableEdge::side, corner, opposite); }
+std::vector<PanelEdge> edgesIn(std::span<const TableEdge> edges,
+                               Vec2 corner,
+                               Vec2 opposite) {
+    return boxed(edges, &TableEdge::side, corner, opposite);
+}
 
-std::vector<TableLine> tableLines(const Document& doc, const Result& shapes) {
+std::vector<TableLine> tableLines(const Document& doc,
+                                  const Result& shapes) {
     std::vector<TableLine> lines;
     for (const PanelResult& result : shapes.panels) {
         if (!doc.contains(result.panel)) {
@@ -92,9 +110,15 @@ std::vector<TableLine> tableLines(const Document& doc, const Result& shapes) {
     return lines;
 }
 
-std::optional<PanelLine> lineAt(std::span<const TableLine> lines, Vec2 at, double reach) { return nearestOf(lines, &TableLine::line, at, reach); }
+std::optional<PanelLine> lineAt(std::span<const TableLine> lines,
+                                Vec2 at,
+                                double reach) {
+    return nearestOf(lines, &TableLine::line, at, reach);
+}
 
-LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer) {
+LitByLayer litBy(const Document& doc,
+                 const Result& shapes,
+                 OpId layer) {
     if (!doc.contains(layer)) {
         return {};
     }
@@ -148,7 +172,8 @@ LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer) {
     };
     const auto empty = [](const LitByLayer& lit) { return lit.edges.empty() && lit.lines.empty() && lit.corners.empty(); };
     // What the layer made, if anything: an Add point its corner only, not the two pieces of the edge it splits.
-    LitByLayer lit = gather([&](const EdgeRef& ref) { return made(ref); }, [&](const LineRef& ref) { return ref.op == layer; }, [&](const CornerRef& ref) { return made(ref); });
+    LitByLayer lit = gather([&](const EdgeRef& ref) { return made(ref); }, [&](const LineRef& ref) { return ref.op == layer; },
+                            [&](const CornerRef& ref) { return made(ref); });
     if (empty(lit)) {
         lit = gather([&](const EdgeRef& ref) { return named(ref); }, namedLine, [&](const CornerRef& ref) { return named(ref); });
     }
@@ -158,6 +183,10 @@ LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer) {
     return lit;
 }
 
-std::vector<PanelLine> linesIn(std::span<const TableLine> lines, Vec2 corner, Vec2 opposite) { return boxed(lines, &TableLine::line, corner, opposite); }
+std::vector<PanelLine> linesIn(std::span<const TableLine> lines,
+                               Vec2 corner,
+                               Vec2 opposite) {
+    return boxed(lines, &TableLine::line, corner, opposite);
+}
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

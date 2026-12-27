@@ -30,22 +30,21 @@ std::vector<Vec3> sloped(const PanelMesh& mesh) {
     return at;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a spot on a mesh is found in the triangle it lies in, and takes a share of each corner's value")
-{
+TEST_CASE("a spot on a mesh is found in the triangle it lies in, and takes a share of each corner's value") {
     const PanelMesh mesh = square();
     const std::vector<Vec3> at = sloped(mesh);
     const Locator locator(mesh);
     for (const Vec2 spot : {Vec2{7, 2}, Vec2{2, 7}, Vec2{0, 0}, Vec2{10, 5}}) {
         const Locator::Found found = locator.find(spot);
         EXPECT(found.inside, "it is in the mesh");
-        EXPECT((length(found.blend(at.data()) - Vec3{spot.x, spot.y, 2.0 * spot.x + spot.y}) < 1e-9), "and its value is between those of the corners");
+        EXPECT((length(found.blend(at.data()) - Vec3{spot.x, spot.y, 2.0 * spot.x + spot.y}) < 1e-9),
+               "and its value is between those of the corners");
     }
 }
 
-TEST_CASE("a spot on a mesh's own point has exactly that point's value")
-{
+TEST_CASE("a spot on a mesh's own point has exactly that point's value") {
     PanelMesh mesh;
     mesh.points = {{0.1, 0.7}, {10.3, 0.9}, {9.7, 10.1}, {0.3, 9.9}, {5.3, 4.7}};
     mesh.triangles = {{0, 1, 4}, {1, 2, 4}, {2, 3, 4}, {3, 0, 4}};
@@ -53,13 +52,13 @@ TEST_CASE("a spot on a mesh's own point has exactly that point's value")
     const Locator locator(mesh);
     for (std::size_t i = 0; i < mesh.points.size(); ++i) {
         const Locator::Found found = locator.find(mesh.points[i]);
-        EXPECT((std::ranges::count(found.weight, 1.0) == 1 && std::ranges::count(found.weight, 0.0) == 2), "no other point has a share, however small");
+        EXPECT((std::ranges::count(found.weight, 1.0) == 1 && std::ranges::count(found.weight, 0.0) == 2),
+               "no other point has a share, however small");
         EXPECT((found.blend(at.data()) == at[i]), "so the value is the same, not only near it");
     }
 }
 
-TEST_CASE("a spot off the mesh goes by the nearest triangle, carried on beyond its side")
-{
+TEST_CASE("a spot off the mesh goes by the nearest triangle, carried on beyond its side") {
     const PanelMesh mesh = square();
     const std::vector<Vec3> at = sloped(mesh);
     const Locator::Found found = Locator(mesh).find({12, 3});
@@ -67,8 +66,7 @@ TEST_CASE("a spot off the mesh goes by the nearest triangle, carried on beyond i
     EXPECT((length(found.blend(at.data()) - Vec3{12, 3, 27}) < 1e-9), "the slope goes on");
 }
 
-TEST_CASE("cloth beyond an outline goes on as it comes to it: a fold that runs to the hem runs on past it")
-{
+TEST_CASE("cloth beyond an outline goes on as it comes to it: a fold that runs to the hem runs on past it") {
     PanelMesh mesh;
     std::vector<Vec3> at;
     const auto fold = [](double x) { return std::sin(x); };
@@ -94,14 +92,12 @@ TEST_CASE("cloth beyond an outline goes on as it comes to it: a fold that runs t
     EXPECT((off < 0.4), "3 cm below the hem the folds are as deep as they have grown to by there");
 }
 
-TEST_CASE("in a mesh with no cloth no spot is found")
-{
+TEST_CASE("in a mesh with no cloth no spot is found") {
     const PanelMesh none;
     EXPECT(!Locator(none).find({1, 1}).inside, "there is nothing to lie in");
 }
 
-TEST_CASE("where a folded mesh lies in layers, the highest one over a spot is found")
-{
+TEST_CASE("where a folded mesh lies in layers, the highest one over a spot is found") {
     PanelMesh mesh = square();
     // A second square over the right half of the first, 2 cm up.
     mesh.points.insert(mesh.points.end(), {{5, 0}, {15, 0}, {15, 10}, {5, 10}});
@@ -109,6 +105,7 @@ TEST_CASE("where a folded mesh lies in layers, the highest one over a spot is fo
     const std::vector<double> height{0, 0, 0, 0, 2, 2, 2, 2};
     const Locator locator(mesh);
     EXPECT((std::abs(locator.highest({7, 4}, height).blend(height.data()) - 2.0) < 1e-9), "over the right half it is the upper one");
-    EXPECT((locator.highest({2, 4}, height).inside && std::abs(locator.highest({2, 4}, height).blend(height.data())) < 1e-9), "over the left half there is only the lower one");
+    EXPECT((locator.highest({2, 4}, height).inside && std::abs(locator.highest({2, 4}, height).blend(height.data())) < 1e-9),
+           "over the left half there is only the lower one");
     EXPECT((!locator.highest({20, 4}, height).inside), "and beside both there is none");
 }

@@ -50,10 +50,18 @@ public:
     // What to show, and with which tool: another tool than before drops what was half done.
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it. `inactive` are the
     // deactivated panels (Session::inactivePanels), drawn faded; `frozen` the frozen ones, drawn frosted.
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, session::Tool tool,
-              const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {}, const std::vector<PanelLine>& lines = {},
-              const std::vector<PanelId>& inactive = {}, const std::vector<PanelId>& frozen = {});
+    void show(const Document& doc,
+              const Result& shapes,
+              std::optional<PanelId> selected,
+              const std::vector<session::PanelCorner>& corners,
+              session::Tool tool,
+              const std::vector<PanelId>& others = {},
+              const std::vector<SeamId>& seams = {},
+              session::SelectionMode mode = session::SelectionMode::Panel,
+              const std::vector<PanelEdge>& edges = {},
+              const std::vector<PanelLine>& lines = {},
+              const std::vector<PanelId>& inactive = {},
+              const std::vector<PanelId>& frozen = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return m_mesh != nullptr; }
@@ -72,7 +80,7 @@ public:
     };
     void choose(std::optional<Choice> choice);
     bool choosing() const { return m_choosing.has_value(); }
-    void fit();     // every panel in view
+    void fit();  // every panel in view
     // Whether the grid is drawn; snapping to it with Ctrl works either way.
     void setGridShown(bool shown);
     // Whether every edge of every panel shows its length, or only those of the chosen panel and the selected edges.
@@ -113,9 +121,11 @@ public:
     // of a seam's end makes. Else empty.
     std::vector<std::pair<Vec2, Vec2>> previewLinks() const;
     // A whole edge as the Sew tool takes it: from the end nearer where it was clicked (`along`: 0 at its start, 1 at its end).
-    static SeamStretch sewnFrom(const PanelEdge& edge, double along);
+    static SeamStretch sewnFrom(const PanelEdge& edge,
+                                double along);
     // Stretches being sewn, as the table would have their seam.
-    session::TableSeam placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const;
+    session::TableSeam placedSeam(const std::vector<SeamStretch>& a,
+                                  const std::vector<SeamStretch>& b) const;
     // In the seam mode, with one seam selected, its handles on the screen: the notch of each part (a click turns its
     // stretch round) and the grips at each stretch's start and end, bars across the edge (dragged along the outline,
     // they move that end). The grips first.
@@ -167,7 +177,8 @@ public:
     // table shows the outline as it was beside it, dashed, and how far the ends moved. Enter or apply
     // reports lengthCommitted; Escape or a click elsewhere, lengthCancelled. For an edge's own length
     // the table also draws three anchors on the edge: a click on one says which stays put.
-    void typeLength(const session::Outcome::LengthField& what, const QString& text);
+    void typeLength(const session::Outcome::LengthField& what,
+                    const QString& text);
     QLineEdit* lengthEditor() const;
     // What is written beside the pointer while something is dragged, "+3.0, +0.0 cm  x only"; empty with no drag.
     [[nodiscard]] QString readout() const { return m_readout; }
@@ -189,16 +200,22 @@ public:
     // The cards that set something drawn on the table. Each opens beside it and stays there while it changes; the
     // window answers their signals, and a click elsewhere on the table keeps what was set.
     std::array<Card*, 6> cards() const { return {m_pleatsCard, m_dartCard, m_creaseCard, m_shapeCard, m_pointCard, m_cornerCard}; }
-    void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
+    void openPleats(const session::Outcome::PleatsField& what,
+                    PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return m_pleatsCard; }
-    void openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown);
+    void openDart(const session::Outcome::DartField& what,
+                  const DartCard::Shown& shown);
     DartCard* dartCard() const { return m_dartCard; }
-    void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
+    void openCrease(const session::Outcome::CreaseField& what,
+                    const CreaseCard::Shown& shown);
     CreaseCard* creaseCard() const { return m_creaseCard; }
     // Under the shape, or over it where it `hangsDown` from where it was placed (a ring), so that it grows away from it.
-    void openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown);
+    void openShape(const session::Outcome::ShapeField& what,
+                   const ShapeCard::Shown& shown,
+                   bool hangsDown);
     ShapeCard* shapeCard() const { return m_shapeCard; }
-    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
+    void openPoint(const session::Outcome::PointField& what,
+                   PointCard::Shown shown);
     PointCard* pointCard() const { return m_pointCard; }
     void openCorner(const session::Outcome::CornerField& what);
     CornerCard* cornerCard() const { return m_cornerCard; }
@@ -212,7 +229,8 @@ public:
         Vec2 from;      // the corner of the edge it is measured from
         Vec2 place;     // its place on the edge, before it is moved
         QString label;  // "8.3 cm"
-        friend bool operator==(const PointMeasure&, const PointMeasure&) = default;
+        friend bool operator==(const PointMeasure&,
+                               const PointMeasure&) = default;
     };
     void showPointMeasure(std::optional<PointMeasure> measure);
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
@@ -235,18 +253,26 @@ public:
 signals:
     void gestured(const twintailor::session::Gesture& gesture);
     // An end of a panel's grain arrow dragged: Panel::grain as it is now.
-    void grainDragged(twintailor::PanelId panel, double degrees, twintailor::session::DragPhase phase);
+    void grainDragged(twintailor::PanelId panel,
+                      double degrees,
+                      twintailor::session::DragPhase phase);
     void pointerAt(twintailor::Vec2 tablePoint);
     void told(const QString& why);     // why what was pressed cannot be dragged
     void hinted(const QString& next);  // what to do next, in a tool of two clicks
     void referencePicked(const twintailor::Reference& reference);
     void choosingDropped();  // Esc while choosing
-    void lengthEdited(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
-    void lengthCommitted(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
+    void lengthEdited(twintailor::OpId operation,
+                      twintailor::FieldId field,
+                      const QString& text);
+    void lengthCommitted(twintailor::OpId operation,
+                         twintailor::FieldId field,
+                         const QString& text);
     void lengthCancelled();
-    void nameChosen(twintailor::Param parameter, const QString& name);
+    void nameChosen(twintailor::Param parameter,
+                    const QString& name);
     void nameKept();
-    void keepingChosen(twintailor::OpId operation, twintailor::SetLength::Keeping keeping);
+    void keepingChosen(twintailor::OpId operation,
+                       twintailor::SetLength::Keeping keeping);
     // The table painted itself, which took that long (View > Developer).
     void painted(double milliseconds);
     // sewingNow is another than it was.
@@ -268,7 +294,8 @@ protected:
 
 private:
     // Shift or Ctrl pressed or let go while a box is held changes whether it adds.
-    void keyOverBox(const QKeyEvent& event, bool down);
+    void keyOverBox(const QKeyEvent& event,
+                    bool down);
     // The box around what is selected: the corners, else the edges and lines, else the seams, else the panels.
     // None: nothing is.
     std::optional<Bounds> chosenBounds() const;
@@ -284,10 +311,10 @@ private:
         std::vector<std::pair<Vec2, Vec2>> axes;
         bool instance = false;
         FabricColour cloth{};  // its fabric's front
-        Vec2 place;       // the panel's place on the table
-        double angle = 0; // its angle on the table, degrees
-        double grain = 0; // Document::grainOf
-        Vec2 pivot;       // where it turns about: the centre of its own box, on the table
+        Vec2 place;            // the panel's place on the table
+        double angle = 0;      // its angle on the table, degrees
+        double grain = 0;      // Document::grainOf
+        Vec2 pivot;            // where it turns about: the centre of its own box, on the table
         // Selected panel only: why a corner (by vertex) or a handle (by edge,
         // start then end) cannot be dragged; empty when it can.
         std::vector<std::string> cornerLocks;
@@ -303,13 +330,15 @@ private:
         struct DrawnDart {
             Vec2 start, tip, end;
             std::optional<Vec2> tail{}, foot{};
-            friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
+            friend bool operator==(const DrawnDart&,
+                                   const DrawnDart&) = default;
         };
         std::vector<DrawnDart> darts{};
         bool active = true;  // deactivated: it takes no part in the cloth, and is drawn faded
         bool frozen = false;
         std::vector<QString> problems{};  // what is wrong with its layers, each with its layer's name, written under it
-        friend bool operator==(const Drawn&, const Drawn&) = default;
+        friend bool operator==(const Drawn&,
+                               const Drawn&) = default;
     };
 
     // What the pointer would take hold of on the selected panel.
@@ -318,8 +347,8 @@ private:
         PanelId panel;
         CornerRef corner{};
         EdgeRef edge{};
-        bool endHandle = false;  // Handle, LineEnd: the one at the end, not the start
-        Vec2 thingWasAt{};  // where the panel's place, the corner or the handle was
+        bool endHandle = false;                                      // Handle, LineEnd: the one at the end, not the start
+        Vec2 thingWasAt{};                                           // where the panel's place, the corner or the handle was
         session::TableHandle handle = session::TableHandle::Middle;  // the gizmo's handle taken hold of
         LineRef line{};  // LineEnd: the line it is an end of. Bend: the internal line whose middle was taken hold of; with none, `edge`'s
     };
@@ -329,26 +358,26 @@ private:
         QPointF pressedOnScreen;
         double angleWas = 0;
         bool moved = false;
-        std::optional<session::TableGizmo> gizmo;  // the gizmo as it stood when it was taken hold of
+        std::optional<session::TableGizmo> gizmo;     // the gizmo as it stood when it was taken hold of
         session::Along along = session::Along::Both;  // what is dragged held to one axis (Shift), once the pointer has chosen it
         // A press on a panel that is selected leaves the selection alone, so that a drag moves them all; what
         // a click (no drag) then does is told on release: Toggle takes the panel out (Shift or Ctrl), Replace
         // selects it alone.
         std::optional<session::Pick> onClick{};
-        Pattern patternWas{};  // LineEnd: the panel as it was, whose corners and edges the end can be put on
+        Pattern patternWas{};        // LineEnd: the panel as it was, whose corners and edges the end can be put on
         std::optional<Vec2> onto{};  // LineEnd: the corner or place on an edge it would be put on now
-        bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
+        bool adds = false;           // a box: Shift or Ctrl is down, so what it takes joins what is selected
     };
 
     // What a drawing tool would act on, under the pointer.
     struct Offer {
         PanelId panel;
-        std::optional<EdgeRef> edge{};        // Curve, Mirror, Sew
+        std::optional<EdgeRef> edge{};                 // Curve, Mirror, Sew
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
-        std::optional<LineRef> line{};        // Cut, Split
-        QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
-        double along = 0.0;                   // Sew: how far along the edge the pointer is
+        std::optional<LineRef> line{};                 // Cut, Split
+        QString note{};                                // shown by the pointer: "26.0 cm", "40 % along"
+        double along = 0.0;                            // Sew: how far along the edge the pointer is
     };
 
     const Drawn* chosen() const;
@@ -358,9 +387,11 @@ private:
     // Places on the table, where they are on the screen.
     QPolygonF onScreen(std::span<const Vec2> points) const;
     // How far, in pixels, a place on the screen is from a point of the table, or from a line through several.
-    double pixelsFrom(QPointF screen, std::span<const Vec2> shape) const;
+    double pixelsFrom(QPointF screen,
+                      std::span<const Vec2> shape) const;
     std::optional<Offer> offerAt(QPointF screen) const;
-    void pressWithTool(QPointF screen, bool snapping);
+    void pressWithTool(QPointF screen,
+                       bool snapping);
     std::optional<Reference> choiceAt(QPointF screen) const;
     void paintChoice(QPainter& painter) const;
     void paintTool(QPainter& painter) const;
@@ -372,7 +403,8 @@ private:
     bool pickingSeams() const;
     bool picking() const { return pickingCorners() || pickingEdges() || pickingSeams(); }
     // What a click at a place on the table does, where there was no panel or corner to take hold of.
-    void clickOn(Vec2 at, bool adding);
+    void clickOn(Vec2 at,
+                 bool adding);
     // A box held, as it is drawn: what it takes is lit, and unless it adds to the selection,
     // what is selected is drawn as it will be without it.
     struct Held {
@@ -381,15 +413,21 @@ private:
     };
     std::optional<Held> held() const;
     // Whether the corner is drawn filled: it is selected.
-    bool isFilled(PanelId panel, const CornerRef& corner) const;
+    bool isFilled(PanelId panel,
+                  const CornerRef& corner) const;
     // Every panel's corners, in the corner mode; the selected ones filled if they stay selected.
-    void paintCorners(QPainter& painter, bool selectedStay) const;
+    void paintCorners(QPainter& painter,
+                      bool selectedStay) const;
     // The selected edges, and over them the one a click would take, or those a box would.
-    void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
+    void paintEdges(QPainter& painter,
+                    const std::optional<Held>& box) const;
     // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
     // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
-    QRectF clearOfNames(QRectF box, QPointF away) const;
-    void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
+    QRectF clearOfNames(QRectF box,
+                        QPointF away) const;
+    void paintEdgeLengths(QPainter& painter,
+                          std::vector<QRectF>& taken,
+                          bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
     void paintLitLayer(QPainter& painter) const;
     // A seam that folds the cloth, as a crease is marked, over each of its parts in the crease's colour: dashes for
@@ -398,10 +436,17 @@ private:
     void paintSeamFolds(QPainter& painter) const;
     // Which way seams' parts run: a notch across each part a fifth of the way from where it starts. `twoSides`: the
     // second side's in green; `on`: else faded.
-    void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const;
+    void paintSeamWays(QPainter& painter,
+                       std::span<const session::TableSeam* const> seams,
+                       bool twoSides,
+                       bool on) const;
     // Which pieces of a seam's sides are sewn to each other, where there are several: every other piece darker, as
     // wide as `width`, and each piece's number on both sides. With View > Every seam in full, its stitch lines too.
-    void paintMatching(QPainter& painter, const session::TableSeam& seam, bool twoSides, bool on, double width) const;
+    void paintMatching(QPainter& painter,
+                       const session::TableSeam& seam,
+                       bool twoSides,
+                       bool on,
+                       double width) const;
     // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
     std::vector<const session::TableSeam*> stitchedSeams() const;
     // sewingNow as the table has it. Empty with nothing to show.
@@ -431,7 +476,8 @@ private:
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
     // Rings round the corners that a box would take; the panels it would take are filled as they are drawn.
-    void paintTaken(QPainter& painter, const session::SelectCorners& takes) const;
+    void paintTaken(QPainter& painter,
+                    const session::SelectCorners& takes) const;
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
     void paintPointMeasure(QPainter& painter) const;
@@ -439,17 +485,21 @@ private:
     bool onThePointBeingSet(QPointF screen) const;
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
     // `locked` says why when it is one that cannot be dragged.
-    std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
+    std::optional<Grab> grabAt(QPointF screen,
+                               std::string& locked) const;
     // The two ends of the line selected in the edge mode, when it is the only thing selected there: to be dragged.
     std::vector<Grab> lineEnds() const;
     std::optional<Grab> lineEndAt(QPointF screen) const;
     // Where an end of a line dragged to a screen point goes: a corner, the end of another line or a place on an
     // edge that is near, else `free`.
-    session::ClickedPlace lineEndGoes(Drag& drag, QPointF screen, Vec2 free) const;
+    session::ClickedPlace lineEndGoes(Drag& drag,
+                                      QPointF screen,
+                                      Vec2 free) const;
     std::optional<EdgeRef> edgeAt(QPointF screen) const;
     // The edge whose length is painted where the point is, when it is not the chosen panel's own label.
     std::optional<PanelEdge> edgeLabelAt(QPointF screen) const;
-    Vec2 snapped(Vec2 point, bool snapping) const;
+    Vec2 snapped(Vec2 point,
+                 bool snapping) const;
     double gridStep() const;
     bool m_gridShown = true;
     bool m_lengthsShown = true;
@@ -462,13 +512,17 @@ private:
     };
     std::optional<GrainHeld> m_grainHeld;
     std::optional<GrainHeld> grainEndAt(QPointF screen) const;
-    void turnGrain(GrainHeld& held, QPointF to, bool snapping);
+    void turnGrain(GrainHeld& held,
+                   QPointF to,
+                   bool snapping);
     void paintGrain(QPainter& p) const;
     bool m_allSeamsShown = false;
     std::vector<std::pair<SeamId, QString>> m_longerSides;
-    void paintLongerSides(QPainter& p, const std::vector<bool>& full);
+    void paintLongerSides(QPainter& p,
+                          const std::vector<bool>& full);
     session::Links linksDrawn() const { return m_allSeamsShown ? session::Links::Drawn : session::Links::NotDrawn; }
-    bool drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const;
+    bool drawnInFull(const session::TableSeam& seam,
+                     std::span<const session::TableSeam* const> pointed) const;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
     // than everything else on the table together (16 ms on a 4K table), and
@@ -484,36 +538,39 @@ private:
     void paintFloor(QPainter& painter);
     Floor m_floor;
     // `oneAxis`: Shift is down, so a corner goes along x or y only.
-    void dragTo(QPointF screen, bool snapping, bool oneAxis, bool released);
+    void dragTo(QPointF screen,
+                bool snapping,
+                bool oneAxis,
+                bool released);
 
     std::vector<Drawn> m_drawn;
     std::vector<session::TableSeam> m_seams;  // every seam, where the table has it
     std::vector<SeamId> m_chosenSeams;
     session::SelectionMode m_mode = session::SelectionMode::Panel;
-    std::optional<SeamId> m_hovered;  // the seam a click would take
-    std::optional<SeamId> m_lit;      // the seam pointed at in a dock (lightSeam)
-    std::optional<SeamId> m_seamNear;  // in the panel mode, the seam under the pointer: drawn in full
-    session::LitByLayer m_litLayer;   // what the layer pointed at in a dock does (lightLayer)
+    std::optional<SeamId> m_hovered;                 // the seam a click would take
+    std::optional<SeamId> m_lit;                     // the seam pointed at in a dock (lightSeam)
+    std::optional<SeamId> m_seamNear;                // in the panel mode, the seam under the pointer: drawn in full
+    session::LitByLayer m_litLayer;                  // what the layer pointed at in a dock does (lightLayer)
     std::vector<session::TableCorner> m_allCorners;  // every corner, in the corner mode only
     std::vector<session::TableEdge> m_edges;         // every edge, in the edge mode only
     std::vector<PanelEdge> m_chosenEdges;
     std::optional<PanelEdge> m_pointedEdge;
-    std::vector<session::TableLine> m_lines;         // every line inside a panel, a pleat's folds too, in the edge mode only
+    std::vector<session::TableLine> m_lines;  // every line inside a panel, a pleat's folds too, in the edge mode only
     std::vector<PanelLine> m_chosenLines;
     std::optional<PanelLine> m_pointedLine;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> m_lengthLabels;
     std::vector<std::pair<QRectF, LineRef>> m_lineLabels;  // and of the distance between the ends of a line
-    std::vector<std::pair<QRectF, PanelId>> m_nameBoxes;  // where the panels' names were painted
-    std::optional<QRectF> m_edgeTotal;  // where the total of the selected edges was painted: a click on it takes nothing
+    std::vector<std::pair<QRectF, PanelId>> m_nameBoxes;   // where the panels' names were painted
+    std::optional<QRectF> m_edgeTotal;                     // where the total of the selected edges was painted: a click on it takes nothing
     std::vector<std::pair<QRectF, PanelEdge>> m_edgeLabels;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* m_card = nullptr;
     NameCard* m_nameCard = nullptr;
     PleatsCard* m_pleatsCard = nullptr;
     PointCard* m_pointCard = nullptr;
     struct CardPlace {
-        Vec2 by;           // on the table
-        QPointF outward;   // on the screen
+        Vec2 by;          // on the table
+        QPointF outward;  // on the screen
         // What the card sets, the thing itself first (a dart's box, then those of the panel's other darts and
         // of their images; a point), on the table as it was when the card opened. The card covers none of it.
         std::vector<Bounds> clearOf{};
@@ -532,7 +589,7 @@ private:
     };
     std::optional<Cutting> m_cutting;
     std::optional<PointMeasure> m_pointMeasure;
-    std::optional<session::Outcome::NameField> m_naming;  // the length being asked a name for, while its bar is open
+    std::optional<session::Outcome::NameField> m_naming;    // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> m_typing;  // the length being typed, while the bar is open
     Pattern m_ghost;                                        // the panel as it was when the bar opened
     // The three places on the edge being typed where an end can be kept, and where to click on them
@@ -541,9 +598,9 @@ private:
         std::array<QPointF, 3> at;      // on the edge: the end that comes first on the screen, the middle, the other
         std::array<QPointF, 3> target;  // where each is drawn and clicked
         std::array<SetLength::Keeping, 3> keeps{};
-        std::array<QString, 3> word;    // "Left", "Midpoint", "Right" (or Top, Bottom for an edge that runs up)
+        std::array<QString, 3> word;  // "Left", "Midpoint", "Right" (or Top, Bottom for an edge that runs up)
         bool beside = false;
-        QPointF outward;    // away from the panel, as a unit step on the screen
+        QPointF outward;  // away from the panel, as a unit step on the screen
     };
     std::optional<Anchors> anchors() const;
     std::optional<SetLength::Keeping> anchorAt(QPointF screen) const;
@@ -551,11 +608,14 @@ private:
     // Each pleat of a panel: the cloth it hides darker, its visible fold dashed, the line it is laid on
     // dotted, and an arrow from the one to the other a little in from the pleated edge; the hip line, if
     // the pleats have one, in teal, with how wide the panel is there folded.
-    void paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline, const QColor& cloth) const;
+    void paintPleats(QPainter& p,
+                     const Pattern& pattern,
+                     const QPolygonF& outline,
+                     const QColor& cloth) const;
     static QColor clothOf(const Drawn& d);  // its fabric's front, faded when the panel is off
-    void placeEditor();  // by the label of the edge being typed, once the labels have places
-    void placeNameCard();  // under the label of the edge being named
-    void placePleatsCard();  // beside the edge being pleated, away from its panel
+    void placeEditor();                     // by the label of the edge being typed, once the labels have places
+    void placeNameCard();                   // under the label of the edge being named
+    void placePleatsCard();                 // beside the edge being pleated, away from its panel
     // The side of the line being cut that the pointer is on, inside the panel; none off it.
     std::optional<Cut::Side> sideOfCut(QPointF screen) const;
     void paintCutAway(QPainter& painter) const;  // the line being cut, and the cloth that would go shaded
@@ -566,9 +626,14 @@ private:
     // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
     // border would push the card back over any of it, the card goes on the first other side of the first
     // (right, left, below, above) where it covers none.
-    void openBeside(Card& card, CardPlace place);
-    void placeCard(Card& card, const CardPlace& place);
-    void placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf = {});
+    void openBeside(Card& card,
+                    CardPlace place);
+    void placeCard(Card& card,
+                   const CardPlace& place);
+    void placeBeside(QWidget& card,
+                     QPointF anchor,
+                     QPointF outward,
+                     std::span<const Bounds> clearOf = {});
     std::optional<PanelId> m_selected;
     std::vector<session::PanelCorner> m_corners;
     std::vector<PanelId> m_others;  // selected with `m_selected`: drawn as selected
@@ -585,11 +650,11 @@ private:
     QPointF m_panFrom;
 
     std::optional<Drag> m_drag;
-    std::optional<QPointF> m_offered;  // the grab the pointer is over, to ring it
+    std::optional<QPointF> m_offered;                    // the grab the pointer is over, to ring it
     std::optional<session::TableHandle> m_gizmoOffered;  // the gizmo's handle the pointer is over, to light it
-    QString m_readout;                 // what a drag is doing: "+1.5, -2.0 cm", "30.0°"
+    QString m_readout;                                   // what a drag is doing: "+1.5, -2.0 cm", "30.0°"
     QPointF m_pointer;
-    bool m_pasting = false;  // pasted panels follow the pointer until a click puts them down
+    bool m_pasting = false;        // pasted panels follow the pointer until a click puts them down
     bool m_pointerInside = false;  // the pointer has moved over the table and not left it since
 
     // A layer's reference being chosen: what can be clicked, where it is on the table (a corner is one
@@ -597,7 +662,8 @@ private:
     struct Candidate {
         Reference reference;
         std::vector<Vec2> shape;
-        friend bool operator==(const Candidate&, const Candidate&) = default;
+        friend bool operator==(const Candidate&,
+                               const Candidate&) = default;
     };
     std::optional<std::vector<Candidate>> m_choosing;
     std::optional<Reference> m_choiceOffered;
@@ -647,7 +713,8 @@ private:
     std::optional<Seam> seamAsHeld() const;
     std::optional<Seam> seamTurnedAt(const SeamHandle& notch) const;
     // The place on a panel's outline nearest a place on the screen; the ends and middles of edges snap within a few pixels.
-    std::optional<OnEdge> outlinePlaceAt(const Drawn& d, QPointF screen) const;
+    std::optional<OnEdge> outlinePlaceAt(const Drawn& d,
+                                         QPointF screen) const;
     struct LineStart {
         PanelId panel;
         session::ClickedPlace place;
@@ -658,12 +725,12 @@ private:
     // dart has its usual size there; dragged, the dart is drawn from where it was pressed to the pointer.
     struct DartDrawn {
         PanelId panel;
-        Vec2 from;                // on the table
-        std::optional<Vec2> to;   // once the pointer has moved
-        bool snapping = false;    // Ctrl is down: square to its edge, or leaning 45 degrees
+        Vec2 from;               // on the table
+        std::optional<Vec2> to;  // once the pointer has moved
+        bool snapping = false;   // Ctrl is down: square to its edge, or leaning 45 degrees
         QPointF pressedOnScreen;
     };
     std::optional<DartDrawn> m_dartDrawn;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

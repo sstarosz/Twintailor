@@ -28,7 +28,8 @@ public:
         QString fromEnd{};
     };
     // Shows the card for this point, its place selected for typing.
-    void open(const session::Outcome::PointField& what, const Shown& shown);
+    void open(const session::Outcome::PointField& what,
+              const Shown& shown);
     // While it is open, shows the point's numbers as the document has them, without saying they were typed or chosen:
     // after a drag of the point under the card, or a choice that was refused.
     void showNumbers(const Shown& shown);
@@ -45,17 +46,18 @@ signals:
     void measureChosen(twintailor::AddPoint::Measured measured);
 
 protected:
-    double stopped(const ValueField& field, double value) const override;
+    double stopped(const ValueField& field,
+                   double value) const override;
 
 private:
     void showOtherMeasure();
 
-    ValueField* m_inCm = nullptr;     // the place, when it is measured from an end
-    ValueField* m_asShare = nullptr;  // the place, when it is a share of the edge
+    ValueField* m_inCm = nullptr;              // the place, when it is measured from an end
+    ValueField* m_asShare = nullptr;           // the place, when it is a share of the edge
     std::array<QToolButton*, 3> m_measures{};  // in AddPoint::Measured's order
     ValueField* m_moveX = nullptr;
     ValueField* m_moveY = nullptr;
     double m_edgeLength = 0.0;  // of the point's edge, in cm; 0: not known
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

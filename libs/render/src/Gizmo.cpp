@@ -20,10 +20,11 @@ namespace {
 
 using session::GizmoMode;
 
-constexpr double smallest = 0.01;        // a scale never goes below a hundredth
+constexpr double smallest = 0.01;  // a scale never goes below a hundredth
 
 // Which of the three a handle is.
-constexpr std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& handles, GizmoHandle handle) {
+constexpr std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& handles,
+                                             GizmoHandle handle) {
     const auto found = std::ranges::find(handles, handle);
     if (found == handles.end()) {
         return std::nullopt;
@@ -32,7 +33,9 @@ constexpr std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& h
 }
 
 // How near a place in the picture comes to a ring as drawn, in picture pixels.
-double distanceToRing(const Ring& ring, const View& view, PicturePoint at) {
+double distanceToRing(const Ring& ring,
+                      const View& view,
+                      PicturePoint at) {
     double best = 1e300;
     std::optional<PicturePoint> previous, first;
     for (const Vec3& point : ring.points) {
@@ -56,7 +59,9 @@ double distanceToRing(const Ring& ring, const View& view, PicturePoint at) {
 }
 
 // Whether a place is inside a closed ring as drawn: on the disc it goes round.
-bool insideRing(const Ring& ring, const View& view, PicturePoint at) {
+bool insideRing(const Ring& ring,
+                const View& view,
+                PicturePoint at) {
     std::vector<PicturePoint> drawn;
     drawn.reserve(ring.points.size());
     for (const Vec3& point : ring.points) {
@@ -70,7 +75,9 @@ bool insideRing(const Ring& ring, const View& view, PicturePoint at) {
 }
 
 // Where along the line `from + axis * t` the ray passes closest; empty when they run (almost) together.
-std::optional<double> along(Vec3 from, Vec3 axis, const Ray& ray) {
+std::optional<double> along(Vec3 from,
+                            Vec3 axis,
+                            const Ray& ray) {
     const double b = dot(axis, ray.direction), across = 1.0 - b * b;
     if (across < 1e-3) {
         return std::nullopt;
@@ -80,13 +87,20 @@ std::optional<double> along(Vec3 from, Vec3 axis, const Ray& ray) {
 }
 
 // The angle of a place about the centre as the screen shows it: counter-clockwise, in degrees.
-double screenAngle(PicturePoint at, PicturePoint centre) { return degrees(angleOf({at.x - centre.x, centre.y - at.y})); }
+double screenAngle(PicturePoint at,
+                   PicturePoint centre) {
+    return degrees(angleOf({at.x - centre.x, centre.y - at.y}));
+}
 double withinHalfTurn(double degrees) { return std::remainder(degrees, 360.0); }
-double snapped(double value, double step) { return step > 0.0 ? std::round(value / step) * step : value; }
+double snapped(double value,
+               double step) {
+    return step > 0.0 ? std::round(value / step) * step : value;
+}
 
-} // namespace
+}  // namespace
 
-std::optional<Gizmo> gizmoOf(const session::Session& session, PanelId panel) {
+std::optional<Gizmo> gizmoOf(const session::Session& session,
+                             PanelId panel) {
     if (!session.document().contains(panel)) {
         return std::nullopt;
     }
@@ -103,14 +117,17 @@ std::optional<Gizmo> gizmoOf(const session::Session& session, PanelId panel) {
         const auto p = static_cast<std::size_t>(shown - session.shownMesh().panels.data());
         const sim::Placement& positions = session.shownPositions();
         if (p < positions.size() && positions[p].size() == shown->points.size()) {
-            const auto nearest = std::ranges::min_element(shown->points, {}, [&](Vec2 point) { return dot(point - shown->anchor, point - shown->anchor); });
+            const auto nearest =
+                std::ranges::min_element(shown->points, {}, [&](Vec2 point) { return dot(point - shown->anchor, point - shown->anchor); });
             centre = positions[p][static_cast<std::size_t>(nearest - shown->points.begin())];
         }
     }
     return Gizmo{.centre = centre, .ownX = sim::inSpace(place, {1.0, 0.0, 0.0}), .ownY = sim::inSpace(place, {0.0, 1.0, 0.0})};
 }
 
-std::optional<GizmoHandle> handleAt(const Gizmo& gizmo, const View& view, PicturePoint at) {
+std::optional<GizmoHandle> handleAt(const Gizmo& gizmo,
+                                    const View& view,
+                                    PicturePoint at) {
     const std::optional<Seen> seen = seenFrom(gizmo, view);
     if (!seen) {
         return std::nullopt;
@@ -120,7 +137,8 @@ std::optional<GizmoHandle> handleAt(const Gizmo& gizmo, const View& view, Pictur
         std::optional<GizmoHandle> nearest;
         double best = reach;
         for (std::size_t i = 0; i < 3; ++i) {
-            if (const double d = distanceToRing(ringOf(gizmo, *seen, axes[i], gizmoRingPixels * seen->perPixel, true), view, at); d <= best) {
+            if (const double d = distanceToRing(ringOf(gizmo, *seen, axes[i], gizmoRingPixels * seen->perPixel, true), view, at);
+                d <= best) {
                 best = d;
                 nearest = aboutHandles[i];
             }
@@ -175,7 +193,12 @@ std::optional<GizmoHandle> handleAt(const Gizmo& gizmo, const View& view, Pictur
     return nearest;
 }
 
-std::optional<Vec3> moveBy(const Gizmo& gizmo, GizmoHandle handle, const View& view, PicturePoint pressed, PicturePoint now, double step) {
+std::optional<Vec3> moveBy(const Gizmo& gizmo,
+                           GizmoHandle handle,
+                           const View& view,
+                           PicturePoint pressed,
+                           PicturePoint now,
+                           double step) {
     if (gizmo.mode != GizmoMode::Move) {
         return std::nullopt;
     }
@@ -208,7 +231,12 @@ std::optional<Vec3> moveBy(const Gizmo& gizmo, GizmoHandle handle, const View& v
     return rounded(*by);
 }
 
-std::optional<Turn> turnBy(const Gizmo& gizmo, GizmoHandle handle, const View& view, PicturePoint pressed, PicturePoint now, double step) {
+std::optional<Turn> turnBy(const Gizmo& gizmo,
+                           GizmoHandle handle,
+                           const View& view,
+                           PicturePoint pressed,
+                           PicturePoint now,
+                           double step) {
     if (gizmo.mode != GizmoMode::Rotate) {
         return std::nullopt;
     }
@@ -260,7 +288,11 @@ std::optional<Turn> turnBy(const Gizmo& gizmo, GizmoHandle handle, const View& v
     return Turn{axes[*axis], snapped(degrees(pixels / (gizmoRingPixels * gizmo.pixel)), step)};
 }
 
-std::optional<session::Factors> scaleBy(const Gizmo& gizmo, GizmoHandle handle, const View& view, PicturePoint pressed, PicturePoint now,
+std::optional<session::Factors> scaleBy(const Gizmo& gizmo,
+                                        GizmoHandle handle,
+                                        const View& view,
+                                        PicturePoint pressed,
+                                        PicturePoint now,
                                         double step) {
     if (gizmo.mode != GizmoMode::Scale) {
         return std::nullopt;
@@ -279,8 +311,8 @@ std::optional<session::Factors> scaleBy(const Gizmo& gizmo, GizmoHandle handle, 
     }
     // The square between x and y scales both, by how far along the line between them the mouse goes.
     const Vec3 direction = normalized(handle == GizmoHandle::AlongX   ? gizmo.ownX
-                                           : handle == GizmoHandle::AlongY ? gizmo.ownY
-                                                                            : normalized(gizmo.ownX) + normalized(gizmo.ownY));
+                                      : handle == GizmoHandle::AlongY ? gizmo.ownY
+                                                                      : normalized(gizmo.ownX) + normalized(gizmo.ownY));
     const std::optional<double> start = along(gizmo.centre, direction, rayThrough(view, pressed));
     const std::optional<double> end = along(gizmo.centre, direction, rayThrough(view, now));
     if (!start || !end) {
@@ -301,17 +333,22 @@ std::optional<session::Factors> scaleBy(const Gizmo& gizmo, GizmoHandle handle, 
 namespace {
 
 // Sizes on the screen, in pixels of the screen's own scale.
-constexpr double linePixels = 1.8;       // half the thickness of a shaft or a ring
-constexpr int roundSides = 12;           // sides of a shaft, a cone or a ring's tube
+constexpr double linePixels = 1.8;  // half the thickness of a shaft or a ring
+constexpr int roundSides = 12;      // sides of a shaft, a cone or a ring's tube
 
 constexpr Colour selectedColour{1.0F, 0.75F, 0.27F};
 constexpr Colour middleColour{0.97F, 0.97F, 0.97F};
-constexpr Colour viewRingColour{0.55F, 0.85F, 1.0F};  // Maya's light blue for the line of sight
-constexpr Colour unusedColour{0.52F, 0.53F, 0.56F};   // the scale gizmo's z: there is no thickness to scale
+constexpr Colour viewRingColour{0.55F, 0.85F, 1.0F};      // Maya's light blue for the line of sight
+constexpr Colour unusedColour{0.52F, 0.53F, 0.56F};       // the scale gizmo's z: there is no thickness to scale
 constexpr Colour ballColour{0.75F, 0.76F, 0.80F, 0.12F};  // the rotate gizmo's ball: faint, the panel shows through
 
 // A round solid along `axis` from `start`: radius `from` at the start, `to` at the end, `length` long, closed at both ends.
-void addRound(Surface& into, Vec3 start, Vec3 axis, double length, double from, double to) {
+void addRound(Surface& into,
+              Vec3 start,
+              Vec3 axis,
+              double length,
+              double from,
+              double to) {
     const Vec3 u = normalized(cross(axis, std::abs(axis.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0}));
     const Vec3 v = cross(axis, u);
     const auto first = static_cast<std::uint32_t>(into.points.size());
@@ -333,7 +370,9 @@ void addRound(Surface& into, Vec3 start, Vec3 axis, double length, double from, 
 }
 
 // A thin tube along a ring's points.
-void addTube(Surface& into, const Ring& ring, double radius) {
+void addTube(Surface& into,
+             const Ring& ring,
+             double radius) {
     const std::size_t count = ring.points.size();
     for (std::size_t i = 0; i + 1 < count + (ring.closed ? 1 : 0); ++i) {
         const Vec3 a = ring.points[i], b = ring.points[(i + 1) % count];
@@ -345,10 +384,16 @@ void addTube(Surface& into, const Ring& ring, double radius) {
 }
 
 // A box about `centre`, `half` out along each of three directions.
-void addBox(Surface& into, Vec3 centre, Vec3 a, Vec3 b, Vec3 c, double half) {
+void addBox(Surface& into,
+            Vec3 centre,
+            Vec3 a,
+            Vec3 b,
+            Vec3 c,
+            double half) {
     const auto first = static_cast<std::uint32_t>(into.points.size());
     for (int corner = 0; corner < 8; ++corner) {
-        into.points.push_back(pointOf(centre + a * (corner & 1 ? half : -half) + b * (corner & 2 ? half : -half) + c * (corner & 4 ? half : -half)));
+        into.points.push_back(
+            pointOf(centre + a * (corner & 1 ? half : -half) + b * (corner & 2 ? half : -half) + c * (corner & 4 ? half : -half)));
     }
     // Two triangles for each face, the corners numbered by their bits a, b, c.
     constexpr std::array<std::array<std::uint32_t, 4>, 6> faces{
@@ -358,7 +403,8 @@ void addBox(Surface& into, Vec3 centre, Vec3 a, Vec3 b, Vec3 c, double half) {
     }
 }
 
-void addQuad(Surface& into, const std::array<Vec3, 4>& corners) {
+void addQuad(Surface& into,
+             const std::array<Vec3, 4>& corners) {
     const auto first = static_cast<std::uint32_t>(into.points.size());
     for (const Vec3& corner : corners) {
         into.points.push_back(pointOf(corner));
@@ -366,7 +412,8 @@ void addQuad(Surface& into, const std::array<Vec3, 4>& corners) {
     into.triangles.insert(into.triangles.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
 }
 
-void put(std::vector<Surface>& overlay, Surface surface) {
+void put(std::vector<Surface>& overlay,
+         Surface surface) {
     if (surface.triangles.empty()) {
         return;
     }
@@ -374,9 +421,12 @@ void put(std::vector<Surface>& overlay, Surface surface) {
     overlay.push_back(std::move(surface));
 }
 
-} // namespace
+}  // namespace
 
-void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& view, std::optional<GizmoHandle> lit) {
+void addGizmo(std::vector<Surface>& overlay,
+              const Gizmo& gizmo,
+              const View& view,
+              std::optional<GizmoHandle> lit) {
     const std::optional<Seen> seen = seenFrom(gizmo, view);
     if (!seen) {
         return;
@@ -396,7 +446,8 @@ void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& vie
         // The ball between the rings: a faint disc facing the eye, drawn last so
         // that the parts of the rings just behind it show through it.
         const auto [right, up] = axesAlong(seen->toEye * -1.0);
-        Surface ball{.colour = lit == GizmoHandle::Free ? Colour{selectedColour.red, selectedColour.green, selectedColour.blue, 0.22F} : ballColour,
+        Surface ball{.colour = lit == GizmoHandle::Free ? Colour{selectedColour.red, selectedColour.green, selectedColour.blue, 0.22F}
+                                                        : ballColour,
                      .lit = false};
         const double radius = gizmoRingPixels * seen->perPixel;
         ball.points.push_back(pointOf(gizmo.centre));
@@ -446,8 +497,8 @@ void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& vie
         const auto [right, up] = axesAlong(seen->toEye * -1.0);
         const double half = arrow * 0.06;
         Surface middle{.colour = colourOf(GizmoHandle::Middle, middleColour), .lit = false};
-        addQuad(middle, {gizmo.centre - right * half - up * half, gizmo.centre + right * half - up * half, gizmo.centre + right * half + up * half,
-                         gizmo.centre - right * half + up * half});
+        addQuad(middle, {gizmo.centre - right * half - up * half, gizmo.centre + right * half - up * half,
+                         gizmo.centre + right * half + up * half, gizmo.centre - right * half + up * half});
         put(overlay, std::move(middle));
     } else {
         Surface middle{.colour = colourOf(GizmoHandle::Middle, middleColour), .lit = false};
@@ -456,7 +507,9 @@ void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& vie
     }
 }
 
-void addCornerAxes(std::vector<Surface>& overlay, const View& view, double pixel) {
+void addCornerAxes(std::vector<Surface>& overlay,
+                   const View& view,
+                   double pixel) {
     // A spot a little in from the bottom left corner, as deep as what the
     // camera turns about, and arrows as long there as `cornerPixels` on the screen.
     constexpr double cornerPixels = 26.0, inset = 40.0;
@@ -472,4 +525,4 @@ void addCornerAxes(std::vector<Surface>& overlay, const View& view, double pixel
     }
 }
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

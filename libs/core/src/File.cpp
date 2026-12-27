@@ -57,9 +57,8 @@ constexpr std::string_view lastLine = "end";
 // The operation types by the names they have in a file, in OpData's order.
 // A name, once released, must keep meaning the same type.
 constexpr std::array<std::string_view, std::variant_size_v<OpData>> typeNames = {
-    "Rect", "Circle", "RingSector", "Instance", "Offcut", "Curve",
-    "Bezier", "Line", "LineBetween", "Cut", "Mirror", "AdjustPoint", "AddPoint", "Scale",
-    "SetLength", "SetLineLength", "Pleats", "Crease", "Dart",
+    "Rect",   "Circle",      "RingSector", "Instance", "Offcut",    "Curve",         "Bezier", "Line",   "LineBetween", "Cut",
+    "Mirror", "AdjustPoint", "AddPoint",   "Scale",    "SetLength", "SetLineLength", "Pleats", "Crease", "Dart",
 };
 // Units by their names in a file, in Unit's order; never renamed once released.
 constexpr std::array<std::string_view, 4> unitNames = {"length", "angle", "fraction", "none"};
@@ -89,7 +88,9 @@ static_assert(std::is_same_v<std::variant_alternative_t<18, OpData>, Dart>);
 // the tip's or the tail's own.
 Dart dartOfDepthAndTail(const std::vector<Expr>& saved) {
     Dart dart{.at = {{}, saved[0]}, .width = saved[1], .bow = saved[3]};
-    const auto plain = [](const Expr& a, const Expr& b, auto how) { return asNumber(a) && asNumber(b) ? Expr(how(*asNumber(a), *asNumber(b))) : how(a, b); };
+    const auto plain = [](const Expr& a, const Expr& b, auto how) {
+        return asNumber(a) && asNumber(b) ? Expr(how(*asNumber(a), *asNumber(b))) : how(a, b);
+    };
     if (saved.size() < 7) {
         dart.height = saved[2];
         return dart;
@@ -136,7 +137,8 @@ std::vector<long long> extras(const OpData& data) {
     }
     return {};
 }
-bool setExtras(OpData& data, const std::vector<long long>& values) {
+bool setExtras(OpData& data,
+               const std::vector<long long>& values) {
     // A point saved without how its place is measured is at a share of its edge.
     if (std::holds_alternative<AddPoint>(data) && values.empty()) {
         return true;
@@ -200,7 +202,9 @@ using Kind = ExprNode::Kind;
 // Appends to `out`, as std::format writes it: {} gives a number as the shortest
 // text that reads back as the same one, which every number in a file is.
 template <class... Values>
-void add(std::string& out, std::format_string<Values...> format, Values&&... values) {
+void add(std::string& out,
+         std::format_string<Values...> format,
+         Values&&... values) {
     std::format_to(std::back_inserter(out), format, std::forward<Values>(values)...);
 }
 
@@ -220,7 +224,8 @@ std::string quoted(const std::string& text) {
 }
 
 // A formula in prefix form: "+ p 3 n 1.5" is parameter 3 plus 1.5.
-void write(std::string& out, const ExprNode& node) {
+void write(std::string& out,
+           const ExprNode& node) {
     switch (node.kind) {
     case Kind::Number: add(out, " n {}", node.number); return;
     case Kind::Parameter: add(out, " p {}", node.parameter.value); return;
@@ -241,19 +246,25 @@ void write(std::string& out, const ExprNode& node) {
         write(out, *node.b);
     }
 }
-void write(std::string& out, const Expr& expr) { write(out, ExprAccess::node(expr)); }
+void write(std::string& out,
+           const Expr& expr) {
+    write(out, ExprAccess::node(expr));
+}
 
-void writeVia(std::string& out, const std::vector<OpId>& via) {
+void writeVia(std::string& out,
+              const std::vector<OpId>& via) {
     add(out, " {}", via.size());
     for (OpId op : via) {
         add(out, " {}", op.value);
     }
 }
-void write(std::string& out, const EdgeRef& edge) {
+void write(std::string& out,
+           const EdgeRef& edge) {
     add(out, " e {} {}", edge.op.value, edge.role);
     writeVia(out, edge.via);
 }
-void write(std::string& out, const Reference& reference) {
+void write(std::string& out,
+           const Reference& reference) {
     if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) {
         write(out, *edge);
     } else if (const CornerRef* corner = std::get_if<CornerRef>(&reference)) {
@@ -273,7 +284,8 @@ void write(std::string& out, const Reference& reference) {
 // The avatar's lines come last: its name and how many points and triangles
 // follow, how its file was read (only if not as it was), then a line for each
 // point and triangle.
-void write(std::string& out, const Avatar& avatar) {
+void write(std::string& out,
+           const Avatar& avatar) {
     add(out, "avatar {} {} {}\n", quoted(avatar.name), avatar.surface.points.size(), avatar.surface.triangles.size());
     if (const AvatarImport& as = avatar.readAs; as != AvatarImport{}) {
         add(out, "import {} {} {} {} {} {} {}\n", as.unit, as.rescale, axisNames[std::to_underlying(as.up)],
@@ -299,7 +311,8 @@ void write(std::string& out, const Avatar& avatar) {
 // each particle goes ("s") and one for where it was when near cloth was last
 // searched for and how much further round it ("n"), and one for each that was stopped ("r"), and one for where each was
 // when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
-void write(std::string& out, const SceneState& state) {
+void write(std::string& out,
+           const SceneState& state) {
     for (PanelId panel : state.inactive) {
         add(out, "frozen {}\n", panel.value);
     }
@@ -332,7 +345,8 @@ void write(std::string& out, const SceneState& state) {
         add(out, " eager {}", state.drape->eagerness);
     }
     if (const PushedOut& pushed = state.drape->pushedOut; pushed != PushedOut{} || state.drape->eagerness != 1.0) {
-        add(out, " pushed {} {} {} {} {} {}", pushed.between, pushed.fewest[0], pushed.fewest[1], pushed.inVain[0], pushed.inVain[1], pushed.leftSome);
+        add(out, " pushed {} {} {} {} {} {}", pushed.between, pushed.fewest[0], pushed.fewest[1], pushed.inVain[0], pushed.inVain[1],
+            pushed.leftSome);
     }
     if (state.drape->searchedWithin > 0.0) {
         add(out, " searched {}", state.drape->searchedWithin);
@@ -384,9 +398,10 @@ void write(std::string& out, const SceneState& state) {
     }
 }
 
-} // namespace
+}  // namespace
 
-std::string toText(const Document& doc, const SceneState& state) {
+std::string toText(const Document& doc,
+                   const SceneState& state) {
     std::string out = std::format("{} {}\nnext {}\n", programWord, formatVersion, DocumentAccess::nextId(doc));
     for (Param id : doc.parameters()) {
         const Parameter& parameter = doc.get(id);
@@ -402,7 +417,8 @@ std::string toText(const Document& doc, const SceneState& state) {
     if (const std::vector<FabricId> fabrics = doc.fabrics(); fabrics != std::vector{FabricId{}} || doc.get(fabrics.front()) != Fabric{}) {
         for (FabricId id : fabrics) {
             const Fabric& fabric = doc.get(id);
-            add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
+            add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green,
+                fabric.front.blue);
             if (fabric.back) {
                 add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
             }
@@ -515,14 +531,16 @@ std::string toText(const Document& doc, const SceneState& state) {
 namespace {
 
 template <std::size_t... I>
-std::optional<OpData> emptyOperation(std::size_t index, std::index_sequence<I...>) {
+std::optional<OpData> emptyOperation(std::size_t index,
+                                     std::index_sequence<I...>) {
     std::optional<OpData> made;
     (void)((index == I ? (made.emplace(std::in_place_index<I>), true) : false) || ...);
     return made;
 }
 // Where `name` is among `names`: which type, unit or axis a file means by it.
 template <std::size_t N>
-std::optional<std::size_t> placeOf(const std::array<std::string_view, N>& names, std::string_view name) {
+std::optional<std::size_t> placeOf(const std::array<std::string_view, N>& names,
+                                   std::string_view name) {
     const auto found = std::ranges::find(names, name);
     if (found == names.end()) {
         return std::nullopt;
@@ -605,13 +623,15 @@ public:
     double particleDistance() {
         const double value = real();
         if (value < finestParticleDistance || value > coarsestParticleDistance) {
-            throw Problem{std::format("the particle distance must be between {:g} and {:g} cm", finestParticleDistance, coarsestParticleDistance)};
+            throw Problem{
+                std::format("the particle distance must be between {:g} and {:g} cm", finestParticleDistance, coarsestParticleDistance)};
         }
         return value;
     }
 
 private:
-    uint32_t idFrom(long long least, const char* otherwise) {
+    uint32_t idFrom(long long least,
+                    const char* otherwise) {
         const long long value = whole();
         if (value < least || value > 4000000000LL) {
             throw Problem{otherwise};
@@ -632,7 +652,8 @@ private:
 // deeper one is damage, and reading it could run out of stack.
 constexpr int deepestFormula = 1000;
 
-Expr readExpr(Words& words, int depth = 0) {
+Expr readExpr(Words& words,
+              int depth = 0) {
     if (depth > deepestFormula) {
         throw Problem{"a formula is nested too deeply"};
     }
@@ -758,7 +779,9 @@ AvatarImport readImport(Words& words) {
 }
 
 // Three of the first `count` particles or points.
-std::array<uint32_t, 3> readTriangle(Words& words, std::size_t count, const char* otherwise) {
+std::array<uint32_t, 3> readTriangle(Words& words,
+                                     std::size_t count,
+                                     const char* otherwise) {
     std::array<uint32_t, 3> triangle{};
     for (uint32_t& corner : triangle) {
         const long long point = words.whole();
@@ -772,9 +795,9 @@ std::array<uint32_t, 3> readTriangle(Words& words, std::size_t count, const char
 
 // A drape as far as it has been read.
 struct ReadingDrape {
-    std::size_t panels = 0;                 // how many the drape's line announces
+    std::size_t panels = 0;                    // how many the drape's line announces
     std::size_t particles = 0, triangles = 0;  // how many the latest cloth line announces
-    std::size_t line = 0;                   // the drape's line
+    std::size_t line = 0;                      // the drape's line
 
     // Whether everything that was announced has come.
     bool whole(const SavedDrape& drape) const { return drape.panels.size() == panels && latestWhole(drape); }
@@ -784,7 +807,8 @@ struct ReadingDrape {
         }
         const DrapedPanel& latest = drape.panels.back();
         const auto allOrNone = [&](const auto& some) { return some.empty() || some.size() == particles; };
-        return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) && allOrNone(latest.searchedAt) && allOrNone(latest.skinFoundAt);
+        return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) &&
+               allOrNone(latest.searchedAt) && allOrNone(latest.skinFoundAt);
     }
 };
 
@@ -826,7 +850,8 @@ public:
     }
 
 private:
-    void readFirstLine(const std::string& what, Words& words) {
+    void readFirstLine(const std::string& what,
+                       Words& words) {
         if (what != programWord) {
             throw Problem{"this is not a Twintailor file"};
         }
@@ -847,7 +872,8 @@ private:
     }
 
     // A line after the first, by the word it begins with.
-    void readLine(const std::string& what, Words& words) {
+    void readLine(const std::string& what,
+                  Words& words) {
         using Read = void (Reader::*)(Words&);
         static constexpr auto kinds = std::to_array<std::pair<std::string_view, Read>>({
             {"next", &Reader::readNext},
@@ -905,7 +931,9 @@ private:
             m_doc.setAvatar(std::move(m_body.avatar));
         }
         if (m_version >= 2 && !m_ended) {
-            return FileError{m_lineNumber, "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
+            return FileError{
+                m_lineNumber,
+                "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
         }
         return SavedScene{std::move(m_doc), std::move(m_state)};
     }
@@ -1023,8 +1051,10 @@ private:
         const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
         // A dart saved without a height had its depth and its tail as distances from its widest place (from
         // the edge, on the edge); without how far in it is from its edge, it is on the edge.
-        const bool dartWithoutHeight = std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) {
+        const bool dartWithoutHeight =
+            std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat &&
+            !pointWithoutOffset && !dartWithoutHeight) {
             throw Problem{std::format("a {} has a different number of values", type)};
         }
         if (dartWithoutHeight) {
@@ -1215,7 +1245,8 @@ private:
     static void checkFabric(const Fabric& fabric) {
         for (const FabricNumber& number : fabricNumbers) {
             if (!number.allows(fabric.*number.number)) {
-                throw Problem{std::format("the fabric's {} must be between {:g} and {:g} {}", number.name, number.least, number.most, number.unit)};
+                throw Problem{
+                    std::format("the fabric's {} must be between {:g} and {:g} {}", number.name, number.least, number.most, number.unit)};
             }
         }
     }
@@ -1391,7 +1422,8 @@ private:
         if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().triangles.size() == m_drape.triangles) {
             throw Problem{"there is a triangle more than the cloth announces"};
         }
-        m_state.drape->panels.back().triangles.push_back(readTriangle(words, m_drape.particles, "a triangle of the cloth names a particle that is not there"));
+        m_state.drape->panels.back().triangles.push_back(
+            readTriangle(words, m_drape.particles, "a triangle of the cloth names a particle that is not there"));
     }
 
     void readSpeed(Words& words) {
@@ -1467,7 +1499,8 @@ private:
         if (!m_body.avatar || m_body.avatar->surface.triangles.size() == m_body.triangles) {
             throw Problem{"there is a triangle more than the avatar announces"};
         }
-        m_body.avatar->surface.triangles.push_back(readTriangle(words, m_body.points, "a triangle of the avatar names a point that is not there"));
+        m_body.avatar->surface.triangles.push_back(
+            readTriangle(words, m_body.points, "a triangle of the avatar names a point that is not there"));
     }
 
     // The word is all of its line; that nothing follows it is checked as for every line.
@@ -1477,15 +1510,15 @@ private:
     SceneState m_state;
     ReadingDrape m_drape;
     ReadingAvatar m_body;
-    std::vector<uint32_t> m_seen;      // every id read so far
-    std::optional<PanelId> m_panel;    // the panel the "op" lines belong to
+    std::vector<uint32_t> m_seen;    // every id read so far
+    std::optional<PanelId> m_panel;  // the panel the "op" lines belong to
     std::size_t m_lineNumber = 0;
-    bool m_fabricsRead = false;        // a fabric of the file has taken the place of a new document's
-    long long m_version = 0;           // as the first line says; 0 until it has been read
-    bool m_ended = false;              // the last line has come
+    bool m_fabricsRead = false;  // a fabric of the file has taken the place of a new document's
+    long long m_version = 0;     // as the first line says; 0 until it has been read
+    bool m_ended = false;        // the last line has come
 };
 
-} // namespace
+}  // namespace
 
 std::variant<SavedScene, FileError> fromText(std::string_view text) { return Reader().read(text); }
 
@@ -1502,7 +1535,8 @@ enum class Written : uint8_t { All, NotOpened, NotAll };
 // empty or half.
 #ifdef _WIN32
 
-Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
+Written writeToDisk(const std::filesystem::path& file,
+                    std::string_view text) {
     void* const opened = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) {
         return Written::NotOpened;
@@ -1520,13 +1554,15 @@ Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
 }
 
 // Puts the file `from` in the place of `to` in one step, which the disk has when it returns.
-bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to) {
+bool moveOver(const std::filesystem::path& from,
+              const std::filesystem::path& to) {
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
 #else
 
-Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
+Written writeToDisk(const std::filesystem::path& file,
+                    std::string_view text) {
     const int opened = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (opened < 0) {
         return Written::NotOpened;
@@ -1545,7 +1581,8 @@ Written writeToDisk(const std::filesystem::path& file, std::string_view text) {
 }
 
 // Puts the file `from` in the place of `to` in one step, which the disk has when it returns.
-bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to) {
+bool moveOver(const std::filesystem::path& from,
+              const std::filesystem::path& to) {
     std::error_code failed;
     std::filesystem::rename(from, to, failed);
     if (failed) {
@@ -1564,7 +1601,8 @@ bool moveOver(const std::filesystem::path& from, const std::filesystem::path& to
 // As moveOver. On Windows that fails while another program holds `to`, which may
 // be only for a moment, so it is tried again after growing waits, about half a
 // second in all.
-bool replaceFile(const std::filesystem::path& from, const std::filesystem::path& to) {
+bool replaceFile(const std::filesystem::path& from,
+                 const std::filesystem::path& to) {
     using std::chrono::milliseconds;
     bool moved = moveOver(from, to);
     for (milliseconds wait{1}; !moved && wait <= milliseconds{256}; wait *= 2) {
@@ -1574,11 +1612,12 @@ bool replaceFile(const std::filesystem::path& from, const std::filesystem::path&
     return moved;
 }
 
-} // namespace
+}  // namespace
 
 std::filesystem::path filePath(std::string_view utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
 
-std::string writeFile(const std::string& path, std::string_view text) {
+std::string writeFile(const std::string& path,
+                      std::string_view text) {
     const std::filesystem::path target = filePath(path);
     std::filesystem::path beside = target;
     beside += ".saving";
@@ -1598,7 +1637,11 @@ std::string writeFile(const std::string& path, std::string_view text) {
     return {};
 }
 
-std::string save(const Document& doc, const std::string& path, const SceneState& state) { return writeFile(path, toText(doc, state)); }
+std::string save(const Document& doc,
+                 const std::string& path,
+                 const SceneState& state) {
+    return writeFile(path, toText(doc, state));
+}
 
 std::variant<SavedScene, FileError> open(const std::string& path) {
     // All of it at once, into a string of its size: running out of memory is then
@@ -1616,4 +1659,4 @@ std::variant<SavedScene, FileError> open(const std::string& path) {
     return fromText(text);
 }
 
-} // namespace twintailor
+}  // namespace twintailor

@@ -11,7 +11,8 @@ namespace twintailor {
 namespace {
 
 // How many straight pieces stand in for an edge.
-int piecesFor(const Edge& e, double tolerance) {
+int piecesFor(const Edge& e,
+              double tolerance) {
     if (e.cubic) {
         return 48;
     }
@@ -28,9 +29,11 @@ int piecesFor(const Edge& e, double tolerance) {
 constexpr double foldedBackFrom = 160.0;  // degrees: a crease turned this far lays the cloth over itself
 constexpr double acrossAtMost = 0.2;      // of a straight edge's way along a crease's: a fold this near across it keeps the edge in line
 
-} // namespace
+}  // namespace
 
-std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double tolerance) {
+std::vector<Vec2> edgePoints(const Pattern& pattern,
+                             const Edge& edge,
+                             double tolerance) {
     const int pieces = piecesFor(edge, tolerance);
     std::vector<Vec2> points;
     for (int i = 0; i <= pieces; ++i) {
@@ -39,7 +42,8 @@ std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double to
     return points;
 }
 
-std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
+std::vector<Vec2> outlinePoints(const Pattern& pattern,
+                                double tolerance) {
     std::vector<Vec2> points;
     for (const Edge& e : pattern.edges) {
         const int pieces = piecesFor(e, tolerance);
@@ -50,7 +54,8 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
     return points;
 }
 
-Vec2 pointOnLine(const InternalLine& line, double t) {
+Vec2 pointOnLine(const InternalLine& line,
+                 double t) {
     if (t <= 0.0) {
         return line.start;
     }
@@ -86,7 +91,8 @@ Vec2 topOfLine(const InternalLine& line) {
     return pointOnLine(line, 0.5);
 }
 
-std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
+std::vector<Vec2> linePoints(const InternalLine& line,
+                             double tolerance) {
     if (!line.flat.empty()) {
         return line.flat;
     }
@@ -104,11 +110,15 @@ std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
     return points;
 }
 
-Vec2 midpoint(const Pattern& pattern, const Edge& edge) { return outline::pointAt(pattern, edge, 0.5); }
+Vec2 midpoint(const Pattern& pattern,
+              const Edge& edge) {
+    return outline::pointAt(pattern, edge, 0.5);
+}
 
 std::optional<Bounds> bounds(const Pattern& pattern) { return bounds(outlinePoints(pattern)); }
 
-std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point) {
+std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern,
+                                             Vec2 point) {
     const std::optional<outline::Place> found = outline::nearest(pattern, point);
     if (!found) {
         return std::nullopt;
@@ -117,7 +127,9 @@ std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point)
     return OutlinePoint{edge.name, found->along, outline::pointAt(pattern, edge, found->along)};
 }
 
-double fractionAlong(const Pattern& pattern, const Edge& edge, Vec2 point) {
+double fractionAlong(const Pattern& pattern,
+                     const Edge& edge,
+                     Vec2 point) {
     const std::vector<Vec2> points = edgePoints(pattern, edge);
     double whole = 0.0, before = 0.0, nearest = -1.0;
     for (std::size_t i = 1; i < points.size(); ++i) {
@@ -133,7 +145,8 @@ double fractionAlong(const Pattern& pattern, const Edge& edge, Vec2 point) {
     return whole > 0.0 ? before / whole : 0.0;
 }
 
-bool encloses(const Pattern& pattern, Vec2 point) {
+bool encloses(const Pattern& pattern,
+              Vec2 point) {
     const std::vector<Vec2> polygon = outlinePoints(pattern);
     bool inside = false;
     for (std::size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
@@ -145,7 +158,8 @@ bool encloses(const Pattern& pattern, Vec2 point) {
     return inside;
 }
 
-std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge) {
+std::optional<CubicCurve> cubicFromArc(const Pattern& pattern,
+                                       const Edge& edge) {
     if (!edge.arc || outline::wholeTurn(edge)) {
         return std::nullopt;
     }
@@ -159,7 +173,8 @@ std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge)
     return CubicCurve{start + heading(start) * reach, end - heading(end) * reach};
 }
 
-Pattern turned(const Pattern& pattern, double degrees) {
+Pattern turned(const Pattern& pattern,
+               double degrees) {
     if (degrees == 0.0) {
         return pattern;
     }
@@ -178,7 +193,8 @@ PleatLines linesOf(const Pleat& pleat) {
         return *pleat.centre + normalized(a + b - *pleat.centre * 2.0) * length(a - *pleat.centre);
     };
     const std::array<Vec2, 3> middle{halfway(pleat.start, pleat.end), halfway(pleat.hipStart, pleat.hipEnd), pleat.farMiddle};
-    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd, pleat.lines} : PleatLines{atEnd, middle, atStart, {pleat.lines[2], pleat.lines[1], pleat.lines[0]}};
+    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd, pleat.lines}
+                             : PleatLines{atEnd, middle, atStart, {pleat.lines[2], pleat.lines[1], pleat.lines[0]}};
 }
 
 std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
@@ -198,7 +214,8 @@ std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
             share = 1.0;
         }
         if (share * toTheHip >= least) {
-            stitches.push_back({{lines.fold[0], lines.fold[0] + (lines.fold[1] - lines.fold[0]) * share}, {lines.laidOn[0], lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * share}});
+            stitches.push_back({{lines.fold[0], lines.fold[0] + (lines.fold[1] - lines.fold[0]) * share},
+                                {lines.laidOn[0], lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * share}});
         }
     }
     const double foldUnder = length(lines.fold[2] - lines.fold[1]), laidOnUnder = length(lines.laidOn[2] - lines.laidOn[1]);
@@ -209,7 +226,8 @@ std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
     if (std::min(foldUnder, laidOnUnder) - under < least) {
         under = std::min(foldUnder, laidOnUnder);
     }
-    stitches.push_back({{lines.fold[1], lines.fold[1] + (lines.fold[2] - lines.fold[1]) * (under / foldUnder)}, {lines.laidOn[1], lines.laidOn[1] + (lines.laidOn[2] - lines.laidOn[1]) * (under / laidOnUnder)}});
+    stitches.push_back({{lines.fold[1], lines.fold[1] + (lines.fold[2] - lines.fold[1]) * (under / foldUnder)},
+                        {lines.laidOn[1], lines.laidOn[1] + (lines.laidOn[2] - lines.laidOn[1]) * (under / laidOnUnder)}});
     return stitches;
 }
 
@@ -228,7 +246,8 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
         }
         bool seen = false;
         for (std::size_t k = 0; k + 1 < done.size(); k += 2) {
-            seen = seen || (std::abs(cross(done[k + 1], along)) < 1e-6 && std::abs(cross(done[k + 1], pleat.hipStart - done[k])) < outline::tolerance);
+            seen = seen || (std::abs(cross(done[k + 1], along)) < 1e-6 &&
+                            std::abs(cross(done[k + 1], pleat.hipStart - done[k])) < outline::tolerance);
         }
         if (seen) {
             continue;
@@ -251,7 +270,8 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
         }
         HipLine line{pleat.hipStart + along * low, pleat.hipStart + along * high, high - low};
         for (const Pleat& other : pattern.pleats) {
-            if (std::abs(cross(along, other.hipStart - pleat.hipStart)) < outline::tolerance && std::abs(cross(along, other.hipEnd - pleat.hipStart)) < outline::tolerance) {
+            if (std::abs(cross(along, other.hipStart - pleat.hipStart)) < outline::tolerance &&
+                std::abs(cross(along, other.hipEnd - pleat.hipStart)) < outline::tolerance) {
                 // Only what the panel has of it: a pleat cut through is partly another panel's.
                 const double a = dot(other.hipStart - pleat.hipStart, along), b = dot(other.hipEnd - pleat.hipStart, along);
                 line.folded -= std::max(0.0, std::min(std::max(a, b), high) - std::max(std::min(a, b), low));
@@ -262,17 +282,21 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
     return lines;
 }
 
-double foldAngleAt(const InternalLine& line, Vec2 point) {
+double foldAngleAt(const InternalLine& line,
+                   Vec2 point) {
     if (!line.fold) {
         return 0.0;
     }
-    const bool startIsUpper = line.start.y > line.end.y + outline::tolerance || (line.start.y > line.end.y - outline::tolerance && line.start.x <= line.end.x);
+    const bool startIsUpper =
+        line.start.y > line.end.y + outline::tolerance || (line.start.y > line.end.y - outline::tolerance && line.start.x <= line.end.x);
     const Vec2 upper = startIsUpper ? line.start : line.end, down = (startIsUpper ? line.end : line.start) - upper;
     const double share = dot(down, down) > 0.0 ? std::clamp(dot(point - upper, down) / dot(down, down), 0.0, 1.0) : 0.0;
     return std::copysign(std::clamp(std::abs(line.fold->angle) - line.fold->opens * share, 0.0, 180.0), line.fold->angle);
 }
 
-double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
+double foldAngleAt(const Pleat& pleat,
+                   std::size_t fold,
+                   Vec2 point) {
     const PleatLines lines = linesOf(pleat);
     const std::array<Vec2, 3>& line = fold == 0 ? lines.fold : lines.inner;
     // How far along the fold, from the pleated edge through the hip line: on the stretch the point is nearest to.
@@ -282,7 +306,8 @@ double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
         return dot(way, way) > 0.0 ? std::clamp(dot(point - from, way) / dot(way, way), 0.0, 1.0) : 0.0;
     };
     const double onAbove = on(line[0], line[1]), onBelow = on(line[1], line[2]);
-    const bool isBelow = above < outline::tolerance || length(point - (line[1] + (line[2] - line[1]) * onBelow)) < length(point - (line[0] + (line[1] - line[0]) * onAbove));
+    const bool isBelow = above < outline::tolerance || length(point - (line[1] + (line[2] - line[1]) * onBelow)) <
+                                                           length(point - (line[0] + (line[1] - line[0]) * onAbove));
     const double whole = above + below;
     const double share = whole > 0.0 ? (isBelow ? above + below * onBelow : above * onAbove) / whole : 0.0;
     const Fold& pressed = pleat.pressed[fold];
@@ -292,7 +317,9 @@ double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
 namespace {
 
 // Whether a point lies on an edge, its ends included, whatever its shape.
-bool liesOn(const Pattern& pattern, const Edge& edge, Vec2 p) {
+bool liesOn(const Pattern& pattern,
+            const Edge& edge,
+            Vec2 p) {
     if (length(p - pattern.vertices[edge.start].position) < 1e-5 || length(p - pattern.vertices[edge.end].position) < 1e-5) {
         return true;
     }
@@ -300,9 +327,10 @@ bool liesOn(const Pattern& pattern, const Edge& edge, Vec2 p) {
     return found && found->edge == edge.name && length(found->position - p) < 1e-5;
 }
 
-} // namespace
+}  // namespace
 
-std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge) {
+std::vector<FoldedBack> foldedBack(const Pattern& pattern,
+                                   const Edge& edge) {
     if (edge.seam) {
         return {};
     }
@@ -333,7 +361,8 @@ std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge) {
     return folds;
 }
 
-std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern,
+                                 const Edge& edge) {
     if (edge.seam) {
         return {};
     }
@@ -355,7 +384,8 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
             // the side across, each wider than the last; an edge a cut left wholly between them, whole.
             const double turn = cross(pleat.start - *pleat.centre, pleat.end - *pleat.centre);
             const auto between = [&](Vec2 p) {
-                return cross(pleat.start - *pleat.centre, p - *pleat.centre) * turn > 0.0 && cross(p - *pleat.centre, pleat.end - *pleat.centre) * turn > 0.0;
+                return cross(pleat.start - *pleat.centre, p - *pleat.centre) * turn > 0.0 &&
+                       cross(p - *pleat.centre, pleat.end - *pleat.centre) * turn > 0.0;
             };
             for (const auto& [from, to] : {std::pair{pleat.start, pleat.end}, std::pair{pleat.farStart, pleat.farEnd}}) {
                 if (length(to - from) < outline::tolerance) {
@@ -383,13 +413,16 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
                 continue;
             }
             const double farWide = dot(pleat.farEnd - pleat.farStart, along);
-            const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
+            const auto between = [&](Vec2 p) {
+                return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5;
+            };
             if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {
                 const double atStart = fractionAlong(pattern, edge, pleat.farStart), atEnd = fractionAlong(pattern, edge, pleat.farEnd);
                 if (std::abs(atEnd - atStart) > 1e-9) {
                     spans.push_back({std::min(atStart, atEnd), std::max(atStart, atEnd)});
                 }
-            } else if (farWide > outline::tolerance && between(a) && between(b) && (onIt(pleat.farStart) || onIt(pleat.farEnd) || onIt(pleat.farMiddle))) {
+            } else if (farWide > outline::tolerance && between(a) && between(b) &&
+                       (onIt(pleat.farStart) || onIt(pleat.farEnd) || onIt(pleat.farMiddle))) {
                 spans.push_back({0.0, 1.0});
             }
             continue;
@@ -461,4 +494,4 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     return spans;
 }
 
-} // namespace twintailor
+}  // namespace twintailor

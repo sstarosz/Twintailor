@@ -56,14 +56,16 @@ float microseconds(Clock::duration time) { return std::chrono::duration<float, s
 
 unsigned coresToActFor = 0;  // 0: this machine's own
 
-} // namespace
+}  // namespace
 
 // The library asks the standard library how many cores there are. Where that answer can be replaced, as in GCC's, the pieces
 // are cut for any number of them.
 #if defined(__GLIBCXX__) && defined(__linux__)
 #include <unistd.h>
 constexpr bool actsForOthers = true;
-unsigned std::thread::hardware_concurrency() noexcept { return coresToActFor != 0 ? coresToActFor : static_cast<unsigned>(sysconf(_SC_NPROCESSORS_ONLN)); }
+unsigned std::thread::hardware_concurrency() noexcept {
+    return coresToActFor != 0 ? coresToActFor : static_cast<unsigned>(sysconf(_SC_NPROCESSORS_ONLN));
+}
 #else
 constexpr bool actsForOthers = false;
 #endif
@@ -71,7 +73,11 @@ constexpr bool actsForOthers = false;
 namespace twintailor::sim {
 
 // The library's own spreadOverWorkers, which CMakeLists.txt compiles into this program by this name.
-void spreadOverTheLibrarysWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy);
+void spreadOverTheLibrarysWorkers(std::size_t count,
+                                  void (*call)(const void*,
+                                               std::size_t),
+                                  const void* work,
+                                  WhenBusy whenBusy);
 
 namespace {
 
@@ -79,15 +85,15 @@ using PartTimes = std::array<double, stepParts>;
 
 // One call of spread(), and what came before it on the one core since the call before.
 struct Round {
-    float before = 0.0F;    // microseconds
-    float whole = 0.0F;     // as it took, on however many cores
+    float before = 0.0F;  // microseconds
+    float whole = 0.0F;   // as it took, on however many cores
     uint32_t pieces = 0;
 };
 // Some steps, timed piece by piece. The last round is what came after the last call, and has no pieces.
 struct Timed {
     std::vector<Round> rounds;
-    std::vector<float> pieces;      // microseconds, of all rounds
-    std::vector<PartTimes> parts;   // milliseconds: what the step put down to each part between this round and the one before
+    std::vector<float> pieces;     // microseconds, of all rounds
+    std::vector<PartTimes> parts;  // milliseconds: what the step put down to each part between this round and the one before
     void empty() { rounds.clear(), pieces.clear(), parts.clear(); }
 };
 
@@ -100,7 +106,8 @@ struct Recorder {
     std::thread::id caller{};
     PartTimes before{};
 
-    void endRound(Clock::time_point began, uint32_t pieces) {
+    void endRound(Clock::time_point began,
+                  uint32_t pieces) {
         const Clock::time_point now = Clock::now();
         PartTimes& by = to->parts.emplace_back(cloth->lastStep().milliseconds);  // nothing is put down during a round
         for (std::size_t k = 0; k < stepParts; ++k) {
@@ -112,10 +119,12 @@ struct Recorder {
 } recorder;
 
 struct TimedWork {
-    void (*call)(const void*, std::size_t);
+    void (*call)(const void*,
+                 std::size_t);
     const void* work;
     float* times;
-    static void one(const void* given, std::size_t i) {
+    static void one(const void* given,
+                    std::size_t i) {
         const auto& self = *static_cast<const TimedWork*>(given);
         const Clock::time_point from = Clock::now();
         self.call(self.work, i);
@@ -123,10 +132,14 @@ struct TimedWork {
     }
 };
 
-} // namespace
+}  // namespace
 
 // Takes the library's place: every spread() comes here.
-void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work, WhenBusy whenBusy) {
+void spreadOverWorkers(std::size_t count,
+                       void (*call)(const void*,
+                                    std::size_t),
+                       const void* work,
+                       WhenBusy whenBusy) {
     const bool timed = recorder.to && std::this_thread::get_id() == recorder.caller;
     if (!timed) {
         if (recorder.lastFirst) {
@@ -158,7 +171,7 @@ void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t)
     recorder.endRound(began, static_cast<uint32_t>(count));
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim
 
 namespace {
 
@@ -199,14 +212,17 @@ struct Places {
     bool sewing = false;
     std::vector<uint32_t> draped;
 };
-void write(const std::filesystem::path& path, const ClothMesh& mesh, const Cloth& cloth) {
+void write(const std::filesystem::path& path,
+           const ClothMesh& mesh,
+           const Cloth& cloth) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, cloth.time());
     keeping::write(out, cloth.sewing());
     keeping::writeAll(out, cloth.draped());
     keeping::writePlaces(out, mesh, cloth.positions());
 }
-std::optional<Places> read(const std::filesystem::path& path, const ClothMesh& mesh) {
+std::optional<Places> read(const std::filesystem::path& path,
+                           const ClothMesh& mesh) {
     std::ifstream in(path, std::ios::binary);
     Places places;
     if (!keeping::read(in, places.time) || !keeping::read(in, places.sewing) || !keeping::readAll(in, places.draped)) {
@@ -230,7 +246,9 @@ struct Kept {
 };
 
 // False if the run was not of the same pieces: then the least of each means nothing.
-bool keep(Kept& kept, const Timed& run, double whole) {
+bool keep(Kept& kept,
+          const Timed& run,
+          double whole) {
     kept.wholes.push_back(whole);
     if (kept.wholes.size() == 1) {
         kept.least = run;
@@ -265,7 +283,12 @@ std::uint64_t whereIs(const Cloth& cloth) {
 }
 
 // `run` is given only to keep its memory from run to run: growing would be timed.
-bool time(Kept& kept, Timed& run, const Cloth& start, const Moment& moment, const Body& body, bool oneAfterAnother) {
+bool time(Kept& kept,
+          Timed& run,
+          const Cloth& start,
+          const Moment& moment,
+          const Body& body,
+          bool oneAfterAnother) {
     Cloth cloth = start;
     recorder = {.cloth = &cloth, .oneAfterAnother = oneAfterAnother, .caller = std::this_thread::get_id()};
     for (int k = 0; k < moment.warmUp; ++k) {
@@ -285,14 +308,17 @@ bool time(Kept& kept, Timed& run, const Cloth& start, const Moment& moment, cons
     recorder = {};
     const std::uint64_t where = whereIs(cloth);
     if (kept.wholes.empty()) {
-        kept.where = where, kept.pairs = cloth.lastStep().pairsLookedAt, kept.substeps = static_cast<std::uint64_t>(cloth.lastStep().substeps);
+        kept.where = where, kept.pairs = cloth.lastStep().pairsLookedAt,
+        kept.substeps = static_cast<std::uint64_t>(cloth.lastStep().substeps);
     }
     return keep(kept, run, whole) && where == kept.where;
 }
 
 // Where the cloth is after the same steps with the pieces worked on in the other order. Pieces that share nothing give the
 // same cloth in any order; two that do would, on two cores, give another cloth now and then.
-std::uint64_t backwards(const Cloth& start, const Moment& moment, const Body& body) {
+std::uint64_t backwards(const Cloth& start,
+                        const Moment& moment,
+                        const Body& body) {
     Cloth cloth = start;
     recorder = {.lastFirst = true};
     for (int k = 0; k < moment.warmUp + moment.timed; ++k) {
@@ -305,7 +331,8 @@ std::uint64_t backwards(const Cloth& start, const Moment& moment, const Body& bo
 std::size_t threadsOf(unsigned cores) { return cores > 2 ? cores - 1 : 1; }  // as threadsToUse()
 
 // How long the pieces take on so many threads, each taking the next piece as it finishes one.
-double dealtOut(std::span<const float> pieces, std::size_t threads) {
+double dealtOut(std::span<const float> pieces,
+                std::size_t threads) {
     if (threads <= 1 || pieces.size() <= 1) {
         return std::accumulate(pieces.begin(), pieces.end(), 0.0);
     }
@@ -326,23 +353,28 @@ double dealtOut(std::span<const float> pieces, std::size_t threads) {
 // Milliseconds a step, by part.
 struct Cost {
     PartTimes parts{};
-    double alone = 0.0;    // of it, what only one core works on
-    double pieces = 0.0;   // the pieces' work, on all cores together
-    double rounds = 0.0;   // how many a step
+    double alone = 0.0;   // of it, what only one core works on
+    double pieces = 0.0;  // the pieces' work, on all cores together
+    double rounds = 0.0;  // how many a step
     double whole() const { return std::accumulate(parts.begin(), parts.end(), 0.0); }
 };
 
 // The parts of a step that Solver::onEach shares out by pieces of the cloth, several in one round.
 constexpr bool byPieces(std::size_t part) {
-    constexpr std::array those{StepPart::Move, StepPart::Bends, StepPart::Edges, StepPart::Folds, StepPart::Friction, StepPart::Speed, StepPart::SlowBending};
+    constexpr std::array those{StepPart::Move,     StepPart::Bends, StepPart::Edges,      StepPart::Folds,
+                               StepPart::Friction, StepPart::Speed, StepPart::SlowBending};
     return std::ranges::contains(those, static_cast<StepPart>(part));
 }
 
 // Adds up the rounds. The solver puts its time down to its parts now and then, between rounds: what has passed until then is
 // divided as it says, and what has passed since its last word waits for the next.
-Cost costOf(const Kept& kept, int steps, std::size_t threads, bool asItTook) {
+Cost costOf(const Kept& kept,
+            int steps,
+            std::size_t threads,
+            bool asItTook) {
     Cost cost;
-    double shared = 0.0, sharedHere = 0.0, alone = 0.0;  // ms that wait: rounds, as they are dealt out and as they were timed, and one core's work
+    double shared = 0.0, sharedHere = 0.0,
+           alone = 0.0;  // ms that wait: rounds, as they are dealt out and as they were timed, and one core's work
     std::size_t first = 0;
     for (std::size_t r = 0; r < kept.least.rounds.size(); ++r) {
         const Round& round = kept.least.rounds[r];
@@ -357,7 +389,9 @@ Cost costOf(const Kept& kept, int steps, std::size_t threads, bool asItTook) {
             const double later = std::clamp(sharedHere + alone - all, 0.0, static_cast<double>(round.before) / 1000.0), now = alone - later;
             const bool apart = ofPieces > 0.0 && ofPieces < all;
             for (std::size_t k = 0; k < stepParts; ++k) {
-                cost.parts[k] += (apart ? (byPieces(k) ? shared * said[k] / ofPieces : now * said[k] / (all - ofPieces)) : (shared + now) * said[k] / all) / steps;
+                cost.parts[k] += (apart ? (byPieces(k) ? shared * said[k] / ofPieces : now * said[k] / (all - ofPieces))
+                                        : (shared + now) * said[k] / all) /
+                                 steps;
             }
             shared = sharedHere = 0.0;
             alone = later;
@@ -384,15 +418,18 @@ struct File {
 };
 
 constexpr std::uint64_t format = 1;
-void write(const std::filesystem::path& path, const File& file) {
+void write(const std::filesystem::path& path,
+           const File& file) {
     std::ofstream out(path, std::ios::binary);
     keeping::write(out, format);
     keeping::write(out, file.cores);
     for (const auto& [name, ofCores] : file.costs) {
         for (const auto& [cores, kept] : ofCores) {
             keeping::writeAll(out, std::vector<char>(name.begin(), name.end()));
-            keeping::write(out, cores), keeping::write(out, kept.where), keeping::write(out, kept.pairs), keeping::write(out, kept.substeps);
-            keeping::writeAll(out, kept.wholes), keeping::writeAll(out, kept.least.rounds), keeping::writeAll(out, kept.least.pieces), keeping::writeAll(out, kept.least.parts);
+            keeping::write(out, cores), keeping::write(out, kept.where), keeping::write(out, kept.pairs),
+                keeping::write(out, kept.substeps);
+            keeping::writeAll(out, kept.wholes), keeping::writeAll(out, kept.least.rounds), keeping::writeAll(out, kept.least.pieces),
+                keeping::writeAll(out, kept.least.parts);
         }
     }
 }
@@ -406,8 +443,9 @@ std::optional<File> readCosts(const std::filesystem::path& path) {
     for (std::vector<char> name; keeping::readAll(in, name);) {
         unsigned cores = 0;
         Kept kept;
-        if (!keeping::read(in, cores) || !keeping::read(in, kept.where) || !keeping::read(in, kept.pairs) || !keeping::read(in, kept.substeps) || !keeping::readAll(in, kept.wholes) ||
-            !keeping::readAll(in, kept.least.rounds) || !keeping::readAll(in, kept.least.pieces) || !keeping::readAll(in, kept.least.parts)) {
+        if (!keeping::read(in, cores) || !keeping::read(in, kept.where) || !keeping::read(in, kept.pairs) ||
+            !keeping::read(in, kept.substeps) || !keeping::readAll(in, kept.wholes) || !keeping::readAll(in, kept.least.rounds) ||
+            !keeping::readAll(in, kept.least.pieces) || !keeping::readAll(in, kept.least.parts)) {
             return std::nullopt;
         }
         file.costs[std::string(name.begin(), name.end())][cores] = std::move(kept);
@@ -420,20 +458,36 @@ double middleOf(std::vector<double> values) {
     return values[values.size() / 2];
 }
 
-std::string against(double now, double before) { return before > 0.0 ? std::format("{:+6.1f}%", 100.0 * (now / before - 1.0)) : std::string(7, ' '); }
+std::string against(double now,
+                    double before) {
+    return before > 0.0 ? std::format("{:+6.1f}%", 100.0 * (now / before - 1.0)) : std::string(7, ' ');
+}
 
-void print(const std::string& name, unsigned machine, const std::map<unsigned, Kept>& now, const std::map<unsigned, Kept>* before, int steps, bool byPart) {
+void print(const std::string& name,
+           unsigned machine,
+           const std::map<unsigned, Kept>& now,
+           const std::map<unsigned, Kept>* before,
+           int steps,
+           bool byPart) {
     const Kept& any = now.begin()->second;
-    std::printf("\n%s: %llu sub-steps, %llu pairs of near cloth%s\n", name.c_str(), static_cast<unsigned long long>(any.substeps), static_cast<unsigned long long>(any.pairs),
-                !before ? "" : before->begin()->second.where == any.where ? "; the cloth goes the same way in both" : "; the cloth goes ANOTHER way than before");
+    std::printf("\n%s: %llu sub-steps, %llu pairs of near cloth%s\n", name.c_str(), static_cast<unsigned long long>(any.substeps),
+                static_cast<unsigned long long>(any.pairs),
+                !before                                      ? ""
+                : before->begin()->second.where == any.where ? "; the cloth goes the same way in both"
+                                                             : "; the cloth goes ANOTHER way than before");
     std::vector<std::pair<Cost, std::optional<Cost>>> columns;
     std::string head = std::format("  {:<24}", "ms a step");
     for (const auto& [cores, kept] : now) {
         const std::size_t threads = threadsOf(cores == 0 ? machine : cores);
         const bool asItTook = cores == 0;
         const Kept* const old = before && before->contains(cores) ? &before->at(cores) : nullptr;
-        columns.emplace_back(costOf(kept, steps, threads, asItTook), old ? std::optional(costOf(*old, steps, threads, asItTook)) : std::nullopt);
-        head += std::format("{:>9}{}", asItTook ? "measured" : cores == 1 ? "1 core" : std::format("{} cores", cores), old ? "  change" : "");
+        columns.emplace_back(costOf(kept, steps, threads, asItTook),
+                             old ? std::optional(costOf(*old, steps, threads, asItTook)) : std::nullopt);
+        head += std::format("{:>9}{}",
+                            asItTook     ? "measured"
+                            : cores == 1 ? "1 core"
+                                         : std::format("{} cores", cores),
+                            old ? "  change" : "");
     }
     std::printf("%s\n", head.c_str());
     const auto row = [&](std::string_view of, const auto& value) {
@@ -474,9 +528,11 @@ void print(const std::string& name, unsigned machine, const std::map<unsigned, K
     row("  times work is dealt out", [](const Cost& cost) { return cost.rounds; });
     if (const auto real = now.find(0); real != now.end()) {
         const auto modelled = now.find(machine);
-        std::printf("  Whole steps here, %u cores: middle %.2f, least %.2f of %zu runs", machine, middleOf(real->second.wholes), std::ranges::min(real->second.wholes), real->second.wholes.size());
+        std::printf("  Whole steps here, %u cores: middle %.2f, least %.2f of %zu runs", machine, middleOf(real->second.wholes),
+                    std::ranges::min(real->second.wholes), real->second.wholes.size());
         if (modelled != now.end()) {
-            const Cost took = costOf(real->second, steps, threadsOf(machine), true), dealt = costOf(modelled->second, steps, threadsOf(machine), false);
+            const Cost took = costOf(real->second, steps, threadsOf(machine), true),
+                       dealt = costOf(modelled->second, steps, threadsOf(machine), false);
             std::printf(". The pieces take %.2f times as long side by side as one after another", took.pieces / dealt.pieces);
         }
         std::printf(".\n");
@@ -489,9 +545,10 @@ std::optional<unsigned> numberIn(std::string_view text) {
     return error == std::errc() && end == text.data() + text.size() ? std::optional(number) : std::nullopt;
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     const unsigned machine = std::thread::hardware_concurrency();
     std::filesystem::path folder;
     std::string name = "now", beside;
@@ -557,7 +614,8 @@ int main(int argc, char** argv) {
     }
 
     for (const unsigned sample : samples) {
-        Scene scene = sample == 0 ? fallingSheets() : Scene{.name = session::samples()[sample - 1].name, .doc = session::samples()[sample - 1].build()};
+        Scene scene = sample == 0 ? fallingSheets()
+                                  : Scene{.name = session::samples()[sample - 1].name, .doc = session::samples()[sample - 1].build()};
         if (distance) {
             for (const PanelId panel : scene.doc.panels()) {
                 scene.doc.setParticleDistance(panel, *distance);
@@ -579,7 +637,8 @@ int main(int argc, char** argv) {
             if (runs > 0) {
                 Cloth start = fresh;
                 if (moment.steps > 0) {
-                    const std::filesystem::path at = folder / std::format("{}{}-{}.places", sample, distance ? std::format("-{:g}cm", *distance) : "", moment.steps);
+                    const std::filesystem::path at =
+                        folder / std::format("{}{}-{}.places", sample, distance ? std::format("-{:g}cm", *distance) : "", moment.steps);
                     if (!std::filesystem::exists(at)) {
                         if (!draped) {
                             draped = fresh;
@@ -600,7 +659,8 @@ int main(int argc, char** argv) {
                     Kept once;
                     time(once, run, start, moment, body, true);
                     coresToActFor = 0;
-                    std::printf("%s: %d steps made, their work cut for %u cores\n", of.c_str(), moment.warmUp + moment.timed, cores.front());
+                    std::printf("%s: %d steps made, their work cut for %u cores\n", of.c_str(), moment.warmUp + moment.timed,
+                                cores.front());
                     continue;
                 }
                 for (unsigned again = 0; again < runs; ++again) {
@@ -616,11 +676,18 @@ int main(int argc, char** argv) {
                         return std::fprintf(stderr, "%s: the cloth goes another way with other numbers of cores.\n", of.c_str()), 1;
                     }
                     if (!same) {
-                        return std::fprintf(stderr, "%s: two runs were not the same work, or not the same cloth. If the program was built anew, give another --name.\n", of.c_str()), 1;
+                        return std::fprintf(
+                                   stderr,
+                                   "%s: two runs were not the same work, or not the same cloth. If the program was built anew, give another --name.\n",
+                                   of.c_str()),
+                               1;
                     }
                 }
                 if (!counted && backwards(start, moment, body) != kept.at(0).where) {
-                    return std::fprintf(stderr, "%s: the cloth goes another way when the pieces of a round are worked on in the other order.\n", of.c_str()), 1;
+                    return std::fprintf(stderr,
+                                        "%s: the cloth goes another way when the pieces of a round are worked on in the other order.\n",
+                                        of.c_str()),
+                           1;
                 }
                 write(path, file);
             }

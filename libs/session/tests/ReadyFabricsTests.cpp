@@ -10,8 +10,7 @@
 using namespace twintailor;
 using namespace twintailor::session;
 
-TEST_CASE("the ready fabrics begin with the one a new document has, and no two share a name")
-{
+TEST_CASE("the ready fabrics begin with the one a new document has, and no two share a name") {
     const std::vector<Fabric>& ready = readyFabrics();
     REQUIRE(!ready.empty());
     EXPECT((ready.front() == Document{}.get(FabricId{})), "the first is a new document's");

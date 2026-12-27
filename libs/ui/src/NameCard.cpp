@@ -18,13 +18,15 @@ NameCard::NameCard(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // Every click on the bar stays on it: the table would take one for a click on empty table.
     setAttribute(Qt::WA_NoMousePropagation, true);
-    setStyleSheet(QString(
-        "#nameCard { background: transparent; }"
-        "#nameCard > QLabel { background: %6; border-radius: 4px; padding: 2px 4px; }"
-        "#nameCaption { color: %1; }"
-        "#nameCard QLineEdit { background: %2; color: %3; border: 1px solid %4; border-radius: 6px; padding: 5px 10px; font-size: 16px; font-weight: 500; selection-background-color: %4; selection-color: %2; }"
-        "#nameProblem { color: %5; background: %6; border-radius: 4px; padding: 3px 8px; }")
-                      .arg(theme::quiet.name(), theme::field.name(), theme::formula.name(), theme::selected.name(), theme::error.name(), theme::panel.name()));
+    setStyleSheet(
+        QString(
+            "#nameCard { background: transparent; }"
+            "#nameCard > QLabel { background: %6; border-radius: 4px; padding: 2px 4px; }"
+            "#nameCaption { color: %1; }"
+            "#nameCard QLineEdit { background: %2; color: %3; border: 1px solid %4; border-radius: 6px; padding: 5px 10px; font-size: 16px; font-weight: 500; selection-background-color: %4; selection-color: %2; }"
+            "#nameProblem { color: %5; background: %6; border-radius: 4px; padding: 3px 8px; }")
+            .arg(theme::quiet.name(), theme::field.name(), theme::formula.name(), theme::selected.name(), theme::error.name(),
+                 theme::panel.name()));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
@@ -101,7 +103,8 @@ void NameCard::keep() {
 
 void NameCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
-bool NameCard::eventFilter(QObject* watched, QEvent* event) {
+bool NameCard::eventFilter(QObject* watched,
+                           QEvent* event) {
     if (watched == m_field && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();
         if (key == Qt::Key_Escape) {
@@ -126,4 +129,4 @@ bool NameCard::eventFilter(QObject* watched, QEvent* event) {
     return QFrame::eventFilter(watched, event);
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

@@ -27,7 +27,8 @@ void print(const std::string& line) {
 #ifdef _WIN32
     const auto write = [](HANDLE to, const std::string& text) {
         DWORD written = 0;
-        return to != nullptr && to != INVALID_HANDLE_VALUE && WriteFile(to, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+        return to != nullptr && to != INVALID_HANDLE_VALUE &&
+               WriteFile(to, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
     };
     if (write(GetStdHandle(STD_OUTPUT_HANDLE), line + "\r\n")) {
         return;
@@ -46,9 +47,10 @@ void print(const std::string& line) {
 #endif
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     // Before Qt: no window, and nothing that needs a screen.
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
         print(twintailor::ui::versionLine().toStdString());

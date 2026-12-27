@@ -40,8 +40,8 @@ namespace {
 
 // What a skirt is cut to.
 struct Shaping {
-    double length = 30.0;    // cm
-    double fullness = 1.2;   // the skirt's width at its top, of the band's length
+    double length = 30.0;              // cm
+    double fullness = 1.2;             // the skirt's width at its top, of the band's length
     double above = 6.0, below = 14.7;  // the cone's radius at its top and at its foot, in cm
 };
 
@@ -60,12 +60,14 @@ struct Skirt {
     explicit Skirt(Shaping to = {}) : shaping(to) {
         doc.add(Seam::between({front, mirror.image(half.left())}, {back, whole.left()}));
         doc.add(Seam::between({band, round.left()}, {band, round.right()}));
-        doc.add(Seam{.a = {SeamStretch::whole({front, mirror.image(half.top())}), SeamStretch::whole({front, half.top()}), SeamStretch::whole({back, whole.top()})},
+        doc.add(Seam{.a = {SeamStretch::whole({front, mirror.image(half.top())}), SeamStretch::whole({front, half.top()}),
+                           SeamStretch::whole({back, whole.top()})},
                      .b = {SeamStretch::whole({band, round.bottom()}, false)}});
         doc.arrange(front, Arrangement{.placed = true, .at = {0, 52, 11.5}, .wrap = 175});
         doc.arrange(back, Arrangement{.placed = true, .at = {0, 52, -11.5}, .turn = 180, .wrap = 175});
         doc.arrange(band, Arrangement{.placed = true, .at = {0, 69.5, 8.7}, .wrap = 358});
-        doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "cone", .surface = tests::limb({0, 79, 0}, {0, 27, 0}, shaping.above, shaping.below, 48)}));
+        doc.setAvatar(std::make_shared<const Avatar>(
+            Avatar{.name = "cone", .surface = tests::limb({0, 79, 0}, {0, 27, 0}, shaping.above, shaping.below, 48)}));
         layOutOnTheTable(doc);
     }
 };
@@ -96,7 +98,9 @@ struct Hanging {
         static const SceneState hung = Hanging(Shaping{}).session.state();
         open(hung);
     }
-    Hanging(Shaping shaping, double seconds) : skirt(shaping) {
+    Hanging(Shaping shaping,
+            double seconds)
+        : skirt(shaping) {
         open({});
         play(seconds);
         draped = shapeOf(session);
@@ -105,7 +109,9 @@ struct Hanging {
         skirt.doc = saved.document;
         open(saved.state);
     }
-    explicit Hanging(Shaping shaping) : Hanging(shaping, 6.0) {
+    explicit Hanging(Shaping shaping)
+        : Hanging(shaping,
+                  6.0) {
         REQUIRE(sim::testing::crossings(*draped.mesh, draped.at) == 0);
     }
 
@@ -124,7 +130,8 @@ private:
 
 // How far any spot of the cloth has gone, in cm: a spot is the same as before when it is as far from the panel's
 // anchor, or else at the same place of the pattern.
-double furthest(const Shape& was, const Shape& is) {
+double furthest(const Shape& was,
+                const Shape& is) {
     const auto by = [&](bool fromAnchor) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.mesh->panels.size(); ++p) {
@@ -149,13 +156,18 @@ double furthest(const Shape& was, const Shape& is) {
 }
 
 // Runs a command that must succeed, and gives what it made.
-template <class Command> auto done(Session& session, const Command& command) {
+template <class Command>
+auto done(Session& session,
+          const Command& command) {
     auto made = session.run(command);
     INFO((made ? std::string() : made.error()));
     REQUIRE(made.has_value());
     return *made;
 }
-void setNumber(Session& session, OpId operation, std::string_view label, double value) {
+void setNumber(Session& session,
+               OpId operation,
+               std::string_view label,
+               double value) {
     for (const Field& field : fields(session.document().get(operation))) {
         if (field.label == label) {
             done(session, SetField{.field = OperationField{operation, field.id}, .value = Expr(value)});
@@ -165,9 +177,15 @@ void setNumber(Session& session, OpId operation, std::string_view label, double 
     FAIL("no such field: " << label);
 }
 LineRef lineLow(Hanging& in) {
-    return done(in.session, AddLine{.panel = in.skirt.back, .from = EdgePoint{in.skirt.whole.left(), 0.8}, .to = EdgePoint{in.skirt.whole.right(), 0.2}}).line.line();
+    return done(
+               in.session,
+               AddLine{.panel = in.skirt.back, .from = EdgePoint{in.skirt.whole.left(), 0.8}, .to = EdgePoint{in.skirt.whole.right(), 0.2}})
+        .line.line();
 }
-void creaseLow(Hanging& in, double degrees) { setNumber(in.session, done(in.session, FoldLine{in.skirt.back, lineLow(in)}).crease, "Angle", degrees); }
+void creaseLow(Hanging& in,
+               double degrees) {
+    setNumber(in.session, done(in.session, FoldLine{in.skirt.back, lineLow(in)}).crease, "Angle", degrees);
+}
 
 void splitAndSewn(Hanging& in) {
     const PanelId part = done(in.session, SplitPanel{in.skirt.back, lineLow(in)}).part;
@@ -186,8 +204,8 @@ constexpr std::size_t anyNumber = std::numeric_limits<std::size_t>::max();
 struct Operation {
     const char* name;
     std::function<void(Hanging&)> on;
-    double atOnce = 0.0, later = 0.0;     // cm any spot of the cloth may go, at once and in 2 seconds
-    std::size_t crossings = 5;            // places where cloth may go through cloth after those 2 seconds: a few come and go
+    double atOnce = 0.0, later = 0.0;  // cm any spot of the cloth may go, at once and in 2 seconds
+    std::size_t crossings = 5;         // places where cloth may go through cloth after those 2 seconds: a few come and go
     std::size_t crossingsAtOnce = 5;
 };
 
@@ -197,46 +215,91 @@ const std::vector<Operation>& operations() {
     static const std::vector<Operation> all{
         {"nothing", [](Hanging&) {}, 0.01, 5},
         {"a number typed again", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.waist, .value = 48_cm}); }, 0.01, 5},
-        {"a line inside a panel", [](Hanging& in) { done(in.session, AddLine{.panel = in.skirt.back, .from = Vec2{8, 12}, .to = Vec2{20, 12}}); }, 0.01, 5},
+        {"a line inside a panel",
+         [](Hanging& in) { done(in.session, AddLine{.panel = in.skirt.back, .from = Vec2{8, 12}, .to = Vec2{20, 12}}); }, 0.01, 5},
         {"a line from side to side", [](Hanging& in) { lineLow(in); }, 0.8, 5},
-        {"a line on a mirrored half", [](Hanging& in) { done(in.session, AddLine{.panel = in.skirt.front, .from = EdgePoint{in.skirt.half.left(), 0.7}, .to = EdgePoint{in.skirt.half.right(), 0.3}}); }, 0.8, 9},
+        {"a line on a mirrored half",
+         [](Hanging& in) {
+             done(in.session, AddLine{.panel = in.skirt.front,
+                                      .from = EdgePoint{in.skirt.half.left(), 0.7},
+                                      .to = EdgePoint{in.skirt.half.right(), 0.3}});
+         },
+         0.8, 9},
         {"a crease of 0 degrees", [](Hanging& in) { creaseLow(in, 0.0); }, 0.8, 5},
         {"a crease of 10 degrees", [](Hanging& in) { creaseLow(in, 10.0); }, 0.8, 5},
         {"a crease of -90 degrees", [](Hanging& in) { creaseLow(in, -90.0); }, 0.8, 6},
         {"a point on the hem", [](Hanging& in) { done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.bottom(), 0.37}}); }, 0.8, 5},
         {"a point on a sewn side", [](Hanging& in) { done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.left(), 0.37}}); }, 0.8, 5},
-        {"a point on a mirrored sewn side", [](Hanging& in) { done(in.session, AddCorner{in.skirt.front, {in.skirt.half.left(), 0.37}}); }, 0.8, 5},
-        {"a point of the hem pulled by 1 cm", [](Hanging& in) { const CornerRef corner = done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.bottom(), 0.37}}).corner; done(in.session, MoveCorners{.corners = {{in.skirt.back, corner}}, .by = {0, -1}}); }, 0.8, 5},
-        {"a dart at the gathered edge", [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.top(), 0.3}}); }, 1.5, 8},
-        {"a dart at the hem", [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}}); }, 0.8, 5},
-        {"a dart inside", [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}, .fromEdge = 13}); }, 0.8, 8},
+        {"a point on a mirrored sewn side", [](Hanging& in) { done(in.session, AddCorner{in.skirt.front, {in.skirt.half.left(), 0.37}}); },
+         0.8, 5},
+        {"a point of the hem pulled by 1 cm",
+         [](Hanging& in) {
+             const CornerRef corner = done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.bottom(), 0.37}}).corner;
+             done(in.session, MoveCorners{.corners = {{in.skirt.back, corner}}, .by = {0, -1}});
+         },
+         0.8, 5},
+        {"a dart at the gathered edge",
+         [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.top(), 0.3}}); }, 1.5, 8},
+        {"a dart at the hem", [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}}); },
+         0.8, 5},
+        {"a dart inside",
+         [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}, .fromEdge = 13}); }, 0.8,
+         8},
         {"a curved hem", [](Hanging& in) { done(in.session, CurveEdge{in.skirt.back, in.skirt.whole.bottom()}); }, 0.01, 5},
         {"a curved sewn side", [](Hanging& in) { done(in.session, CurveEdge{in.skirt.back, in.skirt.whole.left()}); }, 0.01, 7},
-        {"an arc for a hem", [](Hanging& in) { done(in.session, ArcEdge{.panel = in.skirt.back, .edge = in.skirt.whole.bottom(), .through = {}}); }, 0.8, 7},
-        {"a hem 5 % longer", [](Hanging& in) { setNumber(in.session, done(in.session, GiveEdgeLength{in.skirt.back, in.skirt.whole.bottom()}).layer, "Length", 28.8 * 1.05); }, 2.5, 5},
-        {"a panel 5 % wider", [](Hanging& in) { setNumber(in.session, done(in.session, AddLayer{in.skirt.back, Offer::Scale}).operation, "Scale x", 1.05); }, 2.5, 7},
+        {"an arc for a hem",
+         [](Hanging& in) { done(in.session, ArcEdge{.panel = in.skirt.back, .edge = in.skirt.whole.bottom(), .through = {}}); }, 0.8, 7},
+        {"a hem 5 % longer",
+         [](Hanging& in) {
+             setNumber(in.session, done(in.session, GiveEdgeLength{in.skirt.back, in.skirt.whole.bottom()}).layer, "Length", 28.8 * 1.05);
+         },
+         2.5, 5},
+        {"a panel 5 % wider",
+         [](Hanging& in) { setNumber(in.session, done(in.session, AddLayer{in.skirt.back, Offer::Scale}).operation, "Scale x", 1.05); },
+         2.5, 7},
         {"a garment 5 % wider", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.waist, .value = 50.4_cm}); }, 3, 7},
         {"a garment 5 % longer", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.length, .value = 31.5_cm}); }, 1, 10},
         {"a cut", [](Hanging& in) { done(in.session, CutPanel{in.skirt.back, lineLow(in), Cut::Side::Left}); }, 1.2, 11, 5, 30},
         {"a panel split and sewn again", [](Hanging& in) { splitAndSewn(in); }, 0.8, 6},
-        {"a mirror that is taken away", [](Hanging& in) { done(in.session, SwitchLayer{in.skirt.mirror, false}); }, 1.2, anywhere, anyNumber},
-        {"a mirror off and on", [](Hanging& in) { done(in.session, SwitchLayer{in.skirt.mirror, false}); in.session.update(); done(in.session, SwitchLayer{in.skirt.mirror, true}); }, 50, 9, 5, 15},
+        {"a mirror that is taken away", [](Hanging& in) { done(in.session, SwitchLayer{in.skirt.mirror, false}); }, 1.2, anywhere,
+         anyNumber},
+        {"a mirror off and on",
+         [](Hanging& in) {
+             done(in.session, SwitchLayer{in.skirt.mirror, false});
+             in.session.update();
+             done(in.session, SwitchLayer{in.skirt.mirror, true});
+         },
+         50, 9, 5, 15},
         {"finer particles", [](Hanging& in) { done(in.session, SetParticleDistance{{in.skirt.back}, Expr(1.5)}); }, 1.3, 6},
-        {"a seam off and on", [](Hanging& in) { done(in.session, SwitchSeam{in.skirt.side, false}); in.session.update(); done(in.session, SwitchSeam{in.skirt.side, true}); }, 0.01, 5},
+        {"a seam off and on",
+         [](Hanging& in) {
+             done(in.session, SwitchSeam{in.skirt.side, false});
+             in.session.update();
+             done(in.session, SwitchSeam{in.skirt.side, true});
+         },
+         0.01, 5},
         {"a fold at a seam", [](Hanging& in) { done(in.session, FoldSeam{.seam = in.skirt.side, .degrees = 30}); }, 0.01, 7},
         {"the grain turned", [](Hanging& in) { done(in.session, SetGrain{{in.skirt.back}, 45}); }, 0.01, 7},
-        {"a panel moved on the table", [](Hanging& in) { done(in.session, MovePanels{.panels = {in.skirt.back}, .by = {30, 0}}); }, 0.01, 5},
-        {"a line taken back", [](Hanging& in) { lineLow(in); in.session.update(); in.session.undo(); }, 0.01, 5},
-        {"pleats at the gathered edge", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.top()}); }, 17, 17, anyNumber, 80},
-        {"pleats at the hem", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.bottom()}); }, 17, 19, anyNumber, 130},
+        {"a panel moved on the table", [](Hanging& in) { done(in.session, MovePanels{.panels = {in.skirt.back}, .by = {30, 0}}); }, 0.01,
+         5},
+        {"a line taken back",
+         [](Hanging& in) {
+             lineLow(in);
+             in.session.update();
+             in.session.undo();
+         },
+         0.01, 5},
+        {"pleats at the gathered edge", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.top()}); }, 17, 17,
+         anyNumber, 80},
+        {"pleats at the hem", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.bottom()}); }, 17, 19, anyNumber,
+         130},
     };
     return all;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("an operation on the pattern of a garment that hangs leaves the cloth where it hangs, or takes it as far as it asks")
-{
+TEST_CASE("an operation on the pattern of a garment that hangs leaves the cloth where it hangs, or takes it as far as it asks") {
     for (const Operation& operation : operations()) {
         INFO(operation.name);
         Hanging in;
@@ -251,8 +314,8 @@ TEST_CASE("an operation on the pattern of a garment that hangs leaves the cloth 
     }
 }
 
-TEST_CASE("cloth goes on hanging after an operation on its pattern, and not through itself", "[slow]")
-{
+TEST_CASE("cloth goes on hanging after an operation on its pattern, and not through itself",
+          "[slow]") {
     for (const Operation& operation : operations()) {
         INFO(operation.name);
         Hanging in;
@@ -270,8 +333,8 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
 // The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
 // ones (they slip without their speed, and when near cloth is searched for anew) and loose ones that go through themselves (they jump when that is pushed out at
 // full strength again).
-TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo", "[slow]")
-{
+TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo",
+          "[slow]") {
     double opened = 0.0, redone = 0.0;
     int still = 0;
     for (const double fullness : {1.0, 1.2, 2.2}) {
@@ -286,8 +349,10 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
             for (Hanging* each : {&in, &again, &back}) {
                 each->play(2.0);
             }
-            const double itself = furthest(in.draped, shapeOf(in.session)), whenOpened = furthest(in.draped, shapeOf(again.session)), whenRedone = furthest(in.draped, shapeOf(back.session));
-            std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length, fullness, itself, whenOpened, whenRedone);
+            const double itself = furthest(in.draped, shapeOf(in.session)), whenOpened = furthest(in.draped, shapeOf(again.session)),
+                         whenRedone = furthest(in.draped, shapeOf(back.session));
+            std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length,
+                        fullness, itself, whenOpened, whenRedone);
             if (itself > 0.05) {
                 continue;
             }
@@ -296,7 +361,8 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
         }
     }
     REQUIRE(still >= 4);
-    std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still, opened / still, redone / still);
+    std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still,
+                opened / still, redone / still);
     CHECK(opened / still < 0.1);
     CHECK(redone / still < 0.1);
 }
@@ -305,8 +371,8 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
 // and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
 // They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
 // They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
-TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one", "[slow]")
-{
+TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one",
+          "[slow]") {
     std::size_t through = 0, skirts = 0;
     for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0}) {
         for (const bool atTheHem : {false, true}) {
@@ -323,8 +389,7 @@ TEST_CASE("pleats folded into skirts that hang go through themselves at far fewe
     CHECK(mean < 80.0);
 }
 
-TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when it is cut and when its side is pulled")
-{
+TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when it is cut and when its side is pulled") {
     Document doc;
     const PanelId sheet = doc.add(Panel{.name = "sheet"});
     const OpRef<Rect> rect = doc.add(sheet, Rect{.width = 30_cm, .height = 30_cm});
@@ -356,7 +421,8 @@ TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when 
     EXPECT((moves("an arc for a free side") < 1.0), "an arc takes only the cloth beside the side");
     done(session, MoveCorners{.corners = {{sheet, rect.topRight()}}, .by = {4, 0}});
     EXPECT((moves("a corner pulled by 4 cm") < 4.5), "a corner takes only the cloth beside it");
-    const LineRef line = done(session, AddLine{.panel = sheet, .from = EdgePoint{rect.bottom(), 0.7}, .to = EdgePoint{rect.top(), 0.3}}).line.line();
+    const LineRef line =
+        done(session, AddLine{.panel = sheet, .from = EdgePoint{rect.bottom(), 0.7}, .to = EdgePoint{rect.top(), 0.3}}).line.line();
     done(session, CutPanel{sheet, line, Cut::Side::Left});
     EXPECT((moves("a cut from top to hem") < 1.0), "what is left of it lies where it lay");
 }

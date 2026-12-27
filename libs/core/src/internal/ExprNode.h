@@ -22,4 +22,4 @@ struct ExprAccess {
     static Expr make(ExprNode node) { return Expr(std::make_shared<const ExprNode>(std::move(node))); }
 };
 
-} // namespace twintailor
+}  // namespace twintailor

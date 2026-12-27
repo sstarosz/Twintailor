@@ -30,7 +30,9 @@ inline std::string whyNoVulkan() {
 }
 
 // A square facing the camera, `size` cm across, at depth z.
-inline Surface square(float size, float z, Colour colour) {
+inline Surface square(float size,
+                      float z,
+                      Colour colour) {
     const float h = size / 2.0f;
     return {.points = {{-h, 100.0f - h, z}, {h, 100.0f - h, z}, {h, 100.0f + h, z}, {-h, 100.0f + h, z}},
             .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
@@ -40,7 +42,8 @@ inline Surface square(float size, float z, Colour colour) {
 
 // A camera level with what it looks at, in front of it, and its picture of
 // this size, lit from straight ahead.
-inline View facing(int width, int height) {
+inline View facing(int width,
+                   int height) {
     OrbitCamera camera;
     camera.pitch = 0.0;
     View view = camera.view({width, height});
@@ -48,12 +51,18 @@ inline View facing(int width, int height) {
     return view;
 }
 
-inline std::expected<Picture, std::string> draw(const Scene& scene, const View& view, const std::vector<Surface>& overlay = {}) {
+inline std::expected<Picture, std::string> draw(const Scene& scene,
+                                                const View& view,
+                                                const std::vector<Surface>& overlay = {}) {
     return renderer()->draw(std::make_shared<const Scene>(scene), view, overlay);
 }
-inline std::expected<Picture, std::string> draw(const Scene& scene, int width, int height) { return draw(scene, facing(width, height)); }
+inline std::expected<Picture, std::string> draw(const Scene& scene,
+                                                int width,
+                                                int height) {
+    return draw(scene, facing(width, height));
+}
 
-} // namespace twintailor::tests
+}  // namespace twintailor::tests
 
 using namespace twintailor;
 using namespace twintailor::render;
@@ -65,17 +74,20 @@ namespace {
 BodySurface figure() { return tests::limb({0, 10, 0}, {0, 150, 0}, 10, 10); }
 
 // Puts a body made in memory into the session's document, as loading an avatar does.
-void putOn(session::Session& session, const BodySurface& body) {
+void putOn(session::Session& session,
+           const BodySurface& body) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(body, "figure.obj"))); },
-                                   {.touches = session::Touches::PlacementOnly}));
+                          {.touches = session::Touches::PlacementOnly}));
 }
 
-bool near(Colour a, Colour b) { return std::abs(a.red - b.red) < 0.02f && std::abs(a.green - b.green) < 0.02f && std::abs(a.blue - b.blue) < 0.02f; }
+bool near(Colour a,
+          Colour b) {
+    return std::abs(a.red - b.red) < 0.02f && std::abs(a.green - b.green) < 0.02f && std::abs(a.blue - b.blue) < 0.02f;
+}
 
-} // namespace
+}  // namespace
 
-TEST_CASE("an empty scene is the background")
-{
+TEST_CASE("an empty scene is the background") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -86,13 +98,12 @@ TEST_CASE("an empty scene is the background")
     EXPECT((near(picture->at(0, 0), scene.background) && near(picture->at(63, 47), scene.background)), "all of it the background");
 }
 
-TEST_CASE("a surface facing the light is drawn in its colour, the nearer in front")
-{
+TEST_CASE("a surface facing the light is drawn in its colour, the nearer in front") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    scene.surfaces.push_back(square(60.0f, 0.0f, {1.0f, 0.0f, 0.0f}));  // about 29 pixels across, 400 cm away
+    scene.surfaces.push_back(square(60.0f, 0.0f, {1.0f, 0.0f, 0.0f}));   // about 29 pixels across, 400 cm away
     scene.surfaces.push_back(square(20.0f, 20.0f, {0.0f, 1.0f, 0.0f}));  // nearer the camera, drawn second
     const auto picture = draw(scene, 160, 120);
     REQUIRE(picture);
@@ -106,8 +117,7 @@ TEST_CASE("a surface facing the light is drawn in its colour, the nearer in fron
     EXPECT((near(reordered->at(80, 60), {0.0f, 1.0f, 0.0f})), "whatever order they are drawn in");
 }
 
-TEST_CASE("the back of a surface is lit too, a little darker")
-{
+TEST_CASE("the back of a surface is lit too, a little darker") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -123,8 +133,7 @@ TEST_CASE("the back of a surface is lit too, a little darker")
     EXPECT((seen.red > 0.7f && seen.red < 0.95f), "lit from behind: 0.28 + 0.72 * 0.8");
 }
 
-TEST_CASE("a surface with a back colour shows it only from behind, the side it is wound clockwise on")
-{
+TEST_CASE("a surface with a back colour shows it only from behind, the side it is wound clockwise on") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -142,8 +151,7 @@ TEST_CASE("a surface with a back colour shows it only from behind, the side it i
     EXPECT((near(back->at(80 + 10, 60), {0.0f, 1.0f, 0.0f})), "seen from behind: the back colour");
 }
 
-TEST_CASE("a flat panel looks different from behind than from the front")
-{
+TEST_CASE("a flat panel looks different from behind than from the front") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -168,8 +176,7 @@ TEST_CASE("a flat panel looks different from behind than from the front")
     EXPECT((back.blue / back.red > front.blue / front.red + 0.2f), "and cooler, not only shaded");
 }
 
-TEST_CASE("a surface that is not lit keeps its colour flat, in the overlay too, whichever way it faces")
-{
+TEST_CASE("a surface that is not lit keeps its colour flat, in the overlay too, whichever way it faces") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -191,8 +198,7 @@ TEST_CASE("a surface that is not lit keeps its colour flat, in the overlay too, 
     EXPECT((near(picture->at(80, 60), {1.0f, 0.2f, 0.2f})), "and so is the overlay, in front of it");
 }
 
-TEST_CASE("lines are drawn over the background and pictures may change size")
-{
+TEST_CASE("lines are drawn over the background and pictures may change size") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -209,8 +215,7 @@ TEST_CASE("lines are drawn over the background and pictures may change size")
     EXPECT((bigger && bigger->width == 300 && bigger->height == 200), "a picture of another size");
 }
 
-TEST_CASE("a lifted line shows on a surface it lies just behind, but not through one well in front of it")
-{
+TEST_CASE("a lifted line shows on a surface it lies just behind, but not through one well in front of it") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -236,8 +241,7 @@ TEST_CASE("a lifted line shows on a surface it lies just behind, but not through
 }
 
 // #332
-TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hides it whole")
-{
+TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hides it whole") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -266,8 +270,7 @@ TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hid
     EXPECT(shows(std::nullopt, 5.0f, 0.4f) > 0.98f, "and shows it whole in front");
 }
 
-TEST_CASE("a wider line covers more of the picture, where the card draws wider lines")
-{
+TEST_CASE("a wider line covers more of the picture, where the card draws wider lines") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -290,8 +293,7 @@ TEST_CASE("a wider line covers more of the picture, where the card draws wider l
     EXPECT(rows(5.0f) >= 4, "five wide");
 }
 
-TEST_CASE("a surface that lets light through shows what is behind it, whatever order they are given in")
-{
+TEST_CASE("a surface that lets light through shows what is behind it, whatever order they are given in") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -312,8 +314,7 @@ TEST_CASE("a surface that lets light through shows what is behind it, whatever o
     EXPECT(line, "a line behind it shows through too");
 }
 
-TEST_CASE("a see-through surface hides nothing behind it, not even another that lets light through")
-{
+TEST_CASE("a see-through surface hides nothing behind it, not even another that lets light through") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -327,8 +328,7 @@ TEST_CASE("a see-through surface hides nothing behind it, not even another that 
     EXPECT((picture->at(80, 52).red > 0.3f), "the far one is blended in too");
 }
 
-TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in, whatever order its triangles are in")
-{
+TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in, whatever order its triangles are in") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -356,8 +356,7 @@ TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in,
     }
 }
 
-TEST_CASE("cloth inside a see-through body shows through it, and a deactivated panel before it does not hide it")
-{
+TEST_CASE("cloth inside a see-through body shows through it, and a deactivated panel before it does not hide it") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -383,12 +382,13 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     REQUIRE(bare);
     const Colour cloth = bare->at(80 + 1, 60);
     EXPECT((cloth.red - solid.red > 0.15f), "the solid body hides the panel");
-    EXPECT((through.red > solid.red + 0.1f && through.red < cloth.red - 0.02f), "see-through, it is the panel's colour tinted by the body's");
+    EXPECT((through.red > solid.red + 0.1f && through.red < cloth.red - 0.02f),
+           "see-through, it is the panel's colour tinted by the body's");
 
     // A deactivated panel (see-through itself) in front of the body: the body still shows through it.
     const PanelId front = session.editor().document().panels().front();
     REQUIRE(tests::change(session, [&](Document& d) { d.arrange(front, Arrangement{.placed = true, .at = {0, 80, 20}}); },
-                                   {.touches = session::Touches::PlacementOnly}));
+                          {.touches = session::Touches::PlacementOnly}));
     session.setPanelActive(front, false);
     session.update();
     const Colour faded = middle(true);
@@ -397,8 +397,7 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03f), "the body is seen where a deactivated panel is in front of it");
 }
 
-TEST_CASE("the wire of a surface is drawn along the sides of its triangles")
-{
+TEST_CASE("the wire of a surface is drawn along the sides of its triangles") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -431,8 +430,7 @@ TEST_CASE("the wire of a surface is drawn along the sides of its triangles")
     EXPECT((dark >= 1 && dark <= 3), "with its wire, the diagonal between its triangles is a thin dark line");
 }
 
-TEST_CASE("the body is in the picture of a session")
-{
+TEST_CASE("the body is in the picture of a session") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -454,8 +452,7 @@ TEST_CASE("the body is in the picture of a session")
 // What the graphics card is handed, and that
 // it keeps it. Skipped where there is no Vulkan.
 
-TEST_CASE("a surface with a shared shape is drawn as one with its own points, picture after picture, and another takes its place")
-{
+TEST_CASE("a surface with a shared shape is drawn as one with its own points, picture after picture, and another takes its place") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -496,8 +493,8 @@ TEST_CASE("a surface with a shared shape is drawn as one with its own points, pi
     EXPECT(pictureOf({square(60.0f, 0.0f, red), square(20.0f, 20.0f, green)}) == plain, "and without any, as at first");
 }
 
-TEST_CASE("a scene is handed to the card once: it is drawn from wherever it is seen, with whatever is in front of it, until another is drawn")
-{
+TEST_CASE(
+    "a scene is handed to the card once: it is drawn from wherever it is seen, with whatever is in front of it, until another is drawn") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
@@ -541,8 +538,7 @@ TEST_CASE("a scene is handed to the card once: it is drawn from wherever it is s
 // shown (Windows only). Skipped where there is no Vulkan.
 
 #ifdef _WIN32
-TEST_CASE("a window is drawn into, picture after picture, also when it changes size")
-{
+TEST_CASE("a window is drawn into, picture after picture, also when it changes size") {
     auto made = Renderer::create({.forWindows = true});
     if (!made) {
         SKIP("No Vulkan on this machine: " << made.error());
@@ -580,8 +576,7 @@ TEST_CASE("a window is drawn into, picture after picture, also when it changes s
 }
 #endif
 
-TEST_CASE("a renderer not made to draw into windows says so when asked for one")
-{
+TEST_CASE("a renderer not made to draw into windows says so when asked for one") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }

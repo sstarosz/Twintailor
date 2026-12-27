@@ -8,8 +8,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("an outline is looked up by the names of its edges and corners")
-{
+TEST_CASE("an outline is looked up by the names of its edges and corners") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
@@ -24,8 +23,7 @@ TEST_CASE("an outline is looked up by the names of its edges and corners")
     EXPECT_NEAR((shape.line(line.line()).end.y), (30.0), "a line ends where it meets the outline");
 }
 
-TEST_CASE("asking an outline for something it does not have throws")
-{
+TEST_CASE("asking an outline for something it does not have throws") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});

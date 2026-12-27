@@ -31,7 +31,8 @@ constexpr render::Colour background{0.2F, 0.21F, 0.235F};
 constexpr double clickSlack = 4.0;
 
 // What dragging a handle does, for the help line.
-QString hintFor(render::GizmoHandle handle, session::GizmoMode mode) {
+QString hintFor(render::GizmoHandle handle,
+                session::GizmoMode mode) {
     using H = render::GizmoHandle;
     const auto axis = [](H h) { return h == H::AlongX || h == H::AboutX ? "x" : h == H::AlongY || h == H::AboutY ? "y" : "z"; };
     switch (handle) {
@@ -67,8 +68,7 @@ QString hintFor(render::GizmoHandle handle, session::GizmoMode mode) {
 // What a drag on draped cloth does, for the help line.
 QString hintFor(session::ClothDrag drag) {
     switch (drag) {
-    case session::ClothDrag::Pull:
-        return "Drag to pull the cloth. Under the hand it passes through other cloth.";
+    case session::ClothDrag::Pull: return "Drag to pull the cloth. Under the hand it passes through other cloth.";
     case session::ClothDrag::Carry: return "The cloth is paused: drag to move the panel, drape and all. Ctrl: whole centimetres.";
     case session::ClothDrag::Nothing:
         return "The cloth is paused: press Space to play it and pull it, or choose Move (W) to move the selected panel.";
@@ -76,7 +76,7 @@ QString hintFor(session::ClothDrag drag) {
     return {};
 }
 
-} // namespace
+}  // namespace
 
 // ---- Drawing straight into a window ----------------------------------------
 
@@ -152,7 +152,10 @@ private:
 
 class SpacePicture : public QWidget {
 public:
-    explicit SpacePicture(SpaceView& view, QWidget* parent) : QWidget(parent), m_view(view) {
+    explicit SpacePicture(SpaceView& view,
+                          QWidget* parent)
+        : QWidget(parent),
+          m_view(view) {
         setMouseTracking(true);  // the gizmo's handles light up under the mouse
         setFocusPolicy(Qt::ClickFocus);
         setObjectName("spacePicture");  // for tests, which send it real mouse events
@@ -272,7 +275,9 @@ SpaceView::~SpaceView() {
 
 const render::Picture* SpaceView::picture() const { return m_picture && m_picture->picture ? &*m_picture->picture : nullptr; }
 
-void SpaceView::show(const session::Session& session, session::Tool tool, render::SceneOptions options) {
+void SpaceView::show(const session::Session& session,
+                     session::Tool tool,
+                     render::SceneOptions options) {
     if (const std::optional<session::GizmoMode> mode = session::gizmoOf(tool); mode != m_mode) {
         m_mode = mode;
         m_hovered.reset();
@@ -309,7 +314,8 @@ void SpaceView::frame() {
     redraw();
 }
 
-void SpaceView::showTime(std::optional<double> seconds, bool sewing) {
+void SpaceView::showTime(std::optional<double> seconds,
+                         bool sewing) {
     const QString now = seconds ? QString("%1 s%2").arg(*seconds, 0, 'f', 1).arg(sewing ? "  ·  sewing" : "") : QString();
     if (now != m_time->text()) {
         m_time->setText(now);
@@ -351,7 +357,8 @@ render::PicturePoint SpaceView::inPicture(QPointF at) const { return {at.x() * p
 
 render::ViewSize SpaceView::pictureSize() const {
     const QSize surface = surfaceSize();
-    return {std::max(1, static_cast<int>(std::lround(surface.width() * pixelScale()))), std::max(1, static_cast<int>(std::lround(surface.height() * pixelScale())))};
+    return {std::max(1, static_cast<int>(std::lround(surface.width() * pixelScale()))),
+            std::max(1, static_cast<int>(std::lround(surface.height() * pixelScale())))};
 }
 
 std::optional<render::Gizmo> SpaceView::gizmo() const {
@@ -381,19 +388,24 @@ void SpaceView::redraw() {
 // Maya's hands: Alt with the left button orbits, with the middle pans, with
 // the right dollies. The left button alone picks a panel, or takes hold of
 // the selected panel's gizmo.
-void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers keys) {
+void SpaceView::press(QPointF at,
+                      Qt::MouseButton button,
+                      Qt::KeyboardModifiers keys) {
     if (m_hand != Hand::None) {
         if (button != m_held) {
             return;  // another button changes nothing while one holds
         }
-        release(button);              // its release never came
+        release(button);  // its release never came
     }
     m_held = button;
     m_hand = Hand::None;
     m_carrying.reset();
     m_pulling.reset();
     if (keys & Qt::AltModifier) {
-        m_hand = button == Qt::LeftButton ? Hand::Orbit : button == Qt::MiddleButton ? Hand::Pan : button == Qt::RightButton ? Hand::Dolly : Hand::None;
+        m_hand = button == Qt::LeftButton     ? Hand::Orbit
+                 : button == Qt::MiddleButton ? Hand::Pan
+                 : button == Qt::RightButton  ? Hand::Dolly
+                                              : Hand::None;
     } else if (button == Qt::MiddleButton) {
         m_hand = Hand::Pan;  // the middle button pans without Alt too
     } else if (button == Qt::LeftButton) {
@@ -406,7 +418,8 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
         const std::optional<render::Gizmo> shown = gizmo();
         const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, view(), inPicture(at)) : std::nullopt;
         if (handle && m_selected) {
-            m_carrying = Carrying{.panel = *m_selected, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
+            m_carrying =
+                Carrying{.panel = *m_selected, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
         } else if (const std::optional<render::ClothHit> hit = render::clothAt(*m_scene, view(), inPicture(at))) {
             if (!session::measuring(m_tool)) {
                 emit clothPressed(*hit);
@@ -433,7 +446,9 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
     m_movedFromPress = false;
 }
 
-void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers keys) {
+void SpaceView::moveTo(QPointF at,
+                       Qt::MouseButtons held,
+                       Qt::KeyboardModifiers keys) {
     if (m_hand != Hand::None && !(held & m_held)) {
         release(m_held);  // its release never came
     }
@@ -478,17 +493,20 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
             switch (m_carrying->gizmo.mode) {
             case session::GizmoMode::Move:
                 // Whole centimetres with Ctrl, else millimetres.
-                if (const std::optional<Vec3> by = render::moveBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 1.0 : 0.1)) {
+                if (const std::optional<Vec3> by =
+                        render::moveBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 1.0 : 0.1)) {
                     m_carrying->by = *by, taken = true;
                 }
                 break;
             case session::GizmoMode::Rotate:
-                if (const std::optional<render::Turn> turn = render::turnBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 15.0 : 0.1)) {
+                if (const std::optional<render::Turn> turn =
+                        render::turnBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 15.0 : 0.1)) {
                     m_carrying->turn = *turn, taken = true;
                 }
                 break;
             case session::GizmoMode::Scale:
-                if (const std::optional<session::Factors> scale = render::scaleBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 0.1 : 0.01)) {
+                if (const std::optional<session::Factors> scale =
+                        render::scaleBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 0.1 : 0.01)) {
                     m_carrying->scale = *scale, taken = true;
                 }
                 break;
@@ -518,13 +536,15 @@ void SpaceView::release(Qt::MouseButton button) {
                 emit gestured(session::MeasureAt{render::bodyAt(*m_scene, view(), inPicture(m_pressedAt)), m_lie, m_more});
             }
         } else if (!(m_carrying && m_carrying->byGizmo) && !m_movedFromPress) {
-            emit panelClicked(render::panelAt(*m_scene, view(), inPicture(m_pressedAt)), m_joins ? session::Pick::Toggle : session::Pick::Replace);
+            emit panelClicked(render::panelAt(*m_scene, view(), inPicture(m_pressedAt)),
+                              m_joins ? session::Pick::Toggle : session::Pick::Replace);
         }
     }
     letGo();
 }
 
-session::Gesture SpaceView::reportOf(const Carrying& held, session::DragPhase phase) {
+session::Gesture SpaceView::reportOf(const Carrying& held,
+                                     session::DragPhase phase) {
     switch (held.gizmo.mode) {
     case session::GizmoMode::Move: return session::MoveInSpace{held.panel, held.by, phase};
     case session::GizmoMode::Rotate: return session::TurnInSpace{held.panel, held.turn.axis, held.turn.degrees, phase, held.gizmo.centre};
@@ -567,4 +587,4 @@ void SpaceView::key(QKeyCombination pressed) {
     }
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

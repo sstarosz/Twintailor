@@ -36,7 +36,8 @@ enum class DragPhase { Begin, Continue, End };
 struct ClothSpot {
     PanelId panel;
     Vec2 flat;  // in the panel's own coordinates, in cm
-    friend bool operator==(const ClothSpot&, const ClothSpot&) = default;
+    friend bool operator==(const ClothSpot&,
+                           const ClothSpot&) = default;
 };
 
 // How what a click or a box picks joins what is selected already.
@@ -142,7 +143,7 @@ struct DrawCircle {
 // A ring is dragged from its centre to its outer edge: half a turn, hanging down, its inner radius a quarter of
 // the outer one.
 struct DrawRing {
-    Vec2 centre;  // on the table
+    Vec2 centre;      // on the table
     double radius{};  // of its outer edge
 };
 // A double-click inside a panel drawn with the Rectangle, Circle or Ring tool opens its card again (setShape).
@@ -385,30 +386,74 @@ struct PlaceAgain {
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
 
-using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, DrawRing, BendEdge, BendLineAt, MoveLineBend, MoveLineEndTo, MoveEdgeBend,
-                             DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint, EditShape,
-                             ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
-                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
+using Gesture = std::variant<SelectPanel,
+                             MovePanel,
+                             MoveCorner,
+                             MoveHandle,
+                             DrawRect,
+                             DrawCircle,
+                             DrawRing,
+                             BendEdge,
+                             BendLineAt,
+                             MoveLineBend,
+                             MoveLineEndTo,
+                             MoveEdgeBend,
+                             DrawLine,
+                             EditLineLength,
+                             FoldAt,
+                             EditCrease,
+                             CutAway,
+                             SplitAt,
+                             MirrorAcross,
+                             PleatEdge,
+                             NameLength,
+                             EditLength,
+                             UseShapeLength,
+                             RotatePanel,
+                             SelectCorners,
+                             SewEdges,
+                             Sew,
+                             AddPointOn,
+                             AddDartOn,
+                             EditPoint,
+                             EditShape,
+                             ScalePanel,
+                             MoveInSpace,
+                             TurnInSpace,
+                             AddBeside,
+                             DeletePanel,
+                             DeleteSelection,
+                             CopySelection,
+                             DuplicateSelection,
+                             PastePanel,
+                             SelectPanels,
+                             SewAsSource,
+                             SelectEdges,
+                             SelectSeams,
+                             ChooseMode,
+                             MeasureAt,
+                             PlaceAgain,
+                             CancelDrag>;
 
 // What a gesture came to, beyond the document: words for the help line, and
 // what the window should do next.
 struct Outcome {
-    std::string notice{};       // empty: nothing to say
-    bool refused = false;       // the notice says why nothing changed
+    std::string notice{};  // empty: nothing to say
+    bool refused = false;  // the notice says why nothing changed
     // What a refusal is about, when the gesture named it: the edge, corner or line, for the window to say
     // why there.
     std::optional<std::variant<PanelEdge, PanelCorner, PanelLine>> refusedAt{};
     std::optional<OpId> openLayer{};  // DeleteSelection refused: the layer to change instead, for the window to open
-    struct LengthField {        // EditLength: the field that is this edge's length
+    struct LengthField {              // EditLength: the field that is this edge's length
         OpId operation;
         FieldId field;
-        EdgeRef edge;           // the edge, so that a window can type on its label
-        std::optional<LineRef> line{};  // or the line, whose distance between its ends it is (then `edge` is not used)
-        std::string label{};    // "Width of 1. Rectangle"
-        std::string caption{};  // "Width of top edge": what a window names the field by
-        bool ownLength = false;  // the field is a length given to this edge alone (SetLength)
-        bool canSwitch = false;  // the edge also has a setting of its shape: the window offers the other one
-        std::string shapeSetting{};  // what the shape calls that setting ("Width"), when canSwitch
+        EdgeRef edge;                                 // the edge, so that a window can type on its label
+        std::optional<LineRef> line{};                // or the line, whose distance between its ends it is (then `edge` is not used)
+        std::string label{};                          // "Width of 1. Rectangle"
+        std::string caption{};                        // "Width of top edge": what a window names the field by
+        bool ownLength = false;                       // the field is a length given to this edge alone (SetLength)
+        bool canSwitch = false;                       // the edge also has a setting of its shape: the window offers the other one
+        std::string shapeSetting{};                   // what the shape calls that setting ("Width"), when canSwitch
         std::optional<SetLength::Keeping> keeping{};  // of an own length: which end stays; the window shows it
         // The field is nothing but this parameter's name (NameLength): what is typed is the parameter's
         // value, so the edge keeps its name. Its name, for the window to say what is changed.
@@ -416,62 +461,62 @@ struct Outcome {
         std::string parameterName{};
     };
     std::optional<LengthField> typeLength{};
-    struct NameField {          // NameLength: the length that was named, for the window to ask for a name
+    struct NameField {  // NameLength: the length that was named, for the window to ask for a name
         Param parameter;
-        PanelEdge edge;         // where its label is
-        std::string name{};     // the name it has now
+        PanelEdge edge;      // where its label is
+        std::string name{};  // the name it has now
     };
     std::optional<NameField> nameLength{};
-    struct PleatsField {        // PleatEdge: the pleats that were added, for the window to ask for their numbers
+    struct PleatsField {  // PleatEdge: the pleats that were added, for the window to ask for their numbers
         OpRef<Pleats> layer;
-        PanelEdge edge;         // the edge they are on, where the window shows them
-        FieldId count;          // the layer's fields for how many there are and how deep they are,
+        PanelEdge edge;  // the edge they are on, where the window shows them
+        FieldId count;   // the layer's fields for how many there are and how deep they are,
         FieldId depth;
-        FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
+        FieldId hipDown;  // how far down the hip line is, and how wide the panel is there
         FieldId hipWidth;
-        FieldId stitchedDown;   // how far down from the edge they are stitched shut
-        FieldId angle;          // how every fold is pressed: how far turned at the edge, how firmly held,
+        FieldId stitchedDown;  // how far down from the edge they are stitched shut
+        FieldId angle;         // how every fold is pressed: how far turned at the edge, how firmly held,
         FieldId hold;
-        FieldId opens;          // and how much less it is turned at the side across
+        FieldId opens;  // and how much less it is turned at the side across
     };
     std::optional<PleatsField> setPleats{};
-    struct PointField {         // EditPoint: the point that was chosen, for the window to ask for its place
+    struct PointField {  // EditPoint: the point that was chosen, for the window to ask for its place
         OpRef<AddPoint> layer;
-        PanelId panel;          // the panel whose corner it is, where the window shows it
-        FieldId place;          // the layer's fields for where it is on its edge,
-        FieldId moveX;          // and how far it is moved from there
+        PanelId panel;  // the panel whose corner it is, where the window shows it
+        FieldId place;  // the layer's fields for where it is on its edge,
+        FieldId moveX;  // and how far it is moved from there
         FieldId moveY;
     };
     std::optional<PointField> setPoint{};
-    struct CornerField {        // EditPoint on any other corner: for the window to ask where it is to be
+    struct CornerField {  // EditPoint on any other corner: for the window to ask where it is to be
         PanelId panel;
-        CornerRef corner;       // the one double-clicked
-        Vec2 at;                // where it is on the table as it is asked
+        CornerRef corner;  // the one double-clicked
+        Vec2 at;           // where it is on the table as it is asked
     };
     std::optional<CornerField> setCorner{};
-    struct DartField {          // AddDartOn, EditPoint: the dart that was added or chosen, for the window to ask for its numbers
+    struct DartField {  // AddDartOn, EditPoint: the dart that was added or chosen, for the window to ask for its numbers
         OpRef<Dart> layer;
-        PanelId panel;          // the panel it is in, where the window shows it
-        FieldId width;          // the layer's fields for how wide it is at the edge, how high,
+        PanelId panel;  // the panel it is in, where the window shows it
+        FieldId width;  // the layer's fields for how wide it is at the edge, how high,
         FieldId height;
-        FieldId depth;          // how much further its tip goes than the height puts it
-        FieldId bow;            // and how far concave or convex legs bow
-        FieldId fromEdge;       // a dart inside the panel: how far in from its edge, and how long its tail
-        FieldId tail;           // (how much further than the height puts it)
-        FieldId lean;           // and how many degrees it leans
+        FieldId depth;     // how much further its tip goes than the height puts it
+        FieldId bow;       // and how far concave or convex legs bow
+        FieldId fromEdge;  // a dart inside the panel: how far in from its edge, and how long its tail
+        FieldId tail;      // (how much further than the height puts it)
+        FieldId lean;      // and how many degrees it leans
     };
     std::optional<DartField> setDart{};
-    struct CreaseField {        // FoldAt, EditCrease: the crease to set, for the window to ask for its numbers
+    struct CreaseField {  // FoldAt, EditCrease: the crease to set, for the window to ask for its numbers
         OpRef<Crease> layer;
-        PanelLine line;         // the line or fold it presses, where the window shows it
-        FieldId angle;          // the layer's fields for how far the cloth is turned, how firmly it is held,
+        PanelLine line;  // the line or fold it presses, where the window shows it
+        FieldId angle;   // the layer's fields for how far the cloth is turned, how firmly it is held,
         FieldId hold;
-        FieldId opens;          // and how much less it is turned at the line's lower end
-        bool ofPleat = false;   // a fold of a pleat: the pleat sets which way it turns, only the angle's size counts
+        FieldId opens;         // and how much less it is turned at the line's lower end
+        bool ofPleat = false;  // a fold of a pleat: the pleat sets which way it turns, only the angle's size counts
     };
     std::optional<CreaseField> setCrease{};
-    struct ShapeField {         // DrawRect, DrawCircle, DrawRing, EditShape: the panel drawn, for the window to ask for its numbers
-        OpId layer;             // its starting layer (a Rect, Circle or RingSector), every field of which the card shows
+    struct ShapeField {  // DrawRect, DrawCircle, DrawRing, EditShape: the panel drawn, for the window to ask for its numbers
+        OpId layer;      // its starting layer (a Rect, Circle or RingSector), every field of which the card shows
         PanelId panel;
     };
     std::optional<ShapeField> setShape{};
@@ -481,13 +526,16 @@ struct Outcome {
 // length once round it.
 enum class RoundSize : uint8_t { Radius, Diameter, Circumference };
 // The radius a circle keeps for a size typed as `typed`. A number stays a number, a formula is divided.
-Expr radiusFrom(const Expr& size, RoundSize typed);
+Expr radiusFrom(const Expr& size,
+                RoundSize typed);
 // The size shown for a radius, as `shown`: a number as a number.
-Expr sizeOf(const Expr& radius, RoundSize shown);
+Expr sizeOf(const Expr& radius,
+            RoundSize shown);
 
 class Drafting {
 public:
-    Outcome handle(Session& session, const Gesture& gesture);
+    Outcome handle(Session& session,
+                   const Gesture& gesture);
     // A new document, or undo and redo: drags in progress are over, and a
     // selection that no longer exists goes.
     void forget(const Document& doc);
@@ -510,7 +558,7 @@ public:
         std::optional<PanelId> panel;
         std::vector<PanelCorner> corners;
         std::vector<PanelId> others;
-        std::vector<SeamId> seams{};  // the selected seams; there are none while a panel is selected
+        std::vector<SeamId> seams{};     // the selected seams; there are none while a panel is selected
         std::vector<PanelEdge> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is
         std::vector<PanelLine> lines{};  // the selected lines inside panels, a pleat's folds too; selected with edges
         // Every selected panel, `panel` first.
@@ -540,74 +588,129 @@ public:
     const std::vector<PanelId>& copied() const { return m_copied; }
 
 private:
-    Outcome on(Session&, const SelectPanel&);
-    Outcome on(Session&, const SelectPanels&);
-    Outcome on(Session&, const MovePanel&);
-    Outcome on(Session&, const MoveCorner&);
-    Outcome on(Session&, const MoveHandle&);
-    Outcome on(Session&, const RotatePanel&);
-    Outcome on(Session&, const ScalePanel&);
-    Outcome on(Session&, const SelectCorners&);
-    Outcome on(Session&, const DrawRect&);
-    Outcome on(Session&, const DrawCircle&);
-    Outcome on(Session&, const DrawRing&);
-    Outcome on(Session&, const BendEdge&);
-    Outcome on(Session&, const BendLineAt&);
-    Outcome on(Session&, const MoveLineBend&);
-    Outcome on(Session&, const MoveLineEndTo&);
-    Outcome on(Session&, const MoveEdgeBend&);
-    Outcome on(Session&, const AddPointOn&);
-    Outcome on(Session&, const AddDartOn&);
-    Outcome on(Session&, const DrawLine&);
-    Outcome on(Session&, const FoldAt&);
-    Outcome on(Session&, const EditCrease&);
-    Outcome on(Session&, const CutAway&);
-    Outcome on(Session&, const SplitAt&);
-    Outcome on(Session&, const MirrorAcross&);
-    Outcome on(Session&, const PleatEdge&);
-    Outcome on(Session&, const NameLength&);
-    Outcome on(Session&, const SewEdges&);
-    Outcome on(Session&, const Sew&);
-    Outcome on(Session&, const EditLength&);
-    Outcome on(Session&, const EditLineLength&);
-    Outcome on(Session&, const EditPoint&);
-    Outcome on(Session&, const EditShape&);
-    Outcome on(Session&, const UseShapeLength&);
-    Outcome on(Session&, const MoveInSpace&);
-    Outcome on(Session&, const TurnInSpace&);
-    Outcome on(Session&, const AddBeside&);
-    Outcome on(Session&, const DeletePanel&);
-    Outcome on(Session&, const DeleteSelection&);
-    Outcome on(Session&, const CopySelection&);
-    Outcome on(Session&, const DuplicateSelection&);
-    Outcome on(Session&, const PastePanel&);
-    Outcome on(Session&, const SewAsSource&) const;
-    Outcome on(Session&, const SelectEdges&);
-    Outcome on(Session&, const SelectSeams&);
-    Outcome on(Session&, const ChooseMode&);
-    Outcome on(Session&, const MeasureAt&);
-    Outcome on(Session&, const PlaceAgain&);
+    Outcome on(Session&,
+               const SelectPanel&);
+    Outcome on(Session&,
+               const SelectPanels&);
+    Outcome on(Session&,
+               const MovePanel&);
+    Outcome on(Session&,
+               const MoveCorner&);
+    Outcome on(Session&,
+               const MoveHandle&);
+    Outcome on(Session&,
+               const RotatePanel&);
+    Outcome on(Session&,
+               const ScalePanel&);
+    Outcome on(Session&,
+               const SelectCorners&);
+    Outcome on(Session&,
+               const DrawRect&);
+    Outcome on(Session&,
+               const DrawCircle&);
+    Outcome on(Session&,
+               const DrawRing&);
+    Outcome on(Session&,
+               const BendEdge&);
+    Outcome on(Session&,
+               const BendLineAt&);
+    Outcome on(Session&,
+               const MoveLineBend&);
+    Outcome on(Session&,
+               const MoveLineEndTo&);
+    Outcome on(Session&,
+               const MoveEdgeBend&);
+    Outcome on(Session&,
+               const AddPointOn&);
+    Outcome on(Session&,
+               const AddDartOn&);
+    Outcome on(Session&,
+               const DrawLine&);
+    Outcome on(Session&,
+               const FoldAt&);
+    Outcome on(Session&,
+               const EditCrease&);
+    Outcome on(Session&,
+               const CutAway&);
+    Outcome on(Session&,
+               const SplitAt&);
+    Outcome on(Session&,
+               const MirrorAcross&);
+    Outcome on(Session&,
+               const PleatEdge&);
+    Outcome on(Session&,
+               const NameLength&);
+    Outcome on(Session&,
+               const SewEdges&);
+    Outcome on(Session&,
+               const Sew&);
+    Outcome on(Session&,
+               const EditLength&);
+    Outcome on(Session&,
+               const EditLineLength&);
+    Outcome on(Session&,
+               const EditPoint&);
+    Outcome on(Session&,
+               const EditShape&);
+    Outcome on(Session&,
+               const UseShapeLength&);
+    Outcome on(Session&,
+               const MoveInSpace&);
+    Outcome on(Session&,
+               const TurnInSpace&);
+    Outcome on(Session&,
+               const AddBeside&);
+    Outcome on(Session&,
+               const DeletePanel&);
+    Outcome on(Session&,
+               const DeleteSelection&);
+    Outcome on(Session&,
+               const CopySelection&);
+    Outcome on(Session&,
+               const DuplicateSelection&);
+    Outcome on(Session&,
+               const PastePanel&);
+    Outcome on(Session&,
+               const SewAsSource&) const;
+    Outcome on(Session&,
+               const SelectEdges&);
+    Outcome on(Session&,
+               const SelectSeams&);
+    Outcome on(Session&,
+               const ChooseMode&);
+    Outcome on(Session&,
+               const MeasureAt&);
+    Outcome on(Session&,
+               const PlaceAgain&);
     // The mode is `chosen`, and what the others had selected is let go.
     void enter(SelectionMode chosen);
-    Outcome on(Session&, const CancelDrag&);
+    Outcome on(Session&,
+               const CancelDrag&);
     // In the corner mode a panel is selected for its corners: one with none selected is let go.
     void letGoOfABarePanel();
     // Whether this edge is one of the selected ones.
-    bool picked(PanelId panel, const EdgeRef& edge) const;
+    bool picked(PanelId panel,
+                const EdgeRef& edge) const;
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);
     // `panel` is worked on: it is shown, with no corners of another. One that was not selected becomes the only one.
-    void show(const Document& doc, PanelId panel);
+    void show(const Document& doc,
+              PanelId panel);
     // The edit the drag in progress is made in; and its end, which keeps what it made.
     Edit dragIn(Session& session);
     void endDrag(Session& session);
     std::optional<Edit> m_dragged, m_typed;
 
     // The new panels become the selection; the help line says how they were sewn.
-    std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&, std::optional<Edit> edit = {});
+    std::vector<PanelId> add(Session&,
+                             const DuplicatePanels&,
+                             Outcome&,
+                             std::optional<Edit> edit = {});
     // The new panel becomes the selection.
-    void draw(Session&, const AddPanel&, Outcome&);
+    void draw(Session&,
+              const AddPanel&,
+              Outcome&);
     bool m_draggingCorners = false;  // a drag of corners that began with one that can move
     bool m_draggingHandle = false;   // the same for a curve's handle, or the bend of a line
     // A drag of panels, on the table or in space: those it takes along, and where
@@ -621,13 +724,15 @@ private:
     std::optional<Carried> m_carried;
     // What a drag of `panel` carries, if it carries panels; else none. One that begins takes hold of the
     // selected panels if `panel` is one of them, else of it alone; those that are gone are let go.
-    const Carried* carries(const Document& doc, PanelId panel, DragPhase phase);
+    const Carried* carries(const Document& doc,
+                           PanelId panel,
+                           DragPhase phase);
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return m_carried && m_carried->grabbed == panel; }
-    std::optional<MeasurementId> m_placing;     // the measurement the next click places again
-    std::vector<SurfaceSpot> m_along;           // the spots of a tape along the skin clicked so far
-    std::vector<PanelId> m_copied;              // what CopySelection remembered
+    std::optional<MeasurementId> m_placing;  // the measurement the next click places again
+    std::vector<SurfaceSpot> m_along;        // the spots of a tape along the skin clicked so far
+    std::vector<PanelId> m_copied;           // what CopySelection remembered
     SelectionMode m_mode = SelectionMode::Panel;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

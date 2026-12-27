@@ -52,4 +52,4 @@ private:
     std::optional<std::string> m_problem;       // why that work failed
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

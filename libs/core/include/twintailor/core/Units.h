@@ -15,5 +15,5 @@ constexpr double operator""_mm(unsigned long long v) { return static_cast<double
 constexpr double operator""_deg(long double v) { return static_cast<double>(v); }
 constexpr double operator""_deg(unsigned long long v) { return static_cast<double>(v); }
 
-} // namespace literals
-} // namespace twintailor
+}  // namespace literals
+}  // namespace twintailor

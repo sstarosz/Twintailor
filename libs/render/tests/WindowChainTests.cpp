@@ -24,10 +24,9 @@ std::unique_ptr<Card> openWindowCard() {
     }
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a window asked for a size it does not quite have is not made anew with every picture")
-{
+TEST_CASE("a window asked for a size it does not quite have is not made anew with every picture") {
     const std::unique_ptr<Card> card = openWindowCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");
@@ -52,8 +51,8 @@ TEST_CASE("a window asked for a size it does not quite have is not made anew wit
     EXPECT((chain.extent == vk::Extent2D(500, 300) && !chain.outgrown({500, 300})), "the window's new size");
 }
 
-TEST_CASE("a window's pictures that could not be made are made afresh the next time", "[breaks-rules]")
-{
+TEST_CASE("a window's pictures that could not be made are made afresh the next time",
+          "[breaks-rules]") {
     const std::unique_ptr<Card> card = openWindowCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");

@@ -8,8 +8,7 @@
 
 using namespace twintailor;
 
-TEST_CASE("each edge's length is labelled; a formula that sets it is shown with it")
-{
+TEST_CASE("each edge's length is labelled; a formula that sets it is shown with it") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const PanelId panel = doc.add(Panel{.name = "band"});
@@ -40,8 +39,7 @@ TEST_CASE("each edge's length is labelled; a formula that sets it is shown with 
     EXPECT((session::lengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
 }
 
-TEST_CASE("the legs of a dart are not labelled with their length; the edge on either side of it is")
-{
+TEST_CASE("the legs of a dart are not labelled with their length; the edge on either side of it is") {
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
@@ -52,11 +50,13 @@ TEST_CASE("the legs of a dart are not labelled with their length; the edge on ei
     for (const session::EdgeLength& length : lengths) {
         EXPECT((length.edge.op != into.id && length.edge.op != inside.id), "no leg of a dart, and no way in to one");
     }
-    EXPECT((std::ranges::any_of(lengths, [&](const session::EdgeLength& l) { return l.edge == inside.after(rect.bottom()) && std::abs(l.length - 30.0) < 1e-9; })), "the hem after the foot of the dart inside is 30 cm");
+    EXPECT((std::ranges::any_of(
+               lengths,
+               [&](const session::EdgeLength& l) { return l.edge == inside.after(rect.bottom()) && std::abs(l.length - 30.0) < 1e-9; })),
+           "the hem after the foot of the dart inside is 30 cm");
 }
 
-TEST_CASE("what sets an edge's length: the last length given to it, else the shape; a later step takes it away")
-{
+TEST_CASE("what sets an edge's length: the last length given to it, else the shape; a later step takes it away") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const PanelId panel = doc.add(Panel{.name = "trousers"});
@@ -71,15 +71,19 @@ TEST_CASE("what sets an edge's length: the last length given to it, else the sha
         return std::string("no such edge");
     };
 
-    EXPECT((setBy(rect.top()) && setBy(rect.top())->operation == OpId(rect) && setBy(rect.top())->field == FieldId{0}), "at first the rectangle's width sets the top");
+    EXPECT((setBy(rect.top()) && setBy(rect.top())->operation == OpId(rect) && setBy(rect.top())->field == FieldId{0}),
+           "at first the rectangle's width sets the top");
 
     const OpRef<SetLength> first = doc.add(panel, SetLength{.edge = rect.top(), .length = waist / 2});
-    EXPECT((setBy(rect.top()) && setBy(rect.top())->operation == OpId(first) && setBy(rect.top())->field == FieldId{0}), "a length given to the top sets it instead");
+    EXPECT((setBy(rect.top()) && setBy(rect.top())->operation == OpId(first) && setBy(rect.top())->field == FieldId{0}),
+           "a length given to the top sets it instead");
     EXPECT((formulaOf(rect.top()) == "waist / 2"), "and its formula is the one shown with the length");
-    EXPECT((setBy(rect.bottom()) && setBy(rect.bottom())->operation == OpId(rect) && formulaOf(rect.bottom()).empty()), "the bottom is still the rectangle's width");
+    EXPECT((setBy(rect.bottom()) && setBy(rect.bottom())->operation == OpId(rect) && formulaOf(rect.bottom()).empty()),
+           "the bottom is still the rectangle's width");
 
     const OpRef<SetLength> second = doc.add(panel, SetLength{.edge = rect.top(), .length = 40_cm});
-    EXPECT((setBy(rect.top())->operation == OpId(second) && formulaOf(rect.top()).empty()), "the last one wins, and a typed number has no formula");
+    EXPECT((setBy(rect.top())->operation == OpId(second) && formulaOf(rect.top()).empty()),
+           "the last one wins, and a typed number has no formula");
     doc.setEnabled(second, false);
     EXPECT((setBy(rect.top())->operation == OpId(first)), "one that is switched off does not count");
     doc.setEnabled(second, true);
@@ -87,11 +91,11 @@ TEST_CASE("what sets an edge's length: the last length given to it, else the sha
     doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 5_cm, .dy = 0_cm});
     EXPECT((!setBy(rect.top()) && formulaOf(rect.top()).empty()), "a corner moved afterwards: nothing sets the top any more");
 
-    EXPECT((!session::lengthSetBy(doc, evaluate(doc), PanelId{999}, rect.top()) && !setBy(EdgeRef{})), "an unknown panel or edge has no setting");
+    EXPECT((!session::lengthSetBy(doc, evaluate(doc), PanelId{999}, rect.top()) && !setBy(EdgeRef{})),
+           "an unknown panel or edge has no setting");
 }
 
-TEST_CASE("a length given to a drawn edge also sets its mirror image")
-{
+TEST_CASE("a length given to a drawn edge also sets its mirror image") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "half"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
@@ -102,8 +106,7 @@ TEST_CASE("a length given to a drawn edge also sets its mirror image")
     EXPECT((image && image->operation == OpId(top)), "the mirrored top is as long as the drawn one, and it is the same setting");
 }
 
-TEST_CASE("each line drawn between two points is labelled with the distance between its ends; a formula that sets it is shown")
-{
+TEST_CASE("each line drawn between two points is labelled with the distance between its ends; a formula that sets it is shown") {
     Document doc;
     const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
     const PanelId panel = doc.add(Panel{.name = "leg"});
@@ -111,7 +114,8 @@ TEST_CASE("each line drawn between two points is labelled with the distance betw
     const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
     const std::vector<session::LineLength> plain = session::lineLengthsOf(doc, evaluate(doc), panel);
     REQUIRE(plain.size() == 1);
-    EXPECT((plain.front().line == across.line.line() && std::abs(plain.front().length - 20.0) < 1e-9 && plain.front().formula.empty()), "as long as it is, with no formula");
+    EXPECT((plain.front().line == across.line.line() && std::abs(plain.front().length - 20.0) < 1e-9 && plain.front().formula.empty()),
+           "as long as it is, with no formula");
 
     const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee});
     const Result shapes = evaluate(doc);
@@ -119,16 +123,18 @@ TEST_CASE("each line drawn between two points is labelled with the distance betw
     EXPECT((std::abs(set.front().length - 30.0) < 1e-9 && set.front().formula == "knee"), "the formula that sets it is shown");
     const std::optional<session::LengthSetting> setting = session::lineLengthSetBy(doc, shapes, panel, across.line.line());
     EXPECT((setting && setting->operation == OpId(width)), "and the layer that sets it is found");
-    EXPECT((!session::lineLengthSetBy(doc, shapes, PanelId{999}, across.line.line()) && session::lineLengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
+    EXPECT((!session::lineLengthSetBy(doc, shapes, PanelId{999}, across.line.line()) &&
+            session::lineLengthsOf(doc, shapes, PanelId{999}).empty()),
+           "an unknown panel has none");
 }
 
-TEST_CASE("a length that is a parameter alone is named by it")
-{
+TEST_CASE("a length that is a parameter alone is named by it") {
     Document doc;
     const Param hem = doc.add(Parameter{.name = "hem", .value = 30_cm});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = hem, .height = hem / 2});
     for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel)) {
-        EXPECT((l.named == (l.edge == rect.top() || l.edge == rect.bottom() ? "hem" : "")), "the width is hem; the height computes, and has no name");
+        EXPECT((l.named == (l.edge == rect.top() || l.edge == rect.bottom() ? "hem" : "")),
+               "the width is hem; the height computes, and has no name");
     }
 }

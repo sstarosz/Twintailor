@@ -21,15 +21,31 @@ constexpr double degrees(double radians) { return radians * (180.0 / pi); }
 struct Vec2 {
     double x = 0.0;
     double y = 0.0;
-    friend bool operator==(const Vec2&, const Vec2&) = default;
+    friend bool operator==(const Vec2&,
+                           const Vec2&) = default;
 };
 
-constexpr Vec2 operator+(Vec2 a, Vec2 b) { return {a.x + b.x, a.y + b.y}; }
-constexpr Vec2 operator-(Vec2 a, Vec2 b) { return {a.x - b.x, a.y - b.y}; }
-constexpr Vec2 operator*(Vec2 a, double s) { return {a.x * s, a.y * s}; }
-constexpr double dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+constexpr Vec2 operator+(Vec2 a,
+                         Vec2 b) {
+    return {a.x + b.x, a.y + b.y};
+}
+constexpr Vec2 operator-(Vec2 a,
+                         Vec2 b) {
+    return {a.x - b.x, a.y - b.y};
+}
+constexpr Vec2 operator*(Vec2 a,
+                         double s) {
+    return {a.x * s, a.y * s};
+}
+constexpr double dot(Vec2 a,
+                     Vec2 b) {
+    return a.x * b.x + a.y * b.y;
+}
 // Above 0 when b points counter-clockwise of a, below 0 when clockwise.
-constexpr double cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
+constexpr double cross(Vec2 a,
+                       Vec2 b) {
+    return a.x * b.y - a.y * b.x;
+}
 inline double length(Vec2 a) { return std::hypot(a.x, a.y); }
 // The direction of `a`, one long; `a` itself when it has no length.
 inline Vec2 normalized(Vec2 a) {
@@ -44,14 +60,17 @@ inline Vec2 unitAt(double angle) { return {std::cos(angle), std::sin(angle)}; }
 inline double angleOf(Vec2 a) { return std::atan2(a.y, a.x); }
 
 // A point turned `degrees` counter-clockwise about the origin.
-inline Vec2 turned(Vec2 point, double degrees) {
+inline Vec2 turned(Vec2 point,
+                   double degrees) {
     const double a = radians(degrees);
     const double c = std::cos(a), s = std::sin(a);
     return {point.x * c - point.y * s, point.x * s + point.y * c};
 }
 
 // How far a point is from the straight line between a and b, ends included.
-inline double distanceToSegment(Vec2 point, Vec2 a, Vec2 b) {
+inline double distanceToSegment(Vec2 point,
+                                Vec2 a,
+                                Vec2 b) {
     const Vec2 along = b - a;
     const double squared = dot(along, along);
     const double t = squared > 0.0 ? std::clamp(dot(point - a, along) / squared, 0.0, 1.0) : 0.0;
@@ -87,14 +106,30 @@ constexpr std::optional<Bounds> bounds(std::span<const Vec2> points) {
 // A point or direction in space, in cm. The floor is y = 0 and y points up.
 struct Vec3 {
     double x = 0.0, y = 0.0, z = 0.0;
-    friend bool operator==(const Vec3&, const Vec3&) = default;
+    friend bool operator==(const Vec3&,
+                           const Vec3&) = default;
 };
 
-constexpr Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-constexpr Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-constexpr Vec3 operator*(Vec3 a, double s) { return {a.x * s, a.y * s, a.z * s}; }
-constexpr double dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-constexpr Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+constexpr Vec3 operator+(Vec3 a,
+                         Vec3 b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+constexpr Vec3 operator-(Vec3 a,
+                         Vec3 b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+constexpr Vec3 operator*(Vec3 a,
+                         double s) {
+    return {a.x * s, a.y * s, a.z * s};
+}
+constexpr double dot(Vec3 a,
+                     Vec3 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+constexpr Vec3 cross(Vec3 a,
+                     Vec3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
 inline double length(Vec3 a) { return std::sqrt(dot(a, a)); }
 // The direction of `a`, one long; `a` itself when it has no length.
 inline Vec3 normalized(Vec3 a) {
@@ -126,4 +161,4 @@ constexpr std::optional<Bounds3> bounds(std::span<const Vec3> points) {
     return box;
 }
 
-} // namespace twintailor
+}  // namespace twintailor

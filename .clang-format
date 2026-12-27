@@ -1,0 +1,31 @@
+# How all the C++ of the project is laid out. Run it with: node cmake/format.mjs
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+ColumnLimit: 140
+IndentWidth: 4
+AccessModifierOffset: -4
+PointerAlignment: Left
+QualifierAlignment: Left
+ReferenceAlignment: Pointer
+# Each parameter of a function on its own line, under the first.
+BinPackParameters: AlwaysOnePerLine
+AlignAfterOpenBracket: Align
+AllowAllParametersOfDeclarationOnNextLine: false
+PenaltyReturnTypeOnItsOwnLine: 1000
+# Curly braces always.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+BreakTemplateDeclarations: Yes
+PackConstructorInitializers: NextLine
+SpacesBeforeTrailingComments: 2
+StatementAttributeLikeMacros: [emit]
+# Words are not touched, and the order of includes matters to windows.h.
+ReflowComments: Never
+BreakStringLiterals: false
+SortIncludes: Never
+SortUsingDeclarations: Never

@@ -26,10 +26,9 @@ std::unique_ptr<Card> openCard() {
 const auto nothing = [](const vk::raii::CommandBuffer&) {};
 const auto failing = [](const vk::raii::CommandBuffer&) { throw std::runtime_error("no commands"); };
 
-} // namespace
+}  // namespace
 
-TEST_CASE("commands that could not be written do not leave the next ones waiting for ever")
-{
+TEST_CASE("commands that could not be written do not leave the next ones waiting for ever") {
     const std::unique_ptr<Card> card = openCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");
@@ -42,8 +41,7 @@ TEST_CASE("commands that could not be written do not leave the next ones waiting
     SUCCEED("the card goes on");
 }
 
-TEST_CASE("what commands that were not handed over were to wait for is free to be signalled again")
-{
+TEST_CASE("what commands that were not handed over were to wait for is free to be signalled again") {
     const std::unique_ptr<Card> card = openCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");
@@ -65,15 +63,16 @@ TEST_CASE("what commands that were not handed over were to wait for is free to b
 }
 
 // Tagged: asking for this much is an error to the validation layers too.
-TEST_CASE("a buffer that cannot be had leaves none, so that the next one asked for is made", "[beyond-memory]")
-{
+TEST_CASE("a buffer that cannot be had leaves none, so that the next one asked for is made",
+          "[beyond-memory]") {
     const std::unique_ptr<Card> card = openCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");
     }
     Buffer buffer;
     buffer.fit(*card, 1000, vk::BufferUsageFlagBits::eVertexBuffer);
-    EXPECT_THROWS([&] { buffer.fit(*card, vk::DeviceSize(1) << 42, vk::BufferUsageFlagBits::eVertexBuffer); }, std::exception, "4 TB are not to be had");
+    EXPECT_THROWS([&] { buffer.fit(*card, vk::DeviceSize(1) << 42, vk::BufferUsageFlagBits::eVertexBuffer); }, std::exception,
+                  "4 TB are not to be had");
     EXPECT((buffer.size == 0 && buffer.mapped == nullptr), "there is no buffer");
     buffer.fit(*card, 1000, vk::BufferUsageFlagBits::eVertexBuffer);
     EXPECT((buffer.size >= 1000 && buffer.mapped != nullptr), "one that fits is made, and can be written");

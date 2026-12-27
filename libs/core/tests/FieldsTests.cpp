@@ -15,12 +15,13 @@
 
 using namespace twintailor;
 
-static_assert(!isChosen(Reference{EdgeRef{}}) && !isChosen(Reference{CornerRef{}}) && !isChosen(Reference{LineRef{}}) && !isChosen(Reference{PanelId{}}),
+static_assert(!isChosen(Reference{EdgeRef{}}) && !isChosen(Reference{CornerRef{}}) && !isChosen(Reference{LineRef{}}) &&
+                  !isChosen(Reference{PanelId{}}),
               "nothing is chosen yet");
-static_assert(isChosen(Reference{LineRef{OpId{1}}}) && isChosen(Reference{PanelId{1}}), "something is");
+static_assert(isChosen(Reference{LineRef{OpId{1}}}) && isChosen(Reference{PanelId{1}}),
+              "something is");
 
-TEST_CASE("operations can be edited without knowing their type")
-{
+TEST_CASE("operations can be edited without knowing their type") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
@@ -38,8 +39,7 @@ TEST_CASE("operations can be edited without knowing their type")
     EXPECT_THROWS([&] { doc.set(untyped, FieldId{2}, 1_cm); }, std::out_of_range, "no third field");
 }
 
-TEST_CASE("how many fields use a parameter: of layers, and of other parameters")
-{
+TEST_CASE("how many fields use a parameter: of layers, and of other parameters") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const Param hip = doc.add(Parameter{.name = "hip", .value = 90_cm});
@@ -54,8 +54,7 @@ TEST_CASE("how many fields use a parameter: of layers, and of other parameters")
     EXPECT((uses[2].second == 0), "and nothing uses front");
 }
 
-TEST_CASE("views can tell what drives an edge")
-{
+TEST_CASE("views can tell what drives an edge") {
     Document doc;
     Param bicep = doc.add(Parameter{.name = "bicep", .value = 30_cm});
     PanelId panel = doc.add(Panel{.name = "sleeve"});
@@ -81,8 +80,7 @@ TEST_CASE("views can tell what drives an edge")
     EXPECT((!valueOf(listed[0].value, evaluate(doc)).has_value()), "no value once its parameter is gone");
 }
 
-TEST_CASE("every field states what values it accepts")
-{
+TEST_CASE("every field states what values it accepts") {
     Document doc;
     Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
     PanelId panel = doc.add(Panel{.name = "panel"});
@@ -93,7 +91,8 @@ TEST_CASE("every field states what values it accepts")
 
     const std::vector<Field> ringFields = fields(doc.get(OpId(ring)));
     EXPECT((ringFields[1].limits.rule() == "must be greater than 0 and at most 360"), "the sweep's rule, in words");
-    EXPECT((ringFields[1].limits.allows(360.0) && !ringFields[1].limits.allows(0.0) && !ringFields[1].limits.allows(360.5)), "and as a test");
+    EXPECT((ringFields[1].limits.allows(360.0) && !ringFields[1].limits.allows(0.0) && !ringFields[1].limits.allows(360.5)),
+           "and as a test");
     EXPECT((fields(doc.get(OpId(rect)))[0].limits.rule() == "must be greater than 0"), "a width must be positive");
     EXPECT((fields(doc.get(OpId(line)))[0].limits.rule().empty()), "an angle may be anything");
     EXPECT((fields(doc.get(OpId(line)))[0].limits.allows(-45.0)), "including negative");
@@ -115,8 +114,7 @@ TEST_CASE("every field states what values it accepts")
     EXPECT((!result.failed(line)), "operations after it stay quiet; the one error is enough");
 }
 
-TEST_CASE("references can be read, named and set without knowing the type")
-{
+TEST_CASE("references can be read, named and set without knowing the type") {
     Document doc;
     PanelId panel = doc.add(Panel{.name = "sleeve"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 15_cm, .height = 60_cm});
@@ -138,7 +136,8 @@ TEST_CASE("references can be read, named and set without knowing the type")
     EXPECT((nameOf(Reference(doc.get(curve).edge), doc) == "top edge of 1. Rectangle"), "named in words");
     EXPECT((nameOf(Reference(fold.image(rect.right())), doc) == "mirrored right edge of 1. Rectangle"), "a mirror image");
     EXPECT((nameOf(Reference(rect.topLeft()), doc) == "top-left corner of 1. Rectangle"), "a corner");
-    EXPECT((shortName(rect.topLeft(), doc) == "top-left" && shortName(rect.bottomRight(), doc) == "bottom-right"), "a corner in few words, for a list");
+    EXPECT((shortName(rect.topLeft(), doc) == "top-left" && shortName(rect.bottomRight(), doc) == "bottom-right"),
+           "a corner in few words, for a list");
     EXPECT((shortName(fold.image(rect.topRight()), doc) == "mirrored top-right"), "a mirror image says so still");
     EXPECT((shortName(CornerRef{}, doc).empty()), "of nothing there is nothing to say");
     EXPECT((nameOf(Reference(line.line()), doc) == "line of 4. Angled line"), "a line");
@@ -159,16 +158,14 @@ TEST_CASE("references can be read, named and set without knowing the type")
     EXPECT((doc.panelOf(OpId(instance)) == other), "which panel an operation is in");
 }
 
-TEST_CASE("every field says what it measures")
-{
+TEST_CASE("every field says what it measures") {
     EXPECT((fields(Rect{.width = 10_cm, .height = 20_cm})[0].unit == Unit::Length), "a rectangle's width is a length");
     EXPECT((fields(Circle{.radius = 10_cm, .sweep = 90_deg})[1].unit == Unit::Angle), "a circle's sweep is an angle");
     EXPECT((fields(AddPoint{.at = {{}, 0.5}})[0].unit == Unit::Fraction), "where a point is along its edge is a fraction");
     EXPECT((fields(LineBetween{.toOffset = {1_cm, 2_cm}})[2].unit == Unit::Length), "so is how far the end of a line is from its corner");
 }
 
-TEST_CASE("a set length is edited like any other operation")
-{
+TEST_CASE("a set length is edited like any other operation") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
@@ -176,7 +173,8 @@ TEST_CASE("a set length is edited like any other operation")
     const OpData& data = doc.get(OpId(top));
 
     const std::vector<Field> listed = fields(data);
-    EXPECT((label(data) == "Set length" && listed.size() == 1 && listed[0].label == "Length" && listed[0].unit == Unit::Length), "one length, in centimetres");
+    EXPECT((label(data) == "Set length" && listed.size() == 1 && listed[0].label == "Length" && listed[0].unit == Unit::Length),
+           "one length, in centimetres");
     EXPECT((!listed[0].limits.allows(0.0) && listed[0].limits.allows(0.1)), "which must be more than nothing");
     const std::vector<ReferenceField> slots = references(data);
     EXPECT((slots.size() == 1 && slots[0].label == "Edge" && std::get<EdgeRef>(slots[0].value) == rect.top()), "it holds the edge it sets");
@@ -184,8 +182,7 @@ TEST_CASE("a set length is edited like any other operation")
     EXPECT((dimensions(data, OpId(top)).empty()), "it is not a setting of the edge's own operation");
 }
 
-TEST_CASE("an edge is named without the operation it is of, whatever the panel is called")
-{
+TEST_CASE("an edge is named without the operation it is of, whatever the panel is called") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "Back of shirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
@@ -196,8 +193,7 @@ TEST_CASE("an edge is named without the operation it is of, whatever the panel i
     EXPECT((edgeName(EdgeRef{}, doc).empty()), "an edge of nothing has no name");
 }
 
-TEST_CASE("a name made by a removed operation says that it was removed, not what it was")
-{
+TEST_CASE("a name made by a removed operation says that it was removed, not what it was") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});

@@ -103,4 +103,4 @@ private:
     QAction* m_sewAsSource;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

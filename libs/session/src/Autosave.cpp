@@ -24,7 +24,9 @@ namespace {
 // The files of a copy: the pattern with its scene and the avatar, numbered, and
 // whose they are.
 constexpr std::string_view patternKind = "pattern-", avatarKind = "avatar-", ending = ".twintail";
-std::string numbered(const std::string& folder, std::string_view kind, std::uint64_t number) {
+std::string numbered(const std::string& folder,
+                     std::string_view kind,
+                     std::uint64_t number) {
     return std::format("{}/{}{}{}", folder, kind, number, ending);
 }
 constexpr std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
@@ -75,7 +77,8 @@ std::optional<std::uint64_t> newestIn(const std::string& folder) {
 }
 
 // Removes every file of every copy, but those of the copy `kept`.
-void removeCopies(const std::string& folder, std::optional<std::uint64_t> kept) {
+void removeCopies(const std::string& folder,
+                  std::optional<std::uint64_t> kept) {
     std::error_code ignored;
     for (const CopyFile& file : copyFilesIn(folder)) {
         if (!kept || file.number != *kept) {
@@ -101,9 +104,7 @@ std::optional<std::filesystem::path> newestPatternIn(const std::string& folder) 
     return std::nullopt;
 }
 
-bool hasRecovery(const std::string& folder) {
-    return newestPatternIn(folder).has_value();
-}
+bool hasRecovery(const std::string& folder) { return newestPatternIn(folder).has_value(); }
 
 std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
     const std::optional<std::uint64_t> number = newestIn(folder);
@@ -129,13 +130,19 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
     return found;
 }
 
-Autosave::Autosave(std::string folder, double waitSeconds) : m_folder(std::move(folder)), m_wait(waitSeconds) {
+Autosave::Autosave(std::string folder,
+                   double waitSeconds)
+    : m_folder(std::move(folder)),
+      m_wait(waitSeconds) {
     for (const CopyFile& file : copyFilesIn(m_folder)) {
         m_numbers = std::max(m_numbers, file.number);
     }
 }
 
-std::optional<std::string> Autosave::update(const Session& session, double now, const std::string& title, const std::string& path) {
+std::optional<std::string> Autosave::update(const Session& session,
+                                            double now,
+                                            const std::string& title,
+                                            const std::string& path) {
     std::optional<std::string> problem = std::exchange(m_toTell, std::nullopt);
     if (m_writing.valid() && m_writing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         if (std::optional<std::string> failed = finished()) {
@@ -179,7 +186,9 @@ std::optional<std::string> Autosave::update(const Session& session, double now, 
     return problem;
 }
 
-void Autosave::write(const Session& session, const std::string& title, const std::string& path) {
+void Autosave::write(const Session& session,
+                     const std::string& title,
+                     const std::string& path) {
     if (m_writing.valid()) {
         if (std::optional<std::string> failed = finished()) {
             m_toTell = std::move(failed);
@@ -193,7 +202,8 @@ void Autosave::write(const Session& session, const std::string& title, const std
     const std::shared_ptr<const Avatar> avatar = session.document().avatar();
     std::error_code ignored;
     // Also when the file has gone: a pattern without its avatar cannot be read.
-    m_writingAvatar = !m_avatar || m_avatar->avatar != avatar || !std::filesystem::exists(filePath(numbered(m_folder, avatarKind, m_avatar->number)), ignored);
+    m_writingAvatar = !m_avatar || m_avatar->avatar != avatar ||
+                      !std::filesystem::exists(filePath(numbered(m_folder, avatarKind, m_avatar->number)), ignored);
     if (m_writingAvatar) {
         m_avatar = AvatarFile{++m_numbers, avatar};
     }
@@ -203,41 +213,43 @@ void Autosave::write(const Session& session, const std::string& title, const std
     m_writing = std::async(std::launch::async,
                            [folder = m_folder, pattern = std::move(pattern), state = session.state(), avatar, another = m_writingAvatar,
                             number = m_avatar->number, title = title, path = path]() -> std::string {
-                              // Whatever goes wrong is the answer: an error left in the future would come out wherever that is asked.
-                              try {
-                                  // Whose it is first: a pattern with nothing beside it would come back without its name.
-                                  std::ofstream about(filePath(aboutIn(folder)), std::ios::trunc);
-                                  about << title << '\n' << path << '\n';
-                                  about.close();
-                                  if (!about) {
-                                      return "could not write into \"" + folder + "\"";
-                                  }
-                                  // Then the avatar, so that a pattern is never there without the one it belongs to.
-                                  if (another) {
-                                      Document alone;
-                                      alone.setAvatar(avatar);
-                                      if (std::string failed = save(alone, numbered(folder, avatarKind, number)); !failed.empty()) {
-                                          return failed;
-                                      }
-                                  }
-                                  std::string failed = save(pattern, numbered(folder, patternKind, number), state);
-                                  if (another) {
-                                      std::error_code unheeded;
-                                      // A new avatar file with no pattern is of no use, and may be large.
-                                      if (!failed.empty()) {
-                                          std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), unheeded);
-                                      } else {
-                                          removeCopies(folder, number);
-                                      }
-                                  }
-                                  return failed;
-                              } catch (const std::exception& problem) {
-                                  return problem.what();
-                              }
-                          });
+                               // Whatever goes wrong is the answer: an error left in the future would come out wherever that is asked.
+                               try {
+                                   // Whose it is first: a pattern with nothing beside it would come back without its name.
+                                   std::ofstream about(filePath(aboutIn(folder)), std::ios::trunc);
+                                   about << title << '\n' << path << '\n';
+                                   about.close();
+                                   if (!about) {
+                                       return "could not write into \"" + folder + "\"";
+                                   }
+                                   // Then the avatar, so that a pattern is never there without the one it belongs to.
+                                   if (another) {
+                                       Document alone;
+                                       alone.setAvatar(avatar);
+                                       if (std::string failed = save(alone, numbered(folder, avatarKind, number)); !failed.empty()) {
+                                           return failed;
+                                       }
+                                   }
+                                   std::string failed = save(pattern, numbered(folder, patternKind, number), state);
+                                   if (another) {
+                                       std::error_code unheeded;
+                                       // A new avatar file with no pattern is of no use, and may be large.
+                                       if (!failed.empty()) {
+                                           std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), unheeded);
+                                       } else {
+                                           removeCopies(folder, number);
+                                       }
+                                   }
+                                   return failed;
+                               } catch (const std::exception& problem) {
+                                   return problem.what();
+                               }
+                           });
 }
 
-std::expected<void, std::string> Autosave::writeNow(const Session& session, const std::string& title, const std::string& path) {
+std::expected<void, std::string> Autosave::writeNow(const Session& session,
+                                                    const std::string& title,
+                                                    const std::string& path) {
     write(session, title, path);
     const std::string failed = result();
     if (failed.empty()) {

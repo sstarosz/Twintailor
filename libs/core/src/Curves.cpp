@@ -10,9 +10,13 @@ namespace twintailor::outline {
 
 namespace {
 
-constexpr int cubicPieces = 64;     // how finely a free curve is searched
+constexpr int cubicPieces = 64;  // how finely a free curve is searched
 
-Vec2 between(Vec2 a, Vec2 b, double t) { return a + (b - a) * t; }
+Vec2 between(Vec2 a,
+             Vec2 b,
+             double t) {
+    return a + (b - a) * t;
+}
 
 // ---- Free curves: a cubic Bezier through four points -------------------------
 
@@ -30,7 +34,9 @@ struct Cubic {
 };
 
 // The free curve of an edge, `handles` being the edge's own.
-Cubic cubicOf(const Pattern& p, const Edge& e, const CubicCurve& handles) {
+Cubic cubicOf(const Pattern& p,
+              const Edge& e,
+              const CubicCurve& handles) {
     return {startOf(p, e), handles.control1, handles.control2, endOf(p, e)};
 }
 
@@ -38,7 +44,9 @@ Cubic cubicOf(const Pattern& p, const Edge& e, const CubicCurve& handles) {
 
 // Where on an arc a point at `angle` lies: 0 at the start, 1 at the end,
 // more than 1 when it is past the end.
-double arcParameter(const Arc& arc, Vec2 start, double angle) {
+double arcParameter(const Arc& arc,
+                    Vec2 start,
+                    double angle) {
     const double startAngle = angleOf(start - arc.center);
     const double direction = arc.sweep >= 0.0 ? 1.0 : -1.0;
     double delta = std::fmod((angle - startAngle) * direction, 2.0 * pi);
@@ -54,7 +62,10 @@ double arcParameter(const Arc& arc, Vec2 start, double angle) {
 // ---- Rays and places -------------------------------------------------------------
 
 // Distances along a ray (origin + direction * s) at which it meets an edge.
-std::vector<double> rayHits(const Pattern& p, const Edge& e, Vec2 origin, Vec2 direction) {
+std::vector<double> rayHits(const Pattern& p,
+                            const Edge& e,
+                            Vec2 origin,
+                            Vec2 direction) {
     std::vector<double> hits;
     const Vec2 a = startOf(p, e);
     if (e.cubic) {
@@ -113,7 +124,9 @@ std::vector<double> rayHits(const Pattern& p, const Edge& e, Vec2 origin, Vec2 d
 }
 
 // The place on one edge nearest to `point`.
-double nearestParameter(const Pattern& p, const Edge& e, Vec2 point) {
+double nearestParameter(const Pattern& p,
+                        const Edge& e,
+                        Vec2 point) {
     const Vec2 a = startOf(p, e);
     if (e.cubic) {
         const Cubic curve = cubicOf(p, e, *e.cubic);
@@ -147,9 +160,11 @@ double nearestParameter(const Pattern& p, const Edge& e, Vec2 point) {
     return lengthSquared > 0.0 ? std::clamp(dot(point - a, along) / lengthSquared, 0.0, 1.0) : 0.0;
 }
 
-} // namespace
+}  // namespace
 
-Vec2 pointAt(const Pattern& p, const Edge& e, double t) {
+Vec2 pointAt(const Pattern& p,
+             const Edge& e,
+             double t) {
     const Vec2 a = startOf(p, e);
     if (e.cubic) {
         return cubicOf(p, e, *e.cubic).at(t);
@@ -161,7 +176,8 @@ Vec2 pointAt(const Pattern& p, const Edge& e, double t) {
     return arc.center + unitAt(angleOf(a - arc.center) + radians(arc.sweep) * t) * arc.radius;
 }
 
-std::optional<Place> nearest(const Pattern& p, Vec2 point) {
+std::optional<Place> nearest(const Pattern& p,
+                             Vec2 point) {
     std::optional<Place> best;
     double bestDistance = 0.0;
     for (std::size_t i = 0; i < p.edges.size(); ++i) {
@@ -178,7 +194,8 @@ std::optional<Place> nearest(const Pattern& p, Vec2 point) {
 namespace {
 
 // The length of a free curve from its start up to `t`: Simpson's rule on the curve's speed.
-double lengthUpTo(const Cubic& curve, double t) {
+double lengthUpTo(const Cubic& curve,
+                  double t) {
     const int pieces = 2 * cubicPieces;
     double sum = length(curve.speed(0.0)) + length(curve.speed(t));
     for (int i = 1; i < pieces; ++i) {
@@ -187,9 +204,11 @@ double lengthUpTo(const Cubic& curve, double t) {
     return sum * t / (3.0 * pieces);
 }
 
-} // namespace
+}  // namespace
 
-double lengthOf(const Pattern& p, const Edge& e, double upTo) {
+double lengthOf(const Pattern& p,
+                const Edge& e,
+                double upTo) {
     if (e.cubic) {
         return lengthUpTo(cubicOf(p, e, *e.cubic), upTo);
     }
@@ -199,7 +218,9 @@ double lengthOf(const Pattern& p, const Edge& e, double upTo) {
     return length(endOf(p, e) - startOf(p, e)) * upTo;
 }
 
-double alongAt(const Pattern& p, const Edge& e, double fromStart) {
+double alongAt(const Pattern& p,
+               const Edge& e,
+               double fromStart) {
     const double whole = lengthOf(p, e);
     if (whole <= 0.0) {
         return 0.0;
@@ -222,7 +243,9 @@ double alongAt(const Pattern& p, const Edge& e, double fromStart) {
     return (low + high) / 2.0;
 }
 
-std::optional<Arc> arcFromBulge(Vec2 a, Vec2 b, double bulge) {
+std::optional<Arc> arcFromBulge(Vec2 a,
+                                Vec2 b,
+                                double bulge) {
     const Vec2 along = b - a;
     const double chord = length(along);
     if (std::abs(bulge) < 1e-12 || chord < tolerance) {
@@ -236,13 +259,18 @@ std::optional<Arc> arcFromBulge(Vec2 a, Vec2 b, double bulge) {
     return Arc{middle + left * (radius - bulge), std::abs(radius), degrees(4.0 * std::atan(2.0 * bulge / chord))};
 }
 
-std::optional<CubicCurve> cubicFromBulge(Vec2 a, Vec2 b, double bulge, double at) {
+std::optional<CubicCurve> cubicFromBulge(Vec2 a,
+                                         Vec2 b,
+                                         double bulge,
+                                         double at) {
     const std::optional<Arc> arc = arcFromBulge(a, b, bulge);
     if (!arc) {
         return std::nullopt;
     }
     if (at > 0.5) {
-        return cubicFromBulge(b, a, -bulge, 1.0 - at).transform([](const CubicCurve& turned) { return CubicCurve{turned.control2, turned.control1}; });
+        return cubicFromBulge(b, a, -bulge, 1.0 - at).transform([](const CubicCurve& turned) {
+            return CubicCurve{turned.control2, turned.control1};
+        });
     }
     const double chord = length(b - a), half = radians(std::abs(arc->sweep)) / 2.0;
     // How far along the straight way the arc's own first handle is, as a share of it; here nearer the start, as the top is.
@@ -257,15 +285,28 @@ std::optional<CubicCurve> cubicFromBulge(Vec2 a, Vec2 b, double bulge, double at
     return CubicCurve{a + (b - a) * first + right * firstHigh, a + (b - a) * second + right * secondHigh};
 }
 
-Vec2 pointAt(Vec2 a, const CubicCurve& curve, Vec2 b, double t) { return Cubic{a, curve.control1, curve.control2, b}.at(t); }
+Vec2 pointAt(Vec2 a,
+             const CubicCurve& curve,
+             Vec2 b,
+             double t) {
+    return Cubic{a, curve.control1, curve.control2, b}.at(t);
+}
 
-CubicCurve pieceOf(Vec2 a, const CubicCurve& curve, Vec2 b, double from, double to) {
+CubicCurve pieceOf(Vec2 a,
+                   const CubicCurve& curve,
+                   Vec2 b,
+                   double from,
+                   double to) {
     const Cubic whole{a, curve.control1, curve.control2, b};
     const double third = (to - from) / 3.0;
     return {whole.at(from) + whole.speed(from) * third, whole.at(to) - whole.speed(to) * third};
 }
 
-CubicCurve carriedAlong(Vec2 a, const CubicCurve& curve, Vec2 b, Vec2 newA, Vec2 newB) {
+CubicCurve carriedAlong(Vec2 a,
+                        const CubicCurve& curve,
+                        Vec2 b,
+                        Vec2 newA,
+                        Vec2 newB) {
     const double chord = length(b - a);
     if (chord < tolerance || length(newB - newA) < tolerance) {
         return curve;
@@ -279,7 +320,9 @@ bool wholeTurn(double sweep) { return std::abs(sweep) > 360.0 - 1e-6; }
 
 bool wholeTurn(const Edge& e) { return e.arc && (e.start == e.end || wholeTurn(e.arc->sweep)); }
 
-std::optional<Arc> arcFromSweep(Vec2 a, Vec2 b, double sweep) {
+std::optional<Arc> arcFromSweep(Vec2 a,
+                                Vec2 b,
+                                double sweep) {
     if (std::abs(sweep) < 1e-9 || wholeTurn(sweep)) {
         return std::nullopt;
     }
@@ -291,7 +334,9 @@ std::optional<Arc> arcFromSweep(Vec2 a, Vec2 b, double sweep) {
     return arcFromBulge(a, b, chord / 2.0 * std::tan(radians(sweep) / 4.0));
 }
 
-std::pair<Edge, Edge> halves(const Pattern& p, const Edge& whole, double along) {
+std::pair<Edge, Edge> halves(const Pattern& p,
+                             const Edge& whole,
+                             double along) {
     Edge first = whole, second = whole;
     if (first.arc) {
         first.arc->sweep *= along;
@@ -309,7 +354,8 @@ std::pair<Edge, Edge> halves(const Pattern& p, const Edge& whole, double along) 
     return {first, second};
 }
 
-std::optional<double> chordFor(const Edge& edge, double length) {
+std::optional<double> chordFor(const Edge& edge,
+                               double length) {
     if (edge.cubic || wholeTurn(edge)) {
         return std::nullopt;
     }
@@ -321,11 +367,15 @@ std::optional<double> chordFor(const Edge& edge, double length) {
     return 2.0 * length * std::sin(angle / 2.0) / angle;
 }
 
-std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, double angleDegrees) {
+std::optional<Vec2> firstHit(const Pattern& pattern,
+                             Vec2 origin,
+                             double angleDegrees) {
     return firstHit(pattern, origin, unitAt(radians(angleDegrees)));
 }
 
-std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, Vec2 direction) {
+std::optional<Vec2> firstHit(const Pattern& pattern,
+                             Vec2 origin,
+                             Vec2 direction) {
     std::optional<double> nearest;
     for (const Edge& e : pattern.edges) {
         for (double s : rayHits(pattern, e, origin, direction)) {
@@ -340,4 +390,4 @@ std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, Vec2 direction
     return origin + direction * *nearest;
 }
 
-} // namespace twintailor::outline
+}  // namespace twintailor::outline

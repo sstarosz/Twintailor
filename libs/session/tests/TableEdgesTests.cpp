@@ -29,10 +29,9 @@ struct Two {
     std::vector<TableEdge> edges() const { return tableEdges(doc, evaluate(doc)); }
 };
 
-} // namespace
+}  // namespace
 
-TEST_CASE("every edge of every panel lies on the table where its panel is, named with its panel")
-{
+TEST_CASE("every edge of every panel lies on the table where its panel is, named with its panel") {
     Two two;
     const std::vector<TableEdge> edges = two.edges();
     REQUIRE(edges.size() == 8);
@@ -51,8 +50,7 @@ TEST_CASE("every edge of every panel lies on the table where its panel is, named
     }
 }
 
-TEST_CASE("the closing slit of a whole ring is not an edge to take")
-{
+TEST_CASE("the closing slit of a whole ring is not an edge to take") {
     Document doc;
     const PanelId ring = doc.add(Panel{.name = "ring"});
     doc.add(ring, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
@@ -62,8 +60,7 @@ TEST_CASE("the closing slit of a whole ring is not an edge to take")
     EXPECT(tableEdges(doc, shapes).size() == shapes[ring].edges.size() - static_cast<std::size_t>(slits), "only the edges of the cloth");
 }
 
-TEST_CASE("a click takes the nearest edge within reach")
-{
+TEST_CASE("a click takes the nearest edge within reach") {
     const Two two;
     const std::vector<TableEdge> edges = two.edges();
     EXPECT((edgeAt(edges, {20.4, 5.0}, 1.0) == PanelEdge{two.a, two.first.right()}), "beside an edge, from outside");
@@ -74,28 +71,31 @@ TEST_CASE("a click takes the nearest edge within reach")
 }
 
 // #278
-TEST_CASE("a box takes the edges it holds or crosses")
-{
+TEST_CASE("a box takes the edges it holds or crosses") {
     const Two two;
     const std::vector<TableEdge> edges = two.edges();
-    EXPECT((edgesIn(edges, {19, 4}, {21, 6}) == std::vector<PanelEdge>{{two.a, two.first.right()}}), "across the middle of an edge, that edge");
+    EXPECT((edgesIn(edges, {19, 4}, {21, 6}) == std::vector<PanelEdge>{{two.a, two.first.right()}}),
+           "across the middle of an edge, that edge");
     const std::vector<PanelEdge> side = edgesIn(edges, {19, -1}, {21, 11});
-    EXPECT((side.size() == 3 && std::ranges::contains(side, PanelEdge{two.a, two.first.top()})), "around a side, also the two edges that reach into the box");
+    EXPECT((side.size() == 3 && std::ranges::contains(side, PanelEdge{two.a, two.first.top()})),
+           "around a side, also the two edges that reach into the box");
     EXPECT(edgesIn(edges, {45, 11}, {-1, -1}).size() == 7, "all of the first panel and three of the second, from any two corners");
     EXPECT(edgesIn(edges, {2, 2}, {18, 8}).empty(), "inside a panel, away from its edges, nothing");
 }
 
-TEST_CASE("every line inside a panel lies on the table where its panel is, a pleat's two folds too; a click takes the nearest, a box those it reaches")
-{
+TEST_CASE(
+    "every line inside a panel lies on the table where its panel is, a pleat's two folds too; a click takes the nearest, a box those it reaches") {
     Two two;
-    const OpRef<LineBetween> across =
-        two.doc.add(two.b, LineBetween{.from = two.second.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = two.second.bottomLeft(), .toOffset = {20_cm, 5_cm}});
+    const OpRef<LineBetween> across = two.doc.add(
+        two.b,
+        LineBetween{.from = two.second.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = two.second.bottomLeft(), .toOffset = {20_cm, 5_cm}});
     const OpRef<Pleats> pleats = two.doc.add(two.a, Pleats{.edge = two.first.top(), .count = 2, .depth = 1_cm});
     const std::vector<TableLine> lines = tableLines(two.doc, evaluate(two.doc));
     EXPECT(lines.size() == 5, "the line, and the two folds of each of the two pleats");
     const auto line = std::ranges::find(lines, PanelLine{two.b, across.line()}, &TableLine::line);
     REQUIRE((line != lines.end() && line->along.size() >= 2));
-    EXPECT((length(line->along.front() - Vec2{40, 5}) < 1e-9 && length(line->along.back() - Vec2{60, 5}) < 1e-9), "the line across the second panel, where that panel is");
+    EXPECT((length(line->along.front() - Vec2{40, 5}) < 1e-9 && length(line->along.back() - Vec2{60, 5}) < 1e-9),
+           "the line across the second panel, where that panel is");
     const auto fold = std::ranges::find(lines, PanelLine{two.a, pleats.fold(1)}, &TableLine::line);
     REQUIRE((fold != lines.end() && fold->along.size() >= 2));
     const Vec2 onFold = (fold->along.front() + fold->along.back()) * 0.5;
@@ -107,8 +107,8 @@ TEST_CASE("every line inside a panel lies on the table where its panel is, a ple
     EXPECT(linesIn(lines, {45, 6}, {55, 9}).empty(), "a box beside it, nothing");
 }
 
-TEST_CASE("a layer pointed at lights what it does on the table: the corner an Adjust point moves, the edge a Curve bends, a mirror's other half")
-{
+TEST_CASE(
+    "a layer pointed at lights what it does on the table: the corner an Adjust point moves, the edge a Curve bends, a mirror's other half") {
     Two two;
     const OpId moved = two.doc.add(two.a, AdjustPoint{.corner = two.first.topRight(), .dx = 2_cm, .dy = 0_cm}).id;
     const OpId bent = two.doc.add(two.a, Curve{.edge = two.first.bottom(), .bulge = 3_cm}).id;
@@ -117,30 +117,33 @@ TEST_CASE("a layer pointed at lights what it does on the table: the corner an Ad
     const Result shapes = evaluate(two.doc);
 
     const LitByLayer corner = litBy(two.doc, shapes, moved);
-    EXPECT((corner.edges.empty() && corner.lines.empty() && corner.corners.size() == 1 && corner.corners.front().corner == two.first.topRight()),
+    EXPECT((corner.edges.empty() && corner.lines.empty() && corner.corners.size() == 1 &&
+            corner.corners.front().corner == two.first.topRight()),
            "an Adjust point lights its corner and nothing else");
 
     const LitByLayer edge = litBy(two.doc, shapes, bent);
-    EXPECT((edge.corners.empty() && edge.edges.size() == 1 && edge.edges.front().side == PanelEdge{two.a, two.first.bottom()}), "a Curve lights its edge");
+    EXPECT((edge.corners.empty() && edge.edges.size() == 1 && edge.edges.front().side == PanelEdge{two.a, two.first.bottom()}),
+           "a Curve lights its edge");
 
     const LitByLayer half = litBy(two.doc, shapes, mirror);
-    EXPECT((!half.edges.empty() && std::ranges::all_of(half.edges, [&](const TableEdge& e) { return e.side.panel == two.b; })), "a mirror lights edges of its own panel only");
-    EXPECT((std::ranges::any_of(half.edges, [&](const TableEdge& e) { return std::ranges::contains(e.side.edge.via, mirror); })), "among them its other half");
+    EXPECT((!half.edges.empty() && std::ranges::all_of(half.edges, [&](const TableEdge& e) { return e.side.panel == two.b; })),
+           "a mirror lights edges of its own panel only");
+    EXPECT((std::ranges::any_of(half.edges, [&](const TableEdge& e) { return std::ranges::contains(e.side.edge.via, mirror); })),
+           "among them its other half");
 
     EXPECT((litBy(two.doc, shapes, scaled).edges.size() == 4), "Scale names nothing: the whole panel is lit");
     EXPECT((litBy(two.doc, shapes, OpId{999}).edges.empty()), "an unknown layer lights nothing");
 }
 
-TEST_CASE("an Add point lights only its corner, not the two pieces of the edge it splits")
-{
+TEST_CASE("an Add point lights only its corner, not the two pieces of the edge it splits") {
     Two two;
     const OpRef<AddPoint> point = two.doc.add(two.a, AddPoint{.at = {two.first.top(), 0.5}});
     const LitByLayer lit = litBy(two.doc, evaluate(two.doc), point.id);
     EXPECT((lit.edges.empty() && lit.corners.size() == 1 && lit.corners.front().corner == point.corner()), "its corner alone");
 }
 
-TEST_CASE("in every sample a curve of a piece of an edge lights that piece and its mirror image only, not the rest of the edge it was split from")
-{
+TEST_CASE(
+    "in every sample a curve of a piece of an edge lights that piece and its mirror image only, not the rest of the edge it was split from") {
     for (const Sample& sample : samples()) {
         const Document doc = sample.build();
         const Result shapes = evaluate(doc);
@@ -154,7 +157,9 @@ TEST_CASE("in every sample a curve of a piece of an edge lights that piece and i
                 EXPECT((!lit.edges.empty() && lit.edges.size() <= 2), std::string(sample.name) + ": one piece, and its mirror image");
                 for (const TableEdge& edge : lit.edges) {
                     EXPECT((edge.side.edge.op == curve->edge.op && edge.side.edge.role == curve->edge.role &&
-                            std::ranges::equal(curve->edge.via, std::span(edge.side.edge.via).first(std::min(curve->edge.via.size(), edge.side.edge.via.size())))),
+                            std::ranges::equal(
+                                curve->edge.via,
+                                std::span(edge.side.edge.via).first(std::min(curve->edge.via.size(), edge.side.edge.via.size())))),
                            std::string(sample.name) + ": the piece the curve names");
                 }
             }

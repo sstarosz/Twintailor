@@ -31,7 +31,7 @@ std::optional<Bounds3> boxOf(const SavedDrape& drape) {
     return box;
 }
 
-} // namespace
+}  // namespace
 
 std::vector<Looked> usualViews() {
     return {{.name = "front"},
@@ -41,8 +41,12 @@ std::vector<Looked> usualViews() {
             {.name = "top-back", .yaw = 200.0, .pitch = 25.0, .from = 0.0, .to = 0.3, .closer = 1.5}};
 }
 
-std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer, Document document, SceneState state, std::span<const Looked> views,
-                                                              const std::filesystem::path& folder, const std::string& stem) {
+std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer,
+                                                              Document document,
+                                                              SceneState state,
+                                                              std::span<const Looked> views,
+                                                              const std::filesystem::path& folder,
+                                                              const std::string& stem) {
     const std::optional<Bounds3> cloth = state.drape ? boxOf(*state.drape) : std::nullopt;
     if (!cloth) {
         return std::unexpected("There is no draped cloth to draw.");
@@ -81,4 +85,4 @@ std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& 
     return written;
 }
 
-} // namespace twintailor::probes
+}  // namespace twintailor::probes

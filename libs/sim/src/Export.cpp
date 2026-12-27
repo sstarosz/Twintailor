@@ -27,7 +27,8 @@ struct UvSquare {
 };
 
 // Around every panel with cloth, those left out too: the others' UVs stay where they are.
-UvSquare squareOf(const Document& doc, const ClothMesh& mesh) {
+UvSquare squareOf(const Document& doc,
+                  const ClothMesh& mesh) {
     std::vector<Vec2> there;
     for (const PanelMesh& panel : mesh.panels) {
         if (panel.triangles.empty() || !doc.contains(panel.panel)) {
@@ -44,7 +45,8 @@ UvSquare squareOf(const Document& doc, const ClothMesh& mesh) {
 
 // A panel's name as a group name: one word, with nothing an OBJ reader takes
 // for a comment or a line that goes on, and no other group's.
-std::string groupName(const std::string& name, std::set<std::string>& taken) {
+std::string groupName(const std::string& name,
+                      std::set<std::string>& taken) {
     std::string word = name.empty() ? "panel" : name;
     for (char& c : word) {
         const auto byte = static_cast<unsigned char>(c);
@@ -70,7 +72,10 @@ std::string unitName(double cm) {
 
 // Of each written particle, the first of those that a closed seam makes one vertex with it; itself, if none. Counted
 // through the written panels, `starts` where each begins.
-std::vector<std::size_t> weldedTo(const ClothMesh& mesh, const Placement& positions, const std::vector<std::size_t>& starts, std::size_t particles) {
+std::vector<std::size_t> weldedTo(const ClothMesh& mesh,
+                                  const Placement& positions,
+                                  const std::vector<std::size_t>& starts,
+                                  std::size_t particles) {
     constexpr double closed = 1e-3;  // cm
     std::vector<std::size_t> to(particles);
     std::ranges::iota(to, std::size_t{0});
@@ -114,9 +119,12 @@ std::vector<std::size_t> weldedTo(const ClothMesh& mesh, const Placement& positi
     return to;
 }
 
-} // namespace
+}  // namespace
 
-Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
+Obj objOf(const Document& doc,
+          const ClothMesh& mesh,
+          const Placement& positions,
+          const ObjOptions& options) {
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
@@ -179,4 +187,4 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
     return obj;
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

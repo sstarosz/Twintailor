@@ -23,7 +23,10 @@ namespace twintailor::sim::testing {
 
 // The document's outlines with one corner moved by `by` after the layers ran: an outline that crosses itself,
 // which no layer may make, for what meshing and the cloth do with one.
-inline Result crossed(const Document& doc, PanelId panel, const CornerRef& corner, Vec2 by) {
+inline Result crossed(const Document& doc,
+                      PanelId panel,
+                      const CornerRef& corner,
+                      Vec2 by) {
     Result shapes = evaluate(doc);
     for (PanelResult& result : shapes.panels) {
         if (result.panel == panel) {
@@ -63,7 +66,8 @@ inline double longestSide(const PanelMesh& mesh) {
 }
 
 // How much the most stretched triangle side has grown, as a part of its flat length.
-inline double worstStretch(const ClothMesh& mesh, const Placement& now) {
+inline double worstStretch(const ClothMesh& mesh,
+                           const Placement& now) {
     double worst = 0.0;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const auto& t : mesh.panels[p].triangles) {
@@ -91,7 +95,9 @@ enum class CrossingAt {
 
 // The pairs of the cloth's triangles that pass through each other, a side of one through the other: none when no
 // cloth has gone through cloth.
-inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now, CrossingAt which = CrossingAt::NoStitch) {
+inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh,
+                                                                    const Placement& now,
+                                                                    CrossingAt which = CrossingAt::NoStitch) {
     // Each corner as one place of the cloth: points sewn together are one, and in the second those sewn edge to edge.
     using Point = std::pair<std::size_t, uint32_t>;
     std::array<std::map<Point, Point>, 2> joined;
@@ -154,7 +160,8 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
     const auto deep = [](const Triangle& s, const Triangle& t) {
         const auto past = [](const Triangle& one, const Triangle& other) {
             const Vec3 facing = normalized(cross(other.at[1] - other.at[0], other.at[2] - other.at[0]));
-            const auto [behind, inFront] = std::ranges::minmax(one.at | std::views::transform([&](Vec3 corner) { return dot(corner - other.at[0], facing); }));
+            const auto [behind, inFront] =
+                std::ranges::minmax(one.at | std::views::transform([&](Vec3 corner) { return dot(corner - other.at[0], facing); }));
             return std::min(-behind, inFront);
         };
         return std::min(past(s, t), past(t, s));
@@ -166,7 +173,8 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         const auto& at = all[i].at;
         for (std::int64_t x = cellOf(std::min({at[0].x, at[1].x, at[2].x})); x <= cellOf(std::max({at[0].x, at[1].x, at[2].x})); ++x) {
             for (std::int64_t y = cellOf(std::min({at[0].y, at[1].y, at[2].y})); y <= cellOf(std::max({at[0].y, at[1].y, at[2].y})); ++y) {
-                for (std::int64_t z = cellOf(std::min({at[0].z, at[1].z, at[2].z})); z <= cellOf(std::max({at[0].z, at[1].z, at[2].z})); ++z) {
+                for (std::int64_t z = cellOf(std::min({at[0].z, at[1].z, at[2].z})); z <= cellOf(std::max({at[0].z, at[1].z, at[2].z}));
+                     ++z) {
                     cells[{x, y, z}].push_back(i);
                 }
             }
@@ -199,11 +207,16 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
 }
 
 // How many there are.
-inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) { return crossingPairs(mesh, now).size(); }
+inline std::size_t crossings(const ClothMesh& mesh,
+                             const Placement& now) {
+    return crossingPairs(mesh, now).size();
+}
 
 // How many of the cloth's triangles the body's skin shows through, or that dip under it: the skin's own triangles are
 // looked at as one more panel.
-inline std::size_t skinThrough(ClothMesh mesh, Placement now, const BodySurface& skin) {
+inline std::size_t skinThrough(ClothMesh mesh,
+                               Placement now,
+                               const BodySurface& skin) {
     const std::size_t body = mesh.panels.size();
     mesh.panels.emplace_back().triangles = skin.triangles;
     now.push_back(skin.points);
@@ -218,10 +231,12 @@ inline std::size_t skinThrough(ClothMesh mesh, Placement now, const BodySurface&
     return through.size();
 }
 
-inline void run(Cloth& cloth, const Body& body, double seconds) {
+inline void run(Cloth& cloth,
+                const Body& body,
+                double seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
         cloth.step(body);
     }
 }
 
-} // namespace twintailor::sim::testing
+}  // namespace twintailor::sim::testing
