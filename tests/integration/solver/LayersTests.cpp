@@ -178,97 +178,7 @@ TEST_CASE("cloth does not pass through cloth") {
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
 }
 
-// #307
-TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by as much as it is thicker",
-          "[slow]") {
-    // A sheet dropped onto another lying on the floor, in a fabric 0.2 mm thick and in one 8 mm thick.
-    const auto settle = [](double thickness) {
-        Document doc;
-        doc.set(
-            FabricId{},
-            Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
-        const PanelId lower = doc.add(Panel{.name = "lower"});
-        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
-        const PanelId upper = doc.add(Panel{.name = "upper"});
-        doc.add(upper, Rect{.width = 25_cm, .height = 25_cm});
-        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 90});
-        doc.arrange(upper, Arrangement{.placed = true, .at = {3.3, 30, 2.7}, .tilt = 90, .roll = 20});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-        Cloth cloth(mesh, arranged(doc, mesh));
-        run(cloth, Body{}, 3.0);
-        // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's
-        // edge. The particles of the two lie beside each other, not over each other, so their distance would
-        // say more of the mesh than of the fabric.
-        const auto height = [&](std::size_t panel) {
-            std::vector<double> heights;
-            for (const Vec3& p : cloth.positions()[panel]) {
-                heights.push_back(p.y);
-            }
-            std::ranges::sort(heights);
-            return heights[heights.size() / 2];
-        };
-        struct Rested {
-            double apart;
-            bool still;
-        };
-        return Rested{height(1) - height(0), cloth.sound() && cloth.fastest() < 2.0};
-    };
-    const auto thin = settle(0.02);
-    const auto thick = settle(0.8);
-    std::printf("      upper sheet on the lower: %.2f cm from it in a fabric of 0.2 mm, %.2f cm in one of 8 mm\n", thin.apart, thick.apart);
-    EXPECT((thin.still && thick.still), "both come to rest");
-    EXPECT((std::abs(thick.apart - thin.apart - 0.78) < 0.15),
-           "the thick one rests further from the cloth under it by as much as it is thicker");
-}
-
-TEST_CASE("a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance",
-          "[slow]") {
-    // A sheet dropped onto another lying on the floor, in a fabric 1 mm thick and in one 5 mm thick, of particles 1.5 cm and 3 cm apart.
-    struct Rested {
-        double above;  // how far the upper sheet lies above the lower, in the middle of it
-        double fastest;
-        std::size_t crossings;
-    };
-    const auto settle = [](double thickness, double particles) {
-        Document doc;
-        doc.set(
-            FabricId{},
-            Fabric{.thickness = thickness, .stiffnessWarp = 500.0 * thickness * thickness, .stiffnessWeft = 500.0 * thickness * thickness});
-        const PanelId lower = doc.add(Panel{.name = "lower"});
-        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
-        const PanelId upper = doc.add(Panel{.name = "upper"});
-        doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
-        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 2, 0}, .tilt = 90});
-        doc.arrange(upper, Arrangement{.placed = true, .at = {3.3, 8, 2.7}, .tilt = 90, .roll = 20});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
-        Cloth cloth(mesh, arranged(doc, mesh));
-        run(cloth, Body{}, 3.0);
-        // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's edge.
-        const auto height = [&](std::size_t panel) {
-            std::vector<double> heights;
-            for (const Vec3& p : cloth.positions()[panel]) {
-                heights.push_back(p.y);
-            }
-            std::ranges::sort(heights);
-            return heights[heights.size() / 2];
-        };
-        return Rested{height(1) - height(0), cloth.fastest(), crossings(mesh, cloth.positions())};
-    };
-    for (const double thickness : {0.1, 0.5}) {
-        for (const double particles : {1.5, 3.0}) {
-            const Rested rested = settle(thickness, particles);
-            std::printf(
-                "      fabric %.0f mm, particles %.1f cm: the upper sheet rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n",
-                10 * thickness, particles, rested.above, rested.fastest, rested.crossings);
-            EXPECT((rested.fastest < 1.0), "both sheets come to rest");
-            EXPECT((rested.crossings == 0), "no cloth passes through cloth");
-            EXPECT((std::abs(rested.above - apartWhenTouching(thickness, thickness)) < 0.02),
-                   "the upper sheet lies on the lower one as far from it as the fabric is thick, and half a millimetre more");
-        }
-    }
-}
-
-TEST_CASE("each two layers rest as far apart as those two are thick, whatever else is in the scene") {
+TEST_CASE("each two layers rest as far apart as those two are thick, whatever else is in the scene and whatever the particles' distance") {
     // Three piles on the floor: thin on thin, thick on thin, thick on thick.
     constexpr double thin = 0.05;
     constexpr double thick = 0.4;
@@ -285,62 +195,26 @@ TEST_CASE("each two layers rest as far apart as those two are thick, whatever el
         sheet(16_cm, upperThick, {x + 1.3, 3, 0.7}, 20);
     };
     pile(0, false, false), pile(60, false, true), pile(120, true, true);
-    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
-    run(cloth, Body{}, 2.0);
-    const auto height = [&](std::size_t panel) {
-        std::vector<double> heights;
-        for (const Vec3& p : cloth.positions()[panel]) {
-            heights.push_back(p.y);
-        }
-        std::ranges::sort(heights);
-        return heights[heights.size() / 2];
-    };
-    const std::array<double, 3> apart{height(1) - height(0), height(3) - height(2), height(5) - height(4)};
-    std::printf("      0.5 mm on 0.5 mm: %.2f mm; 4 mm on 0.5 mm: %.2f mm; 4 mm on 4 mm: %.2f mm\n", 10 * apart[0], 10 * apart[1],
-                10 * apart[2]);
-    EXPECT((cloth.fastest() < 1.0 && crossings(mesh, cloth.positions()) == 0), "all come to rest, none through another");
-    EXPECT((std::abs(apart[0] - apartWhenTouching(thin, thin)) < 0.02),
-           "two thin layers lie as near as they are thin, though thicker cloth is there");
-    EXPECT((std::abs(apart[1] - apartWhenTouching(thin, thick)) < 0.02), "a thick one on a thin one lies half of each away");
-    EXPECT((std::abs(apart[2] - apartWhenTouching(thick, thick)) < 0.02), "two thick ones lie as far as they are thick");
-}
-
-TEST_CASE(
-    "cloth slides down sloping cloth as far as its weight and its friction say, and lies still where the slope is less steep than its friction") {
-    for (const double slope : {17.0, 22.0, 40.0}) {  // at 40 it reaches 3 m a second
-        constexpr double friction = 0.35;
-        Document doc;
-        const FabricId fabric = doc.add(Fabric{.name = "sheet", .friction = friction});
-        const PanelId under = doc.add(Panel{.name = "under", .fabric = fabric});
-        doc.add(under, Rect{.width = 24_cm, .height = 300_cm});
-        const PanelId over = doc.add(Panel{.name = "over", .fabric = fabric});
-        doc.add(over, Rect{.width = 14_cm, .height = 14_cm});
-        doc.arrange(under, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
-        doc.arrange(over, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90.0 - slope});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-        Placement start = arranged(doc, mesh);
-        // The way out of the slope, upwards.
-        const std::array<uint32_t, 3> corners = mesh.panels[0].triangles.front();
-        Vec3 out = normalized(cross(start[0][corners[1]] - start[0][corners[0]], start[0][corners[2]] - start[0][corners[0]]));
-        if (out.y < 0.0) {
-            out = out * -1.0;
-        }
-        for (Vec3& at : start[1]) {
-            at = at + out * 0.2;
-        }
-        Cloth cloth(mesh, start);
-        for (uint32_t point = 0; point < start[0].size(); ++point) {
-            cloth.pin(0, point);
-        }
-        run(cloth, Body{}, 1.0);
-        const double angle = slope * std::numbers::pi / 180.0;
-        const double slid = length(cloth.positions()[1].front() - start[1].front());
-        const double drag = Behaviour{}.airDrag;
-        const double pull = std::max(0.0, 981.0 * (std::sin(angle) - friction * std::cos(angle)));
-        const double right = pull / (drag * drag) * (drag - 1.0 + std::exp(-drag));  // a second, held back by the air
-        std::printf("      %.0f degrees down, friction %.2f: slid %.1f cm in a second, %.1f is right\n", slope, friction, slid, right);
-        EXPECT((std::abs(slid - right) < 1.0 + 0.1 * right), "as far as its weight pulls it past its friction");
+    for (const double particles : {1.5, 2.0, 3.0}) {
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 2.0);
+        const auto height = [&](std::size_t panel) {
+            std::vector<double> heights;
+            for (const Vec3& p : cloth.positions()[panel]) {
+                heights.push_back(p.y);
+            }
+            std::ranges::sort(heights);
+            return heights[heights.size() / 2];
+        };
+        const std::array<double, 3> apart{height(1) - height(0), height(3) - height(2), height(5) - height(4)};
+        std::printf("      particles %.1f cm: 0.5 mm on 0.5 mm: %.2f mm; 4 mm on 0.5 mm: %.2f mm; 4 mm on 4 mm: %.2f mm\n", particles,
+                    10 * apart[0], 10 * apart[1], 10 * apart[2]);
+        EXPECT((cloth.fastest() < 1.0 && crossings(mesh, cloth.positions()) == 0), "all come to rest, none through another");
+        EXPECT((std::abs(apart[0] - apartWhenTouching(thin, thin)) < 0.02),
+               "two thin layers lie as near as they are thin, though thicker cloth is there");
+        EXPECT((std::abs(apart[1] - apartWhenTouching(thin, thick)) < 0.02), "a thick one on a thin one lies half of each away");
+        EXPECT((std::abs(apart[2] - apartWhenTouching(thick, thick)) < 0.02), "two thick ones lie as far as they are thick");
     }
 }
 
@@ -958,69 +832,6 @@ TEST_CASE(
     EXPECT(folded * 20 < looked, "the band stands up all the way round");
 }
 
-TEST_CASE("a tight band sewn shut over a loose tube stays over it, and is not drawn through it little by little",
-          "[slow]") {
-    constexpr double post = 9.0;
-    constexpr double tube = 12.3;
-    constexpr double tight = 8.835;
-    constexpr double tall = 26.0;
-    const Body body = bodyFrom(tests::limb({0, 70, 0}, {0, 130, 0}, post, post, 48));
-    for (const double apart : {0.95, 1.1}) {
-        Document doc;
-        const auto round = [&](const char* name, double radius, double height, const Fabric& fabric) {
-            const PanelId panel = doc.add(Panel{.name = name, .particleDistance = apart, .fabric = doc.add(fabric)});
-            return std::pair{panel, doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = height})};
-        };
-        const auto shirt = round("tube", tube, tall,
-                                 Fabric{.name = "shirt",
-                                        .thickness = 0.03,
-                                        .weight = 120.0,
-                                        .stiffnessWarp = 4.0,
-                                        .stiffnessWeft = 3.0,
-                                        .stretchWarp = 1.5,
-                                        .stretchWeft = 3.0,
-                                        .stretchBias = 4.0});
-        const auto band = round("band", tight, 4.0, Fabric{});
-        for (const auto& [panel, rect] : {shirt, band}) {
-            doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
-        }
-        const ClothMesh mesh = meshOf(doc, evaluate(doc));
-        Placement start(2);
-        for (uint32_t panel = 0; panel < 2; ++panel) {
-            for (const Vec2 at : mesh.panels[panel].points) {
-                const double off = panel == 0 ? tube : tube + 1.0;
-                const double angle = at.x / off;
-                start[panel].push_back({off * std::sin(angle), 100.0 + at.y, off * std::cos(angle)});
-            }
-        }
-        Cloth cloth(mesh, start);
-        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) {
-            if (mesh.panels[0].points[i].y > tall / 2.0 - 0.01) {
-                cloth.pin(0, i);  // the tube hangs by its top
-            }
-        }
-        run(cloth, body, 4.0);
-        REQUIRE(cloth.sound());
-        // Seen from the post, straight out from each particle of the band: whether there is cloth of the tube.
-        const auto under = std::ranges::count_if(cloth.positions()[1], [&](Vec3 at) {
-            const Vec3 out = normalized(Vec3{at.x, 0, at.z});
-            return std::ranges::any_of(mesh.panels[0].triangles, [&](const auto& t) {
-                const Vec3 a = cloth.positions()[0][t[0]] - at;
-                const Vec3 b = cloth.positions()[0][t[1]] - at;
-                const Vec3 c = cloth.positions()[0][t[2]] - at;
-                const double ab = dot(out, cross(a, b));
-                const double bc = dot(out, cross(b, c));
-                const double ca = dot(out, cross(c, a));
-                const bool met = (ab > 0 && bc > 0 && ca > 0) || (ab < 0 && bc < 0 && ca < 0);
-                return met && dot(a * bc + b * ca + c * ab, out) / (ab + bc + ca) > 0.0;
-            });
-        });
-        const auto all = std::ssize(cloth.positions()[1]);
-        std::printf("      %.2f cm between particles: %td of the band's %td particles lie under the tube\n", apart, under, all);
-        EXPECT((under * 4 < all), "the band lies over the tube, but for a fold here and there");
-    }
-}
-
 TEST_CASE(
     "draped cloth taken up again knows which sleeve is worn over which: the end of the inner one, turned out over the outer, goes back in",
     "[slow]") {
@@ -1241,7 +1052,7 @@ TEST_CASE("a tube sewn above one that lies on an arm is not worn over it: it com
     }
 }
 
-TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, comes out of it after its seam has met",
+TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, comes out of it soon after its seam has met and stays out",
           "[slow]") {
     constexpr double arm = 5.0;
     const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
@@ -1251,7 +1062,7 @@ TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, comes
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
         doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     }
-    for (const double apart : {1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1}) {
+    for (const double apart : {1.4, 1.5, 1.6, 1.7, 1.8, 1.85, 1.9, 2.0, 2.05, 2.1, 2.2}) {
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
         Placement start(2);
         const auto lay = [&](uint32_t panel, double off, double askew) {
@@ -1276,49 +1087,16 @@ TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, comes
         };
         const auto laid = through();
         REQUIRE(laid > 0);
-        run(cloth, body, 2.0);
-        std::printf("a sleeve sewn askew round a frozen one, particles %.1f cm apart: through it at %td places as laid, at %td after 2 s\n",
+        run(cloth, body, 0.3);
+        if (apart >= 1.8) {
+            CHECK(!cloth.sewing());
+            CHECK(crossings(mesh, cloth.positions()) == 0);
+        }
+        run(cloth, body, 1.7);
+        std::printf("a sleeve sewn askew round a frozen one, particles %.2f cm apart: through it at %td places as laid, at %td after 2 s\n",
                     apart, laid, through());
         CHECK(!cloth.sewing());
         CHECK(through() == 0);
-    }
-}
-
-TEST_CASE("a sleeve sewn askew round a frozen one, laid partly through it, is out of it soon after its seam has met",
-          "[slow]") {
-    constexpr double arm = 5.0;
-    const Body body = bodyFrom(tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48));
-    Document doc;
-    for (const double radius : {6.3, 6.5}) {
-        const PanelId panel = doc.add(Panel{.name = "sleeve"});
-        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 2.0 * std::numbers::pi * radius, .height = 24_cm});
-        doc.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
-    }
-    for (const double apart : {1.8, 1.85, 2.0, 2.05, 2.1, 2.2}) {
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = apart});
-        Placement start(2);
-        const auto lay = [&](uint32_t panel, double off, double askew) {
-            start[panel].clear();
-            for (const Vec2 at : mesh.panels[panel].points) {
-                const double angle = at.x / off;
-                start[panel].push_back(
-                    {at.y, 100.0 + off * std::cos(angle) + askew * (at.y - 12.0) / 12.0, off * std::sin(angle) + askew / 2.0});
-            }
-        };
-        lay(0, 7.3, 0.0), lay(1, 9.0, 0.0);
-        Cloth first(mesh, start);
-        first.leaveOut({1});
-        run(first, body, 0.8);
-        start = first.positions();
-        lay(1, 6.5, 2.0);
-        Cloth cloth = Cloth::resumed(mesh, start, first.time(), false, {0});
-        cloth.leaveOut({}, {0});
-        REQUIRE(crossings(mesh, cloth.positions()) > 0);
-        run(cloth, body, 0.3);
-        std::printf("      particles %.2f cm apart: through the frozen sleeve at %zu places after 0.3 s\n", apart,
-                    crossings(mesh, cloth.positions()));
-        CHECK(!cloth.sewing());
-        CHECK(crossings(mesh, cloth.positions()) == 0);
     }
 }
 

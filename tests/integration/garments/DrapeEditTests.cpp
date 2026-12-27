@@ -295,34 +295,25 @@ const std::vector<Operation>& operations() {
 
 }  // namespace
 
-TEST_CASE("an operation on the pattern of a garment that hangs leaves the cloth where it hangs, or takes it as far as it asks") {
+TEST_CASE(
+    "an operation on the pattern of a garment that hangs leaves the cloth where it hangs, or takes it as far as it asks, and it goes on hanging",
+    "[slow]") {
     for (const Operation& operation : operations()) {
         INFO(operation.name);
         Hanging in;
         operation.on(in);
         in.session.update();
-        const Shape once = shapeOf(in.session);
-        const double moved = furthest(in.draped, once);
-        const std::size_t through = sim::testing::crossings(*once.mesh, once.at);
-        std::printf("      %-34s moves the cloth %5.2f cm at once, %zu places through cloth\n", operation.name, moved, through);
-        CHECK(moved <= operation.atOnce);
-        CHECK(through <= operation.crossingsAtOnce);
-    }
-}
-
-TEST_CASE("cloth goes on hanging after an operation on its pattern, and not through itself",
-          "[slow]") {
-    for (const Operation& operation : operations()) {
-        INFO(operation.name);
-        Hanging in;
-        operation.on(in);
+        const auto look = [&](const char* when, double furthestAllowed, std::size_t crossingsAllowed) {
+            const Shape now = shapeOf(in.session);
+            const double moved = furthest(in.draped, now);
+            const std::size_t through = sim::testing::crossings(*now.mesh, now.at);
+            std::printf("      %-34s moves the cloth %5.2f cm %s, %zu places through cloth\n", operation.name, moved, when, through);
+            CHECK(moved <= furthestAllowed);
+            CHECK(through <= crossingsAllowed);
+        };
+        look("at once", operation.atOnce, operation.crossingsAtOnce);
         in.play(2.0);
-        const Shape after = shapeOf(in.session);
-        const double moved = furthest(in.draped, after);
-        const std::size_t through = sim::testing::crossings(*after.mesh, after.at);
-        std::printf("      %-34s moves the cloth %5.2f cm in 2 s, %zu places through cloth\n", operation.name, moved, through);
-        CHECK(moved <= operation.later);
-        CHECK(through <= operation.crossings);
+        look("in 2 s", operation.later, operation.crossings);
     }
 }
 

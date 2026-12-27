@@ -131,6 +131,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A flat panel sewn into a closed end, as the toe of a sock or a mitten | it goes round the end; not to be asked before a panel can start bent two ways | common garments, 24 December 2026 |
 | A sleeve put on over a draped one and laid partly through it, so that contact between the two decides | the outer sleeve lies on the inner. A set-up laid 1.5 cm off the arm was taken out: it had 100 points with contact between cloth switched off too, and with a narrower jacket nearly the same points with and without | faults put in on purpose, 24 December 2026 |
 | A sheet of 20 cm held along its top, a corner led 28 to 100 cm away in a second and let go | it falls back and hangs at its own length; today it stays drawn out, still, at particles of 0.9 to 2 cm | the changelog of 0.3, 24 December 2026 |
+| A tube sewn round an arm and a side that meet at a sharp angle, its lower corner drawn into the angle by its seams | no edge longer by more than 15 % once it rests; on the avatar's armpits up to 30 % | a test of a T-shirt that is gone, 27 December 2026 |
+| A strip with creases of 180 degrees at its upper edge that open to 0 towards its lower one, sewn to a band held still | its folds lie shut at the band and fan out evenly below, and it hangs still | a test of a skirt that is gone, 27 December 2026 |
 
 ## What it does not say
 
