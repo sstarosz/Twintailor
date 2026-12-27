@@ -25,10 +25,12 @@ namespace twintailor::sim::xpbd {
 
 // A particle and a triangle (who[0], and who[1..3]), or two sides (who[0..1] and who[2..3]).
 struct Touch {
+    static constexpr uint32_t noSeam = 0xffffffff;
     std::array<uint32_t, 4> who{};
     bool sides = false;
     bool neighbours = false;          // found by Nearby: near in the pattern of their sheet too, which is folded between them
     std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
+    uint32_t seam = noSeam;           // of neighbours on either side of a seam, which of its sides joins them (Nearby::laidFlat)
     double apart = 0.0;               // and how far apart the two were then
     std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
     friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
@@ -45,6 +47,13 @@ struct Nearest {
     double apart = 0.0;
 };
 Nearest nearestOf(const Touch& touch, std::span<const Vec3> at);
+
+// A side of a triangle at an edge and the one it is sewn to by a seam that asks for no fold: the first of `ends` is sewn to the first
+// of `otherEnds`, the second to the second, and `far` and `otherFar` are the third corners of the two triangles.
+struct SewnSides {
+    std::array<uint32_t, 2> ends{}, otherEnds{};
+    uint32_t far = 0, otherFar = 0;
+};
 
 // Where a particle is in the flat pattern of its sheet, and which sheet that is.
 struct InPattern {
@@ -63,6 +72,8 @@ struct InPattern {
     // Of each particle, whether it is at the edge of its sheet. Two of one sheet that are sewn together, one of them not at the
     // edge, are where a layer of it is stitched to another: then only they are one, and not what is next to them. Empty: all are.
     std::span<const char> atEdge{};
+    // Across these cloth goes on as inside a sheet: neighbours there are looked at where it is folded, as those of one sheet are.
+    std::span<const SewnSides> seams{};
 };
 
 // The triangles, or the sides, that each particle is a corner of, in their order.
@@ -182,6 +193,9 @@ public:
     std::span<const uint32_t> besideBySeam(uint32_t a) const { return bySeam_.empty() ? std::span<const uint32_t>{} : bySeam_[a]; }
     bool isBesideASeam(uint32_t a) const { return !bySeam_.empty() && !bySeam_[a].empty(); }
 
+    // Where the four of a pair are with the cloth laid flat, that beyond a seam as the seam joins it on.
+    std::array<Vec3, 4> laidFlat(const Touch& touch, std::span<const Vec3> flat) const;
+
     // The search for cloth that moves little until the next one. Of the pairs nearer than `reach` it lists those nearer than
     // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). Folded neighbours are few, and all listed. And it finds which side of a
     // triangle is less than about `piercing` from which triangle: only those can go through each other before one of them has
@@ -232,11 +246,18 @@ private:
     // Of each particle its neighbour triangles, or of each side its neighbour sides, that come after it.
     struct Neighbour {
         uint32_t which = 0;
+        uint32_t seam = Touch::noSeam;
         float flat = 0.0F;  // between their middles laid flat: the square of the way, twice as long for sides and three times for a triangle
     };
     struct Neighbours {
         std::vector<uint32_t> first;
         std::vector<Neighbour> all;
+    };
+    // Lays the sheet beyond a seam flat beside the one before it, and that one beside the other: turned, turned over if the two
+    // were cut from different faces, and moved.
+    struct Beyond {
+        Vec2 along, across, to;
+        Vec2 at(Vec2 spot) const { return along * spot.x + across * spot.y + to; }
     };
     void findSidesOfFaces(const std::atomic<bool>* stop);
     template <class Found, class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, Finds<Found>& into, const Each& each);
@@ -257,6 +278,7 @@ private:
     std::vector<std::array<uint32_t, 2>> sides_;
     std::vector<char> leftOut_;
     std::vector<std::vector<uint32_t>> bySeam_;  // of each particle, in order; empty where nothing is sewn
+    std::vector<Beyond> beyond_;   // of each of InPattern::seams, from its other side to it
     std::vector<double> further_;  // of each particle, as enclose() was told
     std::vector<char> frozen_;  // empty when none is
     Groups byParticle_, byFace_, bySide_;

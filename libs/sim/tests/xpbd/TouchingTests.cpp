@@ -241,6 +241,69 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     EXPECT((neighbours(creased) == expected), "those across it are passed by, and no others");
 }
 
+// #248
+TEST_CASE("neighbours across a seam that asks for no fold are found where the cloth is folded, and measured as if it were one piece")
+{
+    // One piece, and the same cut in two along a line of its particles. The second half is cut turned and from the cloth's other face.
+    const Crumpled whole(22);
+    constexpr double line = 10.0;
+    Crumpled cut = whole;
+    std::vector<uint32_t> was(whole.at.size()), beyond(whole.at.size());
+    for (uint32_t i = 0; i < was.size(); ++i) was[i] = beyond[i] = i;
+    for (uint32_t i = 0; i < whole.at.size(); ++i) {
+        if (whole.flat[i].x < line) continue;
+        if (whole.flat[i].x == line) beyond[i] = static_cast<uint32_t>(was.size()), was.push_back(i), cut.at.push_back(whole.at[i]), cut.flat.push_back({}), cut.sheet.push_back(1), cut.leftOut.push_back(0);
+        cut.sheet[beyond[i]] = 1;
+        cut.flat[beyond[i]] = {40.0 + whole.flat[i].y * 0.6 + whole.flat[i].x * 0.8, 7.0 - whole.flat[i].y * 0.8 + whole.flat[i].x * 0.6};
+    }
+    for (std::array<uint32_t, 3>& face : cut.faces)
+        if (std::ranges::any_of(face, [&](uint32_t i) { return whole.flat[i].x > line; }))
+            for (uint32_t& i : face) i = beyond[i];
+    for (std::array<uint32_t, 2>& side : cut.sides)
+        if (std::ranges::any_of(side, [&](uint32_t i) { return whole.flat[i].x > line; }))
+            for (uint32_t& i : side) i = beyond[i];
+    std::vector<uint32_t> sewnFirst{0}, sewnTo;
+    for (uint32_t i = 0; i < cut.at.size(); ++i) {
+        if (whole.flat[was[i]].x == line) sewnTo.push_back(i == was[i] ? beyond[i] : was[i]);
+        sewnFirst.push_back(static_cast<uint32_t>(sewnTo.size()));
+    }
+    const auto atLine = [&](uint32_t i) { return whole.flat[i].x == line; };
+    std::vector<SewnSides> seams;
+    for (const std::array<uint32_t, 2>& side : whole.sides) {
+        if (!atLine(side[0]) || !atLine(side[1])) continue;
+        SewnSides seam{.ends = side, .otherEnds = {beyond[side[0]], beyond[side[1]]}};
+        cut.sides.push_back(seam.otherEnds);
+        for (const std::array<uint32_t, 3>& face : whole.faces) {
+            if (!std::ranges::contains(face, side[0]) || !std::ranges::contains(face, side[1])) continue;
+            const uint32_t far = *std::ranges::find_if_not(face, atLine);
+            (whole.flat[far].x < line ? seam.far : seam.otherFar) = far;
+        }
+        seams.push_back(seam);
+    }
+    REQUIRE(seams.size() == 21);
+    constexpr double reach = 0.7;
+    const auto across = [&](std::span<const SewnSides> known) {
+        Nearby nearby(cut.faces, cut.sides, {.flat = cut.flat, .sheet = cut.sheet, .neighbours = 1.5, .sewnFirst = sewnFirst, .sewnTo = sewnTo, .foldedNeighbours = true, .seams = known}, cut.leftOut);
+        std::vector<Vec3> flat;
+        for (const Vec2 at : cut.flat) flat.push_back({at.x, at.y, 0.0});
+        std::vector<Vec3> inOnePiece;
+        for (const uint32_t i : was) inOnePiece.push_back({whole.flat[i].x, whole.flat[i].y, 0.0});
+        std::size_t found = 0;
+        double wrong = 0.0;
+        for (const Touch& touch : nearby.within(cut.at, reach)) {
+            if (touch.seam == Touch::noSeam) continue;
+            ++found;
+            const Touch laid{.who = {0, 1, 2, 3}, .sides = touch.sides};
+            wrong = std::max(wrong, std::abs(nearestOf(laid, nearby.laidFlat(touch, flat)).apart - nearestOf(touch, inOnePiece).apart));
+        }
+        return std::pair(found, wrong);
+    };
+    const auto [found, wrong] = across(seams);
+    EXPECT((found > 4), "where it is folded at the seam, neighbours on either side of it are found");
+    EXPECT((wrong < 1e-9), "and are as far apart, laid flat, as in the cloth of one piece");
+    EXPECT((across({}).first == 0), "across a seam that is not said to go on so they are passed by");
+}
+
 TEST_CASE("the search passes by a pair that is frozen on both sides, and no other")
 {
     const Crumpled cloth(22);

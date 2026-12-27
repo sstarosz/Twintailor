@@ -83,6 +83,8 @@ Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 - **Cloth that starts deep inside the body comes out by the nearest way**: more
   than 4 cm in, it climbed up inside the body first, and a shirt or a trouser leg
   came out crumpled through itself.
+- **A hem turned up over a side seam hardly ever goes through the leg or sleeve** beside that seam: cloth folded beside a seam is
+  kept apart as cloth in the middle of a panel is.
 - **Cloth in a heap no longer goes through itself**, and layers that touch come
   to rest instead of shaking.
 - **Cloth falls and slides as fast as it should**: near other cloth it went no

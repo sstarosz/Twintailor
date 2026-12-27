@@ -147,6 +147,11 @@ label on GitHub.
 - A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
   layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
   asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
+- A hem turned up round a tube is squashed or crumpled where the cloth is thick: its layers lie a thickness and half a
+  millimetre apart, so in cloth of 1 mm a hem outside the tube has to be 9 mm longer round than the tube, and it is cut
+  as long. Cut that much longer it hangs nearly round. Cloth of 0.25 mm with particles 1 cm apart hangs round as it is.
+- In cloth thinner than about 1 mm such a hem can still go through the tube where the crease meets a side seam: with
+  particles 1.4 to 1.8 cm apart at about two of three starts. At 1 cm it did not.
 - Pleats folded 180 degrees lie flat and hardly show, and a step of the Pleated skirt takes about three times as long with
   them. The pleated samples fold theirs 140 and 145 degrees.
 
@@ -555,6 +560,11 @@ label on GitHub.
   arm of 4 to 12 cm through each, at random places, 9 stay caught, their triangles pulled long. With an arm of exactly 3, 5 or 7 cm
   they all do, and with one a fifth of a millimetre thicker or thinner they do not. An arm through the middle of a panel is led to
   the nearest edge too.
+- What a closing seam catches between its two edges it is pulled through. A tight band sewn shut over a loose tube pushes the
+  tube's spare cloth before its two ends, which meet with a fold of it between them: the seam shuts all the same, and the tube
+  comes through the band there at most particle distances.
+- A seam that snaps shut can flip the corner at its open end, as at a skirt's hem, up through the other panel's. The seam turns nearly
+  all of them back; about 3 in 100 stay so. Pull the corner down by hand.
 - A shirt laid 2 to 4 cm to one side can stay caught in a shoulder or an armpit, stretched to twice its length and more. Lay it
   nearer to the middle, or pull it out by hand.
 - Cloth stretched over a body, a tight tube on a cone, can slip when a change makes it again as it was: by more than a millimetre at
