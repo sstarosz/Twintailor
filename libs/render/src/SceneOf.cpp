@@ -135,7 +135,8 @@ Lines edgeLinesOf(const session::Session& session,
     Lines edges{.points = {}, .colour = colour, .width = width, .lift = seamLift};
     for (const SewnPart& part : parts) {
         const AlongEdge along = alongEdge(session, part.edge);
-        const double low = std::min(part.from, part.to) - 1e-6, high = std::max(part.from, part.to) + 1e-6;
+        const double low = std::min(part.from, part.to) - 1e-6;
+        const double high = std::max(part.from, part.to) + 1e-6;
         for (std::size_t k = 1; k < along.places.size(); ++k) {
             if (along.shares[k - 1] >= low && along.shares[k] <= high) {
                 edges.points.insert(edges.points.end(), {pointOf(along.places[k - 1]), pointOf(along.places[k])});
@@ -196,12 +197,14 @@ void addSewing(Scene& scene,
         }
         return parts;
     };
-    const std::vector<SewnPart> a = partsOfSide(seam.a), b = partsOfSide(seam.b);
+    const std::vector<SewnPart> a = partsOfSide(seam.a);
+    const std::vector<SewnPart> b = partsOfSide(seam.b);
     Lines threads{.points = {}, .colour = sewingThreadColour, .width = threadWidth * pixel, .lift = seamLift};
     if (!a.empty() && !b.empty()) {
         for (int k = 0; k <= sewingThreads; ++k) {
             const double share = static_cast<double>(k) / sewingThreads;
-            const std::optional<Vec3> from = placeOnSide(session, a, share), to = placeOnSide(session, b, share);
+            const std::optional<Vec3> from = placeOnSide(session, a, share);
+            const std::optional<Vec3> to = placeOnSide(session, b, share);
             if (from && to) {
                 threads.points.insert(threads.points.end(), {pointOf(*from), pointOf(*to)});
             }
@@ -269,7 +272,8 @@ void addSeams(Scene& scene,
             if (!placed(stitch.panelA, stitch.pointA) || !placed(stitch.panelB, stitch.pointB)) {
                 continue;
             }
-            const Vec3 a = positions[stitch.panelA][stitch.pointA], b = positions[stitch.panelB][stitch.pointB];
+            const Vec3 a = positions[stitch.panelA][stitch.pointA];
+            const Vec3 b = positions[stitch.panelB][stitch.pointB];
             closed = closed && length(a - b) <= sim::joinedWithin;
             if (session.panelShown(mesh.panels[stitch.panelA].panel) && session.panelShown(mesh.panels[stitch.panelB].panel)) {
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
@@ -337,10 +341,13 @@ void addPanelLines(Scene& scene,
                 continue;
             }
             // The share of the line inside the triangle: on the inner side of each of its three sides.
-            double low = 0.0, high = 1.0;
+            double low = 0.0;
+            double high = 1.0;
             for (int s = 0; s < 3 && low < high; ++s) {
-                const Vec2 a = corner[s], side = corner[(s + 1) % 3] - a;
-                const double at = cross(side, from - a) * area, rate = cross(side, way) * area;
+                const Vec2 a = corner[s];
+                const Vec2 side = corner[(s + 1) % 3] - a;
+                const double at = cross(side, from - a) * area;
+                const double rate = cross(side, way) * area;
                 if (std::abs(rate) < 1e-12) {
                     if (at < 0.0) {
                         high = low;
@@ -357,7 +364,8 @@ void addPanelLines(Scene& scene,
             // A spot of the flat triangle, where the cloth has it.
             const auto spot = [&](double share) {
                 const Vec2 p = from + way * share;
-                const double u = cross(corner[2] - corner[1], p - corner[1]) / area, v = cross(corner[0] - corner[2], p - corner[2]) / area;
+                const double u = cross(corner[2] - corner[1], p - corner[1]) / area;
+                const double v = cross(corner[0] - corner[2], p - corner[2]) / area;
                 return pointOf(placed[t[0]] * u + placed[t[1]] * v + placed[t[2]] * (1.0 - u - v));
             };
             points.insert(points.end(), {spot(low), spot(high)});
@@ -406,7 +414,8 @@ Vec3 onCloth(const sim::PanelMesh& panel,
         if (std::abs(area) < 1e-12) {
             continue;
         }
-        const double u = cross(corner[2] - corner[1], flat - corner[1]) / area, v = cross(corner[0] - corner[2], flat - corner[2]) / area;
+        const double u = cross(corner[2] - corner[1], flat - corner[1]) / area;
+        const double v = cross(corner[0] - corner[2], flat - corner[2]) / area;
         constexpr double edge = -1e-9;  // a spot on a side between two triangles is in both
         if (u >= edge && v >= edge && 1.0 - u - v >= edge) {
             return placed[t[0]] * u + placed[t[1]] * v + placed[t[2]] * (1.0 - u - v);
@@ -504,7 +513,8 @@ Label labelOf(const BodyShape& body,
         const double piece = length3(laid.round[i], laid.round[i + 1]);
         if (piece > 0.0 && walked + piece >= whole / 2.0) {
             const auto along = static_cast<float>((whole / 2.0 - walked) / piece);
-            const Point a = laid.round[i], b = laid.round[i + 1];
+            const Point a = laid.round[i];
+            const Point b = laid.round[i + 1];
             middle = {a.x + (b.x - a.x) * along, a.y + (b.y - a.y) * along, a.z + (b.z - a.z) * along};
             break;
         }
@@ -552,7 +562,8 @@ void addTapes(Scene& scene,
 
 // The floor: a line every 10 cm for two metres around the middle, stronger every metre.
 void addFloor(Scene& scene) {
-    Lines fine{{}, {1.0F, 1.0F, 1.0F, 0.06F}}, metres{{}, {1.0F, 1.0F, 1.0F, 0.18F}};
+    Lines fine{{}, {1.0F, 1.0F, 1.0F, 0.06F}};
+    Lines metres{{}, {1.0F, 1.0F, 1.0F, 0.18F}};
     constexpr int reach = 200;
     for (int at = -reach; at <= reach; at += 10) {
         Lines& into = at % 100 == 0 ? metres : fine;
@@ -571,7 +582,9 @@ std::vector<Point> normalsOf(const std::vector<Point>& points,
     std::vector<Vec3> sums(points.size());
     const auto at = [&](std::uint32_t i) { return spaceOf(points[i]); };
     for (std::size_t t = 0; t + 2 < triangles.size(); t += 3) {
-        const std::uint32_t a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+        const std::uint32_t a = triangles[t];
+        const std::uint32_t b = triangles[t + 1];
+        const std::uint32_t c = triangles[t + 2];
         if (a >= points.size() || b >= points.size() || c >= points.size()) {
             continue;
         }
@@ -602,7 +615,8 @@ void addSides(Surface& surface,
     std::vector<Vec3> outwards(particles);
     for (const sim::EdgeParticles& edge : panel.edges) {
         for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
-            const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
+            const std::uint32_t a = edge.points[k];
+            const std::uint32_t b = edge.points[k + 1];
             if (a >= particles || b >= particles) {
                 continue;
             }
@@ -714,7 +728,8 @@ void addSheets(Surface& surface,
     if (sewn.size() == particles) {
         for (const sim::EdgeParticles& edge : panel.edges) {
             for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
-                const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
+                const std::uint32_t a = edge.points[k];
+                const std::uint32_t b = edge.points[k + 1];
                 if (a < particles && b < particles && sewn[a] && sewn[b]) {
                     lineAlong(a, b);
                 }
@@ -735,7 +750,8 @@ void addSheets(Surface& surface,
     struct Side {
         Vec3 faces, into;
     };
-    std::vector<Side> left(onACrease.empty() ? 0 : particles), right(left.size());
+    std::vector<Side> left(onACrease.empty() ? 0 : particles);
+    std::vector<Side> right(left.size());
     if (!onACrease.empty()) {
         for (const auto& t : panel.triangles) {
             if (!within(t)) {
@@ -872,7 +888,7 @@ void addSheets(Surface& surface,
         return made;
     };
     for (const auto& t : panel.triangles) {
-        const bool touches = within(t) && (creased[t[0]] || creased[t[1]] || creased[t[2]]);
+        const bool touches = within(t) && ((creased[t[0]] != 0) || (creased[t[1]] != 0) || (creased[t[2]] != 0));
         // Whether the side from each corner to the next lies along a crease.
         std::array<bool, 3> lies{};
         if (touches) {
@@ -890,13 +906,17 @@ void addSheets(Surface& surface,
         std::array<Corner, 6> rest{};
         std::size_t kept = 0;
         for (std::size_t i = 0; i < 3; ++i) {
-            const std::uint32_t k = t[i], next = t[(i + 1) % 3], before = t[(i + 2) % 3];
+            const std::uint32_t k = t[i];
+            const std::uint32_t next = t[(i + 1) % 3];
+            const std::uint32_t before = t[(i + 2) % 3];
             if (!creased[k]) {
                 rest[kept++] = particle(k);
             } else if (lies[i]) {
                 // The strip along the crease from this corner to the next.
-                const Round here = round(k, before, onTheRight(k, middle)), there = round(next, before, onTheRight(next, middle));
-                Corner from = particle(k), to = particle(next);
+                const Round here = round(k, before, onTheRight(k, middle));
+                const Round there = round(next, before, onTheRight(next, middle));
+                Corner from = particle(k);
+                Corner to = particle(next);
                 for (std::size_t n = 0; n < here.count; ++n) {
                     add(from, to, there.at[n]);
                     add(from, there.at[n], here.at[n]);
@@ -905,7 +925,8 @@ void addSheets(Surface& surface,
                 rest[kept++] = from, rest[kept++] = to;
             } else if (!lies[(i + 2) % 3]) {
                 // The tip at a corner that alone is on a crease.
-                const Round back = round(k, before, onTheRight(k, middle)), on = round(k, next, onTheRight(k, middle));
+                const Round back = round(k, before, onTheRight(k, middle));
+                const Round on = round(k, next, onTheRight(k, middle));
                 add(particle(k), on.at[0], back.at[0]);
                 for (std::size_t n = 1; n < on.count; ++n) {
                     add(back.at[n - 1], on.at[n - 1], on.at[n]);
@@ -923,7 +944,8 @@ void addSheets(Surface& surface,
     const auto edgeOf = [&](std::uint32_t k) { return Corner{k + 2 * particles, k + 3 * particles}; };
     for (const sim::EdgeParticles& edge : panel.edges) {
         for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
-            const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
+            const std::uint32_t a = edge.points[k];
+            const std::uint32_t b = edge.points[k + 1];
             if (a >= particles || b >= particles) {
                 continue;
             }
@@ -969,7 +991,8 @@ void addWatched(Scene& scene,
                 const Surface& surface,
                 const std::vector<float>& values,
                 double top) {
-    const std::size_t particles = surface.particles(), layered = surface.points.size() - surface.between.size();
+    const std::size_t particles = surface.particles();
+    const std::size_t layered = surface.points.size() - surface.between.size();
     const auto valueAt = [&](std::uint32_t point) {
         if (point < layered) {
             return values[point % particles];
@@ -1051,7 +1074,8 @@ Scene sceneOf(const session::Session& session,
     // legs or a side seam, is lit across as cloth inside a panel is: it is no line.
     std::vector<std::vector<char>> sewn(mesh.panels.size());
     for (const sim::Stitch& stitch : mesh.stitches) {
-        const std::size_t a = stitch.panelA, b = stitch.panelB;
+        const std::size_t a = stitch.panelA;
+        const std::size_t b = stitch.panelB;
         if (stitch.seam == SeamId{} || stitch.under != 0.0 || stitch.fold == 0.0 || a >= positions.size() || b >= positions.size()) {
             continue;
         }

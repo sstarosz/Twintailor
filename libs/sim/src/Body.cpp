@@ -35,13 +35,17 @@ constexpr Vec3 nearestOn(Vec3 p,
                          Vec3 a,
                          Vec3 b,
                          Vec3 c) {
-    const Vec3 ab = b - a, ac = c - a, ap = p - a;
-    const double d1 = dot(ab, ap), d2 = dot(ac, ap);
+    const Vec3 ab = b - a;
+    const Vec3 ac = c - a;
+    const Vec3 ap = p - a;
+    const double d1 = dot(ab, ap);
+    const double d2 = dot(ac, ap);
     if (d1 <= 0.0 && d2 <= 0.0) {
         return a;
     }
     const Vec3 bp = p - b;
-    const double d3 = dot(ab, bp), d4 = dot(ac, bp);
+    const double d3 = dot(ab, bp);
+    const double d4 = dot(ac, bp);
     if (d3 >= 0.0 && d4 <= d3) {
         return b;
     }
@@ -50,7 +54,8 @@ constexpr Vec3 nearestOn(Vec3 p,
         return a + ab * (d1 / (d1 - d3));
     }
     const Vec3 cp = p - c;
-    const double d5 = dot(ab, cp), d6 = dot(ac, cp);
+    const double d5 = dot(ab, cp);
+    const double d6 = dot(ac, cp);
     if (d6 >= 0.0 && d5 <= d6) {
         return c;
     }
@@ -72,7 +77,14 @@ Contact between(const DistanceAt& at,
                 double fx,
                 double fy,
                 double fz) {
-    const double c000 = at(0), c100 = at(1), c010 = at(2), c110 = at(3), c001 = at(4), c101 = at(5), c011 = at(6), c111 = at(7);
+    const double c000 = at(0);
+    const double c100 = at(1);
+    const double c010 = at(2);
+    const double c110 = at(3);
+    const double c001 = at(4);
+    const double c101 = at(5);
+    const double c011 = at(6);
+    const double c111 = at(7);
     Contact contact;
     const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
     contact.distance = mix(mix(mix(c000, c100, fx), mix(c010, c110, fx), fy), mix(mix(c001, c101, fx), mix(c011, c111, fx), fy), fz);
@@ -139,8 +151,9 @@ DistanceField::DistanceField(const BodySurface& surface,
         }
         const uint32_t from = reached.back();
         reached.pop_back();
-        const int x = static_cast<int>(from % m_nx), y = static_cast<int>((from / m_nx) % m_ny),
-                  z = static_cast<int>(from / (static_cast<std::size_t>(m_nx) * m_ny));
+        const int x = static_cast<int>(from % m_nx);
+        const int y = static_cast<int>((from / m_nx) % m_ny);
+        const int z = static_cast<int>(from / (static_cast<std::size_t>(m_nx) * m_ny));
         const std::array<std::array<int, 3>, 6> next{
             {{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}}};
         for (const auto& n : next) {
@@ -200,12 +213,16 @@ DistanceField::DistanceField(const BodySurface& surface,
 bool DistanceField::measureDeep(const BodySurface& surface,
                                 std::span<const uint32_t> nearest,
                                 Progress* progress) {
-    const auto width = static_cast<std::size_t>(m_nx), height = static_cast<std::size_t>(m_ny), depth = static_cast<std::size_t>(m_nz),
-               layer = width * height;
+    const auto width = static_cast<std::size_t>(m_nx);
+    const auto height = static_cast<std::size_t>(m_ny);
+    const auto depth = static_cast<std::size_t>(m_nz);
+    const auto layer = width * height;
     const auto calledOff = [&] { return progress && progress->stop; };
     const auto isDeep = [&](std::size_t i) { return nearest[i] == none && !(m_distance[i] > 0.0F); };
     const auto besideOf = [&](std::size_t i, const auto& look) {
-        const std::size_t x = i % width, y = i / width % height, z = i / layer;
+        const std::size_t x = i % width;
+        const std::size_t y = i / width % height;
+        const std::size_t z = i / layer;
         if (x > 0) {
             look(i - 1);
         }
@@ -248,7 +265,9 @@ bool DistanceField::measureDeep(const BodySurface& surface,
         return true;
     }
     const auto placeOf = [&](std::size_t i) {
-        const std::size_t x = i % width, y = i / width % height, z = i / layer;
+        const std::size_t x = i % width;
+        const std::size_t y = i / width % height;
+        const std::size_t z = i / layer;
         return Vec3{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)};
     };
     struct Reigns {
@@ -265,7 +284,8 @@ bool DistanceField::measureDeep(const BodySurface& surface,
                 continue;
             }
             const Vec3 apart = placeOf(of) - placeOf(first + n * step);
-            const double at = static_cast<double>(n), beside = dot(apart, apart);
+            const auto at = static_cast<double>(n);
+            const double beside = dot(apart, apart);
             double from = -std::numeric_limits<double>::max();
             while (!reign.empty()) {
                 const Reigns& last = reign.back();
@@ -370,8 +390,12 @@ void DistanceField::findRounds(const BodySurface& surface) {
             return;
         }
         const Vec3 local = (point - m_origin) * (1.0 / m_cell);
-        const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
-        const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
+        const int x = static_cast<int>(local.x);
+        const int y = static_cast<int>(local.y);
+        const int z = static_cast<int>(local.z);
+        const double fx = local.x - x;
+        const double fy = local.y - y;
+        const double fz = local.z - z;
         std::array<double, 8> share{};
         double squares = 0.0;
         for (int k = 0; k < 8; ++k) {
@@ -387,7 +411,9 @@ void DistanceField::findRounds(const BodySurface& surface) {
     }
     // And between its corners, no further apart than half a cell: a large triangle may lie along the whole of a thin limb.
     for (const std::array<uint32_t, 3>& t : surface.triangles) {
-        const Vec3 a = surface.points[t[0]], b = surface.points[t[1]], c = surface.points[t[2]];
+        const Vec3 a = surface.points[t[0]];
+        const Vec3 b = surface.points[t[1]];
+        const Vec3 c = surface.points[t[2]];
         const double longest = std::max({length(b - a), length(c - b), length(a - c)});
         const int parts = static_cast<int>(std::ceil(longest / (m_cell / 2.0)));
         for (int i = 0; parts > 1 && i <= parts; ++i) {
@@ -432,9 +458,11 @@ bool DistanceField::measure(const BodySurface& surface,
     std::size_t listed = 0;
     for (std::size_t n = 0; n < surface.triangles.size(); ++n) {
         const std::array<uint32_t, 3>& t = surface.triangles[n];
-        const double a = surface.points[t[0]].y, b = surface.points[t[1]].y, c = surface.points[t[2]].y;
-        const int y0 = index(std::min({a, b, c}) - m_band, m_origin.y, m_ny),
-                  y1 = std::min(index(std::max({a, b, c}) + m_band, m_origin.y, m_ny) + 1, m_ny - 1);
+        const double a = surface.points[t[0]].y;
+        const double b = surface.points[t[1]].y;
+        const double c = surface.points[t[2]].y;
+        const int y0 = index(std::min({a, b, c}) - m_band, m_origin.y, m_ny);
+        const int y1 = std::min(index(std::max({a, b, c}) + m_band, m_origin.y, m_ny) + 1, m_ny - 1);
         for (int slab = y0 / height; slab <= y1 / height; ++slab, ++listed) {
             inSlab[static_cast<std::size_t>(slab)].push_back(static_cast<uint32_t>(n));
         }
@@ -442,7 +470,8 @@ bool DistanceField::measure(const BodySurface& surface,
 
     std::atomic<std::size_t> finished{0};
     spread(static_cast<std::size_t>(slabs), [&](std::size_t slab) {
-        const int first = static_cast<int>(slab) * height, last = std::min(first + height, m_ny) - 1;
+        const int first = static_cast<int>(slab) * height;
+        const int last = std::min(first + height, m_ny) - 1;
         std::size_t counted = 0;
         // The last twentieth of the whole is what follows the triangles.
         const auto report = [&] {
@@ -462,7 +491,9 @@ bool DistanceField::measure(const BodySurface& surface,
                 }
             }
             const std::array<uint32_t, 3>& t = surface.triangles[n];
-            const Vec3 a = surface.points[t[0]], b = surface.points[t[1]], c = surface.points[t[2]];
+            const Vec3 a = surface.points[t[0]];
+            const Vec3 b = surface.points[t[1]];
+            const Vec3 c = surface.points[t[2]];
             const Vec3 normal = normalized(cross(b - a, c - a));
             if (length(normal) < 0.5) {
                 continue;  // a triangle with no area
@@ -473,15 +504,16 @@ bool DistanceField::measure(const BodySurface& surface,
             const double radius = std::max({length(a - middle), length(b - middle), length(c - middle)});
             constexpr double slack = 1e-5;  // more than the stored distances' rounding and the tie's 1e-6
             const double farthest = m_band + radius + slack;
-            const int x0 = index(std::min({a.x, b.x, c.x}) - m_band, m_origin.x, m_nx),
-                      x1 = index(std::max({a.x, b.x, c.x}) + m_band, m_origin.x, m_nx) + 1;
-            const int y0 = index(std::min({a.y, b.y, c.y}) - m_band, m_origin.y, m_ny),
-                      y1 = index(std::max({a.y, b.y, c.y}) + m_band, m_origin.y, m_ny) + 1;
-            const int z0 = index(std::min({a.z, b.z, c.z}) - m_band, m_origin.z, m_nz),
-                      z1 = index(std::max({a.z, b.z, c.z}) + m_band, m_origin.z, m_nz) + 1;
+            const int x0 = index(std::min({a.x, b.x, c.x}) - m_band, m_origin.x, m_nx);
+            const int x1 = index(std::max({a.x, b.x, c.x}) + m_band, m_origin.x, m_nx) + 1;
+            const int y0 = index(std::min({a.y, b.y, c.y}) - m_band, m_origin.y, m_ny);
+            const int y1 = index(std::max({a.y, b.y, c.y}) + m_band, m_origin.y, m_ny) + 1;
+            const int z0 = index(std::min({a.z, b.z, c.z}) - m_band, m_origin.z, m_nz);
+            const int z1 = index(std::max({a.z, b.z, c.z}) + m_band, m_origin.z, m_nz) + 1;
             for (int z = z0; z <= std::min(z1, m_nz - 1); ++z) {
                 for (int y = std::max(y0, first); y <= std::min(y1, last); ++y) {
-                    const double dy = m_origin.y + y * m_cell - middle.y, dz = m_origin.z + z * m_cell - middle.z;
+                    const double dy = m_origin.y + y * m_cell - middle.y;
+                    const double dz = m_origin.z + z * m_cell - middle.z;
                     const double across = dy * dy + dz * dz;
                     const double room = farthest * farthest - across;
                     if (room < 0.0) {
@@ -523,7 +555,7 @@ bool DistanceField::measure(const BodySurface& surface,
             report();
         }
     });
-    return !progress || !progress->stop;
+    return progress == nullptr || !progress->stop;
 }
 
 // Where two parts of the skin face each other across less than about a cell, an arm beside the side, the grid's points on
@@ -544,7 +576,9 @@ void DistanceField::measureGaps(const BodySurface& surface,
         bool many = false;              // more than two parts of the skin meet there
     };
     const auto placeOf = [&](std::size_t point) {
-        const std::size_t x = point % m_nx, y = point / m_nx % m_ny, z = point / m_nx / m_ny;
+        const std::size_t x = point % m_nx;
+        const std::size_t y = point / m_nx % m_ny;
+        const std::size_t z = point / m_nx / m_ny;
         return m_origin + Vec3{static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)} * m_cell;
     };
     const auto middleOf = [&](std::size_t cell) { return placeOf(cell) + Vec3{m_cell, m_cell, m_cell} * 0.5; };
@@ -561,7 +595,8 @@ void DistanceField::measureGaps(const BodySurface& surface,
     for (int z = 0; z + 1 < m_nz; ++z) {
         for (int y = 0; y + 1 < m_ny; ++y) {
             for (int x = 0; x + 1 < m_nx; ++x) {
-                std::array<Vec3, 8> corner{}, out{};
+                std::array<Vec3, 8> corner{};
+                std::array<Vec3, 8> out{};
                 std::array<uint32_t, 8> triangle{};
                 double furthest = 0.0;
                 std::size_t known = 0;
@@ -592,7 +627,8 @@ void DistanceField::measureGaps(const BodySurface& surface,
                         if (alike >= most || dot(out[k] - out[j], corner[k] - corner[j]) >= 0.0) {
                             continue;
                         }
-                        const Vec3 from = nearestIn(corner[k], triangle[k]), to = nearestIn(corner[j], triangle[j]);
+                        const Vec3 from = nearestIn(corner[k], triangle[k]);
+                        const Vec3 to = nearestIn(corner[j], triangle[j]);
                         if (dot(to - from, out[k] - out[j]) <= 0.0) {
                             continue;  // the two go through each other
                         }
@@ -640,7 +676,8 @@ void DistanceField::measureGaps(const BodySurface& surface,
     spread(places.size(), [&](std::size_t at) {
         const Found& gap = found[places[at].gap];
         const Vec3 p = placeOf(places[at].point);
-        std::array<double, 2> sofar{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}, facing{};
+        std::array<double, 2> sofar{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()};
+        std::array<double, 2> facing{};
         const auto heightOf = [](const Ball& ball) { return ball.middle.y; };
         const auto first = std::ranges::lower_bound(balls, p.y - gap.reach - largest, {}, heightOf);
         const auto last = std::ranges::upper_bound(balls, p.y + gap.reach + largest, {}, heightOf);
@@ -661,7 +698,8 @@ void DistanceField::measureGaps(const BodySurface& surface,
                 continue;
             }
             const Vec3 apart = p - nearestIn(p, ball.triangle);
-            const double away = length(apart), squarely = std::abs(dot(apart, ball.normal));
+            const double away = length(apart);
+            const double squarely = std::abs(dot(apart, ball.normal));
             if (away > sofar[side] + 1e-6 || (away > sofar[side] - 1e-6 && squarely <= facing[side])) {
                 continue;
             }
@@ -677,7 +715,8 @@ void DistanceField::measureGaps(const BodySurface& surface,
     // The cells round these corners, the gap's own and those beside them. Where such a cell meets one that has only the
     // grid's distances its corners have those too, so that the distance runs on from the one to the other.
     m_isGap.assign(m_distance.size() / 64 + 1, 0);
-    const std::size_t row = static_cast<std::size_t>(m_nx), layer = row * m_ny;
+    const auto row = static_cast<std::size_t>(m_nx);
+    const std::size_t layer = row * m_ny;
     const auto cornerOf = [&](std::size_t cell, std::size_t k) { return cell + (k & 1) + ((k >> 1) & 1) * row + (k >> 2) * layer; };
     for (const Place& place : places) {
         for (std::size_t k = 0; k < 8; ++k) {
@@ -758,7 +797,8 @@ Contact DistanceField::contactOnRounds(Vec3 point) const {
         if (m_isRound.empty()) {
             return static_cast<double>(m_distance[i]);
         }
-        const uint64_t bits = m_isRound[i / 64], bit = uint64_t{1} << (i % 64);
+        const uint64_t bits = m_isRound[i / 64];
+        const uint64_t bit = uint64_t{1} << (i % 64);
         return static_cast<double>(m_distance[i]) -
                ((bits & bit) != 0 ? m_rounds[m_roundsBefore[i / 64] + static_cast<std::size_t>(std::popcount(bits & (bit - 1)))] : 0.0F);
     });
@@ -779,8 +819,12 @@ Contact DistanceField::contactBy(Vec3 point,
     if (!within) {
         return contact;
     }
-    const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
-    const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
+    const int x = static_cast<int>(local.x);
+    const int y = static_cast<int>(local.y);
+    const int z = static_cast<int>(local.z);
+    const double fx = local.x - x;
+    const double fy = local.y - y;
+    const double fz = local.z - z;
     const std::size_t corner = indexOf(x, y, z);
     if (!m_isGap.empty() && (m_isGap[corner / 64] >> (corner % 64) & 1U) != 0) {
         const std::array<std::array<float, 8>, 2>& skins =
@@ -788,10 +832,12 @@ Contact DistanceField::contactBy(Vec3 point,
         const auto from = [&](const std::array<float, 8>& skin) {
             return between([&](int k) { return static_cast<double>(skin[k]); }, fx, fy, fz);
         };
-        const Contact one = from(skins[0]), other = from(skins[1]);
+        const Contact one = from(skins[0]);
+        const Contact other = from(skins[1]);
         return one.distance < other.distance ? one : other;
     }
-    const std::size_t row = static_cast<std::size_t>(m_nx), layer = row * m_ny;
+    const auto row = static_cast<std::size_t>(m_nx);
+    const std::size_t layer = row * m_ny;
     return between([&](int k) { return distanceOf(corner + (k & 1) + ((k >> 1) & 1) * row + (k >> 2) * layer); }, fx, fy, fz);
 }
 

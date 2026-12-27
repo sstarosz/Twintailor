@@ -98,7 +98,8 @@ void OrbitCamera::frame(const Bounds3& box,
 }
 
 Vec3 OrbitCamera::toEye() const {
-    const double up = radians(pitch), around = radians(yaw);
+    const double up = radians(pitch);
+    const double around = radians(yaw);
     return {std::cos(up) * std::sin(around), std::sin(up), std::cos(up) * std::cos(around)};
 }
 
@@ -117,7 +118,8 @@ View OrbitCamera::view(ViewSize size) const {
               .toLight = normalized(toEye() + Vec3{0.0, lightAbove, 0.0}),
               .matrix = {}};
     // Near enough for a close look, far enough for the floor around the body.
-    const double nearPlane = std::max(distance * 0.02, 0.5), farPlane = distance * 4.0 + 2000.0;
+    const double nearPlane = std::max(distance * 0.02, 0.5);
+    const double farPlane = distance * 4.0 + 2000.0;
     view.matrix = perspective(fieldOfView, aspectOf(size), nearPlane, farPlane) * fromEye(view);
     return view;
 }

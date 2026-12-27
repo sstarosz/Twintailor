@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -13,7 +14,7 @@ namespace twintailor {
 Expr* fieldAt(OpData& operation,
               std::size_t index);
 
-enum class ReferenceChange { Done, NoSuchReference, WrongKind };
+enum class ReferenceChange : uint8_t { Done, NoSuchReference, WrongKind };
 
 // Puts `value` in the reference at `index` in references() order.
 ReferenceChange setReferenceAt(OpData& operation,

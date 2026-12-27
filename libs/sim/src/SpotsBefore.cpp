@@ -33,9 +33,11 @@ public:
         return step > 0.0 ? m_points[to - 1] + (m_points[to] - m_points[to - 1]) * ((far - m_far[to - 1]) / step) : m_points[to];
     }
     double nearest(Vec2 spot) const {
-        double best = 0.0, apart = distanceToSegment(spot, m_points[0], m_points[1]);
+        double best = 0.0;
+        double apart = distanceToSegment(spot, m_points[0], m_points[1]);
         for (std::size_t i = 1; i < m_points.size(); ++i) {
-            const Vec2 a = m_points[i - 1], along = m_points[i] - a;
+            const Vec2 a = m_points[i - 1];
+            const Vec2 along = m_points[i] - a;
             const double away = distanceToSegment(spot, a, m_points[i]);
             if (i > 1 && away >= apart) {
                 continue;
@@ -69,7 +71,8 @@ std::vector<uint32_t> pointsOf(const PanelMesh& mesh,
             points.insert(points.end(), {hinge.a, hinge.b});
         }
     }
-    const Vec2 start = mesh.creases[crease].start, along = mesh.creases[crease].end - start;
+    const Vec2 start = mesh.creases[crease].start;
+    const Vec2 along = mesh.creases[crease].end - start;
     const auto far = [&](uint32_t i) { return std::pair{dot(mesh.points[i] - start, along), i}; };
     std::ranges::sort(points, {}, far);
     points.erase(std::ranges::unique(points).begin(), points.end());
@@ -94,7 +97,8 @@ void follow(const PanelMesh& now,
     if (line.size() < 2 || lineBefore.size() < 2) {
         return;
     }
-    const Way way(placesOf(now, line)), before(placesOf(was, lineBefore));
+    const Way way(placesOf(now, line));
+    const Way before(placesOf(was, lineBefore));
     std::vector<Known> known = std::move(held);
     for (std::size_t k = 0; k < line.size(); ++k) {
         if (const std::optional<Vec2>& by = moved[line[k]]; by && !std::ranges::contains(known, way.to(k), &Known::now)) {
@@ -170,8 +174,11 @@ std::vector<Vec2> spreadOver(const PanelMesh& mesh,
     std::vector<Side> sides;
     for (const std::array<uint32_t, 3>& t : mesh.triangles) {
         for (std::size_t k = 0; k < 3; ++k) {
-            const uint32_t a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3];
-            const Vec2 toA = mesh.points[a] - mesh.points[c], toB = mesh.points[b] - mesh.points[c];
+            const uint32_t a = t[k];
+            const uint32_t b = t[(k + 1) % 3];
+            const uint32_t c = t[(k + 2) % 3];
+            const Vec2 toA = mesh.points[a] - mesh.points[c];
+            const Vec2 toB = mesh.points[b] - mesh.points[c];
             const double area = std::abs(cross(toA, toB));
             sides.push_back({a, b, area > 1e-12 ? dot(toA, toB) / area : 0.0});
         }
@@ -180,7 +187,10 @@ std::vector<Vec2> spreadOver(const PanelMesh& mesh,
     for (const Side& side : sides) {
         all[side.a] += side.pull, all[side.b] += side.pull;
     }
-    std::vector<Vec2> moved(count), left(count), way(count), pulled(count);
+    std::vector<Vec2> moved(count);
+    std::vector<Vec2> left(count);
+    std::vector<Vec2> way(count);
+    std::vector<Vec2> pulled(count);
     for (std::size_t i = 0; i < count; ++i) {
         moved[i] = known[i].value_or(Vec2{});
     }
@@ -323,7 +333,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid,
     Moved moved(laid.points.size());
     if (!laidShut && laid.creases.size() == was.creases.size()) {
         for (std::size_t c = 0; c < laid.creases.size(); ++c) {
-            const std::vector<uint32_t> line = pointsOf(laid, c), before = pointsOf(was, c);
+            const std::vector<uint32_t> line = pointsOf(laid, c);
+            const std::vector<uint32_t> before = pointsOf(was, c);
             if (line.size() < 2 || before.size() < 2) {
                 continue;
             }
@@ -355,7 +366,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid,
             continue;
         }
         const EdgeRef& whole = laid.edges[first].whole;
-        Pieces line, before;
+        Pieces line;
+        Pieces before;
         line.add(laid.edges[first]);
         while (from < laid.edges.size() && laid.edges[from].whole == whole && laid.edges[from].points.front() == line.points.back() &&
                isSewn(laid.edges[from])) {
@@ -372,7 +384,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid,
         // An edge that pleats fold is spread from one end to the other too, its folds with it, and stays where the
         // pleats lay it when an end is free.
         if (laidShut && (foldsBack(laid, line.points) || foldsBack(was, before.points))) {
-            const Vec2 start = laid.points[line.points.front()], across = laid.points[line.points.back()] - start;
+            const Vec2 start = laid.points[line.points.front()];
+            const Vec2 across = laid.points[line.points.back()] - start;
             const bool held = meets[line.points.front()] > 1 && meets[line.points.back()] > 1 &&
                               line.corners.front().name == before.corners.front().name &&
                               line.corners.back().name == before.corners.back().name && dot(across, across) > 0.0;
@@ -383,7 +396,8 @@ std::vector<Vec2> spotsKeepingSeams(const PanelMesh& laid,
             }
             continue;
         }
-        const Way way(placesOf(laid, line.points)), wayBefore(placesOf(was, before.points));
+        const Way way(placesOf(laid, line.points));
+        const Way wayBefore(placesOf(was, before.points));
         std::vector<Known> held;
         std::optional<Known> nearest;  // the corner that moved least, for a line that holds none
         double apart = 0.0;
@@ -437,8 +451,10 @@ std::vector<Spot> spotsBefore(const PanelMesh& now,
         }
         return spots;
     }
-    const Folded folded = shut(now), foldedBefore = shut(was);
-    PanelMesh laid = now, laidBefore = was;
+    const Folded folded = shut(now);
+    const Folded foldedBefore = shut(was);
+    PanelMesh laid = now;
+    PanelMesh laidBefore = was;
     laid.points = folded.at;
     laidBefore.points = foldedBefore.at;
     const std::vector<Vec2> faces = spotsKeepingSeams(laid, now, sewn, laidBefore, shiftBetween(laid, sewn, laidBefore));

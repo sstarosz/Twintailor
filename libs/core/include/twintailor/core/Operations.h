@@ -17,8 +17,8 @@ struct Rect {
     Expr width;
     Expr height;
 
-    enum class Edge : uint16_t { Bottom, Right, Top, Left };
-    enum class Corner : uint16_t { BottomLeft, BottomRight, TopRight, TopLeft };
+    enum class Edge : uint8_t { Bottom, Right, Top, Left };
+    enum class Corner : uint8_t { BottomLeft, BottomRight, TopRight, TopLeft };
 
     struct Names {
         OpId id;
@@ -41,8 +41,8 @@ struct Circle {
     Expr radius;
     Expr sweep = 360.0;  // greater than 0, at most 360_deg
 
-    enum class Edge : uint16_t { Arc, StartSide, EndSide };
-    enum class Corner : uint16_t { Start, End, Centre };
+    enum class Edge : uint8_t { Arc, StartSide, EndSide };
+    enum class Corner : uint8_t { Start, End, Centre };
 
     struct Names {
         OpId id;
@@ -67,8 +67,8 @@ struct RingSector {
     Expr sweep;        // angle covered, greater than 0 and at most 360_deg
     Expr depth;        // distance from the inner edge to the outer edge
 
-    enum class Edge : uint16_t { Inner, Outer, StartSide, EndSide };
-    enum class Corner : uint16_t { InnerStart, InnerEnd, OuterStart, OuterEnd };
+    enum class Edge : uint8_t { Inner, Outer, StartSide, EndSide };
+    enum class Corner : uint8_t { InnerStart, InnerEnd, OuterStart, OuterEnd };
 
     struct Names {
         OpId id;
@@ -170,7 +170,7 @@ struct LineBetween {
     Expr bulge{};
     Expr bulgeAt = 0.5;  // a share of the straight way from the start to the end
 
-    enum class Corner : uint16_t { Start, End };
+    enum class Corner : uint8_t { Start, End };
 
     struct Names {
         OpId id;
@@ -191,8 +191,8 @@ struct Cut {
     LineRef along;
     Side keep = Side::Left;
 
-    enum class Edge : uint16_t { Cut };
-    enum class Corner : uint16_t { Start, End };
+    enum class Edge : uint8_t { Cut };
+    enum class Corner : uint8_t { Start, End };
 
     struct Names {
         OpId id;
@@ -267,7 +267,7 @@ struct AddPoint {
     Measured measured = Measured::Share;
     Offset offset{Expr(0.0), Expr(0.0)};
 
-    enum class Corner : uint16_t { Point };
+    enum class Corner : uint8_t { Point };
 
     struct Names {
         OpId id;
@@ -471,8 +471,8 @@ struct Dart {
     }
 
     // The corners and edges after End and SecondLeg are those of a dart inside the panel alone.
-    enum class Corner : uint16_t { Start, Tip, End, Foot, Tail, TailAgain, FootAgain };
-    enum class Edge : uint16_t { FirstLeg, SecondLeg, FirstTailLeg, SecondTailLeg, WayIn, WayOut };
+    enum class Corner : uint8_t { Start, Tip, End, Foot, Tail, TailAgain, FootAgain };
+    enum class Edge : uint8_t { FirstLeg, SecondLeg, FirstTailLeg, SecondTailLeg, WayIn, WayOut };
 
     struct Names {
         OpId id;

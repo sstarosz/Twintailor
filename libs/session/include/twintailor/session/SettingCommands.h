@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -29,8 +30,8 @@ struct OperationField {
 
 // The numbers of a panel's place on the table, and of its place in space
 // (Arrangement).
-enum class TableField { X, Y, Angle };
-enum class SpaceField { X, Y, Z, Turn, Tilt, Roll, Wrap };
+enum class TableField : uint8_t { X, Y, Angle };
+enum class SpaceField : uint8_t { X, Y, Z, Turn, Tilt, Roll, Wrap };
 struct PanelField {
     PanelId panel;
     std::variant<TableField, SpaceField> field;

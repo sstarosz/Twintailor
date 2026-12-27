@@ -8,6 +8,7 @@
 //   draw(tape->round);               // the loop the tape makes, in space
 //   const std::optional<sim::Tape> along = sim::tapeAlong(avatar.surface, {hip, knee});
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -16,7 +17,7 @@
 namespace twintailor {
 struct BodySurface;
 struct SurfaceSpot;
-enum class TapeLie;
+enum class TapeLie : uint8_t;
 }  // namespace twintailor
 
 namespace twintailor::sim {

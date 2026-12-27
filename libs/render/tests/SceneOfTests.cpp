@@ -41,7 +41,8 @@ void putOn(session::Session& session,
 Point middleOf(const Surface& surface,
                std::size_t particle) {
     const std::size_t particles = surface.particles();
-    const Point front = surface.points[particle], back = surface.points[particle + (surface.sides > 1 ? particles : 0)];
+    const Point front = surface.points[particle];
+    const Point back = surface.points[particle + (surface.sides > 1 ? particles : 0)];
     return {(front.x + back.x) / 2, (front.y + back.y) / 2, (front.z + back.z) / 2};
 }
 
@@ -197,7 +198,8 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
     }
     const Scene moved = sceneOf(session, {.seeThroughBody = true}, &kept);
     EXPECT(moved.surfaces[0].shape == shape, "the cloth has moved, however it is looked at: the same shape");
-    const auto framed = extentOf(session, &kept), plain = extentOf(session);
+    const auto framed = extentOf(session, &kept);
+    const auto plain = extentOf(session);
     REQUIRE((framed && plain));
     EXPECT((length(framed->min - plain->min) == 0.0 && length(framed->max - plain->max) == 0.0), "and framed as without it");
     EXPECT(sceneOf(session, {.body = false}, &kept).surfaces.size() == 2, "hidden, it is not shown");
@@ -218,7 +220,8 @@ TEST_CASE("the body's triangles are drawn over it when asked, from the shape it 
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
-    const Scene plain = sceneOf(session, {}), wired = sceneOf(session, {.bodyWire = true});
+    const Scene plain = sceneOf(session, {});
+    const Scene wired = sceneOf(session, {.bodyWire = true});
     REQUIRE((plain.surfaces.size() == 3 && wired.surfaces.size() == 3));
     EXPECT(!plain.surfaces[0].wire, "not unless asked");
     EXPECT((wired.surfaces[0].wire && !wired.surfaces[1].wire && !wired.surfaces[2].wire), "the body's, not the cloth's");
@@ -250,7 +253,8 @@ TEST_CASE("every panel has a darker, cooler back; the body has none") {
         if (!s.back) {
             return false;
         }
-        const Colour front = s.colour, back = *s.back;
+        const Colour front = s.colour;
+        const Colour back = *s.back;
         return back.red < front.red && back.green < front.green && back.blue < front.blue && back.blue / back.red > front.blue / front.red;
     };
     const Scene plain = sceneOf(session, {});
@@ -303,12 +307,14 @@ TEST_CASE("a seam being sewn is lined in blue along its first side and green alo
             return lengths;
         }
         for (std::size_t i = 0; i + 1 < threads[0].points.size(); i += 2) {
-            const Point a = threads[0].points[i], b = threads[0].points[i + 1];
+            const Point a = threads[0].points[i];
+            const Point b = threads[0].points[i + 1];
             lengths.push_back(std::hypot(a.x - b.x, a.y - b.y, a.z - b.z));
         }
         return lengths;
     };
-    const std::vector<double> even = threadLengths(straight), crossed = threadLengths(twisted);
+    const std::vector<double> even = threadLengths(straight);
+    const std::vector<double> crossed = threadLengths(twisted);
     REQUIRE((even.size() == 17 && crossed.size() == 17));
     EXPECT((std::ranges::max(even) - std::ranges::min(even) < 0.01), "a straight seam's threads are all as long");
     EXPECT((crossed[8] < crossed[0] - 10.0 && crossed[8] < crossed[16] - 10.0), "a twisted seam's cross, shortest in the middle");
@@ -534,7 +540,8 @@ TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is
     session.update();
     const auto alike = [&](const Scene& scene) {
         const auto colour = [&](PanelId panel) { return std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel)->colour; };
-        const Colour red = colour(start.copy), grey = colour(start.front);
+        const Colour red = colour(start.copy);
+        const Colour grey = colour(start.front);
         return std::abs(red.red - grey.red) < 0.01F && std::abs(red.green - grey.green) < 0.01F && std::abs(red.blue - grey.blue) < 0.01F;
     };
     const SceneOptions both{.selected = start.copy, .others = {start.front}};
@@ -684,11 +691,12 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
         onTheCrease[hinge.a] = onTheCrease[hinge.b] = 1;
     }
 
-    bool narrow = true, fromTheCrease = true;
+    bool narrow = true;
+    bool fromTheCrease = true;
     for (const Surface::Between& point : surface.between) {
         const double off = std::abs(sheet.flat(point).x - 15.0);
         narrow = narrow && off > 0.05 && off < 0.3 + 1e-6;
-        fromTheCrease = fromTheCrease && onTheCrease[point.from] && !onTheCrease[point.to];
+        fromTheCrease = fromTheCrease && (onTheCrease[point.from] != 0) && (onTheCrease[point.to] == 0);
     }
     EXPECT(fromTheCrease, "a triangle that touches the crease has points of its own between the crease's particle and the next");
     EXPECT(narrow, "they lie 3 mm from the crease's line or nearer");
@@ -795,9 +803,11 @@ TEST_CASE("a fold of thick cloth has a round nose: across the line the drawn clo
     across.insert(across.end(), sides[1].begin(), sides[1].end());
     across.push_back(far[1]);
     // Seen along the crease, which stands upright.
-    double sharpest = 0.0, whole = 0.0;
+    double sharpest = 0.0;
+    double whole = 0.0;
     for (std::size_t i = 1; i + 1 < across.size(); ++i) {
-        const Vec3 in = across[i] - across[i - 1], out = across[i + 1] - across[i];
+        const Vec3 in = across[i] - across[i - 1];
+        const Vec3 out = across[i + 1] - across[i];
         const double turn = std::abs(std::atan2(in.x * out.z - in.z * out.x, in.x * out.x + in.z * out.z)) * 180.0 / std::numbers::pi;
         sharpest = std::max(sharpest, turn), whole += turn;
     }
@@ -830,7 +840,9 @@ TEST_CASE(
     const auto lit = [&](std::size_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
     REQUIRE(!surface.between.empty());
     const std::size_t firstBeside = surface.points.size() - surface.between.size();
-    bool fromTheSeam = true, asItLies = true, turnedOnTheSeam = true;
+    bool fromTheSeam = true;
+    bool asItLies = true;
+    bool turnedOnTheSeam = true;
     for (std::size_t k = 0; k < surface.between.size(); ++k) {
         const std::uint32_t on = surface.between[k].from;
         fromTheSeam = fromTheSeam && std::abs(mesh.points[on].x - 20.0) < 1e-6;
@@ -855,7 +867,8 @@ TEST_CASE("a crease that opens to nothing is drawn round where it is turned and 
     const CreasedSheet sheet = creasedSheet({.angle = 90_deg, .opens = 90_deg});
     REQUIRE(!sheet.surface.between.empty());
     // How alike the points beside a particle of the crease are lit and the particle itself: 1 the same way.
-    double atTheTop = 1.0, atTheBottom = 1.0;
+    double atTheTop = 1.0;
+    double atTheBottom = 1.0;
     for (std::size_t k = 0; k < sheet.surface.between.size(); ++k) {
         const std::uint32_t on = sheet.surface.between[k].from;
         const double alike = dot(sheet.lit(sheet.firstBeside() + static_cast<std::uint32_t>(k)), sheet.lit(on));
@@ -905,7 +918,8 @@ TEST_CASE(
         top = std::max(top, static_cast<float>(p.y));
     }
     bool level = true;
-    float left = 1e9F, right = -1e9F;
+    float left = 1e9F;
+    float right = -1e9F;
     for (const Point& p : drawn[0].points) {
         level = level && std::abs(p.y - (top - 8.0F)) < 0.01F;
         left = std::min(left, p.x), right = std::max(right, p.x);
@@ -949,8 +963,10 @@ TEST_CASE(
 
     // The panel stands upright with its pleats folded, as it starts: the line is straight along the face, from
     // side to side of the folded cloth, 5 cm higher at one end than at the other.
-    Point lowest = drawn[0].points[0], highest = lowest;
-    float left = 1e9F, right = -1e9F;
+    Point lowest = drawn[0].points[0];
+    Point highest = lowest;
+    float left = 1e9F;
+    float right = -1e9F;
     for (const Point& p : drawn[0].points) {
         if (p.y < lowest.y) {
             lowest = p;
@@ -960,7 +976,8 @@ TEST_CASE(
         }
         left = std::min(left, p.x), right = std::max(right, p.x);
     }
-    const float run = highest.x - lowest.x, rise = highest.y - lowest.y;
+    const float run = highest.x - lowest.x;
+    const float rise = highest.y - lowest.y;
     float off = 0.0F;
     for (const Point& p : drawn[0].points) {
         off = std::max(off, std::abs((p.x - lowest.x) * rise - (p.y - lowest.y) * run) / std::hypot(run, rise));
@@ -992,9 +1009,12 @@ TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a 
         }
         REQUIRE(threads.size() == 1);
         REQUIRE(threads[0].points.size() == session.shownMesh().stitches.size() * 2);
-        bool across = true, level = true, mirrored = true;
+        bool across = true;
+        bool level = true;
+        bool mirrored = true;
         for (std::size_t i = 0; i + 1 < threads[0].points.size(); i += 2) {
-            const Point a = threads[0].points[i], b = threads[0].points[i + 1];
+            const Point a = threads[0].points[i];
+            const Point b = threads[0].points[i + 1];
             across = across && std::abs(a.x + 10.0F) < 0.01F && std::abs(b.x - 10.0F) < 0.01F;
             level = level && std::abs(a.y - b.y) < 0.01F;
             mirrored = mirrored && std::abs((a.y - 100.0F) + (b.y - 100.0F)) < 0.01F;
@@ -1055,7 +1075,8 @@ struct Bent {
         side = doc.add(Panel{.name = "side"});
         const OpRef<Rect> b = doc.add(side, Rect{.width = 20_cm, .height = 20_cm});
         // Turned about the upright so that the edge it is sewn by stays at x = 0, z = 0.
-        const double half = 5.0, deep = 10.0 * std::sin(60.0 * std::numbers::pi / 180.0);
+        const double half = 5.0;
+        const double deep = 10.0 * std::sin(60.0 * std::numbers::pi / 180.0);
         doc.arrange(side, Arrangement{.placed = true, .at = {half + apart, 100, -deep}, .turn = reversed ? 240.0 : 60.0});
         doc.add(Seam{.a = {SeamStretch::whole({flat, a.right()})},
                      .b = {SeamStretch::whole({side, reversed ? b.right() : b.left()}, reversed)}});
@@ -1101,7 +1122,8 @@ TEST_CASE("both sides of a closed seam are shaded with the same normals") {
     session.update();
     const auto pairs = acrossTheSeams(session);
     REQUIRE(pairs.size() > 3);
-    bool shared = true, between = true;
+    bool shared = true;
+    bool between = true;
     for (const auto& [a, b] : pairs) {
         shared = shared && same(a, b);
         between = between && a.z > 0.55F && a.z < 0.99F && a.x > 0.1F;
@@ -1115,7 +1137,8 @@ TEST_CASE("across a reversed seam the other side is shaded with the normal turne
     session.update();
     const auto pairs = acrossTheSeams(session);
     REQUIRE(pairs.size() > 3);
-    bool turned = true, between = true;
+    bool turned = true;
+    bool between = true;
     for (const auto& [a, b] : pairs) {
         turned = turned && same(a, b, -1.0F);
         between = between && a.z > 0.55F && a.z < 0.99F && a.x > 0.1F;
@@ -1236,7 +1259,8 @@ TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots 
     putOn(session, figure());
     session.update();
     const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
-    const SurfaceSpot low{40, 0.3, 0.3}, high{150, 0.3, 0.3};
+    const SurfaceSpot low{40, 0.3, 0.3};
+    const SurfaceSpot high{150, 0.3, 0.3};
     MeasurementId id{};
     REQUIRE(tests::change(
         session,
@@ -1267,7 +1291,8 @@ TEST_CASE("a tape has its length written beside it, white; one along the skin ha
     putOn(session, figure());
     session.update();
     const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
-    MeasurementId round{}, along{};
+    MeasurementId round{};
+    MeasurementId along{};
     REQUIRE(tests::change(
         session,
         [&](Document& doc) {

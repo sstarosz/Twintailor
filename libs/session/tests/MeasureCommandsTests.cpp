@@ -183,7 +183,8 @@ TEST_CASE(
         }
         return best;
     };
-    const SurfaceSpot low = spotAt(*thin, {8, 30, 0}), high = spotAt(*thin, {8, 70, 0});
+    const SurfaceSpot low = spotAt(*thin, {8, 30, 0});
+    const SurfaceSpot high = spotAt(*thin, {8, 70, 0});
     Document doc;
     doc.setAvatar(thin);
     Editor editor(doc);
@@ -214,7 +215,8 @@ TEST_CASE(
            "another mesh: it keeps its length and is to be placed");
 
     const auto fresh = limb(11, 24);
-    const SurfaceSpot there = spotAt(*fresh, {11, 30, 0}), further = spotAt(*fresh, {11, 70, 0});
+    const SurfaceSpot there = spotAt(*fresh, {11, 30, 0});
+    const SurfaceSpot further = spotAt(*fresh, {11, 70, 0});
     REQUIRE(editor.run(PlaceMeasurement{made->measurement, {there, further}, TapeLie::Along}));
     EXPECT((editor.document().get(made->measurement).placed() && editor.document().get(made->measurement).spots.size() == 2),
            "placed again with two clicks");

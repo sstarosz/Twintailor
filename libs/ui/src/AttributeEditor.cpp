@@ -104,7 +104,8 @@ protected:
         QFont small = font();
         small.setPixelSize(fontInfo().pixelSize() * 5 / 6);
         const QFontMetrics metrics(small);
-        const int gap = 8, room = width() - besideTheWords() - fontMetrics().horizontalAdvance(m_words) - gap;
+        const int gap = 8;
+        const int room = width() - besideTheWords() - fontMetrics().horizontalAdvance(m_words) - gap;
         if (room < metrics.horizontalAdvance("Mmm…")) {
             return;  // too little to read: the tooltip has it
         }
@@ -683,7 +684,7 @@ Icon iconOf(const OpData& op) {
 
 bool appliedLast(const OpData& op) {
     const Mirror* mirror = std::get_if<Mirror>(&op);
-    return mirror && mirror->appliedLast;
+    return mirror != nullptr && mirror->appliedLast;
 }
 
 // Whether a layer's first number says what the layer is: a shape's size, a length set, how many pleats, how far
@@ -817,7 +818,8 @@ void AttributeEditor::rebuildLayers(const Document& doc,
         m_slides.clear();
         // A row that has the focus would pass it on when it goes, and the dock would scroll to whatever took it:
         // so the focus is put down first, and given to the same field of the same layer when the rows are made.
-        QString focusedRow, focusedField;
+        QString focusedRow;
+        QString focusedField;
         if (QWidget* focused = QApplication::focusWidget(); focused && m_layerPage->isAncestorOf(focused)) {
             focusedField = focused->objectName();
             for (const QWidget* row = focused; row && row != m_layerPage; row = row->parentWidget()) {
@@ -827,7 +829,8 @@ void AttributeEditor::rebuildLayers(const Document& doc,
             }
             focused->clearFocus();
         }
-        const int scrolledLayers = m_layerScroll->verticalScrollBar()->value(), scrolledDock = verticalScrollBar()->value();
+        const int scrolledLayers = m_layerScroll->verticalScrollBar()->value();
+        const int scrolledDock = verticalScrollBar()->value();
         while (const QLayoutItem* item = m_layerRows->takeAt(0)) {
             retire(item->widget());
             delete item;
@@ -1052,7 +1055,10 @@ void AttributeEditor::rebuildLayers(const Document& doc,
                 if (const SetLength* set = std::get_if<SetLength>(&operation)) {
                     // The ends of the edge are named by their corners, where the outline still has the edge: in
                     // few words in the list, which layer they come from in an entry's tooltip.
-                    QString start = "start", end = "end", startInFull = "the start corner", endInFull = "the end corner";
+                    QString start = "start";
+                    QString end = "end";
+                    QString startInFull = "the start corner";
+                    QString endInFull = "the end corner";
                     const PanelId panel = doc.panelOf(op);
                     if (doc.contains(panel) && shapes[panel].contains(set->edge)) {
                         const Pattern& shape = shapes[panel];
@@ -1160,7 +1166,8 @@ void AttributeEditor::rebuildLayers(const Document& doc,
             if (!doc.contains(row.layer) || !problemOf(row.layer).isEmpty()) {
                 continue;
             }
-            const QString words = summaryOf(doc.get(row.layer), shapes), style = summaryStyleOf(doc.get(row.layer));
+            const QString words = summaryOf(doc.get(row.layer), shapes);
+            const QString style = summaryStyleOf(doc.get(row.layer));
             if (row.summary->text() != words) {
                 row.summary->setText(words);
             }
@@ -1345,7 +1352,7 @@ void AttributeEditor::rebuildSeams(const Document& doc,
                   .fold = seam.fold,
                   .opens = seam.opens,
                   .hold = seam.hold,
-                  .broken = sewn && !sewn->sewn(),
+                  .broken = sewn != nullptr && !sewn->sewn(),
                   .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
         const auto ofALayerOff = [&](const SeamStretch& stretch) {
@@ -1360,7 +1367,8 @@ void AttributeEditor::rebuildSeams(const Document& doc,
             row.lengths = "Broken";
             row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
         } else if (sewn) {
-            const double mineLong = swap ? sewn->lengthB : sewn->lengthA, otherLong = swap ? sewn->lengthA : sewn->lengthB;
+            const double mineLong = swap ? sewn->lengthB : sewn->lengthA;
+            const double otherLong = swap ? sewn->lengthA : sewn->lengthB;
             if (!sewn->uneven()) {
                 row.lengths = QString::fromStdString(formatValue(mineLong, Unit::Length));
                 row.gathered = "even";
@@ -1698,7 +1706,7 @@ bool AttributeEditor::eventFilter(QObject* watched,
     }
     // A layer is taken by its name, or anywhere else on its bar.
     const LayerRow* taken = findBy(m_rows, watched, &LayerRow::name);
-    const bool byBar = !taken;
+    const bool byBar = taken == nullptr;
     if (byBar) {
         taken = findBy(m_rows, watched, &LayerRow::bar);
     }
@@ -1720,7 +1728,7 @@ bool AttributeEditor::eventFilter(QObject* watched,
         }
         return byBar;  // the bar keeps its press; the name is a button, which needs it
     }
-    if (type == QEvent::MouseMove && m_dragging && (mouse->buttons() & Qt::LeftButton)) {
+    if (type == QEvent::MouseMove && m_dragging && mouse->buttons().testFlag(Qt::LeftButton)) {
         if (!m_dragging->started && (where - m_dragging->from).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
             QWidget* row = taken->card;
             m_dragging->started = true;

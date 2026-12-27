@@ -286,7 +286,10 @@ std::optional<Request> requestFrom(int argc,
 
 Document documentOf(const Strip& strip,
                     PanelId& band) {
-    constexpr double pleated = 36.0, length = 40.0, bandHeight = 3.0, hangsAt = 150.0;
+    constexpr double pleated = 36.0;
+    constexpr double length = 40.0;
+    constexpr double bandHeight = 3.0;
+    constexpr double hangsAt = 150.0;
     const double depth = strip.inverted ? 1.0 : strip.box ? 2.0 : 3.0;
     constexpr int count = 6;
     Document doc;
@@ -440,7 +443,8 @@ struct Look {
 // How far each third of the creases is turned (Look::folded).
 std::array<std::optional<double>, 3> foldedOf(const sim::ClothMesh& mesh,
                                               const sim::Placement& at) {
-    std::array<double, 3> turned{}, asked{};
+    std::array<double, 3> turned{};
+    std::array<double, 3> asked{};
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const sim::PanelMesh& panel = mesh.panels[p];
         if (panel.hinges.empty()) {
@@ -458,8 +462,10 @@ std::array<std::optional<double>, 3> foldedOf(const sim::ClothMesh& mesh,
             if (side == across.end() || side->second.size() != 2) {
                 continue;
             }
-            const Vec3 a = at[p][hinge.a], along = at[p][hinge.b] - a;
-            const Vec3 one = cross(along, at[p][side->second[0]] - a), other = cross(at[p][side->second[1]] - a, along);
+            const Vec3 a = at[p][hinge.a];
+            const Vec3 along = at[p][hinge.b] - a;
+            const Vec3 one = cross(along, at[p][side->second[0]] - a);
+            const Vec3 other = cross(at[p][side->second[1]] - a, along);
             if (length(one) < 1e-12 || length(other) < 1e-12) {
                 continue;
             }
@@ -680,7 +686,8 @@ Ending drape(const Request& request,
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
     const sim::Placement asArranged = sim::arranged(garment.document, mesh);
     sim::Cloth cloth(mesh, asArranged);
-    std::vector<uint32_t> leftOut, frozen;
+    std::vector<uint32_t> leftOut;
+    std::vector<uint32_t> frozen;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
         if (std::ranges::contains(garment.inactive, mesh.panels[p].panel)) {
             leftOut.push_back(p);
@@ -696,7 +703,8 @@ Ending drape(const Request& request,
             }
         }
     }
-    std::size_t particleCount = 0, triangleCount = 0;
+    std::size_t particleCount = 0;
+    std::size_t triangleCount = 0;
     for (const sim::PanelMesh& panel : mesh.panels) {
         particleCount += panel.points.size(), triangleCount += panel.triangles.size();
     }
@@ -712,15 +720,18 @@ Ending drape(const Request& request,
     const int steps = static_cast<int>(std::lround(request.seconds * 60.0));
     const int stepsALine = std::max(1, static_cast<int>(std::lround(request.every * 60.0)));
     const Clock::time_point drapeBegan = Clock::now();
-    double stepping = 0.0, slowest = 0.0, lineTime = 0.0, lineWorst = 0.0;
+    double stepping = 0.0;
+    double slowest = 0.0;
+    double lineTime = 0.0;
+    double lineWorst = 0.0;
     int stepsTaken = 0;
     bool stopped = false;
     std::array<double, sim::stepParts> parts{};  // ms, each part over all the steps
     const BodySurface* const skin = garment.bodyShown && garment.document.avatar() ? &garment.document.avatar()->surface : nullptr;
     const auto report = [&](double average, double worst) {
         const Look look = lookAt(cloth, mesh, *garment.body, skin, request.crossings);
-        const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-"),
-                          lapped = request.crossings ? std::to_string(look.lapped) : std::string("-");
+        const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-");
+        const std::string lapped = request.crossings ? std::to_string(look.lapped) : std::string("-");
         // Far from the body its distance is a large number that says only "not near".
         std::array<char, 32> deepest{"-"};
         if (look.deepest < 1e6) {

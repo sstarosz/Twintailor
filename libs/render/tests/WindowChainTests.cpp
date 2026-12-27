@@ -29,8 +29,8 @@ TEST_CASE("a window asked for a size it does not quite have is not made anew wit
     if (!card) {
         SKIP("No Vulkan on this machine.");
     }
-    const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance), 400, 300);
-    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) {
+    const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance()), 400, 300);
+    if (!card->physical().getSurfaceSupportKHR(card->family(), vk::SurfaceKHR(window.surface()))) {
         SKIP("This card draws into no window.");
     }
     WindowChain chain{.surface = window.surface(), .format = vk::Format::eB8G8R8A8Unorm};
@@ -55,8 +55,8 @@ TEST_CASE("a window's pictures that could not be made are made afresh the next t
     if (!card) {
         SKIP("No Vulkan on this machine.");
     }
-    const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance), 400, 300);
-    if (!card->physical.getSurfaceSupportKHR(card->family, vk::SurfaceKHR(window.surface()))) {
+    const twintailor::tests::HiddenWindow window(static_cast<VkInstance>(*card->instance()), 400, 300);
+    if (!card->physical().getSurfaceSupportKHR(card->family(), vk::SurfaceKHR(window.surface()))) {
         SKIP("This card draws into no window.");
     }
     WindowChain chain{.surface = window.surface(), .format = vk::Format::eB8G8R8A8Unorm};

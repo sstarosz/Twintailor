@@ -107,7 +107,8 @@ struct Particles {
         if (worn.empty()) {
             return 0;
         }
-        const uint32_t its = panelOf[one], theirs = panelOf[other];
+        const uint32_t its = panelOf[one];
+        const uint32_t theirs = panelOf[other];
         if (pushedInVain && !still.empty() && (still[its] != 0 || still[theirs] != 0)) {
             return 0;
         }
@@ -758,7 +759,7 @@ private:
     void keepFlat(std::size_t piece);
     void keepFolds(std::size_t piece);
     void keepFoldsOfSeams();
-    enum class Pull { DrawIn, Hold, HoldWhatMet };  // draw in: each thread gets shorter first
+    enum class Pull : uint8_t { DrawIn, Hold, HoldWhatMet };  // draw in: each thread gets shorter first
     void pullStitches(Pull how,
                       const Now& now);
     void findJoined();  // which particles are one point through this step

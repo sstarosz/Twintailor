@@ -172,7 +172,7 @@ TEST_CASE("the outer ring and the ball are taken hold of where they are drawn, a
         const Point end = outer[first + 24];
         const PicturePoint at = *pictureOf(view, {end.x, end.y, end.z});
         widest = std::max(widest, length(at - middle));
-        missed += handleAt(far, view, at) != GizmoHandle::AboutView;
+        missed += static_cast<int>(handleAt(far, view, at) != GizmoHandle::AboutView);
     }
     EXPECT(widest > gizmoViewRingPixels + 12.0, "drawn farther from the middle than the ring's radius and a hand's reach");
     EXPECT(missed == 0, "and taken hold of all round");
@@ -182,7 +182,7 @@ TEST_CASE("the outer ring and the ball are taken hold of where they are drawn, a
     int nothing = 0;
     for (std::size_t i = 1; i < ball.size(); ++i) {
         const PicturePoint edge = *pictureOf(view, {ball[i].x, ball[i].y, ball[i].z});
-        nothing += !handleAt(far, view, middle + (edge - middle) * 0.95).has_value();
+        nothing += static_cast<int>(!handleAt(far, view, middle + (edge - middle) * 0.95).has_value());
     }
     EXPECT(nothing == 0, "nowhere on the ball that is drawn is there nothing to take");
 }
@@ -370,7 +370,9 @@ TEST_CASE("the gizmo is drawn flat, without light and shade, so it stands out") 
 
 TEST_CASE("the gizmo is as big on the screen near and far, and bigger on a denser screen") {
     OrbitCamera camera = aslant();
-    std::vector<Surface> near_, far_, dense;
+    std::vector<Surface> near_;
+    std::vector<Surface> far_;
+    std::vector<Surface> dense;
     addGizmo(near_, gizmo, camera.view(size), std::nullopt);
     camera.distance = 1200.0;
     addGizmo(far_, gizmo, camera.view(size), std::nullopt);
@@ -393,7 +395,8 @@ TEST_CASE("the handle held is drawn in the selection colour") {
     std::vector<Surface> overlay;
     addGizmo(overlay, gizmo, camera.view(size), GizmoHandle::AlongY);
     REQUIRE(overlay.size() == 6);  // three arrows, the two planes not seen edge on, the middle
-    const Colour y = overlay[1].colour, x = overlay[0].colour;
+    const Colour y = overlay[1].colour;
+    const Colour x = overlay[0].colour;
     EXPECT((y.red == 1.0F && y.green == 0.75F), "the y arrow is amber");
     EXPECT((x.green != 0.75F), "the x arrow keeps its own colour");
 }

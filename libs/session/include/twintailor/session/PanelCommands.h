@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <expected>
 #include <optional>
@@ -22,7 +23,7 @@ namespace twintailor::session {
 // something that follows the source (an instance, or its mirror image).
 // SplitAtMirror is a mirrored instance that takes over the half the source's
 // last mirror made: a front drafted as one mirrored panel becomes two fronts.
-enum class Follow { Copy, Instance, MirroredInstance, SplitAtMirror };
+enum class Follow : uint8_t { Copy, Instance, MirroredInstance, SplitAtMirror };
 
 // A new panel like each of `panels`. A group keeps its shape (mirrored
 // instances are laid out as its mirror image), with the middle of its box at

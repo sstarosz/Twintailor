@@ -141,13 +141,13 @@ Colour Picture::at(int x,
 
 Renderer::Renderer() : m_inside(std::make_unique<Inside>()) {}
 Renderer::~Renderer() {
-    if (m_inside && *m_inside->card.device) {
-        waitBeforeGoing(m_inside->card.device);
+    if (m_inside && *m_inside->card.device()) {
+        waitBeforeGoing(m_inside->card.device());
     }
 }
 
-float Renderer::widestLine() const { return m_inside->card.widestLine; }
-VkInstance_T* Renderer::instance() const { return static_cast<VkInstance>(*m_inside->card.instance); }
+float Renderer::widestLine() const { return m_inside->card.widestLine(); }
+VkInstance_T* Renderer::instance() const { return static_cast<VkInstance>(*m_inside->card.instance()); }
 
 std::expected<std::unique_ptr<Renderer>, std::string> Renderer::create(Options options) try {
     std::unique_ptr<Renderer> made(new Renderer());
@@ -157,14 +157,14 @@ std::expected<std::unique_ptr<Renderer>, std::string> Renderer::create(Options o
     }
 
     const auto module = [&](const auto& code) {
-        return vk::raii::ShaderModule(in.card.device, vk::ShaderModuleCreateInfo({}, sizeof code, code));
+        return vk::raii::ShaderModule(in.card.device(), vk::ShaderModuleCreateInfo({}, sizeof code, code));
     };
     in.surfaceVertex = module(surfaceVertexCode);
     in.surfaceFragment = module(surfaceFragmentCode);
     in.lineVertex = module(lineVertexCode);
     in.lineFragment = module(lineFragmentCode);
     const vk::PushConstantRange push(vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, sizeof(Push));
-    in.layout = vk::raii::PipelineLayout(in.card.device, vk::PipelineLayoutCreateInfo({}, {}, push));
+    in.layout = vk::raii::PipelineLayout(in.card.device(), vk::PipelineLayoutCreateInfo({}, {}, push));
     return made;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("Vulkan could not start: {}. Update the graphics driver.", problem.what()));
@@ -184,12 +184,12 @@ const Pass& Renderer::Inside::passFor(vk::Format format,
         vk::AttachmentDescription({}, format, vk::SampleCountFlagBits::e1, vk::AttachmentLoadOp::eClear, vk::AttachmentStoreOp::eStore,
                                   vk::AttachmentLoadOp::eDontCare, vk::AttachmentStoreOp::eDontCare, vk::ImageLayout::eUndefined,
                                   finalLayout),
-        vk::AttachmentDescription({}, card.depthFormat, vk::SampleCountFlagBits::e1, vk::AttachmentLoadOp::eClear,
+        vk::AttachmentDescription({}, card.depthFormat(), vk::SampleCountFlagBits::e1, vk::AttachmentLoadOp::eClear,
                                   vk::AttachmentStoreOp::eDontCare, vk::AttachmentLoadOp::eDontCare, vk::AttachmentStoreOp::eDontCare,
                                   vk::ImageLayout::eUndefined, vk::ImageLayout::eDepthStencilAttachmentOptimal),
     };
-    const vk::AttachmentReference colourAt(0, vk::ImageLayout::eColorAttachmentOptimal),
-        depthAt(1, vk::ImageLayout::eDepthStencilAttachmentOptimal);
+    const vk::AttachmentReference colourAt(0, vk::ImageLayout::eColorAttachmentOptimal);
+    const vk::AttachmentReference depthAt(1, vk::ImageLayout::eDepthStencilAttachmentOptimal);
     const vk::SubpassDescription subpass({}, vk::PipelineBindPoint::eGraphics, {}, colourAt, {}, &depthAt);
     // The drawing waits for what used the pictures before it.
     std::vector<vk::SubpassDependency> order{vk::SubpassDependency(
@@ -202,7 +202,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format,
         order.emplace_back(0, VK_SUBPASS_EXTERNAL, vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::PipelineStageFlagBits::eTransfer,
                            vk::AccessFlagBits::eColorAttachmentWrite, vk::AccessFlagBits::eTransferRead);
     }
-    pass.renderPass = vk::raii::RenderPass(card.device, vk::RenderPassCreateInfo({}, attachments, subpass, order));
+    pass.renderPass = vk::raii::RenderPass(card.device(), vk::RenderPassCreateInfo({}, attachments, subpass, order));
 
     const vk::VertexInputBindingDescription binding(0, sizeof(Vertex), vk::VertexInputRate::eVertex);
     const std::array inputs{vk::VertexInputAttributeDescription(0, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex, position)),
@@ -229,7 +229,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format,
         // Cloth has two sides: nothing is culled.
         const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, drawnAs, vk::CullModeFlagBits::eNone,
                                                               vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0F, 0.0F, 0.0F, 1.0F);
-        return vk::raii::Pipeline(card.device, nullptr,
+        return vk::raii::Pipeline(card.device(), nullptr,
                                   vk::GraphicsPipelineCreateInfo({}, stages, &vertexInput, &assembly, nullptr, &viewport, &raster, &samples,
                                                                  &depth, &blending, &dynamicState, *layout, *pass.renderPass, 0));
     };
@@ -237,7 +237,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format,
     pass.seeThrough = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, false);
     pass.depthOnly = pipeline(vk::PrimitiveTopology::eTriangleList, surfaceVertex, surfaceFragment, true, {});
     pass.lines = pipeline(vk::PrimitiveTopology::eLineList, lineVertex, lineFragment);
-    if (card.drawsWires) {
+    if (card.drawsWires()) {
         pass.wires = pipeline(vk::PrimitiveTopology::eTriangleList, lineVertex, lineFragment, true, everyColour, vk::PolygonMode::eLine);
     }
     passes.push_back(std::move(pass));
@@ -257,7 +257,8 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands,
                              vk::SubpassContents::eInline);
     commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
     commands.setScissor(0, vk::Rect2D({0, 0}, extent));
-    const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
+    const Point toLight = pointOf(view.toLight);
+    const Point eye = pointOf(view.eye);
     Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     const auto drawIndexed = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d, const Push& sent) {
@@ -278,7 +279,7 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands,
             drawSurface(pass.surfaces, scene, d);
         }
     }
-    if (card.drawsWires) {
+    if (card.drawsWires()) {
         for (const Indexed& d : scene.surfaces) {
             if (!d.wire) {
                 continue;
@@ -296,7 +297,7 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands,
         forLines.colour = d.colour;
         forLines.colour.alpha *= shows;
         forLines.toLight = {eye.x, eye.y, eye.z, d.lift};
-        commands.setLineWidth(std::clamp(d.width, 1.0F, card.widestLine));
+        commands.setLineWidth(std::clamp(d.width, 1.0F, card.widestLine()));
         commands.pushConstants<Push>(*layout, stages, 0, forLines);
         commands.draw(d.count, 1, d.first, 0);
     };
@@ -353,7 +354,8 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
                                                    const View& view,
                                                    std::span<const Surface> overlay) try {
     Inside& in = *m_inside;
-    const int width = view.size.width, height = view.size.height;
+    const int width = view.size.width;
+    const int height = view.size.height;
     if (width <= 0 || height <= 0) {
         return Picture{std::max(width, 0), std::max(height, 0), {}};
     }
@@ -367,10 +369,10 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
         o.colour = Image(in.card, extent, pictureFormat, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc,
                          vk::ImageAspectFlagBits::eColor);
         o.depth =
-            Image(in.card, extent, in.card.depthFormat, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
+            Image(in.card, extent, in.card.depthFormat(), vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
         const std::array views{*o.colour.view, *o.depth.view};
         o.framebuffer =
-            vk::raii::Framebuffer(in.card.device, vk::FramebufferCreateInfo({}, *pass.renderPass, views, extent.width, extent.height, 1));
+            vk::raii::Framebuffer(in.card.device(), vk::FramebufferCreateInfo({}, *pass.renderPass, views, extent.width, extent.height, 1));
         o.readBack.fit(in.card, vk::DeviceSize{extent.width} * extent.height * 4, vk::BufferUsageFlagBits::eTransferDst);
         in.offscreen = std::move(o);
     }
@@ -418,7 +420,8 @@ const OnTheCard& Renderer::Inside::onTheCard(const std::shared_ptr<const Shape>&
     }
     auto made = std::make_unique<OnTheCard>();
     made->of = shape;
-    const vk::DeviceSize vertexBytes = shape->points.size() * sizeof(Vertex), indexBytes = shape->triangles.size() * sizeof(std::uint32_t);
+    const vk::DeviceSize vertexBytes = shape->points.size() * sizeof(Vertex);
+    const vk::DeviceSize indexBytes = shape->triangles.size() * sizeof(std::uint32_t);
     // Written where the processor can, then copied by the card into its own memory.
     Buffer staging;
     staging.fit(card, vertexBytes + indexBytes, vk::BufferUsageFlagBits::eTransferSrc);
@@ -445,7 +448,8 @@ void Renderer::Inside::fill(Sent& into,
                             std::span<const Lines> lines) {
     into.surfaces.clear();
     into.lines.clear();
-    std::size_t vertexCount = 0, indexCount = 0;
+    std::size_t vertexCount = 0;
+    std::size_t indexCount = 0;
     for (const Surface& s : surfaces) {
         if (!s.shape) {
             vertexCount += s.points.size(), indexCount += s.triangles.size();
@@ -459,7 +463,8 @@ void Renderer::Inside::fill(Sent& into,
 
     auto* vertex = static_cast<Vertex*>(into.vertices.mapped);
     auto* index = static_cast<std::uint32_t*>(into.indices.mapped);
-    std::uint32_t vertexAt = 0, indexAt = 0;
+    std::uint32_t vertexAt = 0;
+    std::uint32_t indexAt = 0;
     for (const Surface& s : surfaces) {
         if (s.shownTriangles().empty() || s.shownPoints().empty()) {
             continue;
@@ -540,21 +545,21 @@ Swapchain::~Swapchain() {
     if (!m_inside) {
         return;
     }
-    waitBeforeGoing(m_inside->renderer.card.device);
+    waitBeforeGoing(m_inside->renderer.card.device());
 }
 
 std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(VkSurfaceKHR_T* surface) try {
     const Card& card = m_inside->card;
     // Vulkan's functions for windows are there only then: calling one would end the program.
-    if (!card.drawsIntoWindows) {
+    if (!card.drawsIntoWindows()) {
         return std::unexpected("This renderer cannot draw into windows: it was made without them, or the graphics driver offers none. "
                                "Update the graphics driver.");
     }
-    if (!card.physical.getSurfaceSupportKHR(card.family, vk::SurfaceKHR(surface))) {
+    if (!card.physical().getSurfaceSupportKHR(card.family(), vk::SurfaceKHR(surface))) {
         return std::unexpected("The graphics card cannot show pictures in this window. Update the graphics driver.");
     }
     std::unique_ptr<Swapchain> made(new Swapchain(*this, surface));
-    const std::vector<vk::SurfaceFormatKHR> formats = card.physical.getSurfaceFormatsKHR(vk::SurfaceKHR(surface));
+    const std::vector<vk::SurfaceFormatKHR> formats = card.physical().getSurfaceFormatsKHR(vk::SurfaceKHR(surface));
     if (formats.empty()) {
         return std::unexpected("The window offers no picture format to draw in.");
     }
@@ -566,7 +571,7 @@ std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(Vk
             format = f.format;
         }
     }
-    made->m_inside->imageReady = vk::raii::Semaphore(card.device, vk::SemaphoreCreateInfo());
+    made->m_inside->imageReady = vk::raii::Semaphore(card.device(), vk::SemaphoreCreateInfo());
     return made;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("The 3D view could not use the window: {}", problem.what()));
@@ -574,7 +579,7 @@ std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(Vk
 
 void Swapchain::Inside::remake(vk::Extent2D wanted) {
     const Card& card = renderer.card;
-    card.device.waitIdle();
+    card.device().waitIdle();
     framebuffers.clear();
     views.clear();
     drawn.clear();
@@ -583,13 +588,13 @@ void Swapchain::Inside::remake(vk::Extent2D wanted) {
         return;
     }
     const Pass& pass = renderer.passFor(chain.format, vk::ImageLayout::ePresentSrcKHR);
-    depth = Image(card, chain.extent, card.depthFormat, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
+    depth = Image(card, chain.extent, card.depthFormat(), vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
     for (const vk::Image image : chain.images) {
         views.push_back(viewOf(card, image, chain.format, vk::ImageAspectFlagBits::eColor));
         const std::array attached{*views.back(), *depth.view};
-        framebuffers.emplace_back(card.device,
+        framebuffers.emplace_back(card.device(),
                                   vk::FramebufferCreateInfo({}, *pass.renderPass, attached, chain.extent.width, chain.extent.height, 1));
-        drawn.emplace_back(card.device, vk::SemaphoreCreateInfo());
+        drawn.emplace_back(card.device(), vk::SemaphoreCreateInfo());
     }
 }
 
@@ -632,7 +637,7 @@ std::expected<void, std::string> Swapchain::present(const std::shared_ptr<const 
         *in.imageReady, finished);
     try {
         const vk::SwapchainKHR chain = *in.chain.swapchain;
-        if (r.card.queue.presentKHR(vk::PresentInfoKHR(finished, chain, image)) == vk::Result::eSuboptimalKHR) {
+        if (r.card.queue().presentKHR(vk::PresentInfoKHR(finished, chain, image)) == vk::Result::eSuboptimalKHR) {
             in.chain.stale = true;
         }
     } catch (const vk::OutOfDateKHRError&) {

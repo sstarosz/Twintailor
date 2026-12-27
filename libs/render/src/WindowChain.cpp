@@ -6,10 +6,10 @@ namespace twintailor::render {
 
 void WindowChain::make(const Card& card,
                        vk::Extent2D wanted) {
-    card.device.waitIdle();
+    card.device().waitIdle();
     stale = true;
     images.clear();
-    const vk::SurfaceCapabilitiesKHR can = card.physical.getSurfaceCapabilitiesKHR(surface);
+    const vk::SurfaceCapabilitiesKHR can = card.physical().getSurfaceCapabilitiesKHR(surface);
     extent = can.currentExtent.width != UINT32_MAX
                  ? can.currentExtent
                  : vk::Extent2D(std::clamp(wanted.width, can.minImageExtent.width, can.maxImageExtent.width),
@@ -36,7 +36,7 @@ void WindowChain::make(const Card& card,
     const vk::SwapchainCreateInfoKHR info({}, surface, count, format, vk::ColorSpaceKHR::eSrgbNonlinear, extent, 1,
                                           vk::ImageUsageFlagBits::eColorAttachment, vk::SharingMode::eExclusive, {}, can.currentTransform,
                                           alpha, vk::PresentModeKHR::eFifo, VK_TRUE, *old);
-    swapchain = vk::raii::SwapchainKHR(card.device, info);
+    swapchain = vk::raii::SwapchainKHR(card.device(), info);
     for (const auto image : swapchain.getImages()) {
         images.emplace_back(image);
     }

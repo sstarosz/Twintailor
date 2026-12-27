@@ -209,7 +209,8 @@ TEST_CASE("the cloth is copied when it rests while it plays") {
 }
 
 TEST_CASE("the avatar of a copy is in a file of its own, written only when it is another one") {
-    const std::shared_ptr<const Avatar> small = ball(15), large = ball(25);
+    const std::shared_ptr<const Avatar> small = ball(15);
+    const std::shared_ptr<const Avatar> large = ball(25);
     Band start;
     start.doc.setAvatar(small);
     Copied band("avatar", start);
@@ -281,8 +282,8 @@ TEST_CASE("a copy that could not be written is tried again after the wait") {
     REQUIRE(session.run(SetField{start.waist, Expr(90)}));
     Autosave autosave(folder, 30.0);
     const auto update = [&](double now) {
-        autosave.update(session, now, "band", "");
-        autosave.wait();
+        (void)autosave.update(session, now, "band", "");
+        (void)autosave.wait();
     };
     update(0.0);
     std::filesystem::create_directories(filePath(folder));

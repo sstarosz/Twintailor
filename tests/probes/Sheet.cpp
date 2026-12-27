@@ -116,7 +116,8 @@ void view(Picture& picture,
             const auto [lowY, highY] = std::minmax({seen[0].y, seen[1].y, seen[2].y});
             for (int y = std::max(0, static_cast<int>(lowY)); y <= std::min(viewSize - 1, static_cast<int>(highY) + 1); ++y) {
                 for (int x = std::max(0, static_cast<int>(lowX)); x <= std::min(viewSize - 1, static_cast<int>(highX) + 1); ++x) {
-                    const double px = x + 0.5, py = y + 0.5;
+                    const double px = x + 0.5;
+                    const double py = y + 0.5;
                     const double second = ((px - seen[0].x) * (seen[2].y - seen[0].y) - (seen[2].x - seen[0].x) * (py - seen[0].y)) / area;
                     const double third = ((seen[1].x - seen[0].x) * (py - seen[0].y) - (px - seen[0].x) * (seen[1].y - seen[0].y)) / area;
                     if (second < 0.0 || third < 0.0 || second + third > 1.0) {
@@ -151,7 +152,8 @@ void cut(Picture& picture,
             std::array<Vec3, 2> ends;
             std::size_t found = 0;
             for (std::size_t k = 0; k < 3 && found < 2; ++k) {
-                const Vec3 a = at[p][t[k]], b = at[p][t[(k + 1) % 3]];
+                const Vec3 a = at[p][t[k]];
+                const Vec3 b = at[p][t[(k + 1) % 3]];
                 if ((a.y > level) != (b.y > level)) {
                     ends[found++] = a + (b - a) * ((level - a.y) / (b.y - a.y));
                 }
@@ -222,7 +224,8 @@ bool writePngOf(const std::filesystem::path& file,
         rows.append(bytes.substr(static_cast<std::size_t>(y) * rowBytes, rowBytes));
     }
     std::string packed("\x78\x01", 2);
-    uint32_t a = 1, b = 0;
+    uint32_t a = 1;
+    uint32_t b = 0;
     for (const char c : rows) {
         a = (a + static_cast<uint8_t>(c)) % 65521U, b = (b + a) % 65521U;
     }

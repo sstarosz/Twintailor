@@ -260,7 +260,8 @@ void addSleeves(Document& doc,
 
     // The caps into the armholes. On both arms the half of the sleeve that
     // faces the front is the mirrored one.
-    const BodyHalf &front = shirt.front, &back = shirt.back;
+    const BodyHalf& front = shirt.front;
+    const BodyHalf& back = shirt.back;
     const auto sew = [&](const BodyHalf& to, const EdgeRef& armhole, PanelId sleeve, const EdgeRef& cap) {
         doc.add(Seam::between({to.panel, armhole}, {sleeve, cap}));
     };
@@ -620,14 +621,16 @@ Document pleatedSkirt() {
     doc.add(front, Cut{.along = frontHem.line(), .keep = Cut::Side::Left});
     // The ribbon's lower and upper edges, from side to side as far above the hem as each says: from the top,
     // the short side is length - slant long, the long one length + slant.
-    const Expr lower = ribbonHeight, upper = ribbonHeight + ribbonWidth;
+    const Expr lower = ribbonHeight;
+    const Expr upper = ribbonHeight + ribbonWidth;
     const auto ribbonEdge = [&](const Expr& above) {
         return doc.add(front, LineBetween{.from = frontRect.topLeft(),
                                           .fromOffset = {0_cm, above - (length - slant)},
                                           .to = frontRect.topRight(),
                                           .toOffset = {0_cm, above - (length + slant)}});
     };
-    const OpRef<LineBetween> frontLower = ribbonEdge(lower), frontUpper = ribbonEdge(upper);
+    const OpRef<LineBetween> frontLower = ribbonEdge(lower);
+    const OpRef<LineBetween> frontUpper = ribbonEdge(upper);
     // The back's are the mirror of the front's: its right side is the wearer's right.
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<Rect> backRect = back[frontRect];

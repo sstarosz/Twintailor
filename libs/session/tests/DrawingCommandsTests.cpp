@@ -271,14 +271,16 @@ TEST_CASE(
                "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are 6 cm from there");
         // How far the dart's nearer tip is from a place.
         const auto tipFrom = [&](const DartFoot& drawn, Vec2 place) {
-            const Vec2 in = normalized(drawn.widest - drawn.foot.position), ahead{in.y, -in.x};
+            const Vec2 in = normalized(drawn.widest - drawn.foot.position);
+            const Vec2 ahead{in.y, -in.x};
             const Vec2 way = in * std::cos(radians(drawn.lean)) + ahead * std::sin(radians(drawn.lean));
             return std::min(length(drawn.widest - way * drawn.tail - place), length(drawn.widest + way * drawn.depth - place));
         };
         for (const Vec2 pointer :
              {Vec2{10.4, 26.0}, Vec2{12.5, 26.0}, Vec2{18.0, 26.0}, Vec2{3.0, 22.0}, Vec2{20.0, 15.0}, Vec2{11.0, 5.0}, Vec2{14.0, 8.0}}) {
             INFO("pressed at (10, 14), the pointer at (" << pointer.x << ", " << pointer.y << ")");
-            const DartFoot free = *dartFootFor(plain, {10.0, 14.0}, pointer), held = *dartFootFor(plain, {10.0, 14.0}, pointer, true);
+            const DartFoot free = *dartFootFor(plain, {10.0, 14.0}, pointer);
+            const DartFoot held = *dartFootFor(plain, {10.0, 14.0}, pointer, true);
             EXPECT((tipFrom(free, {10.0, 14.0}) < 1e-6 && tipFrom(held, {10.0, 14.0}) < 1e-6),
                    "one tip of the dart is where it was pressed, snapping or not");
             EXPECT((tipFrom(free, pointer) < 0.02), "the other tip is where the pointer is, to a tenth of a degree");
@@ -490,7 +492,8 @@ TEST_CASE("moving an end of one line leaves another line on the same edge where 
     REQUIRE((before.has_value() && after.has_value()));
     const CornerRef endBefore = std::get<LineBetween>(editor.document().get(before->line.id)).from;
     const CornerRef endAfter = std::get<LineBetween>(editor.document().get(after->line.id)).from;
-    const Vec2 wasBefore = editor.shapes()[start.panel].position(endBefore), wasAfter = editor.shapes()[start.panel].position(endAfter);
+    const Vec2 wasBefore = editor.shapes()[start.panel].position(endBefore);
+    const Vec2 wasAfter = editor.shapes()[start.panel].position(endAfter);
     const Vec2 wasFirst = editor.shapes()[start.panel].position(firstEnd);
 
     REQUIRE(editor.run(SetField{OperationField{firstEnd.op, FieldId{0}}, Expr(8.5_cm)}));
@@ -506,7 +509,8 @@ TEST_CASE("a line with both ends on one edge: moving one end leaves the other wh
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.2}, EdgePoint{start.rect.top(), 0.7}});
     REQUIRE(line.has_value());
     const LineBetween drawn = std::get<LineBetween>(editor.document().get(line->line.id));
-    const Vec2 wasFrom = editor.shapes()[start.panel].position(drawn.from), wasTo = editor.shapes()[start.panel].position(drawn.to);
+    const Vec2 wasFrom = editor.shapes()[start.panel].position(drawn.from);
+    const Vec2 wasTo = editor.shapes()[start.panel].position(drawn.to);
     EXPECT_NEAR(length(wasFrom - wasTo), 10.0, "the ends are 10 cm apart, as drawn");
 
     REQUIRE(editor.run(SetField{OperationField{drawn.to.op, FieldId{0}}, Expr(3.0_cm)}));
@@ -823,7 +827,8 @@ TEST_CASE("two ends on one edge each get a corner, and the line between them is 
     const Pattern& shape = editor.shapes()[start.panel];
     REQUIRE((shape.vertices.size() == 6));
     const InternalLine& line = shape.line(along->line.line());
-    const double lowest = std::min(line.start.x, line.end.x), highest = std::max(line.start.x, line.end.x);
+    const double lowest = std::min(line.start.x, line.end.x);
+    const double highest = std::max(line.start.x, line.end.x);
     EXPECT_NEAR((highest - lowest), (10.0), "the ends are where they were clicked, half the edge apart");
 }
 

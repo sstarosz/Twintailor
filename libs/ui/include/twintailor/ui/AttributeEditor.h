@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QPointer>
 #include <QScrollArea>
 #include <array>
@@ -30,7 +31,7 @@ struct OpenSeam;
 }  // namespace twintailor::sim
 
 namespace twintailor::session {
-enum class DragPhase;
+enum class DragPhase : uint8_t;
 }  // namespace twintailor::session
 
 namespace twintailor::ui {

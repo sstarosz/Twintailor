@@ -171,13 +171,14 @@ public:
             m_view.couldNotDraw(QString::fromStdString(drawn.error()));
             return;
         }
-        picture = std::move(*drawn);
-        m_image = QImage(picture->pixels.data(), picture->width, picture->height, qsizetype{picture->width} * 4, QImage::Format_RGBA8888);
+        m_picture = std::move(*drawn);
+        m_image =
+            QImage(m_picture->pixels.data(), m_picture->width, m_picture->height, qsizetype{m_picture->width} * 4, QImage::Format_RGBA8888);
         m_image.setDevicePixelRatio(devicePixelRatioF());
         update();
         emit m_view.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
     }
-    std::optional<render::Picture> picture;
+    const render::Picture* picture() const { return m_picture ? &*m_picture : nullptr; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -197,6 +198,7 @@ protected:
 
 private:
     SpaceView& m_view;
+    std::optional<render::Picture> m_picture;
     QImage m_image;  // shares the picture's pixels
 };
 
@@ -272,7 +274,7 @@ SpaceView::~SpaceView() {
     m_vulkan.reset();
 }
 
-const render::Picture* SpaceView::picture() const { return m_picture && m_picture->picture ? &*m_picture->picture : nullptr; }
+const render::Picture* SpaceView::picture() const { return m_picture != nullptr ? m_picture->picture() : nullptr; }
 
 void SpaceView::show(const session::Session& session,
                      session::Tool tool,
@@ -400,7 +402,7 @@ void SpaceView::press(QPointF at,
     m_hand = Hand::None;
     m_carrying.reset();
     m_pulling.reset();
-    if (keys & Qt::AltModifier) {
+    if (keys.testFlag(Qt::AltModifier)) {
         m_hand = button == Qt::LeftButton     ? Hand::Orbit
                  : button == Qt::MiddleButton ? Hand::Pan
                  : button == Qt::RightButton  ? Hand::Dolly
@@ -412,8 +414,8 @@ void SpaceView::press(QPointF at,
         // (session::clothDrag); anything else is a click.
         m_hand = Hand::Pick;
         m_lie = m_tool == session::Tool::MeasureAlong ? TapeLie::Along : keys & Qt::ShiftModifier ? TapeLie::Across : TapeLie::Level;
-        m_more = keys & Qt::ControlModifier;
-        m_joins = keys & (Qt::ShiftModifier | Qt::ControlModifier);
+        m_more = keys.testFlag(Qt::ControlModifier);
+        m_joins = keys.testAnyFlags(Qt::ShiftModifier | Qt::ControlModifier);
         const std::optional<render::Gizmo> shown = gizmo();
         const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, view(), inPicture(at)) : std::nullopt;
         if (handle && m_selected) {
@@ -485,8 +487,9 @@ void SpaceView::moveTo(QPointF at,
             }
         }
         if (m_carrying && m_movedFromPress) {
-            const bool snapping = keys & Qt::ControlModifier;
-            const render::PicturePoint from = inPicture(m_pressedAt), to = inPicture(at);
+            const bool snapping = keys.testFlag(Qt::ControlModifier);
+            const render::PicturePoint from = inPicture(m_pressedAt);
+            const render::PicturePoint to = inPicture(at);
             const session::DragPhase phase = m_carrying->started ? session::DragPhase::Continue : session::DragPhase::Begin;
             bool taken = false;  // the hand is somewhere the handle can follow
             switch (m_carrying->gizmo.mode) {

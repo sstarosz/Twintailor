@@ -84,11 +84,13 @@ void mouse(QWidget* widget,
 // An avatar as detailed as a generated one: 1.4 million triangles, an egg
 // where the skirt hangs.
 std::shared_ptr<const Avatar> detailedAvatar() {
-    constexpr int around = 850, rings = 850;
+    constexpr int around = 850;
+    constexpr int rings = 850;
     BodySurface egg;
     for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
-            const double up = pi * r / rings, turn = 2.0 * pi * a / around;
+            const double up = pi * r / rings;
+            const double turn = 2.0 * pi * a / around;
             egg.points.push_back({15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
         }
     }
@@ -130,7 +132,8 @@ void onADetailedAvatar(MainWindow& window,
 // decide.
 void clothOnItsOwnThread(MainWindow& window,
                          perf::Report& report) {
-    perf::Frames fresh, same;
+    perf::Frames fresh;
+    perf::Frames same;
     const auto timed = [&] {
         const double before = window.session().cloth().time;
         const double one = perf::bestMilliseconds([&] { frame(window); }, 1);
@@ -194,7 +197,9 @@ perf::Frames dragged(MainWindow& window,
                      Halves* split = nullptr) {
     perf::Frames spent;
     for (int i = 0; i < frames + 3; ++i) {
-        double moving = 0.0, ticking = 0.0, painting = 0.0;
+        double moving = 0.0;
+        double ticking = 0.0;
+        double painting = 0.0;
         const double one = perf::bestMilliseconds(
             [&] {
                 moving = perf::bestMilliseconds([&] { move(i); }, 1);
@@ -332,7 +337,8 @@ void phases(MainWindow& window,
         phase + "the 3D scene is made from the session", 8.0,
         perf::bestMilliseconds([&] { (void)render::sceneOf(window.session(), {.selected = front, .body = true, .mesh = false}); }, runs));
     if (space.drawing() != SpaceView::Drawing::Nothing && space.renderer()) {
-        const int width = std::max(1, space.width()), height = std::max(1, space.height());
+        const int width = std::max(1, space.width());
+        const int height = std::max(1, space.height());
         const render::View view = space.view({width, height});
         report.record(phase + "the gizmo and axes are made for a drawing", 8.0,
                       perf::bestMilliseconds([&] { (void)space.overlay(view); }, runs));
@@ -521,7 +527,7 @@ void tshirt(std::optional<MainWindow>& made,
 
     // ---- A panel carried in 3D by the middle of its move gizmo ----
     SpaceView& space = *window.space();
-    if (space.drawing() != SpaceView::Drawing::Nothing && space.picture() && render::gizmoOf(window.session(), panel)) {
+    if (space.drawing() != SpaceView::Drawing::Nothing && space.picture() != nullptr && render::gizmoOf(window.session(), panel)) {
         const Run carried = bestOf(3, [&] {
             const render::Gizmo gizmo = *render::gizmoOf(window.session(), panel);
             const render::Picture& picture = *space.picture();
@@ -729,7 +735,8 @@ int main(int argc,
             // The best frame would hide the ones that bring a new mesh: the average again, and the slowest.
             const std::uint64_t meshesBeforeDistance = window.session().meshesMade();
             const int moves = 90;
-            double all = 0.0, slowest = 0.0;
+            double all = 0.0;
+            double slowest = 0.0;
             emit window.attributes()->particleDistanceDragged(front, coarsestParticleDistance, session::DragPhase::Begin);
             for (int i = 1; i <= moves; ++i) {
                 const double distance = coarsestParticleDistance - (coarsestParticleDistance - finestParticleDistance) * i / moves;

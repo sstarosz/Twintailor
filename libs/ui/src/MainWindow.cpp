@@ -86,8 +86,8 @@ QString inFolder(const QString& folder,
 // decide themselves when they are left.
 bool onTheTable(const TableView& table,
                 const QWidget* typing) {
-    return typing && (typing == table.lengthEditor() ||
-                      std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
+    return typing != nullptr && (typing == table.lengthEditor() ||
+                                 std::ranges::any_of(table.cards(), [&](const Card* card) { return card->isAncestorOf(typing); }));
 }
 
 // The pointer that says "wait", for as long as this is there.
@@ -373,13 +373,13 @@ void MainWindow::showSpace() {
     }
     // While an avatar is chosen: no gizmo and nothing marked, and the new body is solid.
     const bool choosing = m_choosing.has_value();
-    m_space->show(m_session, choosing ? Tool::Select : m_drafting.tool,
-                  {.selected = choosing ? std::nullopt : m_drafting.selection.panel,
-                   .others = choosing ? std::vector<PanelId>{} : m_drafting.selection.others,
+    m_space->show(m_session, choosing ? Tool::Select : m_drafting.tool(),
+                  {.selected = choosing ? std::nullopt : m_drafting.selection().panel,
+                   .others = choosing ? std::vector<PanelId>{} : m_drafting.selection().others,
                    .body = m_session.bodyPresent(),
                    .floorGrid = m_floorGridAction->isChecked(),
                    .mesh = m_shelf->mesh()->isChecked(),
-                   .seams = choosing ? std::vector<SeamId>{} : m_drafting.selection.seams,
+                   .seams = choosing ? std::vector<SeamId>{} : m_drafting.selection().seams,
                    .seeThroughBody = !choosing && m_session.bodySeeThrough(),
                    .bodyWire = m_bodyWireAction->isChecked(),
                    .markInstances = m_markInstancesAction->isChecked(),
@@ -387,7 +387,7 @@ void MainWindow::showSpace() {
                    .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : m_drafting.spotsSoFar(),
                    .litMeasurement = choosing ? std::nullopt : m_litMeasurement,
                    .sewing = choosing ? std::nullopt : m_table->sewingNow(),
-                   .clothSpot = choosing ? std::nullopt : m_drafting.clothSpot});
+                   .clothSpot = choosing ? std::nullopt : m_drafting.clothSpot()});
 }
 
 Outliner::Body MainWindow::bodyNow() const {
@@ -409,8 +409,8 @@ void MainWindow::select(std::optional<PanelId> panel) {
     if (panel && !m_session.document().contains(*panel)) {
         panel.reset();
     }
-    if (panel == m_drafting.selection.panel && m_drafting.selection.others.empty() && m_drafting.selection.seams.empty() &&
-        m_drafting.selection.edges.empty()) {
+    if (panel == m_drafting.selection().panel && m_drafting.selection().others.empty() && m_drafting.selection().seams.empty() &&
+        m_drafting.selection().edges.empty()) {
         return;
     }
     m_drafting.handle(m_session, session::SelectPanel{panel});
@@ -418,11 +418,11 @@ void MainWindow::select(std::optional<PanelId> panel) {
 }
 
 bool MainWindow::panelsAreSelected() const {
-    return m_drafting.selection.seams.empty() && m_drafting.selection.edges.empty() && m_drafting.selection.lines.empty();
+    return m_drafting.selection().seams.empty() && m_drafting.selection().edges.empty() && m_drafting.selection().lines.empty();
 }
 
 void MainWindow::selectSeam(SeamId seam) {
-    if (!m_session.document().contains(seam) || m_drafting.selection.seams == std::vector<SeamId>{seam}) {
+    if (!m_session.document().contains(seam) || m_drafting.selection().seams == std::vector<SeamId>{seam}) {
         return;
     }
     m_drafting.handle(m_session, session::SelectSeams{{seam}});
@@ -433,10 +433,10 @@ void MainWindow::chooseMode(session::SelectionMode mode) {
     stopPicking();
     takeBackTheDrag();
     m_drafting.handle(m_session, session::ChooseMode{mode});
-    m_shelf->setTool(m_drafting.tool);
+    m_shelf->setTool(m_drafting.tool());
     refresh();
     m_table->setFocus();  // so that Delete and Escape reach it
-    say(hintFor(mode, m_drafting.selection.seams.size() == 1));
+    say(hintFor(mode, m_drafting.selection().seams.size() == 1));
 }
 
 void MainWindow::setTicking(bool running) {
@@ -475,7 +475,7 @@ void MainWindow::tick() {
         m_shelf->simulate()->setChecked(false);
     }
     m_table->setMesh(meshShown ? m_session.mesh() : nullptr);
-    m_table->showClothSpot(m_drafting.clothSpot);
+    m_table->showClothSpot(m_drafting.clothSpot());
     if (m_session.bodyReady() && helpLine() == waitingHint) {
         say(m_shelf->simulate()->isChecked() ? playingHint : "");
     }
@@ -550,7 +550,7 @@ void MainWindow::showDeveloper() {
 // What the selected panels' cloth came to. Worked out again only when a new
 // mesh was made or other panels were chosen, not every frame.
 void MainWindow::showMeshCounts() {
-    const session::Drafting::Selection& chosen = m_drafting.selection;
+    const session::Drafting::Selection& chosen = m_drafting.selection();
     if (m_session.meshesMade() == m_countedMesh && chosen.panel == m_countedPanel && chosen.others == m_countedOthers) {
         return;
     }
@@ -568,7 +568,8 @@ void MainWindow::showMeshCounts() {
         ++counts.panels;
     }
     for (const sim::Stitch& stitch : mesh.stitches) {
-        counts.stitches += chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel);
+        counts.stitches +=
+            static_cast<std::size_t>(chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel));
     }
     m_attributes->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
 }
@@ -614,28 +615,30 @@ void MainWindow::refresh() {
         m_shownAvatar = doc.avatar();
         m_shelf->simulate()->setChecked(false);
     }
-    std::optional<PanelId>& selected = m_drafting.selection.panel;
+    const std::optional<PanelId>& selected = m_drafting.selection().panel;
     if (selected && !doc.contains(*selected)) {
         m_drafting.forget(doc);
     }
-    std::vector<SeamId>& seams = m_drafting.selection.seams;
-    std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
-    std::erase_if(m_drafting.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
-    std::erase_if(m_drafting.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
-    if (!m_drafting.selection.panels().empty() || !seams.empty() || !m_drafting.selection.corners.empty() ||
-        !m_drafting.selection.edges.empty()) {
+    session::Drafting::Selection left = m_drafting.selection();
+    std::erase_if(left.seams, [&](SeamId seam) { return !doc.contains(seam); });
+    std::erase_if(left.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(left.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
+    m_drafting.select(std::move(left));
+    const std::vector<SeamId>& seams = m_drafting.selection().seams;
+    if (!m_drafting.selection().panels().empty() || !seams.empty() || !m_drafting.selection().corners.empty() ||
+        !m_drafting.selection().edges.empty()) {
         m_settingChosen.reset();
     }
     if (const std::optional<FabricId> fabric = chosenFabric(); fabric && !doc.contains(*fabric)) {
         m_settingChosen.reset();
     }
     m_shelf->setMode(m_drafting.mode());
-    m_outliner->show(doc, shapes, selected, m_drafting.selection.others, bodyNow(), seams, m_settingChosen);
+    m_outliner->show(doc, shapes, selected, m_drafting.selection().others, bodyNow(), seams, m_settingChosen);
     m_exportAction->setEnabled(m_session.hasGarment());
     for (QAction* onPanel : {m_shelf->instance(), m_shelf->mirroredInstance(), m_shelf->bake(), m_shelf->placeFromTable()}) {
         onPanel->setEnabled(selected.has_value());
     }
-    const std::vector<PanelId> chosen = m_drafting.selection.panels();
+    const std::vector<PanelId> chosen = m_drafting.selection().panels();
     m_shelf->resetSelected()->setEnabled(!chosen.empty());
     m_shelf->sewAsSource()->setEnabled(
         std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
@@ -663,10 +666,10 @@ void MainWindow::refresh() {
     if (const std::optional<FabricId> fabric = chosenFabric()) {
         settings = doc.get(*fabric);
     }
-    m_attributes->show(doc, shapes, selected, m_viewUntil, seams, settings, m_drafting.selection.others);
-    m_table->show(doc, m_viewUntil ? m_past : shapes, selected, m_drafting.selection.corners, m_drafting.tool, m_drafting.selection.others,
-                  seams, m_drafting.mode(), m_drafting.selection.edges, m_drafting.selection.lines, m_session.inactivePanels(),
-                  m_session.frozenPanels());
+    m_attributes->show(doc, shapes, selected, m_viewUntil, seams, settings, m_drafting.selection().others);
+    m_table->show(doc, m_viewUntil ? m_past : shapes, selected, m_drafting.selection().corners, m_drafting.tool(),
+                  m_drafting.selection().others, seams, m_drafting.mode(), m_drafting.selection().edges, m_drafting.selection().lines,
+                  m_session.inactivePanels(), m_session.frozenPanels());
     lightPointedLayer();
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
@@ -760,9 +763,9 @@ void MainWindow::on(const session::Gesture& gesture) {
     // What can be done with the seam just chosen.
     if (std::holds_alternative<session::SelectSeams>(gesture) && m_drafting.mode() == session::SelectionMode::Seam && done.notice.empty() &&
         helpLine() != pausedHint) {
-        say(hintFor(m_drafting.mode(), m_drafting.selection.seams.size() == 1));
+        say(hintFor(m_drafting.mode(), m_drafting.selection().seams.size() == 1));
     }
-    m_shelf->setTool(m_drafting.tool);  // a drawing tool that has done its work is back to Select
+    m_shelf->setTool(m_drafting.tool());  // a drawing tool that has done its work is back to Select
     refresh();
     m_frameTimes.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
     if (done.openLayer) {
@@ -1034,7 +1037,7 @@ void MainWindow::connectParts() {
         m_shelf->simulate()->setChecked(false);
     });
     connect(m_shelf->resetSelected(), &QAction::triggered, this, [this] {
-        if (m_session.run(session::ResetCloth{.panels = m_drafting.selection.panels()})) {
+        if (m_session.run(session::ResetCloth{.panels = m_drafting.selection().panels()})) {
             say("The cloth of the selected panels is reset; the others keep their drape. Undo (Ctrl+Z) brings it back as it hung.");
             m_shelf->simulate()->setChecked(false);
         } else {
@@ -1140,13 +1143,13 @@ void MainWindow::connectParts() {
             }
             return;
         }
-        if (pressed == QKeyCombination(Qt::Key_Escape) && session::measuring(m_drafting.tool)) {
+        if (pressed == QKeyCombination(Qt::Key_Escape) && session::measuring(m_drafting.tool())) {
             if (m_drafting.spotsSoFar().empty()) {
                 useTool(Tool::Select);
             } else {  // the spots clicked for a tape are given up first
                 takeBackTheDrag();
                 refresh();
-                say(hintFor(m_drafting.tool));
+                say(hintFor(m_drafting.tool()));
             }
             return;
         }
@@ -1191,7 +1194,7 @@ void MainWindow::connectParts() {
             return;
         }
         if (const std::optional<Vec2> flat = render::flatOf(m_session.shownMesh(), hit)) {
-            m_drafting.clothSpot = session::ClothSpot{hit.panel, *flat};
+            m_drafting.setClothSpot(session::ClothSpot{hit.panel, *flat});
         }
     });
     connect(m_table, &TableView::told, this, [this](const QString& why) {
@@ -1428,7 +1431,7 @@ void MainWindow::connectParts() {
     runs(m_attributes, &AttributeEditor::seamRemoved, [](SeamId seam) { return session::RemoveSeam{seam}; });
     connect(m_outliner, &Outliner::seamDeleteRequested, this, [this](SeamId seam) {
         // One of several selected: they all go, as with Delete on the table.
-        if (std::ranges::contains(m_drafting.selection.seams, seam)) {
+        if (std::ranges::contains(m_drafting.selection().seams, seam)) {
             on(session::DeleteSelection{});
         } else if (m_session.document().contains(seam)) {
             answer(m_session.run(session::RemoveSeam{seam}));
@@ -1599,7 +1602,7 @@ void MainWindow::connectParts() {
     connect(m_shelf, &Shelf::splitAtMirrorRequested, this, [this] { on(session::DuplicateSelection{session::Follow::SplitAtMirror}); });
     connect(m_shelf, &Shelf::sewAsSourceRequested, this, [this] { on(session::SewAsSource{}); });
     connect(m_shelf, &Shelf::bakeRequested, this, [this] {
-        const std::optional<PanelId> panel = m_drafting.selection.panel;
+        const std::optional<PanelId> panel = m_drafting.selection().panel;
         if (!panel) {
             return;
         }
@@ -1612,7 +1615,7 @@ void MainWindow::connectParts() {
         refresh();
     });
     connect(m_shelf, &Shelf::placeFromTableRequested, this, [this] {
-        if (const std::optional<PanelId> selected = m_drafting.selection.panel) {
+        if (const std::optional<PanelId> selected = m_drafting.selection().panel) {
             answer(m_session.run(session::PlaceFromTable{*selected}));
         }
     });
@@ -1621,7 +1624,7 @@ void MainWindow::connectParts() {
 
     // A particle distance, a wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
-        const std::vector<PanelId> chosen = m_drafting.selection.panels();
+        const std::vector<PanelId> chosen = m_drafting.selection().panels();
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
     const auto setsPanels = [this, withIt](auto typed, auto dragged, ValueField* (AttributeEditor::*field)() const, auto command) {
@@ -1631,7 +1634,7 @@ void MainWindow::connectParts() {
                     return;
                 }
                 ValueField* typedIn = (m_attributes->*field)();
-                ValueField* marked = m_drafting.selection.panel == panel ? typedIn : nullptr;  // by now it may show another panel's
+                ValueField* marked = m_drafting.selection().panel == panel ? typedIn : nullptr;  // by now it may show another panel's
                 if (const std::optional<Expr> value = read(text, typedIn->unit(), marked)) {
                     answer(m_session.run(command(panels, *value)), marked);
                 }
@@ -1799,7 +1802,7 @@ void MainWindow::buildMenus() {
     });
     // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
     item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = m_drafting.selection.panels();
+        const std::vector<PanelId> panels = m_drafting.selection().panels();
         if (panels.empty()) {
             say("Select a panel first: H hides it in 3D, and H again shows it.");
             return;
@@ -1812,7 +1815,7 @@ void MainWindow::buildMenus() {
     })->setObjectName("hidePanels");
     // Shift+H beside it: the selected panels take no part in the cloth, and take part again when all of them were out.
     item(view, "Deactivate or activate the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_H), this, [this] {
-        const std::vector<PanelId> panels = m_drafting.selection.panels();
+        const std::vector<PanelId> panels = m_drafting.selection().panels();
         if (panels.empty()) {
             say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
             return;
@@ -1825,7 +1828,7 @@ void MainWindow::buildMenus() {
         tick();
     })->setObjectName("deactivatePanels");
     item(view, "Freeze or unfreeze the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_F), this, [this] {
-        const std::vector<PanelId> panels = m_drafting.selection.panels();
+        const std::vector<PanelId> panels = m_drafting.selection().panels();
         if (panels.empty()) {
             QToolTip::showText(QCursor::pos(), "Select a panel first, then freeze it.", this);
             return;
@@ -1923,7 +1926,7 @@ bool MainWindow::eventFilter(QObject* watched,
 }
 
 bool MainWindow::takeWhatIsTyped() {
-    if (m_table->lengthEditor() && !m_table->lengthCard()->problem().isEmpty()) {
+    if (m_table->lengthEditor() != nullptr && !m_table->lengthCard()->problem().isEmpty()) {
         say(QString("The length being typed cannot be used (%1). Correct it or press Esc, then try again.")
                 .arg(m_table->lengthCard()->problem()),
             true);
@@ -1957,7 +1960,7 @@ void MainWindow::typed(const session::PanelField& place,
     if (!m_session.document().contains(place.panel)) {
         return;
     }
-    ValueField* marked = m_drafting.selection.panel == place.panel ? field : nullptr;  // by now the field may show another panel
+    ValueField* marked = m_drafting.selection().panel == place.panel ? field : nullptr;  // by now the field may show another panel
     if (const std::optional<Expr> value = read(text, field->unit(), marked)) {
         answer(m_session.run(session::SetField{place, *value}), marked);
     }
@@ -1968,7 +1971,7 @@ std::optional<Expr> MainWindow::read(const QString& text,
                                      ValueField* field) {
     std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, m_session.document());
     // A field that holds a number only takes no formula, whatever it names.
-    if (const Expr* typed = std::get_if<Expr>(&value); typed && field && field->numberOnly() && !asNumber(*typed)) {
+    if (const Expr* typed = std::get_if<Expr>(&value); typed != nullptr && field != nullptr && field->numberOnly() && !asNumber(*typed)) {
         value = TextError{.message = "Type a number here, such as 2 or 4 mm: it cannot be a formula."};
     }
     if (const TextError* problem = std::get_if<TextError>(&value)) {
@@ -2136,10 +2139,10 @@ void MainWindow::takeBackTyping(bool keepChosen) {
     m_drafting.cancelTyping(m_session);
     // What is typed moves corners and makes none, so what is chosen stays chosen: the click that left a
     // bar may be the one that adds to the corners.
-    const session::Drafting::Selection chosen = m_drafting.selection;
+    const session::Drafting::Selection chosen = m_drafting.selection();
     m_drafting.forget(m_session.document());
     if (keepChosen) {
-        m_drafting.selection = chosen;
+        m_drafting.select(chosen);
     }
 }
 

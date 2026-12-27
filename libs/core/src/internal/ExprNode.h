@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include "twintailor/core/Expr.h"
@@ -7,7 +8,7 @@
 namespace twintailor {
 
 struct ExprNode {
-    enum class Kind { Number, Parameter, Measurement, Add, Subtract, Multiply, Divide, Negate, Min, Max, Abs };
+    enum class Kind : uint8_t { Number, Parameter, Measurement, Add, Subtract, Multiply, Divide, Negate, Min, Max, Abs };
 
     Kind kind = Kind::Number;
     double number = 0.0;  // Kind::Number

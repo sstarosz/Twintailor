@@ -17,13 +17,13 @@ ShapeCard::ShapeCard(QWidget* parent) : CardFor("shape", {}, parent) {
     const auto choice = [&](const char* name, const char* text, const char* tip, session::RoundSize size) {
         QToolButton* button = addChoice(m_row, name, text, tip);
         connect(button, &QToolButton::clicked, this, [this, size] {
-            if (!m_what || m_size == size) {
+            if (!what() || m_size == size) {
                 return;
             }
             m_size = size;
             emit sizeChosen(size);
-            m_entries.front().field->setFocus();
-            m_entries.front().field->selectNumber();
+            entries().front().field->setFocus();
+            entries().front().field->selectNumber();
         });
         return button;
     };
@@ -42,16 +42,11 @@ ShapeCard::ShapeCard(QWidget* parent) : CardFor("shape", {}, parent) {
 
 void ShapeCard::open(const session::Outcome::ShapeField& what,
                      const Shown& shown) {
-    m_what.reset();
+    forgetWhat();
     // Each shape has numbers of its own, in its own units: they are made for it.
-    for (const Entry& was : m_entries) {
-        m_row->removeWidget(was.field->parentWidget());
-        was.field->parentWidget()->hide();
-        was.field->parentWidget()->deleteLater();
-    }
-    m_entries.clear();
+    removeEntries();
     for (const Number& number : shown.numbers) {
-        const auto place = static_cast<int>(m_entries.size());
+        const auto place = static_cast<int>(entries().size());
         QFrame* frame = addFrame(m_row, number.word);
         addField(frame, number.unit, QString("shapeNumber%1").arg(place),
                  "Type it, or press on the number and pull sideways to change it. Shift: faster · Alt: finer\nTab: the next number");
@@ -63,12 +58,11 @@ void ShapeCard::open(const session::Outcome::ShapeField& what,
         size->setVisible(shown.round);
     }
     // A shape opened again takes back only what was typed since.
-    m_caption->setText(shown.caption +
-                       (shown.justDrawn ? " · Enter keeps · Esc takes it back" : " · Enter keeps · Esc leaves it as it was"));
-    m_cancel->setToolTip(shown.justDrawn ? "Take the shape back · Esc" : "Leave it as it was · Esc");
+    setCaption(shown.caption + (shown.justDrawn ? " · Enter keeps · Esc takes it back" : " · Enter keeps · Esc leaves it as it was"));
+    setCancelTip(shown.justDrawn ? "Take the shape back · Esc" : "Leave it as it was · Esc");
     showNumbers(shown);
-    m_what = what;
-    openAt(*m_entries.front().field);
+    setWhat(what);
+    openAt(*entries().front().field);
 }
 
 void ShapeCard::showNumbers(const Shown& shown) {
@@ -78,9 +72,9 @@ void ShapeCard::showNumbers(const Shown& shown) {
     m_radius->setChecked(m_size == session::RoundSize::Radius);
     m_diameterButton->setChecked(m_size == session::RoundSize::Diameter);
     m_circumferenceButton->setChecked(m_size == session::RoundSize::Circumference);
-    for (std::size_t place = 0; place < m_entries.size(); ++place) {
+    for (std::size_t place = 0; place < entries().size(); ++place) {
         const Number& number = shown.numbers.at(place);
-        ValueField* field = m_entries[place].field;
+        ValueField* field = entries()[place].field;
         field->parentWidget()->findChild<QLabel*>()->setText(number.word);
         put(field, number.field, number.limits, number.text);
     }
@@ -90,13 +84,13 @@ void ShapeCard::showNumbers(const Shown& shown) {
 bool ShapeCard::eventFilter(QObject* watched,
                             QEvent* event) {
     // Tab goes round its numbers.
-    if (const auto at = std::ranges::find_if(m_entries, [&](const Entry& entry) { return entry.field == watched; });
-        at != m_entries.end() && event->type() == QEvent::KeyPress) {
+    if (const auto at = std::ranges::find_if(entries(), [&](const Entry& entry) { return entry.field == watched; });
+        at != entries().end() && event->type() == QEvent::KeyPress) {
         const auto* key = static_cast<QKeyEvent*>(event);
         if (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) {
-            const bool back = key->key() == Qt::Key_Backtab || (key->modifiers() & Qt::ShiftModifier);
-            const auto place = static_cast<std::size_t>(std::distance(m_entries.begin(), at));
-            ValueField* next = m_entries[(place + (back ? m_entries.size() - 1 : 1)) % m_entries.size()].field;
+            const bool back = key->key() == Qt::Key_Backtab || key->modifiers().testFlag(Qt::ShiftModifier);
+            const auto place = static_cast<std::size_t>(std::distance(entries().begin(), at));
+            ValueField* next = entries()[(place + (back ? entries().size() - 1 : 1)) % entries().size()].field;
             next->setFocus(back ? Qt::BacktabFocusReason : Qt::TabFocusReason);
             next->selectNumber();
             return true;

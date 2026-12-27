@@ -104,7 +104,8 @@ std::optional<Arrangement> mirrorImageInSpace(const Document& doc,
     if (!from.placed || !box) {
         return std::nullopt;
     }
-    const double flat = box->max.x - box->min.x, bent = std::abs(from.wrap) * std::numbers::pi / 180.0;
+    const double flat = box->max.x - box->min.x;
+    const double bent = std::abs(from.wrap) * std::numbers::pi / 180.0;
     const double width = bent > 1e-6 ? 2.0 * flat / bent * std::sin(std::min(bent, std::numbers::pi) / 2.0) : flat;
     if (std::abs(from.at.x) < width / 4.0) {
         return std::nullopt;
@@ -146,9 +147,11 @@ std::vector<SeamStretch> splitAt(const SeamStretch& stretch,
         const auto found = std::ranges::find(whole.edges, edge, &Edge::name);
         return found == whole.edges.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - whole.edges.begin()));
     };
-    const std::optional<std::size_t> first = index(stretch.from.edge), last = index(stretch.to.edge);
+    const std::optional<std::size_t> first = index(stretch.from.edge);
+    const std::optional<std::size_t> last = index(stretch.to.edge);
     const auto part = [&](OnEdge from, OnEdge to) {
-        const OnSide start = splitAt(std::move(from), panel, mirror, instance), end = splitAt(std::move(to), panel, mirror, instance);
+        const OnSide start = splitAt(std::move(from), panel, mirror, instance);
+        const OnSide end = splitAt(std::move(to), panel, mirror, instance);
         return SeamStretch{start.panel, start.at, end.at, stretch.forwards};
     };
     // An edge that is gone (the seam is broken) is kept as it is named.

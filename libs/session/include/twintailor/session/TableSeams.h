@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <span>
@@ -73,7 +74,7 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt,
 // The seam a click at `at` takes, within `reach` cm: the one with the nearest
 // sewn part, or, where no part is that close and the links are drawn, with the
 // nearest link. A link that is not drawn takes nothing.
-enum class Links { Drawn, NotDrawn };
+enum class Links : uint8_t { Drawn, NotDrawn };
 std::optional<SeamId> seamAt(std::span<const TableSeam> seams,
                              Vec2 at,
                              double reach,

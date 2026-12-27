@@ -39,7 +39,7 @@ public:
         // Turn on what drawing into windows needs: surfaces and swapchains.
         bool forWindows = false;
     };
-    static std::expected<std::unique_ptr<Renderer>, std::string> create(Options options);
+    [[nodiscard]] static std::expected<std::unique_ptr<Renderer>, std::string> create(Options options);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -59,7 +59,7 @@ public:
     // Draws into a window's surface, which the toolkit made with instance()
     // and keeps. The swapchain must go before the surface and the renderer.
     // A renderer not made for windows says that it cannot.
-    std::expected<std::unique_ptr<Swapchain>, std::string> swapchainFor(VkSurfaceKHR_T* surface);
+    [[nodiscard]] std::expected<std::unique_ptr<Swapchain>, std::string> swapchainFor(VkSurfaceKHR_T* surface);
 
 private:
     Renderer();

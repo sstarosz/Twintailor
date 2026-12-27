@@ -52,10 +52,10 @@ public:
     // is being written. Work that is saved (or undone back to what is) takes the
     // copy away. `now` is in seconds, from any start. Returns why a copy could
     // not be written, the first time.
-    std::optional<std::string> update(const Session& session,
-                                      double now,
-                                      const std::string& title,
-                                      const std::string& path);
+    [[nodiscard]] std::optional<std::string> update(const Session& session,
+                                                    double now,
+                                                    const std::string& title,
+                                                    const std::string& path);
     // A copy of the work as it is now.
     void write(const Session& session,
                const std::string& title,
@@ -68,13 +68,13 @@ public:
     // No copy: the work is saved, or thrown away.
     void forget();
     // Until no copy is being written. Returns why it could not be, if so.
-    std::optional<std::string> wait();
+    [[nodiscard]] std::optional<std::string> wait();
 
 private:
     // What became of the copy being written: result() says why it failed, or
     // nothing; finished() the same in words, for the first failure.
     std::string result();
-    std::optional<std::string> finished();
+    [[nodiscard]] std::optional<std::string> finished();
 
     std::string m_folder;
     double m_wait;

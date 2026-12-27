@@ -64,7 +64,7 @@ namespace twintailor::sim::xpbd {
 struct SolverParts {
     using Now = Solver::Now;
     using Work = std::function<void(Solver&, const Now&)>;
-    enum class Changes { Places, Speeds, Room, Nothing };  // what of the cloth a part changes
+    enum class Changes : uint8_t { Places, Speeds, Room, Nothing };  // what of the cloth a part changes
     struct Part {
         std::string name;
         Work work;
@@ -391,7 +391,10 @@ std::vector<Measured> load(const std::filesystem::path& path) {
 void print(const std::vector<Measured>& parts,
            const std::vector<Measured>& before) {
     std::printf("  %-24s %9s %6s %7s %10s %10s %7s  %s\n", "part", "once, us", "times", "memory", "ms a step", "before", "", "what it did");
-    double all = 0.0, allBefore = 0.0, search = 0.0, searchBefore = 0.0;
+    double all = 0.0;
+    double allBefore = 0.0;
+    double search = 0.0;
+    double searchBefore = 0.0;
     long asks = 0;
     for (const Measured& part : parts) {
         const double now = part.once * part.times;

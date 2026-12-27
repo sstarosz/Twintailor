@@ -46,11 +46,11 @@ TEST_CASE("what commands that were not handed over were to wait for is free to b
     if (!card) {
         SKIP("No Vulkan on this machine.");
     }
-    const vk::raii::Semaphore ready(card->device, vk::SemaphoreCreateInfo());
+    const vk::raii::Semaphore ready(card->device(), vk::SemaphoreCreateInfo());
     const auto signal = [&] {
         vk::SubmitInfo info;
         info.setSignalSemaphores(*ready);
-        card->queue.submit(info);
+        card->queue().submit(info);
     };
     signal();
     EXPECT_THROWS([&] { card->submit(failing, *ready); }, std::runtime_error, "the failure comes out");

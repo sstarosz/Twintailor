@@ -63,7 +63,8 @@ inline double angleOf(Vec2 a) { return std::atan2(a.y, a.x); }
 inline Vec2 turned(Vec2 point,
                    double degrees) {
     const double a = radians(degrees);
-    const double c = std::cos(a), s = std::sin(a);
+    const double c = std::cos(a);
+    const double s = std::sin(a);
     return {point.x * c - point.y * s, point.x * s + point.y * c};
 }
 

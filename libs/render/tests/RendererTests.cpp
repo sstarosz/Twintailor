@@ -174,7 +174,8 @@ TEST_CASE("a flat panel looks different from behind than from the front") {
         REQUIRE(picture);
         return picture->at(80 + 5, 60 - 5);
     };
-    const Colour front = seen(0.0), back = seen(180.0);
+    const Colour front = seen(0.0);
+    const Colour back = seen(180.0);
     EXPECT((front.red > 0.7F), "from +z, where the body faces: the front, in the cloth's grey");
     EXPECT((back.red < front.red * 0.65F), "from behind: much darker");
     EXPECT((back.blue / back.red > front.blue / front.red + 0.2F), "and cooler, not only shaded");
@@ -249,7 +250,8 @@ TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hid
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    const Colour yellow{1.0F, 1.0F, 0.0F}, grey{0.5F, 0.5F, 0.5F};
+    const Colour yellow{1.0F, 1.0F, 0.0F};
+    const Colour grey{0.5F, 0.5F, 0.5F};
     // The strongest yellow (its red over its blue) across the middle of the picture: 1 for the line whole, 0 for none of it.
     const auto shows = [&](std::optional<PanelId> panel, float depth, float behind, float alpha = 1.0F) {
         Scene scene;
@@ -381,7 +383,8 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
         REQUIRE(picture);
         return picture->at(80 + 1, 60);
     };
-    const Colour solid = middle(false), through = middle(true);
+    const Colour solid = middle(false);
+    const Colour through = middle(true);
     const auto bare = draw(sceneOf(session, {.body = false}), camera.view({160, 120}));
     REQUIRE(bare);
     const Colour cloth = bare->at(80 + 1, 60);
@@ -466,7 +469,8 @@ TEST_CASE("a surface with a shared shape is drawn as one with its own points, pi
         shared.shape = std::make_shared<const Shape>(Shape{.points = own.points, .normals = own.normals, .triangles = own.triangles});
         return shared;
     };
-    const Colour red{1.0F, 0.0F, 0.0F}, green{0.0F, 1.0F, 0.0F};
+    const Colour red{1.0F, 0.0F, 0.0F};
+    const Colour green{0.0F, 1.0F, 0.0F};
     const Lines line{{{-40, 100, 40}, {40, 100, 40}}, {0.0F, 0.0F, 1.0F, 1.0F}};
     const auto pictureOf = [&](std::vector<Surface> surfaces) {
         Scene scene;
@@ -502,7 +506,9 @@ TEST_CASE(
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    const Colour red{1.0F, 0.0F, 0.0F}, green{0.0F, 1.0F, 0.0F}, blue{0.0F, 0.0F, 1.0F};
+    const Colour red{1.0F, 0.0F, 0.0F};
+    const Colour green{0.0F, 1.0F, 0.0F};
+    const Colour blue{0.0F, 0.0F, 1.0F};
     Scene made;
     made.surfaces.push_back(square(60.0F, 0.0F, red));
     made.lines.push_back({.points = {{-40, 100, 40}, {40, 100, 40}}, .colour = blue, .lift = 0.5F});
@@ -510,7 +516,8 @@ TEST_CASE(
     inFront.lit = false;
     OrbitCamera camera;
     camera.yaw = 30.0;
-    const View ahead = facing(96, 72), aside = camera.view({96, 72});
+    const View ahead = facing(96, 72);
+    const View aside = camera.view({96, 72});
 
     const auto kept = std::make_shared<Scene>(made);
     const auto straight = renderer()->draw(kept, ahead);

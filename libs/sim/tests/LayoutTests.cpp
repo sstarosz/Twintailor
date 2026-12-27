@@ -174,7 +174,8 @@ TEST_CASE("panels are arranged in space") {
     // Arranged: its centre goes where asked; a quarter turn puts its width along z.
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 110, 20}, .turn = 90});
     placed = arranged(doc, cloth);
-    Vec3 low = placed[0][0], high = placed[0][0];
+    Vec3 low = placed[0][0];
+    Vec3 high = placed[0][0];
     for (const Vec3& p : placed[0]) {
         low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
         high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
@@ -187,7 +188,8 @@ TEST_CASE("panels are arranged in space") {
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 110, 20}, .wrap = 180});
     placed = arranged(doc, cloth);
     const double radius = 40.0 / pi;
-    double deepest = 0.0, widest = 0.0;
+    double deepest = 0.0;
+    double widest = 0.0;
     for (const Vec3& p : placed[0]) {
         deepest = std::min(deepest, p.z - 20.0);
         widest = std::max(widest, std::abs(p.x));
@@ -215,7 +217,8 @@ TEST_CASE(
     doc.arrange(jacket, Arrangement{.placed = true, .at = {0, 115, 19}});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const auto zOf = [](const std::vector<Vec3>& points) {
-        double low = points.front().z, high = low;
+        double low = points.front().z;
+        double high = low;
         for (const Vec3& p : points) {
             low = std::min(low, p.z);
             high = std::max(high, p.z);
@@ -258,7 +261,8 @@ TEST_CASE("a sleeve worn over a sleeve, arranged turned and tilted in the same p
     doc.setWearOrder(jacket, 1);
     const Placement worn = arranged(doc, cloth);
     const double gap = cloth.panels[1].layerGap;
-    double least = 1e9, most = 0.0;
+    double least = 1e9;
+    double most = 0.0;
     for (std::size_t k = 0; k < worn[1].size(); ++k) {
         const double moved = length(worn[1][k] - alone[1][k]);
         least = std::min(least, moved);
@@ -276,14 +280,16 @@ TEST_CASE("a wrapped panel worn over a wrapped one starts round outside it, ever
     const PanelId coat = doc.add(Panel{.name = "coat"});
     doc.add(coat, Rect{.width = 50_cm, .height = 30_cm});
     // Each half round the body's middle line: the coat at a smaller radius, inside the skirt.
-    const double skirtRadius = 60.0 / pi, coatRadius = 50.0 / pi;
+    const double skirtRadius = 60.0 / pi;
+    const double coatRadius = 50.0 / pi;
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, skirtRadius}, .wrap = 180});
     doc.arrange(coat, Arrangement{.placed = true, .at = {0, 80, coatRadius}, .wrap = 180});
     doc.setWearOrder(coat, 1);
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const Placement worn = arranged(doc, cloth);
     const auto radiusOf = [](Vec3 p) { return std::hypot(p.x, p.z); };
-    double outermostSkirt = 0.0, innermostCoat = 1e9;
+    double outermostSkirt = 0.0;
+    double innermostCoat = 1e9;
     for (const Vec3& p : worn[0]) {
         outermostSkirt = std::max(outermostSkirt, radiusOf(p));
     }
@@ -327,7 +333,8 @@ TEST_CASE("an arrangement turned about any axis keeps its anchor and turns every
                "the anchor stays where it stands");
         // Every direction of the panel turns by the same turn about the axis.
         const Vec3 k = normalized(axis);
-        const double c = std::cos(37.0 * pi / 180.0), s = std::sin(37.0 * pi / 180.0);
+        const double c = std::cos(37.0 * pi / 180.0);
+        const double s = std::sin(37.0 * pi / 180.0);
         for (const Vec3 own : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
             const Vec3 v = inSpace(was, own);
             const Vec3 expected = v * c + cross(k, v) * s + k * (dot(k, v) * (1.0 - c));
@@ -339,7 +346,8 @@ TEST_CASE("an arrangement turned about any axis keeps its anchor and turns every
     const Arrangement flat = turnedAbout(lying, inSpace(lying, {1, 0, 0}), 90.0);
     EXPECT_NEAR((flat.tilt), (90.0), "about its own x by a quarter turn, the panel lies flat");
     for (const Vec3 own : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
-        const Vec3 k = inSpace(lying, {1, 0, 0}), v = inSpace(lying, own);
+        const Vec3 k = inSpace(lying, {1, 0, 0});
+        const Vec3 v = inSpace(lying, own);
         EXPECT(near(inSpace(flat, own), v * 0.0 + cross(k, v) + k * dot(k, v)),
                "and each of its own axes points where the quarter turn takes it");
     }
@@ -347,7 +355,8 @@ TEST_CASE("an arrangement turned about any axis keeps its anchor and turns every
 
 TEST_CASE("a panel turned about a point away from its anchor keeps whatever is at that point where it is") {
     const Arrangement was{.placed = true, .at = {10, 120, 20}, .turn = 30, .tilt = 15, .roll = -40, .wrap = 90, .anchor = Vec2{4, 7}};
-    const Vec3 through{18, 90, 35}, axis{0.3, 1.0, -0.2};
+    const Vec3 through{18, 90, 35};
+    const Vec3 axis{0.3, 1.0, -0.2};
     const Arrangement now = turnedAbout(was, axis, 70.0, through);
     const Motion motion{.before = was, .after = now};
     EXPECT((length(motion(through) - through) < 1e-9), "the point it is turned about stays");
@@ -452,13 +461,15 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
         double worst = 0.0;
         for (const auto& t : mesh.triangles) {
             for (int i = 0; i < 3; ++i) {
-                const uint32_t a = t[i], b = t[(i + 1) % 3];
+                const uint32_t a = t[i];
+                const uint32_t b = t[(i + 1) % 3];
                 worst = std::max(worst, length(placed[a] - placed[b]) / length(mesh.points[a] - mesh.points[b]) - 1.0);
             }
         }
         return worst;
     };
-    const double uncut = worstFace(false), cut = worstFace(true);
+    const double uncut = worstFace(false);
+    const double cut = worstFace(true);
     std::printf("      faces at the start stretched at most %.0f%% uncut, %.0f%% cut\n", uncut * 100, cut * 100);
     EXPECT(cut < uncut + 0.1,
            "cut on a slant after its pleats, no face is stretched more than in the uncut panel, within a tenth of its length");
@@ -475,7 +486,10 @@ TEST_CASE(
     const Placement placed = arranged(doc, cloth);
     // How wide the panel is at a height of the flat panel, and how far apart its nearest and furthest cloth there.
     const auto across = [&](double y) {
-        double low = 1e9, high = -1e9, near = 1e9, far = -1e9;
+        double low = 1e9;
+        double high = -1e9;
+        double near = 1e9;
+        double far = -1e9;
         for (std::size_t i = 0; i < placed[0].size(); ++i) {
             if (std::abs(mesh.points[i].y - y) < 1e-9) {
                 low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
@@ -545,7 +559,9 @@ TEST_CASE(
         }
     }
     const Vec3 centre = middle + Vec3{0.0, radius, 0.0};
-    double low = 1e9, high = -1e9, layers = 0.0;
+    double low = 1e9;
+    double high = -1e9;
+    double layers = 0.0;
     for (const Vec3& p : placed[0]) {
         const double round = degrees(std::atan2(p.x - centre.x, centre.y - p.y));  // from straight down, to the right
         low = std::min(low, round), high = std::max(high, round);
@@ -572,11 +588,16 @@ TEST_CASE(
     const PanelMesh& mesh = cloth.panels[0];
     const Placement placed = arranged(doc, cloth);
     // Half way round with 36 cm at the waist: a ring of 72 cm, its axis that far behind the front of the waist.
-    const double waistRadius = 36.0 / std::numbers::pi, flatRadius = 36.0 / radians(60.0);
+    const double waistRadius = 36.0 / std::numbers::pi;
+    const double flatRadius = 36.0 / radians(60.0);
     const Vec3 axis{0.0, 0.0, -waistRadius};
     const auto along = [&](const EdgeRef& edge) {
         const EdgeParticles& particles = *std::ranges::find(mesh.edges, edge, &EdgeParticles::edge);
-        double lowest = 1e9, highest = -1e9, nearest = 1e9, furthest = -1e9, behind = 1e9;
+        double lowest = 1e9;
+        double highest = -1e9;
+        double nearest = 1e9;
+        double furthest = -1e9;
+        double behind = 1e9;
         for (const uint32_t i : particles.points) {
             const Vec3 p = placed[0][i];
             lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
@@ -586,7 +607,8 @@ TEST_CASE(
         }
         return std::array{lowest, highest, nearest, furthest, behind};
     };
-    const auto waist = along(ring.inner()), hem = along(ring.outer());
+    const auto waist = along(ring.inner());
+    const auto hem = along(ring.outer());
     std::printf(
         "      the waist at %.2f to %.2f cm high and %.2f to %.2f cm from the axis; the hem at %.2f to %.2f cm and %.2f to %.2f cm\n",
         waist[0], waist[1], waist[2], waist[3], hem[0], hem[1], hem[2], hem[3]);
@@ -625,11 +647,16 @@ TEST_CASE(
         const ClothMesh cloth = meshOf(doc, shapes);
         const PanelMesh& mesh = cloth.panels[0];
         const Placement placed = arranged(doc, cloth);
-        const double waistRadius = 35.0 / radians(179.0), flatRadius = 35.0 / radians(sweep), sine = sweep / 179.0;
+        const double waistRadius = 35.0 / radians(179.0);
+        const double flatRadius = 35.0 / radians(sweep);
+        const double sine = sweep / 179.0;
         const Vec3 axis{0.0, 0.0, -waistRadius};
         const auto along = [&](const EdgeRef& edge) {
             const EdgeParticles& particles = *std::ranges::find(mesh.edges, edge, &EdgeParticles::edge);
-            double lowest = 1e9, highest = -1e9, nearest = 1e9, furthest = -1e9;
+            double lowest = 1e9;
+            double highest = -1e9;
+            double nearest = 1e9;
+            double furthest = -1e9;
             for (const uint32_t i : particles.points) {
                 const Vec3 p = placed[0][i];
                 lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
@@ -638,7 +665,8 @@ TEST_CASE(
             }
             return std::array{lowest, highest, nearest, furthest};
         };
-        const auto waist = along(ring.inner()), hem = along(ring.outer());
+        const auto waist = along(ring.inner());
+        const auto hem = along(ring.outer());
         INFO(sweep << " degrees: the waist at " << waist[0] << " to " << waist[1] << " cm high and " << waist[2] << " to " << waist[3]
                    << " cm from the axis; the hem at " << hem[0] << " to " << hem[1] << " cm and " << hem[2] << " to " << hem[3] << " cm");
         EXPECT((std::abs(waist[0] - 100.0) < 0.1 && std::abs(waist[1] - 100.0) < 0.1),
@@ -664,7 +692,10 @@ TEST_CASE(
     const Placement placed = arranged(doc, cloth);
     // How wide the panel is at a height of the flat panel, and how far apart its nearest and furthest cloth there.
     const auto across = [&](double y) {
-        double low = 1e9, high = -1e9, near = 1e9, far = -1e9;
+        double low = 1e9;
+        double high = -1e9;
+        double near = 1e9;
+        double far = -1e9;
         for (std::size_t i = 0; i < placed[0].size(); ++i) {
             if (std::abs(mesh.points[i].y - y) < 1e-9) {
                 low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
@@ -700,7 +731,8 @@ TEST_CASE(
     const PanelMesh& mesh = cloth.panels[0];
     REQUIRE(mesh.problem.empty());
     const std::vector<Vec3> at = arranged(doc, cloth)[0];
-    double nearest = 1e9, farthest = -1e9;
+    double nearest = 1e9;
+    double farthest = -1e9;
     for (const Vec3& p : at) {
         const double radius = std::hypot(p.x, p.z);
         nearest = std::min(nearest, radius), farthest = std::max(farthest, radius);
@@ -743,7 +775,8 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
            "the mesh knows how far the cloth is turned at each end of the line: 90 degrees at the bottom, 180 at the top");
     const std::vector<Vec3> at = arranged(doc, cloth)[0];
     const auto wideAt = [&](double y) {
-        double low = 1e9, high = -1e9;
+        double low = 1e9;
+        double high = -1e9;
         for (std::size_t i = 0; i < at.size(); ++i) {
             if (std::abs(mesh.points[i].y - y) < 1e-6) {
                 low = std::min(low, at[i].x), high = std::max(high, at[i].x);
@@ -751,7 +784,8 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
         }
         return high - low;
     };
-    const double top = wideAt(30.0), bottom = wideAt(0.0);
+    const double top = wideAt(30.0);
+    const double bottom = wideAt(0.0);
     EXPECT((std::abs(top - 12.0) < 1.0), "12 cm wide where the folds are shut");
     // At 90 degrees each pleat shows 6 cm along and 3 cm across: 6.7 cm.
     EXPECT((std::abs(bottom - 4.0 * std::hypot(6.0, 3.0)) < 1.5), "and as wide as the open folds leave it at the bottom");
@@ -769,7 +803,10 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const PanelMesh& mesh = cloth.panels[0];
     const std::vector<Vec3> at = arranged(doc, cloth)[0];
-    double least = 1e9, most = -1e9, front = -1e9, back = 1e9;
+    double least = 1e9;
+    double most = -1e9;
+    double front = -1e9;
+    double back = 1e9;
     for (std::size_t i = 0; i < at.size(); ++i) {
         least = std::min(least, at[i].x), most = std::max(most, at[i].x);
         if (mesh.points[i].x < 20.0 - 1e-6) {
@@ -799,7 +836,8 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     const ClothMesh partCloth = meshOf(inside, evaluate(inside), {.particleDistance = 2_cm});
     EXPECT((!partCloth.panels[0].creases.empty() && !partCloth.panels[0].creases[0].across),
            "a line that ends inside is not across the panel");
-    double wide = 0.0, narrow = 1e9;
+    double wide = 0.0;
+    double narrow = 1e9;
     const Placement laid = arranged(inside, partCloth);
     for (const Vec3& p : laid[0]) {
         wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);

@@ -365,7 +365,8 @@ bool Outliner::pressButton(const QMouseEvent* event) {
 }
 
 bool Outliner::pressToPick(const QMouseEvent* event) {
-    const bool toggles = event->modifiers() & Qt::ControlModifier, extends = event->modifiers() & Qt::ShiftModifier;
+    const bool toggles = event->modifiers().testFlag(Qt::ControlModifier);
+    const bool extends = event->modifiers().testFlag(Qt::ShiftModifier);
     if (event->button() != Qt::LeftButton || (!toggles && !extends)) {
         return false;
     }
@@ -464,8 +465,9 @@ void Outliner::showState(QTreeWidgetItem* item) {
         return;
     }
     const bool cut = !item->data(0, baseOnlyRole).toBool();  // a base only panel is not in 3D or in the cloth
-    const bool shown = !std::ranges::contains(m_hidden, *panel), active = !std::ranges::contains(m_inactive, *panel),
-               frozen = std::ranges::contains(m_frozen, *panel);
+    const bool shown = !std::ranges::contains(m_hidden, *panel);
+    const bool active = !std::ranges::contains(m_inactive, *panel);
+    const bool frozen = std::ranges::contains(m_frozen, *panel);
     item->setIcon(eyeColumn, cut ? switchIcon(shown, Icon::Eye, Icon::EyeShut) : QIcon());
     item->setToolTip(eyeColumn, !cut    ? QString()
                                 : shown ? "Shown in 3D. Click to hide it; it stays in the simulation."

@@ -339,7 +339,9 @@ TEST_CASE("split is a cut plus its offcut") {
     // right, so its right-hand side is the part below it.
     const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), position}, EdgePoint{rect.right(), 1 - Expr(position)});
     const OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Right});
-    const EdgeRef keptLeft = drawn.first.after(rect.left()), keptRight = rect.right(), removedRight = drawn.second.after(rect.right());
+    const EdgeRef keptLeft = drawn.first.after(rect.left());
+    const EdgeRef keptRight = rect.right();
+    const EdgeRef removedRight = drawn.second.after(rect.right());
     doc.add(kept, Curve{.edge = keptLeft, .bulge = 1_cm});  // after the cut
     const PanelId removed = doc.add(Panel{.name = "removed"});
     const OpRef<Offcut> offcut = doc.add(removed, Offcut{.of = cut});
@@ -871,7 +873,8 @@ TEST_CASE(
     REQUIRE(result.ok());
     const Pattern& back = result[panel];
     const auto at = [&](const CornerRef& corner, Vec2 place) { return length(back.position(corner) - place) < 1e-9; };
-    const double s = std::sin(radians(30.0)), c = std::cos(radians(30.0));
+    const double s = std::sin(radians(30.0));
+    const double c = std::cos(radians(30.0));
     EXPECT((at(dart.foot(), {20.0, 0.0})), "its foot stays on the hem, square under the middle of its widest place");
     EXPECT((at(dart.tip(), {20.0 + 10.0 * s, 20.0 + 10.0 * c})),
            "leaning 30 degrees its tip is 10 cm from there, towards the end of the hem");
@@ -1067,7 +1070,8 @@ TEST_CASE("a point added to a half is mirrored with it") {
     const OpRef<AddPoint> shoulder = doc.add(panel, AddPoint{.at = {half.top(), 0.4}});  // added after the mirror: still applied first
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
-    const Vec2 drawn = result[panel].position(shoulder.corner()), image = result[panel].position(mirror.image(shoulder.corner()));
+    const Vec2 drawn = result[panel].position(shoulder.corner());
+    const Vec2 image = result[panel].position(mirror.image(shoulder.corner()));
     EXPECT_NEAR((image.x), (-drawn.x), "the point has a mirror image");
     EXPECT_NEAR((image.y), (drawn.y), "at the same height");
 }
@@ -1202,7 +1206,8 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
         REQUIRE((result.ok() && result[added.front()].sewn()));
         EXPECT_NEAR((result[added.front()].lengthA), (result[seam].lengthA), "one side is as long as the source's");
         EXPECT_NEAR((result[added.front()].lengthB), (result[seam].lengthB), "and so is the other");
-        const auto source = stitched(result, seam), copy = stitched(result, added.front());
+        const auto source = stitched(result, seam);
+        const auto copy = stitched(result, added.front());
         // A flip turns both edges round, so the same two pairs of corners meet.
         EXPECT((copy[0] == source[1] && copy[1] == source[0]), "the same corners are brought together");
     }
@@ -1280,7 +1285,8 @@ TEST_CASE("a seam over only the cloth a cut took away is broken, and does not se
     // The corners 4 cm up each side divide it in two pieces, and a seam sews each piece, as the table makes them.
     const OpRef<AddPoint> onRight = doc.add(panel, AddPoint{.at = {rect.right(), 0.4}});
     const OpRef<AddPoint> onLeft = doc.add(panel, AddPoint{.at = {rect.left(), 0.6}});
-    const EdgeRef lowerRight = rect.right(), upperRight = onRight.after(rect.right());
+    const EdgeRef lowerRight = rect.right();
+    const EdgeRef upperRight = onRight.after(rect.right());
     const SeamId lower =
         doc.add(Seam{.a = {SeamStretch::whole({panel, lowerRight})}, .b = {SeamStretch::whole({other, otherRect.left()}, false)}});
     const SeamId upper =
@@ -2178,7 +2184,8 @@ TEST_CASE("a set line length gives the distance between two points of the outlin
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern& leg = result[panel];
-    const Vec2 first = leg.position(across.first.corner()), second = leg.position(across.second.corner());
+    const Vec2 first = leg.position(across.first.corner());
+    const Vec2 second = leg.position(across.second.corner());
     EXPECT_NEAR((length(second - first)), (30.0), "the two points are as far apart as asked");
     EXPECT_NEAR((first.y), (second.y), "along the line, not away from it");
     EXPECT_NEAR((std::min(first.x, second.x)), (-5.0), "by default both move by the same amount: out on the left");
@@ -2303,7 +2310,8 @@ TEST_CASE("creases that fold the cloth right back fold away what they lay over i
                                     .toOffset = {Expr(fromLeft), 0_cm}})
             .line();
     };
-    const LineRef first = lineAt(20), second = lineAt(23);
+    const LineRef first = lineAt(20);
+    const LineRef second = lineAt(23);
     const OpRef<Crease> back = doc.add(panel, Crease{.line = first, .angle = 180_deg});
     const OpRef<Crease> forth = doc.add(panel, Crease{.line = second, .angle = -180_deg});
     const PanelId band = doc.add(Panel{.name = "band"});
@@ -2390,7 +2398,8 @@ TEST_CASE("two sides folded alike are sewn by their whole length from whichever 
     for (const double ease : {0.0, 0.4, 1.0, 4.0}) {
         CAPTURE(ease);
         const auto [back, backRect] = half("back", 30.0 + ease);
-        const SeamStretch a = SeamStretch::whole({front, frontRect.right()}), b = SeamStretch::whole({back, backRect.left()}, false);
+        const SeamStretch a = SeamStretch::whole({front, frontRect.right()});
+        const SeamStretch b = SeamStretch::whole({back, backRect.left()}, false);
         for (const bool fromTheTop : {false, true}) {
             CAPTURE(fromTheTop);
             const SeamId seam = doc.add(Seam{.a = {fromTheTop ? a.turned() : a}, .b = {fromTheTop ? b.turned() : b}});
@@ -3135,8 +3144,9 @@ TEST_CASE(
     }
     for (std::size_t k = 0; k < skirt.pleats.size(); ++k) {
         const PleatLines lines = linesOf(skirt.pleats[k]);
-        const std::optional<double> fold = heightAt(lines.fold[2].x), inner = heightAt(lines.inner[2].x),
-                                    laidOn = heightAt(lines.laidOn[2].x);
+        const std::optional<double> fold = heightAt(lines.fold[2].x);
+        const std::optional<double> inner = heightAt(lines.inner[2].x);
+        const std::optional<double> laidOn = heightAt(lines.laidOn[2].x);
         REQUIRE((fold && inner && laidOn));
         EXPECT_NEAR((*fold), (*laidOn), "a pleat's visible fold and the line it is laid on are marked as high");
         EXPECT((std::abs(*inner - *fold) > 0.1), "the layer under the face is marked lower or higher: the flat line zigzags");
@@ -3227,7 +3237,8 @@ TEST_CASE(
 
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
-    const std::vector<Pleat> kept = pleatsOf(result[left], samePleats.id), off = pleatsOf(result[right], samePleats.id);
+    const std::vector<Pleat> kept = pleatsOf(result[left], samePleats.id);
+    const std::vector<Pleat> off = pleatsOf(result[right], samePleats.id);
     EXPECT((kept.size() == 4), "each piece has the four pleats, to fold as the whole does");
     EXPECT((off.size() == 4), "the offcut too");
     const auto lines = [](const std::vector<Pleat>& in) {

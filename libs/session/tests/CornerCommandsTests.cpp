@@ -34,7 +34,8 @@ TEST_CASE("corners of several panels move together on the table, however each pa
     const PanelId b = doc.add(Panel{.name = "b", .at = {50, 0}, .angle = 90});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 10_cm});
     Editor editor(doc);
-    const Vec2 one = onTable(editor, a, first.topRight()), two = onTable(editor, b, second.topRight());
+    const Vec2 one = onTable(editor, a, first.topRight());
+    const Vec2 two = onTable(editor, b, second.topRight());
     REQUIRE(editor.run(MoveCorners{.corners = {{a, first.topRight()}, {b, second.topRight()}}, .by = {3, 1}}));
     EXPECT((length(onTable(editor, a, first.topRight()) - one - Vec2{3, 1}) < 1e-9), "the first goes as far");
     EXPECT((length(onTable(editor, b, second.topRight()) - two - Vec2{3, 1}) < 1e-9),
@@ -61,7 +62,8 @@ TEST_CASE("an instance's corner that moves in its source too only follows it") {
 TEST_CASE("each corner keeps one adjustment while only other corners are adjusted after it") {
     Plain start;
     Editor editor(start.doc);
-    const CornerRef left = start.rect.topLeft(), right = start.rect.topRight();
+    const CornerRef left = start.rect.topLeft();
+    const CornerRef right = start.rect.topRight();
     const auto layers = [&] { return editor.document().operations(start.panel).size(); };
     const auto move = [&](const std::vector<CornerRef>& corners) {
         std::vector<PanelCorner> of;
@@ -149,7 +151,8 @@ TEST_CASE(
     // A point on the piece of the top that ends at the neck point: a drag of the neck point leaves it where it is.
     const auto shoulder = editor.run(AddCorner{panel, {rect.top(), 0.5}});
     REQUIRE(shoulder.has_value());
-    const Vec2 shoulderWas = editor.shapes()[panel].position(shoulder->corner), neckWas = editor.shapes()[panel].position(neck->corner);
+    const Vec2 shoulderWas = editor.shapes()[panel].position(shoulder->corner);
+    const Vec2 neckWas = editor.shapes()[panel].position(neck->corner);
     REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {1, 1}}));
     EXPECT((length(editor.shapes()[panel].position(shoulder->corner) - shoulderWas) < 1e-9),
            "a drag of one point does not move a point put on an edge it ends");
@@ -184,8 +187,10 @@ TEST_CASE("points dragged together, one on an edge the other ends, each change t
     REQUIRE(between.has_value());
     const std::size_t layers = editor.document().operations(panel).size();
     const auto at = [&](const CornerRef& corner) { return editor.shapes()[panel].position(corner); };
-    const Vec2 neckWas = at(neck->corner), shoulderWas = at(shoulder->corner), betweenWas = at(between->corner),
-               cornerWas = at(rect.topRight());
+    const Vec2 neckWas = at(neck->corner);
+    const Vec2 shoulderWas = at(shoulder->corner);
+    const Vec2 betweenWas = at(between->corner);
+    const Vec2 cornerWas = at(rect.topRight());
 
     REQUIRE(
         editor.run(MoveCorners{.corners = {{panel, neck->corner}, {panel, shoulder->corner}, {panel, between->corner}}, .by = {1.5, 1}}));

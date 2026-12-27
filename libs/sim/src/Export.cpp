@@ -92,7 +92,8 @@ std::vector<std::size_t> weldedTo(const ClothMesh& mesh,
         if (length(positions[stitch.panelA][stitch.pointA] - positions[stitch.panelB][stitch.pointB]) > closed) {
             continue;
         }
-        const std::size_t a = first(starts[stitch.panelA] + stitch.pointA), b = first(starts[stitch.panelB] + stitch.pointB);
+        const std::size_t a = first(starts[stitch.panelA] + stitch.pointA);
+        const std::size_t b = first(starts[stitch.panelB] + stitch.pointB);
         to[std::max(a, b)] = std::min(a, b);
     }
     for (std::size_t& i : to) {

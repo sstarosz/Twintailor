@@ -38,7 +38,8 @@ double distanceToRing(const Ring& ring,
                       const View& view,
                       PicturePoint at) {
     double best = 1e300;
-    std::optional<PicturePoint> previous, first;
+    std::optional<PicturePoint> previous;
+    std::optional<PicturePoint> first;
     for (const Vec3& point : ring.points) {
         const std::optional<PicturePoint> drawn = pictureOf(view, point);
         if (!drawn) {
@@ -79,7 +80,8 @@ bool insideRing(const Ring& ring,
 std::optional<double> along(Vec3 from,
                             Vec3 axis,
                             const Ray& ray) {
-    const double b = dot(axis, ray.direction), across = 1.0 - b * b;
+    const double b = dot(axis, ray.direction);
+    const double across = 1.0 - b * b;
     if (across < 1e-3) {
         return std::nullopt;
     }
@@ -204,16 +206,19 @@ std::optional<Vec3> moveBy(const Gizmo& gizmo,
         return std::nullopt;
     }
     const auto rounded = [step](Vec3 by) { return Vec3{snapped(by.x, step), snapped(by.y, step), snapped(by.z, step)}; };
-    const Ray from = rayThrough(view, pressed), to = rayThrough(view, now);
+    const Ray from = rayThrough(view, pressed);
+    const Ray to = rayThrough(view, now);
     if (const std::optional<std::size_t> axis = indexIn(alongHandles, handle)) {
-        const std::optional<double> start = along(gizmo.centre, axes[*axis], from), end = along(gizmo.centre, axes[*axis], to);
+        const std::optional<double> start = along(gizmo.centre, axes[*axis], from);
+        const std::optional<double> end = along(gizmo.centre, axes[*axis], to);
         if (!start || !end) {
             return std::nullopt;
         }
         return axes[*axis] * snapped(*end - *start, step);
     }
     if (const std::optional<std::size_t> facing = indexIn(planeHandles, handle)) {
-        const std::optional<Vec3> start = onPlane(from, gizmo.centre, axes[*facing]), end = onPlane(to, gizmo.centre, axes[*facing]);
+        const std::optional<Vec3> start = onPlane(from, gizmo.centre, axes[*facing]);
+        const std::optional<Vec3> end = onPlane(to, gizmo.centre, axes[*facing]);
         if (!start || !end) {
             return std::nullopt;
         }
@@ -277,7 +282,8 @@ std::optional<Turn> turnBy(const Gizmo& gizmo,
         return drawn ? length(*drawn - pressed) : std::numeric_limits<double>::infinity();
     });
     const Vec3 tangent = normalized(cross(axes[*axis], held - gizmo.centre));
-    const std::optional<PicturePoint> a = pictureOf(view, held), b = pictureOf(view, held + tangent * (seen->arrow * 0.1));
+    const std::optional<PicturePoint> a = pictureOf(view, held);
+    const std::optional<PicturePoint> b = pictureOf(view, held + tangent * (seen->arrow * 0.1));
     if (!a || !b) {
         return std::nullopt;
     }
@@ -365,7 +371,10 @@ void addRound(Surface& into,
     into.points.push_back(pointOf(end));
     for (std::uint32_t side = 0; side < roundSides; ++side) {
         const std::uint32_t next = (side + 1) % roundSides;
-        const std::uint32_t a0 = first + 2 * side, a1 = a0 + 1, b0 = first + 2 * next, b1 = b0 + 1;
+        const std::uint32_t a0 = first + 2 * side;
+        const std::uint32_t a1 = a0 + 1;
+        const std::uint32_t b0 = first + 2 * next;
+        const std::uint32_t b1 = b0 + 1;
         into.triangles.insert(into.triangles.end(), {a0, b0, b1, a0, b1, a1, startMiddle, b0, a0, startMiddle + 1, a1, b1});
     }
 }
@@ -376,7 +385,8 @@ void addTube(Surface& into,
              double radius) {
     const std::size_t count = ring.points.size();
     for (std::size_t i = 0; i + 1 < count + (ring.closed ? 1 : 0); ++i) {
-        const Vec3 a = ring.points[i], b = ring.points[(i + 1) % count];
+        const Vec3 a = ring.points[i];
+        const Vec3 b = ring.points[(i + 1) % count];
         const double piece = length(b - a);
         if (piece > 1e-9) {
             addRound(into, a, (b - a) * (1.0 / piece), piece, radius, radius);
@@ -432,7 +442,8 @@ void addGizmo(std::vector<Surface>& overlay,
     if (!seen) {
         return;
     }
-    const double arrow = seen->arrow, line = linePixels * seen->perPixel;
+    const double arrow = seen->arrow;
+    const double line = linePixels * seen->perPixel;
     const auto colourOf = [&](GizmoHandle handle, Colour own) { return lit == handle ? selectedColour : own; };
 
     if (gizmo.mode == GizmoMode::Rotate) {
@@ -455,7 +466,8 @@ void addGizmo(std::vector<Surface>& overlay,
         for (int i = 0; i < ringSegments; ++i) {
             const double angle = 2.0 * pi * i / ringSegments;
             ball.points.push_back(pointOf(gizmo.centre + (right * std::cos(angle) + up * std::sin(angle)) * radius));
-            const auto at = static_cast<std::uint32_t>(i + 1), next = static_cast<std::uint32_t>((i + 1) % ringSegments + 1);
+            const auto at = static_cast<std::uint32_t>(i + 1);
+            const auto next = static_cast<std::uint32_t>((i + 1) % ringSegments + 1);
             ball.triangles.insert(ball.triangles.end(), {0, at, next});
         }
         put(overlay, std::move(ball));
@@ -479,7 +491,8 @@ void addGizmo(std::vector<Surface>& overlay,
         } else {
             // A thin shaft and a cube at its end, square to the panel.
             const double cube = arrow * 0.06;
-            const Vec3 other = normalized(i == 0 ? gizmo.ownY : gizmo.ownX), out = normalized(cross(d, other));
+            const Vec3 other = normalized(i == 0 ? gizmo.ownY : gizmo.ownX);
+            const Vec3 out = normalized(cross(d, other));
             addRound(handle, gizmo.centre + d * middleHalf, d, arrow - cube - middleHalf, line, line);
             addBox(handle, gizmo.centre + d * (arrow - cube), d, other, out, cube);
         }
@@ -513,7 +526,8 @@ void addCornerAxes(std::vector<Surface>& overlay,
                    double pixel) {
     // A spot a little in from the bottom left corner, as deep as what the
     // camera turns about, and arrows as long there as `cornerPixels` on the screen.
-    constexpr double cornerPixels = 26.0, inset = 40.0;
+    constexpr double cornerPixels = 26.0;
+    constexpr double inset = 40.0;
     const Ray ray = rayThrough(view, {inset * pixel, view.size.height - inset * pixel});
     const double depth = view.distance / std::max(dot(ray.direction, view.forward), 1e-3);
     const Vec3 at = ray.from + ray.direction * depth;

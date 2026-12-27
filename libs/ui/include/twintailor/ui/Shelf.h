@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QWidget>
 
 #include "twintailor/session/Tools.h"
@@ -19,7 +20,7 @@ using session::Tool;
 
 // How the two views share the middle of the window: one alone, or both,
 // side by side or stacked.
-enum class ViewLayout { SpaceOnly, TableOnly, SideBySide, Stacked };
+enum class ViewLayout : uint8_t { SpaceOnly, TableOnly, SideBySide, Stacked };
 
 class Shelf : public QWidget {
     Q_OBJECT

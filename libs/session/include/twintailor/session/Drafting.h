@@ -2,6 +2,7 @@
 // On a symmetric panel (mirrors applied last), what is done on a mirrored side
 // is done on the drawn side, the mirrored way.
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <variant>
@@ -29,7 +30,7 @@ class Session;
 // A drag is reported every time it moves: once as Begin, then Continue,
 // and End when the button is released. One whose edit something else ended
 // (a command, undo) is over: nothing more of it is done until the next Begin.
-enum class DragPhase { Begin, Continue, End };
+enum class DragPhase : uint8_t { Begin, Continue, End };
 
 // A spot of a panel's cloth, as the flat panel has it: it is the same spot of the cloth however the cloth
 // hangs and when its mesh is made again.
@@ -41,7 +42,7 @@ struct ClothSpot {
 };
 
 // How what a click or a box picks joins what is selected already.
-enum class Pick {
+enum class Pick : uint8_t {
     Replace,  // only these are selected
     Add,      // these join the others; one already selected stays
     Toggle,   // each of these goes in, or out if it was in (Shift-click on a corner, Ctrl-click on a panel)
@@ -88,7 +89,7 @@ struct MovePanel {
     DragPhase phase{};
 };
 // Which way a dragged corner may go on the table: both ways, or only along its x or its y.
-enum class Along { Both, X, Y };
+enum class Along : uint8_t { Both, X, Y };
 // The axis a drag has gone furthest along (X when it went further sideways than up or down;
 // a tie is X). It is for a window to decide once, when a drag with Shift has gone far enough.
 Along axisOf(Vec2 by);
@@ -508,7 +509,7 @@ public:
     void commitTyping(Session& session);
     void cancelTyping(Session& session);
 
-    // What is selected. Windows read and set it as they please. `panel` is the
+    // What is selected. `panel` is the
     // one the docks show and the gizmo stands at; `others` are the panels selected
     // with it (Ctrl-click, a box with Ctrl). The corners are `panel`'s, or in the
     // corner mode may be of several panels, `panel` one of them.
@@ -523,14 +524,15 @@ public:
         std::vector<PanelId> panels() const;
         bool has(PanelId candidate) const;
     };
-    Selection selection;
+    const Selection& selection() const { return m_selection; }
+    void select(Selection chosen) { m_selection = std::move(chosen); }
     // The spot of the cloth pressed last in 3D, with any tool, playing or paused: a blue dot on the cloth
     // there and on the same spot of the flat panel on the table, so that it says which side of the panel
     // faces the eye. It stays until the cloth is pressed somewhere else, and goes with its panel.
-    std::optional<ClothSpot> clothSpot;
-    // The tool in use. Windows set it with `use`; a drawing tool that has done its
-    // work goes back to Select by itself.
-    Tool tool = Tool::Select;
+    const std::optional<ClothSpot>& clothSpot() const { return m_clothSpot; }
+    void setClothSpot(ClothSpot pressed) { m_clothSpot = pressed; }
+    // The tool in use. A drawing tool that has done its work goes back to Select by itself.
+    Tool tool() const { return m_tool; }
     // A tool chosen. One with a gizmo works on panels, so it chooses that mode.
     void use(Tool chosen);
     // The spots clicked so far for a tape along the skin, drawn while it waits for the last.
@@ -688,8 +690,11 @@ private:
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return m_carried && m_carried->grabbed == panel; }
     std::optional<MeasurementId> m_placing;  // the measurement the next click places again
-    std::vector<SurfaceSpot> m_along;        // the spots of a tape along the skin clicked so far
-    std::vector<PanelId> m_copied;           // what CopySelection remembered
+    Selection m_selection;
+    std::optional<ClothSpot> m_clothSpot;
+    Tool m_tool = Tool::Select;
+    std::vector<SurfaceSpot> m_along;  // the spots of a tape along the skin clicked so far
+    std::vector<PanelId> m_copied;     // what CopySelection remembered
     SelectionMode m_mode = SelectionMode::Panel;
 };
 

@@ -70,7 +70,8 @@ TEST_CASE("a surface read from OBJ text is a body") {
             deepest = std::min(deepest, distanceTo(body, p));
         }
     }
-    double highest = -1e9, lowest = 1e9;
+    double highest = -1e9;
+    double lowest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
         highest = std::max(highest, p.y);
         lowest = std::min(lowest, p.y);
@@ -129,7 +130,8 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
     EXPECT(right, "every vertex in its place, every face on its own three");
 
     // The first thing wrong is named by its line, wherever it is, and so is only the first.
-    const std::size_t late = text.size() - 200000, early = text.size() / 3;
+    const std::size_t late = text.size() - 200000;
+    const std::size_t early = text.size() / 3;
     const auto lineAt = [&](std::size_t at) { return 1 + std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'); };
     const auto spoil = [&](std::string& into, std::size_t near) {
         const std::size_t line = into.find("\nv ", near) + 1;

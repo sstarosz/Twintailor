@@ -135,7 +135,9 @@ TEST_CASE("framing a box puts all of it in the picture") {
 
 TEST_CASE("framing puts all of a box in a picture that is narrower than it is tall") {
     const Bounds3 box{.min = {-80.0, 0.0, -20.0}, .max = {80.0, 175.0, 20.0}};  // a body with its arms out
-    OrbitCamera narrow, wide, square;
+    OrbitCamera narrow;
+    OrbitCamera wide;
+    OrbitCamera square;
     narrow.frame(box, {450, 900});
     EXPECT(inView(narrow, {450, 900}, box), "seen from farther off, so that its sides are in too");
     wide.frame(box, {1600, 900});

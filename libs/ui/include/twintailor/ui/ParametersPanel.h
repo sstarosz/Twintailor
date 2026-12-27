@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QWidget>
 #include <optional>
 #include <vector>
@@ -17,11 +18,11 @@ class QVBoxLayout;
 namespace twintailor {
 class Document;
 struct Result;
-enum class TapeLie;
+enum class TapeLie : uint8_t;
 }  // namespace twintailor
 
 namespace twintailor::session {
-enum class DragPhase;
+enum class DragPhase : uint8_t;
 }  // namespace twintailor::session
 
 namespace twintailor::ui {

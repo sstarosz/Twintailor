@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 
 namespace twintailor::session {
@@ -7,7 +8,7 @@ namespace twintailor::session {
 // Sew joins one edge to one edge in two clicks; Sew several joins edges to edges, M to N, a side at a time.
 // Pleats folds cloth along a straight edge or the inner edge of a ring; Crease along an internal line; Dart takes a V out of an edge.
 // Curve bends an edge or a line into an arc with a circle in its middle to drag; Free curve gives an edge two handles.
-enum class Tool {
+enum class Tool : uint8_t {
     Select,
     Move,
     Rotate,
@@ -105,7 +106,7 @@ constexpr bool measuring(Tool tool) { return tool == Tool::Measure || tool == To
 // What a click or a box takes on the table with Select: panels, with the corners
 // and handles of the chosen one; corners of any panel; edges; or seams. The
 // drawing tools pick what they need in any of them.
-enum class SelectionMode { Panel, Corner, Edge, Seam };
+enum class SelectionMode : uint8_t { Panel, Corner, Edge, Seam };
 
 // What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
 // chosen, and what can be done with it is said.
@@ -127,7 +128,7 @@ constexpr const char* hintFor(SelectionMode mode,
 }
 
 // What a gizmo does, in both views: W, E and R.
-enum class GizmoMode { Move, Rotate, Scale };
+enum class GizmoMode : uint8_t { Move, Rotate, Scale };
 
 // The gizmo a tool shows on the selected panel; none for Select and the drawing tools.
 constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
@@ -144,7 +145,7 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // still: Move carries the selected panel, drape and all, and anything else, with
 // Select (Q) too, is only a click.
 // With the Measure tools a drag does nothing: their clicks are for the body.
-enum class ClothDrag { Nothing, Carry, Pull };
+enum class ClothDrag : uint8_t { Nothing, Carry, Pull };
 constexpr ClothDrag clothDrag(Tool tool,
                               bool draped,
                               bool playing,

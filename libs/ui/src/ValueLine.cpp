@@ -60,7 +60,8 @@ void ValueLine::showNow(std::vector<Value> values) {
     if (values.empty()) {
         return;
     }
-    const double low = values.front().value, high = values.back().value;
+    const double low = values.front().value;
+    const double high = values.back().value;
     if (low == high) {
         m_field.show(low);
     } else {
@@ -76,12 +77,14 @@ void ValueLine::showNow(std::vector<Value> values) {
 }
 
 QPointF ValueLine::at(double value) const {
-    const double low = m_values.front().value, high = m_values.back().value;
+    const double low = m_values.front().value;
+    const double high = m_values.back().value;
     return {margin + (width() - 2.0 * margin) * (value - low) / (high - low), height() / 2.0};
 }
 
 double ValueLine::valueAt(double x) const {
-    const double low = m_values.front().value, high = m_values.back().value;
+    const double low = m_values.front().value;
+    const double high = m_values.back().value;
     const auto away = [&](const Value& each) { return std::abs(at(each.value).x() - x); };
     const Value& nearest = *std::ranges::min_element(m_values, {}, away);
     if (away(nearest) <= reach) {

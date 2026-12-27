@@ -39,7 +39,8 @@ Pattern circle(OpId op,
     }
     // A slice, hanging downward: centred on the negative y axis.
     const double half = radians(sweep) / 2.0;
-    const double startAngle = -pi / 2.0 - half, endAngle = -pi / 2.0 + half;
+    const double startAngle = -pi / 2.0 - half;
+    const double endAngle = -pi / 2.0 + half;
     pattern.vertices = {
         {names.start(), unitAt(startAngle) * radius},
         {names.end(), unitAt(endAngle) * radius},

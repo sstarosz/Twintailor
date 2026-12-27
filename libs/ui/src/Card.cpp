@@ -149,6 +149,20 @@ void Card::addApplyAndCancel(QHBoxLayout* row,
     connect(m_cancel, &QToolButton::clicked, this, &Card::cancel);
 }
 
+void Card::removeEntries() {
+    for (const Entry& entry : m_entries) {
+        QWidget* frame = entry.field->parentWidget();
+        frame->parentWidget()->layout()->removeWidget(frame);
+        frame->hide();
+        frame->deleteLater();
+    }
+    m_entries.clear();
+}
+
+void Card::setCaption(const QString& caption) { m_caption->setText(caption); }
+
+void Card::setCancelTip(const QString& tip) { m_cancel->setToolTip(tip); }
+
 void Card::put(ValueField* field,
                FieldId id,
                const Limits& limits,

@@ -20,7 +20,7 @@ struct SurfaceSpot {
 // How a tape lies at a spot: level, as round a waist or a hip, or straight
 // across a limb however the limb is held, as round an arm; or along the skin from
 // one spot to the next, as from the hip to the knee.
-enum class TapeLie { Level, Across, Along };
+enum class TapeLie : uint8_t { Level, Across, Along };
 
 // How many spots a tape along the skin may go through: far more than anyone clicks,
 // and few enough that a file holding it is read at once.

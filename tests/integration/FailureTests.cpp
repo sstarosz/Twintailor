@@ -297,7 +297,8 @@ TEST_CASE("an undo or a redo that runs out of memory changes nothing") {
                 REQUIRE(editor.undo());
             }
             const auto width = [&] { return *asNumber(editor.document().get(start.width).value); };
-            const double before = redoing ? 100.0 : 90.0, after = redoing ? 90.0 : 100.0;
+            const double before = redoing ? 100.0 : 90.0;
+            const double after = redoing ? 90.0 : 100.0;
             const std::uint64_t step = editor.step();
             bool failed = false;
             try {
@@ -415,7 +416,8 @@ TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outli
             other.set(start.width, Expr(70));
             const double before = *asNumber(editor.document().get(start.width).value);
             const std::uint64_t version = editor.version();
-            bool failed = false, reached = false;
+            bool failed = false;
+            bool reached = false;
             {
                 const MemoryFailsAt memory(after);
                 try {
@@ -517,7 +519,8 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
     }
     const Result shapes = evaluate(start.doc);
     for (long after = 0;; ++after) {
-        bool failed = false, reached = false;
+        bool failed = false;
+        bool reached = false;
         std::string problem;
         {
             const MemoryFailsAt memory(after);
@@ -654,7 +657,8 @@ TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for 
     cloth.leaveOut({1});
     asksIn(5);
     cloth.leaveOut({});
-    const long first = asksIn(20), later = asksIn(40);
+    const long first = asksIn(20);
+    const long later = asksIn(40);
     std::printf("      taken back, the cloth asked for memory %ld times in 20 steps and %ld times in the next 40\n", first, later);
     EXPECT((later < 6), "less than once in ten steps");
 }

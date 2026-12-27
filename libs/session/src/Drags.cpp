@@ -16,7 +16,8 @@ namespace twintailor::session {
 
 Offset movedOn(const Offset& was,
                Vec2 by) {
-    const std::optional<double> x = asNumber(was.x), y = asNumber(was.y);
+    const std::optional<double> x = asNumber(was.x);
+    const std::optional<double> y = asNumber(was.y);
     return x && y ? Offset{Expr(*x + by.x), Expr(*y + by.y)} : was;
 }
 
@@ -101,7 +102,8 @@ std::optional<OpRef<Curve>> arcOf(const Document& doc,
 
 std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape,
                                                                   const Edge& edge) {
-    const Vec2 start = shape.vertices[edge.start].position, end = shape.vertices[edge.end].position;
+    const Vec2 start = shape.vertices[edge.start].position;
+    const Vec2 end = shape.vertices[edge.end].position;
     const auto tenth = [](double v) { return std::round(v * 10.0) / 10.0; };
     if (edge.arc) {
         const std::optional<CubicCurve> follow = cubicFromArc(shape, edge);

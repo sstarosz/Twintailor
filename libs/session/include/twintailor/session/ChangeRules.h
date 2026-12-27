@@ -5,14 +5,14 @@
 namespace twintailor::session {
 
 // An edit that was begun (Session::begin): what is run in it is one undo step.
-struct Edit {
+struct [[nodiscard]] Edit {
     std::uint64_t number = 0;
     friend bool operator==(const Edit&,
                            const Edit&) = default;
 };
 
 // What a change may do to the document's problems.
-enum class IfItBreaks {
+enum class IfItBreaks : uint8_t {
     Refuse,      // a change that breaks something that works, or adds a problem, is not made
     Allow,       // made anyway: adding or removing things, where a problem is the honest result; but a layer
                  // it adds that does not work itself is not added: an operation on the table that is refused adds no layer
@@ -24,10 +24,10 @@ enum class IfItBreaks {
 // (putting on another avatar, measuring again) changes an outline only if a
 // formula uses a measurement that is now another length or is gone. A particle
 // distance makes another mesh of the same outlines.
-enum class Touches { Shapes, PlacementOnly, Measurements, MeshOnly };
+enum class Touches : uint8_t { Shapes, PlacementOnly, Measurements, MeshOnly };
 
 // Which way a panel grows when a change reshapes it.
-enum class Grows {
+enum class Grows : uint8_t {
     // Its sewn edges stay where they are, on the table and in space: a field or
     // a formula made a skirt longer, and it grows at the hem.
     AwayFromSeams,

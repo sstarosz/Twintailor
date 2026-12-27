@@ -1,6 +1,7 @@
 #pragma once
 // In table cm.
 
+#include <cstdint>
 #include <array>
 #include <optional>
 #include <vector>
@@ -24,7 +25,7 @@ std::optional<Vec2> middleOfPanels(const Document& doc,
                                    const Result& shapes,
                                    const std::vector<PanelId>& panels);
 
-enum class TableHandle {
+enum class TableHandle : uint8_t {
     Middle,  // Scale: evenly
     AlongX,  // Scale: the panel's own x
     AlongY,  // Scale: the panel's own y

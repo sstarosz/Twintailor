@@ -169,7 +169,8 @@ std::optional<Inward> inwardAt(const PanelMesh& panel,
             continue;
         }
         const std::size_t k = std::clamp<std::size_t>(static_cast<std::size_t>(found - edge.points.begin()), 1, edge.points.size() - 2);
-        const uint32_t a = edge.points[k - 1], b = edge.points[k + 1];
+        const uint32_t a = edge.points[k - 1];
+        const uint32_t b = edge.points[k + 1];
         const Vec2 flatAlong = panel.points[b] - panel.points[a];
         const double span = std::hypot(flatAlong.x, flatAlong.y);
         if (span < 1e-9) {
@@ -215,8 +216,8 @@ void findTurnedSeams(const Document& doc,
         if (!isOnSideOfNarrow(mesh.panels[stitch.panelA], stitch.pointA) && !isOnSideOfNarrow(mesh.panels[stitch.panelB], stitch.pointB)) {
             continue;
         }
-        const std::optional<Inward> a = inwardAt(mesh.panels[stitch.panelA], at[stitch.panelA], stitch.pointA),
-                                    b = inwardAt(mesh.panels[stitch.panelB], at[stitch.panelB], stitch.pointB);
+        const std::optional<Inward> a = inwardAt(mesh.panels[stitch.panelA], at[stitch.panelA], stitch.pointA);
+        const std::optional<Inward> b = inwardAt(mesh.panels[stitch.panelB], at[stitch.panelB], stitch.pointB);
         if (!a || !b) {
             continue;
         }
@@ -250,14 +251,21 @@ Mark whereTheyMeet(const std::array<Vec3, 3>& one,
     std::vector<Vec3> met;
     for (const auto& [sides, face] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
         for (std::size_t k = 0; k < 3; ++k) {
-            const Vec3 p = (*sides)[k], q = (*sides)[(k + 1) % 3], a = (*face)[0], ab = (*face)[1] - a, ac = (*face)[2] - a,
-                       normal = cross(ab, ac);
-            const double dp = dot(p - a, normal), dq = dot(q - a, normal), whole = dot(normal, normal);
+            const Vec3 p = (*sides)[k];
+            const Vec3 q = (*sides)[(k + 1) % 3];
+            const Vec3 a = (*face)[0];
+            const Vec3 ab = (*face)[1] - a;
+            const Vec3 ac = (*face)[2] - a;
+            const Vec3 normal = cross(ab, ac);
+            const double dp = dot(p - a, normal);
+            const double dq = dot(q - a, normal);
+            const double whole = dot(normal, normal);
             if (dp * dq >= 0.0 || whole < 1e-18) {
                 continue;
             }
             const Vec3 x = p + (q - p) * (dp / (dp - dq)) - a;
-            const double v = dot(cross(x, ac), normal) / whole, w = dot(cross(ab, x), normal) / whole;
+            const double v = dot(cross(x, ac), normal) / whole;
+            const double w = dot(cross(ab, x), normal) / whole;
             if (v >= 0.0 && w >= 0.0 && v + w <= 1.0) {
                 met.push_back(a + x);
             }
@@ -286,7 +294,8 @@ void findCrossings(ClothMesh mesh,
     at.push_back(skin.points);
     std::set<std::pair<std::size_t, std::size_t>> shown;
     for (const auto& pair : testing::crossingPairs(mesh, at)) {
-        const bool one = pair.first.panel == body, other = pair.second.panel == body;
+        const bool one = pair.first.panel == body;
+        const bool other = pair.second.panel == body;
         if (one && other) {
             continue;
         }
@@ -366,7 +375,8 @@ Played play(const Garment& garment,
         }
     }
     Cloth cloth(mesh, opened);
-    std::vector<uint32_t> leftOut, frozen;
+    std::vector<uint32_t> leftOut;
+    std::vector<uint32_t> frozen;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
         if (std::ranges::contains(garment.inactive, mesh.panels[p].panel)) {
             leftOut.push_back(p);
@@ -378,7 +388,8 @@ Played play(const Garment& garment,
     Played played;
     double stepping = 0.0;  // seconds of the clock
     int steps = 0;
-    double sewnAfter = -1.0, lately = 0.0;
+    double sewnAfter = -1.0;
+    double lately = 0.0;
     int stepsLately = 0;
     const auto run = [&](double until, auto&& before) {
         const double late = until - 0.25 * (until - cloth.time());
@@ -572,7 +583,8 @@ struct Seeing {
           colour(depth.size(), behind),
           scale(finer * tileWide / eye.wide),
           middle(eye.to) {
-        const double yaw = eye.yaw * std::numbers::pi / 180.0, pitch = 8.0 * std::numbers::pi / 180.0;
+        const double yaw = eye.yaw * std::numbers::pi / 180.0;
+        const double pitch = 8.0 * std::numbers::pi / 180.0;
         right = {std::cos(yaw), 0.0, -std::sin(yaw)};
         toEye = {std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
         up = cross(toEye, right);
@@ -587,7 +599,8 @@ struct Seeing {
               const std::vector<std::array<uint32_t, 3>>& triangles,
               Rgb front,
               Rgb back) {
-        std::vector<Vec3> normals(at.size()), places;
+        std::vector<Vec3> normals(at.size());
+        std::vector<Vec3> places;
         for (const auto& t : triangles) {
             const Vec3 normal = cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
             for (const uint32_t corner : t) {
@@ -599,20 +612,24 @@ struct Seeing {
         }
         const Vec3 light = normalized(toEye + up * 0.55 + right * 0.45);
         for (const auto& t : triangles) {
-            const Vec3 a = places[t[0]], b = places[t[1]], c = places[t[2]];
+            const Vec3 a = places[t[0]];
+            const Vec3 b = places[t[1]];
+            const Vec3 c = places[t[2]];
             const double area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
             if (!(std::abs(area) > 1e-9)) {
                 continue;
             }
             const bool isFront = area < 0.0;  // counter-clockwise, with y downwards
-            const int left = std::max(0, static_cast<int>(std::min({a.x, b.x, c.x}))),
-                      last = std::min(finer * tileWide - 1, static_cast<int>(std::max({a.x, b.x, c.x})) + 1);
-            const int top = std::max(0, static_cast<int>(std::min({a.y, b.y, c.y}))),
-                      lowest = std::min(finer * tileHigh - 1, static_cast<int>(std::max({a.y, b.y, c.y})) + 1);
+            const int left = std::max(0, static_cast<int>(std::min({a.x, b.x, c.x})));
+            const int last = std::min(finer * tileWide - 1, static_cast<int>(std::max({a.x, b.x, c.x})) + 1);
+            const int top = std::max(0, static_cast<int>(std::min({a.y, b.y, c.y})));
+            const int lowest = std::min(finer * tileHigh - 1, static_cast<int>(std::max({a.y, b.y, c.y})) + 1);
             for (int y = top; y <= lowest; ++y) {
                 for (int x = left; x <= last; ++x) {
-                    const double px = x + 0.5 - a.x, py = y + 0.5 - a.y;
-                    const double v = (px * (c.y - a.y) - (c.x - a.x) * py) / area, w = ((b.x - a.x) * py - px * (b.y - a.y)) / area;
+                    const double px = x + 0.5 - a.x;
+                    const double py = y + 0.5 - a.y;
+                    const double v = (px * (c.y - a.y) - (c.x - a.x) * py) / area;
+                    const double w = ((b.x - a.x) * py - px * (b.y - a.y)) / area;
                     if (v < 0.0 || w < 0.0 || v + w > 1.0) {
                         continue;
                     }
@@ -632,7 +649,8 @@ struct Seeing {
         }
     }
     bool inFront(Vec3 place) const {
-        const int x = static_cast<int>(place.x), y = static_cast<int>(place.y);
+        const int x = static_cast<int>(place.x);
+        const int y = static_cast<int>(place.y);
         if (x < 0 || y < 0 || x >= finer * tileWide || y >= finer * tileHigh) {
             return false;
         }
@@ -677,7 +695,8 @@ void paint(Canvas& canvas,
     const double radius = finer * (eye.wide < 45.0 ? 2.6 : 1.5);
     std::vector<std::pair<Vec3, Fault>> dots;
     for (const Mark& mark : seen.marks) {
-        const Vec3 from = seeing.seen(mark.from), to = seeing.seen(mark.to);
+        const Vec3 from = seeing.seen(mark.from);
+        const Vec3 to = seeing.seen(mark.to);
         const int steps = 1 + static_cast<int>(length(to - from) / radius);
         for (int k = 0; k <= steps; ++k) {
             dots.emplace_back(from + (to - from) * (static_cast<double>(k) / steps), mark.fault);
@@ -757,7 +776,8 @@ double chanceOf(const std::vector<double>& before,
     std::vector<double> all(before);
     all.insert(all.end(), now.begin(), now.end());
     const auto more = [&] {
-        double first = 0.0, second = 0.0;
+        double first = 0.0;
+        double second = 0.0;
         for (std::size_t k = 0; k < all.size(); ++k) {
             (k < before.size() ? first : second) += all[k];
         }
@@ -771,7 +791,7 @@ double chanceOf(const std::vector<double>& before,
         for (std::size_t k = all.size(); k > 1; --k) {
             std::swap(all[k - 1], all[numbers() % k]);
         }
-        asMuch += more() >= found - 1e-9;
+        asMuch += static_cast<int>(more() >= found - 1e-9);
     }
     return static_cast<double>(asMuch) / (deals + 1);
 }
@@ -912,7 +932,12 @@ Canvas pictureOf(const std::string& title,
                  const std::vector<Finding>& findings,
                  const BodySurface& skin,
                  const std::string& first) {
-    constexpr int gap = 8, columns = 5, titleHigh = 26, line = 20, headHigh = 38, legendHigh = 24;
+    constexpr int gap = 8;
+    constexpr int columns = 5;
+    constexpr int titleHigh = 26;
+    constexpr int line = 20;
+    constexpr int headHigh = 38;
+    constexpr int legendHigh = 24;
     const int rows = before ? 2 : 1;
     const int top = titleHigh + static_cast<int>(findings.size()) * line + 10;
     Canvas canvas(columns * (tileWide + gap) + gap, top + rows * (headHigh + tileHigh + gap) + legendHigh);
@@ -928,7 +953,8 @@ Canvas pictureOf(const std::string& title,
                                              : Rgb{170, 174, 184});
     }
 
-    Vec3 low{1e9, 1e9, 1e9}, high{-1e9, -1e9, -1e9};
+    Vec3 low{1e9, 1e9, 1e9};
+    Vec3 high{-1e9, -1e9, -1e9};
     for (const Look* const look : {&now, before ? &*before : &now}) {
         for (const Piece& piece : look->starts[0].pieces) {
             for (const Vec3& p : piece.at) {
@@ -978,7 +1004,8 @@ Canvas pictureOf(const std::string& title,
         const Look& look = mine ? now : *before;
         for (std::size_t k = 0; k < shown.size(); ++k) {
             const std::size_t start = shown[k].start[mine ? 1 : 0];
-            const int left = gap + static_cast<int>(k) * (tileWide + gap), at = top + row * (headHigh + tileHigh + gap);
+            const int left = gap + static_cast<int>(k) * (tileWide + gap);
+            const int at = top + row * (headHigh + tileHigh + gap);
             canvas.write(((mine ? name : other) + ": " + shown[k].says).substr(0, tileWide / 12), left, at, 2,
                          mine ? Rgb{140, 220, 255} : words);
             const Seen& seen = look.starts[start];
@@ -1010,9 +1037,11 @@ std::optional<double> numberIn(const char* text) {
 int main(int argc,
          char** argv) {
     std::filesystem::path folder;
-    std::string name = "now", beside;
+    std::string name = "now";
+    std::string beside;
     std::vector<Garment> garments;
-    std::optional<double> seconds, starts;
+    std::optional<double> seconds;
+    std::optional<double> starts;
     double from = 0.0;
     bool onlyKept = false;
     for (int i = 1; i < argc; ++i) {

@@ -43,7 +43,8 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
         // the cloth there faces out of the fold, away from both its sides, by as much as the faces cancel. A
         // fold turned towards the front has the cloth's front inside it, so there the front faces into the fold.
         // On a crease, out of the fold is square to the crease's line there, however the triangles round it lie.
-        std::vector<char> towardsFront(panel.points.size(), 0), creased(panel.points.size(), 0);
+        std::vector<char> towardsFront(panel.points.size(), 0);
+        std::vector<char> creased(panel.points.size(), 0);
         std::vector<Vec3> along(panel.points.size());
         for (const Hinge& hinge : panel.hinges) {
             if (hinge.a >= creased.size() || hinge.b >= creased.size() || hinge.crease >= panel.creases.size()) {
@@ -91,7 +92,8 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
     };
     std::vector<Member> members;
     for (const Stitch& stitch : mesh.stitches) {
-        const std::size_t a = stitch.panelA, b = stitch.panelB;
+        const std::size_t a = stitch.panelA;
+        const std::size_t b = stitch.panelB;
         if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) {
             continue;
         }
@@ -116,7 +118,8 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
     const auto repeated = std::ranges::unique(members, {}, order);
     members.erase(repeated.begin(), repeated.end());
 
-    std::vector<Vec3> shared(first.back()), away(first.back());
+    std::vector<Vec3> shared(first.back());
+    std::vector<Vec3> away(first.back());
     std::vector<double> around(first.back(), 0.0);
     for (const Member& m : members) {
         const auto [group, flipped] = firstOfGroup(first[m.panel] + m.point);

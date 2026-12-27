@@ -145,7 +145,9 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
 }
 
 TEST_CASE("a run that left a log gets a report with it and the pattern last copied; the last few stay") {
-    const std::string folder = emptyFolder("report"), run = folder + "/run", reports = folder + "/crash-reports";
+    const std::string folder = emptyFolder("report");
+    const std::string run = folder + "/run";
+    const std::string reports = folder + "/crash-reports";
     std::filesystem::create_directories(filePath(run));
     EXPECT((!keepCrashReport(run, reports, "2026-01-01")), "no log, no report");
     EXPECT((!there(reports)), "and nothing made");

@@ -166,8 +166,11 @@ TEST_CASE("an OBJ read back has the particles where they are and the same triang
     REQUIRE(loaded.has_value());
     REQUIRE(loaded->points.size() == made.particles);
     REQUIRE(loaded->triangles.size() == made.triangles);
-    std::size_t point = 0, triangle = 0, first = 0;
-    bool there = true, same = true;
+    std::size_t point = 0;
+    std::size_t triangle = 0;
+    std::size_t first = 0;
+    bool there = true;
+    bool same = true;
     for (std::size_t p = 0; p < made.mesh.panels.size(); ++p) {
         for (const Vec3& at : made.positions[p]) {
             there = there && length(loaded->points[point++] - at) < 1e-5;
@@ -258,13 +261,15 @@ TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square f
     const Meshed made(start.doc);
     const Read read(objOf(start.doc, made.mesh, made.positions).text);
     REQUIRE(read.vt.size() == made.particles);
-    Vec2 low{1e9, 1e9}, high{-1e9, -1e9};
+    Vec2 low{1e9, 1e9};
+    Vec2 high{-1e9, -1e9};
     for (const Vec2& uv : read.vt) {
         low = {std::min(low.x, uv.x), std::min(low.y, uv.y)}, high = {std::max(high.x, uv.x), std::max(high.y, uv.y)};
     }
     EXPECT((low.x >= 0.0 && low.y >= 0.0 && high.x <= 1.0 && high.y <= 1.0), "every one inside the square");
     // Where the table has each particle: its panel turned about its origin, then moved.
-    Vec2 min{1e9, 1e9}, max{-1e9, -1e9};
+    Vec2 min{1e9, 1e9};
+    Vec2 max{-1e9, -1e9};
     std::vector<Vec2> onTable;
     for (const PanelMesh& panel : made.mesh.panels) {
         const Panel& placed = start.doc.get(panel.panel);
@@ -275,7 +280,9 @@ TEST_CASE("an OBJ's UVs are the pattern as it lies on the table, in the square f
             max = {std::max(max.x, onTable.back().x), std::max(max.y, onTable.back().y)};
         }
     }
-    const double width = max.x - min.x, height = max.y - min.y, side = std::max(width, height);
+    const double width = max.x - min.x;
+    const double height = max.y - min.y;
+    const double side = std::max(width, height);
     EXPECT(std::abs((high.x - low.x) - width / side) < 1e-5, "as wide a part of the square as of the layout");
     EXPECT(std::abs((high.x - low.x) / (high.y - low.y) - width / height) < 1e-4, "the layout keeps its proportions");
     bool there = true;
@@ -368,7 +375,8 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
         EXPECT(agree, "the normals point the way the corners run");
         return normalized(sum);
     };
-    const Vec3 a = facing(read.groups[0]), b = facing(read.groups[1]);
+    const Vec3 a = facing(read.groups[0]);
+    const Vec3 b = facing(read.groups[1]);
     EXPECT((a.z > 0.5 && b.z > 0.5), "both fronts out, away from the body");
     EXPECT(length(Vec3{-a.x, a.y, a.z} - b) < 1e-4, "one the mirror image of the other");
 }
@@ -400,10 +408,12 @@ TEST_CASE(
     double stretched = 0.0;
     std::map<std::pair<std::size_t, std::size_t>, int> edges;
     std::set<std::array<std::size_t, 3>> faces;
-    bool threeVertices = true, onceEach = true;
+    bool threeVertices = true;
+    bool onceEach = true;
     for (const auto& face : read.groups[0].faces) {
         for (int c = 0; c < 3; ++c) {
-            const std::size_t a = face[c], b = face[(c + 1) % 3];
+            const std::size_t a = face[c];
+            const std::size_t b = face[(c + 1) % 3];
             stretched = std::max(stretched, length(read.v[a] - read.v[b]) - 2.0 * length(flat.points[a] - flat.points[b]));
             ++edges[{std::min(a, b), std::max(a, b)}];
         }

@@ -138,7 +138,7 @@ void spreadOverWorkers(std::size_t count,
                        void (*call)(const void*, std::size_t),
                        const void* work,
                        WhenBusy whenBusy) {
-    const bool timed = recorder.to && std::this_thread::get_id() == recorder.caller;
+    const bool timed = recorder.to != nullptr && std::this_thread::get_id() == recorder.caller;
     if (!timed) {
         if (recorder.lastFirst) {
             for (std::size_t i = count; i-- > 0;) {
@@ -371,20 +371,23 @@ Cost costOf(const Kept& kept,
             std::size_t threads,
             bool asItTook) {
     Cost cost;
-    double shared = 0.0, sharedHere = 0.0,
-           alone = 0.0;  // ms that wait: rounds, as they are dealt out and as they were timed, and one core's work
+    double shared = 0.0;
+    double sharedHere = 0.0;
+    double alone = 0.0;  // ms that wait: rounds, as they are dealt out and as they were timed, and one core's work
     std::size_t first = 0;
     for (std::size_t r = 0; r < kept.least.rounds.size(); ++r) {
         const Round& round = kept.least.rounds[r];
         const PartTimes& said = kept.least.parts[r];
         alone += round.before / 1000.0;
         cost.alone += round.before / 1000.0 / steps;
-        double all = 0.0, ofPieces = 0.0;
+        double all = 0.0;
+        double ofPieces = 0.0;
         for (std::size_t k = 0; k < stepParts; ++k) {
             all += said[k], ofPieces += byPieces(k) ? said[k] : 0.0;
         }
         if (all > 0.0) {
-            const double later = std::clamp(sharedHere + alone - all, 0.0, static_cast<double>(round.before) / 1000.0), now = alone - later;
+            const double later = std::clamp(sharedHere + alone - all, 0.0, static_cast<double>(round.before) / 1000.0);
+            const double now = alone - later;
             const bool apart = ofPieces > 0.0 && ofPieces < all;
             for (std::size_t k = 0; k < stepParts; ++k) {
                 cost.parts[k] += (apart ? (byPieces(k) ? shared * said[k] / ofPieces : now * said[k] / (all - ofPieces))
@@ -529,8 +532,8 @@ void print(const std::string& name,
         std::printf("  Whole steps here, %u cores: middle %.2f, least %.2f of %zu runs", machine, middleOf(real->second.wholes),
                     std::ranges::min(real->second.wholes), real->second.wholes.size());
         if (modelled != now.end()) {
-            const Cost took = costOf(real->second, steps, threadsOf(machine), true),
-                       dealt = costOf(modelled->second, steps, threadsOf(machine), false);
+            const Cost took = costOf(real->second, steps, threadsOf(machine), true);
+            const Cost dealt = costOf(modelled->second, steps, threadsOf(machine), false);
             std::printf(". The pieces take %.2f times as long side by side as one after another", took.pieces / dealt.pieces);
         }
         std::printf(".\n");
@@ -549,11 +552,14 @@ int main(int argc,
          char** argv) {
     const unsigned machine = std::thread::hardware_concurrency();
     std::filesystem::path folder;
-    std::string name = "now", beside;
-    std::vector<unsigned> samples, cores;
+    std::string name = "now";
+    std::string beside;
+    std::vector<unsigned> samples;
+    std::vector<unsigned> cores;
     unsigned runs = 5;
     std::optional<double> distance;
-    bool byPart = false, counted = false;
+    bool byPart = false;
+    bool counted = false;
     std::string only;
     for (int i = 1; i < argc; ++i) {
         const std::string_view word = argv[i];

@@ -30,13 +30,17 @@ std::array<double, 3> nearestOnTriangle(Vec3 p,
                                         Vec3 a,
                                         Vec3 b,
                                         Vec3 c) {
-    const Vec3 ab = b - a, ac = c - a, ap = p - a;
-    const double d1 = dot(ab, ap), d2 = dot(ac, ap);
+    const Vec3 ab = b - a;
+    const Vec3 ac = c - a;
+    const Vec3 ap = p - a;
+    const double d1 = dot(ab, ap);
+    const double d2 = dot(ac, ap);
     if (d1 <= 0.0 && d2 <= 0.0) {
         return {1.0, 0.0, 0.0};
     }
     const Vec3 bp = p - b;
-    const double d3 = dot(ab, bp), d4 = dot(ac, bp);
+    const double d3 = dot(ab, bp);
+    const double d4 = dot(ac, bp);
     if (d3 >= 0.0 && d4 <= d3) {
         return {0.0, 1.0, 0.0};
     }
@@ -46,7 +50,8 @@ std::array<double, 3> nearestOnTriangle(Vec3 p,
         return {1.0 - v, v, 0.0};
     }
     const Vec3 cp = p - c;
-    const double d5 = dot(ab, cp), d6 = dot(ac, cp);
+    const double d5 = dot(ab, cp);
+    const double d6 = dot(ac, cp);
     if (d6 >= 0.0 && d5 <= d6) {
         return {0.0, 0.0, 1.0};
     }
@@ -73,8 +78,12 @@ std::array<double, 2> nearestOnSides(Vec3 p1,
                                      Vec3 q1,
                                      Vec3 p2,
                                      Vec3 q2) {
-    const Vec3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
-    const double a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+    const Vec3 d1 = q1 - p1;
+    const Vec3 d2 = q2 - p2;
+    const Vec3 r = p1 - p2;
+    const double a = dot(d1, d1);
+    const double e = dot(d2, d2);
+    const double f = dot(d2, r);
     constexpr double none = 1e-18;
     if (a <= none && e <= none) {
         return {0.0, 0.0};
@@ -86,7 +95,8 @@ std::array<double, 2> nearestOnSides(Vec3 p1,
     if (e <= none) {
         return {std::clamp(-c / a, 0.0, 1.0), 0.0};
     }
-    const double b = dot(d1, d2), denom = a * e - b * b;
+    const double b = dot(d1, d2);
+    const double denom = a * e - b * b;
     double s = denom > none * a * e ? std::clamp((b * f - c * e) / denom, 0.0, 1.0) : 0.0;  // side by side: any place will do
     double t = (b * s + f) / e;
     if (t < 0.0) {
@@ -104,9 +114,14 @@ constexpr double rounding = 1e-6;  // cm
 bool surelyApart(const Touch& touch,
                  std::span<const Vec3> at,
                  double far) {
-    const Vec3 a = at[touch.who[0]], b = at[touch.who[1]], c = at[touch.who[2]], d = at[touch.who[3]];
-    constexpr double third = 1.0 / 3.0, andRounding = 1.0 + 1e-9;
-    double gap = 0.0, squared = 0.0;
+    const Vec3 a = at[touch.who[0]];
+    const Vec3 b = at[touch.who[1]];
+    const Vec3 c = at[touch.who[2]];
+    const Vec3 d = at[touch.who[3]];
+    constexpr double third = 1.0 / 3.0;
+    constexpr double andRounding = 1.0 + 1e-9;
+    double gap = 0.0;
+    double squared = 0.0;
     if (touch.sides) {
         const Vec3 way = (a + b - c - d) * 0.5;
         squared = dot(way, way);
@@ -184,7 +199,10 @@ AtParticles AtParticles::of(std::size_t particles,
 
 Nearest nearestOf(const Touch& touch,
                   std::span<const Vec3> at) {
-    const Vec3 a = at[touch.who[0]], b = at[touch.who[1]], c = at[touch.who[2]], d = at[touch.who[3]];
+    const Vec3 a = at[touch.who[0]];
+    const Vec3 b = at[touch.who[1]];
+    const Vec3 c = at[touch.who[2]];
+    const Vec3 d = at[touch.who[3]];
     Nearest nearest;
     if (touch.sides) {
         const std::array<double, 2> along = nearestOnSides(a, b, c, d);
@@ -200,9 +218,11 @@ Nearest nearestOf(const Touch& touch,
 // Which of the eight a box reaches into, a bit for each.
 inline uint32_t Nearby::Eight::met(const std::array<float, 3>& from,
                                    const std::array<float, 3>& to) const {
-    __m128 one = _mm_castsi128_ps(_mm_set1_epi32(-1)), other = one;
+    __m128 one = _mm_castsi128_ps(_mm_set1_epi32(-1));
+    __m128 other = one;
     for (std::size_t k = 0; k < 3; ++k) {
-        const __m128 least = _mm_set1_ps(from[k]), most = _mm_set1_ps(to[k]);
+        const __m128 least = _mm_set1_ps(from[k]);
+        const __m128 most = _mm_set1_ps(to[k]);
         one =
             _mm_and_ps(one, _mm_and_ps(_mm_cmple_ps(_mm_loadu_ps(low[k].data()), most), _mm_cmpge_ps(_mm_loadu_ps(high[k].data()), least)));
         other = _mm_and_ps(
@@ -357,7 +377,8 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces,
         return;
     }
     // The particles next to each in the mesh: those near it in its sheet's pattern, and those of what it is sewn to.
-    std::vector<std::vector<uint32_t>> nextTo(count), sewnNear(count);  // and the particle itself with what is next to it by a seam
+    std::vector<std::vector<uint32_t>> nextTo(count);
+    std::vector<std::vector<uint32_t>> sewnNear(count);  // and the particle itself with what is next to it by a seam
     std::vector<uint32_t> across(count);
     std::ranges::iota(across, uint32_t{0});
     std::ranges::sort(across, {}, [&](uint32_t i) { return std::pair{pattern.sheet[i], pattern.flat[i].x}; });
@@ -501,7 +522,9 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces,
         }
         std::vector<std::vector<Neighbour>> made(asking.size());
         inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t) {
-            std::vector<uint32_t> near, passed, left;
+            std::vector<uint32_t> near;
+            std::vector<uint32_t> passed;
+            std::vector<uint32_t> left;
             std::vector<std::array<Vec2, 2>> creases;  // near what asks
             const auto gather = [&](const std::vector<std::vector<uint32_t>>& next, std::size_t n, std::vector<uint32_t>& into) {
                 into.clear();
@@ -522,7 +545,8 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces,
                 std::ranges::set_difference(near, passed, std::back_inserter(left));
                 const Vec2 middle =
                     laidFlat(asking[n]) * (static_cast<double>(asked.front().size()) / static_cast<double>(asking[n].size()));
-                const double corners = static_cast<double>(asked.front().size()), reach = 4.0 * pattern.neighbours;
+                const auto corners = static_cast<double>(asked.front().size());
+                const double reach = 4.0 * pattern.neighbours;
                 const Vec2 here = middle * (1.0 / corners);
                 creases.clear();
                 for (const auto& [a, b] : pattern.creased) {
@@ -535,7 +559,8 @@ Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces,
                     if ((itself && other <= n) || !inOneLayer(asking[n], asked[other])) {
                         continue;  // beside a crease the search lists it like any other cloth
                     }
-                    const Vec2 there = laidFlat(asked[other]), way = there - middle;
+                    const Vec2 there = laidFlat(asked[other]);
+                    const Vec2 way = there - middle;
                     if (std::ranges::none_of(creases, [&](const std::array<Vec2, 2>& crease) {
                             return crosses(here, there * (1.0 / corners), crease[0], crease[1]);
                         })) {
@@ -571,7 +596,8 @@ void Nearby::findSidesOfFaces(const std::atomic<bool>* stop) {
     m_sidesOfFace.assign(m_faces.size(), {none, none, none});
     for (uint32_t f = 0; f < m_faces.size(); ++f) {
         for (std::size_t k = 0; k < 3; ++k) {
-            const uint32_t a = m_faces[f][k], b = m_faces[f][(k + 1) % 3];
+            const uint32_t a = m_faces[f][k];
+            const uint32_t b = m_faces[f][(k + 1) % 3];
             const std::pair wanted{std::min(a, b), std::max(a, b)};
             const auto found = std::ranges::lower_bound(inOrder, wanted, {}, ends);
             if (found == inOrder.end() || ends(*found) != wanted) {
@@ -654,7 +680,8 @@ void Nearby::eachPair(const Groups& asking,
             std::array<Asking, 8> ones;
             std::size_t many = 0;
             constexpr float far = std::numeric_limits<float>::infinity();
-            std::array<float, 3> low{far, far, far}, high{-far, -far, -far};
+            std::array<float, 3> low{far, far, far};
+            std::array<float, 3> high{-far, -far, -far};
             for (uint32_t i = 0; i < 8; ++i) {
                 if (!(eight.low[0][i] <= eight.high[0][i])) {
                     continue;
@@ -751,7 +778,8 @@ bool Nearby::isOfSearch(const Touch& touch,
     }
     const auto boxOf = [&](std::span<const uint32_t> corners) {
         std::array<std::array<float, 3>, 2> box{};
-        Vec3 low = at[corners[0]], high = low;
+        Vec3 low = at[corners[0]];
+        Vec3 high = low;
         for (const uint32_t i : corners) {
             const Vec3 round{m_further[i], m_further[i], m_further[i]};
             low = lowest(low, at[i] - round), high = highest(high, at[i] + round);
@@ -761,7 +789,8 @@ bool Nearby::isOfSearch(const Touch& touch,
     };
     const std::span<const uint32_t> who = touch.who;
     const std::size_t second = touch.sides ? 2 : 1;
-    std::array<std::array<float, 3>, 2> asks = boxOf(who.first(second)), other = boxOf(who.subspan(second));
+    std::array<std::array<float, 3>, 2> asks = boxOf(who.first(second));
+    std::array<std::array<float, 3>, 2> other = boxOf(who.subspan(second));
     if (touch.sides && m_bySide.placeOf[touch.which[0]] > m_bySide.placeOf[touch.which[1]]) {
         std::swap(asks, other);
     }
@@ -881,8 +910,9 @@ bool Nearby::surelyBeside(uint32_t side,
                           double far) const {
     const auto& [a, b, c] = m_faces[face];
     const Vec3 facing = cross(at[b] - at[a], at[c] - at[a]);
-    const double one = dot(at[m_sides[side][0]] - at[a], facing), other = dot(at[m_sides[side][1]] - at[a], facing),
-                 least = std::min(std::abs(one), std::abs(other));
+    const double one = dot(at[m_sides[side][0]] - at[a], facing);
+    const double other = dot(at[m_sides[side][1]] - at[a], facing);
+    const double least = std::min(std::abs(one), std::abs(other));
     return one * other > 0.0 && least * least > far * far * dot(facing, facing);
 }
 
@@ -899,7 +929,8 @@ bool Nearby::isBefore(const Touch& a,
 
 // By the first of each pair, then those of each first among themselves: laid out by blocks of firsts, and each block put in order.
 void Nearby::putInOrder() {
-    const std::size_t particles = m_leftOut.size(), firsts = particles + m_sides.size();
+    const std::size_t particles = m_leftOut.size();
+    const std::size_t firsts = particles + m_sides.size();
     constexpr std::size_t inABlock = 256;
     const std::size_t blocks = firsts / inABlock + 1;
     const auto blockOf = [&](const Touch& touch) { return (touch.which[0] + (touch.sides ? particles : 0)) / inABlock; };
@@ -970,12 +1001,10 @@ void Nearby::eachNear(const Groups& asking,
     if (!(eight.low[0][i] <= eight.high[0][i])) {
         return;
     }
-    const Passed *passed = passedBy ? passedBy->passed.data() + passedBy->first[place] : nullptr, *const last =
-                                                                                                      passedBy
-                                                                                                          ? passedBy->passed.data() +
-                                                                                                                passedBy->first[place + 1]
-                                                                                                          : nullptr;
-    std::array<float, 3> low{}, high{};
+    const Passed* passed = passedBy ? passedBy->passed.data() + passedBy->first[place] : nullptr;
+    const Passed* const last = passedBy ? passedBy->passed.data() + passedBy->first[place + 1] : nullptr;
+    std::array<float, 3> low{};
+    std::array<float, 3> high{};
     double boxFor = -1.0;
     const auto box = [&] {
         if (boxFor == within) {
@@ -1025,7 +1054,8 @@ double mostOf(const Corners& corners,
 // the one of them that moved further.
 const Finds<Nearby::Pierce>& Nearby::movedMayPierce(std::span<const double> moved,
                                                     double than) {
-    const std::size_t sides = m_sides.size(), count = sides + m_faces.size();
+    const std::size_t sides = m_sides.size();
+    const std::size_t count = sides + m_faces.size();
     m_movedPiercing.ready(stretchesOf(count), 8 * m_leftOut.size());
     inStretches(count, [&](std::size_t from, std::size_t to, std::size_t stretch) {
         Finds<Pierce>::Into found(m_movedPiercing, stretch);
@@ -1054,7 +1084,8 @@ bool Nearby::isPair(std::span<const Vec3> at,
     if (side == none || other == none) {
         return false;
     }
-    const uint32_t place = m_bySide.placeOf[side], there = m_bySide.placeOf[other];
+    const uint32_t place = m_bySide.placeOf[side];
+    const uint32_t there = m_bySide.placeOf[other];
     for (uint32_t p = m_sidesPassedBy.first[place]; p < m_sidesPassedBy.first[place + 1]; ++p) {
         if (m_sidesPassedBy.passed[p].group == there / 8 && (m_sidesPassedBy.passed[p].which >> (there % 8) & 1U) != 0) {
             return false;
@@ -1077,7 +1108,9 @@ std::span<const Touch> Nearby::farPairs(std::span<const Vec3> at,
         return m_farTouches;
     }
     const double than = (m_close - near) / 2.0 - rounding;
-    const std::size_t particles = m_leftOut.size(), faces = m_faces.size(), count = particles + faces + m_sides.size();
+    const std::size_t particles = m_leftOut.size();
+    const std::size_t faces = m_faces.size();
+    const std::size_t count = particles + faces + m_sides.size();
     m_far.ready(stretchesOf(count), 8 * m_leftOut.size());
     inStretches(count, [&](std::size_t from, std::size_t to, std::size_t stretch) {
         Finds<Touch>::Into found(m_far, stretch);
@@ -1158,7 +1191,8 @@ const Finds<std::array<uint32_t, 2>>& Nearby::joined(std::span<const Vec3> at,
 double Nearby::nearestTo(uint32_t particle,
                          std::span<const Vec3> at) const {
     // Boxes that are not `within` of each other are further apart than that. Two may be past `reach`, as far as they are looked for.
-    double within = m_reach, apart = std::numeric_limits<double>::infinity();
+    double within = m_reach;
+    double apart = std::numeric_limits<double>::infinity();
     const auto take = [&](Touch touch) {
         if (surelyApart(touch, at, std::min(apart, m_reach + furtherBoth(touch))) || stillFor(touch)) {
             return;

@@ -282,7 +282,7 @@ private:
     // arrangement and the cloth, waiting for the mesh if `now`; the news.
     void followBody();
     void followShapes(bool now);
-    std::optional<std::string> takeNews();
+    [[nodiscard]] std::optional<std::string> takeNews();
 
     Editor m_editor;
     std::unique_ptr<State> m_state;

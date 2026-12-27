@@ -62,7 +62,8 @@ TEST_CASE("a label is written flat to the screen in its colour, on a soft outlin
     EXPECT((overlay[0].colour.alpha < 1.0F && overlay[0].colour.red < 0.3F),
            "the outline dark and soft, so that the words read on any colour");
 
-    const Box words = drawnBox(overlay[1], view), outline = drawnBox(overlay[0], view);
+    const Box words = drawnBox(overlay[1], view);
+    const Box outline = drawnBox(overlay[0], view);
     EXPECT((words.height() > 10.0 && words.height() < 24.0), "a line of text, about 14 pixels tall");
     EXPECT((words.width() > 50.0 && words.width() < 130.0), "and not wider than its words need");
     EXPECT((outline.width() < words.width() + 6.0 && outline.height() < words.height() + 6.0),
@@ -73,11 +74,13 @@ TEST_CASE("a label beside a place does not cover it: below it, or to the right o
     const View view = aslant().view(size);
     const std::optional<PicturePoint> place = pictureOf(view, {0.0, 100.0, 0.0});
     REQUIRE(place);
-    std::vector<Surface> below, right;
+    std::vector<Surface> below;
+    std::vector<Surface> right;
     addLabels(below, {saying("38.1 cm", Beside::Below)}, view, 1.0);
     addLabels(right, {saying("38.1 cm", Beside::Right)}, view, 1.0);
     REQUIRE((below.size() == 2 && right.size() == 2));
-    const Box under = drawnBox(below[1], view), beside = drawnBox(right[1], view);
+    const Box under = drawnBox(below[1], view);
+    const Box beside = drawnBox(right[1], view);
     EXPECT((under.top > place->y + 2.0 && under.left < place->x && under.right > place->x), "below: under the place, in the middle of it");
     EXPECT((beside.left > place->x + 2.0 && beside.top < place->y && beside.bottom > place->y),
            "right: to its right, in the middle of its height");
@@ -165,7 +168,8 @@ TEST_CASE("a marker is a round dot flat to the screen, a rim round a coloured mi
     REQUIRE(near.size() == 2);
     EXPECT((!near[0].lit && !near[1].lit && near[1].colour.green == 0.9F), "drawn flat, the middle in the marker's colour");
     EXPECT((near[0].colour.red > 0.9F && near[0].colour.green > 0.9F), "with a pale rim, which shows on dark and on pale alike");
-    const Box rim = drawnBox(near[0], nearView), middle = drawnBox(near[1], nearView);
+    const Box rim = drawnBox(near[0], nearView);
+    const Box middle = drawnBox(near[1], nearView);
     const std::optional<PicturePoint> place = pictureOf(nearView, {0.0, 100.0, 0.0});
     REQUIRE(place);
     EXPECT((rim.width() > 9.0 && rim.width() < 16.0 && middle.width() < rim.width() - 1.5),
@@ -180,7 +184,8 @@ TEST_CASE("a marker is a round dot flat to the screen, a rim round a coloured mi
 
 TEST_CASE("a marker with no rim is its coloured middle alone, as big as it says") {
     const View view = aslant().view(size);
-    std::vector<Surface> plain, rimmed;
+    std::vector<Surface> plain;
+    std::vector<Surface> rimmed;
     addMarkers(plain,
                {Marker{.place = {0.0F, 100.0F, 0.0F}, .facing = std::nullopt, .colour = {0.1F, 0.25F, 0.95F}, .radius = 6.6, .rim = false}},
                view, 1.0);
@@ -196,7 +201,9 @@ TEST_CASE("a marker is not drawn where the surface it is on turns from the eye, 
     const View view = camera.view(size);
     const Point toEye = pointOf(normalized(view.eye - Vec3{0.0, 100.0, 0.0}));
     const Point away = {-toEye.x, -toEye.y, -toEye.z};
-    std::vector<Surface> facing, turned, behind;
+    std::vector<Surface> facing;
+    std::vector<Surface> turned;
+    std::vector<Surface> behind;
     addMarkers(facing, {Marker{.place = {0.0F, 100.0F, 0.0F}, .facing = toEye, .colour = {1, 1, 1}}}, view, 1.0);
     addMarkers(turned, {Marker{.place = {0.0F, 100.0F, 0.0F}, .facing = away, .colour = {1, 1, 1}}}, view, 1.0);
     addMarkers(behind, {Marker{.place = pointOf(view.eye - view.forward * 50.0), .facing = std::nullopt, .colour = {1, 1, 1}}}, view, 1.0);

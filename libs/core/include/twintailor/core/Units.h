@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstdint>
+
 namespace twintailor {
 
 // What a number measures, so that it is shown and typed with its unit:
 // 96 cm, 25°, 66.7 % (a fraction: 0.667), or a plain number.
-enum class Unit { Length, Angle, Fraction, None };
+enum class Unit : uint8_t { Length, Angle, Fraction, None };
 
 inline namespace literals {
 

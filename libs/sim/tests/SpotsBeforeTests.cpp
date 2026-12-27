@@ -177,7 +177,10 @@ TEST_CASE("pleats folded into a panel are laid over the cloth that hung there, l
     REQUIRE(now.creases.size() == 8);
     const std::vector<Spot> spots = spotsBefore(now, sewnAlong(now, {sheet.rect.top()}), was);
     // Across the panel the cloth goes on, back at a pleat's first fold, and on again at its second.
-    double furthest = 0.0, lowest = 1e9, highest = -1e9, past = 0.0;
+    double furthest = 0.0;
+    double lowest = 1e9;
+    double highest = -1e9;
+    double past = 0.0;
     for (const Spot& spot : spots) {
         lowest = std::min(lowest, spot.above);
         highest = std::max(highest, spot.above);
@@ -186,8 +189,8 @@ TEST_CASE("pleats folded into a panel are laid over the cloth that hung there, l
     const EdgeParticles& top = *now.along(sheet.rect.top());
     int turns = 0;
     for (std::size_t k = 2; k < top.points.size(); ++k) {
-        const double before = spots[top.points[k - 1]].at.x - spots[top.points[k - 2]].at.x,
-                     after = spots[top.points[k]].at.x - spots[top.points[k - 1]].at.x;
+        const double before = spots[top.points[k - 1]].at.x - spots[top.points[k - 2]].at.x;
+        const double after = spots[top.points[k]].at.x - spots[top.points[k - 1]].at.x;
         if (before * after < 0.0) {
             ++turns;
         }
@@ -215,14 +218,15 @@ TEST_CASE("pleats taken out of a panel leave the cloth where their faces were") 
     PanelMesh laid = pleated;
     laid.points = folded.at;
     const Locator in(pleated);
-    double under = 0.0, step = 0.0;
+    double under = 0.0;
+    double step = 0.0;
     for (const Spot& spot : spots) {
         under = std::max(under, std::abs(spot.above));
     }
     const EdgeParticles& top = *plain.along(sheet.rect.top());
     for (std::size_t k = 1; k < top.points.size(); ++k) {
-        const Vec2 a = in.find(spots[top.points[k - 1]].at).blend(laid.points.data()),
-                   b = in.find(spots[top.points[k]].at).blend(laid.points.data());
+        const Vec2 a = in.find(spots[top.points[k - 1]].at).blend(laid.points.data());
+        const Vec2 b = in.find(spots[top.points[k]].at).blend(laid.points.data());
         step = std::max(step, std::abs(length(b - a) - 40.0 / static_cast<double>(top.points.size() - 1)));
     }
     std::printf("      pleats taken out: %.3f cm off the faces, a step along the edge %.3f cm off even\n", under, step);

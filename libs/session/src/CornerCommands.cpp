@@ -98,8 +98,10 @@ void moveDart(Document& doc,
               const CornerRef& corner,
               Vec2 by) {
     const Dart dart = doc.get(layer);
-    const std::optional<double> width = asNumber(dart.width), height = asNumber(dart.height), depth = asNumber(dart.depth),
-                                place = asNumber(dart.at.along);
+    const std::optional<double> width = asNumber(dart.width);
+    const std::optional<double> height = asNumber(dart.height);
+    const std::optional<double> depth = asNumber(dart.depth);
+    const std::optional<double> place = asNumber(dart.at.along);
     if (!width || !height || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) {
         return;
     }
@@ -113,12 +115,14 @@ void moveDart(Document& doc,
         if (!shape.contains(layer.foot()) || !shape.contains(layer.tip())) {
             return;
         }
-        const Vec2 widest = (shape.position(layer.start()) + shape.position(layer.end())) * 0.5, way = leftOf(along);
+        const Vec2 widest = (shape.position(layer.start()) + shape.position(layer.end())) * 0.5;
+        const Vec2 way = leftOf(along);
         const Vec2 fromFoot = widest - shape.position(layer.foot());
         if (length(fromFoot) < 1e-9) {
             return;
         }
-        const Vec2 inward = normalized(fromFoot), onward{inward.y, -inward.x};  // square to the edge, and along it
+        const Vec2 inward = normalized(fromFoot);
+        const Vec2 onward{inward.y, -inward.x};  // square to the edge, and along it
         const std::optional<double> lean = asNumber(dart.lean);
         const double upright = lean ? std::cos(radians(*lean)) : 1.0;
         // The height stays: a tip or a tail dragged changes its own depth or tail, which the height is added to.
@@ -139,7 +143,8 @@ void moveDart(Document& doc,
             doc.set(layer, &Dart::tail, Expr(tenth(toTail - half)));
             return;
         }
-        const double in = dot(by, inward), ahead = dot(by, onward);
+        const double in = dot(by, inward);
+        const double ahead = dot(by, onward);
         if (corner == layer.start() || corner == layer.end()) {
             doc.set(layer, &Dart::width, Expr(std::max(least, tenth(*width + (corner == layer.end() ? 2.0 : -2.0) * dot(by, along)))));
             doc.set(
@@ -202,7 +207,7 @@ Dependents dependentsOf(const Document& doc,
         for (const OpId op : doc.operations(m.panel)) {
             const AddPoint* point = std::get_if<AddPoint>(&doc.get(op));
             const OpRef<AddPoint> layer(op);
-            if (!point || !doc.enabled(op) || m.corner == layer.corner() || !liesOnAnEdgeOf(doc, layer, *point, m.corner)) {
+            if (point == nullptr || !doc.enabled(op) || m.corner == layer.corner() || !liesOnAnEdgeOf(doc, layer, *point, m.corner)) {
                 continue;
             }
             found.any = true;

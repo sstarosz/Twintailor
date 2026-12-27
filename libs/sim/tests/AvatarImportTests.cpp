@@ -58,7 +58,8 @@ TEST_CASE("a body in metres stands a hundred times as tall as read as cm, on the
     EXPECT_NEAR(size.y, 100.0 * sizeOf(file).y, "a hundred times what the file's numbers say");
     EXPECT_NEAR(size.x, 52.5, "as wide");
     double low = 1e30;
-    Vec3 first = body.points.front(), last = first;
+    Vec3 first = body.points.front();
+    Vec3 last = first;
     for (const Vec3& p : body.points) {
         low = std::min(low, p.y);
         first = {std::min(first.x, p.x), std::min(first.y, p.y), std::min(first.z, p.z)};
@@ -88,7 +89,8 @@ TEST_CASE("z up becomes y up, and what faced -y faces +z") {
 TEST_CASE("every pair of axes turns the body without mirroring it, and the way back finds the file's points") {
     const BodySurface file = box({1.0, 2.0, 3.0}, {2.0, 4.0, 7.0});
     const std::array all{Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ};
-    bool outward = true, back = true;
+    bool outward = true;
+    bool back = true;
     for (const Axis up : all) {
         for (const Axis facing : all) {
             if (alongOneLine(up, facing)) {

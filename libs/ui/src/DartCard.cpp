@@ -25,8 +25,8 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
     addApplyAndCancel(bar);
     m_remove = addButton(bar, "dartRemove", "Delete", "Take the dart out of the panel, with its seam");
     connect(m_remove, &QToolButton::clicked, this, [this] {
-        if (m_what) {
-            remove(m_what->layer);
+        if (what()) {
+            remove(what()->layer);
         }
     });
 
@@ -53,7 +53,7 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
     const auto kind = [&](Dart::Legs which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(shape, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) {
+            if (what()) {
                 emit legsChosen(which);
             }
         });
@@ -84,7 +84,7 @@ void DartCard::open(const session::Outcome::DartField& what,
         inside->parentWidget()->setVisible(shown.fromEdge.has_value());
     }
     showLegs(shown.legs, shown.bow);
-    m_what = what;
+    setWhat(what);
     openAt(*m_width);
 }
 

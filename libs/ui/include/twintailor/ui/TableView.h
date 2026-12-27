@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QImage>
 #include <QWidget>
 class QLineEdit;
@@ -73,7 +74,7 @@ public:
     // layer's reference: the candidates are what that layer could use, in
     // the panel's own coordinates. Empty: nothing is being chosen.
     struct Choice {
-        enum class Kind { Edge, Corner, Line };
+        enum class Kind : uint8_t { Edge, Corner, Line };
         PanelId panel;
         Kind kind{};
         Pattern candidates;
@@ -130,7 +131,7 @@ public:
     // stretch round) and the grips at each stretch's start and end, bars across the edge (dragged along the outline,
     // they move that end). The grips first.
     struct SeamHandle {
-        enum class Kind { Notch, Start, End } kind;
+        enum class Kind : uint8_t { Notch, Start, End } kind;
         bool sideB = false;
         std::size_t stretch = 0;  // of its side, counted from 0
         QPointF at;               // where it is on the screen
@@ -343,7 +344,7 @@ private:
 
     // What the pointer would take hold of on the selected panel.
     struct Grab {
-        enum class Kind { Panel, Corner, Handle, Gizmo, Box, Bend, LineEnd } kind;
+        enum class Kind : uint8_t { Panel, Corner, Handle, Gizmo, Box, Bend, LineEnd } kind;
         PanelId panel;
         CornerRef corner{};
         EdgeRef edge{};

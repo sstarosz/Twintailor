@@ -125,7 +125,7 @@ public:
 private:
     // What is handed to the cloth: its work, and whether it is a follow(), which
     // one with nothing moved a later follow() can stand in for.
-    enum class Kind : char { Other, Follow, FollowMoving };
+    enum class Kind : uint8_t { Other, Follow, FollowMoving };
     struct Change {
         std::function<void()> work;
         Kind kind = Kind::Other;
