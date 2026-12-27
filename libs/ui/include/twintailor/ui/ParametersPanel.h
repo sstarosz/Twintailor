@@ -33,7 +33,8 @@ class ParametersPanel : public QWidget {
     Q_OBJECT
 public:
     explicit ParametersPanel(QWidget* parent = nullptr);
-    void show(const Document& doc, const Result& shapes);
+    void show(const Document& doc,
+              const Result& shapes);
     ValueField* field(Param parameter) const;  // for tests and for refusals
     QLineEdit* nameField(Param parameter) const;
     QString problemShown(Param parameter) const;  // empty if none
@@ -46,17 +47,24 @@ public:
     QToolButton* removeButton(MeasurementId measurement) const;
 
 signals:
-    void valueTyped(twintailor::Param parameter, QString text);
-    void valueDragged(twintailor::Param parameter, double value, twintailor::session::DragPhase phase);
-    void renamed(twintailor::Param parameter, QString name);
+    void valueTyped(twintailor::Param parameter,
+                    QString text);
+    void valueDragged(twintailor::Param parameter,
+                      double value,
+                      twintailor::session::DragPhase phase);
+    void renamed(twintailor::Param parameter,
+                 QString name);
     void removeRequested(twintailor::Param parameter);
     void duplicateRequested(twintailor::Param parameter);
     // '+' asks what the new parameter is: a length in cm or a share in %.
     void addRequested(twintailor::Unit unit);
-    void measurementRenamed(twintailor::MeasurementId measurement, QString name);
-    void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
+    void measurementRenamed(twintailor::MeasurementId measurement,
+                            QString name);
+    void lieChosen(twintailor::MeasurementId measurement,
+                   twintailor::TapeLie lie);
     // What was typed as the room to leave: "2 cm", "-3 %", or nothing.
-    void measurementEased(twintailor::MeasurementId measurement, QString text);
+    void measurementEased(twintailor::MeasurementId measurement,
+                          QString text);
     void placeRequested(twintailor::MeasurementId measurement);
     void measurementRemoved(twintailor::MeasurementId measurement);
     // The measurement whose row the pointer is on; none: on no row.
@@ -64,9 +72,9 @@ signals:
 
 private:
     void showMeasurements(const Document& doc);
-    QGridLayout* grid_;
-    QVBoxLayout* measured_;
-    QLabel* measuredTitle_ = nullptr;
+    QGridLayout* m_grid;
+    QVBoxLayout* m_measured;
+    QLabel* m_measuredTitle = nullptr;
     struct MeasureRow {
         MeasurementId measurement;
         QWidget* row = nullptr;
@@ -77,7 +85,7 @@ private:
         QToolButton* place = nullptr;
         QToolButton* bin = nullptr;
     };
-    std::vector<MeasureRow> measures_;
+    std::vector<MeasureRow> m_measures;
     struct Row {
         Param parameter;
         NameField* name = nullptr;
@@ -85,7 +93,7 @@ private:
         ValueField* field = nullptr;
         QLabel* problem = nullptr;
     };
-    std::vector<Row> rows_;
+    std::vector<Row> m_rows;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

@@ -20,9 +20,11 @@ public:
     explicit DeveloperPanel(QWidget* parent = nullptr);
 
     // `cloth` as FrameTimes::text takes it: empty when there is no cloth.
-    void showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth);
+    void showTimes(const session::FrameTimes& times,
+                   const std::optional<session::FrameTimes::Cloth>& cloth);
     // What the cloth is coloured by now, and what its hottest colour stands for.
-    void showScale(sim::Watched watching, double top);
+    void showScale(sim::Watched watching,
+                   double top);
     sim::Watched chosenWatch() const;  // what is chosen to colour the cloth by
 
 signals:
@@ -30,21 +32,21 @@ signals:
     void resetAsked();  // Reset: the times kept so far are to be forgotten
 
 private:
-    QComboBox* watch_;
-    QLabel* scale_;
-    QLabel* frames_;
-    StepChart* chart_;
+    QComboBox* m_watch;
+    QLabel* m_scale;
+    QLabel* m_frames;
+    StepChart* m_chart;
     struct Row {
         QWidget* name;  // with its colour
         QLabel* mean;
         QLabel* slowest;
         QLabel* share;
     };
-    std::array<Row, sim::stepParts> rows_{};
-    std::array<Row, sim::stepGroups.size()> groups_{};  // each of sim::stepGroups, its parts together, above them
-    Row whole_{};
-    QLabel* latest_;
-    std::string report_;  // what Copy as text copies
+    std::array<Row, sim::stepParts> m_rows{};
+    std::array<Row, sim::stepGroups.size()> m_groups{};  // each of sim::stepGroups, its parts together, above them
+    Row m_whole{};
+    QLabel* m_latest;
+    std::string m_report;  // what Copy as text copies
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

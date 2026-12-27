@@ -9,7 +9,8 @@
 
 namespace twintailor::sim {
 
-std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions) {
+std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
+                                            const Placement& positions) {
     // For every panel's particles, the faces around each added up.
     std::vector<std::vector<Vec3>> sums(mesh.panels.size());
     std::vector<std::uint32_t> first(mesh.panels.size() + 1, 0);  // where each panel's particles start among all
@@ -20,14 +21,17 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         const PanelMesh& panel = mesh.panels[i];
         const bool placed = i < positions.size() && positions[i].size() == panel.points.size();
         first[i + 1] = first[i] + (placed ? static_cast<std::uint32_t>(panel.points.size()) : 0);
-        if (!placed) continue;
+        if (!placed) {
+            continue;
+        }
         sums[i].resize(panel.points.size());
         std::vector<double>& around = aroundOf[i];
         std::vector<Vec3>& away = awayOf[i];
         around.assign(panel.points.size(), 0.0);
         away.assign(panel.points.size(), Vec3{});
         for (const auto& t : panel.triangles) {
-            const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
+            const Vec3 face =
+                cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
             const Vec3 middle = (positions[i][t[0]] + positions[i][t[1]] + positions[i][t[2]]) * (1.0 / 3.0);
             for (const std::uint32_t corner : t) {
                 sums[i][corner] = sums[i][corner] + face;
@@ -42,8 +46,12 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         std::vector<char> towardsFront(panel.points.size(), 0), creased(panel.points.size(), 0);
         std::vector<Vec3> along(panel.points.size());
         for (const Hinge& hinge : panel.hinges) {
-            if (hinge.a >= creased.size() || hinge.b >= creased.size() || hinge.crease >= panel.creases.size()) continue;
-            if (panel.roundOf(panel.creases[hinge.crease]) > 0.0) continue;  // a round fold is lit as the cloth lies
+            if (hinge.a >= creased.size() || hinge.b >= creased.size() || hinge.crease >= panel.creases.size()) {
+                continue;
+            }
+            if (panel.roundOf(panel.creases[hinge.crease]) > 0.0) {
+                continue;  // a round fold is lit as the cloth lies
+            }
             for (const std::uint32_t end : {hinge.a, hinge.b}) {
                 creased[end] = 1;
                 towardsFront[end] = panel.creases[hinge.crease].angleAt(panel.points[end]) > 0.0 ? 1 : 0;
@@ -51,9 +59,13 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
             }
         }
         for (std::size_t k = 0; k < sums[i].size(); ++k) {
-            if (const double line = length(along[k]); creased[k] && line > 0.0) away[k] = away[k] - along[k] * (dot(away[k], along[k]) / (line * line));
+            if (const double line = length(along[k]); creased[k] && line > 0.0) {
+                away[k] = away[k] - along[k] * (dot(away[k], along[k]) / (line * line));
+            }
             const double out = length(away[k]);
-            if (around[k] <= 0.0 || out <= 0.0) continue;
+            if (around[k] <= 0.0 || out <= 0.0) {
+                continue;
+            }
             const double cancelled = 1.0 - std::min(length(sums[i][k]) / around[k], 1.0);
             const bool inside = creased[k] ? towardsFront[k] != 0 : dot(sums[i][k], away[k]) < 0.0;
             sums[i][k] = sums[i][k] + away[k] * ((inside ? -1.0 : 1.0) * cancelled * around[k] / out);
@@ -80,9 +92,15 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     std::vector<Member> members;
     for (const Stitch& stitch : mesh.stitches) {
         const std::size_t a = stitch.panelA, b = stitch.panelB;
-        if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) continue;
-        if (stitch.seam == SeamId{} || stitch.under != 0.0) continue;  // it holds a pleat down, or a layer inside one: one layer on another, not two edges that meet
-        if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > joinedWithin) continue;
+        if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) {
+            continue;
+        }
+        if (stitch.seam == SeamId{} || stitch.under != 0.0) {
+            continue;  // it holds a pleat down, or a layer inside one: one layer on another, not two edges that meet
+        }
+        if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > joinedWithin) {
+            continue;
+        }
         const auto [groupA, flippedA] = firstOfGroup(first[a] + stitch.pointA);
         const auto [groupB, flippedB] = firstOfGroup(first[b] + stitch.pointB);
         if (groupA != groupB) {
@@ -110,7 +128,9 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     // share that normal, and the seam is no sharp line.
     for (std::size_t group = 0; group < shared.size(); ++group) {
         const double out = length(away[group]);
-        if (around[group] <= 0.0 || out <= 0.0) continue;
+        if (around[group] <= 0.0 || out <= 0.0) {
+            continue;
+        }
         const double cancelled = 1.0 - std::min(length(shared[group]) / around[group], 1.0);
         const bool inside = dot(shared[group], away[group]) < 0.0;
         shared[group] = shared[group] + away[group] * ((inside ? -1.0 : 1.0) * cancelled * around[group] / out);
@@ -120,9 +140,12 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         sums[m.panel][m.point] = shared[group] * (flipped ? -1.0 : 1.0);
     }
 
-    for (std::vector<Vec3>& panel : sums)
-        for (Vec3& sum : panel) sum = length(sum) > 0.0 ? normalized(sum) : Vec3{0.0, 1.0, 0.0};
+    for (std::vector<Vec3>& panel : sums) {
+        for (Vec3& sum : panel) {
+            sum = length(sum) > 0.0 ? normalized(sum) : Vec3{0.0, 1.0, 0.0};
+        }
+    }
     return sums;
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

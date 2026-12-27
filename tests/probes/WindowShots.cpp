@@ -60,17 +60,23 @@ using namespace twintailor::ui;
 
 namespace {
 
-void send(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
+void send(QWidget* widget,
+          QEvent::Type type,
+          QPointF at,
+          Qt::MouseButton button,
+          Qt::MouseButtons held) {
     QMouseEvent event(type, at, widget->mapToGlobal(at), button, held, Qt::NoModifier);
     QApplication::sendEvent(widget, &event);
 }
 
-void click(QWidget* widget, QPointF at) {
+void click(QWidget* widget,
+           QPointF at) {
     send(widget, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton);
     send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
 }
 
-void doubleClick(QWidget* widget, QPointF at) {
+void doubleClick(QWidget* widget,
+                 QPointF at) {
     click(widget, at);
     send(widget, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton);
     send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
@@ -78,7 +84,8 @@ void doubleClick(QWidget* widget, QPointF at) {
 
 // The mouse moved sideways in steps while its button is held on a field: the
 // pointer goes with it, unless the field hides it and holds it still.
-void pull(QWidget& field, double pixels) {
+void pull(QWidget& field,
+          double pixels) {
     QPoint pointer = field.mapToGlobal(QPoint(10, field.height() / 2));
     QCursor::setPos(field.screen(), pointer);
     const auto at = [&](QEvent::Type type, QPoint global, Qt::MouseButton button, Qt::MouseButtons held) {
@@ -102,12 +109,16 @@ struct Shots {
 
     void settle() {
         window.tick();
-        for (int i = 0; i < 5; ++i) QApplication::processEvents();
+        for (int i = 0; i < 5; ++i) {
+            QApplication::processEvents();
+        }
     }
     void save(const QString& name) {
         settle();
         const QString file = folder.filePath(name + ".png");
-        if (window.grab().save(file)) ++saved;
+        if (window.grab().save(file)) {
+            ++saved;
+        }
         std::printf("%s\n", file.toLocal8Bit().constData());
         std::fflush(stdout);
     }
@@ -125,8 +136,11 @@ struct Shots {
         settle();
     }
     // One case: what goes wrong in it is said, and the next goes on.
-    void scene(const char* name, const std::function<void()>& made) {
-        if (!only.empty() && only != name) return;
+    void scene(const char* name,
+               const std::function<void()>& made) const {
+        if (!only.empty() && only != name) {
+            return;
+        }
         try {
             made();
         } catch (const std::exception& error) {
@@ -134,25 +148,31 @@ struct Shots {
         }
     }
     // The card as it opened, then with its first number pulled far to the right.
-    void card(QWidget& card, const QString& name) {
+    void card(QWidget& card,
+              const QString& name) {
         save(name);
-            if (ValueField* first = card.findChild<ValueField*>()) {
+        if (auto* first = card.findChild<ValueField*>()) {
             pull(*first, 3000.0);
             save(name + "-pulled-far");
         }
     }
 };
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     if (argc < 2) {
         std::fprintf(stderr, "Give the folder to save the pictures in: twintailor_window_shots <folder>\n");
         return 2;
     }
-    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
     // The off-screen platform has no fonts of its own: without the system's, every letter is a box.
-    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
+    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) {
+        qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
+    }
     Application app(argc, argv);
     theme::apply(app);
     const QString where = QString::fromLocal8Bit(argv[1]);
@@ -226,7 +246,10 @@ int main(int argc, char** argv) {
             click(&table, table.toScreen({x, 20.0}));
             ValueField& angle = *table.creaseCard()->angleField();
             angle.setText(fieldText(angles.at(i), Unit::Angle));
-            if (i == 0) table.creaseCard()->opensField()->setText(fieldText(20.0, Unit::Angle));  // the first opens: 180° − 20° = 160° at its other end
+            if (i == 0) {
+                table.creaseCard()->opensField()->setText(
+                    fieldText(20.0, Unit::Angle));  // the first opens: 180° − 20° = 160° at its other end
+            }
             QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
             QApplication::sendEvent(&angle, &enter);
             shots.settle();
@@ -249,8 +272,13 @@ int main(int argc, char** argv) {
         // One line highest near its start and one an arc, with their numbers; then one selected, its ends to be dragged.
         shots.open([](Document& doc, PanelId panel) {
             const OpRef<Rect> rect = doc.add(panel, Rect{.width = 50_cm, .height = 40_cm});
-            doc.add(panel, LineBetween{.from = rect.topLeft(), .to = rect.topRight(), .toOffset = {0_cm, -10_cm}, .bulge = 8_cm, .bulgeAt = 0.25});
-            doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {5_cm, 12_cm}, .to = rect.bottomRight(), .toOffset = {-5_cm, 12_cm}, .bulge = 4_cm});
+            doc.add(panel,
+                    LineBetween{.from = rect.topLeft(), .to = rect.topRight(), .toOffset = {0_cm, -10_cm}, .bulge = 8_cm, .bulgeAt = 0.25});
+            doc.add(panel, LineBetween{.from = rect.bottomLeft(),
+                                       .fromOffset = {5_cm, 12_cm},
+                                       .to = rect.bottomRight(),
+                                       .toOffset = {-5_cm, 12_cm},
+                                       .bulge = 4_cm});
         });
         shots.choose(Tool::Select);
         window.select(window.session().document().panels().front());
@@ -270,8 +298,11 @@ int main(int argc, char** argv) {
 
     shots.scene("layer names", [&] {
         // The layers of the T-shirt sample, named for what they are for with their kinds beside them, then one renamed.
-        for (const session::Sample& sample : session::samples())
-            if (std::string(sample.name).contains("T-shirt body")) window.open(sample.build(), "shots");
+        for (const session::Sample& sample : session::samples()) {
+            if (std::string(sample.name).contains("T-shirt body")) {
+                window.open(sample.build(), "shots");
+            }
+        }
         window.select(window.session().document().panels().front());
         shots.save("layer-names");
         window.attributes()->findChild<QToolButton*>("rename")->click();
@@ -280,15 +311,20 @@ int main(int argc, char** argv) {
 
     shots.scene("tapes", [&] {
         // The stockings sample: the leg's measurements, faint where the stocking lies over them; then one hidden with its eye.
-        for (QAction* sample : window.findChildren<QAction*>())
+        for (QAction* sample : window.findChildren<QAction*>()) {
             if (sample->text().contains("stocking", Qt::CaseInsensitive)) {
                 sample->trigger();
                 break;
             }
+        }
         shots.settle();
         const std::vector<MeasurementId> measurements = window.session().document().measurements();
-        if (measurements.empty()) throw std::runtime_error("the sample with the leg's measurements did not open");
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        if (measurements.empty()) {
+            throw std::runtime_error("the sample with the leg's measurements did not open");
+        }
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+            window.tick();
+        }
         window.outliner()->topLevelItem(5)->setExpanded(true);
         shots.save("tapes");
         emit window.outliner()->measurementShownChanged(measurements.back(), false);
@@ -299,15 +335,20 @@ int main(int argc, char** argv) {
 
     shots.scene("window", [&] {
         // The picture of the README (docs/images/window.png): a sample sewn and draped on its avatar.
-        for (QAction* sample : window.findChildren<QAction*>())
+        for (QAction* sample : window.findChildren<QAction*>()) {
             if (sample->text().contains("14. Fitted shirt and trousers")) {
                 sample->trigger();
                 break;
             }
+        }
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+            window.tick();
+        }
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().time < 8.0; ++i) window.tick();
+        for (int i = 0; i < 2000 && window.session().cloth().time < 8.0; ++i) {
+            window.tick();
+        }
         window.shelf()->simulate()->setChecked(false);
         window.space()->frame();
         // The table on the back, and out until its neighbours show too.
@@ -328,9 +369,13 @@ int main(int argc, char** argv) {
         // The pleated skirt sewn and draped, its red pleat's fabric chosen.
         window.openSample(10);  // not from the menu, which asks about the unsaved work of the scene before
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+            window.tick();
+        }
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().time < 6.0; ++i) window.tick();
+        for (int i = 0; i < 2000 && window.session().cloth().time < 6.0; ++i) {
+            window.tick();
+        }
         window.shelf()->simulate()->setChecked(false);
         window.space()->frame();
         window.chooseSetting(window.session().document().fabrics().back());
@@ -369,18 +414,26 @@ int main(int argc, char** argv) {
         const auto of = [&](PanelId panel, const char* garment) { return doc.get(panel).name.contains(garment); };
         std::vector<PanelId> shirt, skirt;
         for (const PanelId panel : doc.panels()) {
-            if (!of(panel, "jacket")) (of(panel, "skirt") || of(panel, "waistband") ? skirt : shirt).push_back(panel);
+            if (!of(panel, "jacket")) {
+                (of(panel, "skirt") || of(panel, "waistband") ? skirt : shirt).push_back(panel);
+            }
             shown(panel, std::ranges::contains(shirt, panel));
         }
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+            window.tick();
+        }
         const auto playUntil = [&](double time) {
             window.shelf()->simulate()->setChecked(true);
-            for (int i = 0; i < 2000 && window.session().cloth().time < time; ++i) window.tick();
+            for (int i = 0; i < 2000 && window.session().cloth().time < time; ++i) {
+                window.tick();
+            }
             window.shelf()->simulate()->setChecked(false);
         };
         playUntil(4.0);
         window.space()->frame();
-        for (const PanelId panel : shirt) emit window.outliner()->panelFrozenChanged(panel, true);
+        for (const PanelId panel : shirt) {
+            emit window.outliner()->panelFrozenChanged(panel, true);
+        }
         window.select(shirt.front());
         shots.settle();
         QKeyEvent f(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
@@ -390,14 +443,17 @@ int main(int argc, char** argv) {
         window.select(shirt.front());
         shots.save("freeze-selected");
         Outliner& rows = *window.outliner();
-        for (QTreeWidgetItemIterator row(&rows); *row; ++row)
+        for (QTreeWidgetItemIterator row(&rows); *row; ++row) {
             if ((*row)->text(0) == "skirt front") {
                 const QPointF flake(rows.columnViewportPosition(Outliner::freezeColumn) + 10.0, rows.visualItemRect(*row).center().y());
                 send(rows.viewport(), QEvent::MouseMove, flake, Qt::NoButton, Qt::NoButton);
             }
+        }
         shots.save("freeze-hover");
         window.select(std::nullopt);
-        for (const PanelId panel : skirt) shown(panel, true);
+        for (const PanelId panel : skirt) {
+            shown(panel, true);
+        }
         playUntil(8.0);
         shots.save("freeze-2-skirt-over-it");
     });
@@ -406,7 +462,9 @@ int main(int argc, char** argv) {
         // Every panel of the T-shirt selected with a box, their cloth mesh drawn, and one distance given to them all.
         window.openSample(8);
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+            window.tick();
+        }
         window.select(std::nullopt);
         window.shelf()->mesh()->setChecked(true);
         send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);
@@ -415,8 +473,11 @@ int main(int argc, char** argv) {
         send(&table, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
         const auto sections = window.attributes()->findChildren<QPushButton*>("sectionHeader");
         const auto turn = [&] {
-            for (QPushButton* header : sections)
-                if (header->text().endsWith("Particles") || header->text().endsWith("Seams")) header->click();
+            for (QPushButton* header : sections) {
+                if (header->text().endsWith("Particles") || header->text().endsWith("Seams")) {
+                    header->click();
+                }
+            }
         };
         turn();  // Particles opened, the long list of seams closed
         shots.save("particle-distance-2-cm");
@@ -449,11 +510,15 @@ int main(int argc, char** argv) {
         window.open(std::move(doc), "shots");
         shots.settle();
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 60; ++i) window.tick();
+        for (int i = 0; i < 60; ++i) {
+            window.tick();
+        }
         // The cloth dropped and draped again: a mark on the chart where the new cloth starts.
         window.shelf()->reset()->trigger();
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 60; ++i) window.tick();
+        for (int i = 0; i < 60; ++i) {
+            window.tick();
+        }
         window.findChild<QAction*>("showDeveloper")->trigger();
         shots.save("developer");
         window.findChild<QPushButton*>("fold: Search cloth near cloth")->click();  // the search's parts shown
@@ -461,7 +526,9 @@ int main(int argc, char** argv) {
         auto* watch = window.findChild<QComboBox*>("watch");
         watch->setCurrentIndex(static_cast<int>(sim::Watched::PairsLookedAt));
         emit watch->activated(watch->currentIndex());
-        for (int i = 0; i < 10; ++i) window.tick();
+        for (int i = 0; i < 10; ++i) {
+            window.tick();
+        }
         shots.save("developer-pairs");
         window.findChild<QAction*>("showDeveloper")->trigger();
         window.shelf()->simulate()->setChecked(false);

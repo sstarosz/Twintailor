@@ -21,7 +21,6 @@ twintailor_library(sim
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads
 )
-twintailor_clang_tidy(twintailor_sim)
 if(TWINTAILOR_BUILD_TESTS)
     add_subdirectory(tests)
 endif()

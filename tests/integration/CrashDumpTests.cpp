@@ -34,8 +34,10 @@ std::string emptyFolder(const char* name) {
 }
 
 // Runs the program that crashes; what it ended with.
-int crash(const std::string& dump, const char* how) {
+int crash(const std::string& dump,
+          const char* how) {
     const std::string command = std::string("\"\"") + TWINTAILOR_CRASHING_PROGRAM + "\" \"" + dump + "\" " + how + "\"";
+    // NOLINTNEXTLINE(bugprone-command-processor): our own program, with words this file wrote
     return std::system(command.c_str());
 }
 
@@ -49,7 +51,9 @@ struct Read {
 std::optional<Read> read(const std::string& file) {
     std::ifstream in(filePath(file), std::ios::binary);
     const std::string bytes(std::istreambuf_iterator<char>(in), {});
-    if (bytes.size() < 4 || bytes.compare(0, 4, "MDMP") != 0) return std::nullopt;
+    if (!bytes.starts_with("MDMP")) {
+        return std::nullopt;
+    }
     void* const base = const_cast<char*>(bytes.data());
     const auto stream = [&](ULONG kind) -> void* {
         MINIDUMP_DIRECTORY* directory = nullptr;
@@ -59,22 +63,30 @@ std::optional<Read> read(const std::string& file) {
     };
     const auto* exception = static_cast<const MINIDUMP_EXCEPTION_STREAM*>(stream(ExceptionStream));
     const auto* modules = static_cast<const MINIDUMP_MODULE_LIST*>(stream(ModuleListStream));
-    if (!exception || !modules) return std::nullopt;
+    if (!exception || !modules) {
+        return std::nullopt;
+    }
     Read read{.code = exception->ExceptionRecord.ExceptionCode, .source = {}};
 
     const DWORD64 at = exception->ExceptionRecord.ExceptionAddress;
     const std::filesystem::path program = filePath(TWINTAILOR_CRASHING_PROGRAM);
     for (ULONG32 i = 0; i < modules->NumberOfModules; ++i) {
         const MINIDUMP_MODULE& module = modules->Modules[i];
-        if (at < module.BaseOfImage || at >= module.BaseOfImage + module.SizeOfImage) continue;
-        const HANDLE session = reinterpret_cast<HANDLE>(1);  // any number that names this look at symbols
+        if (at < module.BaseOfImage || at >= module.BaseOfImage + module.SizeOfImage) {
+            continue;
+        }
+        auto* const session = reinterpret_cast<HANDLE>(1);  // any number that names this look at symbols
         SymSetOptions(SYMOPT_LOAD_LINES);
-        if (!SymInitializeW(session, program.parent_path().c_str(), FALSE)) break;
+        if (!SymInitializeW(session, program.parent_path().c_str(), FALSE)) {
+            break;
+        }
         if (SymLoadModuleExW(session, nullptr, program.c_str(), nullptr, module.BaseOfImage, module.SizeOfImage, nullptr, 0)) {
             IMAGEHLP_LINEW64 line{};
             line.SizeOfStruct = sizeof line;
             DWORD into = 0;
-            if (SymGetLineFromAddrW64(session, at, &into, &line)) read.source = line.FileName;
+            if (SymGetLineFromAddrW64(session, at, &into, &line)) {
+                read.source = line.FileName;
+            }
         }
         SymCleanup(session);
         break;
@@ -82,10 +94,9 @@ std::optional<Read> read(const std::string& file) {
     return read;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a crash writes a dump, and the symbols lead from it to the source file")
-{
+TEST_CASE("a crash writes a dump, and the symbols lead from it to the source file") {
     const std::string file = crashDumpIn(emptyFolder("memory"));
     EXPECT((crash(file, "memory") != 0), "the program still ends as a crashed one");
     const std::optional<Read> found = read(file);
@@ -94,8 +105,7 @@ TEST_CASE("a crash writes a dump, and the symbols lead from it to the source fil
     EXPECT((found->source.ends_with(L"CrashingProgram.cpp")), "where it was, by the symbols");
 }
 
-TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a refused argument write a dump too")
-{
+TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a refused argument write a dump too") {
     const std::string folder = emptyFolder("others");
     for (const char* how : {"abort", "thread", "stack", "argument"}) {
         const std::string file = folder + "/" + how + ".dmp";
@@ -103,12 +113,13 @@ TEST_CASE("an abort, an exception nobody catches on a thread, a full stack and a
         EXPECT((crash(file, how) != 0), "it ends as a crashed program");
         const std::optional<Read> found = read(file);
         EXPECT((found.has_value()), "with a dump that can be read");
-        if (found && std::string(how) == "stack") EXPECT((found->code == EXCEPTION_STACK_OVERFLOW), "of a full stack");
+        if (found && std::string(how) == "stack") {
+            EXPECT((found->code == EXCEPTION_STACK_OVERFLOW), "of a full stack");
+        }
     }
 }
 
-TEST_CASE("no dump without a crash, or without a place for it")
-{
+TEST_CASE("no dump without a crash, or without a place for it") {
     const std::string file = crashDumpIn(emptyFolder("none"));
     EXPECT((crash(file, "nothing") == 0 && !std::filesystem::exists(filePath(file))), "a program that ends well leaves none");
     EXPECT((crash("-", "memory") != 0 && !std::filesystem::exists(filePath(file))), "nor one that was given no place");

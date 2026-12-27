@@ -25,4 +25,4 @@ inline Gizmo inMode(GizmoMode mode) {
     return shown;
 }
 
-} // namespace twintailor::tests
+}  // namespace twintailor::tests

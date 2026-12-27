@@ -13,4 +13,4 @@ void takeWheelOnlyWithFocus(QComboBox& list);
 // too long for it is cut off; opened, the entries are shown whole.
 void fitItsPlace(QComboBox& list);
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

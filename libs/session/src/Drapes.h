@@ -26,8 +26,8 @@ struct Drape {
     double time = 0.0;
     bool sewing = false;
     std::vector<std::uint32_t> draped{};  // the mesh's panels whose cloth was draped
-    std::vector<PanelId> inactive;      // the panels that took no part in it
-    std::vector<PanelId> frozen{};      // and those that stood still in it
+    std::vector<PanelId> inactive;        // the panels that took no part in it
+    std::vector<PanelId> frozen{};        // and those that stood still in it
 };
 
 class Drapes {
@@ -37,13 +37,15 @@ public:
     // Keeps the drape of a state (Editor::step); empty: the state has no cloth.
     // Only states that `editor`'s undo or redo can come to stay, and of those
     // the newest `kept`.
-    void keep(const Editor& editor, std::uint64_t state, std::optional<Drape> drape);
+    void keep(const Editor& editor,
+              std::uint64_t state,
+              std::optional<Drape> drape);
     // What is kept for a state; null: nothing, and the cloth there is stays.
     const std::optional<Drape>* of(std::uint64_t state) const;
-    void clear() { drapes_.clear(); }
+    void clear() { m_drapes.clear(); }
 
 private:
-    std::map<std::uint64_t, std::optional<Drape>> drapes_;
+    std::map<std::uint64_t, std::optional<Drape>> m_drapes;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

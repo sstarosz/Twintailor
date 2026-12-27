@@ -7,12 +7,8 @@
 
 namespace twintailor::ui {
 
-QString versionLine() {
-    return QStringLiteral("Twintailor " TWINTAILOR_VERSION " (" TWINTAILOR_COMMIT ")");
-}
+QString versionLine() { return QStringLiteral("Twintailor " TWINTAILOR_VERSION " (" TWINTAILOR_COMMIT ")"); }
 
-QString aboutText() {
-    return versionLine() + "\n\nMIT licence.\nQt is used under the LGPL 3. See THIRD-PARTY.md beside the program.";
-}
+QString aboutText() { return versionLine() + "\n\nMIT licence.\nQt is used under the LGPL 3. See THIRD-PARTY.md beside the program."; }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

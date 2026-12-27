@@ -18,15 +18,16 @@ void step(Editor& editor) {
 
 Drape at(double time) { return {.mesh = nullptr, .positions = {}, .time = time, .sewing = false, .inactive = {}}; }
 
-bool has(const Drapes& drapes, std::uint64_t state, double time) {
+bool has(const Drapes& drapes,
+         std::uint64_t state,
+         double time) {
     const std::optional<Drape>* kept = drapes.of(state);
     return kept && *kept && (*kept)->time == time;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a state keeps its drape, or that it has no cloth; a state nothing was kept for has neither")
-{
+TEST_CASE("a state keeps its drape, or that it has no cloth; a state nothing was kept for has neither") {
     Editor editor;
     Drapes drapes;
     const std::uint64_t first = editor.step();
@@ -41,8 +42,7 @@ TEST_CASE("a state keeps its drape, or that it has no cloth; a state nothing was
     EXPECT((!drapes.of(first)), "forgotten");
 }
 
-TEST_CASE("only states that undo and redo can come to keep their drape, and of those the newest")
-{
+TEST_CASE("only states that undo and redo can come to keep their drape, and of those the newest") {
     Editor editor;
     Drapes drapes;
     const std::uint64_t first = editor.step();

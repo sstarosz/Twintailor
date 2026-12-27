@@ -17,18 +17,28 @@ std::string_view nameOf(Watched what) {
     return "";
 }
 
-double topOf(Watched what, const std::vector<std::vector<float>>& values) {
-    if (what == Watched::Stretch) return 0.1;
-    if (what == Watched::Tangled) return 1.0;
+double topOf(Watched what,
+             const std::vector<std::vector<float>>& values) {
+    if (what == Watched::Stretch) {
+        return 0.1;
+    }
+    if (what == Watched::Tangled) {
+        return 1.0;
+    }
     double most = 0.0;
-    for (const std::vector<float>& panel : values)
-        for (const float value : panel) most = std::max(most, static_cast<double>(value));
+    for (const std::vector<float>& panel : values) {
+        for (const float value : panel) {
+            most = std::max(most, static_cast<double>(value));
+        }
+    }
     return most;
 }
 
 double StepTimes::of(const StepGroup& group) const {
     double all = 0.0;
-    for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) all += milliseconds[part];
+    for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) {
+        all += milliseconds[part];
+    }
     return all;
 }
 
@@ -62,4 +72,4 @@ std::string_view nameOf(StepPart part) {
     return "";
 }
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

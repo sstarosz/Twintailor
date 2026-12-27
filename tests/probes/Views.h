@@ -20,9 +20,9 @@ namespace twintailor::probes {
 // From where a case is looked at. The camera turns about the middle of the cloth and stands as far off as
 // shows all of the part asked for.
 struct Looked {
-    std::string name;    // on the page, and in the file's name
-    double yaw = 0.0;    // degrees about the up axis; 0 looks at the front
-    double pitch = 10.0; // degrees up from level; positive looks down on the cloth
+    std::string name;     // on the page, and in the file's name
+    double yaw = 0.0;     // degrees about the up axis; 0 looks at the front
+    double pitch = 10.0;  // degrees up from level; positive looks down on the cloth
     // The part of the cloth's height that is shown, from its top (0) to its bottom (1).
     double from = 0.0, to = 1.0;
     double closer = 1.0;  // how many times nearer than shows all of that part
@@ -34,7 +34,11 @@ std::vector<Looked> usualViews();
 
 // Draws the document with the drape of `state` from each place and writes the pictures to `folder` as
 // <stem>-<name>.png. An error says what could not be drawn or written.
-std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer, Document document, SceneState state, std::span<const Looked> views,
-                                                              const std::filesystem::path& folder, const std::string& stem);
+std::expected<std::vector<SheetView>, std::string> writeViews(render::Renderer& renderer,
+                                                              Document document,
+                                                              SceneState state,
+                                                              std::span<const Looked> views,
+                                                              const std::filesystem::path& folder,
+                                                              const std::string& stem);
 
-} // namespace twintailor::probes
+}  // namespace twintailor::probes

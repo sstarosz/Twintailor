@@ -49,10 +49,13 @@ struct SetField {
     bool pulled = false;
 
     ChangeRules rules() const {
-        if (std::holds_alternative<PanelField>(field)) return {.touches = Touches::PlacementOnly};
+        if (std::holds_alternative<PanelField>(field)) {
+            return {.touches = Touches::PlacementOnly};
+        }
         return {.grows = grows};
     }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A name of spaces only is refused.
@@ -62,7 +65,8 @@ struct RenamePanel {
     PanelId panel;
     std::string name;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // Whether a panel is only a base for instances, not a piece cut from cloth.
@@ -72,7 +76,8 @@ struct SetConstruction {
     PanelId panel;
     bool construction{};
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // How fine the panels' cloth is meshed: a plain number from finestParticleDistance
@@ -84,7 +89,8 @@ struct SetParticleDistance {
     Expr distance;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::MeshOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // Which cloth the panels are worn over (Panel::wearOrder): a whole number from 0,
@@ -96,7 +102,8 @@ struct SetWearOrder {
     std::vector<PanelId> panels;
     Expr order;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A fabric, its name numbered if it is taken. No panel is cut from it yet.
@@ -109,7 +116,8 @@ struct AddFabric {
         FabricId fabric;
     };
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A name of spaces only is refused.
@@ -120,7 +128,8 @@ struct RenameFabric {
     std::string name;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // The only fabric is refused.
@@ -129,7 +138,8 @@ struct RemoveFabric {
 
     FabricId fabric;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // What the panels are cut from; none: what they follow is cut from (Panel::fabric).
@@ -139,7 +149,8 @@ struct SetPanelFabric {
     std::vector<PanelId> panels;
     std::optional<FabricId> fabric;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // The way the warp runs in the panels (Panel::grain), in degrees from -180 to 180. A panel that follows another
@@ -150,7 +161,8 @@ struct SetGrain {
     std::vector<PanelId> panels;
     double degrees = 0.0;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 struct ColourFabric {
@@ -162,7 +174,8 @@ struct ColourFabric {
 
     // The outlines stay, so the cloth is not made again.
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // One of fabricNumbers, within its limits. The cloth carries on with it, its drape kept.
@@ -173,7 +186,8 @@ struct SetFabricNumber {
     FabricNumber::Of number = &Fabric::thickness;
     double value = 0.0;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A new parameter. With no name it gets the first free of "p1", "p2" ...; a
@@ -191,7 +205,8 @@ struct AddParameter {
     struct Done {
         Param parameter;
     };
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A parameter renamed, by the rules of AddParameter; formulas follow it.
@@ -201,7 +216,8 @@ struct RenameParameter {
     Param parameter;
     std::string name;
 
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A parameter removed. What used it shows a problem.
@@ -211,7 +227,8 @@ struct RemoveParameter {
     Param parameter;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // The body the pattern is for (Document::setAvatar); none takes it off. The
@@ -223,7 +240,8 @@ struct SetAvatar {
     std::shared_ptr<const Avatar> avatar;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .touches = Touches::Measurements}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

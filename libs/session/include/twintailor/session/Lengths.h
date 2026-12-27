@@ -17,11 +17,14 @@ struct EdgeLength {
     double length = 0.0;  // cm
     std::string formula;  // empty: not set by a formula
     std::string named{};  // the parameter the length is, when the formula is nothing but its name; else empty
-    friend bool operator==(const EdgeLength&, const EdgeLength&) = default;
+    friend bool operator==(const EdgeLength&,
+                           const EdgeLength&) = default;
 };
 
 // Every edge of the panel's outline, except a ring's closing slit and the legs of a dart.
-std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel);
+std::vector<EdgeLength> lengthsOf(const Document& doc,
+                                  const Result& shapes,
+                                  PanelId panel);
 
 // The distance between the two ends of an internal line, with the formula that sets it, if one does.
 struct LineLength {
@@ -29,10 +32,13 @@ struct LineLength {
     double length = 0.0;  // cm
     std::string formula;  // empty: not set by a formula
     std::string named{};  // the parameter the distance is, when the formula is nothing but its name; else empty
-    friend bool operator==(const LineLength&, const LineLength&) = default;
+    friend bool operator==(const LineLength&,
+                           const LineLength&) = default;
 };
 
 // Every line of the panel that was drawn between two points (the Line tool's).
-std::vector<LineLength> lineLengthsOf(const Document& doc, const Result& shapes, PanelId panel);
+std::vector<LineLength> lineLengthsOf(const Document& doc,
+                                      const Result& shapes,
+                                      PanelId panel);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <string>
 
@@ -30,16 +31,17 @@ std::string whyNot(std::string_view text) {
     return read ? std::string() : read.error();
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a surface read from OBJ text is a body")
-{
+TEST_CASE("a surface read from OBJ text is a body") {
     // A cube as OBJ text, with quads, like a modelling program writes them.
-    const auto cube = readObj("# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
-                                       "vn 0 0 1\nf 5//1 6//1 7//1 8//1\nf 2 1 4 3\nf 6/1 2/1 3/1 7/1\nf 1 5 8 4\nf -1 -2 -6 -5\nf 1 2 6 5\n");
+    const auto cube = readObj(
+        "# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
+        "vn 0 0 1\nf 5//1 6//1 7//1 8//1\nf 2 1 4 3\nf 6/1 2/1 3/1 7/1\nf 1 5 8 4\nf -1 -2 -6 -5\nf 1 2 6 5\n");
     REQUIRE(cube.has_value());
     EXPECT((cube->points.size() == 8 && cube->triangles.size() == 12), "eight corners and six quads become twelve triangles");
-    EXPECT((whyNot("v 0 0 0\nv 1 0 0\nf 1 2 3\n").starts_with("line 3")), "a face naming a vertex that is not there is reported, with its line");
+    EXPECT((whyNot("v 0 0 0\nv 1 0 0\nf 1 2 3\n").starts_with("line 3")),
+           "a face naming a vertex that is not there is reported, with its line");
     EXPECT((whyNot("v 0 0\n").starts_with("line 1")), "so is a vertex without three numbers");
     EXPECT((!whyNot("v 0 0 0\n").empty()), "and text with no faces");
 
@@ -49,13 +51,14 @@ TEST_CASE("a surface read from OBJ text is a body")
     EXPECT((std::abs(distanceTo(body, {0, 10, 8}) + 2.0) < 0.05), "2 cm behind it is 2 cm inside");
     EXPECT((distanceTo(body, {0, 10, 0}) < -3.0), "the middle is inside");
     EXPECT((distanceTo(body, {0, 60, 0}) > 3.0 && distanceTo(body, {500, 0, 0}) > 3.0), "far away is outside");
-    EXPECT((std::abs(distanceTo(body, {11.5, 21.5, 0}) - std::hypot(1.5, 1.5)) < 0.15), "beyond an edge the distance is to the edge, and outside");
+    EXPECT((std::abs(distanceTo(body, {11.5, 21.5, 0}) - std::hypot(1.5, 1.5)) < 0.15),
+           "beyond an edge the distance is to the edge, and outside");
     const Contact front = body.field->contact({0, 10, 11});
     EXPECT((front.outward.z > 0.99), "the way out of a face is square to it");
 
     // A cloth dropped on it stays on top.
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "cloth"});
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
     doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -63,7 +66,9 @@ TEST_CASE("a surface read from OBJ text is a body")
     double deepest = 1e9;
     for (int i = 0; i < 180; ++i) {
         cloth.step(body);
-        for (const Vec3& p : cloth.positions()[0]) deepest = std::min(deepest, distanceTo(body, p));
+        for (const Vec3& p : cloth.positions()[0]) {
+            deepest = std::min(deepest, distanceTo(body, p));
+        }
     }
     double highest = -1e9, lowest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
@@ -76,9 +81,9 @@ TEST_CASE("a surface read from OBJ text is a body")
     EXPECT((highest > 20.2 && highest < 21.5 && lowest < 15.0), "it lies on top with its edges hanging over");
 }
 
-TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and spaces, and sign their numbers")
-{
-    const auto read = readObj("o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
+TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and spaces, and sign their numbers") {
+    const auto read = readObj(
+        "o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
     REQUIRE(read.has_value());
     REQUIRE((read->points.size() == 3 && read->triangles.size() == 1));
     const Vec3 first = read->points[0];
@@ -98,16 +103,18 @@ TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and 
     EXPECT((!whyNot("").empty()), "nothing is no body");
 }
 
-TEST_CASE("a large OBJ is read in pieces and comes out as written, faces counting back across the pieces")
-{
+TEST_CASE("a large OBJ is read in pieces and comes out as written, faces counting back across the pieces") {
     // Several megabytes: triangle after triangle, each with its three vertices before it.
     constexpr int many = 60000;
     std::string text;
     for (int i = 0; i < many; ++i) {
         const std::string at = std::to_string(i);
         text += "v " + at + " 0 0\nv " + at + " 1 0\n# a comment of some length, to make the file large\nv " + at + " 0 1\n";
-        if (i % 2 == 0) text += "f -3 -2 -1\n";
-        else text += "f " + std::to_string(3 * i + 1) + " " + std::to_string(3 * i + 2) + " " + std::to_string(3 * i + 3) + "\n";
+        if (i % 2 == 0) {
+            text += "f -3 -2 -1\n";
+        } else {
+            text += "f " + std::to_string(3 * i + 1) + " " + std::to_string(3 * i + 2) + " " + std::to_string(3 * i + 3) + "\n";
+        }
     }
     REQUIRE(text.size() > 5'000'000);
     const auto read = readObj(text);
@@ -115,7 +122,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
     REQUIRE((read->points.size() == 3 * many && read->triangles.size() == many));
     bool right = true;
     for (int i = 0; i < many; ++i) {
-        const uint32_t first = static_cast<uint32_t>(3 * i);
+        const auto first = static_cast<uint32_t>(3 * i);
         right = right && read->triangles[i] == std::array<uint32_t, 3>{first, first + 1, first + 2};
         right = right && read->points[first].x == i && read->points[first + 1].y == 1.0 && read->points[first + 2].z == 1.0;
     }
@@ -123,7 +130,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
 
     // The first thing wrong is named by its line, wherever it is, and so is only the first.
     const std::size_t late = text.size() - 200000, early = text.size() / 3;
-    const auto lineAt = [&](std::size_t at) { return 1 + std::count(text.begin(), text.begin() + at, '\n'); };
+    const auto lineAt = [&](std::size_t at) { return 1 + std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'); };
     const auto spoil = [&](std::string& into, std::size_t near) {
         const std::size_t line = into.find("\nv ", near) + 1;
         into.replace(line, 1, "f");  // a vertex line turned into a face that names nonsense
@@ -140,8 +147,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
            "a vertex that is not there yet");
 }
 
-TEST_CASE("a text that begins with a byte-order mark is read as one without")
-{
+TEST_CASE("a text that begins with a byte-order mark is read as one without") {
     const auto read = readObj("\xEF\xBB\xBFv 9 9 9\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     REQUIRE(read.has_value());
     EXPECT((read->points.size() == 4 && read->points[0] == Vec3{9, 9, 9}), "its first vertex is the first");

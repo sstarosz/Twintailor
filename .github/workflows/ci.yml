@@ -159,9 +159,11 @@ jobs:
           path: ${{ github.workspace }}\test-results.xml
           if-no-files-found: ignore
 
-  # The libraries only, in Debug and with no tests or program, as the preset
-  # says: what clang-tidy reads is the libraries' sources. Its findings stop
-  # this job as a warning stops the build above. Its static analyzer is not
+  # clang-tidy's checks, in Debug, on the libraries, the program, the tests and
+  # the probes. A pull request has it read the files it changed: the checkout is
+  # the merge of the pull request into its base, whose first parent is the base.
+  # Anything else (a push to main, a release) has it read them all. Its findings
+  # stop this job as a warning stops the build above. Its static analyzer is not
   # part of these checks; the job below runs it.
   clang-tidy:
     name: Windows, clang-tidy
@@ -171,6 +173,8 @@ jobs:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
 
       - name: Restore vcpkg's built libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -229,15 +233,20 @@ jobs:
 
       - name: Configure
         shell: pwsh
-        run: cmake --preset x64-win-msvc2026-tidy "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if ($env:EVENT -eq 'pull_request') {
+            cmake --preset x64-win-msvc2026-tidy "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DTWINTAILOR_CLANG_TIDY=CHANGED "-DTWINTAILOR_ANALYZE_SINCE=HEAD^1"
+          } else {
+            cmake --preset x64-win-msvc2026-tidy "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DTWINTAILOR_CLANG_TIDY=ALL
+          }
 
-      - name: Check the libraries
-        run: cmake --build --preset x64-win-msvc2026-tidy
+      - name: Check the code
+        run: cmake --build --preset x64-win-msvc2026-tidy -- -k 0  # all findings, not only the first file's
 
-  # clang-tidy's static analyzer alone. A pull request has it read the library
-  # files the pull request changed: the checkout is the merge of the pull
-  # request into its base, whose first parent is the base. Anything else (a
-  # push to main, a release) has it read them all.
+  # clang-tidy's static analyzer alone. It reads the library files among those
+  # the job above reads.
   clang-analyzer:
     name: Windows, clang-analyzer
     runs-on: windows-2025

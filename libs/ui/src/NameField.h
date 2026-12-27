@@ -16,8 +16,10 @@ public:
 
     // The name the document has: shown unless it is being typed over.
     void showName(const QString& name) {
-        named_ = name;
-        if (hasFocus()) return;
+        m_named = name;
+        if (hasFocus()) {
+            return;
+        }
         setText(name);
         setCursorPosition(0);  // setText leaves it at the end, scrolled there
     }
@@ -27,7 +29,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override {
         switch (event->key()) {
         case Qt::Key_Escape:
-            setText(named_);
+            setText(m_named);
             setModified(false);
             [[fallthrough]];
         case Qt::Key_Return:
@@ -40,11 +42,13 @@ protected:
     }
     void focusOutEvent(QFocusEvent* event) override {
         QLineEdit::focusOutEvent(event);
-        if (event->reason() != Qt::PopupFocusReason) setCursorPosition(0);  // its menu works on what is selected
+        if (event->reason() != Qt::PopupFocusReason) {
+            setCursorPosition(0);  // its menu works on what is selected
+        }
     }
 
 private:
-    QString named_;
+    QString m_named;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

@@ -14,26 +14,26 @@ inline const QColor seam{115, 173, 255};
 inline const QColor seamSecond{110, 214, 140};  // a seam's second side, while it is sewn, pointed at or selected
 inline const QColor selected{255, 191, 69};
 inline const QColor error{255, 107, 97};
-inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered
-inline const QColor crease{198, 226, 92};  // a line the cloth folds along, a Crease's or a pleat's, and its angle
+inline const QColor uneven{240, 140, 60};    // sewn edges of different lengths: one side is gathered
+inline const QColor crease{198, 226, 92};    // a line the cloth folds along, a Crease's or a pleat's, and its angle
 inline const QColor clothSpot{26, 64, 242};  // the spot of the cloth pressed last in 3D, as the 3D view's dot
-inline const QColor mixed{255, 240, 77};  // a field for several things whose values differ
+inline const QColor mixed{255, 240, 77};     // a field for several things whose values differ
 inline const QColor axisX{230, 99, 99};
 inline const QColor axisY{120, 209, 120};
 inline const QColor axisZ{110, 150, 240};
 
 inline const QColor text{230, 231, 234};
-inline const QColor quiet{154, 158, 167};  // labels and units: still 4.5:1 on the panels
-inline const QColor frozen{184, 227, 255};  // a panel that is frozen: its switch, and its cloth, as in 3D
+inline const QColor quiet{154, 158, 167};       // labels and units: still 4.5:1 on the panels
+inline const QColor frozen{184, 227, 255};      // a panel that is frozen: its switch, and its cloth, as in 3D
 inline const QColor switchedOff{98, 102, 110};  // a row whose panel is hidden or deactivated, and its switch
 inline const QColor panel{32, 34, 38};
 inline const QColor header{43, 45, 50};
 inline const QColor field{20, 21, 23};
 inline const QColor table{23, 24, 27};
-inline const QColor edge{58, 61, 68};  // around a field
+inline const QColor edge{58, 61, 68};     // around a field
 inline const QColor hovered{62, 66, 74};  // what a click would take, under the pointer: a button, a menu, a tab, a row
 inline const QColor hoveredButton{table}, hoveredButtonEdge{quiet};  // the button of a row under the pointer
-inline const QColor hoveredBand{50, 53, 59};  // a layer's bar under the pointer, quieter than its buttons
+inline const QColor hoveredBand{50, 53, 59};                         // a layer's bar under the pointer, quieter than its buttons
 
 // What goes with amber: behind what is selected, its words, and what the pointer would take hold of.
 inline const QColor selectedFill{74, 61, 31};
@@ -55,6 +55,7 @@ void apply(QApplication& app);
 QString textColour(const QColor& colour);
 // How every button of a card on the table looks, for the card's own style sheet, which the window's cannot
 // reach into: `card` and `apply` are the selectors of the card and of its apply button, "#dartApply".
-QString cardButtons(const QString& card, const QString& apply);
+QString cardButtons(const QString& card,
+                    const QString& apply);
 
-} // namespace twintailor::ui::theme
+}  // namespace twintailor::ui::theme

@@ -1,5 +1,8 @@
 # One test file per header of the library. The tests that need Vulkan draw
 # with whatever the machine has, and are skipped where it has none.
+if(WIN32)
+    set(window_to_draw_into HiddenWindow.cpp)
+endif()
 twintailor_unit_tests(render SOURCES
     CameraTests.cpp
     CardTests.cpp
@@ -10,12 +13,12 @@ twintailor_unit_tests(render SOURCES
     RendererTests.cpp
     SceneOfTests.cpp
     WindowChainTests.cpp
+    ${window_to_draw_into}
 )
 # As the library sees Vulkan: the tests of its insides use the same.
 target_link_libraries(twintailor_render_tests PRIVATE Vulkan::Headers)
 target_compile_definitions(twintailor_render_tests PRIVATE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
 if(WIN32)
-    target_sources(twintailor_render_tests PRIVATE HiddenWindow.cpp)  # the window the tests draw into
     target_compile_definitions(twintailor_render_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 

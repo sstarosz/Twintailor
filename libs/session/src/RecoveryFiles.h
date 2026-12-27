@@ -9,4 +9,4 @@ namespace twintailor::session {
 // The pattern's file of the newest whole copy in `folder`; empty: there is none.
 std::optional<std::filesystem::path> newestPatternIn(const std::string& folder);
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

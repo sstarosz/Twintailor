@@ -24,12 +24,15 @@ struct OnePanel {
     }
 };
 
-double width(const Editor& editor, PanelId panel, OpRef<Rect> rect) { return editor.shapes()[panel].length(rect.bottom()); }
+double width(const Editor& editor,
+             PanelId panel,
+             OpRef<Rect> rect) {
+    return editor.shapes()[panel].length(rect.bottom());
+}
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a change is made and the outlines follow it")
-{
+TEST_CASE("a change is made and the outlines follow it") {
     OnePanel start;
     Editor editor(start.doc);
     const auto versionBefore = editor.version(), shapesBefore = editor.shapesVersion();
@@ -39,19 +42,17 @@ TEST_CASE("a change is made and the outlines follow it")
     EXPECT((editor.version() > versionBefore && editor.shapesVersion() > shapesBefore), "both versions go up");
 }
 
-TEST_CASE("a change that would break something is refused and says why")
-{
+TEST_CASE("a change that would break something is refused and says why") {
     OnePanel start;
     Editor editor(start.doc);
     const auto done = editor.change([&](Document& doc) { doc.set(start.waist, Expr(-5)); });
     EXPECT(!done.has_value(), "a negative waist is refused");
-    EXPECT((!done && done.error().find("band") != std::string::npos), "the reason names the panel it would break");
+    EXPECT((!done && done.error().contains("band")), "the reason names the panel it would break");
     EXPECT_NEAR(width(editor, start.panel, start.rect), 80.0, "and nothing changed");
     EXPECT(!editor.canUndo(), "a refused change leaves nothing to undo");
 }
 
-TEST_CASE("a change that is allowed to break something is made")
-{
+TEST_CASE("a change that is allowed to break something is made") {
     OnePanel start;
     Editor editor(start.doc);
     const auto done = editor.change([&](Document& doc) { doc.set(start.waist, Expr(-5)); }, {.ifItBreaks = IfItBreaks::Allow});
@@ -60,44 +61,47 @@ TEST_CASE("a change that is allowed to break something is made")
 }
 
 // #192
-TEST_CASE("an exact copy takes no layer of its own, saying to change its source; it is still moved, and its layers are removed")
-{
+TEST_CASE("an exact copy takes no layer of its own, saying to change its source; it is still moved, and its layers are removed") {
     OnePanel start;
     const PanelId copy = start.doc.add(Panel{.name = "band copy"});
     const OpRef<Instance> instance = start.doc.add(copy, Instance{.source = start.panel, .exact = true});
     const OpRef<AdjustPoint> had = start.doc.add(copy, AdjustPoint{.corner = start.rect.topLeft(), .dx = 1_cm, .dy = 0_cm});
     Editor editor(start.doc);
-    const auto grown = editor.change([&](Document& doc) { doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); });
-    EXPECT((!grown && grown.error().find("band copy is an exact copy of band") != std::string::npos && grown.error().find("untick Exact copy") != std::string::npos),
+    const auto grown =
+        editor.change([&](Document& doc) { doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); });
+    EXPECT((!grown && grown.error().contains("band copy is an exact copy of band") && grown.error().contains("untick Exact copy")),
            "a new layer is refused, saying whose copy it is and what to do");
     EXPECT((editor.document().operations(copy).size() == 2), "and the copy is as it was");
     EXPECT((editor.change([&](Document& doc) { doc.place(copy, Vec2{50, 0}); }).has_value()), "it is still placed on the table");
     EXPECT((editor.change([&](Document& doc) { doc.remove(had); }).has_value()), "a layer it had can be taken away");
-    EXPECT((editor.change([&](Document& doc) { doc.add(start.panel, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); }).has_value()),
-           "its source is drafted further, and the copy follows");
-    EXPECT((editor.change([&](Document& doc) {
-               doc.set(instance, &Instance::exact, false);
-               doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm});
-           }).has_value()),
+    EXPECT(
+        (editor.change([&](Document& doc) { doc.add(start.panel, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); })
+             .has_value()),
+        "its source is drafted further, and the copy follows");
+    EXPECT((editor
+                .change([&](Document& doc) {
+                    doc.set(instance, &Instance::exact, false);
+                    doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm});
+                })
+                .has_value()),
            "unticked, the copy takes layers of its own");
 }
 
-TEST_CASE("a verb that throws is refused with its words")
-{
-    OnePanel start;
+TEST_CASE("a verb that throws is refused with its words") {
+    const OnePanel start;
     Editor editor(start.doc);
     const auto done = editor.change([&](Document& doc) { doc.remove(PanelId{999}); });
     EXPECT(!done.has_value(), "the change is refused");
-    EXPECT(editor.document().panels().size() == 1u, "and the document is as it was");
+    EXPECT(editor.document().panels().size() == 1U, "and the document is as it was");
 }
 
-TEST_CASE("the changes of one edit are one undo step")
-{
+TEST_CASE("the changes of one edit are one undo step") {
     OnePanel start;
     Editor editor(start.doc);
     const Edit drag = editor.begin();
-    for (int value = 81; value <= 90; ++value)
+    for (int value = 81; value <= 90; ++value) {
         REQUIRE(editor.change(drag, [&](Document& doc) { doc.set(start.waist, Expr(value)); }));
+    }
     editor.commit(drag);
     EXPECT_NEAR(width(editor, start.panel, start.rect), 90.0, "the drag ends at 90");
     EXPECT(editor.undo(), "it can be undone");
@@ -105,8 +109,7 @@ TEST_CASE("the changes of one edit are one undo step")
     EXPECT(!editor.canUndo(), "and there is nothing before it");
 }
 
-TEST_CASE("undo and redo walk the history both ways")
-{
+TEST_CASE("undo and redo walk the history both ways") {
     OnePanel start;
     Editor editor(start.doc);
     REQUIRE(editor.change([&](Document& doc) { doc.set(start.waist, Expr(90)); }));
@@ -120,8 +123,7 @@ TEST_CASE("undo and redo walk the history both ways")
     EXPECT(!editor.canRedo(), "a new change ends what could be redone");
 }
 
-TEST_CASE("moving a panel changes no outline, so nothing is evaluated again")
-{
+TEST_CASE("moving a panel changes no outline, so nothing is evaluated again") {
     OnePanel start;
     Editor editor(start.doc);
     const auto shapesBefore = editor.shapesVersion();
@@ -132,8 +134,7 @@ TEST_CASE("moving a panel changes no outline, so nothing is evaluated again")
     EXPECT(editor.document().get(start.panel).at.x == 0.0, "back where it was");
 }
 
-TEST_CASE("another document starts a new history")
-{
+TEST_CASE("another document starts a new history") {
     OnePanel start;
     Editor editor(start.doc);
     REQUIRE(editor.change([&](Document& doc) { doc.set(start.waist, Expr(90)); }));
@@ -141,8 +142,7 @@ TEST_CASE("another document starts a new history")
     EXPECT((editor.document().panels().empty() && !editor.canUndo() && !editor.canRedo()), "nothing to undo or redo");
 }
 
-TEST_CASE("a changed document is unsaved until it is saved, and undo back to the saved state counts")
-{
+TEST_CASE("a changed document is unsaved until it is saved, and undo back to the saved state counts") {
     OnePanel start;
     Editor editor(start.doc);
     const auto waist = [&](int value) { REQUIRE(editor.change([&](Document& doc) { doc.set(start.waist, Expr(value)); })); };
@@ -174,11 +174,12 @@ TEST_CASE("a changed document is unsaved until it is saved, and undo back to the
     EXPECT(!editor.unsaved(), "another document starts saved");
 }
 
-TEST_CASE("an edit that goes on after a save makes the document unsaved, as a save during a drag must")
-{
+TEST_CASE("an edit that goes on after a save makes the document unsaved, as a save during a drag must") {
     OnePanel start;
     Editor editor(start.doc);
-    const auto waist = [&](Edit edit, int value) { REQUIRE(editor.change(edit, [&](Document& doc) { doc.set(start.waist, Expr(value)); })); };
+    const auto waist = [&](Edit edit, int value) {
+        REQUIRE(editor.change(edit, [&](Document& doc) { doc.set(start.waist, Expr(value)); }));
+    };
     const Edit drag = editor.begin();
     waist(drag, 90);
     const std::uint64_t step = editor.step();
@@ -199,8 +200,7 @@ TEST_CASE("an edit that goes on after a save makes the document unsaved, as a sa
     EXPECT(!editor.unsaved(), "goes back to the saved state");
 }
 
-TEST_CASE("a panel gets its place in space once; then the table no longer moves it")
-{
+TEST_CASE("a panel gets its place in space once; then the table no longer moves it") {
     OnePanel start;
     Editor editor(start.doc);
     const Arrangement first = editor.document().get(start.panel).arrangement;
@@ -229,21 +229,24 @@ TEST_CASE("a panel gets its place in space once; then the table no longer moves 
 
     // A base for instances is never in space, and a panel without an outline has nowhere to stand.
     PanelId base, empty;
-    REQUIRE(editor.change([&](Document& doc) {
-        base = doc.add(Panel{.name = "base", .construction = true});
-        doc.add(base, Rect{.width = 10_cm, .height = 10_cm});
-        empty = doc.add(Panel{.name = "empty"});
-    }, {.ifItBreaks = IfItBreaks::Allow}));
-    EXPECT((!editor.document().get(base).arrangement.placed && !editor.document().get(empty).arrangement.placed), "a base piece and an empty panel get no place");
+    REQUIRE(editor.change(
+        [&](Document& doc) {
+            base = doc.add(Panel{.name = "base", .construction = true});
+            doc.add(base, Rect{.width = 10_cm, .height = 10_cm});
+            empty = doc.add(Panel{.name = "empty"});
+        },
+        {.ifItBreaks = IfItBreaks::Allow}));
+    EXPECT((!editor.document().get(base).arrangement.placed && !editor.document().get(empty).arrangement.placed),
+           "a base piece and an empty panel get no place");
 }
 
-TEST_CASE("a cut switched off and on again leaves the panel's sewn edge where it is in space, though its outline's box changes")
-{
+TEST_CASE("a cut switched off and on again leaves the panel's sewn edge where it is in space, though its outline's box changes") {
     // A skirt cut down its length 10 cm from its left side, the left side sewn to a band.
     Document doc;
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 30_cm, .height = 40_cm});
-    const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = rect.topLeft(), .fromOffset = {10_cm, 0_cm}, .to = rect.bottomLeft(), .toOffset = {10_cm, 0_cm}});
+    const OpRef<LineBetween> line = doc.add(
+        skirt, LineBetween{.from = rect.topLeft(), .fromOffset = {10_cm, 0_cm}, .to = rect.bottomLeft(), .toOffset = {10_cm, 0_cm}});
     const OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const PanelId band = doc.add(Panel{.name = "band", .at = {50, 0}});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
@@ -268,8 +271,7 @@ TEST_CASE("a cut switched off and on again leaves the panel's sewn edge where it
     EXPECT((length(side() - was) < 1e-9), "and with it on again");
 }
 
-TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the hem")
-{
+TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the hem") {
     Document doc;
     const Param length = doc.add(Parameter{.name = "length", .value = 40});
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
@@ -283,8 +285,9 @@ TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the 
         const sim::ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
         const sim::Placement placed = sim::arranged(editor.document(), mesh);
         const sim::PanelMesh& panel = *mesh.find(skirt);
-        const std::size_t index = static_cast<std::size_t>(&panel - mesh.panels.data());
-        return std::pair{placed[index][panel.along(rect.top())->points.front()].y, placed[index][panel.along(rect.bottom())->points.front()].y};
+        const auto index = static_cast<std::size_t>(&panel - mesh.panels.data());
+        return std::pair{placed[index][panel.along(rect.top())->points.front()].y,
+                         placed[index][panel.along(rect.bottom())->points.front()].y};
     };
     // Where the waist is drawn on the table.
     const auto waistOnTable = [&] {
@@ -308,13 +311,13 @@ TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the 
     const Panel placedBefore = editor.document().get(skirt);
     REQUIRE(editor.change([&](Document& d) { d.set(length, Expr(50)); }, {.grows = Grows::WhereDragged}));
     const Panel& placedAfter = editor.document().get(skirt);
-    EXPECT((placedAfter.at.x == placedBefore.at.x && placedAfter.at.y == placedBefore.at.y && placedAfter.arrangement == placedBefore.arrangement),
+    EXPECT((placedAfter.at.x == placedBefore.at.x && placedAfter.at.y == placedBefore.at.y &&
+            placedAfter.arrangement == placedBefore.arrangement),
            "a change made by hand leaves its place on the table and in space alone");
     EXPECT_NEAR(ends().second, hem, "so its own origin, the hem, stays, as it does on the table");
 }
 
-TEST_CASE("cancelling an edit takes back what it made, leaves none to redo and keeps what came before")
-{
+TEST_CASE("cancelling an edit takes back what it made, leaves none to redo and keeps what came before") {
     OnePanel start;
     Editor editor(start.doc);
     REQUIRE(editor.change([&](Document& doc) { doc.set(start.waist, Expr(90)); }));
@@ -329,8 +332,7 @@ TEST_CASE("cancelling an edit takes back what it made, leaves none to redo and k
     EXPECT_NEAR(width(editor, start.panel, start.rect), 90.0, "and leaves the document alone");
 }
 
-TEST_CASE("a change that mends one problem and breaks something that works is refused")
-{
+TEST_CASE("a change that mends one problem and breaks something that works is refused") {
     Document doc;
     const Param first = doc.add(Parameter{.name = "first", .value = -1});
     const Param second = doc.add(Parameter{.name = "second", .value = 10});
@@ -344,7 +346,7 @@ TEST_CASE("a change that mends one problem and breaks something that works is re
     REQUIRE(editor.shapes().errors.size() == 1);
 
     const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(-1)); });
-    EXPECT((!swapped && swapped.error().find("back") != std::string::npos), "refused, naming the panel that worked");
+    EXPECT((!swapped && swapped.error().contains("back")), "refused, naming the panel that worked");
     EXPECT_NEAR(width(editor, back, backRect), 10.0, "and nothing changed");
 
     const auto mended = editor.change([&](Document& changed) { changed.set(first, Expr(10)); });
@@ -353,12 +355,11 @@ TEST_CASE("a change that mends one problem and breaks something that works is re
     EXPECT_NEAR(width(editor, front, frontRect), 10.0, "on the panel that has its outline back");
 }
 
-TEST_CASE("a parameter that worked is not broken by a change that mends another")
-{
+TEST_CASE("a parameter that worked is not broken by a change that mends another") {
     Document doc;
     const Param first = doc.add(Parameter{.name = "first", .value = Expr(1) / Expr(0)});
     const Param second = doc.add(Parameter{.name = "second", .value = 10});
     Editor editor(doc);
     const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(1) / Expr(0)); });
-    EXPECT((!swapped && swapped.error().find("second") != std::string::npos), "refused, naming it");
+    EXPECT((!swapped && swapped.error().contains("second")), "refused, naming it");
 }

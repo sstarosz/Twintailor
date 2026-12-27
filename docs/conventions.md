@@ -1,5 +1,18 @@
 # Conventions
 
+## Layout and names of the code
+
+- A private or protected member variable starts with `m_`; the fields of a plain
+  struct keep plain names. clang-tidy checks it, except a private
+  `static constexpr` member, which it cannot tell from a public one.
+- Every body of `if`, `else`, `for`, `while` and `do` stands in curly braces.
+- The parameters of a function stand one under another, also two short ones. The
+  arguments of a call stay on one line while they fit. A line is at most 140
+  characters.
+- clang-format 23 lays out all C++ ([how to run it](building.md#layout-of-the-code)).
+- clang-tidy reads all C++. Some checks are not asked of the tests, benchmarks and
+  probes; `cmake/Twintailor.cmake` says which and why.
+
 ## Comments
 
 Comments go stale and steer the next reader, human or agent, away from what the

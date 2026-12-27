@@ -11,19 +11,20 @@
 
 using namespace twintailor;
 
-TEST_CASE("formulas round-trip through text")
-{
+TEST_CASE("formulas round-trip through text") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     doc.add(Parameter{.name = "ease", .value = 2_cm});
 
     const auto roundTrip = [&](const char* text, double expected, const char* shown) {
         const std::variant<Expr, TextError> parsed = parseExpr(text, doc);
         EXPECT((std::holds_alternative<Expr>(parsed)), text);
-        if (!std::holds_alternative<Expr>(parsed)) return;
+        if (!std::holds_alternative<Expr>(parsed)) {
+            return;
+        }
         const Expr expr = std::get<Expr>(parsed);
         EXPECT((formatExpr(expr, doc) == shown), shown);
-        Param probe = doc.add(Parameter{.name = "probe", .value = expr});
+        const Param probe = doc.add(Parameter{.name = "probe", .value = expr});
         EXPECT_NEAR((evaluate(doc)[probe]), (expected), text);
         doc.remove(probe);
     };
@@ -39,8 +40,7 @@ TEST_CASE("formulas round-trip through text")
     EXPECT((formatExpr(waist / 4 + 1_cm, doc) == "waist / 4 + 1"), "formulas built in code format the same way");
 }
 
-TEST_CASE("bad formula text is reported with a position")
-{
+TEST_CASE("bad formula text is reported with a position") {
     Document doc;
     doc.add(Parameter{.name = "waist", .value = 70_cm});
 
@@ -61,17 +61,19 @@ TEST_CASE("bad formula text is reported with a position")
     problemAt("min(1)", 5);
 }
 
-TEST_CASE("values are shown with their units and read back")
-{
+TEST_CASE("values are shown with their units and read back") {
     EXPECT((formatValue(26.0, Unit::Length) == "26 cm"), "a length in centimetres, without needless decimals");
     EXPECT((formatValue(15.524, Unit::Length) == "15.52 cm"), "to a tenth of a millimetre");
     EXPECT((formatValue(25.0, Unit::Angle) == "25°"), "an angle in degrees");
     EXPECT((formatValue(2.0 / 3.0, Unit::Fraction) == "66.7 %"), "a fraction in per cent");
     EXPECT((formatValue(0.5, Unit::None) == "0.5"), "a plain number as it is");
-    EXPECT((formatNumber(2.0 / 3.0, Unit::Fraction) == "66.7" && unitSymbol(Unit::Fraction) == "%"), "a field that shows its unit beside the number writes the number without it");
-    EXPECT((formatNumber(15.524, Unit::Length) == "15.52" && unitSymbol(Unit::Length) == "cm" && unitSymbol(Unit::None).empty()), "a length in centimetres, and a plain number with no unit");
+    EXPECT((formatNumber(2.0 / 3.0, Unit::Fraction) == "66.7" && unitSymbol(Unit::Fraction) == "%"),
+           "a field that shows its unit beside the number writes the number without it");
+    EXPECT((formatNumber(15.524, Unit::Length) == "15.52" && unitSymbol(Unit::Length) == "cm" && unitSymbol(Unit::None).empty()),
+           "a length in centimetres, and a plain number with no unit");
     EXPECT((formatValue(-0.0001, Unit::Length) == "0 cm"), "never minus nothing");
-    EXPECT((formatChange(180.0, 160.0, Unit::Angle) == "180° \u2212 20° = 160°"), "a change is written as the sum, with what it comes to: 180° − 20° = 160°");
+    EXPECT((formatChange(180.0, 160.0, Unit::Angle) == "180° \u2212 20° = 160°"),
+           "a change is written as the sum, with what it comes to: 180° − 20° = 160°");
     EXPECT((formatChange(-180.0, -160.0, Unit::Angle) == "-180° + 20° = -160°"), "and the other way, with the sign of each number");
 
     Document doc;
@@ -84,8 +86,7 @@ TEST_CASE("values are shown with their units and read back")
     EXPECT_NEAR((read(formatValue(15.524, Unit::Length))), (15.52), "what is shown reads back");
 }
 
-TEST_CASE("what is typed into a field is read in the field's unit")
-{
+TEST_CASE("what is typed into a field is read in the field's unit") {
     Document doc;
     const Param chest = doc.add(Parameter{.name = "chest", .value = 96_cm});
     const auto number = [&](std::string_view text, Unit unit) {
@@ -97,14 +98,14 @@ TEST_CASE("what is typed into a field is read in the field's unit")
     EXPECT_NEAR((number("70 %", Unit::Fraction)), (0.7), "and so is one with its sign");
     EXPECT_NEAR((number("0.7 * 1", Unit::Fraction)), (-1.0), "a formula is not a number");
     const auto formula = parseValue("= chest / 4", Unit::Length, doc);
-    EXPECT((std::holds_alternative<Expr>(formula) && formatExpr(std::get<Expr>(formula), doc) == "chest / 4"), "a formula may start with = , as it is shown");
+    EXPECT((std::holds_alternative<Expr>(formula) && formatExpr(std::get<Expr>(formula), doc) == "chest / 4"),
+           "a formula may start with = , as it is shown");
     const auto wrong = parseValue("= chest +", Unit::Length, doc);
     EXPECT((std::holds_alternative<TextError>(wrong) && std::get<TextError>(wrong).position >= 2), "a problem points into what was typed");
     (void)chest;
 }
 
-TEST_CASE("a chain of one kind of step is read from the left, and times before plus")
-{
+TEST_CASE("a chain of one kind of step is read from the left, and times before plus") {
     Document doc;
     const auto comesTo = [&](const char* text) {
         const std::variant<Expr, TextError> parsed = parseExpr(text, doc);
@@ -116,11 +117,12 @@ TEST_CASE("a chain of one kind of step is read from the left, and times before p
     EXPECT_NEAR((comesTo("10 - 4 + 3")), (9.0), "mixed");
     EXPECT_NEAR((comesTo("100 / 5 * 2")), (40.0), "mixed the other way");
     EXPECT_NEAR((comesTo("1 + 2 * 3 - 4 / 2")), (5.0), "times and divide first");
-    for (const char* half : {"1 +", "1 -", "1 *", "1 /"}) EXPECT((std::holds_alternative<TextError>(parseExpr(half, doc))), half);
+    for (const char* half : {"1 +", "1 -", "1 *", "1 /"}) {
+        EXPECT((std::holds_alternative<TextError>(parseExpr(half, doc))), half);
+    }
 }
 
-TEST_CASE("a number in a formula is read and written in its own way")
-{
+TEST_CASE("a number in a formula is read and written in its own way") {
     Document doc;
     const auto written = [&](const char* text) {
         const std::variant<Expr, TextError> parsed = parseExpr(text, doc);
@@ -138,8 +140,7 @@ TEST_CASE("a number in a formula is read and written in its own way")
     CHECK(formatValue(1234567.891, Unit::None) == "1234567.891");
 }
 
-TEST_CASE("a formula is shown so that it can be typed back, however small or large its numbers")
-{
+TEST_CASE("a formula is shown so that it can be typed back, however small or large its numbers") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 10_cm});
     for (const double number : {1e-7, -2.5e-9, 1e-300, 2e10, 1.5e300, 0.0}) {
@@ -154,12 +155,13 @@ TEST_CASE("a formula is shown so that it can be typed back, however small or lar
     CHECK(formatExpr(Expr(1e-7), doc) == "0.0000001");
 }
 
-TEST_CASE("a formula too long to type is refused, and the longest one that is taken saves and opens")
-{
+TEST_CASE("a formula too long to type is refused, and the longest one that is taken saves and opens") {
     Document doc;
     const auto sum = [](int numbers) {
         std::string text = "1";
-        for (int i = 1; i < numbers; ++i) text += " + 1";
+        for (int i = 1; i < numbers; ++i) {
+            text += " + 1";
+        }
         return text;
     };
     const std::variant<Expr, TextError> longest = parseExpr(sum(200), doc);
@@ -176,8 +178,7 @@ TEST_CASE("a formula too long to type is refused, and the longest one that is ta
 }
 
 // #250
-TEST_CASE("a measurement is typed by its name, and a name that is both a parameter and a measurement is refused")
-{
+TEST_CASE("a measurement is typed by its name, and a name that is both a parameter and a measurement is refused") {
     Document doc;
     const MeasurementId hip = doc.add(Measurement{.name = "hip", .length = 96.0});
     const Param ease = doc.add(Parameter{.name = "ease", .value = 4_cm});
@@ -194,10 +195,10 @@ TEST_CASE("a measurement is typed by its name, and a name that is both a paramet
     doc.rename(ease, "hips");
     const std::variant<Expr, TextError> both = parseExpr("hips", doc);
     REQUIRE(std::holds_alternative<TextError>(both));
-    EXPECT(std::get<TextError>(both).message.find("parameter and of a measurement") != std::string::npos, "it says which names clash");
+    EXPECT(std::get<TextError>(both).message.contains("parameter and of a measurement"), "it says which names clash");
     const std::variant<Expr, TextError> neither = parseExpr("knee", doc);
     REQUIRE(std::holds_alternative<TextError>(neither));
-    EXPECT(std::get<TextError>(neither).message.find("no parameter or measurement named 'knee'") != std::string::npos, "and what is not there");
+    EXPECT(std::get<TextError>(neither).message.contains("no parameter or measurement named 'knee'"), "and what is not there");
 
     doc.remove(hip);
     EXPECT(formatExpr(Expr(hip), doc) == "<removed>", "a measurement that is gone is shown so");

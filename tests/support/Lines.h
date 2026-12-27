@@ -16,7 +16,10 @@ struct LineOnEdges {
 
 // A corner is made at each place (an AddPoint), then the line joins them. Two places on
 // one edge: the one further along gets its corner first, so that it does not move the other.
-inline LineOnEdges lineOnEdges(Document& doc, PanelId panel, EdgePoint from, EdgePoint to) {
+inline LineOnEdges lineOnEdges(Document& doc,
+                               PanelId panel,
+                               EdgePoint from,
+                               EdgePoint to) {
     const auto pointAt = [&](const EdgePoint& at) { return doc.add(panel, AddPoint{.at = at}); };
     const std::optional<double> a = asNumber(from.along), b = asNumber(to.along);
     OpRef<AddPoint> start, end;
@@ -35,4 +38,4 @@ inline LineOnEdges lineOnEdges(Document& doc, PanelId panel, EdgePoint from, Edg
     return {doc.add(panel, LineBetween{.from = start.corner(), .to = end.corner()}), start, end};
 }
 
-} // namespace twintailor
+}  // namespace twintailor

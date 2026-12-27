@@ -28,22 +28,21 @@ struct Touching {
     std::vector<TableCorner> corners() const { return tableCorners(doc, evaluate(doc)); }
 };
 
-} // namespace
+}  // namespace
 
-TEST_CASE("every corner of every panel lies on the table where its panel is, turned as it is")
-{
+TEST_CASE("every corner of every panel lies on the table where its panel is, turned as it is") {
     Touching two;
     two.doc.turn(two.b, 90.0);
     const std::vector<TableCorner> corners = two.corners();
     REQUIRE(corners.size() == 8);
-    const auto found = std::ranges::find_if(corners, [&](const TableCorner& c) { return c.panel == two.b && c.corner == two.second.topRight(); });
+    const auto found =
+        std::ranges::find_if(corners, [&](const TableCorner& c) { return c.panel == two.b && c.corner == two.second.topRight(); });
     REQUIRE(found != corners.end());
     EXPECT_NEAR(found->at.x, 10.0, 1e-9);
     EXPECT_NEAR(found->at.y, 20.0, 1e-9);
 }
 
-TEST_CASE("a click takes the nearest corner within reach; of two at one place, the chosen panel's")
-{
+TEST_CASE("a click takes the nearest corner within reach; of two at one place, the chosen panel's") {
     const Touching two;
     const std::vector<TableCorner> corners = two.corners();
     const std::optional<TableCorner> far = cornerAt(corners, {40.3, 9.8}, 1.0);
@@ -56,8 +55,7 @@ TEST_CASE("a click takes the nearest corner within reach; of two at one place, t
 }
 
 // #277
-TEST_CASE("a box takes the corners inside it, of whichever panels")
-{
+TEST_CASE("a box takes the corners inside it, of whichever panels") {
     const Touching two;
     const std::vector<TableCorner> corners = two.corners();
     EXPECT(cornersIn(corners, {-1, 11}, {1, -1}).size() == 2, "a box over one side, from any two corners of it");
@@ -66,12 +64,12 @@ TEST_CASE("a box takes the corners inside it, of whichever panels")
     EXPECT(cornersIn(corners, {5, 2}, {15, 8}).empty(), "nothing inside");
 }
 
-TEST_CASE("the ends of a whole ring's slit are not offered as corners; a half ring has its four")
-{
+TEST_CASE("the ends of a whole ring's slit are not offered as corners; a half ring has its four") {
     Document doc;
     doc.add(doc.add(Panel{.name = "whole"}), RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 20_cm});
     const PanelId half = doc.add(Panel{.name = "half", .at = {200, 0}});
     doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 20_cm});
     const std::vector<TableCorner> corners = tableCorners(doc, evaluate(doc));
-    EXPECT((corners.size() == 4 && std::ranges::all_of(corners, [&](const TableCorner& c) { return c.panel == half; })), "only the half ring's");
+    EXPECT((corners.size() == 4 && std::ranges::all_of(corners, [&](const TableCorner& c) { return c.panel == half; })),
+           "only the half ring's");
 }

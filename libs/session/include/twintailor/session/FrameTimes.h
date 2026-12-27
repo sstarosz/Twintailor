@@ -16,10 +16,10 @@ class FrameTimes {
 public:
     enum class View : std::uint8_t { Space, Table };
     enum class Work : std::uint8_t {
-        Change,        // a change of the document, shown again in every dock
-        Tick,          // the window's frame: the session catches up, the views are told
-        TablePainting, // the table paints itself
-        SpaceDrawing,  // the 3D view draws its picture
+        Change,         // a change of the document, shown again in every dock
+        Tick,           // the window's frame: the session catches up, the views are told
+        TablePainting,  // the table paints itself
+        SpaceDrawing,   // the 3D view draws its picture
     };
 
     // How many of each are kept.
@@ -39,8 +39,10 @@ public:
     static int tickMilliseconds(double hertz);
 
     // A view showed a new picture at `atMilliseconds`, on any steady clock.
-    void shown(View view, double atMilliseconds);
-    void took(Work work, double milliseconds);
+    void shown(View view,
+               double atMilliseconds);
+    void took(Work work,
+              double milliseconds);
 
     struct Times {
         double mean = 0.0;
@@ -53,10 +55,12 @@ public:
     // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`, of the cloth
     // numbered `cloth` (ClothNews::cloth). A count already told of is passed by: the window looks at the
     // news more often than the cloth steps. A count of 0 is news before any step, and is passed by too.
-    void stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth);
+    void stepped(std::uint64_t count,
+                 const sim::StepTimes& step,
+                 std::uint64_t cloth);
     Times of(sim::StepPart part) const;
     Times of(const sim::StepGroup& group) const;  // all its parts together
-    Times ofSteps() const;   // whole steps
+    Times ofSteps() const;                        // whole steps
     // The kept steps, oldest first.
     std::vector<sim::StepTimes> steps() const;
     // Where in steps() a cloth starts that is not the one of the step before: another sample, the cloth
@@ -88,18 +92,18 @@ private:
         Times times() const;
 
     private:
-        std::array<double, kept> times_{};
-        std::size_t count_ = 0;
-        std::size_t next_ = 0;
+        std::array<double, kept> m_times{};
+        std::size_t m_count = 0;
+        std::size_t m_next = 0;
     };
-    std::array<Latest, 2> frames_;
-    std::array<std::optional<double>, 2> lastShown_;
-    std::array<Latest, 4> work_;
-    std::array<sim::StepTimes, keptSteps> steps_{};
-    std::array<std::uint64_t, keptSteps> clothOf_{};  // of each of steps_, the cloth it was a step of
-    std::size_t stepCount_ = 0;  // how many of steps_ are kept
-    std::size_t nextStep_ = 0;
-    std::optional<std::uint64_t> steppedCount_;
+    std::array<Latest, 2> m_frames;
+    std::array<std::optional<double>, 2> m_lastShown;
+    std::array<Latest, 4> m_work;
+    std::array<sim::StepTimes, keptSteps> m_steps{};
+    std::array<std::uint64_t, keptSteps> m_clothOf{};  // of each of m_steps, the cloth it was a step of
+    std::size_t m_stepCount = 0;                       // how many of m_steps are kept
+    std::size_t m_nextStep = 0;
+    std::optional<std::uint64_t> m_steppedCount;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

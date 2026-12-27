@@ -3,6 +3,7 @@
 //
 //   twintailor_crashing_program <where the dump goes, or "-"> <how>
 
+#include <array>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -20,23 +21,30 @@ namespace {
 
 // Uses up the stack: each call keeps a block that the next one is added to.
 int deeper(int depth) {
-    volatile char kept[4096];
+    std::array<volatile char, 4096> kept{};
     kept[0] = static_cast<char>(depth);
-    if (depth < 0) return 0;  // never: said so that the compiler lets the calls be
+    if (depth < 0) {
+        return 0;  // never: said so that the compiler lets the calls be
+    }
     return deeper(depth + 1) + kept[0];
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+int main(int argc,
+         char** argv) {
+    if (argc != 3) {
+        return 2;
+    }
     // No window about the crash, which would wait for someone: none of Windows' own, and none that a
     // Debug build's C runtime puts up over the argument it refuses.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _CrtSetReportMode(_CRT_ASSERT, 0);
     twintailor::session::catchCrashes();
-    if (std::string_view(argv[1]) != "-") twintailor::session::writeCrashDumpTo(argv[1]);
+    if (std::string_view(argv[1]) != "-") {
+        twintailor::session::writeCrashDumpTo(argv[1]);
+    }
 
     const std::string_view how = argv[2];
     if (how == "memory") {
@@ -49,8 +57,8 @@ int main(int argc, char** argv) {
     } else if (how == "stack") {
         return deeper(argc);
     } else if (how == "argument") {
-        char two[2];
-        strcpy_s(two, sizeof two, argv[2]);  // far too long: the C runtime refuses it
+        std::array<char, 2> two{};
+        strcpy_s(two.data(), two.size(), argv[2]);  // far too long: the C runtime refuses it
     }
     return 0;  // "nothing"
 }

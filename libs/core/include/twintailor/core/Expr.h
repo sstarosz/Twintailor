@@ -21,7 +21,7 @@ public:
 private:
     friend struct ExprAccess;
     explicit Expr(std::shared_ptr<const ExprNode> node);
-    std::shared_ptr<const ExprNode> node_;
+    std::shared_ptr<const ExprNode> m_node;
 };
 
 // The number, if the formula is nothing but a number typed in; empty if it
@@ -31,17 +31,26 @@ std::optional<double> asNumber(const Expr& expr);
 // the field can be the parameter's value, and the link stays.
 std::optional<Param> asParameter(const Expr& expr);
 // Whether the formula uses the parameter anywhere in it: `waist / 4 + 1` uses waist.
-bool refersTo(const Expr& expr, Param parameter);
+bool refersTo(const Expr& expr,
+              Param parameter);
 
-Expr operator+(const Expr& a, const Expr& b);
-Expr operator-(const Expr& a, const Expr& b);
-Expr operator*(const Expr& a, const Expr& b);
-Expr operator/(const Expr& a, const Expr& b);
+Expr operator+(const Expr& a,
+               const Expr& b);
+Expr operator-(const Expr& a,
+               const Expr& b);
+Expr operator*(const Expr& a,
+               const Expr& b);
+Expr operator/(const Expr& a,
+               const Expr& b);
 Expr operator-(const Expr& a);
 
-Expr min(const Expr& a, const Expr& b);
-Expr max(const Expr& a, const Expr& b);
+Expr min(const Expr& a,
+         const Expr& b);
+Expr max(const Expr& a,
+         const Expr& b);
 Expr abs(const Expr& a);
-Expr clamp(const Expr& value, const Expr& low, const Expr& high);
+Expr clamp(const Expr& value,
+           const Expr& low,
+           const Expr& high);
 
-} // namespace twintailor
+}  // namespace twintailor

@@ -20,8 +20,8 @@ struct Card {
     vk::raii::Queue queue{nullptr};
     std::uint32_t family = 0;
     vk::Format depthFormat = vk::Format::eUndefined;
-    float widestLine = 1.0F;  // pixels
-    bool drawsWires = false;  // a triangle as its three sides
+    float widestLine = 1.0F;        // pixels
+    bool drawsWires = false;        // a triangle as its three sides
     bool drawsIntoWindows = false;  // it was opened for windows, and the driver offers what that needs
 
     // Chooses a card, a real one before a software one, and gets it ready; with
@@ -34,16 +34,20 @@ struct Card {
     // handed over, `after` is waited for all the same, so that it is free to be
     // signalled again.
     template <class Write>
-    void submit(Write write, vk::Semaphore after = {}, vk::Semaphore then = {}) {
+    void submit(Write write,
+                vk::Semaphore after = {},
+                vk::Semaphore then = {}) {
         try {
             waitUntilDone();
-            commands.reset();
-            commands.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
-            write(std::as_const(commands));
-            commands.end();
+            m_commands.reset();
+            m_commands.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+            write(std::as_const(m_commands));
+            m_commands.end();
             handOver(after, then);
         } catch (...) {
-            if (after) waitFor(after);
+            if (after) {
+                waitFor(after);
+            }
             throw;
         }
     }
@@ -51,13 +55,14 @@ struct Card {
     void waitUntilDone();
 
 private:
-    void handOver(vk::Semaphore after, vk::Semaphore then);
+    void handOver(vk::Semaphore after,
+                  vk::Semaphore then);
     void waitFor(vk::Semaphore signalled) const;  // takes a signal, with no commands
 
-    vk::raii::CommandPool pool{nullptr};
-    vk::raii::CommandBuffer commands{nullptr};
-    vk::raii::Fence done{nullptr};
-    bool atWork = false;  // it has commands that have not been waited for
+    vk::raii::CommandPool m_pool{nullptr};
+    vk::raii::CommandBuffer m_commands{nullptr};
+    vk::raii::Fence m_done{nullptr};
+    bool m_atWork = false;  // it has commands that have not been waited for
 };
 
 // Waits for the card to be done with what is about to be destroyed. A card that
@@ -73,11 +78,16 @@ struct Buffer {
     void* mapped = nullptr;   // where the processor writes and reads it, if it can
 
     // A buffer of just this size in memory of this kind; nothing is mapped.
-    static Buffer of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags kind);
+    static Buffer of(const Card& card,
+                     vk::DeviceSize bytes,
+                     vk::BufferUsageFlags usage,
+                     vk::MemoryPropertyFlags kind);
     // Room for `needed` bytes that the processor can write: a bigger buffer
     // takes this one's place when it is too small. When none can be had it
     // throws, and there is no buffer.
-    void fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags usage);
+    void fit(const Card& card,
+             vk::DeviceSize needed,
+             vk::BufferUsageFlags usage);
 };
 
 // A picture in the card's own memory, and the view it is drawn through.
@@ -87,10 +97,17 @@ struct Image {
     vk::raii::ImageView view{nullptr};
 
     Image() = default;
-    Image(const Card& card, vk::Extent2D extent, vk::Format format, vk::ImageUsageFlags usage, vk::ImageAspectFlags aspect);
+    Image(const Card& card,
+          vk::Extent2D extent,
+          vk::Format format,
+          vk::ImageUsageFlags usage,
+          vk::ImageAspectFlags aspect);
 };
 
 // A view of the whole of a picture of one layer.
-vk::raii::ImageView viewOf(const Card& card, vk::Image image, vk::Format format, vk::ImageAspectFlags aspect);
+vk::raii::ImageView viewOf(const Card& card,
+                           vk::Image image,
+                           vk::Format format,
+                           vk::ImageAspectFlags aspect);
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

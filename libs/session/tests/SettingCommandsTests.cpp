@@ -28,10 +28,9 @@ struct Box {
     }
 };
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a parameter or a layer's field is set by one command, one undo step")
-{
+TEST_CASE("a parameter or a layer's field is set by one command, one undo step") {
     Front start;
     Editor editor(start.doc);
     REQUIRE(editor.run(SetField{start.width, 30_cm}));
@@ -42,18 +41,17 @@ TEST_CASE("a parameter or a layer's field is set by one command, one undo step")
     EXPECT((editor.undo() && !editor.canUndo()), "and there are no others");
 }
 
-TEST_CASE("a panel is renamed, but not to nothing")
-{
-    Box start;
+TEST_CASE("a panel is renamed, but not to nothing") {
+    const Box start;
     Editor editor(start.doc);
     REQUIRE(editor.run(RenamePanel{start.panel, "bodice"}));
     EXPECT((editor.document().get(start.panel).name == "bodice"), "renamed");
     const auto empty = editor.run(RenamePanel{start.panel, "  "});
-    EXPECT((!empty && empty.error().find("needs a name") != std::string::npos && editor.document().get(start.panel).name == "bodice"), "a name of spaces is none");
+    EXPECT((!empty && empty.error().contains("needs a name") && editor.document().get(start.panel).name == "bodice"),
+           "a name of spaces is none");
 }
 
-TEST_CASE("a panel is made a base for instances, and given a particle distance within its limits")
-{
+TEST_CASE("a panel is made a base for instances, and given a particle distance within its limits") {
     Box start;
     Editor editor(start.doc);
     REQUIRE(editor.run(SetConstruction{start.panel, true}));
@@ -63,12 +61,12 @@ TEST_CASE("a panel is made a base for instances, and given a particle distance w
     const auto fine = editor.run(SetParticleDistance{{start.panel}, 0.1_cm});
     EXPECT((!fine && fine.error().find("Between") == 0), "too fine");
     const Param wide = start.doc.add(Parameter{.name = "wide", .value = 2.0});
-    EXPECT((!editor.run(SetParticleDistance{{start.panel}, wide}) && editor.document().get(start.panel).particleDistance == 1.5), "a formula is not taken");
+    EXPECT((!editor.run(SetParticleDistance{{start.panel}, wide}) && editor.document().get(start.panel).particleDistance == 1.5),
+           "a formula is not taken");
 }
 
 // #24
-TEST_CASE("panels are given a particle distance together, in one undo step, and no outline is worked out again")
-{
+TEST_CASE("panels are given a particle distance together, in one undo step, and no outline is worked out again") {
     Box start;
     const PanelId sleeve = start.doc.add(Panel{.name = "sleeve", .particleDistance = 3.0});
     const PanelId other = start.doc.add(Panel{.name = "other"});
@@ -78,29 +76,30 @@ TEST_CASE("panels are given a particle distance together, in one undo step, and 
     REQUIRE(editor.run(SetParticleDistance{{start.panel, sleeve}, 1_cm}));
     EXPECT((of(start.panel) == 1.0 && of(sleeve) == 1.0 && !of(other)), "both are finer, the panel not named is as it was");
     EXPECT((editor.shapesVersion() == outlines && editor.meshVersion() > mesh), "another mesh of the same outlines");
-    EXPECT((!editor.run(SetParticleDistance{{start.panel, sleeve}, 9_cm}) && of(start.panel) == 1.0 && of(sleeve) == 1.0), "one out of range changes none of them");
+    EXPECT((!editor.run(SetParticleDistance{{start.panel, sleeve}, 9_cm}) && of(start.panel) == 1.0 && of(sleeve) == 1.0),
+           "one out of range changes none of them");
     EXPECT((editor.undo() && !of(start.panel) && of(sleeve) == 3.0 && !editor.canUndo()), "one undo gives each its own back");
 }
 
 // #331
-TEST_CASE("panels are given a wear order together, a whole number within its limits")
-{
+TEST_CASE("panels are given a wear order together, a whole number within its limits") {
     Box start;
     const PanelId sleeve = start.doc.add(Panel{.name = "sleeve"});
     Editor editor(start.doc);
     REQUIRE(editor.run(SetWearOrder{{start.panel, sleeve}, Expr(1.0)}));
-    EXPECT((editor.document().get(start.panel).wearOrder == 1 && editor.document().get(sleeve).wearOrder == 1), "both are worn over cloth next to the body");
+    EXPECT((editor.document().get(start.panel).wearOrder == 1 && editor.document().get(sleeve).wearOrder == 1),
+           "both are worn over cloth next to the body");
     for (const double refused : {-1.0, 0.5, 10.0}) {
         INFO(refused);
         const auto answer = editor.run(SetWearOrder{{start.panel}, Expr(refused)});
-        EXPECT((!answer && answer.error().find("A whole number from 0") == 0 && editor.document().get(start.panel).wearOrder == 1), "is refused, and says what is taken");
+        EXPECT((!answer && answer.error().find("A whole number from 0") == 0 && editor.document().get(start.panel).wearOrder == 1),
+               "is refused, and says what is taken");
     }
 }
 
 // #307
-TEST_CASE("the fabric is given a thickness and its other numbers within their limits, and an undo takes it back")
-{
-    Box start;
+TEST_CASE("the fabric is given a thickness and its other numbers within their limits, and an undo takes it back") {
+    const Box start;
     Editor editor(start.doc);
     REQUIRE(editor.run(SetFabricNumber{FabricId{}, &Fabric::thickness, 0.4}));
     EXPECT((editor.document().get(FabricId{}).thickness == 0.4), "a wool");
@@ -108,7 +107,8 @@ TEST_CASE("the fabric is given a thickness and its other numbers within their li
     EXPECT((!thick && thick.error().find("Between") == 0 && editor.document().get(FabricId{}).thickness == 0.4), "too thick");
     for (const FabricNumber& each : fabricNumbers) {
         const Fabric before = editor.document().get(FabricId{});
-        EXPECT((!editor.run(SetFabricNumber{FabricId{}, each.number, each.most * 1.01}) && editor.document().get(FabricId{}) == before), "no number past its most");
+        EXPECT((!editor.run(SetFabricNumber{FabricId{}, each.number, each.most * 1.01}) && editor.document().get(FabricId{}) == before),
+               "no number past its most");
         REQUIRE(editor.run(SetFabricNumber{FabricId{}, each.number, each.most}));
         Fabric expected = before;
         expected.*each.number = each.most;
@@ -119,23 +119,23 @@ TEST_CASE("the fabric is given a thickness and its other numbers within their li
     EXPECT((editor.document().get(FabricId{}) == Fabric{}), "undone");
 }
 
-TEST_CASE("the grain of several panels is set together: one that follows another of them follows it still")
-{
+TEST_CASE("the grain of several panels is set together: one that follows another of them follows it still") {
     Box start;
     const PanelId mirrored = start.doc.add(Panel{.name = "mirrored"}), other = start.doc.add(Panel{.name = "other"});
     start.doc.add(mirrored, Instance{.source = start.panel, .mirrored = true});
     Editor editor(start.doc);
     EXPECT(!editor.run(SetGrain{{start.panel}, 181.0}), "no angle past half a turn");
     REQUIRE(editor.run(SetGrain{{start.panel, mirrored, other}, 45.0}));
-    EXPECT((editor.document().grainOf(start.panel) == 45.0 && editor.document().grainOf(other) == 45.0 && editor.document().grainOf(mirrored) == -45.0), "the mirrored half is cut as the mirror of the other");
+    EXPECT((editor.document().grainOf(start.panel) == 45.0 && editor.document().grainOf(other) == 45.0 &&
+            editor.document().grainOf(mirrored) == -45.0),
+           "the mirrored half is cut as the mirror of the other");
     REQUIRE(editor.run(SetGrain{{mirrored}, 0.0}));
     EXPECT((editor.document().grainOf(mirrored) == 0.0 && editor.document().grainOf(start.panel) == 45.0), "alone, it has its own");
     REQUIRE((editor.undo() && editor.undo()));
     EXPECT(editor.document().grainOf(start.panel) == 0.0, "undone");
 }
 
-TEST_CASE("a fabric is added like another, named, coloured and given to panels, and removed unless it is the only one; each is one undo")
-{
+TEST_CASE("a fabric is added like another, named, coloured and given to panels, and removed unless it is the only one; each is one undo") {
     Box start;
     Editor editor(start.doc);
     EXPECT(!editor.run(RemoveFabric{FabricId{}}), "the only fabric is not removed");
@@ -148,7 +148,8 @@ TEST_CASE("a fabric is added like another, named, coloured and given to panels, 
     REQUIRE(editor.run(RenameFabric{red, "Red"}));
     EXPECT(!editor.run(RenameFabric{red, "  "}), "a name of spaces is refused");
     REQUIRE(editor.run(ColourFabric{red, {200, 20, 30}, FabricColour{255, 255, 255}}));
-    EXPECT((editor.document().get(red) == Fabric{.name = "Red", .front = {200, 20, 30}, .back = FabricColour{255, 255, 255}}), "named and coloured");
+    EXPECT((editor.document().get(red) == Fabric{.name = "Red", .front = {200, 20, 30}, .back = FabricColour{255, 255, 255}}),
+           "named and coloured");
     EXPECT(editor.shapesVersion() == outlines, "none of it makes the outlines, or the cloth, again");
 
     REQUIRE(editor.run(SetPanelFabric{{start.panel}, red}));
@@ -161,29 +162,29 @@ TEST_CASE("a fabric is added like another, named, coloured and given to panels, 
     EXPECT(!editor.document().get(start.panel).fabric, "and the choice can be taken back");
 }
 
-TEST_CASE("a parameter is added with the first free name, renamed to one that formulas can use, and removed")
-{
-    Box start;
+TEST_CASE("a parameter is added with the first free name, renamed to one that formulas can use, and removed") {
+    const Box start;
     Editor editor(start.doc);
     const auto first = editor.run(AddParameter{});
     const auto second = editor.run(AddParameter{});
     const auto waist = editor.run(AddParameter{.name = "waist", .value = 70_cm});
     REQUIRE((first && second && waist));
     EXPECT((editor.document().get(first->parameter).name == "p1" && editor.document().get(second->parameter).name == "p2"), "numbered");
-    EXPECT((editor.shapes().ok() && editor.document().get(waist->parameter).name == "waist" && asNumber(editor.document().get(waist->parameter).value) == 70.0), "or as asked");
+    EXPECT((editor.shapes().ok() && editor.document().get(waist->parameter).name == "waist" &&
+            asNumber(editor.document().get(waist->parameter).value) == 70.0),
+           "or as asked");
 
     const auto taken = editor.run(RenameParameter{first->parameter, "waist"});
-    EXPECT((!taken && taken.error().find("already a parameter") != std::string::npos), "a name is used once");
+    EXPECT((!taken && taken.error().contains("already a parameter")), "a name is used once");
     const auto odd = editor.run(RenameParameter{first->parameter, "two words"});
-    EXPECT((!odd && odd.error().find("can't be a parameter name") != std::string::npos), "and a formula must be able to say it");
+    EXPECT((!odd && odd.error().contains("can't be a parameter name")), "and a formula must be able to say it");
     EXPECT((!editor.run(AddParameter{.name = "pi"})), "also for a new one");
     REQUIRE(editor.run(RenameParameter{first->parameter, "hip"}));
     REQUIRE(editor.run(RemoveParameter{first->parameter}));
     EXPECT((editor.document().parameters().size() == 2), "removed");
 }
 
-TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; typed, it is refused (#341)")
-{
+TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; typed, it is refused (#341)") {
     Front start;
     const OpId pleats = start.doc.add(start.panel, Pleats{.edge = start.rect.bottom(), .count = 3, .depth = 2_cm}).id;
     Editor editor(start.doc);
@@ -200,8 +201,7 @@ TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; t
            "a limit the field may not be, as a depth of nothing, is no place to stop at");
 }
 
-TEST_CASE("a count pulled to a fraction is the nearest whole number")
-{
+TEST_CASE("a count pulled to a fraction is the nearest whole number") {
     Front start;
     const OpId pleats = start.doc.add(start.panel, Pleats{.edge = start.rect.bottom(), .count = 3, .depth = 1_cm}).id;
     Editor editor(start.doc);
@@ -210,8 +210,7 @@ TEST_CASE("a count pulled to a fraction is the nearest whole number")
     EXPECT((asNumber(fields(editor.document().get(pleats)).front().value) == 4.0), "pulled to 4.4 pleats, there are 4");
 }
 
-TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy, numbered if that is taken (#342)")
-{
+TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy, numbered if that is taken (#342)") {
     Front start;
     const Param half = start.doc.add(Parameter{.name = "half", .value = start.width / 2});
     const Param share = start.doc.add(Parameter{.name = "share", .value = 0.25, .unit = Unit::Fraction});
@@ -221,16 +220,16 @@ TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy
     const auto third = editor.run(AddParameter{.copyOf = share});
     REQUIRE((first && second && third));
     const Document& doc = editor.document();
-    EXPECT((doc.get(first->parameter).name == "half_copy" && doc.get(second->parameter).name == "half_copy2"), "named after it, numbered when taken");
+    EXPECT((doc.get(first->parameter).name == "half_copy" && doc.get(second->parameter).name == "half_copy2"),
+           "named after it, numbered when taken");
     EXPECT((formatExpr(doc.get(first->parameter).value, doc) == formatExpr(doc.get(half).value, doc)), "a formula stays a formula");
     EXPECT((doc.get(third->parameter).unit == Unit::Fraction && asNumber(doc.get(third->parameter).value) == 0.25), "of the same kind");
     REQUIRE(editor.undo());
     EXPECT((editor.document().parameters().size() == 5), "each is one undo step");
 }
 
-TEST_CASE("putting on an avatar is a command and an undo step, and no outline is worked out again")
-{
-    Box start;
+TEST_CASE("putting on an avatar is a command and an undo step, and no outline is worked out again") {
+    const Box start;
     Editor editor(start.doc);
     const std::uint64_t shapes = editor.shapesVersion();
     const auto avatar = std::make_shared<const Avatar>();
@@ -240,22 +239,23 @@ TEST_CASE("putting on an avatar is a command and an undo step, and no outline is
 }
 
 // #147
-TEST_CASE("an avatar with more than a file holds is refused with why, and the pattern stays as it was")
-{
-    Box start;
+TEST_CASE("an avatar with more than a file holds is refused with why, and the pattern stays as it was") {
+    const Box start;
     Editor editor(start.doc);
     const std::uint64_t version = editor.version();
     const auto with = [](std::size_t triangles) {
-        return std::make_shared<const Avatar>(Avatar{.name = "huge.obj", .surface = {.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, .triangles = std::vector<std::array<std::uint32_t, 3>>(triangles, {0, 1, 2})}});
+        return std::make_shared<const Avatar>(
+            Avatar{.name = "huge.obj",
+                   .surface = {.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}},
+                               .triangles = std::vector<std::array<std::uint32_t, 3>>(triangles, {0, 1, 2})}});
     };
     const auto refused = editor.run(SetAvatar{with(mostOfAnAvatar + 1)});
-    EXPECT((!refused && refused.error().find("Reduce the model") != std::string::npos), "refused, with what to do");
+    EXPECT((!refused && refused.error().contains("Reduce the model")), "refused, with what to do");
     EXPECT((!editor.document().avatar() && editor.version() == version && !editor.canUndo()), "nothing is changed");
     EXPECT((editor.run(SetAvatar{with(mostOfAnAvatar)}).has_value()), "as many as a file holds is taken");
 }
 
-TEST_CASE("a number of a panel's place is set by its name; a formula for it is worked out once")
-{
+TEST_CASE("a number of a panel's place is set by its name; a formula for it is worked out once") {
     Two start;
     const Param wide = start.doc.add(Parameter{.name = "wide", .value = 30.0, .unit = Unit::Length});
     Editor editor(start.doc);

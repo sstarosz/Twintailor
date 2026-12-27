@@ -27,27 +27,37 @@ constexpr std::array<Offered, 17> everything{{
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
     {Offer::Pleats, "Pleats", "fold cloth along a straight edge or a ring's inner edge (easier with the Pleats tool)", false},
     {Offer::Crease, "Crease", "fold cloth along a line, as pressed (easier with the Crease tool)", false},
-    {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)", false},
+    {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)",
+     false},
 }};
 
 // The panel's latest line that is on, for what is made along one; none, and it is still to be chosen.
-LineRef latestLine(const Document& doc, PanelId panel) {
+LineRef latestLine(const Document& doc,
+                   PanelId panel) {
     LineRef latest{};
-    for (const OpId op : doc.operations(panel))
-        if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) latest = LineRef{op};
+    for (const OpId op : doc.operations(panel)) {
+        if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) {
+            latest = LineRef{op};
+        }
+    }
     return latest;
 }
 
 // What each starts as.
-OpData startOf(const Document& doc, PanelId panel, Offer offer) {
+OpData startOf(const Document& doc,
+               PanelId panel,
+               Offer offer) {
     switch (offer) {
     case Offer::Rectangle: return Rect{.width = 20_cm, .height = 20_cm};
     case Offer::Circle: return Circle{.radius = 20_cm};
     case Offer::RingSector: return RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm};
     case Offer::Instance: {
         Instance instance{};
-        for (const PanelId other : doc.panels())
-            if (!(other == panel) && instance.source == PanelId{}) instance.source = other;
+        for (const PanelId other : doc.panels()) {
+            if (!(other == panel) && instance.source == PanelId{}) {
+                instance.source = other;
+            }
+        }
         return instance;
     }
     case Offer::Curve: return Curve{.edge = {}, .bulge = 2_cm};
@@ -67,23 +77,31 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     return Rect{.width = 20_cm, .height = 20_cm};
 }
 
-} // namespace
+}  // namespace
 
-std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
+std::vector<Offered> offersFor(const Document& doc,
+                               PanelId panel) {
     const bool empty = doc.operations(panel).empty();
     std::vector<Offered> offers;
-    for (const Offered& offer : everything)
-        if (offer.starting == empty) offers.push_back(offer);
+    for (const Offered& offer : everything) {
+        if (offer.starting == empty) {
+            offers.push_back(offer);
+        }
+    }
     return offers;
 }
 
-Added addOffered(Document& doc, PanelId panel, Offer offer) {
+Added addOffered(Document& doc,
+                 PanelId panel,
+                 Offer offer) {
     const OpId added = std::visit([&](auto operation) { return OpId(doc.add(panel, std::move(operation))); }, startOf(doc, panel, offer));
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;
     const std::vector<ReferenceField> slots = references(doc.get(added));
-    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) toChoose = slots[0].id;
+    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) {
+        toChoose = slots[0].id;
+    }
     return {added, toChoose};
 }
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

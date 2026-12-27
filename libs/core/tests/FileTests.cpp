@@ -21,53 +21,72 @@
 
 using namespace twintailor;
 
-TEST_CASE("documents round-trip through text")
-{
+TEST_CASE("documents round-trip through text") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist \"low\"", .value = 80});
-    Param ease = doc.add(Parameter{.name = "ease", .value = max(waist / 20, 2) - abs(-waist) * 0});
-    PanelId half = doc.add(Panel{.name = "half", .at = {12.5, -3}, .angle = 30});
-    OpRef<Rect> rect = doc.add(half, Rect{.width = waist / 4 + ease, .height = 60_cm});
-    OpRef<Bezier> curve = doc.add(half, Bezier{.edge = rect.top(), .startHandle = {5, -7.5}, .endHandle = {-5, 3}});
+    const Param waist = doc.add(Parameter{.name = "waist \"low\"", .value = 80});
+    const Param ease = doc.add(Parameter{.name = "ease", .value = max(waist / 20, 2) - abs(-waist) * 0});
+    const PanelId half = doc.add(Panel{.name = "half", .at = {12.5, -3}, .angle = 30});
+    const OpRef<Rect> rect = doc.add(half, Rect{.width = waist / 4 + ease, .height = 60_cm});
+    const OpRef<Bezier> curve = doc.add(half, Bezier{.edge = rect.top(), .startHandle = {5, -7.5}, .endHandle = {-5, 3}});
     doc.add(half, AdjustPoint{.corner = rect.bottomRight(), .dx = 4_cm, .dy = 0_cm});
     const OpRef<AddPoint> point = doc.add(half, AddPoint{.at = {rect.bottom(), waist / 200}});
-    const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8}, .measured = AddPoint::Measured::FromEnd, .width = 1.5_cm, .height = ease, .legs = Dart::Legs::Convex, .bow = 0.4_cm});
-    const OpRef<Dart> inside = doc.add(half, Dart{.at = {rect.left(), 0.5}, .measured = AddPoint::Measured::Share, .width = 2_cm, .height = 14_cm, .depth = 2_cm, .fromEdge = ease * 3, .tail = -2_cm, .lean = 12.0});
-    OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
-    OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
-    OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
+    const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8},
+                                                .measured = AddPoint::Measured::FromEnd,
+                                                .width = 1.5_cm,
+                                                .height = ease,
+                                                .legs = Dart::Legs::Convex,
+                                                .bow = 0.4_cm});
+    const OpRef<Dart> inside = doc.add(half, Dart{.at = {rect.left(), 0.5},
+                                                  .measured = AddPoint::Measured::Share,
+                                                  .width = 2_cm,
+                                                  .height = 14_cm,
+                                                  .depth = 2_cm,
+                                                  .fromEdge = ease * 3,
+                                                  .tail = -2_cm,
+                                                  .lean = 12.0});
+    const OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
+    const OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
     const OpRef<Scale> scale = doc.add(half, Scale{.x = waist / 80, .y = 0.9});
     doc.setEnabled(curve, false);
     doc.setParticleDistance(half, 1.5);
-    doc.arrange(half, Arrangement{.placed = true, .at = {1, 100, 25.5}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 58.25}});
-    PanelId rest = doc.add(Panel{.name = "rest", .construction = true});
+    doc.arrange(
+        half,
+        Arrangement{.placed = true, .at = {1, 100, 25.5}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 58.25}});
+    const PanelId rest = doc.add(Panel{.name = "rest", .construction = true});
     doc.add(rest, Offcut{.of = cut});
-    PanelId twin = doc.add(Panel{.name = "twin"});
+    const PanelId twin = doc.add(Panel{.name = "twin"});
     const OpRef<Instance> twinOf = doc.add(twin, Instance{.source = half, .mirrored = true, .exact = true});
-    PanelId ring = doc.add(Panel{.name = "ring"});
-    OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = waist, .sweep = 180_deg, .depth = 50_cm});
+    const PanelId ring = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = waist, .sweep = 180_deg, .depth = 50_cm});
     doc.add(Seam{.a = {SeamStretch::whole({half, fold.image(rect.top())})}, .b = {SeamStretch::whole({ring, sector.inner()})}});
 
     const std::string text = toText(doc);
     std::variant<SavedScene, FileError> read = fromText(text);
     EXPECT((std::holds_alternative<SavedScene>(read)), "the text reads back");
-    if (!std::holds_alternative<SavedScene>(read)) return;
+    if (!std::holds_alternative<SavedScene>(read)) {
+        return;
+    }
     Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "and writes the same text again");
     const Result before = evaluate(doc), after = evaluate(again);
     EXPECT((before.errors.size() == after.errors.size() && before.seams.size() == after.seams.size()), "same problems, same seams");
     EXPECT_NEAR((after[half].length(rect.bottom())), (before[half].length(rect.bottom())), "same shapes");
-    EXPECT((again.get(point).at.edge == rect.bottom() && toText(again).find("AddPoint") != std::string::npos), "an added point survives");
-    EXPECT((again.get(dart).measured == AddPoint::Measured::FromEnd && again.get(dart).legs == Dart::Legs::Convex && asNumber(again.get(dart).bow) == 0.4 &&
-            !asNumber(again.get(dart).height) && text.find(" Dart ") != std::string::npos),
+    EXPECT((again.get(point).at.edge == rect.bottom() && toText(again).contains("AddPoint")), "an added point survives");
+    EXPECT((again.get(dart).measured == AddPoint::Measured::FromEnd && again.get(dart).legs == Dart::Legs::Convex &&
+            asNumber(again.get(dart).bow) == 0.4 && !asNumber(again.get(dart).height) && text.contains(" Dart ")),
            "a dart survives: where it is measured from, its kind of legs, its numbers and its formulas");
-    EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == -2.0 && asNumber(again.get(inside).lean) == 12.0), "a dart inside the panel too: how far in from its edge, its tail and its lean");
-    EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).find(" Scale ") != std::string::npos),
+    EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == -2.0 && asNumber(again.get(inside).lean) == 12.0),
+           "a dart inside the panel too: how far in from its edge, its tail and its lean");
+    EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).contains(" Scale ")),
            "a scale survives, its formula too");
     EXPECT((again.get(twinOf).mirrored && again.get(twinOf).exact), "an instance is still mirrored, and still an exact copy");
-    EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)), "names, placement and switched-off steps survive");
-    EXPECT((again.get(half).particleDistance == 1.5 && !again.get(rest).particleDistance), "a panel's own particle distance survives, and none stays none");
-    EXPECT((again.get(half).arrangement == doc.get(half).arrangement && !again.get(rest).arrangement.placed), "arrangement in space survives, with its anchor");
+    EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)),
+           "names, placement and switched-off steps survive");
+    EXPECT((again.get(half).particleDistance == 1.5 && !again.get(rest).particleDistance),
+           "a panel's own particle distance survives, and none stays none");
+    EXPECT((again.get(half).arrangement == doc.get(half).arrangement && !again.get(rest).arrangement.placed),
+           "arrangement in space survives, with its anchor");
     {
         // An arrangement may say no anchor.
         std::string unanchored = text;
@@ -94,8 +113,7 @@ TEST_CASE("documents round-trip through text")
 }
 
 // #340
-TEST_CASE("a layer's own name is saved and read back; a layer with none says nothing of it")
-{
+TEST_CASE("a layer's own name is saved and read back; a layer with none says nothing of it") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
@@ -109,11 +127,10 @@ TEST_CASE("a layer's own name is saved and read back; a layer with none says not
     EXPECT((again.name(rect).empty()), "a layer with no name has none");
 }
 
-TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
-{
+TEST_CASE("the avatar is saved in the file: one file holds the whole scene") {
     Document doc;
     doc.add(doc.add(Panel{.name = "band"}), Rect{.width = 30_cm, .height = 4_cm});
-    EXPECT((!doc.avatar() && toText(doc).find("avatar") == std::string::npos), "a document without one says nothing of it");
+    EXPECT((!doc.avatar() && !toText(doc).contains("avatar")), "a document without one says nothing of it");
 
     // A tetrahedron, with numbers that need all their digits.
     const Avatar made{.name = "my \"own\" body.obj",
@@ -134,7 +151,8 @@ TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
     Document without = doc;
     without.setAvatar(nullptr);
     const std::variant<SavedScene, FileError> none = fromText(toText(without));
-    EXPECT((std::holds_alternative<SavedScene>(none) && !std::get<SavedScene>(none).document.avatar()), "a file without an avatar opens with none");
+    EXPECT((std::holds_alternative<SavedScene>(none) && !std::get<SavedScene>(none).document.avatar()),
+           "a file without an avatar opens with none");
 
     const std::string start = "twintailor 1\n";
     const auto problem = [&](const std::string& lines) {
@@ -143,7 +161,7 @@ TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
     };
     const std::string three = "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\n";
     EXPECT((std::holds_alternative<SavedScene>(fromText(start + three + "t 0 1 2\n"))), "a whole one reads");
-    EXPECT((problem(three).line == 2 && problem(three).message.find("cut short") != std::string::npos), "one that is cut short is refused");
+    EXPECT((problem(three).line == 2 && problem(three).message.contains("cut short")), "one that is cut short is refused");
     EXPECT((problem(three + "t 0 1 3\n").line == 6), "so is a triangle naming a point that is not there");
     EXPECT((problem(three + "t 0 1 -1\n").line == 6), "or one before the first");
     EXPECT((problem(three + "v 2 2 2\n").line == 6), "a point too many");
@@ -154,12 +172,11 @@ TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
     EXPECT((problem("avatar \"a\" 0 0\navatar \"b\" 0 0\n").line == 3), "there is only one avatar");
 }
 
-TEST_CASE("how the avatar's file was read is saved with it; one read as it is says nothing of it")
-{
+TEST_CASE("how the avatar's file was read is saved with it; one read as it is says nothing of it") {
     Document doc;
     Avatar made{.name = "me.obj", .surface = {.points = {{0, 0, 0}, {10, 0, 0}, {0, 170, 0}}, .triangles = {{0, 1, 2}}}};
     doc.setAvatar(std::make_shared<const Avatar>(made));
-    EXPECT((toText(doc).find("import") == std::string::npos), "no line for the plain one");
+    EXPECT((!toText(doc).contains("import")), "no line for the plain one");
 
     made.readAs = {.unit = 100.0, .rescale = 170.0 / 100.4, .up = Axis::Z, .facing = Axis::MinusY, .moved = {-0.03, 85.0 / 3.0, 1e-7}};
     doc.setAvatar(std::make_shared<const Avatar>(made));
@@ -181,7 +198,8 @@ TEST_CASE("how the avatar's file was read is saved with it; one read as it is sa
            "each word where it is");
     for (const char* axis : {"x", "y", "z", "-x", "-y", "-z"}) {
         const char* across = std::string(axis).ends_with('x') ? "y" : "x";
-        EXPECT((std::holds_alternative<SavedScene>(fromText(start + avatar + "import 1 1 " + axis + " " + across + " 0 0 0\n" + rest))), axis);
+        EXPECT((std::holds_alternative<SavedScene>(fromText(start + avatar + "import 1 1 " + axis + " " + across + " 0 0 0\n" + rest))),
+               axis);
     }
 
     const auto problem = [&](const std::string& line) {
@@ -194,7 +212,8 @@ TEST_CASE("how the avatar's file was read is saved with it; one read as it is sa
     EXPECT((problem("import 1 -2 y z 0 0 0").line == 3), "or less");
     EXPECT((problem("import inf 1 y z 0 0 0").line == 3), "or no number");
     EXPECT((problem("import 1 nan y z 0 0 0").line == 3), "at all");
-    EXPECT((problem("import 1 1 w z 0 0 0").line == 3 && problem("import 1 1 w z 0 0 0").message.find("not an axis") != std::string::npos), "an unknown axis");
+    EXPECT((problem("import 1 1 w z 0 0 0").line == 3 && problem("import 1 1 w z 0 0 0").message.contains("not an axis")),
+           "an unknown axis");
     EXPECT((problem("import 1 1 y up 0 0 0").line == 3), "either of them");
     EXPECT((problem("import 1 1 y y 0 0 0").line == 3), "facing the way up");
     EXPECT((problem("import 1 1 -z z 0 0 0").line == 3), "or the way down");
@@ -206,8 +225,7 @@ TEST_CASE("how the avatar's file was read is saved with it; one read as it is sa
     EXPECT((std::holds_alternative<FileError>(alone) && std::get<FileError>(alone).line == 2), "and it comes after its avatar");
 }
 
-TEST_CASE("how the scene was left is saved beside the pattern")
-{
+TEST_CASE("how the scene was left is saved beside the pattern") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
@@ -231,7 +249,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     const std::string text = toText(doc, left);
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
-    const SavedScene& again = std::get<SavedScene>(read);
+    const auto& again = std::get<SavedScene>(read);
     EXPECT((again.state == left), "all of it, every number to the last digit");
     EXPECT((toText(again.document, again.state) == text), "and written the same again");
     SceneState moving = left;
@@ -247,9 +265,11 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     moving.drape->lookedForParts = {66, 639, 10};
     moving.drape->searchedWithin = 1.3;
     const std::variant<SavedScene, FileError> movingRead = fromText(toText(doc, moving));
-    EXPECT((std::holds_alternative<SavedScene>(movingRead) && std::get<SavedScene>(movingRead).state == moving), "how fast the cloth goes, how hard it is still pushed out and where near cloth was searched for, too");
+    EXPECT((std::holds_alternative<SavedScene>(movingRead) && std::get<SavedScene>(movingRead).state == moving),
+           "how fast the cloth goes, how hard it is still pushed out and where near cloth was searched for, too");
     const std::variant<SavedScene, FileError> plain = fromText(toText(doc));
-    EXPECT((std::holds_alternative<SavedScene>(plain) && std::get<SavedScene>(plain).state == SceneState{}), "a file that says nothing of it has none");
+    EXPECT((std::holds_alternative<SavedScene>(plain) && std::get<SavedScene>(plain).state == SceneState{}),
+           "a file that says nothing of it has none");
 
     const std::string start = "twintailor 1\npanel 1 \"a\" 0 0 0 0\n";
     const auto problem = [&](const std::string& lines) {
@@ -258,18 +278,29 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     };
     const std::string cloth = "drape 1 0 1\ncloth 1 0 0 3 1\nd 0 0 0 0 0\nd 1 0 1 0 0\nd 0 1 0 1 0\n";
     EXPECT((std::holds_alternative<SavedScene>(fromText(start + cloth + "f 0 1 2\n"))), "a whole drape reads");
-    EXPECT((std::holds_alternative<SavedScene>(fromText(start + cloth + "f 0 1 2\ns 0 0 1\ns 0 0 1\ns 0 0 1\n"))), "and one with a speed for each particle");
+    EXPECT((std::holds_alternative<SavedScene>(fromText(start + cloth + "f 0 1 2\ns 0 0 1\ns 0 0 1\ns 0 0 1\n"))),
+           "and one with a speed for each particle");
     EXPECT((problem(cloth + "f 0 1 2\ns 0 0 1\n").line == 3), "with too few it is refused,");
     EXPECT((problem(cloth + "f 0 1 2\ns 0 0 1\ns 0 0 1\ns 0 0 1\ns 0 0 1\n").line == 12), "and with too many");
-    EXPECT((std::holds_alternative<SavedScene>(fromText(start + "drape 1 0 1 searched 1.3\n" + cloth.substr(cloth.find("cloth")) + "f 0 1 2\nn 0 0 1\nn 0 0 1\nn 0 0 1\n"))), "so does one with where near cloth was searched for,");
-    EXPECT((problem(cloth + "f 0 1 2\nn 0 0 1\n").line == 3 && problem("drape 1 0 0 searched 0\n").line == 3), "but not for a part of it, or within nothing");
+    EXPECT((std::holds_alternative<SavedScene>(fromText(start + "drape 1 0 1 searched 1.3\n" + cloth.substr(cloth.find("cloth")) +
+                                                        "f 0 1 2\nn 0 0 1\nn 0 0 1\nn 0 0 1\n"))),
+           "so does one with where near cloth was searched for,");
+    EXPECT((problem(cloth + "f 0 1 2\nn 0 0 1\n").line == 3 && problem("drape 1 0 0 searched 0\n").line == 3),
+           "but not for a part of it, or within nothing");
     EXPECT((problem(cloth + "f 0 1 2\nr 3 0 0 1\n").line == 9), "nor with a particle stopped that is not there");
-    EXPECT((problem(cloth + "f 0 1 2\nk 0 0 1\n").line == 3 && problem(cloth + "f 0 1 2\nk 0 0 1\nk 0 0 1\nk 0 0 1\nk 0 0 1\n").line == 12), "or with the skin looked for under a part of it, or under more than it");
-    EXPECT((problem("drape 1 0 0 eager 2\n").line == 3 && problem("drape 1 0 0 eager\n").line == 3 && problem("drape 1 0 0 slow 1\n").line == 3), "or pushed out harder than can be, or in a way not known");
-    EXPECT((problem("drape 1 0 0 pushed 2 0 0 0 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0 -1 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0\n").line == 3), "nor one panel out of another, or so many times as cannot be");
+    EXPECT((problem(cloth + "f 0 1 2\nk 0 0 1\n").line == 3 && problem(cloth + "f 0 1 2\nk 0 0 1\nk 0 0 1\nk 0 0 1\nk 0 0 1\n").line == 12),
+           "or with the skin looked for under a part of it, or under more than it");
+    EXPECT((problem("drape 1 0 0 eager 2\n").line == 3 && problem("drape 1 0 0 eager\n").line == 3 &&
+            problem("drape 1 0 0 slow 1\n").line == 3),
+           "or pushed out harder than can be, or in a way not known");
+    EXPECT((problem("drape 1 0 0 pushed 2 0 0 0 0 0\n").line == 3 && problem("drape 1 0 0 pushed 1 0 0 -1 0 0\n").line == 3 &&
+            problem("drape 1 0 0 pushed 1 0 0\n").line == 3),
+           "nor one panel out of another, or so many times as cannot be");
     EXPECT((problem("drape 1 0 1\ncloth 1 0 0 0 0 eager 2\n").line == 4), "nor can a part of a panel's cloth be");
-    EXPECT((problem("drape 1 0 1\ncloth 1 0 0 0 0 least -1\n").line == 4 && problem("drape 1 0 0 parts 1 -1 0\n").line == 3 && problem("drape 1 0 0 parts 1\n").line == 3), "or be less than nothing, or have been looked for so many times");
-    EXPECT((problem(cloth).line == 3 && problem(cloth).message.find("cut short") != std::string::npos), "one cut short is refused");
+    EXPECT((problem("drape 1 0 1\ncloth 1 0 0 0 0 least -1\n").line == 4 && problem("drape 1 0 0 parts 1 -1 0\n").line == 3 &&
+            problem("drape 1 0 0 parts 1\n").line == 3),
+           "or be less than nothing, or have been looked for so many times");
+    EXPECT((problem(cloth).line == 3 && problem(cloth).message.contains("cut short")), "one cut short is refused");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 0 0\n").line == 3), "so is a panel's cloth missing");
     EXPECT((problem("drape 1 0 2\ncloth 1 0 0 1 0\ncloth 1 0 0 0 0\n").line == 5), "or a particle, before the next panel's");
     EXPECT((problem(cloth + "f 0 1 3\n").line == 8), "a triangle naming a particle that is not there");
@@ -277,13 +308,13 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((problem("drape 1 0 1\ncloth 1 0 0 1 0\nd 0 0 nan 0 0\n").line == 5), "a place that is not a number");
     EXPECT((problem("cloth 1 0 0 0 0\n").line == 3), "cloth with no drape before it");
     EXPECT((problem("d 0 0 0 0 0\n").line == 3 && problem("f 0 0 0\n").line == 3), "or particles and triangles with no cloth");
-    EXPECT((problem("frozen 9\n").line == 3 && problem("still 9\n").line == 3 && problem("hidden 9\n").line == 3 && problem("hiddenseam 9\n").line == 3 && problem("hiddenmeasure 9\n").line == 3),
+    EXPECT((problem("frozen 9\n").line == 3 && problem("still 9\n").line == 3 && problem("hidden 9\n").line == 3 &&
+            problem("hiddenseam 9\n").line == 3 && problem("hiddenmeasure 9\n").line == 3),
            "a panel, a seam or a measurement that is not in the file");
     EXPECT((problem("body upsidedown\n").line == 3), "a way of showing the body that is not known");
 }
 
-TEST_CASE("a number that is no number is refused wherever it stands, with its line")
-{
+TEST_CASE("a number that is no number is refused wherever it stands, with its line") {
     struct Place {
         const char* what;
         std::string lines;  // "?" stands where the number goes, on the last line
@@ -301,7 +332,9 @@ TEST_CASE("a number that is no number is refused wherever it stands, with its li
     const std::vector<std::string> arrangement = {"x", "y", "z", "turn", "tilt", "roll", "wrap", "anchor x", "anchor y"};
     for (std::size_t bad = 0; bad < arrangement.size(); ++bad) {
         std::string line = panel + "arrange";
-        for (std::size_t i = 0; i < arrangement.size(); ++i) line += i == bad ? " ?" : " 1";
+        for (std::size_t i = 0; i < arrangement.size(); ++i) {
+            line += i == bad ? " ?" : " 1";
+        }
         places.push_back({arrangement[bad].c_str(), line + "\n"});
     }
     for (const Place& place : places) {
@@ -322,33 +355,35 @@ TEST_CASE("a number that is no number is refused wherever it stands, with its li
     }
 }
 
-TEST_CASE("a particle distance outside its limits is refused: the window never writes one")
-{
+TEST_CASE("a particle distance outside its limits is refused: the window never writes one") {
     const auto read = [](const char* distance) { return fromText(std::string("twintailor 1\npanel 1 \"a\" 0 0 0 0 ") + distance + "\n"); };
-    for (const char* distance : {"0.5", "2", "5"}) EXPECT((std::holds_alternative<SavedScene>(read(distance))), distance);
+    for (const char* distance : {"0.5", "2", "5"}) {
+        EXPECT((std::holds_alternative<SavedScene>(read(distance))), distance);
+    }
     for (const char* distance : {"0.01", "0.499", "5.001", "500", "0", "-2"}) {
         INFO(distance);
         const std::variant<SavedScene, FileError> refused = read(distance);
         REQUIRE(std::holds_alternative<FileError>(refused));
-        const FileError& problem = std::get<FileError>(refused);
+        const auto& problem = std::get<FileError>(refused);
         EXPECT((problem.line == 2 && problem.message == "the particle distance must be between 0.5 and 5 cm"), "with the limits");
     }
 }
 
-TEST_CASE("a panel's wear order is saved and read back; one next to the body says nothing")
-{
+TEST_CASE("a panel's wear order is saved and read back; one next to the body says nothing") {
     Document doc;
     const PanelId shirt = doc.add(Panel{.name = "shirt"});
     const PanelId jacket = doc.add(Panel{.name = "jacket"});
     doc.setWearOrder(jacket, 2);
     const std::string text = toText(doc);
-    EXPECT((text.find("worn 2") != std::string::npos && text.find("worn 0") == std::string::npos), "only the jacket's is written");
+    EXPECT((text.contains("worn 2") && !text.contains("worn 0")), "only the jacket's is written");
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
     EXPECT((again.get(jacket).wearOrder == 2 && again.get(shirt).wearOrder == 0), "the jacket is worn over, the shirt next to the body");
 
-    const auto opened = [](const char* order) { return fromText(std::string("twintailor 1\npanel 1 \"a\" 0 0 0 0\nworn ") + order + "\n"); };
+    const auto opened = [](const char* order) {
+        return fromText(std::string("twintailor 1\npanel 1 \"a\" 0 0 0 0\nworn ") + order + "\n");
+    };
     for (const char* order : {"-1", "10"}) {
         INFO(order);
         const std::variant<SavedScene, FileError> refused = opened(order);
@@ -356,37 +391,39 @@ TEST_CASE("a panel's wear order is saved and read back; one next to the body say
         EXPECT((std::get<FileError>(refused).message == "a panel's wear order must be from 0 to 9"), "one outside its limits is refused");
     }
     const std::variant<SavedScene, FileError> before = fromText("twintailor 1\nworn 1\n");
-    EXPECT((std::holds_alternative<FileError>(before) && std::get<FileError>(before).message == "a wear order comes before any panel"), "a wear order before any panel is refused");
+    EXPECT((std::holds_alternative<FileError>(before) && std::get<FileError>(before).message == "a wear order comes before any panel"),
+           "a wear order before any panel is refused");
 }
 
-TEST_CASE("a parameter's unit is saved, and a length needs none")
-{
+TEST_CASE("a parameter's unit is saved, and a length needs none") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const Param angle = doc.add(Parameter{.name = "hem_angle", .value = 25_deg, .unit = Unit::Angle});
     const Param fullness = doc.add(Parameter{.name = "fullness", .value = 0.5, .unit = Unit::None});
     const Param share = doc.add(Parameter{.name = "share", .value = 0.3, .unit = Unit::Fraction});
     const std::string text = toText(doc);
-    EXPECT((text.find("unit length") == std::string::npos && text.find("unit angle") != std::string::npos), "only a unit that is not a length is written");
+    EXPECT((!text.contains("unit length") && text.contains("unit angle")), "only a unit that is not a length is written");
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
-    EXPECT((again.get(waist).unit == Unit::Length && again.get(angle).unit == Unit::Angle && again.get(fullness).unit == Unit::None && again.get(share).unit == Unit::Fraction), "every unit reads back, a share too");
+    EXPECT((again.get(waist).unit == Unit::Length && again.get(angle).unit == Unit::Angle && again.get(fullness).unit == Unit::None &&
+            again.get(share).unit == Unit::Fraction),
+           "every unit reads back, a share too");
     std::string wrong = text;
     wrong.replace(wrong.find("unit angle"), 10, "unit furlong");
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an unknown unit is a problem in words, not a guess");
 }
 
-TEST_CASE("a seam of stretches survives saving and opening: several on a side, parts of edges, either way")
-{
+TEST_CASE("a seam of stretches survives saving and opening: several on a side, parts of edges, either way") {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 60_cm});
     const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
-    const Seam seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
-                    .b = {{front, {frontRect.top(), 0.2}, {frontRect.left(), 0.5}, true}, SeamStretch::whole({front, frontRect.right()}, false)},
-                    .on = false};
+    const Seam seam{
+        .a = {SeamStretch::whole({band, bandRect.bottom()})},
+        .b = {{front, {frontRect.top(), 0.2}, {frontRect.left(), 0.5}, true}, SeamStretch::whole({front, frontRect.right()}, false)},
+        .on = false};
     const SeamId id = doc.add(seam);
     const std::string text = toText(doc);
     std::variant<SavedScene, FileError> read = fromText(text);
@@ -396,8 +433,7 @@ TEST_CASE("a seam of stretches survives saving and opening: several on a side, p
     EXPECT((toText(again) == text), "and the same text again");
 }
 
-TEST_CASE("a seam of version 2 opens as one whole edge to another")
-{
+TEST_CASE("a seam of version 2 opens as one whole edge to another") {
     const std::string kept = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"
                              "op 4 Rect 1 2 n 20 n 30 0 0\nseam 5 1 e 2 1 0 3 e 4 3 0 0\nend\n";
     const PanelEdge a{PanelId{1}, OpRef<Rect>(OpId{2}).right()}, b{PanelId{3}, OpRef<Rect>(OpId{4}).left()};
@@ -411,8 +447,7 @@ TEST_CASE("a seam of version 2 opens as one whole edge to another")
     EXPECT((seamIn(twisted) == Seam{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b)}}), "or, twisted, start to start");
 }
 
-TEST_CASE("the seams an instance got from its source survive saving and opening")
-{
+TEST_CASE("the seams an instance got from its source survive saving and opening") {
     Document doc;
     const PanelId tube = doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
@@ -429,12 +464,12 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((toText(again) == text), "it writes the same text again");
     REQUIRE(again.contains(added.front()));
     const Seam& copy = again.get(added.front());
-    EXPECT((copy == Seam{.a = {SeamStretch::whole({other, rect.left()})}, .b = {SeamStretch::whole({other, rect.right()})}}), "the copy is an ordinary seam");
+    EXPECT((copy == Seam{.a = {SeamStretch::whole({other, rect.left()})}, .b = {SeamStretch::whole({other, rect.right()})}}),
+           "the copy is an ordinary seam");
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).added.empty()), "sewn, and known to be there");
 }
 
-TEST_CASE("a measurement's ease survives saving and opening, and one with none writes nothing more")
-{
+TEST_CASE("a measurement's ease survives saving and opening, and one with none writes nothing more") {
     Document doc;
     const MeasurementId calf = doc.add(Measurement{.name = "calf", .length = 36.0, .ease = -3.0, .easeInPercent = true});
     const MeasurementId knee = doc.add(Measurement{.name = "knee", .length = 35.0, .ease = 1.5});
@@ -444,9 +479,10 @@ TEST_CASE("a measurement's ease survives saving and opening, and one with none w
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "it writes the same text again");
-    EXPECT((again.get(calf).ease == -3.0 && again.get(calf).easeInPercent && again.get(knee).ease == 1.5 && !again.get(knee).easeInPercent && again.get(bare).ease == 0.0),
+    EXPECT((again.get(calf).ease == -3.0 && again.get(calf).easeInPercent && again.get(knee).ease == 1.5 &&
+            !again.get(knee).easeInPercent && again.get(bare).ease == 0.0),
            "each has the ease it had, in cm or as a share");
-    EXPECT((std::count(text.begin(), text.end(), 'e') > 0 && text.find("ease ") != std::string::npos), "it is written as a line of its own");
+    EXPECT((std::count(text.begin(), text.end(), 'e') > 0 && text.contains("ease ")), "it is written as a line of its own");
 
     // A line is a line: take the ease lines out, and the file opens as one with none.
     std::string without;
@@ -454,7 +490,9 @@ TEST_CASE("a measurement's ease survives saving and opening, and one with none w
     while (at < text.size()) {
         const std::size_t end = text.find('\n', at);
         const std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
-        if (!line.starts_with("ease ")) without += line;
+        if (!line.starts_with("ease ")) {
+            without += line;
+        }
         at = end == std::string::npos ? text.size() : end + 1;
     }
     const std::variant<SavedScene, FileError> opened = fromText(without);
@@ -465,28 +503,29 @@ TEST_CASE("a measurement's ease survives saving and opening, and one with none w
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an ease for a measurement that is not there says so");
 }
 
-TEST_CASE("a line length survives saving and opening, with what it keeps")
-{
+TEST_CASE("a line length survives saving and opening, with what it keeps") {
     Document doc;
     const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
     const PanelId panel = doc.add(Panel{.name = "leg"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
     const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
-    const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee, .keeping = SetLength::Keeping::End});
+    const OpRef<SetLineLength> width =
+        doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee, .keeping = SetLength::Keeping::End});
     const std::string text = toText(doc);
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "it writes the same text again");
-    EXPECT((again.get(width).line == across.line.line() && again.get(width).keeping == SetLength::Keeping::End), "the line and what it keeps are back");
+    EXPECT((again.get(width).line == across.line.line() && again.get(width).keeping == SetLength::Keeping::End),
+           "the line and what it keeps are back");
     EXPECT((!asNumber(again.get(width).length)), "and the formula");
     const Result opened = evaluate(again);
     const Pattern& leg = opened[panel];
-    EXPECT_NEAR((length(leg.position(across.second.corner()) - leg.position(across.first.corner()))), (30.0), "which still sets the distance");
+    EXPECT_NEAR((length(leg.position(across.second.corner()) - leg.position(across.first.corner()))), (30.0),
+                "which still sets the distance");
 }
 
-TEST_CASE("a crease survives saving and opening, with its angle, its hold and its line")
-{
+TEST_CASE("a crease survives saving and opening, with its angle, its hold and its line") {
     Document doc;
     const Param turn = doc.add(Parameter{.name = "turn", .value = 160_deg});
     const PanelId panel = doc.add(Panel{.name = "lapel"});
@@ -518,11 +557,11 @@ TEST_CASE("a crease survives saving and opening, with its angle, its hold and it
     older.replace(creaseLine, lineEnd - creaseLine, without);
     const std::variant<SavedScene, FileError> back = fromText(older);
     REQUIRE(std::holds_alternative<SavedScene>(back));
-    EXPECT_NEAR((evaluate(std::get<SavedScene>(back).document)[panel].line(across.line.line()).fold->opens), (0.0), "a crease saved without its opening opens by nothing");
+    EXPECT_NEAR((evaluate(std::get<SavedScene>(back).document)[panel].line(across.line.line()).fold->opens), (0.0),
+                "a crease saved without its opening opens by nothing");
 }
 
-TEST_CASE("a set length survives saving and opening, with what it keeps")
-{
+TEST_CASE("a set length survives saving and opening, with what it keeps") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const PanelId panel = doc.add(Panel{.name = "trousers"});
@@ -535,7 +574,8 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
     const Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "it writes the same text again");
     EXPECT((again.get(top).edge == rect.top() && again.get(top).keeping == SetLength::Keeping::End), "the edge and what it keeps are back");
-    EXPECT((!asNumber(again.get(top).length) && formatExpr(again.get(top).length, again) == formatExpr(doc.get(top).length, doc)), "and so is the formula");
+    EXPECT((!asNumber(again.get(top).length) && formatExpr(again.get(top).length, again) == formatExpr(doc.get(top).length, doc)),
+           "and so is the formula");
     EXPECT_NEAR((evaluate(again)[panel].length(rect.top())), (35.0), "which still sets the length");
 
     // What a file can say about "keeping" is only what the program knows.
@@ -544,7 +584,9 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
     REQUIRE(line != std::string::npos);
     std::size_t last = wrong.find('\n', line);
     REQUIRE(last != std::string::npos);
-    if (last > 0 && wrong[last - 1] == '\r') --last;
+    if (last > 0 && wrong[last - 1] == '\r') {
+        --last;
+    }
     wrong[last - 1] = '7';
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "a way of keeping the program does not know is refused");
 }
@@ -750,7 +792,9 @@ std::string today(std::string_view text) {
         now += line;
         at = end;
     }
-    if (const std::size_t panel = now.find("\npanel "); panel != std::string::npos) now.insert(panel, fabricThen);
+    if (const std::size_t panel = now.find("\npanel "); panel != std::string::npos) {
+        now.insert(panel, fabricThen);
+    }
     return now + "end\n";
 }
 // The text without its seam lines.
@@ -758,7 +802,9 @@ std::string withoutSeams(const std::string& text) {
     std::string kept;
     for (std::size_t at = 0; at < text.size();) {
         const std::size_t end = std::min(text.find('\n', at), text.size() - 1);
-        if (!std::string_view(text).substr(at).starts_with("seam ")) kept += text.substr(at, end + 1 - at);
+        if (!std::string_view(text).substr(at).starts_with("seam ")) {
+            kept += text.substr(at, end + 1 - at);
+        }
         at = end + 1;
     }
     return kept;
@@ -766,15 +812,16 @@ std::string withoutSeams(const std::string& text) {
 
 SavedScene scene(const char* text) {
     std::variant<SavedScene, FileError> read = fromText(text);
-    if (const FileError* problem = std::get_if<FileError>(&read)) FAIL("line " << problem->line << ": " << problem->message);
+    if (const FileError* problem = std::get_if<FileError>(&read)) {
+        FAIL("line " << problem->line << ": " << problem->message);
+    }
     return std::get<SavedScene>(std::move(read));
 }
 Document opened(const char* text) { return scene(text).document; }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
-{
+TEST_CASE("a file says that Twintailor wrote it, and one that does opens") {
     const Document doc = opened(bandText);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.errors.empty());
@@ -782,8 +829,7 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
     EXPECT((toText(doc).starts_with("twintailor 5\n")), "a file is written under the program's name");
 }
 
-TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
-{
+TEST_CASE("the kept trousers open, with their lengths, seams and avatar") {
     Document doc = opened(trousersText);
     const PanelId front{9}, back{17}, leftFront{28};
     const OpRef<Rect> frontBody(OpId{10}), backBody(OpId{18});
@@ -791,7 +837,9 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
     Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 8));
     bool sewn = true;
-    for (SeamId seam : doc.seams()) sewn = sewn && shapes[seam].sewn();
+    for (const SeamId seam : doc.seams()) {
+        sewn = sewn && shapes[seam].sewn();
+    }
     EXPECT(sewn, "every seam is sewn");
     EXPECT_NEAR(shapes[front].length(frontBody.top()), (19.0), "front waist, a quarter");
     EXPECT_NEAR(shapes[back].length(backBody.top()), (19.0), "back waist, a quarter");
@@ -800,7 +848,8 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
     EXPECT_NEAR(shapes[front].length(frontInseam), (std::hypot(7.5, 64.0)), "front inseam");
     EXPECT_NEAR(shapes[back].length(backInseam), (std::hypot(14.5, 62.8)), "back inseam");
     EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), (19.0), "the left leg, a mirrored instance");
-    EXPECT((doc.get(front).name == "right front" && doc.get(front).arrangement.at.x == -11.5 && doc.get(front).arrangement.wrap == 180.0), "where it stands in space");
+    EXPECT((doc.get(front).name == "right front" && doc.get(front).arrangement.at.x == -11.5 && doc.get(front).arrangement.wrap == 180.0),
+           "where it stands in space");
     REQUIRE(doc.avatar());
     EXPECT((doc.avatar()->name == "avatar.obj" && doc.avatar()->surface.points.size() == 4 && doc.avatar()->surface.triangles.size() == 4 &&
             doc.avatar()->surface.points[0] == Vec3{-6.312365, 0.0, 7.981731}),
@@ -814,8 +863,7 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
     EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), (20.0), "on both legs");
 }
 
-TEST_CASE("a saved file cut short or with a word changed opens or says on which line it is wrong")
-{
+TEST_CASE("a saved file cut short or with a word changed opens or says on which line it is wrong") {
     std::size_t opened = 0, refused = 0;
     for (const char* text : {trousersText, piecesText}) {
         testing::forEachDamaged(text, [&](const std::string& damaged) {
@@ -833,31 +881,38 @@ TEST_CASE("a saved file cut short or with a word changed opens or says on which 
             const Document& doc = std::get<SavedScene>(read).document;
             const Result shapes = evaluate(doc);
             // evaluate() never throws: what it could not foresee it reports as this.
-            for (const Error& error : shapes.errors) CHECK(!error.message.starts_with("internal error"));
+            for (const Error& error : shapes.errors) {
+                CHECK(!error.message.starts_with("internal error"));
+            }
         });
     }
     EXPECT((opened > 100 && refused > 1000), "both happen: the damage is of both kinds");
 }
 
-TEST_CASE("the kept pieces hold every operation, and open with their lengths")
-{
+TEST_CASE("the kept pieces hold every operation, and open with their lengths") {
     const Document doc = opened(piecesText);
     std::vector<std::size_t> kinds;
     for (const char* text : {trousersText, piecesText}) {
         const Document each = opened(text);
-        for (PanelId panel : each.panels())
-            for (OpId op : each.operations(panel))
-                if (const std::size_t kind = each.get(op).index(); std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) kinds.push_back(kind);
+        for (const PanelId panel : each.panels()) {
+            for (const OpId op : each.operations(panel)) {
+                if (const std::size_t kind = each.get(op).index(); std::ranges::find(kinds, kind) == kinds.end()) {
+                    kinds.push_back(kind);
+                }
+            }
+        }
     }
     EXPECT((kinds.size() == std::variant_size_v<OpData>), "the two files hold every operation there is");
-    EXPECT((asNumber(doc.get(OpRef<Dart>(OpId{44})).fromEdge) == 0.0), "a dart saved without how far in it is from its edge is on the edge");
+    EXPECT((asNumber(doc.get(OpRef<Dart>(OpId{44})).fromEdge) == 0.0),
+           "a dart saved without how far in it is from its edge is on the edge");
 
     const PanelId half{5}, rest{14}, twin{16}, ring{18}, disc{20}, slice{22}, hem{24};
     const OpRef<Rect> body(OpId{6}), skirt(OpId{25});
     const OpRef<Mirror> fold(OpId{12});
     const Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 1));
-    EXPECT((shapes[SeamId{30}].sewn() && doc.get(SeamId{30}).a.front().forwards && doc.get(SeamId{30}).b.front().forwards), "the seam, start to start");
+    EXPECT((shapes[SeamId{30}].sewn() && doc.get(SeamId{30}).a.front().forwards && doc.get(SeamId{30}).b.front().forwards),
+           "the seam, start to start");
     EXPECT_NEAR(shapes[half].length(body.top()), (24.0), "the drawn half");
     EXPECT_NEAR(shapes[half].length(fold.image(body.top())), (24.0), "and its mirror image");
     EXPECT_NEAR(shapes[twin].length(body.top()), (24.0), "an instance");
@@ -875,16 +930,19 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT_NEAR((shapes[pleated].length(OpRef<Rect>(OpId{41}).top())), (48.0), "two box pleats 3 cm deep widen 24 cm by 24 cm");
     EXPECT((shapes[pleated].pleats.size() == 4), "each box is two knife pleats");
 
-    EXPECT((doc.get(Param{1}).name == "waist \"low\"" && doc.get(Param{2}).unit == Unit::Angle && doc.get(Param{3}).unit == Unit::None), "names and units");
+    EXPECT((doc.get(Param{1}).name == "waist \"low\"" && doc.get(Param{2}).unit == Unit::Angle && doc.get(Param{3}).unit == Unit::None),
+           "names and units");
     EXPECT_NEAR((valueOf(doc.get(Param{4}).value, shapes).value()), (4.0), "a formula with every kind of step");
     EXPECT((doc.get(half).angle == 30.0 && doc.get(half).particleDistance == 1.5 && doc.get(rest).construction && !doc.enabled(OpId{7})),
            "a turned panel, its particle distance, a base piece and a step switched off");
-    EXPECT((doc.get(half).arrangement == Arrangement{.placed = true, .at = {1, 100, 25.5}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 58.25}}),
+    EXPECT((doc.get(half).arrangement ==
+            Arrangement{.placed = true, .at = {1, 100, 25.5}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 58.25}}),
            "an arrangement in space, with its anchor");
     EXPECT((doc.avatar() != nullptr), "and the avatar");
 
     const SceneState left = scene(piecesText).state;
-    EXPECT((left.inactive == std::vector<PanelId>{twin} && left.hidden == std::vector<PanelId>{ring} && left.hiddenSeams == std::vector<SeamId>{SeamId{30}}),
+    EXPECT((left.inactive == std::vector<PanelId>{twin} && left.hidden == std::vector<PanelId>{ring} &&
+            left.hiddenSeams == std::vector<SeamId>{SeamId{30}}),
            "what was deactivated and hidden");
     EXPECT((left.bodyHidden && left.bodySeeThrough), "the body's looks");
     REQUIRE((left.drape && left.drape->panels.size() == 2));
@@ -893,33 +951,37 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT((draped.panel == half && draped.anchor == Vec2{7.5, 58.25} && draped.flat.size() == 3 && draped.flat[1] == Vec2{10, 0} &&
             draped.at[2] == Vec3{1.5, 110.125, -2.25} && draped.triangles.size() == 1),
            "a panel's cloth, particle by particle");
-    EXPECT((left.drape->panels.back().panel == twin && left.drape->panels.back().at.size() == 4 && left.drape->panels.back().triangles.size() == 2),
+    EXPECT((left.drape->panels.back().panel == twin && left.drape->panels.back().at.size() == 4 &&
+            left.drape->panels.back().triangles.size() == 2),
            "and the next one's");
 }
 
-TEST_CASE("a point's place in cm from an end and its offset are saved and read; a point saved before it had them is at its share, on its edge")
-{
+TEST_CASE(
+    "a point's place in cm from an end and its offset are saved and read; a point saved before it had them is at its share, on its edge") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
-    const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {rect.top(), 8.3_cm}, .measured = AddPoint::Measured::FromEnd, .offset = {0_cm, -1.5_cm}});
+    const OpRef<AddPoint> neck =
+        doc.add(panel, AddPoint{.at = {rect.top(), 8.3_cm}, .measured = AddPoint::Measured::FromEnd, .offset = {0_cm, -1.5_cm}});
     const std::string text = toText(doc);
     const Document again = opened(text.c_str());
     EXPECT((again.get(neck).measured == AddPoint::Measured::FromEnd), "how its place is measured");
     EXPECT((asNumber(again.get(neck).at.along) == 8.3 && asNumber(again.get(neck).offset.y) == -1.5), "its place and its offset");
     EXPECT((toText(again) == text), "and it is written the same again");
 
-    const Document old = opened("twintailor 3\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 1 n 0.25 1 e 2 3 0 0\nend\n");
+    const Document old =
+        opened("twintailor 3\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 1 n 0.25 1 e 2 3 0 0\nend\n");
     const OpRef<AddPoint> point(OpId{3});
-    EXPECT((old.get(point).measured == AddPoint::Measured::Share && asNumber(old.get(point).at.along) == 0.25), "a point of version 3 is at its share");
+    EXPECT((old.get(point).measured == AddPoint::Measured::Share && asNumber(old.get(point).at.along) == 0.25),
+           "a point of version 3 is at its share");
     EXPECT((asNumber(old.get(point).offset.x) == 0.0 && asNumber(old.get(point).offset.y) == 0.0), "with no offset");
     EXPECT((evaluate(old).ok()), "and its panel has its shape");
-    const std::variant<SavedScene, FileError> unknown = fromText("twintailor 4\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 3 n 5 n 0 n 0 1 e 2 3 0 1 7\nend\n");
+    const std::variant<SavedScene, FileError> unknown = fromText(
+        "twintailor 4\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 3 n 5 n 0 n 0 1 e 2 3 0 1 7\nend\n");
     EXPECT((std::holds_alternative<FileError>(unknown)), "a way of measuring this version does not know is refused");
 }
 
-TEST_CASE("a dart saved with its depth and its tail as distances from its widest place opens with its tip and its tail where they were")
-{
+TEST_CASE("a dart saved with its depth and its tail as distances from its widest place opens with its tip and its tail where they were") {
     // The dart as it was written before it had a height: 10 cm along, 2 cm wide, 12 cm to the tip, bow 0.3, 14 cm in,
     // 8 cm to the tail, no lean.
     const std::variant<SavedScene, FileError> read = fromText(
@@ -927,7 +989,8 @@ TEST_CASE("a dart saved with its depth and its tail as distances from its widest
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& doc = std::get<SavedScene>(read).document;
     const OpRef<Dart> dart(OpId{3});
-    EXPECT((asNumber(doc.get(dart).height) == 20.0 && asNumber(doc.get(dart).depth) == 2.0 && asNumber(doc.get(dart).tail) == -2.0), "its height is both distances; the tip has 2 cm more of its own");
+    EXPECT((asNumber(doc.get(dart).height) == 20.0 && asNumber(doc.get(dart).depth) == 2.0 && asNumber(doc.get(dart).tail) == -2.0),
+           "its height is both distances; the tip has 2 cm more of its own");
     const Result result = evaluate(doc);
     INFO((result.errors.empty() ? std::string() : result.errors.front().message));
     REQUIRE(result.ok());
@@ -935,8 +998,7 @@ TEST_CASE("a dart saved with its depth and its tail as distances from its widest
     EXPECT((length(result[PanelId{1}].position(dart.tail()) - Vec2{10.0, 6.0}) < 1e-9), "and the tail 8 cm before it");
 }
 
-TEST_CASE("the kept texts are written back to the letter")
-{
+TEST_CASE("the kept texts are written back to the letter") {
     for (const char* text : {trousersText, piecesText, bandText}) {
         const SavedScene read = scene(text);
         CHECK(withoutSeams(toText(read.document, read.state)) == withoutSeams(today(text)));
@@ -949,8 +1011,7 @@ TEST_CASE("the kept texts are written back to the letter")
 }
 
 // #155
-TEST_CASE("a saved file cut short between two lines is not opened, and says that its end is missing")
-{
+TEST_CASE("a saved file cut short between two lines is not opened, and says that its end is missing") {
     for (const char* text : {trousersText, piecesText, bandText}) {
         const SavedScene read = scene(text);
         const std::string whole = toText(read.document, read.state);
@@ -968,47 +1029,49 @@ TEST_CASE("a saved file cut short between two lines is not opened, and says that
         return problem ? problem->message : std::string();
     };
     const std::string whole = endedBandText;
-    EXPECT((said(whole.substr(0, whole.size() - 4)).find("incomplete") != std::string::npos), "the end alone is missed");
+    EXPECT((said(whole.substr(0, whole.size() - 4)).contains("incomplete")), "the end alone is missed");
     EXPECT((said(whole).empty() && said(whole.substr(0, whole.size() - 1)).empty() && said(whole + "\n\n").empty()),
            "a whole file opens, with or without the last line's end, and with empty lines after it");
-    EXPECT((said(whole + "panel 5 \"more\" 0 0 0 0\n").find("after the end") != std::string::npos), "nothing comes after the end");
+    EXPECT((said(whole + "panel 5 \"more\" 0 0 0 0\n").contains("after the end")), "nothing comes after the end");
 }
 
-TEST_CASE("a file whose lines were given the ends of Windows opens as it was")
-{
+TEST_CASE("a file whose lines were given the ends of Windows opens as it was") {
     for (const char* kept : {trousersText, piecesText, bandText, endedBandText}) {
         std::string windows;
-        for (const char* c = kept; *c; ++c) windows += *c == '\n' ? std::string("\r\n") : std::string(1, *c);
+        for (const char* c = kept; *c; ++c) {
+            windows += *c == '\n' ? std::string("\r\n") : std::string(1, *c);
+        }
         const std::variant<SavedScene, FileError> opened = fromText(windows);
-        if (const FileError* problem = std::get_if<FileError>(&opened)) FAIL("line " << problem->line << ": " << problem->message);
-        const SavedScene& read = std::get<SavedScene>(opened);
+        if (const FileError* problem = std::get_if<FileError>(&opened)) {
+            FAIL("line " << problem->line << ": " << problem->message);
+        }
+        const auto& read = std::get<SavedScene>(opened);
         const SavedScene asKept = scene(kept);
         CHECK(toText(read.document, read.state) == toText(asKept.document, asKept.state));
     }
 }
 
-TEST_CASE("a file of a version this program does not know says that it is newer")
-{
+TEST_CASE("a file of a version this program does not know says that it is newer") {
     const std::variant<SavedScene, FileError> opened = fromText("twintailor 6\nend\n");
     REQUIRE(std::holds_alternative<FileError>(opened));
-    EXPECT((std::get<FileError>(opened).message.find("newer") != std::string::npos), "and nothing is read of it");
+    EXPECT((std::get<FileError>(opened).message.contains("newer")), "and nothing is read of it");
 }
 
-TEST_CASE("cloth that was draped before its seams began to close again says so, and is written back to the letter")
-{
+TEST_CASE("cloth that was draped before its seams began to close again says so, and is written back to the letter") {
     const std::string text = "twintailor 1\nnext 3\npanel 1 \"a\" 0 0 0 0\npanel 2 \"b\" 0 0 0 0\n"
                              "drape 2 1 2\ncloth 1 0 0 1 0 draped\nd 0 0 0 90 0\ncloth 2 0 0 1 0\nd 0 0 5 90 0\n";
     const SavedScene read = scene(text.c_str());
     REQUIRE((read.state.drape && read.state.drape->panels.size() == 2));
-    EXPECT((read.state.drape->panels[0].draped && !read.state.drape->panels[1].draped), "the first keeps its weight, the second is being sewn");
+    EXPECT((read.state.drape->panels[0].draped && !read.state.drape->panels[1].draped),
+           "the first keeps its weight, the second is being sewn");
     EXPECT(toText(read.document, read.state) == today(text), "written back");
-    const std::variant<SavedScene, FileError> other = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\ndrape 1 1 1\ncloth 1 0 0 0 0 pinned\n");
+    const std::variant<SavedScene, FileError> other =
+        fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\ndrape 1 1 1\ncloth 1 0 0 0 0 pinned\n");
     EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
 }
 
 // A kept text (decision 0012): never changed.
-TEST_CASE("how far a seam folds the cloth is saved and read back, also for a seam that is off; one without the word folds nothing")
-{
+TEST_CASE("how far a seam folds the cloth is saved and read back, also for a seam that is off; one without the word folds nothing") {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a"});
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
@@ -1016,16 +1079,17 @@ TEST_CASE("how far a seam folds the cloth is saved and read back, also for a sea
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
     Seam sewn = Seam::between({a, first.right()}, {b, second.left()});
     const SeamId plain = doc.add(sewn);
-    EXPECT(toText(doc).find("fold") == std::string::npos, "a seam that folds nothing writes no word for it");
+    EXPECT(!toText(doc).contains("fold"), "a seam that folds nothing writes no word for it");
     sewn.fold = -135.0, sewn.on = false;
     doc.set(plain, sewn);
     const std::string text = toText(doc);
     const SavedScene read = scene(text.c_str());
-    EXPECT((read.document.get(plain).fold == -135.0 && !read.document.get(plain).on && toText(read.document) == text), "-135 degrees and off are read back, and written the same again");
+    EXPECT((read.document.get(plain).fold == -135.0 && !read.document.get(plain).on && toText(read.document) == text),
+           "-135 degrees and off are read back, and written the same again");
     std::string tooFar = text;
     tooFar.replace(tooFar.find("fold -135"), 9, "fold 270");
     EXPECT(std::holds_alternative<FileError>(fromText(tooFar)), "further than right back is refused");
-    EXPECT((text.find("opens") == std::string::npos && text.find("hold") == std::string::npos), "a fold that opens nothing and holds firmly writes no word for either");
+    EXPECT((!text.contains("opens") && !text.contains("hold")), "a fold that opens nothing and holds firmly writes no word for either");
     sewn.opens = 120.0, sewn.hold = 0.25;
     doc.set(plain, sewn);
     const std::string opening = toText(doc);
@@ -1037,8 +1101,7 @@ TEST_CASE("how far a seam folds the cloth is saved and read back, also for a sea
     EXPECT(std::holds_alternative<FileError>(fromText(tooFirm)), "a hold past 1 is refused");
 }
 
-TEST_CASE("a seam switched off is saved as off and read back; one without the word is on")
-{
+TEST_CASE("a seam switched off is saved as off and read back; one without the word is on") {
     const std::string off = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"
                             "op 4 Rect 1 2 n 20 n 30 0 0\nseam 5 1 e 2 1 0 3 e 4 3 0 0 off\nend\n";
     const SavedScene read = scene(off.c_str());
@@ -1061,13 +1124,15 @@ TEST_CASE("a seam switched off is saved as off and read back; one without the wo
     EXPECT((std::holds_alternative<FileError>(refused) && std::get<FileError>(refused).line == 7), "a word that is not known is refused");
 }
 
-TEST_CASE("a file is written to the letter")
-{
+TEST_CASE("a file is written to the letter") {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist \"w\"", .value = 70.1});
-    const Param share = doc.add(Parameter{.name = "share", .value = min(max(-Expr(waist), 1e-7), abs(Expr(waist) / 3)) * 100000.0 - 1e20, .unit = Unit::Fraction});
+    const Param share = doc.add(
+        Parameter{.name = "share", .value = min(max(-Expr(waist), 1e-7), abs(Expr(waist) / 3)) * 100000.0 - 1e20, .unit = Unit::Fraction});
     const PanelId half = doc.add(Panel{.name = "half", .at = {100000, -1.0 / 3.0}, .angle = -0.0, .particleDistance = 1.5});
-    doc.arrange(half, Arrangement{.placed = true, .at = {0.1, 100, 1e21}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 2.0 / 3.0}});
+    doc.arrange(
+        half, Arrangement{
+                  .placed = true, .at = {0.1, 100, 1e21}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 2.0 / 3.0}});
     const OpRef<Rect> rect = doc.add(half, Rect{.width = waist + share, .height = 60});
     const OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     const OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
@@ -1079,10 +1144,12 @@ TEST_CASE("a file is written to the letter")
     doc.add(twin, Instance{.source = half, .mirrored = true});
     const PanelId rest = doc.add(Panel{.name = "rest"});
     doc.add(rest, Offcut{.of = cut});
-    const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({half, mirror.image(rect.top())})}, .b = {SeamStretch::whole({twin, rect.bottom()})}});
-    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj",
-                                                        .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
-                                                        .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
+    const SeamId seam =
+        doc.add(Seam{.a = {SeamStretch::whole({half, mirror.image(rect.top())})}, .b = {SeamStretch::whole({twin, rect.bottom()})}});
+    doc.setAvatar(std::make_shared<const Avatar>(
+        Avatar{.name = "me.obj",
+               .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
+               .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
     const SceneState state{.inactive = {twin},
                            .hidden = {rest},
                            .hiddenSeams = {seam},
@@ -1139,12 +1206,13 @@ end
     CHECK(written == expected);
 }
 
-TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper one is taken as damage")
-{
+TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper one is taken as damage") {
     const auto saved = [](int steps) {
         Document doc;
         Expr sum = 1.0;
-        for (int i = 0; i < steps; ++i) sum = sum + 1.0;
+        for (int i = 0; i < steps; ++i) {
+            sum = sum + 1.0;
+        }
         doc.add(Parameter{.name = "deep", .value = sum});
         return fromText(toText(doc));
     };
@@ -1155,8 +1223,7 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
 }
 
 // #250
-TEST_CASE("measurements are saved with their spots; one to be placed again is saved without")
-{
+TEST_CASE("measurements are saved with their spots; one to be placed again is saved without") {
     const std::string text = "twintailor 5\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
                              "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nt 0 1 2\nend\n";
     const std::variant<SavedScene, FileError> read = fromText(text);
@@ -1165,23 +1232,26 @@ TEST_CASE("measurements are saved with their spots; one to be placed again is sa
     REQUIRE(doc.measurements().size() == 2);
     const Measurement waist{.name = "waist", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 68.25};
     EXPECT((doc.get(MeasurementId{1}) == waist), "the first with its spot, which reading the avatar after it leaves");
-    EXPECT((doc.get(MeasurementId{2}) == Measurement{.name = "upper arm", .lie = TapeLie::Across, .spots = {}, .length = 27.0}), "the second without");
+    EXPECT((doc.get(MeasurementId{2}) == Measurement{.name = "upper arm", .lie = TapeLie::Across, .spots = {}, .length = 27.0}),
+           "the second without");
     EXPECT(toText(doc) == text, "written back to the letter");
 
-    const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2\n" + line + "\nend\n")); };
+    const auto refused = [](const std::string& line) {
+        return std::holds_alternative<FileError>(fromText("twintailor 2\n" + line + "\nend\n"));
+    };
     EXPECT(refused("measure 1 \"a\" aslant 3"), "a way of lying that is not known");
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5"), "a spot that is cut short");
     EXPECT(refused("measure 1 \"a\" level nan"), "a length that is no number");
 }
 
 // #250
-TEST_CASE("a parameter that takes its value from a measurement is saved and read back")
-{
+TEST_CASE("a parameter that takes its value from a measurement is saved and read back") {
     Document doc;
-    const MeasurementId hip = doc.add(Measurement{.name = "hip", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 96.5});
+    const MeasurementId hip =
+        doc.add(Measurement{.name = "hip", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 96.5});
     const Param half = doc.add(Parameter{.name = "half", .value = Expr(hip) / 2 + 1});
     const std::string text = toText(doc);
-    EXPECT(text.find(" m 1") != std::string::npos, "the formula names the measurement by its handle");
+    EXPECT(text.contains(" m 1"), "the formula names the measurement by its handle");
 
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
@@ -1192,59 +1262,84 @@ TEST_CASE("a parameter that takes its value from a measurement is saved and read
 }
 
 // #251
-TEST_CASE("the ground switched off is saved with the scene; a file that says nothing has the ground")
-{
-    const std::variant<SavedScene, FileError> off = fromText("twintailor 2" + std::string(1, 10) + "ground off" + std::string(1, 10) + "end" + std::string(1, 10));
+TEST_CASE("the ground switched off is saved with the scene; a file that says nothing has the ground") {
+    const std::variant<SavedScene, FileError> off =
+        fromText("twintailor 2" + std::string(1, 10) + "ground off" + std::string(1, 10) + "end" + std::string(1, 10));
     REQUIRE(std::holds_alternative<SavedScene>(off));
     EXPECT(std::get<SavedScene>(off).state.groundOff, "read");
-    EXPECT(toText(std::get<SavedScene>(off).document, std::get<SavedScene>(off).state).find("ground off") != std::string::npos, "and written again");
+    EXPECT(toText(std::get<SavedScene>(off).document, std::get<SavedScene>(off).state).contains("ground off"), "and written again");
 
     const std::variant<SavedScene, FileError> plain = fromText("twintailor 2" + std::string(1, 10) + "end" + std::string(1, 10));
     REQUIRE(std::holds_alternative<SavedScene>(plain));
     EXPECT(!std::get<SavedScene>(plain).state.groundOff, "an earlier file has the ground");
-    EXPECT(toText(Document{}, SceneState{}).find("ground") == std::string::npos, "and a scene with it writes nothing");
-    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + "ground sideways" + std::string(1, 10) + "end" + std::string(1, 10))), "another word is refused");
+    EXPECT(!toText(Document{}, SceneState{}).contains("ground"), "and a scene with it writes nothing");
+    EXPECT(std::holds_alternative<FileError>(
+               fromText("twintailor 2" + std::string(1, 10) + "ground sideways" + std::string(1, 10) + "end" + std::string(1, 10))),
+           "another word is refused");
 }
 
 // #250
-TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused")
-{
+TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused") {
     const std::string text = "twintailor 5" + std::string(1, 10) + "next 3" + std::string(1, 10) +
                              "measure 1 \"hip to knee\" along 38.5 0 0.25 0.5 7 0.1 0.2" + std::string(1, 10) +
                              "measure 2 \"leg\" along 80" + std::string(1, 10) + "end" + std::string(1, 10);
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& doc = std::get<SavedScene>(read).document;
-    EXPECT((doc.get(MeasurementId{1}) == Measurement{.name = "hip to knee", .lie = TapeLie::Along, .spots = {SurfaceSpot{0, 0.25, 0.5}, SurfaceSpot{7, 0.1, 0.2}}, .length = 38.5}),
+    EXPECT((doc.get(MeasurementId{1}) == Measurement{.name = "hip to knee",
+                                                     .lie = TapeLie::Along,
+                                                     .spots = {SurfaceSpot{0, 0.25, 0.5}, SurfaceSpot{7, 0.1, 0.2}},
+                                                     .length = 38.5}),
            "two spots");
     EXPECT((doc.get(MeasurementId{2}).lie == TapeLie::Along && !doc.get(MeasurementId{2}).placed()), "one to be placed again has none");
     EXPECT(toText(doc) == text, "written back to the letter");
 
-    const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + line + std::string(1, 10) + "end" + std::string(1, 10))); };
+    const auto refused = [](const std::string& line) {
+        return std::holds_alternative<FileError>(
+            fromText("twintailor 2" + std::string(1, 10) + line + std::string(1, 10) + "end" + std::string(1, 10)));
+    };
     EXPECT(refused("measure 1 \"a\" along 3 0 0.5 0.5"), "a tape along the skin through one spot");
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5 0.5 1 0.5 0.5"), "a tape round at two");
 }
 
 // #307
-TEST_CASE("the fabric's thickness is saved with the pattern; a file that says nothing has the thickness a new document has")
-{
+TEST_CASE("the fabric's thickness is saved with the pattern; a file that says nothing has the thickness a new document has") {
     const auto lines = [](const std::string& middle) { return "twintailor 3" + std::string(1, 10) + middle + "end" + std::string(1, 10); };
     const std::variant<SavedScene, FileError> thick = fromText(lines("fabric 0.4" + std::string(1, 10)));
     REQUIRE(std::holds_alternative<SavedScene>(thick));
     const Document& read = std::get<SavedScene>(thick).document;
-    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4, .stiffnessWarp = 80.0, .stiffnessWeft = 80.0, .stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 0.0, .damping = 0.0}), "read from a file that has one fabric, saved as its thickness: as stiff as it was, by the square of that, and it does not stretch");
+    EXPECT(
+        (read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4,
+                                                                                  .stiffnessWarp = 80.0,
+                                                                                  .stiffnessWeft = 80.0,
+                                                                                  .stretchWarp = 0.0,
+                                                                                  .stretchWeft = 0.0,
+                                                                                  .stretchBias = 0.0,
+                                                                                  .damping = 0.0}),
+        "read from a file that has one fabric, saved as its thickness: as stiff as it was, by the square of that, and it does not stretch");
 
     const std::variant<SavedScene, FileError> plain = fromText(lines(""));
     REQUIRE(std::holds_alternative<SavedScene>(plain));
-    EXPECT((std::get<SavedScene>(plain).document.get(FabricId{}) == Fabric{.stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 0.0, .damping = 0.0}), "an earlier file has the thickness a new document has, and cloth that does not stretch");
-    EXPECT(toText(Document{}).find("fabric") == std::string::npos, "and a document with it writes nothing");
+    EXPECT((std::get<SavedScene>(plain).document.get(FabricId{}) ==
+            Fabric{.stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 0.0, .damping = 0.0}),
+           "an earlier file has the thickness a new document has, and cloth that does not stretch");
+    EXPECT(!toText(Document{}).contains("fabric"), "and a document with it writes nothing");
     EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
 }
 
-TEST_CASE("fabrics are saved with their names, physics and colours, and each panel with the one it is cut from")
-{
+TEST_CASE("fabrics are saved with their names, physics and colours, and each panel with the one it is cut from") {
     Document doc;
-    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .weight = 320.0, .stiffnessWarp = 12.5, .stiffnessWeft = 7.5, .friction = 0.45, .stretchWarp = 1.5, .stretchWeft = 0.0, .stretchBias = 4.5, .damping = 45.0, .front = {30, 40, 80}});
+    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"",
+                               .thickness = 0.3,
+                               .weight = 320.0,
+                               .stiffnessWarp = 12.5,
+                               .stiffnessWeft = 7.5,
+                               .friction = 0.45,
+                               .stretchWarp = 1.5,
+                               .stretchWeft = 0.0,
+                               .stretchBias = 4.5,
+                               .damping = 45.0,
+                               .front = {30, 40, 80}});
     const FabricId red = doc.add(Fabric{.name = "Red", .front = {180, 20, 30}, .back = FabricColour{255, 255, 255}});
     const PanelId plain = doc.add(Panel{.name = "plain"});
     const PanelId pleat = doc.add(Panel{.name = "pleat", .fabric = red});
@@ -1253,8 +1348,10 @@ TEST_CASE("fabrics are saved with their names, physics and colours, and each pan
     const std::variant<SavedScene, FileError> opened = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(opened));
     const Document& read = std::get<SavedScene>(opened).document;
-    EXPECT((read.fabrics() == doc.fabrics() && read.get(FabricId{}) == doc.get(FabricId{}) && read.get(red) == doc.get(red)), "the fabrics are as they were");
-    EXPECT((!read.get(plain).fabric && read.get(pleat).fabric == red && read.get(first).fabric == FabricId{}), "and so is what each panel is cut from");
+    EXPECT((read.fabrics() == doc.fabrics() && read.get(FabricId{}) == doc.get(FabricId{}) && read.get(red) == doc.get(red)),
+           "the fabrics are as they were");
+    EXPECT((!read.get(plain).fabric && read.get(pleat).fabric == red && read.get(first).fabric == FabricId{}),
+           "and so is what each panel is cut from");
     EXPECT(toText(read) == text, "and it is written the same again");
 
     doc.remove(FabricId{});
@@ -1262,7 +1359,9 @@ TEST_CASE("fabrics are saved with their names, physics and colours, and each pan
     REQUIRE(std::holds_alternative<SavedScene>(without));
     EXPECT((std::get<SavedScene>(without).document.fabrics() == std::vector{red}), "the fabric a new document has stays removed");
 
-    const auto refused = [](const std::string& lines) { return std::holds_alternative<FileError>(fromText("twintailor 5\n" + lines + "end\n")); };
+    const auto refused = [](const std::string& lines) {
+        return std::holds_alternative<FileError>(fromText("twintailor 5\n" + lines + "end\n"));
+    };
     EXPECT(refused("fabric 3 \"a\" 0.1 256 0 0\n"), "a colour past 255 is refused");
     EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 1 5 0.3\n"), "a weight past its limits is refused");
     EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 200 5 nan\n"), "and a friction that is no number");
@@ -1272,8 +1371,7 @@ TEST_CASE("fabrics are saved with their names, physics and colours, and each pan
     EXPECT(refused("panel 4 \"a\" 0 0 0 0\npanelfabric 9\n"), "a panel cut from a fabric that is not there is refused");
 }
 
-TEST_CASE("a panel's grain is saved and read back; a panel with none of its own writes nothing")
-{
+TEST_CASE("a panel's grain is saved and read back; a panel with none of its own writes nothing") {
     Document doc;
     const PanelId bias = doc.add(Panel{.name = "bias", .grain = -45.0});
     const PanelId plain = doc.add(Panel{.name = "plain"});
@@ -1283,36 +1381,41 @@ TEST_CASE("a panel's grain is saved and read back; a panel with none of its own 
     const Document& read = std::get<SavedScene>(opened).document;
     EXPECT((read.get(bias).grain == -45.0 && !read.get(plain).grain && toText(read) == text), "as it was, and written the same again");
     EXPECT(std::holds_alternative<FileError>(fromText("twintailor 5\ngrain 45\nend\n")), "a grain of no panel is refused");
-    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 5\npanel 4 \"a\" 0 0 0 0\ngrain inf\nend\n")), "and one that is no angle");
+    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 5\npanel 4 \"a\" 0 0 0 0\ngrain inf\nend\n")),
+           "and one that is no angle");
 }
 
-TEST_CASE("how far down pleats are stitched is saved; pleats written before it was a number are read stitched down to their hip line, as they were")
-{
+TEST_CASE(
+    "how far down pleats are stitched is saved; pleats written before it was a number are read stitched down to their hip line, as they were") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1_cm, .hipDown = 8_cm, .hipWidth = 26_cm, .stitchedDown = 5_cm});
+    const OpRef<Pleats> pleats =
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1_cm, .hipDown = 8_cm, .hipWidth = 26_cm, .stitchedDown = 5_cm});
     const auto read = [](const std::string& text) {
         std::variant<SavedScene, FileError> scene = fromText(text);
         REQUIRE(std::holds_alternative<SavedScene>(scene));
         return std::get<SavedScene>(std::move(scene)).document;
     };
     const std::string text = toText(doc);
-    EXPECT((asNumber(read(text).get(pleats).stitchedDown) == 5.0 && toText(read(text)) == text), "5 cm is read as 5 cm, and written the same again");
+    EXPECT((asNumber(read(text).get(pleats).stitchedDown) == 5.0 && toText(read(text)) == text),
+           "5 cm is read as 5 cm, and written the same again");
     // The line as it was written before: four numbers, the last the hip line's width.
     const std::size_t line = text.find(" Pleats 1 8 ");
     const std::size_t last = text.find(" n 5 n 180 n 1 n 0 ", line);
     REQUIRE((line != std::string::npos && last != std::string::npos));
     const std::string before = text.substr(0, line) + " Pleats 1 4 " + text.substr(line + 12, last - line - 12) + text.substr(last + 18);
-    EXPECT((asNumber(read(before).get(pleats).stitchedDown) == 8.0), "a Pleats line without it was stitched down to the hip line, and still is");
+    EXPECT((asNumber(read(before).get(pleats).stitchedDown) == 8.0),
+           "a Pleats line without it was stitched down to the hip line, and still is");
 }
 
-TEST_CASE("how a Pleats layer presses its folds is saved, and a crease on one fold with the fold's name; pleats written before are read folded flat and held, as they were")
-{
+TEST_CASE(
+    "how a Pleats layer presses its folds is saved, and a crease on one fold with the fold's name; pleats written before are read folded flat and held, as they were") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 1_cm, .angle = 150_deg, .hold = 0.5, .opens = 40_deg});
+    const OpRef<Pleats> pleats =
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 1_cm, .angle = 150_deg, .hold = 0.5, .opens = 40_deg});
     const OpRef<Crease> own = doc.add(panel, Crease{.line = pleats.innerFold(3), .angle = 90_deg});
     const auto read = [](const std::string& text) {
         std::variant<SavedScene, FileError> scene = fromText(text);
@@ -1322,12 +1425,17 @@ TEST_CASE("how a Pleats layer presses its folds is saved, and a crease on one fo
     const std::string text = toText(doc);
     const Document again = read(text);
     EXPECT((toText(again) == text), "it writes the same text again");
-    EXPECT((asNumber(again.get(pleats).angle) == 150.0 && asNumber(again.get(pleats).hold) == 0.5 && asNumber(again.get(pleats).opens) == 40.0), "the layer's angle, hold and opening are back");
-    EXPECT((again.get(own).line == pleats.innerFold(3) && text.find(std::format(" 1 f {} 6", pleats.id.value)) != std::string::npos), "and the crease is on the inner fold of the third pleat: fold 6 of the layer");
+    EXPECT((asNumber(again.get(pleats).angle) == 150.0 && asNumber(again.get(pleats).hold) == 0.5 &&
+            asNumber(again.get(pleats).opens) == 40.0),
+           "the layer's angle, hold and opening are back");
+    EXPECT((again.get(own).line == pleats.innerFold(3) && text.contains(std::format(" 1 f {} 6", pleats.id.value))),
+           "and the crease is on the inner fold of the third pleat: fold 6 of the layer");
     // The line as it was written before: five numbers, the last how far down they are stitched.
     const std::size_t line = text.find(" Pleats 1 8 ");
     const std::size_t last = text.find(" n 150 n 0.5 n 40 ", line);
     REQUIRE((line != std::string::npos && last != std::string::npos));
     const Document before = read(text.substr(0, line) + " Pleats 1 5 " + text.substr(line + 12, last - line - 12) + text.substr(last + 17));
-    EXPECT((asNumber(before.get(pleats).angle) == 180.0 && asNumber(before.get(pleats).hold) == 1.0 && asNumber(before.get(pleats).opens) == 0.0), "a Pleats line without them folds flat, holds, and opens by nothing");
+    EXPECT((asNumber(before.get(pleats).angle) == 180.0 && asNumber(before.get(pleats).hold) == 1.0 &&
+            asNumber(before.get(pleats).opens) == 0.0),
+           "a Pleats line without them folds flat, holds, and opens by nothing");
 }

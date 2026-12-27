@@ -32,32 +32,33 @@ public:
         bool hipLine = true;  // false for pleats on a curved edge, which fan out and have none: its fields are switched off
     };
     // Shows the card for these pleats, the count selected for typing.
-    void open(const session::Outcome::PleatsField& what, const Shown& shown);
+    void open(const session::Outcome::PleatsField& what,
+              const Shown& shown);
     // Marks the kind the pleats have, without saying it was chosen: a choice that was refused goes back.
     void showKind(Pleats::Kind kind) const;
-    ValueField* countField() const { return count_; }
-    ValueField* depthField() const { return depth_; }
-    ValueField* hipDownField() const { return hipDown_; }
-    ValueField* hipWidthField() const { return hipWidth_; }
-    QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
-    ValueField* stitchedDownField() const { return stitchedDown_; }
-    ValueField* angleField() const { return angle_; }
-    ValueField* holdField() const { return hold_; }
-    ValueField* opensField() const { return opens_; }
+    ValueField* countField() const { return m_count; }
+    ValueField* depthField() const { return m_depth; }
+    ValueField* hipDownField() const { return m_hipDown; }
+    ValueField* hipWidthField() const { return m_hipWidth; }
+    QToolButton* kindButton(Pleats::Kind kind) const { return m_kinds[static_cast<std::size_t>(kind)]; }
+    ValueField* stitchedDownField() const { return m_stitchedDown; }
+    ValueField* angleField() const { return m_angle; }
+    ValueField* holdField() const { return m_hold; }
+    ValueField* opensField() const { return m_opens; }
 
 signals:
     void kindChosen(twintailor::Pleats::Kind kind);
 
 private:
-    ValueField* count_ = nullptr;
-    ValueField* depth_ = nullptr;
-    ValueField* hipDown_ = nullptr;
-    ValueField* hipWidth_ = nullptr;
-    std::array<QToolButton*, 4> kinds_{};  // in Pleats::Kind's order
-    ValueField* stitchedDown_ = nullptr;
-    ValueField* angle_ = nullptr;
-    ValueField* hold_ = nullptr;
-    ValueField* opens_ = nullptr;
+    ValueField* m_count = nullptr;
+    ValueField* m_depth = nullptr;
+    ValueField* m_hipDown = nullptr;
+    ValueField* m_hipWidth = nullptr;
+    std::array<QToolButton*, 4> m_kinds{};  // in Pleats::Kind's order
+    ValueField* m_stitchedDown = nullptr;
+    ValueField* m_angle = nullptr;
+    ValueField* m_hold = nullptr;
+    ValueField* m_opens = nullptr;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

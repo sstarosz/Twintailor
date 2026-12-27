@@ -21,7 +21,8 @@ namespace twintailor::session {
 struct PanelCorner {
     PanelId panel;
     CornerRef corner;
-    friend bool operator==(const PanelCorner&, const PanelCorner&) = default;
+    friend bool operator==(const PanelCorner&,
+                           const PanelCorner&) = default;
 };
 
 // Corners, of one panel or of several, moved by as much on the table. On a
@@ -38,7 +39,8 @@ struct MoveCorners {
     Vec2 by;  // on the table, in cm
 
     static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // Corners removed, of one panel or of several. A corner can only go with the
@@ -58,7 +60,8 @@ struct DeleteCorners {
     std::optional<Refusal> refusal(const Document& doc) const;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

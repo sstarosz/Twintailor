@@ -19,10 +19,10 @@
 # modernize-use-trailing-return-type    the return type comes first
 # performance-enum-size                 no enum here is stored by the thousand
 # readability-avoid-nested-conditional-operator   chains of ?: that read as a table
-# readability-braces-around-statements, -inconsistent-ifelse-braces   one-line bodies
 # readability-function-cognitive-complexity   a reader's judgement
 # readability-identifier-length         a, b, x, y are the plain words
 # readability-implicit-bool-conversion  `if (pointer)` is plain
+# readability-inconsistent-ifelse-braces   readability-braces-around-statements asks for them all
 # readability-isolate-declaration       double x = 0.0, y = 0.0;
 # readability-magic-numbers             geometry is full of 2 and 360
 # readability-math-missing-parentheses  the precedence of arithmetic is known
@@ -52,7 +52,6 @@ Checks: >
   -performance-enum-size,
   readability-*,
   -readability-avoid-nested-conditional-operator,
-  -readability-braces-around-statements,
   -readability-function-cognitive-complexity,
   -readability-identifier-length,
   -readability-implicit-bool-conversion,
@@ -66,6 +65,10 @@ Checks: >
 CheckOptions:
   # `(void)` says that a result is meant to be dropped.
   bugprone-unused-return-value.AllowCastToVoid: true
+  readability-identifier-naming.PrivateMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberPrefix: m_
+  readability-identifier-naming.ProtectedMemberCase: camelBack
+  readability-identifier-naming.ProtectedMemberPrefix: m_
 
-# The headers of the libraries that are checked, and no one else's.
-HeaderFilterRegex: 'libs[\\/](core|sim|session|render|ui)[\\/](include|src)[\\/]'
+# Our own headers, and no one else's: not what Qt makes in the build folder.
+HeaderFilterRegex: '(libs[\\/](core|sim|session|render|ui)[\\/](include|src|tests)|apps[\\/]twintailor|tests[\\/](benchmarks|integration|probes|support))[\\/]([A-Za-z]+[\\/])*[A-Za-z]+\.h$'

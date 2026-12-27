@@ -9,8 +9,7 @@ using namespace twintailor;
 using namespace twintailor::session;
 
 // #278
-TEST_CASE("a box takes a panel it holds, crosses or lies in, not one it only comes near")
-{
+TEST_CASE("a box takes a panel it holds, crosses or lies in, not one it only comes near") {
     Document doc;
     const PanelId round = doc.add(Panel{.name = "round"});
     doc.add(round, Circle{.radius = 10_cm});

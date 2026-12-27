@@ -28,23 +28,29 @@ struct Tape {
 };
 
 // Where a spot is on a surface that has its triangle; none if it has not.
-std::optional<Vec3> placeOf(const BodySurface& body, const SurfaceSpot& spot);
+std::optional<Vec3> placeOf(const BodySurface& body,
+                            const SurfaceSpot& spot);
 
 // The tape round a body through a spot, spanning hollows as a tape does. Level,
 // it lies at the spot's height. Across, it lies square to the surface there,
 // whichever way gives the shortest way round, so that it goes straight across a
 // limb however the limb is held (on a trunk it may run aslant). None: the body
 // has no such spot.
-std::optional<Tape> tapeRound(const BodySurface& body, const SurfaceSpot& spot, TapeLie lie);
+std::optional<Tape> tapeRound(const BodySurface& body,
+                              const SurfaceSpot& spot,
+                              TapeLie lie);
 
 // The tape pulled taut over the skin from each spot to the next, through all of them: the
 // shortest way along the surface, as a tape lies. Its `round` is the path, open. None: a
 // spot is not on the body, or the surface does not join two of them.
-std::optional<Tape> tapeAlong(const BodySurface& body, const std::vector<SurfaceSpot>& spots);
+std::optional<Tape> tapeAlong(const BodySurface& body,
+                              const std::vector<SurfaceSpot>& spots);
 
 // The tape of a measurement as it lies on a body: round it at the one spot, level or across,
 // or along the skin through two or more, by `lie`. None: the spots are not those a tape of
 // that kind has, or are not on the body, or the surface does not join them.
-std::optional<Tape> tapeThrough(const BodySurface& body, const std::vector<SurfaceSpot>& spots, TapeLie lie);
+std::optional<Tape> tapeThrough(const BodySurface& body,
+                                const std::vector<SurfaceSpot>& spots,
+                                TapeLie lie);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

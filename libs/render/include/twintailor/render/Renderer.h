@@ -27,7 +27,8 @@ struct View;
 struct Picture {
     int width = 0, height = 0;
     std::vector<std::uint8_t> pixels;
-    Colour at(int x, int y) const;
+    Colour at(int x,
+              int y) const;
 };
 
 class Swapchain;
@@ -51,7 +52,9 @@ public:
     // A picture of the view's size: the scene as the view sees it, and the
     // overlay in front of everything whatever its depth (the gizmo), so that it
     // can always be seen and taken hold of. The scene must not be null.
-    std::expected<Picture, std::string> draw(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay = {});
+    std::expected<Picture, std::string> draw(const std::shared_ptr<const Scene>& scene,
+                                             const View& view,
+                                             std::span<const Surface> overlay = {});
 
     // Draws into a window's surface, which the toolkit made with instance()
     // and keeps. The swapchain must go before the surface and the renderer.
@@ -62,7 +65,7 @@ private:
     Renderer();
     friend class Swapchain;
     struct Inside;
-    std::unique_ptr<Inside> inside_;
+    std::unique_ptr<Inside> m_inside;
 };
 
 // A window's pictures: each present() draws one and shows it. A window of a
@@ -75,13 +78,16 @@ public:
     // As Renderer::draw, with the view's size the window's. Empty when it was
     // shown, or could not be this time (the window was being resized or
     // hidden); words when something went wrong.
-    std::expected<void, std::string> present(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay = {});
+    std::expected<void, std::string> present(const std::shared_ptr<const Scene>& scene,
+                                             const View& view,
+                                             std::span<const Surface> overlay = {});
 
 private:
     friend class Renderer;
-    explicit Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface);
+    explicit Swapchain(Renderer& renderer,
+                       VkSurfaceKHR_T* surface);
     struct Inside;
-    std::unique_ptr<Inside> inside_;
+    std::unique_ptr<Inside> m_inside;
 };
 
-} // namespace twintailor::render
+}  // namespace twintailor::render

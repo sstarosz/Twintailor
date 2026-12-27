@@ -10,10 +10,12 @@
 namespace twintailor::ui {
 
 inline void retire(QWidget* row) {
-    if (!row) return;
+    if (!row) {
+        return;
+    }
     row->hide();
     row->setParent(nullptr);
     row->deleteLater();
 }
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

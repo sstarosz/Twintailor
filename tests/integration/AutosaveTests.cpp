@@ -59,7 +59,9 @@ struct Copied {
     Band start;
     Session session;
     Autosave autosave{folder};
-    explicit Copied(const char* name, Band band = {}) : folder(emptyFolder(name)), start(std::move(band)), session(start.doc, Threading::OneStepPerAdvance) {}
+    explicit Copied(const char* name,
+                    Band band = {})
+        : folder(emptyFolder(name)), start(std::move(band)), session(start.doc, Threading::OneStepPerAdvance) {}
     // A frame of the program, and the copy it began written.
     void frame(double now = 0.0) {
         session.update();
@@ -78,14 +80,15 @@ struct Copied {
         return copy->scene.state;
     }
     void removeFiles() const {
-        for (const auto& file : std::filesystem::directory_iterator(filePath(folder))) std::filesystem::remove(file.path());
+        for (const auto& file : std::filesystem::directory_iterator(filePath(folder))) {
+            std::filesystem::remove(file.path());
+        }
     }
 };
 
 }  // namespace
 
-TEST_CASE("a copy is written after each change, with whose it is, and goes when the work is saved")
-{
+TEST_CASE("a copy is written after each change, with whose it is, and goes when the work is saved") {
     Copied band("change");
     Session& session = band.session;
     band.frame();
@@ -118,8 +121,7 @@ TEST_CASE("a copy is written after each change, with whose it is, and goes when 
     EXPECT((!hasRecovery(band.folder) && std::filesystem::is_empty(filePath(band.folder))), "saved, the copy goes");
 }
 
-TEST_CASE("what an unfinished edit changes is copied when it is finished, or after the wait")
-{
+TEST_CASE("what an unfinished edit changes is copied when it is finished, or after the wait") {
     Copied band("edit");
     Session& session = band.session;
     const Edit drag = session.begin();
@@ -142,14 +144,15 @@ TEST_CASE("what an unfinished edit changes is copied when it is finished, or aft
     EXPECT((band.copiedWaist() == 90.0), "and taken back, so is the copy");
 }
 
-TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
-{
+TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     Copied band("cloth");
     Session& session = band.session;
     band.waist(90);
     band.frame();
     session.simulate(true);
-    for (int i = 0; i < 20; ++i) band.frame();
+    for (int i = 0; i < 20; ++i) {
+        band.frame();
+    }
     EXPECT((!band.copiedState().drape), "the cloth in motion writes nothing: the copy from before Play stays");
 
     band.waist(100);  // the change pauses the cloth
@@ -157,8 +160,11 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     REQUIRE(band.copiedState().drape);
     const double atChange = band.copiedState().drape->time;
     session.simulate(true);
-    for (int i = 0; i < 10; ++i) band.frame();
-    EXPECT((band.copiedState().drape->time == atChange), "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
+    for (int i = 0; i < 10; ++i) {
+        band.frame();
+    }
+    EXPECT((band.copiedState().drape->time == atChange),
+           "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
 
     session.simulate(false);
     band.frame();
@@ -168,7 +174,9 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
 
     const Edit pull = session.begin();
     REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 10}}));
-    for (int i = 0; i < 10; ++i) band.frame();
+    for (int i = 0; i < 10; ++i) {
+        band.frame();
+    }
     EXPECT((band.copiedState().drape->time == paused), "not while it is pulled");
     session.commit(pull);
     band.frame();
@@ -184,22 +192,23 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     EXPECT((band.copiedState().drape.has_value()), "and its undo");
 }
 
-TEST_CASE("the cloth is copied when it rests while it plays")
-{
+TEST_CASE("the cloth is copied when it rests while it plays") {
     Copied band("resting");
     Session& session = band.session;
     band.waist(90);
     band.frame();
     session.simulate(true);
-    for (int i = 0; i < 1200 && !session.cloth().resting; ++i) band.frame();
+    for (int i = 0; i < 1200 && !session.cloth().resting; ++i) {
+        band.frame();
+    }
     REQUIRE(session.cloth().resting);
     band.frame();
     band.frame();
-    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().time), "still playing, the cloth at rest is copied");
+    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().time),
+           "still playing, the cloth at rest is copied");
 }
 
-TEST_CASE("the avatar of a copy is in a file of its own, written only when it is another one")
-{
+TEST_CASE("the avatar of a copy is in a file of its own, written only when it is another one") {
     const std::shared_ptr<const Avatar> small = ball(15), large = ball(25);
     Band start;
     start.doc.setAvatar(small);
@@ -240,8 +249,7 @@ TEST_CASE("the avatar of a copy is in a file of its own, written only when it is
     EXPECT((copied() && *copied() == *large), "and undone, with it again");
 }
 
-TEST_CASE("the newest whole copy is read")
-{
+TEST_CASE("the newest whole copy is read") {
     Band start;
     start.doc.setAvatar(ball(15));
     Copied band("newest", start);
@@ -260,14 +268,13 @@ TEST_CASE("the newest whole copy is read")
     EXPECT((band.copiedWaist() == 100.0), "an avatar's file with no pattern, as a stop between the two leaves, is passed over");
     std::filesystem::remove(filePath(band.folder + "/avatar-2.twintail"));
     const std::expected<Recovery, std::string> without = readRecovery(band.folder);
-    EXPECT((!without && without.error().find("avatar") != std::string::npos), "a copy without its avatar says so");
+    EXPECT((!without && without.error().contains("avatar")), "a copy without its avatar says so");
     next.write(band.session, "band", "");
     REQUIRE(!next.wait());
     EXPECT((readRecovery(band.folder).has_value()), "and the next copy writes the avatar again");
 }
 
-TEST_CASE("a copy that could not be written is tried again after the wait")
-{
+TEST_CASE("a copy that could not be written is tried again after the wait") {
     const std::string folder = emptyFolder("later") + "/not there yet";
     Band start;
     Session session(start.doc, Threading::OneStepPerAdvance);
@@ -286,8 +293,7 @@ TEST_CASE("a copy that could not be written is tried again after the wait")
     EXPECT((hasRecovery(folder)), "after the wait");
 }
 
-TEST_CASE("a copy stays when the program stops, goes when forgotten, and one that cannot be written is told once")
-{
+TEST_CASE("a copy stays when the program stops, goes when forgotten, and one that cannot be written is told once") {
     const std::string folder = emptyFolder("stays");
     Band start;
     Session session(start.doc, Threading::OneStepPerAdvance);
@@ -311,7 +317,7 @@ TEST_CASE("a copy stays when the program stops, goes when forgotten, and one tha
     Autosave autosave(folder + "/no such folder", 0.0);
     autosave.write(session, "band", "");
     const std::optional<std::string> first = autosave.wait();
-    EXPECT((first && first->find("recovery copy") != std::string::npos), "why there is none");
+    EXPECT((first && first->contains("recovery copy")), "why there is none");
     autosave.write(session, "band", "");
     EXPECT((!autosave.wait()), "said once");
 }

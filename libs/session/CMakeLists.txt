@@ -39,7 +39,6 @@ twintailor_library(session
         src/TableSeams.cpp
     DEPENDS twintailor::core twintailor::sim Threads::Threads
 )
-twintailor_clang_tidy(twintailor_session)
 if(WIN32)
     target_link_libraries(twintailor_session PRIVATE dbghelp)  # part of Windows: it writes crash dumps
 endif()

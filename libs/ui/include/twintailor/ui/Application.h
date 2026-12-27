@@ -14,14 +14,17 @@ namespace twintailor::ui {
 
 class Application : public QApplication {
 public:
-    Application(int& argc, char** argv) : QApplication(argc, argv) {}
+    Application(int& argc,
+                char** argv)
+        : QApplication(argc, argv) {}
     // From now on an error that comes out of an event goes to `then`, in its
     // own words. Empty, as at first: none is caught.
-    void handleErrors(std::function<void(const QString&)> then) { handler_ = std::move(then); }
-    bool notify(QObject* receiver, QEvent* event) override;
+    void handleErrors(std::function<void(const QString&)> then) { m_handler = std::move(then); }
+    bool notify(QObject* receiver,
+                QEvent* event) override;
 
 private:
-    std::function<void(const QString&)> handler_;
+    std::function<void(const QString&)> m_handler;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

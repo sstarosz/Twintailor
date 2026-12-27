@@ -35,4 +35,4 @@ struct ResetCloth {
     std::vector<PanelId> panels{};  // none: all of them
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

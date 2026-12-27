@@ -9,32 +9,30 @@
 
 using namespace twintailor;
 
-TEST_CASE("line that misses the panel is an error")
-{
+TEST_CASE("line that misses the panel is an error") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    OpRef<Line> outward = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 225_deg});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = outward.line()});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> outward = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 225_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = outward.line()});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(outward)), "the line is reported");
     EXPECT((result.failed(cut)), "the cut has no line to follow");
     EXPECT((result[panel].edges.size() == 4), "the rectangle is untouched");
 }
 
-TEST_CASE("line between two corners of the outline")
-{
+TEST_CASE("line between two corners of the outline") {
     Document doc;
-    Param height = doc.add(Parameter{.name = "height", .value = 30_cm});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = height});
+    const Param height = doc.add(Parameter{.name = "height", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = height});
     // The left edge runs top to bottom, the right edge bottom to top.
-    OpRef<AddPoint> halfway = doc.add(panel, AddPoint{.at = {rect.left(), 0.5}});
-    OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = halfway.corner(), .to = rect.topRight()});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const OpRef<AddPoint> halfway = doc.add(panel, AddPoint{.at = {rect.left(), 0.5}});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = halfway.corner(), .to = rect.topRight()});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Right});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((result[panel].line(line.line()).start.y), (15.0), "halfway down the left edge");
     EXPECT_NEAR((result[panel].line(line.line()).end.y), (30.0), "to the top of the right edge");
@@ -50,15 +48,14 @@ TEST_CASE("line between two corners of the outline")
     EXPECT((evaluate(doc).failed(line)), "a line from a point to itself is an error");
 }
 
-TEST_CASE("bezier with handles along the edge is straight")
-{
+TEST_CASE("bezier with handles along the edge is straight") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
     // The top edge runs from the top-right corner to the top-left.
     doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-10_cm, 0_cm}, .endHandle = {10_cm, 0_cm}});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT((result[panel].edge(rect.top()).cubic.has_value()), "the edge is a free curve");
     EXPECT_NEAR((result[panel].edge(rect.top()).cubic->control1.x), (20.0), "start handle is measured from the start corner");
@@ -66,18 +63,18 @@ TEST_CASE("bezier with handles along the edge is straight")
     EXPECT((std::abs(result[panel].length(rect.top()) - 30.0) < 1e-9), "and here the curve is the straight edge");
 }
 
-TEST_CASE("bezier length is measured along the curve")
-{
+TEST_CASE("bezier length is measured along the curve") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
     // Make the right edge run diagonally from (10,0) to (0,10), then give it
     // the standard handles that draw a quarter circle of radius 10.
     doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -10_cm, .dy = 0_cm});
     const double k = 0.5522847498 * 10.0;
     doc.add(panel, Bezier{.edge = rect.right(), .startHandle = {0_cm, k}, .endHandle = {k, 0_cm}});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
-    EXPECT((std::abs(result[panel].length(rect.right()) - 10.0 * pi / 2.0) < 0.003), "a quarter circle of radius 10, to the Bezier's accuracy");
+    EXPECT((std::abs(result[panel].length(rect.right()) - 10.0 * pi / 2.0) < 0.003),
+           "a quarter circle of radius 10, to the Bezier's accuracy");
 }

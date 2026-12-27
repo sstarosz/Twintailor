@@ -28,7 +28,8 @@ struct AddMeasurement {
         MeasurementId measurement;
     };
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Done, std::string> apply(Document& doc,
+                                           const Result& before) const;
 };
 
 // A measurement measured at another spot or laid the other way: what is placed
@@ -41,7 +42,8 @@ struct PlaceMeasurement {
     TapeLie lie = TapeLie::Level;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A measurement given another name, by the rules of AddParameter (formulas use
@@ -53,7 +55,8 @@ struct RenameMeasurement {
     std::string name;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // The room a measurement has for a garment: a formula that uses it gets its length with this ease
@@ -68,7 +71,8 @@ struct EaseMeasurement {
     bool inPercent = false;
 
     static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
 // A measurement removed. A formula that used it has no value; that is shown, not
@@ -79,7 +83,8 @@ struct RemoveMeasurement {
     MeasurementId measurement;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .touches = Touches::Measurements}; }
-    std::expected<Nothing, std::string> apply(Document& doc, const Result& before) const;
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
 };
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

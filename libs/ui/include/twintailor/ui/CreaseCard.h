@@ -20,16 +20,17 @@ public:
         QString opens;
     };
     // Shows the card for this crease, its angle selected for typing.
-    void open(const session::Outcome::CreaseField& what, const Shown& shown);
-    ValueField* angleField() const { return angle_; }
-    ValueField* opensField() const { return opens_; }
-    QToolButton* removeButton() const { return remove_; }
+    void open(const session::Outcome::CreaseField& what,
+              const Shown& shown);
+    ValueField* angleField() const { return m_angle; }
+    ValueField* opensField() const { return m_opens; }
+    QToolButton* removeButton() const { return m_remove; }
 
 private:
-    ValueField* angle_ = nullptr;
-    ValueField* hold_ = nullptr;
-    ValueField* opens_ = nullptr;
-    QToolButton* remove_ = nullptr;
+    ValueField* m_angle = nullptr;
+    ValueField* m_hold = nullptr;
+    ValueField* m_opens = nullptr;
+    QToolButton* m_remove = nullptr;
 };
 
-} // namespace twintailor::ui
+}  // namespace twintailor::ui

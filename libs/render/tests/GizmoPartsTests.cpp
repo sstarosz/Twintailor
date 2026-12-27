@@ -8,8 +8,7 @@ using namespace twintailor;
 using namespace twintailor::render;
 using namespace twintailor::tests;
 
-TEST_CASE("an arrow keeps its size on the screen, and a gizmo behind the eye is not seen")
-{
+TEST_CASE("an arrow keeps its size on the screen, and a gizmo behind the eye is not seen") {
     const View view = aslant().view(size);
     const std::optional<Seen> seen = seenFrom(gizmo, view);
     REQUIRE(seen);
@@ -21,8 +20,7 @@ TEST_CASE("an arrow keeps its size on the screen, and a gizmo behind the eye is 
     EXPECT(!seenFrom(behind, view), "behind the eye there is nothing to see");
 }
 
-TEST_CASE("move has three arrows and three squares, scale the panel's own and one square, rotate neither")
-{
+TEST_CASE("move has three arrows and three squares, scale the panel's own and one square, rotate neither") {
     EXPECT(directionsOf(inMode(GizmoMode::Move)).size() == 3, "an arrow along each axis");
     EXPECT(planesOf(inMode(GizmoMode::Move)).size() == 3, "a square between each two axes");
     EXPECT(directionsOf(inMode(GizmoMode::Scale)).size() == 3, "the panel's own x, y and z");
@@ -31,21 +29,20 @@ TEST_CASE("move has three arrows and three squares, scale the panel's own and on
     EXPECT(planesOf(inMode(GizmoMode::Rotate)).empty(), "nor squares");
 }
 
-TEST_CASE("a square seen edge on is not shown")
-{
+TEST_CASE("a square seen edge on is not shown") {
     const Seen seen{.toEye = {0.0, 0.0, 1.0}};
     EXPECT(planeShown(seen, {.a = {1.0, 0.0, 0.0}, .b = {0.0, 1.0, 0.0}}), "one that faces the eye is");
     EXPECT(!planeShown(seen, {.a = {0.0, 0.0, 1.0}, .b = {0.0, 1.0, 0.0}}), "one seen edge on is not");
 }
 
-TEST_CASE("a ring about an axis shows only its front half and a little more")
-{
+TEST_CASE("a ring about an axis shows only its front half and a little more") {
     const Seen seen{.toEye = {0.0, 0.0, 1.0}};
     constexpr double radius = 10.0;
     const Ring edgeOn = ringOf(gizmo, seen, {0.0, 1.0, 0.0}, radius, true);
     EXPECT(!edgeOn.closed, "seen edge on it is open");
-    for (const Vec3& point : edgeOn.points)
+    for (const Vec3& point : edgeOn.points) {
         EXPECT(dot(point - gizmo.centre, seen.toEye) >= -0.25 * radius - 1e-9, "no point lies far behind the centre");
+    }
 
     EXPECT(ringOf(gizmo, seen, {0.0, 0.0, 1.0}, radius, true).closed, "facing the eye it is whole");
     EXPECT(ringOf(gizmo, seen, {0.0, 1.0, 0.0}, radius, false).closed, "and so is the one that is never cut");

@@ -5,7 +5,8 @@
 #
 # With GCC the tests are run, in two halves on two runners: on one they would
 # take longer than the Windows job. With Clang everything is only built, for
-# its warnings.
+# its warnings. How the code is laid out is checked here too, as that needs no
+# Windows and is known in a minute.
 #
 # The renderer's tests run here: Mesa's lavapipe draws with the processor. On
 # Windows' runner, which has no graphics card, they skip themselves.
@@ -31,6 +32,19 @@ permissions:
   contents: read
 
 jobs:
+  layout:
+    name: Layout of the code, clang-format
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install clang-format
+        run: pipx install clang-format==23.1.8
+
+      - name: Check the layout
+        run: git ls-files '*.cpp' '*.h' | xargs "$(pipx environment --value PIPX_BIN_DIR)/clang-format" --dry-run --Werror
+
   linux-gcc:
     name: Linux, GCC, Release, ${{ matrix.tests }}
     # One half names tests and the other is all but those, so that no test can be in neither. Not by number: Catch2

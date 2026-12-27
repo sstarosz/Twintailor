@@ -50,8 +50,8 @@ struct Circle {
         EdgeRef startSide() const { return edgeOf(id, Edge::StartSide); }  // slices only
         EdgeRef endSide() const { return edgeOf(id, Edge::EndSide); }      // slices only
         CornerRef start() const { return cornerOf(id, Corner::Start); }
-        CornerRef end() const { return cornerOf(id, Corner::End); }          // slices only
-        CornerRef centre() const { return cornerOf(id, Corner::Centre); }    // slices only
+        CornerRef end() const { return cornerOf(id, Corner::End); }        // slices only
+        CornerRef centre() const { return cornerOf(id, Corner::Centre); }  // slices only
     };
 };
 
@@ -445,19 +445,27 @@ struct Dart {
     Expr height = 10_cm;  // from the edge to the tip; inside the panel, from the tail to the tip
     Expr depth = 0_cm;    // how much further the tip is than the height puts it
     Legs legs = Legs::Straight;
-    Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
+    Expr bow = 0.2_cm;     // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
     Expr fromEdge = 0_cm;  // how far in from the edge the widest place is; 0: on the edge, a V
     Expr tail = 0_cm;      // a dart inside the panel: how much further its second tip is than the height puts it, towards the edge
     Expr lean = 0.0;       // a dart inside the panel: degrees its middle line is turned from square to the edge, towards the edge's end
 
     // How far the tip is from the edge, or inside the panel from the widest place, and how far the tail is
     // from the widest place, of a dart with these numbers.
-    static constexpr double toTip(double height, double depth, bool inside) { return (inside ? height / 2.0 : height) + depth; }
-    static constexpr double toTail(double height, double tail) { return height / 2.0 + tail; }
+    static constexpr double toTip(double height,
+                                  double depth,
+                                  bool inside) {
+        return (inside ? height / 2.0 : height) + depth;
+    }
+    static constexpr double toTail(double height,
+                                   double tail) {
+        return height / 2.0 + tail;
+    }
 
     // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
     // each other before the tip. They meet there along the dart's middle line.
-    static double mostConcave(double width, double depth) {
+    static double mostConcave(double width,
+                              double depth) {
         const double leg = std::hypot(width / 2.0, depth);
         return leg / 2.0 * std::tan(std::atan2(width / 2.0, depth) / 2.0);
     }
@@ -476,8 +484,8 @@ struct Dart {
         EdgeRef after(EdgeRef original) const { return passedThrough(std::move(original), id); }
         // Of a dart inside the panel. The outline comes along the edge to the foot, goes in to the tail,
         // round the dart by the first tail leg, the two legs and the second tail leg, and out again.
-        CornerRef foot() const { return cornerOf(id, Corner::Foot); }  // on the edge, where the dart is measured from
-        CornerRef tail() const { return cornerOf(id, Corner::Tail); }  // the second tip
+        CornerRef foot() const { return cornerOf(id, Corner::Foot); }            // on the edge, where the dart is measured from
+        CornerRef tail() const { return cornerOf(id, Corner::Tail); }            // the second tip
         CornerRef tailAgain() const { return cornerOf(id, Corner::TailAgain); }  // the same places, on the way out
         CornerRef footAgain() const { return cornerOf(id, Corner::FootAgain); }
         EdgeRef firstTailLeg() const { return edgeOf(id, Edge::FirstTailLeg); }    // from the tail to start
@@ -487,7 +495,8 @@ struct Dart {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease, Dart>;
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint,
+                            AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease, Dart>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>
@@ -498,4 +507,4 @@ inline constexpr bool isAlternative<T, std::variant<Ts...>> = (std::same_as<T, T
 template <class T>
 concept OperationType = isAlternative<T, OpData>;
 
-} // namespace twintailor
+}  // namespace twintailor

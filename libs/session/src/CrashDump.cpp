@@ -41,7 +41,9 @@ struct Crash {
 DWORD WINAPI writeDump(void* given) {
     const Crash& crash = *static_cast<const Crash*>(given);
     HANDLE file = CreateFileW(dumpPath.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return 0;
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
     MINIDUMP_EXCEPTION_INFORMATION information{crash.thread, crash.what, FALSE};
     // The stacks and what they point at: enough to see where it was and with what, and not all of the memory.
     // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): flags, which Windows takes combined
@@ -52,12 +54,16 @@ DWORD WINAPI writeDump(void* given) {
 }
 
 void dump(EXCEPTION_POINTERS* what) {
-    if (dumpPath[0] == L'\0') return;
+    if (dumpPath[0] == L'\0') {
+        return;
+    }
     const DWORD here = GetCurrentThreadId();
     DWORD first = 0;
     if (!crashedThread.compare_exchange_strong(first, here)) {
         // Another thread's crash is being written: give it time before this one ends the program.
-        if (first != here) Sleep(5000);
+        if (first != here) {
+            Sleep(5000);
+        }
         return;
     }
     // Written by a thread of its own: the one that crashed may have no stack left.
@@ -89,7 +95,11 @@ void onAbort(int) { dumpHere(); }
 
 // So does the C runtime when it refuses an argument, and a call of a pure
 // virtual function. Both would end the program: they still do.
-void onRefusedArgument(const wchar_t*, const wchar_t*, const wchar_t*, unsigned, std::uintptr_t) {
+void onRefusedArgument(const wchar_t*,
+                       const wchar_t*,
+                       const wchar_t*,
+                       unsigned,
+                       std::uintptr_t) {
     dumpHere();
     std::abort();
 }
@@ -99,7 +109,7 @@ void onPureCall() {
     std::abort();
 }
 
-} // namespace
+}  // namespace
 
 void catchCrashes() {
     // Room left on this thread's stack to catch its running out.
@@ -114,7 +124,9 @@ void catchCrashes() {
 void writeCrashDumpTo(const std::string& file) {
     const std::wstring path = filePath(file).wstring();
     dumpPath[0] = L'\0';
-    if (path.empty() || path.size() >= dumpPath.size()) return;
+    if (path.empty() || path.size() >= dumpPath.size()) {
+        return;
+    }
     std::ranges::copy(std::wstring_view(path).substr(1), std::next(dumpPath.begin()));
     dumpPath[path.size()] = L'\0';
     dumpPath[0] = path.front();  // last: a path half written is not used
@@ -127,4 +139,4 @@ void writeCrashDumpTo(const std::string&) {}
 
 #endif
 
-} // namespace twintailor::session
+}  // namespace twintailor::session

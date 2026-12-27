@@ -112,11 +112,11 @@ endif()
 add_test(NAME "release: the workflows name exact tools"
     COMMAND ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/.github/workflows -P ${PROJECT_SOURCE_DIR}/cmake/CheckWorkflows.cmake)
 set_tests_properties("release: the workflows name exact tools" PROPERTIES LABELS integration)
-# Which library files the static analyzer reads for a change (decision 0051):
+# Which files clang-tidy and its static analyzer read for a change (decision 0051):
 # "|" stands between files, as a ";" would split the command.
 function(analyzer_reads name changed expect)
     add_test(NAME "analyzer: ${name}"
-        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHANGED=${changed}" "-DEXPECT=${expect}"
+        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHANGED=${changed}" "-DEXPECT=${expect}" ${ARGN}
                 -P ${PROJECT_SOURCE_DIR}/cmake/AnalyzedSources.cmake)
     set_tests_properties("analyzer: ${name}" PROPERTIES LABELS integration)
 endfunction()
@@ -127,7 +127,10 @@ analyzer_reads("a header that is only included by other headers is read through 
 analyzer_reads("the same file named twice is read once" "libs/core/src/Document.cpp|libs/core/include/twintailor/core/Document.h|libs/core/src/Document.cpp" "libs/core/src/Document.cpp")
 analyzer_reads("documents, tests and CMake are no reason to read a library" "docs/building.md|libs/core/tests/ExprTests.cpp|tests/integration/QtWindowTests.cpp|CMakeLists.txt" "")
 analyzer_reads("a file that was deleted is not read" "libs/core/src/ThereWasNoSuchFile.cpp" "")
-analyzer_reads("a change of the checks has every file read" "docs/building.md|libs/.clang-tidy|libs/core/src/Document.cpp" "ALL")
+analyzer_reads("a change of the checks has every file read" "docs/building.md|.clang-tidy|libs/core/src/Document.cpp" "ALL")
+analyzer_reads("the checks read a changed test, probe and program too" "apps/twintailor/main.cpp|libs/core/tests/ExprTests.cpp|tests/probes/QuickCheck.cpp|docs/building.md" "apps/twintailor/main.cpp|libs/core/tests/ExprTests.cpp|tests/probes/QuickCheck.cpp" -DEVERYWHERE=ON)
+analyzer_reads("a tests' header is read through a source beside it, or one that includes it" "tests/probes/Sheet.h|libs/sim/tests/Helpers.h|tests/support/Expect.h" "libs/sim/tests/ClothTests.cpp|tests/integration/AutosaveTests.cpp|tests/probes/Sheet.cpp" -DEVERYWHERE=ON)
+analyzer_reads("a library's header is read through a source of the library" "libs/core/include/twintailor/core/Find.h" "libs/core/src/Document.cpp" -DEVERYWHERE=ON)
 
 set(version_pattern "${PROJECT_VERSION}")
 string(REPLACE "." "\\." version_pattern "${version_pattern}")

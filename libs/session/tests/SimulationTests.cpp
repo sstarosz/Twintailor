@@ -19,7 +19,9 @@ using namespace twintailor::session;
 
 namespace {
 
-std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30, double particleDistance = 3) {
+std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc,
+                                             double width = 30,
+                                             double particleDistance = 3) {
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = Expr(width), .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
@@ -28,15 +30,17 @@ std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30, d
 
 double lowest(const sim::Placement& positions) {
     double low = 1e9;
-    for (const auto& panel : positions)
-        for (const Vec3& p : panel) low = std::min(low, p.y);
+    for (const auto& panel : positions) {
+        for (const Vec3& p : panel) {
+            low = std::min(low, p.y);
+        }
+    }
     return low;
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("stepped on request, the cloth moves one step at a time")
-{
+TEST_CASE("stepped on request, the cloth moves one step at a time") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
@@ -47,14 +51,15 @@ TEST_CASE("stepped on request, the cloth moves one step at a time")
     simulation.advance();
     EXPECT(!simulation.fetch(news), "not running, it does not step");
     simulation.run(true);
-    for (int i = 0; i < 30; ++i) simulation.advance();
+    for (int i = 0; i < 30; ++i) {
+        simulation.advance();
+    }
     EXPECT(simulation.fetch(news), "running, it does");
     EXPECT_NEAR(news.time, 0.5, "thirty steps are half a second");
     EXPECT(lowest(news.positions) < 85.0 - 1.0, "and the sheet has fallen");
 }
 
-TEST_CASE("the news counts the steps and says how long the latest took, part by part")
-{
+TEST_CASE("the news counts the steps and says how long the latest took, part by part") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
@@ -64,17 +69,20 @@ TEST_CASE("the news counts the steps and says how long the latest took, part by 
     const std::uint64_t before = news.steps;
     EXPECT((news.step.whole() == 0.0), "a cloth not stepped yet has no times");
     simulation.run(true);
-    for (int i = 0; i < 3; ++i) simulation.advance();
+    for (int i = 0; i < 3; ++i) {
+        simulation.advance();
+    }
     simulation.fetch(news);
     EXPECT((news.steps == before + 3), "three steps are counted");
-    EXPECT((news.step.whole() > 0.0 && news.step.particles == mesh->panels[0].points.size()), "and the latest is timed, with its particles");
+    EXPECT((news.step.whole() > 0.0 && news.step.particles == mesh->panels[0].points.size()),
+           "and the latest is timed, with its particles");
     simulation.stop();
     simulation.fetch(news);
     EXPECT((news.step.whole() == 0.0 && news.steps == before + 3), "with no cloth there are no times; the count stays");
 }
 
-TEST_CASE("told to watch the particles, the news tells what the latest step saw of them, also while paused; told to stop, it tells nothing")
-{
+TEST_CASE(
+    "told to watch the particles, the news tells what the latest step saw of them, also while paused; told to stop, it tells nothing") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
@@ -85,28 +93,31 @@ TEST_CASE("told to watch the particles, the news tells what the latest step saw 
     ClothNews news;
     simulation.fetch(news);
     EXPECT((news.watching == sim::Watched::Stretch), "it says what was watched");
-    EXPECT((news.watched.size() == 1 && news.watched[0].size() == mesh->panels[0].points.size()), "of every particle of a cloth started after it was asked");
+    EXPECT((news.watched.size() == 1 && news.watched[0].size() == mesh->panels[0].points.size()),
+           "of every particle of a cloth started after it was asked");
 
     simulation.run(false);
     const std::uint64_t steps = news.steps;
     simulation.setWatched(sim::Watched::PairsLookedAt);
     simulation.advance();
     simulation.fetch(news);
-    EXPECT((news.watching == sim::Watched::PairsLookedAt && news.watched.size() == 1 && news.steps == steps), "paused, another choice is told of the same step");
+    EXPECT((news.watching == sim::Watched::PairsLookedAt && news.watched.size() == 1 && news.steps == steps),
+           "paused, another choice is told of the same step");
     simulation.setWatched(sim::Watched::Nothing);
     simulation.advance();
     simulation.fetch(news);
     EXPECT((news.watching == sim::Watched::Nothing && news.watched.empty()), "nothing once it is told to watch nothing");
 }
 
-TEST_CASE("a changed mesh is followed and the cloth carries on")
-{
+TEST_CASE("a changed mesh is followed and the cloth carries on") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.run(true);
-    for (int i = 0; i < 20; ++i) simulation.advance();
+    for (int i = 0; i < 20; ++i) {
+        simulation.advance();
+    }
     ClothNews before;
     simulation.fetch(before);
 
@@ -120,8 +131,7 @@ TEST_CASE("a changed mesh is followed and the cloth carries on")
     EXPECT(std::abs(lowest(after.positions) - lowest(before.positions)) < 3.0, "the cloth is still where it had fallen to");
 }
 
-TEST_CASE("stopped, there is no cloth")
-{
+TEST_CASE("stopped, there is no cloth") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
@@ -132,17 +142,21 @@ TEST_CASE("stopped, there is no cloth")
     EXPECT((!simulation.exists() && news.mesh == nullptr && news.positions.empty()), "nothing is left");
 }
 
-TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where it is arranged now")
-{
+TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where it is arranged now") {
     Document doc;
     const auto mesh = aSheet(doc);
     const sim::Placement arranged = sim::arranged(doc, *mesh);
     sim::Placement higher = arranged;
-    for (auto& panel : higher)
-        for (Vec3& point : panel) point.y += 10.0;
+    for (auto& panel : higher) {
+        for (Vec3& point : panel) {
+            point.y += 10.0;
+        }
+    }
     const auto startedAt = [&](const sim::Placement* ready) {
         Simulation simulation;
-        if (ready) simulation.prepare(mesh, *ready, sim::Body{});
+        if (ready) {
+            simulation.prepare(mesh, *ready, sim::Body{});
+        }
         ClothNews news;
         simulation.waitForChanges();
         EXPECT((!simulation.exists() && !simulation.fetch(news)), "made ready, there is no cloth yet and no news of one");
@@ -159,7 +173,8 @@ TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where
 namespace {
 
 // Runs until there has been a step; how many milliseconds that took.
-double untilItMoves(Simulation& simulation, ClothNews& news) {
+double untilItMoves(Simulation& simulation,
+                    ClothNews& news) {
     const auto began = std::chrono::steady_clock::now();
     simulation.run(true);
     while (news.time == 0.0 && std::chrono::steady_clock::now() - began < std::chrono::seconds(60)) {
@@ -169,30 +184,39 @@ double untilItMoves(Simulation& simulation, ClothNews& news) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("a cloth made ready goes the same way as one that was not, whatever happened to it in between")
-{
+TEST_CASE("a cloth made ready goes the same way as one that was not, whatever happened to it in between") {
     Document doc;
     const auto mesh = aSheet(doc);
     const sim::Placement arranged = sim::arranged(doc, *mesh);
     const PanelId sheet = mesh->panels[0].panel;
     const sim::Body floorAbove{.floor = 105.0};
     struct Between {
-        const char* what;
+        const char* what{};
         sim::Body body{};
         bool leftOut = false, held = false;
         bool afterStart = false;
     };
-    for (const Between& between : {Between{"nothing"}, Between{"another floor", floorAbove}, Between{"its panel left out", {}, true}, Between{"a hand", {}, false, true},
-                                 Between{"another floor just after the start", floorAbove, false, false, true}, Between{"its panel left out just after the start", {}, true, false, true}}) {
+    for (const Between& between :
+         {Between{"nothing"}, Between{"another floor", floorAbove}, Between{"its panel left out", {}, true},
+          Between{"a hand", {}, false, true}, Between{"another floor just after the start", floorAbove, false, false, true},
+          Between{"its panel left out just after the start", {}, true, false, true}}) {
         INFO(between.what);
         const auto handOver = [&](Simulation& simulation) {
-            if (between.leftOut && !between.afterStart) simulation.leaveOut({sheet});
+            if (between.leftOut && !between.afterStart) {
+                simulation.leaveOut({sheet});
+            }
             simulation.start(mesh, arranged, between.afterStart ? sim::Body{} : between.body);
-            if (between.afterStart) simulation.setBody(between.body);
-            if (between.leftOut && between.afterStart) simulation.leaveOut({sheet});
-            if (between.held) simulation.hold(0, 0, {0, 150, 0});
+            if (between.afterStart) {
+                simulation.setBody(between.body);
+            }
+            if (between.leftOut && between.afterStart) {
+                simulation.leaveOut({sheet});
+            }
+            if (between.held) {
+                simulation.hold(0, 0, {0, 150, 0});
+            }
         };
         Simulation onRequest(Threading::OneStepPerAdvance);
         handOver(onRequest);
@@ -220,7 +244,9 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
         while (ready.time < 19.5 / 60.0 && std::chrono::steady_clock::now() < until) {
             if (simulation.fetch(ready) && ready.time > 0.0) {
                 const auto step = static_cast<std::size_t>(std::lround(ready.time * 60.0)) - 1;
-                if (step >= right.size()) break;
+                if (step >= right.size()) {
+                    break;
+                }
                 EXPECT((ready.positions == right[step]), "every step is the same to the last digit");
                 ++seen;
             }
@@ -230,8 +256,7 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
     }
 }
 
-TEST_CASE("made ready, a fine cloth moves at once; called off, nothing waits for it")
-{
+TEST_CASE("made ready, a fine cloth moves at once; called off, nothing waits for it") {
     Document doc;
     const auto mesh = aSheet(doc, 60, 0.4);
     const sim::Placement arranged = sim::arranged(doc, *mesh);
@@ -261,8 +286,7 @@ TEST_CASE("made ready, a fine cloth moves at once; called off, nothing waits for
     EXPECT((news.time > 0.0 && !news.failed), "and the cloth still starts");
 }
 
-TEST_CASE("on its own thread, the cloth moves without being asked")
-{
+TEST_CASE("on its own thread, the cloth moves without being asked") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OwnThread);
@@ -279,8 +303,7 @@ TEST_CASE("on its own thread, the cloth moves without being asked")
     simulation.run(false);
 }
 
-TEST_CASE("pulled by a hand that moves every 2 ms, the cloth keeps the clock's pace, and carries on at once when let go")
-{
+TEST_CASE("pulled by a hand that moves every 2 ms, the cloth keeps the clock's pace, and carries on at once when let go") {
     // #107: every move of the hand woke the cloth's thread, which then
     // stepped at once and put its next step a sixtieth of a second further
     // off each time. The cloth ran ahead of the clock while pulled, and when
@@ -327,8 +350,7 @@ TEST_CASE("pulled by a hand that moves every 2 ms, the cloth keeps the clock's p
     simulation.run(false);
 }
 
-TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it is held, or told to run again")
-{
+TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it is held, or told to run again") {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
@@ -343,7 +365,9 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
         for (; steps < 1200; ++steps) {
             simulation.advance();
             simulation.fetch(news);
-            if (news.resting) break;
+            if (news.resting) {
+                break;
+            }
         }
         return steps;
     };
@@ -352,7 +376,9 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
     REQUIRE(news.resting);
     EXPECT(news.time >= 1.0, "it rests once a second has ended where it began");
     const double rested = news.time;
-    for (int i = 0; i < 30; ++i) simulation.advance();
+    for (int i = 0; i < 30; ++i) {
+        simulation.advance();
+    }
     EXPECT((!simulation.fetch(news) && news.time == rested), "resting, it is not stepped and there is no news of it");
 
     simulation.hold(0, 0, news.positions.front()[0] + Vec3{0.0, 5.0, 0.0});
@@ -369,8 +395,7 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
     EXPECT((simulation.fetch(news) && news.time > again), "told to run again, it is stepped again");
 }
 
-TEST_CASE("a held cloth runs though it was not told to, and stops again when let go")
-{
+TEST_CASE("a held cloth runs though it was not told to, and stops again when let go") {
     // #106: so that a paused cloth moves as soon as it is taken hold of, not
     // at the next frame of the window.
     Document doc;
@@ -417,8 +442,7 @@ TEST_CASE("a held cloth runs though it was not told to, and stops again when let
     EXPECT((steppedNews.time > 0.0), "held, each request is a step");
 }
 
-TEST_CASE("a panel left out stays put in every cloth until it is taken back")
-{
+TEST_CASE("a panel left out stays put in every cloth until it is taken back") {
     Document doc;
     const auto mesh = aSheet(doc);
     const sim::Placement start = sim::arranged(doc, *mesh);
@@ -428,7 +452,9 @@ TEST_CASE("a panel left out stays put in every cloth until it is taken back")
     simulation.run(true);
     ClothNews news;
     const auto steps = [&](int count) {
-        for (int i = 0; i < count; ++i) simulation.advance();
+        for (int i = 0; i < count; ++i) {
+            simulation.advance();
+        }
         simulation.fetch(news);
         return news.positions[0][0].y;
     };
@@ -441,8 +467,7 @@ TEST_CASE("a panel left out stays put in every cloth until it is taken back")
     EXPECT(steps(20) < start[0][0].y, "taken back, it falls");
 }
 
-TEST_CASE("on its own thread, waiting for the changes gives news of what was handed over")
-{
+TEST_CASE("on its own thread, waiting for the changes gives news of what was handed over") {
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OwnThread);
@@ -465,8 +490,8 @@ TEST_CASE("on its own thread, waiting for the changes gives news of what was han
     stepped.waitForChanges();  // nothing to wait for: it returns
 }
 
-TEST_CASE("a drag that changes the pattern on every frame leaves the cloth no work behind: a follow the cloth has not taken yet gives way to the next")
-{
+TEST_CASE(
+    "a drag that changes the pattern on every frame leaves the cloth no work behind: a follow the cloth has not taken yet gives way to the next") {
     // A sheet fine enough that carrying the cloth over takes a while: the changes come faster than it can take them.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "sheet"});

@@ -73,7 +73,10 @@ void frame(MainWindow& window) {
     QApplication::processEvents();
 }
 
-void mouse(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButtons held) {
+void mouse(QWidget* widget,
+           QEvent::Type type,
+           QPointF at,
+           Qt::MouseButtons held) {
     QMouseEvent event(type, at, widget->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, held, Qt::NoModifier);
     QApplication::sendEvent(widget, &event);
 }
@@ -83,23 +86,26 @@ void mouse(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButtons held
 std::shared_ptr<const Avatar> detailedAvatar() {
     constexpr int around = 850, rings = 850;
     BodySurface egg;
-    for (int r = 0; r <= rings; ++r)
+    for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
             const double up = pi * r / rings, turn = 2.0 * pi * a / around;
             egg.points.push_back({15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
         }
+    }
     const auto at = [&](int r, int a) { return static_cast<std::uint32_t>(r * around + a % around); };
-    for (int r = 0; r < rings; ++r)
+    for (int r = 0; r < rings; ++r) {
         for (int a = 0; a < around; ++a) {
             egg.triangles.push_back({at(r, a), at(r + 1, a + 1), at(r + 1, a)});
             egg.triangles.push_back({at(r, a), at(r, a + 1), at(r + 1, a + 1)});
         }
+    }
     return std::make_shared<const Avatar>(sim::avatarOf(egg, "detailed.obj"));
 }
 
 // The cloth playing on such a body: every frame has new cloth to draw and the
 // same body, which must cost little however detailed it is.
-void onADetailedAvatar(MainWindow& window, perf::Report& report) {
+void onADetailedAvatar(MainWindow& window,
+                       perf::Report& report) {
     Document doc = skirt();
     doc.setAvatar(detailedAvatar());
     window.open(std::move(doc), "detailed");
@@ -108,7 +114,9 @@ void onADetailedAvatar(MainWindow& window, perf::Report& report) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     window.shelf()->simulate()->setChecked(true);
-    for (int i = 0; i < 30; ++i) frame(window);
+    for (int i = 0; i < 30; ++i) {
+        frame(window);
+    }
     report.record("frame with a cloth step in it, 3D shown, avatar of 1,445,000 triangles", 50.0,
                   perf::bestMilliseconds([&] { frame(window); }, 20));
     report.expect(window.session().clothShown(), "the cloth plays on the detailed avatar");
@@ -120,7 +128,8 @@ void onADetailedAvatar(MainWindow& window, perf::Report& report) {
 // nothing, so each kind is timed by itself: how many there are of each depends
 // on how long a sleep of Windows lasts (4 ms or 15.6 ms), which other programs
 // decide.
-void clothOnItsOwnThread(MainWindow& window, perf::Report& report) {
+void clothOnItsOwnThread(MainWindow& window,
+                         perf::Report& report) {
     perf::Frames fresh, same;
     const auto timed = [&] {
         const double before = window.session().cloth().time;
@@ -147,7 +156,8 @@ public:
         long long pixels = 0;
     };
     std::map<std::string, Seen> seen;
-    bool eventFilter(QObject* object, QEvent* event) override {
+    bool eventFilter(QObject* object,
+                     QEvent* event) override {
         if (event->type() == QEvent::Paint && object->isWidgetType()) {
             const QRect area = static_cast<QPaintEvent*>(event)->region().boundingRect();
             Seen& one = seen[std::string(object->metaObject()->className()) + "#" + object->objectName().toStdString()];
@@ -156,12 +166,15 @@ public:
         }
         return false;
     }
-    void print(const char* title, int frames) const {
+    void print(const char* title,
+               int frames) const {
         std::vector<std::pair<std::string, Seen>> rows(seen.begin(), seen.end());
-        std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) { return a.second.pixels > b.second.pixels; });
+        std::ranges::sort(rows, [](const auto& a, const auto& b) { return a.second.pixels > b.second.pixels; });
         std::printf("paint events per frame while %s:\n", title);
-        for (std::size_t i = 0; i < rows.size() && i < 12; ++i)
-            std::printf("   %-44s %5.1f paints, %9.0f pixels\n", rows[i].first.c_str(), rows[i].second.times / double(frames), rows[i].second.pixels / double(frames));
+        for (std::size_t i = 0; i < rows.size() && i < 12; ++i) {
+            std::printf("   %-44s %5.1f paints, %9.0f pixels\n", rows[i].first.c_str(), rows[i].second.times / static_cast<double>(frames),
+                        static_cast<double>(rows[i].second.pixels) / static_cast<double>(frames));
+        }
     }
 };
 
@@ -175,7 +188,10 @@ struct Halves {
     perf::Frames change, tick, paint;
 };
 template <class Move>
-perf::Frames dragged(MainWindow& window, int frames, Move move, Halves* split = nullptr) {
+perf::Frames dragged(MainWindow& window,
+                     int frames,
+                     Move move,
+                     Halves* split = nullptr) {
     perf::Frames spent;
     for (int i = 0; i < frames + 3; ++i) {
         double moving = 0.0, ticking = 0.0, painting = 0.0;
@@ -207,17 +223,24 @@ struct Run {
     Halves halves;
 };
 template <class Once>
-Run bestOf(int runs, Once once) {
+Run bestOf(int runs,
+           Once once) {
     Run best = once();
-    for (int i = 1; i < runs; ++i)
-        if (Run now = once(); now.frames.mean() < best.frames.mean()) best = std::move(now);
+    for (int i = 1; i < runs; ++i) {
+        if (Run now = once(); now.frames.mean() < best.frames.mean()) {
+            best = std::move(now);
+        }
+    }
     return best;
 }
 
 // The halves of a drag as rows of their own. The move (the change and showing
 // it in every dock) is what the docks' work shows in, so it is held to the
 // baseline; the other two only to a limit.
-void reportHalves(perf::Report& report, const std::string& of, const Halves& halves, double moveLimit) {
+void reportHalves(perf::Report& report,
+                  const std::string& of,
+                  const Halves& halves,
+                  double moveLimit) {
     report.record(of + ": the move, the change shown in every dock", moveLimit, halves.change.mean());
     report.record(of + ": the frame's tick, the session catches up", 16.0, halves.tick.mean(), false);
     report.record(of + ": the frame's painting", 16.0, halves.paint.mean(), false);
@@ -225,7 +248,10 @@ void reportHalves(perf::Report& report, const std::string& of, const Halves& hal
 
 // A corner of the front panel, dragged on the table. Its frames; the document
 // must have changed on most of them, or the drag missed the corner.
-perf::Frames cornerDragged(MainWindow& window, perf::Report& report, const std::string& what, Halves* split = nullptr) {
+perf::Frames cornerDragged(MainWindow& window,
+                           perf::Report& report,
+                           const std::string& what,
+                           Halves* split = nullptr) {
     TableView* table = window.table();
     const PanelId front = window.session().document().panels().front();
     window.select(front);
@@ -248,7 +274,9 @@ perf::Frames cornerDragged(MainWindow& window, perf::Report& report, const std::
 }
 
 // A panel dragged on the table.
-perf::Frames panelDragged(MainWindow& window, perf::Report& report, const std::string& what) {
+perf::Frames panelDragged(MainWindow& window,
+                          perf::Report& report,
+                          const std::string& what) {
     TableView* table = window.table();
     const PanelId front = window.session().document().panels().front();
     window.select(front);
@@ -270,36 +298,49 @@ perf::Frames panelDragged(MainWindow& window, perf::Report& report, const std::s
 // shows it again in each dock, the table and the 3D view; each is timed here
 // as the window calls it, so that the dearest can be found. They are not
 // added up: some are not made again when nothing they show has changed.
-void phases(MainWindow& window, perf::Report& report, const std::string& of) {
+void phases(MainWindow& window,
+            perf::Report& report,
+            const std::string& of) {
     std::printf("-- where the time of one change goes: %s, 1600 x 900 --\n", of.c_str());
     window.resize(1600, 900);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
     const PanelId front = window.session().document().panels().front();
     window.select(front);
-    for (int i = 0; i < 5; ++i) frame(window);
+    for (int i = 0; i < 5; ++i) {
+        frame(window);
+    }
     const std::string phase = "phase (" + of + "): ";
     const Document& doc = window.session().document();
     const Result& shapes = window.session().editor().shapes();
     const Outliner::Body body{.name = "avatar", .shown = true, .ready = true};
     const int runs = 20;
-    report.record(phase + "the Outliner shows the document", 8.0, perf::bestMilliseconds([&] { window.outliner()->show(doc, shapes, front, {}, body); }, runs));
-    report.record(phase + "the Parameters dock shows the document", 8.0, perf::bestMilliseconds([&] { window.parameters()->show(doc, shapes); }, runs));
-    report.record(phase + "the Attribute Editor shows a panel", 8.0, perf::bestMilliseconds([&] { window.attributes()->show(doc, shapes, front); }, runs));
-    report.record(phase + "the table is given a document", 8.0, perf::bestMilliseconds([&] { window.table()->show(doc, shapes, front, {}, session::Tool::Select); }, runs));
+    report.record(phase + "the Outliner shows the document", 8.0,
+                  perf::bestMilliseconds([&] { window.outliner()->show(doc, shapes, front, {}, body); }, runs));
+    report.record(phase + "the Parameters dock shows the document", 8.0,
+                  perf::bestMilliseconds([&] { window.parameters()->show(doc, shapes); }, runs));
+    report.record(phase + "the Attribute Editor shows a panel", 8.0,
+                  perf::bestMilliseconds([&] { window.attributes()->show(doc, shapes, front); }, runs));
+    report.record(phase + "the table is given a document", 8.0,
+                  perf::bestMilliseconds([&] { window.table()->show(doc, shapes, front, {}, session::Tool::Select); }, runs));
     report.record(phase + "the document is evaluated to outlines", 8.0, perf::bestMilliseconds([&] { (void)evaluate(doc); }, runs));
-    report.record(phase + "the outlines are meshed at 2 cm", 40.0, perf::bestMilliseconds([&] { (void)sim::meshOf(doc, shapes, {.particleDistance = 2_cm}); }, 5));
+    report.record(phase + "the outlines are meshed at 2 cm", 40.0,
+                  perf::bestMilliseconds([&] { (void)sim::meshOf(doc, shapes, {.particleDistance = 2_cm}); }, 5));
     QImage image(window.table()->size(), QImage::Format_ARGB32_Premultiplied);
     report.record(phase + "the table paints itself", 8.0, perf::bestMilliseconds([&] { window.table()->render(&image); }, runs));
     SpaceView& space = *window.space();
-    report.record(phase + "the 3D scene is made from the session", 8.0,
-                  perf::bestMilliseconds([&] { (void)render::sceneOf(window.session(), {.selected = front, .body = true, .mesh = false}); }, runs));
+    report.record(
+        phase + "the 3D scene is made from the session", 8.0,
+        perf::bestMilliseconds([&] { (void)render::sceneOf(window.session(), {.selected = front, .body = true, .mesh = false}); }, runs));
     if (space.drawing() != SpaceView::Drawing::Nothing && space.renderer()) {
         const int width = std::max(1, space.width()), height = std::max(1, space.height());
         const render::View view = space.view({width, height});
-        report.record(phase + "the gizmo and axes are made for a drawing", 8.0, perf::bestMilliseconds([&] { (void)space.overlay(view); }, runs));
+        report.record(phase + "the gizmo and axes are made for a drawing", 8.0,
+                      perf::bestMilliseconds([&] { (void)space.overlay(view); }, runs));
         // A scene of its own for every run: each is handed to the card, as one that has just changed is.
         std::vector<std::shared_ptr<const render::Scene>> scenes;
-        for (int i = 0; i < runs; ++i) scenes.push_back(std::make_shared<const render::Scene>(*space.scene()));
+        for (int i = 0; i < runs; ++i) {
+            scenes.push_back(std::make_shared<const render::Scene>(*space.scene()));
+        }
         const std::vector<render::Surface> overlay = space.overlay(view);
         std::size_t next = 0;
         report.record(phase + "the renderer draws it and reads it back", 60.0,
@@ -309,12 +350,16 @@ void phases(MainWindow& window, perf::Report& report, const std::string& of) {
 
 // Whether the cloth and its meshes have a thread of their own is chosen as a window is made. So another window takes the
 // place of `window`, with the same document, size and layout. Not one beside it: two windows slow each other's drawing.
-void makeAgain(std::optional<MainWindow>& window, session::Threading threading) {
+void makeAgain(std::optional<MainWindow>& window,
+               session::Threading threading) {
     Document document = window->session().document();
     const QSize size = window->size();
     ViewLayout shown = ViewLayout::SideBySide;
-    for (const ViewLayout layout : {ViewLayout::TableOnly, ViewLayout::SideBySide})
-        if (window->shelf()->layout(layout)->isChecked()) shown = layout;
+    for (const ViewLayout layout : {ViewLayout::TableOnly, ViewLayout::SideBySide}) {
+        if (window->shelf()->layout(layout)->isChecked()) {
+            shown = layout;
+        }
+    }
     window.emplace(threading);
     window->setTicking(false);
     window->resize(size);
@@ -330,12 +375,15 @@ void makeAgain(std::optional<MainWindow>& window, session::Threading threading) 
 // The same things on a 4K picture (3840 x 2160 pixels: the owner's display).
 // The off-screen platform has a device pixel ratio of 1, so the size is set in
 // pixels, which costs the picture the same.
-void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
+void atFourK(std::optional<MainWindow>& made,
+             perf::Report& report) {
     MainWindow& window = *made;
     std::printf("-- 4K (3840 x 2160) --\n");
     window.resize(3840, 2160);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
-    for (int i = 0; i < 5; ++i) frame(window);
+    for (int i = 0; i < 5; ++i) {
+        frame(window);
+    }
     report.record("4K: frame, both views, nothing changing", 2.0, perf::bestMilliseconds([&] { frame(window); }, 40));
     QImage image(window.table()->size(), QImage::Format_ARGB32_Premultiplied);
     report.record("4K: the table paints itself", 8.0, perf::bestMilliseconds([&] { window.table()->render(&image); }, 10));
@@ -369,7 +417,9 @@ void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
     report.frames("4K: frames while dragging a panel on the table", 16.0, bestOf(2, panelRun).frames);
     report.frames("4K: frames while dragging a corner, 3D shown", 16.0, cornerRun("4K").frames);
     window.shelf()->layout(ViewLayout::TableOnly)->trigger();
-    for (int i = 0; i < 3; ++i) frame(window);
+    for (int i = 0; i < 3; ++i) {
+        frame(window);
+    }
     report.frames("4K: frames while dragging a corner, table only", 16.0, cornerRun("4K, table only").frames);
     // Zooming moves the grid, so the table's floor is drawn again every frame.
     {
@@ -378,7 +428,8 @@ void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
         const Run zoomed = bestOf(2, [&] {
             Run run;
             run.frames = dragged(window, 30, [&](int i) {
-                QWheelEvent wheel(middle, table->mapToGlobal(middle), QPoint(), QPoint(0, i % 2 ? -60 : 60), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                QWheelEvent wheel(middle, table->mapToGlobal(middle), QPoint(), QPoint(0, i % 2 ? -60 : 60), Qt::NoButton, Qt::NoModifier,
+                                  Qt::NoScrollPhase, false);
                 QApplication::sendEvent(table, &wheel);
             });
             return run;
@@ -394,20 +445,29 @@ void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
     {
         TableView* table = window.table();
         session::SelectionMode before = session::SelectionMode::Panel;
-        for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel})
-            if (window.shelf()->action(mode)->isChecked()) before = mode;
+        for (const session::SelectionMode mode :
+             {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) {
+            if (window.shelf()->action(mode)->isChecked()) {
+                before = mode;
+            }
+        }
         window.shelf()->action(session::SelectionMode::Edge)->trigger();
         frame(window);
         const std::vector<session::TableEdge> edges = session::tableEdges(window.session().document(), window.session().editor().shapes());
         const auto longest = std::ranges::max_element(edges, {}, [](const session::TableEdge& edge) {
             double length = 0.0;
-            for (std::size_t i = 1; i < edge.along.size(); ++i) length += std::hypot(edge.along[i].x - edge.along[i - 1].x, edge.along[i].y - edge.along[i - 1].y);
+            for (std::size_t i = 1; i < edge.along.size(); ++i) {
+                length += std::hypot(edge.along[i].x - edge.along[i - 1].x, edge.along[i].y - edge.along[i - 1].y);
+            }
             return length;
         });
-        if (longest != edges.end()) mouse(table, QEvent::MouseMove, table->toScreen(longest->along[longest->along.size() / 2]), Qt::NoButton);
+        if (longest != edges.end()) {
+            mouse(table, QEvent::MouseMove, table->toScreen(longest->along[longest->along.size() / 2]), Qt::NoButton);
+        }
         frame(window);
         report.expect(table->pointedEdge().has_value(), "4K, zoomed in: an edge is under the pointer");
-        report.record("4K, zoomed in: the table paints itself, an edge under the pointer", 8.0, perf::bestMilliseconds([&] { table->render(&image); }, 10));
+        report.record("4K, zoomed in: the table paints itself, an edge under the pointer", 8.0,
+                      perf::bestMilliseconds([&] { table->render(&image); }, 10));
         mouse(table, QEvent::MouseMove, QPointF(2, 2), Qt::NoButton);
         window.shelf()->action(before)->trigger();
         frame(window);
@@ -415,12 +475,15 @@ void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
     makeAgain(made, session::Threading::OneStepPerAdvance);
     window.resize(1600, 900);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
-    for (int i = 0; i < 3; ++i) frame(window);
+    for (int i = 0; i < 3; ++i) {
+        frame(window);
+    }
 }
 
 // The trousers (the sample), the largest one: four panels, two of them
 // instances, and eight seams. Where one change's time goes there.
-void trousers(MainWindow& window, perf::Report& report) {
+void trousers(MainWindow& window,
+              perf::Report& report) {
     window.open(session::samples()[6].build(), "trousers");
     for (int i = 0; i < 400 && (window.session().mesh()->panels.empty() || !window.session().bodyReady()); ++i) {
         frame(window);
@@ -431,7 +494,8 @@ void trousers(MainWindow& window, perf::Report& report) {
 
 // A T-shirt body (the sample) as the owner works on it: a panel carried in 3D
 // with the move gizmo, and a parameter dragged.
-void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
+void tshirt(std::optional<MainWindow>& made,
+            perf::Report& report) {
     MainWindow& window = *made;
     std::printf("-- a T-shirt, as it is worked on --\n");
     Document shirt = session::samples()[5].build();
@@ -445,11 +509,15 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
     window.shelf()->action(session::Tool::Move)->trigger();
     const PanelId panel = window.session().document().panels().front();
     window.select(panel);
-    for (int i = 0; i < 5; ++i) frame(window);
+    for (int i = 0; i < 5; ++i) {
+        frame(window);
+    }
     phases(window, report, "T-shirt");
     window.select(panel);
     window.shelf()->action(session::Tool::Move)->trigger();
-    for (int i = 0; i < 5; ++i) frame(window);
+    for (int i = 0; i < 5; ++i) {
+        frame(window);
+    }
 
     // ---- A panel carried in 3D by the middle of its move gizmo ----
     SpaceView& space = *window.space();
@@ -472,7 +540,9 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
             space.release(Qt::LeftButton);
             report.expect(window.session().sceneVersion() - sceneBefore >= 20, "carrying a panel in 3D changes the scene on most frames");
             window.shelf()->undo()->trigger();
-            for (int i = 0; i < 5; ++i) frame(window);
+            for (int i = 0; i < 5; ++i) {
+                frame(window);
+            }
             return run;
         });
         report.frames("frames while a panel is carried in 3D", 24.0, carried.frames);
@@ -486,7 +556,9 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
     window.select(panel);
     const Document& doc = window.session().document();
     for (const Param parameter : doc.parameters()) {
-        if (doc.get(parameter).unit != Unit::Length) continue;
+        if (doc.get(parameter).unit != Unit::Length) {
+            continue;
+        }
         // TWINTAILOR_BENCH_PAINT=1 also lists which widgets Qt paints, and how much, per frame.
         const bool counting = qEnvironmentVariableIsSet("TWINTAILOR_BENCH_PAINT");
         const Run changed = bestOf(3, [&] {
@@ -494,18 +566,25 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
             int step = 0;
             emit window.parameters()->valueDragged(parameter, 40.0, session::DragPhase::Begin);
             PaintCounter counter;
-            if (counting) qApp->installEventFilter(&counter);
+            if (counting) {
+                qApp->installEventFilter(&counter);
+            }
             Run run;
             run.frames = dragged(
-                window, 40, [&](int) { emit window.parameters()->valueDragged(parameter, 40.0 + 0.1 * ++step, session::DragPhase::Continue); }, &run.halves);
+                window, 40,
+                [&](int) { emit window.parameters()->valueDragged(parameter, 40.0 + 0.1 * ++step, session::DragPhase::Continue); },
+                &run.halves);
             if (counting) {
                 qApp->removeEventFilter(&counter);
                 counter.print("a parameter is dragged", 43);
             }
             emit window.parameters()->valueDragged(parameter, 40.0 + 0.1 * step, session::DragPhase::End);
-            report.expect(window.session().editor().version() - versionBefore >= 20, "dragging a parameter changes the document on most frames");
+            report.expect(window.session().editor().version() - versionBefore >= 20,
+                          "dragging a parameter changes the document on most frames");
             window.shelf()->undo()->trigger();
-            for (int i = 0; i < 5; ++i) frame(window);
+            for (int i = 0; i < 5; ++i) {
+                frame(window);
+            }
             return run;
         });
         report.frames("frames while a parameter is dragged, 3D shown", 16.0, changed.frames);
@@ -515,12 +594,17 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
     makeAgain(made, session::Threading::OneStepPerAdvance);
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     perf::Report report(argc, argv);
-    if (!report.worthRunning()) return 0;
-    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    if (!report.worthRunning()) {
+        return 0;
+    }
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
     int qtArguments = 1;
     QApplication app(qtArguments, argv);
     theme::apply(app);
@@ -531,7 +615,9 @@ int main(int argc, char** argv) {
         window.resize(1600, 900);
         window.open(skirt(), "skirt");
         // On the project's avatar, as the samples are; the cloth waits until it can collide with it.
-        if (!window.loadAvatar(QString::fromStdString(project::avatarPath()))) return 1;
+        if (!window.loadAvatar(QString::fromStdString(project::avatarPath()))) {
+            return 1;
+        }
         for (int i = 0; i < 1000 && !window.session().bodyReady(); ++i) {
             window.tick();
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -541,10 +627,14 @@ int main(int argc, char** argv) {
 
         // ---- Nothing changing ----
         window.shelf()->layout(ViewLayout::TableOnly)->trigger();
-        for (int i = 0; i < 5; ++i) frame(window);
+        for (int i = 0; i < 5; ++i) {
+            frame(window);
+        }
         report.record("frame, table only, nothing changing", 1.0, best(60));
         window.shelf()->layout(ViewLayout::SideBySide)->trigger();
-        for (int i = 0; i < 5; ++i) frame(window);
+        for (int i = 0; i < 5; ++i) {
+            frame(window);
+        }
         const std::uint64_t meshes = window.session().meshesMade();
         report.record("frame, both views, nothing changing", 1.0, best(60));
         report.expect(window.session().meshesMade() == meshes, "an unchanged document is not meshed again");
@@ -571,7 +661,9 @@ int main(int argc, char** argv) {
 
         // ---- Dragging a panel on the table: placement only, nothing meshed again ----
         window.shelf()->layout(ViewLayout::TableOnly)->trigger();
-        for (int i = 0; i < 3; ++i) frame(window);
+        for (int i = 0; i < 3; ++i) {
+            frame(window);
+        }
         TableView* table = window.table();
         const PanelId front = window.session().document().panels().front();
         const double xBefore = window.session().document().get(front).at.x;
@@ -587,7 +679,8 @@ int main(int argc, char** argv) {
             40);
         mouse(table, QEvent::MouseButtonRelease, on, Qt::NoButton);
         report.record("frame while dragging a panel on the table", 8.0, drag);
-        report.expect(window.session().document().get(front).at.x != xBefore && window.session().meshesMade() == meshesBeforeDrag, "the panel moves and is not meshed again");
+        report.expect(window.session().document().get(front).at.x != xBefore && window.session().meshesMade() == meshesBeforeDrag,
+                      "the panel moves and is not meshed again");
 
         // ---- Dragging a corner, the mesh made on another thread, 1 cm particles ----
         // The shape changes every frame and the mesh follows it, but the frame
@@ -620,13 +713,16 @@ int main(int argc, char** argv) {
                         frame(window);
                     },
                     1);
-                if (i >= 3) sum += one;  // the first few pixels of a drag are not yet a drag
+                if (i >= 3) {
+                    sum += one;  // the first few pixels of a drag are not yet a drag
+                }
                 std::this_thread::sleep_for(std::chrono::milliseconds(12));  // as a 60 Hz screen spaces frames out
             }
             mouse(table, QEvent::MouseButtonRelease, corner, Qt::NoButton);
             const std::uint64_t meshesDuringDrag = window.session().meshesMade() - meshesAtGrab;
             report.record("frame while dragging a corner, 3D shown, 1 cm particles", 16.0, sum / watched);
-            std::printf("(%llu meshes made during the drag of %d frames)\n", static_cast<unsigned long long>(meshesDuringDrag), watched + 3);
+            std::printf("(%llu meshes made during the drag of %d frames)\n", static_cast<unsigned long long>(meshesDuringDrag),
+                        watched + 3);
             report.expect(meshesDuringDrag >= 5, "the mesh follows the corner while it is dragged");
 
             // ---- Dragging the particle distance over its whole range, from 5 cm to 0.5 cm ----
@@ -651,25 +747,32 @@ int main(int argc, char** argv) {
             emit window.attributes()->particleDistanceDragged(front, finestParticleDistance, session::DragPhase::End);
             const auto finest = [&] {
                 const auto& panels = window.session().mesh()->panels;
-                return std::ranges::any_of(panels, [&](const sim::PanelMesh& panel) { return panel.panel == front && panel.particleDistance == finestParticleDistance; });
+                return std::ranges::any_of(panels, [&](const sim::PanelMesh& panel) {
+                    return panel.panel == front && panel.particleDistance == finestParticleDistance;
+                });
             };
             for (int i = 0; i < 1000 && !finest(); ++i) {
                 frame(window);
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
             report.record("frame while dragging the particle distance from 5 to 0.5 cm, 3D shown", 16.0, all / moves);
-            std::printf("(%llu meshes made during the drag of %d moves; the slowest frame took %.1f ms)\n", static_cast<unsigned long long>(meshesOfTheDrag), moves, slowest);
+            std::printf("(%llu meshes made during the drag of %d moves; the slowest frame took %.1f ms)\n",
+                        static_cast<unsigned long long>(meshesOfTheDrag), moves, slowest);
             report.expect(meshesOfTheDrag <= 3, "the cloth is not meshed at every move of the distance");
             report.expect(finest(), "it is meshed when the distance is let go");
             emit window.attributes()->particleDistanceTyped(front, "2");
             makeAgain(made, session::Threading::OneStepPerAdvance);
             window.select(front);
-            for (int i = 0; i < 3; ++i) frame(window);
+            for (int i = 0; i < 3; ++i) {
+                frame(window);
+            }
         }
 
         // ---- The cloth, one step a frame, both views shown ----
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 60; ++i) frame(window);
+        for (int i = 0; i < 60; ++i) {
+            frame(window);
+        }
         report.record("frame with a cloth step in it, 3D shown", 40.0, best(40));
         report.expect(window.session().clothShown() && window.session().cloth().time > 1.0, "the cloth's time moves on");
         window.shelf()->simulate()->setChecked(false);
@@ -677,14 +780,18 @@ int main(int argc, char** argv) {
         // ---- The cloth on its own thread: the frame only picks up the news ----
         makeAgain(made, session::Threading::OwnThread);
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 3; ++i) frame(window);
+        for (int i = 0; i < 3; ++i) {
+            frame(window);
+        }
         clothOnItsOwnThread(window, report);
         window.shelf()->simulate()->setChecked(false);
 
         // What follows is what the owner feels: the slow frames, not the best
         // ones; a 4K picture; moving a panel in 3D; changing a parameter.
         makeAgain(made, session::Threading::OneStepPerAdvance);
-        for (int i = 0; i < 3; ++i) frame(window);
+        for (int i = 0; i < 3; ++i) {
+            frame(window);
+        }
         phases(window, report, "skirt");
         atFourK(made, report);
         tshirt(made, report);

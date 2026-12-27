@@ -24,4 +24,4 @@ std::expected<BodySurface, std::string> readObj(std::string_view text);
 // The same, read from a file; the path is UTF-8.
 std::expected<BodySurface, std::string> loadObj(const std::string& path);
 
-} // namespace twintailor::sim
+}  // namespace twintailor::sim

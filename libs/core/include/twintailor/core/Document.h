@@ -50,7 +50,8 @@ struct Arrangement {
     // When the outline changes, session::Editor moves it with the panel's sewn
     // edges, so that a panel grows away from its seams (a skirt at the hem).
     std::optional<Vec2> anchor{};
-    friend bool operator==(const Arrangement&, const Arrangement&) = default;
+    friend bool operator==(const Arrangement&,
+                           const Arrangement&) = default;
 };
 
 // A pattern piece. Its operations are added with Document::add(panel, op).
@@ -88,7 +89,8 @@ inline constexpr double coarsestParticleDistance = 5.0;
 
 struct FabricColour {
     uint8_t red = 209, green = 212, blue = 219;
-    friend bool operator==(FabricColour, FabricColour) = default;
+    friend bool operator==(FabricColour,
+                           FabricColour) = default;
 };
 
 // A cloth panels are cut from.
@@ -108,7 +110,8 @@ struct Fabric {
     double damping = 30.0;
     FabricColour front{};
     std::optional<FabricColour> back{};  // none: a darker shade of the front
-    friend bool operator==(const Fabric&, const Fabric&) = default;
+    friend bool operator==(const Fabric&,
+                           const Fabric&) = default;
 };
 
 // A number of a fabric's physics: its unit, and what it may be.
@@ -137,7 +140,8 @@ inline constexpr std::array<FabricNumber, 9> fabricNumbers{{
 struct OnEdge {
     EdgeRef edge;
     double at = 0.0;
-    friend bool operator==(const OnEdge&, const OnEdge&) = default;
+    friend bool operator==(const OnEdge&,
+                           const OnEdge&) = default;
 };
 
 // A stretch of one panel's outline, walked from `from` to `to`: the way the
@@ -150,13 +154,15 @@ struct SeamStretch {
     bool forwards = true;
 
     // A whole edge, from its start to its end, or from its end to its start.
-    static SeamStretch whole(const PanelEdge& edge, bool forwards = true) {
+    static SeamStretch whole(const PanelEdge& edge,
+                             bool forwards = true) {
         return forwards ? SeamStretch{edge.panel, {edge.edge, 0.0}, {edge.edge, 1.0}, true}
                         : SeamStretch{edge.panel, {edge.edge, 1.0}, {edge.edge, 0.0}, false};
     }
     // The same stretch walked the other way.
     SeamStretch turned() const { return {panel, to, from, !forwards}; }
-    friend bool operator==(const SeamStretch&, const SeamStretch&) = default;
+    friend bool operator==(const SeamStretch&,
+                           const SeamStretch&) = default;
 };
 
 // Stretches of outline sewn to stretches: each side is walked stretch after
@@ -191,7 +197,8 @@ struct Seam {
 
     // One whole edge to another, as two pieces laid side by side meet: the start
     // of `a` to the end of `b`.
-    static Seam between(const PanelEdge& a, const PanelEdge& b) {
+    static Seam between(const PanelEdge& a,
+                        const PanelEdge& b) {
         return Seam{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, false)}};
     }
     // The seam walked from its other end: both sides backwards, which sews the
@@ -200,7 +207,9 @@ struct Seam {
         Seam other = *this;
         for (std::vector<SeamStretch>* side : {&other.a, &other.b}) {
             std::ranges::reverse(*side);
-            for (SeamStretch& stretch : *side) stretch = stretch.turned();
+            for (SeamStretch& stretch : *side) {
+                stretch = stretch.turned();
+            }
         }
         return other;
     }
@@ -215,28 +224,33 @@ struct Seam {
         const auto there = [&](const SeamStretch& s) { return s.panel == panel; };
         return std::ranges::any_of(a, there) || std::ranges::any_of(b, there);
     }
-    friend bool operator==(const Seam&, const Seam&) = default;
+    friend bool operator==(const Seam&,
+                           const Seam&) = default;
 };
 
 // What Document::copy returns: the new panel, the panel it copies, plus where
 // each original operation went. skirt[bandRect] is bandRect's copy inside skirt.
 class PanelCopy {
 public:
-    PanelCopy(PanelId source, PanelId panel, std::vector<std::pair<OpId, OpId>> operations);
+    PanelCopy(PanelId source,
+              PanelId panel,
+              std::vector<std::pair<OpId, OpId>> operations);
 
-    PanelId source() const { return source_; }
-    PanelId panel() const { return panel_; }
-    operator PanelId() const { return panel_; }
+    PanelId source() const { return m_source; }
+    PanelId panel() const { return m_panel; }
+    operator PanelId() const { return m_panel; }
 
     OpId operator[](OpId original) const;  // throws std::out_of_range if not part of the copy
     template <OperationType T>
-    OpRef<T> operator[](OpRef<T> original) const { return OpRef<T>((*this)[OpId(original)]); }
+    OpRef<T> operator[](OpRef<T> original) const {
+        return OpRef<T>((*this)[OpId(original)]);
+    }
 
 private:
     friend class Document;  // remaps a seam's edges into the copy, where an edge of another panel stays
-    PanelId source_;
-    PanelId panel_;
-    std::vector<std::pair<OpId, OpId>> operations_;  // original -> copy
+    PanelId m_source;
+    PanelId m_panel;
+    std::vector<std::pair<OpId, OpId>> m_operations;  // original -> copy
 };
 
 // What Document::sewAsSource did: the seams it added, and how many of the source's seams it left out because
@@ -250,8 +264,10 @@ class Document {
 public:
     // ---- Parameters --------------------------------------------------------
     Param add(Parameter parameter);
-    void set(Param parameter, Expr value);
-    void rename(Param parameter, std::string name);
+    void set(Param parameter,
+             Expr value);
+    void rename(Param parameter,
+                std::string name);
     void remove(Param parameter);
 
     // ---- Panels ------------------------------------------------------------
@@ -259,51 +275,71 @@ public:
     // Duplicates a panel's operations into a new panel. Expressions are kept
     // as they are, so a field that refers to waist stays linked to waist.
     // References between the copied operations point into the copy.
-    PanelCopy copy(PanelId source, Panel description);
-    void rename(PanelId panel, std::string name);
+    PanelCopy copy(PanelId source,
+                   Panel description);
+    void rename(PanelId panel,
+                std::string name);
     // Moves the panel on the table.
-    void place(PanelId panel, Vec2 at);
+    void place(PanelId panel,
+               Vec2 at);
     // Turns the panel on the table, about its origin, to `degrees`.
-    void turn(PanelId panel, double degrees);
+    void turn(PanelId panel,
+              double degrees);
     // Places the panel in space.
-    void arrange(PanelId panel, Arrangement arrangement);
+    void arrange(PanelId panel,
+                 Arrangement arrangement);
     // Whether the panel is only a base for instances, not a piece to cut.
-    void setConstruction(PanelId panel, bool construction);
+    void setConstruction(PanelId panel,
+                         bool construction);
     // How fine the panel's cloth is meshed; none for the default.
-    void setParticleDistance(PanelId panel, std::optional<double> cm);
+    void setParticleDistance(PanelId panel,
+                             std::optional<double> cm);
     // Which cloth the panel is worn over (Panel::wearOrder).
-    void setWearOrder(PanelId panel, int order);
+    void setWearOrder(PanelId panel,
+                      int order);
     // What the panel is cut from; none: see Panel::fabric.
-    void setFabric(PanelId panel, std::optional<FabricId> fabric);
-    void setGrain(PanelId panel, std::optional<double> grain);  // Panel::grain
+    void setFabric(PanelId panel,
+                   std::optional<FabricId> fabric);
+    void setGrain(PanelId panel,
+                  std::optional<double> grain);  // Panel::grain
     void remove(PanelId panel);
 
     // ---- Operations --------------------------------------------------------
     // Appends an operation to a panel.
     template <OperationType T>
-    OpRef<T> add(PanelId panel, T operation) {
+    OpRef<T> add(PanelId panel,
+                 T operation) {
         return OpRef<T>(append(panel, OpData(std::in_place_type<T>, std::move(operation))));
     }
     // Changes one field: doc.set(rect, &Rect::height, 60_cm);
     template <OperationType T, class Field>
-    void set(OpRef<T> operation, Field T::* field, std::type_identity_t<Field> value) {
+    void set(OpRef<T> operation,
+             Field T::* field,
+             std::type_identity_t<Field> value) {
         std::get<T>(entry(operation).data).*field = std::move(value);
     }
     // The same without knowing the operation's type, for the window:
     // `field` comes from fields(doc.get(operation)).
-    void set(OpId operation, FieldId field, Expr value);
+    void set(OpId operation,
+             FieldId field,
+             Expr value);
     // `reference` comes from references(doc.get(operation)). Throws
     // std::invalid_argument if `value` is the wrong kind of thing for it,
     // such as a corner where an edge is needed.
-    void set(OpId operation, ReferenceId reference, const Reference& value);
+    void set(OpId operation,
+             ReferenceId reference,
+             const Reference& value);
     void remove(OpId operation);
     // Switches an operation off or on. One that is off stays in the list but
     // is skipped when the panel is built.
-    void setEnabled(OpId operation, bool enabled);
+    void setEnabled(OpId operation,
+                    bool enabled);
     // Names an operation for what it is for ("Neck point"); empty: it is called by its kind.
-    void rename(OpId operation, std::string name);
+    void rename(OpId operation,
+                std::string name);
     // Moves an operation to position `index` within its own panel.
-    void move(OpId operation, std::size_t index);
+    void move(OpId operation,
+              std::size_t index);
 
     // ---- Seams -------------------------------------------------------------
     // Sews stretches to stretches. Throws std::invalid_argument for a seam with
@@ -312,7 +348,8 @@ public:
     // has gone (cut away, say) stays and is reported as broken by evaluate(),
     // so that undoing the change brings it back to life.
     SeamId add(Seam seam);
-    void set(SeamId seam, Seam value);
+    void set(SeamId seam,
+             Seam value);
     void remove(SeamId seam);
     // Sews an instance as its source is sewn. A seam within the source is added
     // within the instance. A seam from the source to another panel is added from
@@ -332,7 +369,8 @@ public:
 
     // ---- Fabrics -----------------------------------------------------------
     FabricId add(Fabric fabric);
-    void set(FabricId fabric, Fabric value);
+    void set(FabricId fabric,
+             Fabric value);
     // Panels cut from it have no choice of their own afterwards. Throws
     // std::invalid_argument for the only fabric: a document always has one.
     void remove(FabricId fabric);
@@ -347,11 +385,12 @@ public:
     // ---- Measurements ------------------------------------------------------
     // Lengths measured on the body and kept (Measurement.h).
     MeasurementId add(Measurement measurement);
-    void set(MeasurementId measurement, Measurement value);
+    void set(MeasurementId measurement,
+             Measurement value);
     void remove(MeasurementId measurement);
 
     // ---- Reading -----------------------------------------------------------
-    const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
+    const std::shared_ptr<const Avatar>& avatar() const { return m_avatar; }
     std::vector<Param> parameters() const;
     std::vector<PanelId> panels() const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
@@ -388,7 +427,9 @@ public:
     const Measurement& get(MeasurementId measurement) const;
     const Fabric& get(FabricId fabric) const;
     template <OperationType T>
-    const T& get(OpRef<T> operation) const { return std::get<T>(get(OpId(operation))); }
+    const T& get(OpRef<T> operation) const {
+        return std::get<T>(get(OpId(operation)));
+    }
 
 private:
     friend struct DocumentAccess;  // core/internal: restoring a document from a file
@@ -424,18 +465,19 @@ private:
 
     std::optional<PanelId> splitFrom(PanelId panel) const;
     // These throw std::out_of_range for a handle the document doesn't hold.
-    OpId append(PanelId panel, OpData data);
+    OpId append(PanelId panel,
+                OpData data);
     ParameterEntry& entry(Param parameter);
     PanelEntry& entry(PanelId panel);
     OperationEntry& entry(OpId operation);
 
-    std::vector<ParameterEntry> parameters_;
-    std::vector<PanelEntry> panels_;
-    std::vector<SeamEntry> seams_;
-    std::vector<MeasurementEntry> measurements_;
-    std::shared_ptr<const Avatar> avatar_;
-    std::vector<FabricEntry> fabrics_{FabricEntry{}};
-    uint32_t nextId_ = 1;
+    std::vector<ParameterEntry> m_parameters;
+    std::vector<PanelEntry> m_panels;
+    std::vector<SeamEntry> m_seams;
+    std::vector<MeasurementEntry> m_measurements;
+    std::shared_ptr<const Avatar> m_avatar;
+    std::vector<FabricEntry> m_fabrics{FabricEntry{}};
+    uint32_t m_nextId = 1;
 };
 
-} // namespace twintailor
+}  // namespace twintailor

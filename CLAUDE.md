@@ -85,7 +85,19 @@ These are goals. Where the program falls short of them is in
 ## Style
 
 - Names are plain words for what a thing is (`shownMesh`, `clothSpot`,
-  `sewingNow`), not abbreviations or pattern names. Members end in `_`.
+  `sewingNow`), not abbreviations or pattern names.
+- A private or protected member variable starts with `m_` (`m_session`); the
+  fields of a plain struct do not.
+- Curly braces always: also round one line after `if`, `else`, `for`, `while`
+  and `do`.
+- Parameters of a function stand one under another, also two short ones; the
+  arguments of a call stay on one line while they fit.
+- clang-format 23 lays out all C++ (`.clang-format`): run it on the files you
+  changed ([how](docs/building.md#layout-of-the-code)). GitHub stops a pull
+  request that is laid out otherwise.
+- clang-tidy (`.clang-tidy`) reads all C++: the libraries, the program, the tests
+  and the probes. A finding is mended, not switched off; where it is wrong, a
+  `NOLINTNEXTLINE(check)` with the reason stands above that one line.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in
@@ -129,9 +141,10 @@ These are goals. Where the program falls short of them is in
   twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-quick -R
   "core:"`, which leaves the slow tests out). The whole build and all the tests
   are for the end; run the slow ones of what you changed before that.
-- Before the pull request, after a change to a library, build the two
-  clang-tidy presets: `x64-win-msvc2026-tidy` (its checks) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the files you changed),
+- Before the pull request build the two clang-tidy presets:
+  `x64-win-msvc2026-tidy` (its checks, on the files you changed) and
+  `x64-win-msvc2026-analyze` (its static analyzer, on the library files among
+  them),
   each as `cmake --preset <name>` and `cmake --build --preset <name>`. The
   normal build does not run clang-tidy, and CI does
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),
