@@ -85,10 +85,16 @@ libraries.
 
 A finding stops either build as a warning does. The folders are kept between
 runs, so after a change only the files it touched are checked again. CI reads
-all the code on Linux for every pull request, so build them when you changed what only
-Windows compiles, or to see a finding before CI does. A
+all the code on Linux for every pull request, so build them when you changed what
+only Windows compiles, or to see a finding before CI does
+([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
+[0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)). A
 few checks are not asked of the tests, benchmarks and probes
 (`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why).
+`-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=ON` turns one on in
+any other build folder (not both together). A change of `.clang-tidy`
+alone builds nothing again: build the tidy folder from clean to check
+with it.
 
 ### Layout of the code
 
