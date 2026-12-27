@@ -689,7 +689,7 @@ label on GitHub.
   is; a pull or Play sets it going. Some cloth never rests and is stepped all the time.
 - Folded cloth on the floor can creep on by 1 to 3 mm a second for 20 seconds and more, slow down and move faster again: a 30 cm
   sheet whose corner was thrown over did at 16 of 96 particle distances. It is an error of the calculation, not cloth: with four times
-  as many sub-steps it rests in 2 to 4 s. In every sub-step the folds stretch the cloth a little, and what of that is left over pushes it along.
+  as many sub-steps it rests in 2 to 15 s, mostly in 2 to 4. Which of the corrections leaves it over is not known.
 - While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so
   that it does not go on turning round the body: the body's friction does not hold it then. A garment
   is the panels its seams join; one with cloth that is draped already is left alone. A garment sewn
