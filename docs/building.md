@@ -1,9 +1,8 @@
 # Building, testing and releasing
 
 Needs CMake 3.25 or newer, a C++23 compiler (Visual Studio 2022 17.10 or newer;
-or GCC on Linux, see [below](#on-linux)), clang-tidy (in
-the Visual Studio Installer, "C++ Clang tools for Windows") and vcpkg; the
-libraries in `vcpkg.json` (Catch2, CDT) are built by vcpkg the first time. The window also needs Qt 6
+or GCC on Linux, see [below](#on-linux)), clang-tidy (in the Visual Studio
+Installer, "C++ Clang tools for Windows") and vcpkg. The window also needs Qt 6
 (6.12 on Windows: the presets point `CMAKE_PREFIX_PATH` at it; its tests use Qt
 Test, which comes with Qt) and the Vulkan SDK (its headers, with Vulkan-Hpp,
 and `glslangValidator` for the shaders); CMake finds the SDK through the

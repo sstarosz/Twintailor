@@ -1,15 +1,4 @@
-# Rates the cloth solver on physics with a known right answer (docs/cloth-physics.md).
-#
-# - Each merge to main: the answers go to the branch "ratings", whose page shows
-#   how every test has done over time.
-# - A pull request that changes the solver: rated beside the newest main it is
-#   built on. A comment says what became worse, with a link to the page where
-#   each set-up plays beside main's.
-# - On request: Actions > Cloth physics > Run workflow, on any branch.
-#
-# It informs and blocks nothing, so it is not to be made a required check. The
-# time of a step is not rated here, as the runners differ; measure it on your
-# own machine (docs/benchmarks.md).
+# It informs and blocks nothing: not to be made a required check.
 name: Cloth physics
 
 on:
@@ -20,7 +9,7 @@ on:
     paths: ['libs/sim/src/**', 'libs/sim/include/**', tests/probes/ClothPhysics.cpp, .github/workflows/rating.yml]
   workflow_dispatch:
 
-# A newer push to a pull request cancels the run before it; each merge to main keeps its own.
+# Each merge to main keeps its own run.
 concurrency:
   group: rating-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
@@ -45,7 +34,6 @@ jobs:
         with:
           fetch-depth: 0  # to find which rated main this is built on
 
-      # The same libraries, compiler and compile cache as ci.yml, so that little is built twice.
       - name: Restore vcpkg's built libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

@@ -1,5 +1,3 @@
-# The window's parts (Qt 6 Widgets), a library, so that tests can drive them
-# without a screen; the program that opens it is in apps/twintailor.
 twintailor_library(ui
     SOURCES
         src/Application.cpp

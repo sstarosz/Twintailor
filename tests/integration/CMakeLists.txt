@@ -1,22 +1,16 @@
-# Tests on the project's avatar (assets/avatarV1.obj): read from its file
-# and dressed. Labelled "integration"; the unit tests read no files.
 add_executable(twintailor_avatar_tests AvatarTests.cpp)
 target_link_libraries(twintailor_avatar_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
-# Avatar.h and Expect.h, and the solver tests' helpers (run, worstStretch).
 target_include_directories(twintailor_avatar_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests)
 target_compile_definitions(twintailor_avatar_tests PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_avatar_tests)
 twintailor_discover_slow_and_other_tests(twintailor_avatar_tests LABEL integration TEST_PREFIX "avatar: ")
 
-# Every operation on the pattern of a garment that hangs. Labelled "integration".
 add_executable(twintailor_drape_through_operations_tests DrapeThroughOperationsTests.cpp)
 target_link_libraries(twintailor_drape_through_operations_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
-# The solver's own Locator.h finds the same spot of a panel in another mesh.
 target_include_directories(twintailor_drape_through_operations_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support ${PROJECT_SOURCE_DIR}/libs/sim/tests ${PROJECT_SOURCE_DIR}/libs/sim/src)
 twintailor_warnings(twintailor_drape_through_operations_tests)
 twintailor_discover_slow_and_other_tests(twintailor_drape_through_operations_tests LABEL integration TEST_PREFIX "drape through operations: ")
 
-# The recovery copy, which is written to disk. Labelled "integration".
 add_executable(twintailor_autosave_tests AutosaveTests.cpp)
 target_link_libraries(twintailor_autosave_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_autosave_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -24,7 +18,6 @@ target_compile_definitions(twintailor_autosave_tests PRIVATE TWINTAILOR_TEST_FOL
 twintailor_warnings(twintailor_autosave_tests)
 catch_discover_tests(twintailor_autosave_tests TEST_PREFIX "autosave: " PROPERTIES LABELS integration)
 
-# The log of actions and the crash report: files too.
 add_executable(twintailor_crash_report_tests CrashReportTests.cpp)
 target_link_libraries(twintailor_crash_report_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_crash_report_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -32,8 +25,6 @@ target_compile_definitions(twintailor_crash_report_tests PRIVATE TWINTAILOR_TEST
 twintailor_warnings(twintailor_crash_report_tests)
 catch_discover_tests(twintailor_crash_report_tests TEST_PREFIX "crash reports: " PROPERTIES LABELS integration)
 
-# The crash dump: a program of its own crashes on purpose, and what it leaves is
-# read with the symbols made beside it.
 if(WIN32)
     add_executable(twintailor_crashing_program CrashingProgram.cpp)
     target_link_libraries(twintailor_crashing_program PRIVATE twintailor::session)
@@ -49,7 +40,6 @@ if(WIN32)
     catch_discover_tests(twintailor_crash_dump_tests TEST_PREFIX "crash dumps: " PROPERTIES LABELS integration TIMEOUT 120)
 endif()
 
-# Saving over a file that another program holds. Labelled "integration".
 add_executable(twintailor_saving_tests SavingTests.cpp)
 target_link_libraries(twintailor_saving_tests PRIVATE twintailor::core Catch2::Catch2WithMain)
 target_include_directories(twintailor_saving_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -57,14 +47,12 @@ target_compile_definitions(twintailor_saving_tests PRIVATE TWINTAILOR_TEST_FOLDE
 twintailor_warnings(twintailor_saving_tests)
 catch_discover_tests(twintailor_saving_tests TEST_PREFIX "saving: " PROPERTIES LABELS integration)
 
-# Damaged files, from reading them to meshing what opens. Labelled "integration".
 add_executable(twintailor_damaged_file_tests DamagedFileTests.cpp)
 target_link_libraries(twintailor_damaged_file_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_damaged_file_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
 twintailor_warnings(twintailor_damaged_file_tests)
 catch_discover_tests(twintailor_damaged_file_tests TEST_PREFIX "damaged files: " PROPERTIES LABELS integration-slow)
 
-# The scenes in tests/scenes, opened and played. Labelled "integration".
 add_executable(twintailor_scene_tests SceneTests.cpp)
 target_link_libraries(twintailor_scene_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_scene_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -72,8 +60,7 @@ target_compile_definitions(twintailor_scene_tests PRIVATE TWINTAILOR_SCENES_DIR=
 twintailor_warnings(twintailor_scene_tests)
 catch_discover_tests(twintailor_scene_tests TEST_PREFIX "scenes: " PROPERTIES LABELS integration)
 
-# Work on other threads that fails. Its own program: it brings its own
-# operator new, which runs out of memory when a test says so. Labelled "integration".
+# A program of its own: Memory.cpp replaces operator new, which runs out of memory when a test says so.
 add_executable(twintailor_failure_tests FailureTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
 target_link_libraries(twintailor_failure_tests PRIVATE twintailor::session Catch2::Catch2WithMain)
 target_include_directories(twintailor_failure_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -82,14 +69,7 @@ twintailor_warnings(twintailor_failure_tests)
 # A failure that is not caught ends or hangs the program: each test has a time of its own.
 twintailor_discover_slow_and_other_tests(twintailor_failure_tests LABEL integration TEST_PREFIX "failures: " PROPERTIES TIMEOUT 120)
 
-# Tests that run the whole window: driven through its widgets by mouse and
-# keys, without a screen. Labelled "integration".
-#
-# Built when the window is. Its tests are listed when ctest runs (not when
-# built), with Qt's libraries on the path; the avatars are put beside them,
-# as beside the program.
 if(TWINTAILOR_BUILD_UI)
-    # Qt Test sends keys as the system does; it is for the tests only and is not shipped.
     add_executable(twintailor_qt_window_tests QtWindowTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
     target_link_libraries(twintailor_qt_window_tests PRIVATE twintailor::ui Qt6::Test Catch2::Catch2WithMain)
     target_include_directories(twintailor_qt_window_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
@@ -105,8 +85,6 @@ if(TWINTAILOR_BUILD_UI)
         PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
-# What a release is made of. The tag and the notes are checked everywhere; the
-# installed folder and the program in it where the window is built.
 add_test(NAME "release: the workflows name exact tools"
     COMMAND ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/.github/workflows -P ${PROJECT_SOURCE_DIR}/cmake/CheckWorkflows.cmake)
 set_tests_properties("release: the workflows name exact tools" PROPERTIES LABELS integration)
@@ -137,7 +115,6 @@ if(TWINTAILOR_BUILD_UI)
         LABELS integration TIMEOUT 60
         PASS_REGULAR_EXPRESSION "${version_line}")
     # A Debug build is not handed out: its libraries are not in the package.
-    # Only Windows has a package to hand out.
     if(WIN32)
         add_test(NAME "release: the installed folder is complete, and its program starts"
             COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG>
@@ -147,7 +124,6 @@ if(TWINTAILOR_BUILD_UI)
         set_tests_properties("release: the installed folder is complete, and its program starts" PROPERTIES LABELS integration)
     endif()
     if(MSVC)
-        # Kept beside a release, apart from the package, so that its crash dumps can be read.
         add_test(NAME "release: the program has its debug symbols"
             COMMAND ${CMAKE_COMMAND} -E sha256sum $<TARGET_PDB_FILE:twintailor>
             CONFIGURATIONS Release RelWithDebInfo)

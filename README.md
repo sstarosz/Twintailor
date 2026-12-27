@@ -107,6 +107,7 @@ On Linux the presets are `x64-linux-gcc` and `x64-linux-clang`
 | [Known limits](docs/known-limits.md) | What it cannot do yet |
 | [Milestones](https://github.com/sstarosz/Twintailor/milestones) | What comes next |
 | [Building](docs/building.md) | Building, testing, releasing |
+| [Requirements](docs/requirements.md) | What the program must be like, module by module |
 | [Architecture](docs/architecture.md) | The modules, the parts of the code and the rules that stay true |
 | [Decisions](docs/decisions.md) | Why things are the way they are |
 | [Performance](docs/benchmarks.md) | Time budgets and benchmarks |

@@ -1,8 +1,8 @@
 # How Twintailor is built
 
 The modules a user knows, what each part of the code holds and may use, and the rules that must stay true. How the code is
-written is in [conventions](conventions.md), why things are so in [decisions](decisions.md). A rule that changes is changed
-here, in the same pull request.
+written is in [conventions](conventions.md), what must hold for the user in [requirements](requirements.md), why things are so
+in [decisions](decisions.md). A rule that changes is changed here, in the same pull request.
 
 ## Core data model
 
@@ -168,6 +168,47 @@ there is now is `xpbd::Solver`.
 - What the views need worked out (picking, the gizmo, lengths, locks) lives
   in `libs/render` or `libs/session`, where it is tested without Qt.
 
+## How to think about each library
+
+The picture to have in mind before reading the code. The numbers in brackets are the old records with what was measured, and
+what was tried and failed; [decisions](decisions.md) says how to read them.
+
+**`core`: a panel is one closed outline, walked counter-clockwise.** Each layer takes the outline and hands on another. There is
+no list of holes: a dart inside a panel, or the hole of a ring, is reached by a slit that the outline goes in and out by (0092).
+Edges and corners are named by the layer that made them, so a seam finds its edge again after a change. Pleats only add cloth
+and folds; what is drawn across them later is the line as worn, and zigzags on the flat panel (0065, 0066).
+
+**`sim`, the mesh: everything becomes particles, triangles, creases and stitches.** The solver never hears of a dart, a pleat or
+a hip line. Both edges of a seam get the same number of particles, one for one. A seam sews only what shows: cloth folded away
+is skipped, and the layers of a pleat are sewn under it (0073, 0078).
+
+**`sim`, the solver: move freely, then correct.** Each sub-step lets the particles fly, then puts right lengths, bends, folds,
+stitches and cloth against cloth, and last the body, which always wins. From this follows most of what surprises:
+
+- A correction reaches one particle further each time, so finer cloth needs more sub-steps. Too few make the cloth stretchy, and
+  it comes to rest elsewhere (0127).
+- Two rules that want different distances for the same particles never rest: the cloth trembles or creeps. So layers, stitches
+  and folds share one distance, and beside a fold cloth asks only for the room the fold leaves (0103, 0141).
+- Moving a particle gives it speed. A push out of cloth or body must not, or the cloth is thrown (0103, 0143, 0160).
+- Friction comes once, at the end of a sub-step. Between the corrections it turned skirts round the waist (0103).
+- Being sewn and being worn are two states, with rules of their own, for each garment by itself: while it is sewn, its pieces
+  are held up and do not stretch (0121, 0133).
+- Cloth is kept from going through cloth, not brought back by it. Once it is through, how near the two are does not say which way
+  is out. That comes from which garment is worn over which, or from the smaller part that a crossing cuts off (0131, 0160).
+- The order of the corrections changes the drape a little. Panels share no particle, so they run side by side with the same
+  result; a large panel is cut into strips, as many on every computer (0111, 0114).
+
+**`sim`, the body: a grid of distances to the skin,** not its triangles, as an avatar may have two million. A particle leaves by
+the nearest skin, also when that is the wrong side of an arm. Between the particles, planes keep round skin under flat
+triangles (0120, 0143, 0161).
+
+**`session`: a document, and what was worked out from it, each with a version number.** Undo swaps the document and hangs the
+drape that was kept for it. The cloth has its own thread, which stops once nothing has moved 0.05 cm in a second (0086).
+
+**`render`: a scene that never changes once drawn, and a view of it.** Turning the camera makes a new view, not a new scene (0037).
+
+**`ui`: shows and reports.** If a widget has to work something out, that belongs in `session` or `render`.
+
 ## Rules that must stay true
 
 ### The document
@@ -224,7 +265,7 @@ there is now is `xpbd::Solver`.
   snapshots in a `std::shared_ptr<const T>` (the mesh, the outlines). A
   pointer or reference handed to a function is for that call only; no class
   keeps a raw pointer to something another class owns.
-- **The simulation is deterministic**, in cm, seconds and grams.
+- **The simulation counts in cm, seconds and grams.**
 
 ### Editing
 

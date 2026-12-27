@@ -1,6 +1,3 @@
-# One open document and everything worked out from it, for any window to
-# show: editing with undo, the mesh and arrangement, the body, the cloth on
-# its own thread. Knows nothing of windows.
 twintailor_library(session
     SOURCES
         src/Autosave.cpp

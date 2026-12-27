@@ -5,7 +5,8 @@ This is Twintailor: a parametric pattern CAD for clothing in C++23, with a 2D ta
 do yet. What is planned is in GitHub's milestones and issues.
 
 **Before changing code, read [`docs/architecture.md`](docs/architecture.md)** (the parts, and the rules that must stay
-true) **and [`docs/conventions.md`](docs/conventions.md)** (style, comments, tests). Before turning a choice back, read
+true), **[`docs/requirements.md`](docs/requirements.md)** (what the program must be like, module by module) **and
+[`docs/conventions.md`](docs/conventions.md)** (style, comments, tests). Before turning a choice back, read
 [`docs/decisions.md`](docs/decisions.md).
 
 ## Who it is for
@@ -35,18 +36,8 @@ physics would not give.
   existing one cannot carry it: a field on an existing struct is usually better.
 - A refactoring makes the code smaller or faster, measurably. Moving code about, or into more files, is not wanted. Where a
   change is mostly restructuring, say so.
-- Every new public name in a header is named in the pull request, with why it is needed.
 - Delete what your change leaves unused, in the same change.
 - A new feature is used in a sample (File > Samples) where one can show it.
-
-## The interface
-
-- Work happens on the table and in the 3D view with a small shelf; the docks only show and fine-tune.
-- Little text, units on every number. A message is one short sentence that says what to do next; more goes in the tooltip.
-- What is new to tell is shown where the user is looking. The help line gets nothing new.
-- A number that changes the pattern or the drape is drawn on the table where it acts, in the change that adds it.
-- One action has one name everywhere: menu, shelf, card, tooltip, message.
-- A view for the advanced, such as the grain arrows, is off until asked for.
 
 ## Testing
 
@@ -66,13 +57,13 @@ physics would not give.
 
 ### The solver (`libs/sim`)
 
-- It aims at true cloth physics, not at one garment's symptom. No quick fixes.
+- It is held to [its requirements](docs/requirements.md#the-solver). No quick fixes.
 - Measure before changing it, at several particle sizes, and look at the pictures. One sample proves little.
 - A change comes with its [physics rating](docs/cloth-physics.md) beside `main`, which GitHub comments on the pull request.
   Explain or fix each set-up that ends worse. It blocks nothing; the owner weighs it.
 - Before handing it over, run `node tests/probes/beforeHandOver.mjs` on Linux, look at each picture and report what it showed
   ([how](docs/cloth-sheet.md#before-a-changed-solver-is-handed-over)).
-- Speed never changes the result: a slow computer makes the same steps. A change made for speed may move the drape by a few
+- A change made for speed may move the drape by a few
   percent more than chance does, and says how much; more than that is a change of the physics, and is proposed as one.
 - The time of a step is measured on the owner's PC while it is free, not on CI or in the cloud.
 - A set-up of the rating says in one line what happens and what the right answer is, scores what can be seen in the picture,
@@ -91,7 +82,14 @@ physics would not give.
   the owner's own changes, delete their files or leave stray ones.
 - Build each pull request in the `NonDestructiveClothCad-issues` worktree, copy the program to `out\pr-<number>\` and give the
   path of its `twintailor.exe`. The owner is never asked to close theirs for a build.
-- What a pull request carries is in [pull requests](docs/pull-requests.md): labels, pictures, a scene to open.
+- A pull request targets `main`, never another one's branch, follows the template, and has a milestone and labels: its kind and the
+  code of each [module](docs/architecture.md#modules) it changes. Several small issues go in one, one commit each. It names no path
+  of the owner's machine, no "Requested by" and no claude.ai link.
+- A change of what the window shows has labelled pictures, before and after (`twintailor_window_shots`), on the `pictures` branch.
+- An effect seen only on a special pattern comes with that pattern in `tests/scenes/`, and the description says what to press and see.
+- An improvement outside the request is drafted in `scratch/<topic>-issues.md`, and the owner decides whether it is filed.
 - Write a limit down in `docs/known-limits.md`, never hide it. Keep the user guide and the limits current.
-- **Documents stay short.** One fact has one place; link to it. A rule goes in one line where it belongs. A decision is recorded only
-  if it was a choice between real alternatives. No new document without asking.
+- **Never write down what is obvious or quickly found**, in a comment or a document: what a known tool is, what the next line does,
+  what `vcpkg.json` or `LICENSE` says.
+- **Documents stay short.** One fact has one place; link to it. One line here is better than an entry elsewhere. A decision is recorded
+  only if it was a choice between real alternatives. No new document without asking.

@@ -1,17 +1,4 @@
-# Builds everything on Linux and runs the unit and integration tests, on every
-# pull request and every push to main, beside ci.yml, whose Windows jobs are what
-# a release is made from. A workflow of its own, so that a release (release.yml
-# calls ci.yml) does not wait for Linux.
-#
-# With GCC the tests are run, the unit and the integration tests on a runner
-# each: on one they would take longer than the Windows job. With Clang everything is only built, for
-# its warnings, and read by clang-tidy. How the code is laid out is checked here too.
-#
-# The renderer's tests run here: Mesa's lavapipe draws with the processor. On
-# Windows' runner, which has no graphics card, they skip themselves.
-#
-# Qt, Vulkan and the font are Ubuntu's packages, so their versions are those of
-# the runner's Ubuntu (Qt 6.10, where Windows has 6.12).
+# Apart from ci.yml, so that a release, which calls that one, does not wait for Linux.
 name: Linux
 
 on:
@@ -22,7 +9,6 @@ on:
     paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
   workflow_dispatch:
 
-# A newer push to the same pull request or branch cancels the run before it.
 concurrency:
   group: linux-${{ github.ref }}
   cancel-in-progress: true
@@ -88,7 +74,6 @@ jobs:
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
-      # The runner's image has vcpkg; its versions come from builtin-baseline in vcpkg.json.
       - name: Configure
         run: VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
@@ -98,8 +83,7 @@ jobs:
       - name: Test
         run: ctest --preset x64-linux-gcc-ci -L ${{ matrix.tests }}
 
-  # Clang builds everything, for its warnings, with clang-tidy's checks on all C++; and apart from them its static
-  # analyzer reads the libraries. Both in Debug. What only Windows compiles is not read here (docs/building.md).
+  # What only Windows compiles is not read here (docs/building.md).
   clang-tidy:
     name: ${{ matrix.reads }}
     strategy:
@@ -135,7 +119,6 @@ jobs:
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
-      # The runner has several versions of Clang; 21 is Ubuntu's own.
       - name: Configure
         run: >
           VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-clang -DCMAKE_CXX_COMPILER=clang++-21

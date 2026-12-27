@@ -1,4 +1,3 @@
-# How all the C++ of the project is laid out.
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
@@ -15,7 +14,6 @@ PackParameters:
 AlignAfterOpenBracket: Align
 AllowAllParametersOfDeclarationOnNextLine: false
 PenaltyReturnTypeOnItsOwnLine: 1000
-# Curly braces always.
 InsertBraces: true
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false

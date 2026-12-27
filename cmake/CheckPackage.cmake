@@ -24,7 +24,6 @@ if(DEFINED BUILD)
     endif()
 endif()
 
-# The program is at the top of the folder: it is what a user looks for.
 set(needed
     twintailor.exe
     twintailor-cli.exe

@@ -1,4 +1,3 @@
-# Panels in space: meshing, arrangement, bodies and the cloth solver.
 twintailor_library(sim
     SOURCES
         src/AvatarImport.cpp

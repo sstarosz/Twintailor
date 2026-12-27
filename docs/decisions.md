@@ -1,21 +1,16 @@
 # Decisions
 
 Choices between real alternatives, that someone could want to turn back. Each says what was chosen, why, and what was
-turned down. A rule for the code is in [conventions](conventions.md) or [architecture](architecture.md), not here, and how
-the solver works is in its code. Before going against one of these, ask the owner.
+turned down. A rule for the code is in [conventions](conventions.md) or [architecture](architecture.md), not here, and so is
+[how to think about each library](architecture.md#how-to-think-about-each-library). Before going against one of these, ask the owner.
 
 A new one gets a few lines here. The numbers are those of the longer records kept before 27 December 2026 in
 `docs/decisions/`, which git still has: `git log --all -- 'docs/decisions/0011*'`.
 
 ## The program
 
-- **The drape is the artist's work** (0013, 0026). It is saved, undone and carried through edits of the pattern, so it depends
-  on what was done before, not on the document alone. A garment corrected by hand in stages cannot be simulated again from
-  its flat panels.
 - **Qt Widgets, laid out as Maya is** (0004), not Dear ImGui, which was small and hard to read at 4K.
 - **A Vulkan renderer of our own** (0005), not a ready 3D engine: full control of speed, and tests draw without a window.
-- **Libraries from vcpkg, Qt from its own installer** (0007). Building Qt through vcpkg is very slow.
-- **The MIT licence** (0018), also for the avatar that ships with the program, which was made with AI.
 
 ## The document and its files
 
@@ -73,8 +68,4 @@ A new one gets a few lines here. The numbers are those of the longer records kep
   cloth that has to slide.
 - **A closed seam is one row of points** (0126), not two rows held by stitches, which everything that pushed on them opened.
 - **As many sub-steps from first to last** (0127). With fewer once a garment was sewn, its waistband slid 2.4 cm.
-- **Speed never changes the result** (0128). A slow computer shows slow motion, and the solver never goes over to a cheaper way.
-- **The solver may break the rules of style for speed** (0088): threads kept for the whole run, for example.
 - **Not done: ordering the edges by graph colouring** (0016). A step was 30 % faster and the cloth stretched 12 to 44 % more.
-- **The solver is rated on physics with a known answer, not on garments** (0117, 0123). The rating informs and blocks nothing: the
-  solver is far from right on several set-ups.
