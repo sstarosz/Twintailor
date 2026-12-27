@@ -16,7 +16,7 @@ if(TWINTAILOR_NODE)
         COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/beforeHandOverTests.mjs)
 endif()
 
-twintailor_program(solver_parts SOURCES SolverParts.cpp ${TWINTAILOR_TESTS_DIR}/support/Memory.cpp DEPENDS twintailor::session)
+twintailor_program(solver_parts SOURCES SolverParts.cpp ../support/Memory.cpp DEPENDS twintailor::session)
 target_include_directories(twintailor_solver_parts PRIVATE ${PROJECT_SOURCE_DIR}/libs/sim/src)
 
 # It times the library's spread() from outside: Spread.cpp is compiled in once more, with the function that deals out the

@@ -1,5 +1,5 @@
 // Unit tests of ObjRead.cpp: surfaces read from OBJ text. Reading the
-// project's avatar from its file is in tests/integration/garments/GarmentTests.cpp.
+// project's avatar from its file is in tests/integration/GarmentTests.cpp.
 
 #include <algorithm>
 #include <array>

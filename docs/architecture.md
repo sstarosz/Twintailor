@@ -355,7 +355,7 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
   width; only a free edge grows outwards. An edge that a point, a dart or a cut divides keeps its
   place as a whole, all its pieces one after the other (`EdgeParticles::whole`), and pleats that come or go
   are laid folded over the cloth that hung there (`spotsBefore`). A new operation gets a line in
-  `tests/integration/garments/GarmentTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
+  `tests/integration/GarmentTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**: every command

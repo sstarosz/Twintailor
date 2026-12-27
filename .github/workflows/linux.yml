@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:  # two halves, about as long as each other; a new folder of tests/ goes into one of them
+        include:  # two halves, about as long as each other; a new label goes into one of them
           - tests: unit, solver, rating
             labels: unit|solver|rating
           - tests: garments, safety, window, release, tools

@@ -55,19 +55,19 @@ Older code has more comments. They are brought in line when the code around them
 
 - Catch2, and they read as sentences: `EXPECT(r.ok(), "cutting is not an error");` (`tests/support/Expect.h`).
 - Everything that matters works without a window, and is tested so.
-- Unit tests sit beside each library and read and write no files: bodies are made in memory. Everything else is in a folder of `tests/`,
-  whose name is its CTest label (`ctest -L garments`) and says when it is run:
+- Unit tests sit beside each library and read and write no files: bodies are made in memory. Everything else is in `tests/`.
+  Its CTest label says when it is run (`ctest -L garments`), and is the folder, or in `integration/` the file:
 
-  | Folder | Run it when you changed | Holds |
+  | Label | Run it when you changed | Holds |
   | --- | --- | --- |
-  | `integration/solver/` | `core`, `sim` | how cloth moves, on simple pieces with a known right answer |
-  | `integration/garments/` | `core`, `sim`, `session` | whole garments on the avatar, and project files that show one thing each (`scenes/`) |
-  | `integration/safety/` | `core`, `session` | saving, recovery copies, crashes, damaged files, no memory left |
-  | `integration/window/` | anything the window uses | the window driven through its widgets, without a screen |
-  | `release/` | the version, the notes, the package | |
-  | `rating/` | `sim` | the [physics rating](cloth-physics.md), which rates and does not pass or fail |
-  | `tools/` | `sim` | programs to look at the cloth and to time it, each run once |
-  | `benchmarks/` | `sim`, `session`, the drawing | times [against baselines](benchmarks.md) |
+  | `solver` | `core`, `sim` | how cloth moves, on simple pieces with a known right answer |
+  | `garments` | `core`, `sim`, `session` | whole garments on the avatar, and project files that show one thing each (`integration/scenes/`) |
+  | `safety` | `core`, `session` | saving, recovery copies, crashes, damaged files, no memory left |
+  | `window` | anything the window uses | the window driven through its widgets, without a screen |
+  | `release` | the version, the notes, the package | |
+  | `rating` | `sim` | the [physics rating](cloth-physics.md), which rates and does not pass or fail |
+  | `tools` | `sim` | programs to look at the cloth and to time it, each run once |
+  | `benchmarks` | `sim`, `session`, the drawing | times [against baselines](benchmarks.md) |
 
 - A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.

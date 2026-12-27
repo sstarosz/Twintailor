@@ -1,4 +1,4 @@
-// Unit tests of Cloth.cpp: what each call promises. How cloth moves is tested in tests/integration/solver.
+// Unit tests of Cloth.cpp: what each call promises. How cloth moves is tested in tests/integration/SolverTests.cpp.
 
 #include <algorithm>
 #include <array>
