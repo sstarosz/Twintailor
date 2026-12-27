@@ -121,7 +121,7 @@ An operation is one step in a panel's chain (a `Rect`, a `Cut`, a `Mirror`). Eve
 4. `File.cpp`: its name in `typeNames`, in the order of `OpData` and never renamed once released, and `extras` if it holds more
    than formulas and references.
 5. Tests: `EvaluateTests`, `DocumentTests` (it survives a copy), `FileTests` (it survives saving, with a text of its own) and a
-   line in `DrapeEditTests`.
+   line in `GarmentTests`.
 6. With a tool: a gesture in `Drafting.h`, reported by `TableView`, with an icon, a hint and an entry in `Shelf.cpp`. Added from
    a list: an entry in `Offers`.
 
@@ -355,7 +355,7 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
   width; only a free edge grows outwards. An edge that a point, a dart or a cut divides keeps its
   place as a whole, all its pieces one after the other (`EdgeParticles::whole`), and pleats that come or go
   are laid folded over the cloth that hung there (`spotsBefore`). A new operation gets a line in
-  `tests/integration/garments/DrapeEditTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
+  `tests/integration/garments/GarmentTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**: every command

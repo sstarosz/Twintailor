@@ -6,14 +6,7 @@ endif()
 
 # Memory.cpp replaces operator new, which runs out of memory when a test says so.
 twintailor_tests(safety_tests
-    SOURCES
-        AutosaveTests.cpp
-        CrashReportTests.cpp
-        DamagedFileTests.cpp
-        FailureTests.cpp
-        SavingTests.cpp
-        ${crash_dumps}
-        ${TWINTAILOR_TESTS_DIR}/support/Memory.cpp
+    SOURCES SafetyTests.cpp ${crash_dumps} ${TWINTAILOR_TESTS_DIR}/support/Memory.cpp
     DEPENDS twintailor::session
     # A crash that waits for someone, or a failure that is not caught, would hang the test.
     DISCOVERY PROPERTIES TIMEOUT 300)
