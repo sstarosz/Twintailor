@@ -28,6 +28,84 @@ On the branch, build again and write its run beside that one:
 Open `out\sheets\mine\sheet.html`. The sheets are under `out/`, which git
 does not keep, so they stay when the branch changes.
 
+## Before a changed solver is handed over
+
+One command finds here what else is found late, on GitHub's Linux or on the
+owner's PC. It needs a Linux machine with Docker, git and Node.js that does
+nothing else meanwhile, such as a cloud container:
+
+    node tests/probes/beforeHandOver.mjs                 (what is committed, beside the main it is built on)
+    node tests/probes/beforeHandOver.mjs --only time     (one part: time, garments, uniform, tests)
+
+It builds both versions in a copy of GitHub's Linux and asks, one after another:
+
+| Part | What | Four rented cores |
+| --- | --- | --- |
+| `time` | the step of the Trousers, T-shirt, Thigh-high stockings and School uniform, being sewn and worn, worked out for 8 cores ([how](benchmarks.md#comparing-two-versions-of-the-solver)) | 3 min |
+| `garments` | the check of a minute, below | 2 min |
+| `uniform` | the School uniform for 8 seconds from 8 starts: does it come to rest, and where is cloth through cloth | 7 min |
+| `tests` | the tests a change of the solver can fail, with those that compare the solver's list of parts with its step. One that fails is run again, and on main | 11 to 17 min |
+
+All of it took 22 minutes, and 47 the first time: that makes the copy of Linux,
+vcpkg, both builds and main's own garments, which are kept in `out/hand-over`.
+
+The answer is a line for each finding, **WORSE** first, then the pictures to
+look at. A step is WORSE from 25 % longer and LOOK from 10 %; main beside itself
+stays under that. It ends with an error if anything is WORSE.
+
+What it does not see:
+
+- **The time on the owner's PC.** It counts out the work as 8 cores would share
+  it, but not how they wait for memory. A small loss shows there only.
+- **Windows and MSVC**, clang-tidy, and the tests of the window, the drawing, the
+  files and the patterns: GitHub runs those.
+- **A uniform that is only a little more restless.** Main's own does not rest at
+  3 of 8 starts, so only a large difference is WORSE. Look at the numbers and the picture.
+- **What is right.** It compares with main. That is the [physics rating](cloth-physics.md).
+
+## The check of a minute
+
+`twintailor_quick_check` looks for what is seen at a glance when the program is
+opened: a waistband or a collar folded over, cloth through cloth, skin that
+shows, cloth that does not come to rest, seams that close late, a slow step. It
+is one part of the command above, and can be run by itself on any machine.
+It took a minute and a half on four cores of a rented Linux machine.
+
+    twintailor_quick_check out/check --name main                 (the program of main; kept until main changes)
+    twintailor_quick_check out/check --name mine --beside main   (the program of the branch)
+
+It drapes three samples: the Pleated skirt from 64 starts of half a second, the
+T-shirt from 6 and the Fitted shirt from 4, whose cuff is then pulled up and let
+go. The first start is the sample as it opens; the others have their particles
+up to a fifth nearer together or further apart, because a fault often shows at a
+few distances only. For each it writes one picture, `out/check/11.mine.png`,
+with `main` above and the branch below, seen from the same place: as the sample
+opens, the branch's worst start with a close-up of the fault, and `main`'s worst
+start. The places are marked on the cloth, dimmed where something hides them.
+
+**Look at every picture**, also where the words find nothing. The words say
+where to look first:
+
+- **WORSE**: more than `main`, and chance alone does that less than once in
+  fifty times. Find out why before the program is handed over.
+- **LOOK**: more than `main`, or not on `main` at all, but it may be chance.
+  Look at the picture; ask more starts (`11 --starts 200`) if it matters.
+- **seen**: it is there, on `main` as much.
+
+Other garments are named by the sample's number or a file, with `--starts` and
+`--seconds`: `twintailor_quick_check out/check 13 --starts 3 --name mine --beside main`.
+`15`, the School uniform, is played for 8 seconds from 8 starts, half of them the
+sample itself moved by a hair, and is asked whether it comes to rest: the
+fastest particle over the last 2 seconds, for each start. `--kept` draws the
+pictures again without draping.
+
+It is a preview on garments, not a judge of the solver: that is the
+[physics rating](cloth-physics.md). A step's time is only a hint, since it is
+measured once, on whatever machine this is ([benchmarks](benchmarks.md)).
+A fold is looked for only along the sides of narrow pieces, under 10 cm; at their
+ends, in a sleeve or in a skirt it is seen in the picture alone.
+A collar counts as standing up only where it is turned back by less than about 45 degrees.
+
 ## What it drapes
 
 - `strips`: pleated strips that hang from a band held still, with no body and
