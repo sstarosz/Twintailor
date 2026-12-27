@@ -9,31 +9,37 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* the state at a glance */
 #status{display:flex;align-items:center;gap:26px;padding:16px 22px;flex-wrap:wrap}
 #status .big{font-size:52px;line-height:1;font-weight:700;letter-spacing:-.02em}#status .big small{font-size:24px;font-weight:500;letter-spacing:0}
-#status h1{font-size:24px;font-weight:650;line-height:1.2}#status h1 small{display:block;font-weight:500;font-size:16px;margin-top:3px}
-.share{flex:1 1 320px;max-width:560px}.share .bar{display:flex;gap:2px;height:14px}.share .bar i{border-radius:3px}.share .says{display:flex;gap:20px;margin-top:5px;font-size:15px;color:var(--soft)}.share b{color:var(--text)}
+#status h1{font-size:24px;font-weight:650;line-height:1.2}#status h1 span{cursor:help}#status h1 small{display:block;font-weight:500;font-size:16px;margin-top:3px}
+.share{flex:1 1 420px;max-width:860px}.bar{display:flex;gap:2px;height:14px}.bar i{border-radius:3px}.says{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px;font-size:15px}.says button{padding:3px 11px;border-radius:15px;border:1px solid transparent;color:var(--soft)}.says button:hover{background:var(--lit)}.says button[aria-pressed=true]{border-color:var(--soft);color:var(--text)}.says b{color:var(--text)}.says small{font-size:13px;margin-left:3px}
 .sign{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-1px;margin-right:6px;flex:none}
 .yes{background:var(--yes)}.half{background:linear-gradient(to top,var(--half) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--half)}.no{background:var(--no) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="%2314171c" stroke-width="1.6"/></svg>') center/contain no-repeat}
 .turn{font-size:11px;margin-left:4px}
 #stage{flex:1;min-height:0;display:grid;position:relative}
 /* the pictures */
 .shots{overflow:auto;padding:0 22px 26px}
-.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:14px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px 8px 9px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span{flex:1;display:grid;place-items:center;color:var(--soft)}
-.sieve{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center}.sieve button{border:1px solid var(--line);border-radius:20px;padding:5px 15px;color:var(--soft)}.sieve button[aria-pressed=true]{border-color:var(--text);color:var(--text)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:22px 18px;align-items:start}.shot{background:var(--panel);border-radius:12px;overflow:hidden;padding-bottom:8px}.shot .open{display:block;width:100%}.shot .pic{display:block;aspect-ratio:3/2;border-bottom:1px solid var(--line)}.shot canvas{width:100%;height:100%;display:block}.shot .open:hover .pic{filter:brightness(1.18)}.shot .name{display:block;padding:9px 13px 5px;font-weight:600;line-height:1.25}
-.line{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--sizes),66px);gap:4px;width:100%;padding:4px 8px 4px 13px;font-size:15px;align-items:center;font-variant-numeric:tabular-nums}button.line:hover{background:var(--lit)}.line.heads{color:var(--soft);font-size:14px;padding-block:0 2px}.line>span{white-space:nowrap}.line>span:first-child{white-space:normal;color:var(--soft)}button.line:hover>span:first-child{color:var(--text)}
+.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.kin .bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
+.part{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px}.part h2{font-size:20px;font-weight:650}.part small{font-size:15px}
+.moved{display:flex;flex-wrap:wrap;gap:0 34px}.moved section{flex:0 1 calc(var(--cards)*400px + (var(--cards) - 1)*16px);min-width:min(100%,330px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:26px}.grid.few{grid-template-columns:repeat(auto-fill,minmax(290px,400px))}
+.shot{background:var(--panel);border-radius:12px;overflow:hidden;padding-bottom:11px;display:flex;flex-direction:column}.shot .open{display:flex;flex-direction:column;width:100%;flex:1}.shot .pic{display:block;aspect-ratio:3/2;border-bottom:1px solid var(--line)}.shot canvas{width:100%;height:100%;display:block}.shot .open:hover .pic{filter:brightness(1.18)}.shot .name{padding:9px 13px 4px;font-weight:600;line-height:1.25}
+.tags{display:flex;flex-wrap:wrap;gap:4px}.shot .tags{padding:0 13px 9px}.tags i{font-style:normal;font-size:13px;line-height:1.3;color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+.shot .wrong{padding:0 13px 7px;font-size:14px;line-height:1.3;color:var(--no)}
+.cells{display:grid;grid-template-columns:58px repeat(var(--kinds),minmax(0,64px));gap:4px;padding:0 13px;align-items:center;font-size:14px;color:var(--soft)}.cells>span{white-space:nowrap}
+.dots{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:radial-gradient(circle,var(--soft) 1.1px,transparent 1.5px) 0 0/var(--apart) var(--apart)}
+.cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:none;box-shadow:inset 0 0 0 1.5px var(--half)}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
 /* one question */
+.film.wrong{box-shadow:0 0 0 2px var(--no)}.matrix tr.wrong th button{color:var(--no);font-weight:600}
 .one{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;min-height:0;padding:12px 20px;gap:10px;background:var(--ground)}
-.one .top{display:flex;align-items:center;gap:14px}.one h2{font-size:22px;font-weight:650;line-height:1.2;flex:1}.icon{width:38px;height:38px;border-radius:9px;background:var(--panel);display:grid;place-items:center;font-size:18px;flex:none}.icon:hover{background:var(--lit)}
-.kinds{display:flex;flex-wrap:wrap;gap:7px}.kinds button{display:flex;align-items:center;background:var(--panel);border:1.5px solid transparent;border-radius:9px;padding:6px 13px 6px 10px}.kinds button:hover{background:var(--lit)}.kinds button[aria-pressed=true]{border-color:var(--text)}.kinds small{font-size:14px;margin-left:9px;font-variant-numeric:tabular-nums}
-.choices{display:flex;gap:12px 22px;flex-wrap:wrap;align-items:center;justify-content:space-between}.size{display:flex;align-items:center;gap:9px;color:var(--soft)}
-.pick{display:flex;flex-wrap:wrap;background:var(--panel);border-radius:9px;padding:3px}.pick button{padding:4px 13px;border-radius:7px;color:var(--soft)}.pick button[aria-pressed=true]{background:#39434f;color:var(--text)}
-.work{flex:1;min-height:0;display:grid;gap:18px}.work.told{grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr)}.seen{display:flex;flex-direction:column;gap:10px;min-height:0}
+.one .top{display:flex;align-items:center;gap:14px}.one h2{font-size:22px;font-weight:650;line-height:1.2}.one .tags{flex:1}.icon{width:38px;height:38px;border-radius:9px;background:var(--panel);display:grid;place-items:center;font-size:18px;flex:none}.icon:hover{background:var(--lit)}
+.work{flex:1;min-height:0;display:grid;gap:18px;grid-template-columns:minmax(0,1fr) clamp(350px,29vw,560px)}.seen{display:flex;flex-direction:column;gap:10px;min-height:0}
 .films{flex:1;min-height:180px;display:grid;gap:8px;position:relative}.film{position:relative;border-radius:12px;overflow:hidden;background:var(--panel);min-height:0}.film canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}.film .tag{position:absolute;left:11px;top:8px;font-size:15px;pointer-events:none;text-shadow:0 0 4px #000}.film .tag small{font-size:15px;margin-left:10px}.film .tag b{color:var(--no);margin-left:10px;font-weight:600}.film .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
 #gizmo{position:absolute;right:10px;top:8px;width:92px;height:92px;z-index:1}#gizmo.small{width:66px;height:66px}#gizmo text{font-size:12px;font-weight:650;pointer-events:none;text-anchor:middle;dominant-baseline:central;fill:#14171c}#gizmo g{cursor:pointer}#gizmo g:hover circle{stroke:#fff;stroke-width:2}
 .near{position:absolute;right:12px;bottom:12px;z-index:1;display:flex;gap:6px}.near button{background:#0d0f13cc;border-radius:8px;padding:5px 12px;font-size:15px;color:var(--soft)}.near button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--soft)}
-.time{display:flex;align-items:center;gap:13px}.time input{flex:1;accent-color:var(--right);margin:0}#play{width:44px;height:38px;border-radius:9px;background:var(--right);color:#08211f;display:grid;place-items:center;font-size:17px}#clock{color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;min-width:4.5ch;text-align:right}
-.miss{font-size:17px}.deep{overflow:auto;font-size:15px}.deep h3{font-size:18px;line-height:1.3;margin-bottom:6px}.deep p{color:var(--soft);margin-bottom:12px}.deep td:not(:first-child){white-space:nowrap}.deep td small{display:block;font-size:14px}.deep .aside{color:var(--soft)}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 9px 5px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}
-@media(max-width:900px){#status{gap:14px;padding:12px 16px}#status .big{font-size:40px}.shots{padding-inline:16px}.kin{grid-template-columns:repeat(4,1fr)}.kin span{font-size:13px}.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.one{padding:10px 14px;overflow:auto}.work,.work.told{display:flex;flex-direction:column;flex:none}.films{flex:none;height:56vh}.deep{overflow:visible}}
+.time{display:flex;align-items:center;gap:13px}.track{flex:1;display:flex;flex-direction:column;gap:3px}.track input{width:100%;accent-color:var(--right);margin:0}#through{position:relative;height:5px;margin:0 8px;background:var(--panel);border-radius:2px;overflow:hidden}#through i{position:absolute;top:0;bottom:0;background:var(--no)}#play{width:44px;height:38px;border-radius:9px;background:var(--right);color:#08211f;display:grid;place-items:center;font-size:17px}#clock{color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;min-width:4.5ch;text-align:right}
+.deep{overflow:auto;font-size:15px;display:flex;flex-direction:column;gap:20px}.deep h3{font-size:17px;line-height:1.3;margin-bottom:6px}.deep p{color:var(--soft);margin:0 0 10px}.deep table+p,.deep .cloths+p{margin:9px 0 0;font-size:14px}.deep td small{display:block;font-size:14px}.deep .aside{color:var(--soft)}.deep td:has(>.sign){white-space:nowrap}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 9px 5px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}
+.matrix th,.matrix td{border:0;padding:3px 6px 3px 0;white-space:nowrap}.matrix th button{padding:5px 9px;border-radius:7px;color:var(--soft);white-space:normal}.matrix tr+tr th button{color:var(--text)}.matrix th button:hover{background:var(--lit)}.matrix td small{display:inline;font-variant-numeric:tabular-nums}.matrix .cell{width:62px;height:32px}.matrix .cell[aria-pressed=false]{opacity:.4}.matrix .cell[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
+.cloths td{padding:3px 9px 3px 8px;color:var(--soft)}.cloths th{padding-left:8px}.cloths b{color:var(--text)}.cloths .matters td{color:var(--text)}.cloths .matters td:first-child{box-shadow:inset 3px 0 var(--right)}
+@media(max-width:900px){#status{gap:14px;padding:12px 16px}#status .big{font-size:40px}.shots{padding-inline:16px}.kin{grid-template-columns:repeat(5,1fr)}.grid,.grid.few{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.one .tags{display:none}.one h2{flex:1}.one{padding:10px 14px;overflow:auto}.work{display:flex;flex-direction:column;flex:none}.films{flex:none;height:56vh}.deep{overflow:visible}}
 </style></head><body>
 <div id="status"></div><div id="stage"></div>
 <script id="score">
@@ -337,53 +343,78 @@ const entryList = [...all.values()].sort((x, y) => shownGroups.findIndex(g => g.
 const pointsAt = (k, s, run = k.now) => run.has(s) ? ends(run.get(s)) : null;
 const score = k => mean([...k.now.values()].map(ends));
 const entryScore = e => mean(e.kinds.map(score));
-const word = {yes: "right", half: "partly", no: "wrong"};
+const word = {yes: "right", half: "partly right", no: "wrong"}, span = {yes: "80 or more", half: "45 to 79", no: "under 45"};
 const sign = p => `<i class="sign ${grade(p)}" title="${word[grade(p)]}"></i>`;
 const turned = by => Math.abs(by) < noticed ? "" : `<b class="turn">${by > 0 ? "▲" : "▼"}</b>`;
-const mark = (k, s) => pointsAt(k, s) === null ? "<span>-</span>"
-    : `<span>${sign(pointsAt(k, s))}${Math.round(pointsAt(k, s))}${k.before.has(s) && k.turn ? turned(pointsAt(k, s) - pointsAt(k, s, k.before)) : ""}</span>`;
-const labelOf = k => esc(k.label || "Score") + (was && !k.before.size ? " (new)" : "");
+const turnAt = (k, s) => k.before.has(s) && k.turn ? turned(pointsAt(k, s) - pointsAt(k, s, k.before)) : "";
+const dots = s => `<i class="dots" style="--apart:${4 * s}px"></i>${s} cm`; // the cloth's particles, so far apart
+const nameIn = (e, k) => (k.label || e.title) + (was && !k.before.size ? " (new)" : "");
+const cell = (e, k, s, more = "") => {
+    const p = pointsAt(k, s), before = pointsAt(k, s, k.before);
+    if (p === null) return "<span></span>";
+    return `<button class="cell ${grade(p)}" data-e="${entryList.indexOf(e)}" data-kind="${e.kinds.indexOf(k)}" data-size="${s}" ${more}
+        title="${esc(nameIn(e, k))}, particles ${s} cm apart: ${Math.round(p)} points, ${word[grade(p)]}${before === null ? "" : ` (${Math.round(before)} in ${esc(shortName(was))})`}">${Math.round(p)}${turnAt(k, s)}</button>`;
+};
+const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
+const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
 
 const own = entryList.filter(e => e.group !== nextMilestone);
-const worst = e => ["no", "half", "yes"].find(g => e.kinds.some(k => grade(score(k)) === g));
-const sieves = {
-    ...(was ? {changed: ["Changed", own.filter(e => e.kinds.some(k => k.turn || k.worse || !k.before.size))]} : {}),
-    no: ["Something wrong", own.filter(e => worst(e) === "no")],
-    half: ["Partly right", own.filter(e => worst(e) === "half")],
-    yes: ["All right", own.filter(e => worst(e) === "yes")]};
-const state = {entry: null, kind: "all", size: few[0], sieve: Object.keys(sieves).find(s => sieves[s][1].length) ?? "yes"};
-const shown = () => sieves[state.sieve] ? sieves[state.sieve][1].toSorted((x, y) => entryScore(x) - entryScore(y)) : entryList.filter(e => e.group === state.sieve);
+// Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
+const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
+// The versions that are wrong, by name, each with the sizes of particles if it is right with others.
+function wrongIn(e) {
+    const isWrong = (k, s) => k.now.has(s) && grade(pointsAt(k, s)) === "no", ran = k => few.filter(s => k.now.has(s));
+    const wrong = e.kinds.map(k => ({k, at: ran(k).filter(s => isWrong(k, s))})).filter(({at}) => at.length);
+    if (!wrong.length) return "";
+    const every = wrong.length === e.kinds.length && wrong.every(({k, at}) => at.length === ran(k).length);
+    const names = wrong.map(({k, at}) => [k.label, at.length < ran(k).length && `at ${at.join(" and ")} cm`].filter(Boolean).join(" "));
+    return every ? (e.kinds.length > 1 ? `All ${e.kinds.length} are wrong` : "Wrong") : "Wrong: " + names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
+}
+const state = {entry: null, kind: "all", size: few[0], group: "all", only: null};
+const shown = () => (state.group === "all" ? own : entryList.filter(e => e.group === state.group))
+    .filter(e => !state.only || e.kinds.some(k => grade(score(k)) === state.only)).sort((x, y) => fate(x) - fate(y) || entryScore(x) - entryScore(y));
 
 // Beside another run a number is of the set-ups both have, as in the comment on GitHub.
 const shared = (run, takes) => run.cases.filter(c => takes(c) && (!was || twin(run === was ? mine : was, c)));
 const whole = run => overall(shared(run, c => !later(c)));
+const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
+const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
 function status() {
-    const kinds = own.flatMap(e => e.kinds), n = g => kinds.filter(k => grade(score(k)) === g).length, count = takes => kinds.filter(takes).length;
-    const fell = count(k => k.fell), worse = count(k => k.worse), better = count(k => k.turn > 0), added = count(k => !k.before.size);
+    const kinds = own.flatMap(e => e.kinds.map(k => ({e, k}))), those = takes => kinds.filter(({k}) => takes(k)), named = list => esc(list.map(({e, k}) => e.title + (k.label ? ", " + k.label : "")).join("\n"));
+    const lost = those(k => k.fell || k.worse), fell = those(k => k.fell), better = those(k => k.turn > 0), added = those(k => !k.before.size);
+    const chance = those(k => k.chanceAlone && Math.abs(mean([0, ...[...k.before.keys()].map(s => pointsAt(k, s) - pointsAt(k, s, k.before))])) >= noticed);
     const gone = was ? new Set(was.cases.filter(c => !twin(mine, c)).map(c => c.name)) : new Set();
-    const chanceMoved = count(k => k.chanceAlone && Math.abs(mean([0, ...[...k.before.keys()].map(s => pointsAt(k, s) - pointsAt(k, s, k.before))])) >= noticed);
-    const said = [better && `▲ ${better} better`, fell || worse ? `▼ ${Math.max(fell, worse)} worse` : "none worse", chanceMoved && `🎲 ${chanceMoved} moved by chance`,
-        added && `${added} added`, gone.size && `<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`].filter(Boolean).join(" &ensp;");
-    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}</div>` +
-        (was ? `<h1>${fell ? `Investigate ${fell}` : worse ? `Have a look at ${worse}` : "Safe"}<small>${said}</small></h1>` : "") +
-        `<div class="share"><div class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${n(g)}"></i>`).join("")}</div>` +
-        `<div class="says">${Object.entries(word).map(([g, t]) => `<span><i class="sign ${g}"></i><b>${n(g)}</b> ${t}</span>`).join("")}</div></div>` +
+    const said = [[better, `▲ ${better.length} better`, "Its score rose by 5 points or more:"], [lost, `▼ ${lost.length} worse`, "Its score, or one of its answers, fell by 5 points or more:"],
+        [chance, `🎲 ${chance.length} differ by chance only`, "In these a hair of difference decides which way the cloth falls. Their points say nothing about this change:"], [added, `${added.length} new`, "Not in the other run:"]]
+        .filter(([list]) => list.length).map(([list, text, why]) => `<span title="${why}\n${named(list)}">${text}</span>`);
+    if (gone.size) said.push(`<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`);
+    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
+        (was ? `<h1>${fell.length ? `Investigate ${fell.length}` : lost.length ? `Have a look at ${lost.length}` : "Safe"}<small>${said.join(" &ensp;") || "nothing changed"}</small></h1>` : "") +
+        `<div class="share">${bar(own)}<div class="says"><button data-only="" aria-pressed="${!state.only}"><b>${kinds.length}</b> tests</button>${Object.entries(word).map(([g, t]) =>
+            `<button data-only="${g}" aria-pressed="${state.only === g}" title="Show only these: their score is ${span[g]}"><i class="sign ${g}"></i><b>${countOf(own, g)}</b> ${t} <small>${span[g]}</small></button>`).join("")}</div></div>` +
         `<small>${esc(runs.map(r => r.name).join(", beside "))}</small>`;
 }
 
+const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
 function shots() {
     const groupScore = g => {
         const points = shared(mine, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
-    const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span></button>
-        <div class="line heads"><span>Particles</span>${few.map(s => `<span>${s} cm</span>`).join("")}</div>
-        ${e.kinds.map((k, i) => `<button class="line" data-e="${entryList.indexOf(e)}" data-kind="${i}"><span>${labelOf(k)}</span>${few.map(s => mark(k, s)).join("")}</button>`).join("")}</div>`;
-    return `<div class="shots" style="--sizes:${few.length}">
-        <div class="kin">${shownGroups.map(g => `<button data-s="${g.id}" aria-pressed="${g.id === state.sieve}" title="${esc(g.says)}">${icon(g.id)}<span>${esc(g.title)}</span><b>${groupScore(g.id)}</b></button>`).join("")}</div>
-        <div class="sieve">${Object.entries(sieves).map(([id, [title, list]]) => `<button data-s="${id}" aria-pressed="${id === state.sieve}">${title} <b>${list.length}</b></button>`).join("")}</div>
-        <div class="grid">${shown().map(card).join("")}</div></div>`;
+    const pick = (id, picture, title, says, points, entries) => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
+    const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span>${wrongIn(e) ? `<span class="wrong">${sign(0)}${esc(wrongIn(e))}</span>` : ""}${tags(e.kinds)}</button>
+        <div class="cells" style="--kinds:${e.kinds.length}">${few.map(s => `<span title="Particles ${s} cm apart">${dots(s)}</span>${e.kinds.map(k => cell(e, k, s, state.only && grade(score(k)) !== state.only ? 'data-dim=""' : "")).join("")}`).join("")}</div></div>`;
+    const list = shown(), of = f => list.filter(e => fate(e) === f), group = shownGroups.find(g => g.id === state.group);
+    const part = (title, says, entries) => entries.length ? `<section style="--cards:${entries.length}"><div class="part"><h2>${title}</h2><small>${says}</small></div><div class="grid${entries.length < 5 ? " few" : ""}">${entries.map(card).join("")}</div></section>` : "";
+    const says = group ? group.says : `The lowest scores first. Each column of numbers is a test, run with particles ${few.join(" and ")} cm apart. Point at one for its name.`;
+    return `<div class="shots">
+        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's", Math.round(whole(mine)), own)}${shownGroups.map(g => pick(g.id, icon(g.id), g.title, g.says, groupScore(g.id), entryList.filter(e => e.group === g.id))).join("")}</div>
+        <div class="moved">${part("▼ Worse", `By 5 points or more, against ${was && esc(shortName(was))}`, of(0))}
+        ${part("New", `Not in ${was && esc(shortName(was))}`, of(1))}
+        ${part("▲ Better", `By 5 points or more, against ${was && esc(shortName(was))}`, of(2))}</div>
+        ${part((group ? group.title : "All tests") + (was ? ", as before" : "") + (state.only ? ", " + word[state.only] : ""), says, of(3))}
+        ${list.length ? "" : `<div class="part"><h2>None is ${word[state.only]}</h2></div>`}</div>`;
 }
 
 function render() {
@@ -393,13 +424,14 @@ function render() {
     $("status").hidden = !!e;
     stage.innerHTML = shots() + (e ? one(e) : "");
     stage.querySelector(".shots").scrollTop = scrolled;
-    stage.querySelectorAll("[data-e]").forEach(b => b.onclick = () => go(entryList[b.dataset.e], b.dataset.kind));
-    stage.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { state.sieve = b.dataset.s; render(); });
+    document.querySelectorAll(".shots [data-e]").forEach(b => b.onclick = () => go(entryList[b.dataset.e], b.dataset.kind, b.dataset.size));
+    document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { state.group = b.dataset.g; render(); });
+    document.querySelectorAll("[data-only]").forEach(b => b.onclick = () => { state.only = b.dataset.only || null; render(); });
     stage.querySelectorAll(".open").forEach(b => visible.observe(b));
     if (e) openOne();
     keepAddress();
 }
-const keepAddress = () => history.replaceState(null, "", "#" + (state.entry ? `${entryList.indexOf(state.entry)}-${state.kind}` : ""));
+const keepAddress = () => history.replaceState(null, "", "#" + (state.entry ? `${entryList.indexOf(state.entry)}-${state.kind}-${state.size}` : ""));
 
 // The picture of an entry is its worst set-up, drawn when it is first scrolled to: how it ends, or the moment with the most crossings
 // if that is what goes worst.
@@ -418,23 +450,18 @@ const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecti
     box.replaceChildren(await pictures.get(e));
 }));
 
-// ---- One entry: a picture opens its set-ups side by side, a line under it that set-up alone.
+// ---- One entry: its table of points says what plays. A picture opens all kinds with the particles that go worst, a number that one alone.
 
-function go(e, kind) {
+function go(e, kind = "all", size) {
     state.entry = e;
-    choose(kind === undefined && e.kinds.length > 1 ? "all" : +(kind ?? 0));
+    state.kind = kind === "all" && e.kinds.length > 1 ? "all" : +kind || 0;
+    state.size = size === "all" ? "all" : +size || (e.kinds.length > 1 && state.kind === "all" || few.length === 1 ? worstSize(e) : "all");
     render();
 }
-// One set-up is seen with each size of particles, several with one size.
-function choose(kind) {
-    if ((state.kind === "all") !== (kind === "all") || kind !== "all" && state.entry.kinds.length === 1) state.size = kind === "all" || few.length === 1 ? few[0] : "each";
-    state.kind = kind;
-}
-const one = e => `<section class="one"><div class="top"><h2>${esc(e.title)}</h2><button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
-    <div class="choices"><div class="kinds" id="kinds"></div><div class="size">Particles<div class="pick" id="size"></div></div></div>
-    <div class="work" id="work"><div class="seen"><div class="films" id="films"></div>
-        <div class="time"><button id="play" title="Play or stop (space). Time runs slower while the cloth moves fast.">▶</button><input type="range" id="slider" min="0" step="any" aria-label="Time"><span id="clock"></span></div>
-        <div class="miss" id="miss"></div></div><div class="deep" id="deep"></div></div></section>`;
+const one = e => `<section class="one"><div class="top"><h2>${esc(e.title)}</h2>${tags(e.kinds)}<button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
+    <div class="work"><div class="seen"><div class="films" id="films"></div>
+        <div class="time"><button id="play" title="Play or stop (space). Time runs slower while the cloth moves fast.">▶</button><div class="track"><div id="through" title="Red: cloth goes through cloth"></div><input type="range" id="slider" min="0" step="any" aria-label="Time"></div><span id="clock"></span></div></div>
+        <div class="deep"><table class="matrix" id="matrix"></table><div id="answers"></div><div id="fabric"></div></div></div></section>`;
 const close = () => { state.entry = null; render(); };
 function step(by) {
     const list = shown().includes(state.entry) ? shown() : entryList;
@@ -446,19 +473,23 @@ function openOne() {
     $("next").onclick = () => step(1);
     chosen();
 }
-const seenSizes = () => state.size === "each" ? few : [state.size];
+const worstSize = e => few.toSorted((x, y) => mean(e.kinds.filter(k => k.now.has(x)).map(k => pointsAt(k, x))) - mean(e.kinds.filter(k => k.now.has(y)).map(k => pointsAt(k, y))))[0];
+const seenSizes = () => state.size === "all" ? few : [state.size];
+const seenKinds = () => state.kind === "all" ? state.entry.kinds : [state.entry.kinds[state.kind]];
 function chosen() {
-    const e = state.entry;
-    $("kinds").innerHTML = (e.kinds.length > 1 ? `<button data-k="all" aria-pressed="${state.kind === "all"}">Side by side</button>` : "") +
-        e.kinds.map((k, i) => `<button data-k="${i}" aria-pressed="${state.kind === i}">${sign(score(k))}${labelOf(k)}<small>${few.map(s => Math.round(pointsAt(k, s) ?? NaN)).join(" · ")}</small></button>`).join("");
-    $("kinds").querySelectorAll("button").forEach(b => b.onclick = () => { choose(b.dataset.k === "all" ? "all" : +b.dataset.k); chosen(); });
-    $("size").innerHTML = [...sizes.map(s => [s, s + " cm"]), ...(few.length > 1 ? [["each", few.length === 2 ? "Both" : few.join(", ")]] : [])]
-        .map(([s, t]) => `<button data-z="${s}" aria-pressed="${s === state.size}">${t}</button>`).join("");
-    $("size").querySelectorAll("button").forEach(b => b.onclick = () => { state.size = b.dataset.z === "each" ? "each" : +b.dataset.z; chosen(); });
-    $("work").classList.toggle("told", state.kind !== "all");
+    const e = state.entry, on = (i, s) => (state.kind === "all" || state.kind === i) && (state.size === "all" || state.size === s);
+    const pick = (kind, size, what, title) => `<button data-k="${kind}" data-z="${size}" title="${title}">${what}</button>`;
+    $("matrix").innerHTML = `<tr><th>${few.length * e.kinds.length > 1 ? pick("all", "all", "Show all", "Every version with every size of particles") : ""}</th>${few.map(s => `<th>${pick("all", s, dots(s), `Every version with particles ${s} cm apart`)}</th>`).join("")}</tr>` +
+        e.kinds.map((k, i) => `<tr${few.some(s => k.now.has(s) && grade(pointsAt(k, s)) === "no") ? ' class="wrong"' : ""}><th>${pick(i, "all", esc(nameIn(e, k)), "This version with every size of particles")}</th>${few.map(s => `<td>${was && k.before.has(s) ? `<small>${Math.round(pointsAt(k, s, k.before))} →</small> ` : ""}${cell(e, k, s, `aria-pressed="${on(i, s)}"`)}</td>`).join("")}</tr>`).join("");
+    $("matrix").querySelectorAll("button").forEach(b => b.onclick = () => {
+        const kind = b.dataset.k ?? b.dataset.kind, size = b.dataset.z ?? b.dataset.size;
+        state.kind = kind === "all" && e.kinds.length > 1 ? "all" : +kind || 0;
+        state.size = size === "all" ? "all" : +size;
+        chosen();
+    });
     keepAddress();
-    miss();
-    numbers();
+    answers();
+    fabric();
     films();
 }
 
@@ -468,40 +499,44 @@ const show = (v, unit) => {
     return (Math.abs(n) >= 100 || plain ? n.toFixed(0) : n.toFixed(unit === "s" ? 2 : 1)) + (plain ? "" : unit === "degrees" ? "°" : " " + unit);
 };
 const rightOf = a => (a.atMost ? "at most " : "") + show(a.right, a.unit);
-
-// Side by side each film says its answer to one question: the one that goes worst.
 const answerTo = (c, what) => c?.asked.find(a => a.what === what);
-const cases = run => state.entry.kinds.flatMap(k => seenSizes().map(s => k[run].get(s))).filter(Boolean);
-const worstAsked = () => {
-    const a = cases("now").flatMap(asks).sort((x, y) => x.points - y.points)[0];
-    return a?.points < 80 ? a : null;
-};
-const rightsOf = what => new Set(cases("now").map(c => answerTo(c, what)).filter(Boolean).map(rightOf));
-function miss() {
-    const a = state.kind === "all" && worstAsked(), rights = a && rightsOf(a.what);
-    $("miss").textContent = a ? a.what[0].toUpperCase() + a.what.slice(1) + (rights.size === 1 ? ", should be " + [...rights][0] : "") : state.kind === "all" ? "All right" : "";
-}
+const worstOf = c => asks(c).toSorted((x, y) => x.points - y.points)[0];
+const capital = s => s[0].toUpperCase() + s.slice(1);
 
-// All that one set-up was asked, for each size of particles, and for each run.
-function numbers() {
-    const deep = $("deep"), k = state.entry.kinds[state.kind];
-    deep.hidden = !k;
-    if (!k) return;
-    const columns = [...(was ? [[was, k.before]] : []), [mine, k.now]].flatMap(([run, at]) => (sizes.includes(state.size) && !few.includes(state.size) ? [state.size] : few).filter(s => at.has(s)).map(s => ({run, s, c: at.get(s)})));
+// Of one version all that was asked, for each size and run that plays. Of several the answer of each that goes worst.
+function answers() {
+    const kinds = seenKinds(), k = kinds[0];
+    if (kinds.length > 1) {
+        $("answers").innerHTML = `<h3>What goes worst</h3><table>${kinds.map(k => {
+            const c = seenSizes().map(s => k.now.get(s)).filter(Boolean).sort((x, y) => ends(x) - ends(y))[0], a = c && worstOf(c);
+            return a ? `<tr><td>${esc(nameIn(state.entry, k))}</td><td>${sign(a.points)}${show(a.got, a.unit)}</td><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td></tr>` : "";
+        }).join("")}</table>`;
+        return;
+    }
+    const columns = [...(was ? [[was, k.before]] : []), [mine, k.now]].flatMap(([run, at]) => seenSizes().filter(s => at.has(s)).map(s => ({run, s, c: at.get(s)})));
     const last = columns.at(-1).c, chance = byChance(k.c);
-    const cell = (a, {run, s}) => {
+    const got = (a, {run, s}) => {
         if (!a) return "<td>-</td>";
         const before = run === mine && answerTo(k.before.get(s), a.what);
         return `<td>${sign(a.points)}${show(a.got, a.unit)}${before ? turned(a.points - before.points) : ""}</td>`;
     };
-    const row = a => `<tr${columns.some(({c}) => asks(c).some(b => b.what === a.what)) ? "" : ' class="aside" title="In no score: on the way, or a check that is passed"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td>${columns.map(col => cell(answerTo(col.c, a.what), col)).join("")}</tr>`;
-    deep.innerHTML = `<h3>${esc(k.c.name[0].toUpperCase() + k.c.name.slice(1))}</h3>
-        <p>${esc(k.c.says ?? "")}${chance ? ` 🎲 Ends by chance: ${chance[2]} to ${chance[3]} points at 16 sizes near 2 cm.` : ""}</p>
+    const row = a => `<tr${columns.some(({c}) => asks(c).some(b => b.what === a.what)) ? "" : ' class="aside" title="In no score: on the way, or a check that is passed"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
+    $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
+        <p>${esc(k.c.says ?? "")}${chance ? ` 🎲 The cloth can fall one way or the other here: ${chance[2]} to ${chance[3]} points at 16 sizes near 2 cm.` : ""}</p>
         <table><tr><th>Asked</th>${columns.map(({run, s}) => `<th>${was ? esc(shortName(run)) + "<br>" : ""}${s} cm</th>`).join("")}</tr>
-        <tr><td><b>Points</b></td>${columns.map(({c}) => `<td>${sign(ends(c))}<b>${Math.round(ends(c))}</b></td>`).join("")}</tr>
         ${last.asked.map(row).join("")}
         ${runs.every(r => r.timed !== false) ? `<tr class="aside"><td>time of a step, in no score</td>${columns.map(({c}) => `<td>${c.ms.toFixed(1)} ms</td>`).join("")}</tr>` : ""}</table>
-        <p>Tests ${esc((k.c.properties ?? []).join(", "))}.${k.c.added ? ` Added ${esc(k.c.added)}.` : ""}</p>`;
+        ${k.c.added ? `<p>Added ${esc(k.c.added)}</p>` : ""}`;
+}
+
+// The numbers of each cloth that the solver works with. Those the test is about stand out, and those not as in a new document.
+const about = {friction: ["friction"], stiffness: ["stiffness"], damping: ["damping"], stretch: ["stretch"], "weight and air": ["weight"], "cloth on cloth": ["thickness"], "cloth on itself": ["thickness"]};
+function fabric() {
+    const kinds = seenKinds(), matter = propertiesOf(kinds).flatMap(p => about[p] ?? []);
+    const cloths = [...new Map(kinds.flatMap(k => k.c.fabrics ?? []).map(f => [JSON.stringify(f), f])).values()];
+    $("fabric").innerHTML = cloths.length ? `<h3>The cloth, as the solver gets it</h3><table class="cloths"><tr><th></th>${cloths.map(f => `<th>${esc(f.name)}</th>`).join("")}</tr>${cloths[0].numbers.map(([name, , unit], i) =>
+        `<tr${matter.some(m => name.includes(m)) ? ' class="matters"' : ""}><td>${esc(name.replace(" along the ", ", "))}</td>${cloths.map(({numbers}) => `<td>${numbers[i][3] ? `<b>${numbers[i][1]}</b>` : numbers[i][1]} ${esc(unit)}</td>`).join("")}</tr>`).join("")}</table>
+        <p>${matter.length ? "Marked: what this test is about. " : ""}Bold: not as in a new document.</p>` : "";
 }
 
 // ---- Films
@@ -530,8 +565,8 @@ const filmed = c => c.unfolded ??= (async () => {
     c.span = Math.max(...low.map((l, d) => high[d] - l));
 })();
 
-// One camera for all films: each turns about the middle of what it shows, all at one scale.
-const scene = {yaw: 0.5, pitch: 0.35, scale: 1, zoom: 1, pan: [0, 0, 0], pos: 0, times: [0], frame: "action", playing: 0};
+// One camera for all films: each turns about the middle of what it shows. One version has one scale, whatever its particles or run.
+const scene = {yaw: 0.5, pitch: 0.35, zoom: 1, pan: [0, 0, 0], pos: 0, times: [0], frame: "action", playing: 0};
 let views = [], opened = 0;
 
 // From where a set-up is seen, and the points that the picture is to hold.
@@ -558,8 +593,8 @@ function lastSeen(c, points, share = 0) {
 const sizeOf = canvas => ({width: canvas.clientWidth, height: canvas.clientHeight});
 function fit(yaw, pitch) {
     const all = views.map(v => held(v.points, yaw, pitch, sizeOf(v.canvas)));
-    views.forEach((v, i) => v.middle = all[i].middle);
-    Object.assign(scene, {scale: Math.min(...all.map(h => h.scale)), zoom: 1, pan: [0, 0, 0]});
+    views.forEach((v, i) => Object.assign(v, {middle: all[i].middle, scale: Math.min(...all.filter((_, j) => views[j].c.name === v.c.name).map(h => h.scale))}));
+    Object.assign(scene, {zoom: 1, pan: [0, 0, 0]});
 }
 function frame(how, atOnce) {
     if (!views.length) return;
@@ -570,6 +605,8 @@ function frame(how, atOnce) {
     scene.times = [...new Set(views.flatMap(v => v.c.times.map(t => +t.toFixed(3))))].filter(t => t <= until + 0.001).sort((x, y) => x - y);
     scene.pos = Math.max(0, scene.times.findLastIndex(t => t <= time + 0.001));
     $("slider").max = scene.times.length - 1;
+    const end = Math.max(1, scene.times.length - 1), red = scene.times.map(t => views.some(v => v.c.crossing[momentOf(v.c, t)[0]].length));
+    $("through").innerHTML = red.map((is, i) => is ? `<i style="left:${(i - 0.5) / end * 100}%;width:${100 / end + 0.1}%"></i>` : "").join("");
     lookFrom(yaw, pitch, atOnce);
 }
 function lookFrom(yaw, pitch, atOnce) {
@@ -599,25 +636,22 @@ function gizmo() {
 
 async function films() {
     stopFilm();
-    const mineIs = ++opened, box = $("films"), kinds = state.kind === "all" ? state.entry.kinds : [state.entry.kinds[state.kind]];
-    const columns = kinds.flatMap(k => seenSizes().map(s => ({k, s}))), rowsOf = was ? ["before", "now"] : ["now"], n = columns.length;
-    let across = was ? n === 1 ? 2 : n : 1;
-    if (!was) for (let c = 1, best = 0; c <= n; c++) {
-        const fits = Math.min(box.clientWidth / c, box.clientHeight / Math.ceil(n / c) * 1.25);
-        if (fits > best) best = fits, across = c;
-    }
-    const slots = rowsOf.flatMap(run => columns.map(({k, s}) => ({k, s, run, c: k[run].get(s)}))), a = state.kind === "all" && worstAsked();
-    box.style.gridTemplate = `repeat(${Math.ceil(slots.length / across)},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
-    box.innerHTML = slots.map(({k, s, run, c}) => {
-        const got = a && answerTo(c, a.what), said = [was && shortName(run === "now" ? mine : was), kinds.length > 1 && k.label, s + " cm"].filter(Boolean).join(" · ");
-        return `<div class="film"><canvas title="Drag: turn. Shift, or right button: move. Wheel: zoom."></canvas><div class="tag">${c ? sign(ends(c)) + Math.round(ends(c)) + "&ensp;" : ""}${esc(said)}` +
-            `${got?.unit ? `<small>${show(got.got, got.unit)}${rightsOf(a.what).size > 1 ? ", right " + rightOf(got) : ""}</small>` : ""}<b></b></div>${c ? "" : '<div class="none">not in this run</div>'}</div>`;
-    }).join("") + `<svg id="gizmo" viewBox="-46 -46 92 92"${slots.length > 1 ? ' class="small"' : ""}></svg><div class="near"><button data-f="action" title="Closer, where it happens (F)">Action</button><button data-f="whole" title="All of the set-up (A)">Whole</button></div>`;
-    box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => frame(b.dataset.f));
-    views = [];
+    const mineIs = ++opened, box = $("films"), kinds = seenKinds(), slots = kinds.flatMap(k => seenSizes().flatMap(s => (was ? ["before", "now"] : ["now"]).map(run => ({k, s, run, c: k[run].get(s)}))));
     await Promise.all(slots.map(({c}) => c && filmed(c)));
     if (mineIs !== opened) return;
-    views = slots.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
+    // As many beside each other as show the cloth largest. Main stands above or left of the change.
+    const n = slots.length, rows = across => Math.ceil(n / across), all = slots.filter(({c}) => c).map(({c}) => where(c, scene.frame));
+    const largest = across => Math.exp(mean(all.map(([yaw, pitch, points]) => Math.log(held(points, yaw, pitch, {width: box.clientWidth / across, height: box.clientHeight / rows(across)}).scale))));
+    const ways = Array.from({length: n}, (_, i) => ({across: i + 1, order: slots})).filter(w => !was || w.across % 2 === 0);
+    if (was) ways.push({across: n / 2, order: [...slots.filter(s => s.run === "before"), ...slots.filter(s => s.run === "now")]});
+    const {across, order} = ways.map(w => ({...w, scale: largest(w.across)})).reduce((x, y) => y.scale > x.scale * 1.02 ? y : x);
+    box.style.gridTemplate = `repeat(${rows(across)},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
+    box.innerHTML = order.map(({k, s, run, c}) => {
+        const said = [was && shortName(run === "now" ? mine : was), kinds.length > 1 && k.label, s + " cm"].filter(Boolean).join(" · ");
+        return `<div class="film${c && grade(ends(c)) === "no" ? " wrong" : ""}"><canvas title="Drag: turn. Shift, or right button: move. Wheel: zoom."></canvas><div class="tag">${c ? sign(ends(c)) + Math.round(ends(c)) + "&ensp;" : ""}${esc(said)}<b></b></div>${c ? "" : '<div class="none">not in this run</div>'}</div>`;
+    }).join("") + `<svg id="gizmo" viewBox="-46 -46 92 92"${n > 1 ? ' class="small"' : ""}></svg><div class="near"><button data-f="action" title="Closer, where it happens (F)">Close up</button><button data-f="whole" title="All of the test (A)">Whole</button></div>`;
+    box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => frame(b.dataset.f));
+    views = order.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
     $("slider").oninput = () => { stopFilm(); scene.pos = +$("slider").value; draw(); };
     $("play").onclick = () => scene.playing ? stopFilm() : play();
     scene.times = [0];
@@ -635,7 +669,7 @@ function viewOf(film, c) {
     canvas.onpointerup = canvas.onpointercancel = () => last = null;
     canvas.onpointermove = e => {
         if (!last) return;
-        const x = e.clientX - last[0], y = e.clientY - last[1], k = scene.scale * scene.zoom;
+        const x = e.clientX - last[0], y = e.clientY - last[1], k = view.scale * scene.zoom;
         if (last[2]) move(-x / k, y / k);
         else scene.yaw += x * 0.008, scene.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, scene.pitch + y * 0.008));
         last = [e.clientX, e.clientY, last[2]];
@@ -644,9 +678,9 @@ function viewOf(film, c) {
     // What is under the pointer stays there.
     canvas.addEventListener("wheel", e => {
         e.preventDefault();
-        const before = 1 / (scene.scale * scene.zoom);
+        const before = 1 / (view.scale * scene.zoom);
         scene.zoom = Math.max(0.1, Math.min(100, scene.zoom * Math.exp(-e.deltaY * 0.001)));
-        const by = before - 1 / (scene.scale * scene.zoom);
+        const by = before - 1 / (view.scale * scene.zoom);
         move((e.offsetX - canvas.clientWidth / 2) * by, (canvas.clientHeight / 2 - e.offsetY) * by);
         draw();
     }, {passive: false});
@@ -662,7 +696,7 @@ function draw() {
     if (!views.length) return;
     const time = timeAt(scene.pos);
     for (const v of views) {
-        const count = paint(v.canvas, sizeOf(v.canvas), v.c, {yaw: scene.yaw, pitch: scene.pitch, scale: scene.scale * scene.zoom, middle: v.middle.map((m, d) => m + scene.pan[d]), cut: scene.frame !== "whole"}, time);
+        const count = paint(v.canvas, sizeOf(v.canvas), v.c, {yaw: scene.yaw, pitch: scene.pitch, scale: v.scale * scene.zoom, middle: v.middle.map((m, d) => m + scene.pan[d]), cut: scene.frame !== "whole"}, time);
         v.count.textContent = count ? count + (count === 1 ? " crossing" : " crossings") : "";
     }
     gizmo();
@@ -700,12 +734,13 @@ onkeydown = e => {
     keys[e.key]();
 };
 let sized;
-onresize = () => { clearTimeout(sized); sized = setTimeout(() => state.entry && frame(scene.frame, true), 200); };
+onresize = () => { clearTimeout(sized); sized = setTimeout(() => state.entry && films(), 200); };
 {
-    const [i, kind] = location.hash.slice(1).split("-");
+    const [i, kind, size] = location.hash.slice(1).split("-");
     if (i !== "" && entryList[i]) {
         state.entry = entryList[i];
-        choose(kind === "all" && state.entry.kinds.length > 1 ? "all" : Math.min(+kind || 0, state.entry.kinds.length - 1));
+        state.kind = kind === "all" && state.entry.kinds.length > 1 ? "all" : Math.min(+kind || 0, state.entry.kinds.length - 1);
+        state.size = few.includes(+size) ? +size : "all";
     }
     render();
 }

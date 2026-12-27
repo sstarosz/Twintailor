@@ -113,6 +113,7 @@ struct Case {
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                   // where each panel's points begin
     std::vector<double> thick{};                         // each panel's cloth, in cm
+    std::vector<Fabric> fabrics{};                       // what its panels are cut from, each once
     std::vector<std::array<std::size_t, 2>> stitches{};  // the two points each joins, of all panels
     std::vector<Moment> film{};
     BodySurface body{};
@@ -192,6 +193,12 @@ public:
                 into.triangles.push_back({t[0] + first, t[1] + first, t[2] + first});
             }
             m_count += panel.points.size();
+        }
+        for (const PanelId panel : setup.document.panels()) {
+            const Fabric& fabric = setup.document.get(setup.document.fabricOf(panel));
+            if (!std::ranges::contains(into.fabrics, fabric)) {
+                into.fabrics.push_back(fabric);
+            }
         }
         for (const sim::Stitch& s : m_mesh.stitches) {
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
@@ -4555,6 +4562,15 @@ void writeJson(std::ostream& out,
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
                 << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\""
                 << a.unit << "\",\"points\":" << a.points() << '}';
+        });
+        // Each number of a fabric, and whether the set-up has it other than a new document does.
+        out << ",\"fabrics\":", each(c.fabrics, [&](const Fabric& fabric) {
+            out << "{\"name\":\"" << fabric.name << "\",\"numbers\":";
+            each(fabricNumbers, [&](const FabricNumber& of) {
+                out << "[\"" << of.name << "\"," << fabric.*of.number << ",\"" << of.unit << "\","
+                    << (fabric.*of.number == Fabric{}.*of.number ? "false" : "true") << ']';
+            });
+            out << '}';
         });
         out << ",\"triangles\":", each(c.triangles, corners);
         out << ",\"panels\":", each(c.panels, [&](std::size_t p) { out << p; });

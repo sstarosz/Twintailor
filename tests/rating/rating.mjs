@@ -61,10 +61,10 @@ function averages(was, now) {
 
 export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
-    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, properties, added, says, ms, asked, ...film}, i) => {
+    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
         films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
-        return {test, name, particles, properties, added, says, ms, asked, film: id};
+        return {test, name, particles, properties, added, says, ms, asked, fabrics, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
     const answers = heads.map(h => JSON.stringify(h).replaceAll("<", "\\u003c")).join(",");

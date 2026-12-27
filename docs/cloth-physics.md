@@ -28,18 +28,21 @@ before it is trusted, and gets a `true` in the list at the end of `ClothPhysics.
 `--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then
 slow each other, so the time of a step is not rated: leave it out to measure speed.
 
-Open `index.html` in the folder. It has the score, how many set-ups are right (80 points or more), partly right and wrong
-(under 45), an icon for each group, and a picture for each question: the set-ups that ask it of several fabrics or speeds stand
-under it, with their points at each particle distance. The picture opens them side by side, a line opens that one with all that was
-asked. The right answer is drawn dashed, and a hand is a ring. The buttons say their keys. `results.csv` has every number.
+Open `index.html` in the folder. On top are the score, how many tests are right (80 points or more), partly right and wrong (under
+45), which are buttons that show only those, and an icon for each group. Below is a picture for each question, the lowest score
+first. Its numbers are the points: a column for each version of the test, a row for each distance between particles. The versions
+that are wrong are named in red. A picture opens all versions side by side, a number that one alone with all that was asked. The
+table on the right chooses what plays. Under it are the numbers of the cloth that the solver gets, marked where the test is about
+them. The right answer is drawn dashed, and a hand is a ring; the line above the time is red where cloth goes through cloth.
+`results.csv` has every number.
 
-Beside an earlier run it also says what to do, and opens with what changed:
+Beside an earlier run it also says what to do, and opens with what became worse and what became better:
 
 | It says | When |
 | --- | --- |
 | Investigate | a set-up ends at least 10 points lower over all its answers, and lower than chance alone takes it (see `chance` above) |
 | Have a look | a set-up's answer lost at least 5 points |
-| Safe | none of these. Set-ups that moved by chance alone are counted beside it |
+| Safe | none of these. Set-ups that differ by chance alone are counted beside it |
 
 Cloth is drawn as thick as its fabric is, so the gap seen between two layers is the gap there is. A rim along a seam means that it
 is open.
