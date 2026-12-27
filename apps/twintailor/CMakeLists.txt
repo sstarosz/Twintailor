@@ -1,7 +1,7 @@
 # The program for a terminal: it needs neither Qt nor Vulkan.
 include(GNUInstallDirs)
 add_executable(twintailor-cli cli.cpp)
-target_link_libraries(twintailor-cli PRIVATE twintailor::core)
+target_link_libraries(twintailor-cli PRIVATE twintailor::version)
 twintailor_warnings(twintailor-cli)
 install(TARGETS twintailor-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 

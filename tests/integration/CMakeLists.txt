@@ -147,15 +147,16 @@ foreach(tag "v99.0.0" "${PROJECT_VERSION}" "v${PROJECT_VERSION}-beta")
     set_tests_properties("release: the tag ${tag} is refused" PROPERTIES LABELS integration WILL_FAIL TRUE)
 endforeach()
 
+set(version_line "Twintailor ${version_pattern}(\\+[0-9]+)? \\(([0-9a-f]+|unknown)\\), built [0-9][0-9]-[0-9][0-9]-20[0-9][0-9] [0-9][0-9]:[0-9][0-9]")
 add_test(NAME "release: twintailor-cli --version prints the version and ends" COMMAND twintailor-cli --version)
 set_tests_properties("release: twintailor-cli --version prints the version and ends" PROPERTIES
     LABELS integration TIMEOUT 60
-    PASS_REGULAR_EXPRESSION "Twintailor ${version_pattern} \\(([0-9a-f]+|unknown)\\)")
+    PASS_REGULAR_EXPRESSION "${version_line}")
 if(TARGET twintailor)
     add_test(NAME "release: twintailor --version prints the version and ends" COMMAND twintailor --version)
     set_tests_properties("release: twintailor --version prints the version and ends" PROPERTIES
         LABELS integration TIMEOUT 60
-        PASS_REGULAR_EXPRESSION "Twintailor ${version_pattern} \\(([0-9a-f]+|unknown)\\)")
+        PASS_REGULAR_EXPRESSION "${version_line}")
     # A Debug build is not handed out: its libraries are not in the package.
     # Only Windows has a package to hand out.
     if(WIN32)

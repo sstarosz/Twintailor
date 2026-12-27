@@ -4,7 +4,8 @@
 
 namespace twintailor {
 
-// The version and the commit, as in "Twintailor 0.3.0 (5fd9f3eb)".
+// "Twintailor 0.2.0+90 (702127cc), built 27-12-2026 17:08": 90 commits after the
+// release 0.2.0, at the time of the computer that built it. The release itself has no "+".
 std::string versionLine();
 
 }  // namespace twintailor

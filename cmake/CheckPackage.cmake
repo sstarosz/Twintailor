@@ -90,7 +90,7 @@ if(NOT result EQUAL 0)
     message(FATAL_ERROR "The installed program did not start (${result}). ${errors}")
 endif()
 string(REPLACE "." "\\." pattern "${VERSION}")
-if(NOT output MATCHES "Twintailor ${pattern} \\(([0-9a-f]+|unknown)\\)")
+if(NOT output MATCHES "Twintailor ${pattern}(\\+[0-9]+)? \\(([0-9a-f]+|unknown)\\), built [0-9][0-9]-[0-9][0-9]-20[0-9][0-9] [0-9][0-9]:[0-9][0-9]")
     message(FATAL_ERROR "The installed program says '${output}', not version ${VERSION}.")
 endif()
 

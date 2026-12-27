@@ -62,7 +62,7 @@ twintailor_library(ui
         include/twintailor/ui/TableView.h
         include/twintailor/ui/ValueField.h
         include/twintailor/ui/ValueLine.h
-    DEPENDS twintailor::core twintailor::sim twintailor::session twintailor::render Qt6::Widgets)
+    DEPENDS twintailor::version twintailor::core twintailor::sim twintailor::session twintailor::render Qt6::Widgets)
 set_target_properties(twintailor_ui PROPERTIES AUTOMOC ON)
 # Windows takes a window's icon from the program's file (apps/twintailor); elsewhere the window carries it.
 if(NOT WIN32)

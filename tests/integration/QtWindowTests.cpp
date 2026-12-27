@@ -32,6 +32,7 @@
 #include <QMouseEvent>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QCursor>
 #include <QScreen>
 #include <QScrollArea>
@@ -7448,7 +7449,9 @@ TEST_CASE("Help > About names the version, the commit and the licences",
     REQUIRE(about != nullptr);
     EXPECT(about->isVisible(), "it is shown, and the window goes on");
     const QString text = about->text();
-    EXPECT(text.startsWith("Twintailor " TWINTAILOR_PROJECT_VERSION " ("), "the version CMakeLists.txt names, and the commit");
+    EXPECT(text.startsWith("Twintailor " TWINTAILOR_PROJECT_VERSION), "the version CMakeLists.txt names");
+    EXPECT(text.contains(QRegularExpression(R"(^\S+ [0-9.]+(\+\d+)? \(\w+\), built \d\d-\d\d-20\d\d \d\d:\d\d\n)")),
+           "how many commits after it, the commit, and when it was built");
     EXPECT((text.contains("MIT") && text.contains("LGPL 3") && text.contains("THIRD-PARTY.md")),
            "the licences, and where the rest is said");
     about->close();
