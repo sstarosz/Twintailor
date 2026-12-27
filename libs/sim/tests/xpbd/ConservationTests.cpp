@@ -56,7 +56,10 @@ PanelMesh sheet(double particles,
             if (row == n || column == n) {
                 continue;
             }
-            const uint32_t here = row * (n + 1) + column, right = here + 1, above = here + n + 1, across = above + 1;
+            const uint32_t here = row * (n + 1) + column;
+            const uint32_t right = here + 1;
+            const uint32_t above = here + n + 1;
+            const uint32_t across = above + 1;
             if ((row + column) % 2 == 1) {
                 panel.triangles.insert(panel.triangles.end(), {{here, right, across}, {here, across, above}});
             } else {
@@ -71,7 +74,8 @@ PanelMesh sheet(double particles,
 PanelMesh creased(double particles,
                   double angle) {
     PanelMesh panel = sheet(particles);
-    const uint32_t n = alongSide(particles), row = n + 1;
+    const uint32_t n = alongSide(particles);
+    const uint32_t row = n + 1;
     panel.creases.emplace_back();
     panel.creases.back().start = {side / 2.0, 0.0};
     panel.creases.back().end = {side / 2.0, side};
@@ -124,7 +128,8 @@ Whole whole(const Solver& solver) {
     found.moving = found.moving * (1.0 / mass);
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         const double its = 1.0 / cloth.own[i];
-        const Vec3 from = cloth.at[i] - middle, against = cloth.speed[i] - found.moving;
+        const Vec3 from = cloth.at[i] - middle;
+        const Vec3 against = cloth.speed[i] - found.moving;
         found.turning = found.turning + cross(from, against) * its;
         found.inertia += its * dot(from, from);
         found.energy += 0.5 * its * dot(against, against);
@@ -202,8 +207,12 @@ std::size_t crossings(const ClothMesh& mesh,
         first += static_cast<uint32_t>(panel.points.size());
     }
     const auto goesThrough = [&](uint32_t from, uint32_t to, const std::array<uint32_t, 3>& face) {
-        const Vec3 a = at[face[0]], b = at[face[1]], c = at[face[2]], out = cross(b - a, c - a);
-        const double before = dot(at[from] - a, out), behind = dot(at[to] - a, out);
+        const Vec3 a = at[face[0]];
+        const Vec3 b = at[face[1]];
+        const Vec3 c = at[face[2]];
+        const Vec3 out = cross(b - a, c - a);
+        const double before = dot(at[from] - a, out);
+        const double behind = dot(at[to] - a, out);
         if (before * behind >= 0.0) {
             return false;
         }

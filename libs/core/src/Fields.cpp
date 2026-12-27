@@ -399,7 +399,8 @@ bool Limits::allows(double value) const {
 }
 
 std::string Limits::rule() const {
-    const bool hasLow = std::isfinite(low), hasHigh = std::isfinite(high);
+    const bool hasLow = std::isfinite(low);
+    const bool hasHigh = std::isfinite(high);
     std::string text;
     if (hasLow) {
         text = std::format("must be {} {:g}", lowIncluded ? "at least" : "greater than", low);

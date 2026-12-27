@@ -87,7 +87,8 @@ Locator::Beyond Locator::beyond(const Found& nearest,
     double apart = 1e300;
     for (std::size_t k = 0; k < 3; ++k) {
         const std::size_t next = (k + 1) % 3;
-        const Vec2 a = m_mesh.points[nearest.corners[k]], along = m_mesh.points[nearest.corners[next]] - a;
+        const Vec2 a = m_mesh.points[nearest.corners[k]];
+        const Vec2 along = m_mesh.points[nearest.corners[next]] - a;
         const double squared = dot(along, along);
         const double share = squared > 0.0 ? std::clamp(dot(spot - a, along) / squared, 0.0, 1.0) : 0.0;
         const Vec2 at = a + along * share;
@@ -110,7 +111,9 @@ int Locator::rowOf(double y) const { return std::clamp(static_cast<int>((y - m_b
 std::array<double, 3> Locator::weights(uint32_t triangle,
                                        Vec2 spot) const {
     const auto& c = m_mesh.triangles[triangle];
-    const Vec2 a = m_mesh.points[c[0]], b = m_mesh.points[c[1]], d = m_mesh.points[c[2]];
+    const Vec2 a = m_mesh.points[c[0]];
+    const Vec2 b = m_mesh.points[c[1]];
+    const Vec2 d = m_mesh.points[c[2]];
     const double whole = cross(b - a, d - a);
     if (std::abs(whole) < 1e-14 || spot == a) {
         return {1.0, 0.0, 0.0};
@@ -123,7 +126,8 @@ std::array<double, 3> Locator::weights(uint32_t triangle,
     if (spot == d) {
         return {0.0, 0.0, 1.0};
     }
-    const double second = cross(spot - a, d - a) / whole, third = cross(b - a, spot - a) / whole;
+    const double second = cross(spot - a, d - a) / whole;
+    const double third = cross(b - a, spot - a) / whole;
     return {1.0 - second - third, second, third};
 }
 

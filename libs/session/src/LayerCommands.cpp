@@ -83,12 +83,12 @@ std::expected<Nothing, std::string> SetReference::apply(Document& doc,
     // A Set length from the list has no edge yet. The first one chosen starts at its own length, so that
     // choosing it leaves the outline as it was; a length typed before is kept.
     const SetLength* set = std::get_if<SetLength>(&doc.get(layer));
-    const bool first = set && set->edge == EdgeRef{} && asNumber(set->length) == unchosenLength;
+    const bool first = set != nullptr && set->edge == EdgeRef{} && asNumber(set->length) == unchosenLength;
     // A free curve from the list has no edge either, and handles on its corners, hidden under them. The first edge
     // chosen gives it the handles the Curve tool gives, where they can be seen; handles typed before are kept.
     const Bezier* curve = std::get_if<Bezier>(&doc.get(layer));
     const auto zero = [](const Expr& e) { return asNumber(e) == 0.0; };
-    const bool hidden = curve && curve->edge == EdgeRef{} && zero(curve->startHandle.x) && zero(curve->startHandle.y) &&
+    const bool hidden = curve != nullptr && curve->edge == EdgeRef{} && zero(curve->startHandle.x) && zero(curve->startHandle.y) &&
                         zero(curve->endHandle.x) && zero(curve->endHandle.y);
     doc.set(layer, reference, value);
     const EdgeRef* edge = std::get_if<EdgeRef>(&value);
@@ -139,7 +139,8 @@ std::expected<Nothing, std::string> SetPointMeasure::apply(Document& doc,
         double counted = measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
         if (measured == AddPoint::Measured::Share) {
             // The share that has so much of the edge before it: on a free curve not the same share of its length.
-            double low = 0.0, high = 1.0;
+            double low = 0.0;
+            double high = 1.0;
             for (int halving = 0; halving < 40; ++halving) {
                 const double middle = (low + high) / 2.0;
                 (outline.length(edge, middle) < fromStart ? low : high) = middle;
@@ -162,8 +163,12 @@ std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc,
                                                        const Result&) const {
     doc.set(layer, &Dart::legs, legs);
     const Dart& dart = doc.get(layer);
-    const std::optional<double> width = asNumber(dart.width), height = asNumber(dart.height), depth = asNumber(dart.depth),
-                                bow = asNumber(dart.bow), fromEdge = asNumber(dart.fromEdge), tail = asNumber(dart.tail);
+    const std::optional<double> width = asNumber(dart.width);
+    const std::optional<double> height = asNumber(dart.height);
+    const std::optional<double> depth = asNumber(dart.depth);
+    const std::optional<double> bow = asNumber(dart.bow);
+    const std::optional<double> fromEdge = asNumber(dart.fromEdge);
+    const std::optional<double> tail = asNumber(dart.tail);
     if (legs == Dart::Legs::Concave && width && height && depth && bow) {
         // A dart inside the panel has two tips: the legs to neither may cross.
         const bool inside = fromEdge && *fromEdge > 0.0;

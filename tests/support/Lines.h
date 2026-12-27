@@ -21,8 +21,10 @@ inline LineOnEdges lineOnEdges(Document& doc,
                                EdgePoint from,
                                EdgePoint to) {
     const auto pointAt = [&](const EdgePoint& at) { return doc.add(panel, AddPoint{.at = at}); };
-    const std::optional<double> a = asNumber(from.along), b = asNumber(to.along);
-    OpRef<AddPoint> start, end;
+    const std::optional<double> a = asNumber(from.along);
+    const std::optional<double> b = asNumber(to.along);
+    OpRef<AddPoint> start;
+    OpRef<AddPoint> end;
     if (from.edge == to.edge && a && b && *a < *b) {
         end = pointAt(to);
         from.along = Expr(*a / *b);

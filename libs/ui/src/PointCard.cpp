@@ -51,7 +51,7 @@ PointCard::PointCard(QWidget* parent) : CardFor("point", "Point Â· Enter keeps Â
     const auto measure = [&](AddPoint::Measured which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(bar, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) {
+            if (what()) {
                 emit measureChosen(which);
             }
             placeField()->setFocus();
@@ -81,16 +81,16 @@ ValueField* PointCard::placeField() const { return m_asShare->isHidden() ? m_inC
 
 void PointCard::open(const session::Outcome::PointField& what,
                      const Shown& shown) {
-    m_what = what;
+    setWhat(what);
     showNumbers(shown);
     openAt(*placeField());
 }
 
 void PointCard::showNumbers(const Shown& shown) {
-    if (!m_what) {
+    if (!what()) {
         return;
     }
-    const session::Outcome::PointField what = *m_what;
+    const session::Outcome::PointField what = *this->what();
     m_edgeLength = shown.edgeLength;
     if (!shown.fromStart.isEmpty()) {
         measureButton(AddPoint::Measured::FromStart)->setText(measuredTowards(shown.fromStart));
@@ -130,7 +130,8 @@ double PointCard::stopped(const ValueField& field,
 }
 
 double PointCard::placeWithin(double value) const {
-    constexpr double fromACorner = 0.1, shareFromACorner = 0.001;
+    constexpr double fromACorner = 0.1;
+    constexpr double shareFromACorner = 0.001;
     if (!m_asShare->isHidden()) {
         return std::clamp(value, shareFromACorner, 1.0 - shareFromACorner);
     }

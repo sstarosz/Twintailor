@@ -45,7 +45,8 @@ struct Crumpled {
             for (uint32_t x = 0; x < across; ++x) {
                 flat.push_back({static_cast<double>(x), static_cast<double>(y)});
                 // Rolled up, so that layers lie on layers.
-                const double round = 0.5 * x, out = 2.0 + 0.05 * x;
+                const double round = 0.5 * x;
+                const double out = 2.0 + 0.05 * x;
                 at.push_back(Vec3{out * std::cos(round) + upTo(0.6), flatness * y + upTo(0.6), out * std::sin(round) + upTo(0.6)});
                 const uint32_t here = y * across + x;
                 if (x + 1 < across) {
@@ -284,7 +285,8 @@ TEST_CASE("neighbours on either side of a pressed crease are passed by, those on
     // Between their middles lies the line.
     const auto across = [&](const Touch& touch) {
         const std::size_t firsts = touch.sides ? 2 : 1;
-        double one = 0.0, other = 0.0;
+        double one = 0.0;
+        double other = 0.0;
         for (std::size_t k = 0; k < 4; ++k) {
             (k < firsts ? one : other) += (cloth.flat[touch.who[k]].x - line) / static_cast<double>(k < firsts ? firsts : 4 - firsts);
         }
@@ -325,12 +327,16 @@ TEST_CASE("the search lists what it finds in the same order each time") {
 }
 
 TEST_CASE("a search that lists only what is close tells of the rest when asked") {
-    constexpr double reach = 1.6, close = 0.9, near = 0.6, piercing = 0.3;
+    constexpr double reach = 1.6;
+    constexpr double close = 0.9;
+    constexpr double near = 0.6;
+    constexpr double piercing = 0.3;
     const Crumpled cloth(22);
     std::vector<char> frozen(cloth.at.size(), 0);
     std::fill_n(frozen.begin(), frozen.size() / 4, char{1});
     const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}, {}};
-    Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen), some(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen);
+    Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen);
+    Nearby some(cloth.faces, cloth.sides, pattern, cloth.leftOut, frozen);
     const std::span<const Touch> all = whole.within(cloth.at, reach);
     some.enclose(cloth.at);
     some.find(cloth.at, reach, close, piercing);
@@ -375,8 +381,11 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
     }
 
     const auto goesThrough = [&](uint32_t side, uint32_t face) {
-        const Vec3 a = now[cloth.sides[side][0]], b = now[cloth.sides[side][1]], p = now[cloth.faces[face][0]],
-                   q = now[cloth.faces[face][1]], r = now[cloth.faces[face][2]];
+        const Vec3 a = now[cloth.sides[side][0]];
+        const Vec3 b = now[cloth.sides[side][1]];
+        const Vec3 p = now[cloth.faces[face][0]];
+        const Vec3 q = now[cloth.faces[face][1]];
+        const Vec3 r = now[cloth.faces[face][2]];
         const auto turn = [](Vec3 one, Vec3 two, Vec3 three, Vec3 from) { return dot(cross(two - one, three - one), from - one) > 0.0; };
         const bool round = turn(a, b, p, q);
         return turn(p, q, r, a) != turn(p, q, r, b) && turn(a, b, q, r) == round && turn(a, b, r, p) == round;
@@ -415,10 +424,12 @@ TEST_CASE("a search that lists only what is close tells of the rest when asked")
 }
 
 TEST_CASE("a search that lists only what is close still lists every folded neighbour") {
-    constexpr double reach = 1.6, close = 0.4;
+    constexpr double reach = 1.6;
+    constexpr double close = 0.4;
     const Crumpled cloth(22);
     const InPattern pattern{cloth.flat, cloth.sheet, 1.5, {}, {}, true};
-    Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut), some(cloth.faces, cloth.sides, pattern, cloth.leftOut);
+    Nearby whole(cloth.faces, cloth.sides, pattern, cloth.leftOut);
+    Nearby some(cloth.faces, cloth.sides, pattern, cloth.leftOut);
     const std::span<const Touch> all = whole.within(cloth.at, reach);
     some.enclose(cloth.at);
     some.find(cloth.at, reach, close, 0.3);
@@ -435,7 +446,8 @@ TEST_CASE("what is sewn together passes by each other's neighbours") {
     const Crumpled cloth(22);
     // The first particle sewn to one a turn of the roll further on, where the cloth lies on it.
     constexpr uint32_t further = 13;
-    std::vector<uint32_t> sewnFirst(cloth.at.size() + 1, 2), sewnTo{further, 0};
+    std::vector<uint32_t> sewnFirst(cloth.at.size() + 1, 2);
+    std::vector<uint32_t> sewnTo{further, 0};
     sewnFirst.front() = 0;
     std::fill_n(sewnFirst.begin() + 1, further, 1U);
     Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo, {}}, cloth.leftOut);

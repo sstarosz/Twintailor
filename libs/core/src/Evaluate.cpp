@@ -1,5 +1,6 @@
 #include "twintailor/core/Evaluate.h"
 
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 #include <expected>
@@ -94,7 +95,7 @@ Value compute(const ExprNode& n,
 }
 
 // What creases fold right back over itself: left out of what a seam sews, or sewn as the cloth lies flat.
-enum class Folds { Away, Flat };
+enum class Folds : uint8_t { Away, Flat };
 
 // How far apart (cm) two sides' creases may meet a seam and still be one fold of the garment.
 constexpr double foldsMeetWithin = 0.5;
@@ -175,7 +176,8 @@ private:
             }
             return parts;
         };
-        std::optional<std::vector<SewnPart>> a = partsOfSide(seam.a, Folds::Away), b = partsOfSide(seam.b, Folds::Away);
+        std::optional<std::vector<SewnPart>> a = partsOfSide(seam.a, Folds::Away);
+        std::optional<std::vector<SewnPart>> b = partsOfSide(seam.b, Folds::Away);
         if (!a || !b || a->empty() || b->empty()) {
             sewn.problem = "an edge of this seam no longer exists";
             return sewn;
@@ -185,7 +187,8 @@ private:
             return std::ranges::any_of(shapeOf(part.edge.panel)->lines, [](const InternalLine& line) { return line.fold.has_value(); });
         };
         if (std::ranges::any_of(*a, creased) && std::ranges::any_of(*b, creased)) {
-            std::optional<std::vector<SewnPart>> flatA = partsOfSide(seam.a, Folds::Flat), flatB = partsOfSide(seam.b, Folds::Flat);
+            std::optional<std::vector<SewnPart>> flatA = partsOfSide(seam.a, Folds::Flat);
+            std::optional<std::vector<SewnPart>> flatB = partsOfSide(seam.b, Folds::Flat);
             if (flatA && flatB && foldedAlike(*flatA, *flatB)) {
                 a = std::move(flatA), b = std::move(flatB);
             }
@@ -241,7 +244,8 @@ private:
                                    std::vector<SewnPart> own,
                                    Folds folds) const {
         // A whole edge, also one that points divide: from the start of one of its pieces to the end of another.
-        const EdgeRef &from = stretch.from.edge, &to = stretch.to.edge;
+        const EdgeRef& from = stretch.from.edge;
+        const EdgeRef& to = stretch.to.edge;
         const bool wholeEdge = from.op == to.op && from.role == to.role && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) &&
                                stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
         if (!wholeEdge || !m_doc.contains(stretch.panel)) {
@@ -343,13 +347,16 @@ private:
             }
             return folds;
         };
-        const std::vector<Fold> foldsA = foldsOf(a), foldsB = foldsOf(b);
-        const double lengthA = lengthOf(a), lengthB = lengthOf(b);
+        const std::vector<Fold> foldsA = foldsOf(a);
+        const std::vector<Fold> foldsB = foldsOf(b);
+        const double lengthA = lengthOf(a);
+        const double lengthB = lengthOf(b);
         // Where one side is eased onto the other, a hem is as far from the seam's one end on both, a tuck perhaps from the
         // other, or both by share. Which end the seam is drawn from must not matter.
         const auto meet = [&](double onA, double onB) {
-            const double fromStart = onA - onB, fromEnd = fromStart - (lengthA - lengthB),
-                         byShare = (onA / lengthA - onB / lengthB) * std::min(lengthA, lengthB);
+            const double fromStart = onA - onB;
+            const double fromEnd = fromStart - (lengthA - lengthB);
+            const double byShare = (onA / lengthA - onB / lengthB) * std::min(lengthA, lengthB);
             return std::min({std::abs(fromStart), std::abs(fromEnd), std::abs(byShare)}) < foldsMeetWithin;
         };
         // The fronts of a straight seam's sides, walked opposite ways, are one side of the garment.
@@ -363,7 +370,7 @@ private:
         return built ? &built->pattern : nullptr;
     }
 
-    enum class State { Pending, Running, Done, Failed };
+    enum class State : uint8_t { Pending, Running, Done, Failed };
     struct ParameterState {
         Param parameter;
         std::size_t place;  // among the document's parameters
@@ -892,8 +899,10 @@ private:
         if (!to) {
             return;
         }
-        const Vec2 startOffset{value[0], value[1]}, endOffset{value[2], value[3]};
-        const Vec2 start = *from + startOffset, end = *to + endOffset;
+        const Vec2 startOffset{value[0], value[1]};
+        const Vec2 endOffset{value[2], value[3]};
+        const Vec2 start = *from + startOffset;
+        const Vec2 end = *to + endOffset;
         if (length(end - start) < 1e-6) {
             error(op, "the line starts and ends at the same point");
             return;
@@ -1077,13 +1086,16 @@ private:
         const double middle = dart.measured == AddPoint::Measured::Share       ? value[0] * length
                               : dart.measured == AddPoint::Measured::FromStart ? value[0]
                                                                                : length - value[0];
-        const double width = value[1], height = value[2], bowBy = value[4];
+        const double width = value[1];
+        const double height = value[2];
+        const double bowBy = value[4];
         const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? bowBy : -bowBy;
         const OpRef<Dart> names(op);
         const Edge& edge = pattern.edge(dart.at.edge);
         if (const double fromEdge = value[5], lean = value[7]; fromEdge > 1e-6) {
             // Inside the panel: a diamond, measured from its foot on the edge.
-            const double depth = Dart::toTip(height, value[3], true), tail = Dart::toTail(height, value[6]);
+            const double depth = Dart::toTip(height, value[3], true);
+            const double tail = Dart::toTail(height, value[6]);
             if (middle < 1e-6 || middle > length - 1e-6) {
                 error(
                     op,
@@ -1134,7 +1146,8 @@ private:
                       depth));
             return;
         }
-        const double from = middle - width / 2.0, to = middle + width / 2.0;
+        const double from = middle - width / 2.0;
+        const double to = middle + width / 2.0;
         if (from < 1e-6 || to > length - 1e-6) {
             error(
                 op,
@@ -1273,8 +1286,10 @@ std::vector<SewnPart> walked(const Pattern& pattern,
         return static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin());
     };
     const std::size_t count = pattern.edges.size();
-    std::size_t first = indexOf(stretch.from.edge), last = indexOf(stretch.to.edge);
-    double from = std::clamp(stretch.from.at, 0.0, 1.0), to = std::clamp(stretch.to.at, 0.0, 1.0);
+    std::size_t first = indexOf(stretch.from.edge);
+    std::size_t last = indexOf(stretch.to.edge);
+    double from = std::clamp(stretch.from.at, 0.0, 1.0);
+    double to = std::clamp(stretch.to.at, 0.0, 1.0);
     // A stretch whose end is on a piece of an edge that is gone, such as the piece a cut took away after a corner
     // split the edge, sews what is left of that edge: the pieces of one edge are named after it, with the layers
     // that split it added. That end moves to the far end of the pieces left, the first met walking from the other

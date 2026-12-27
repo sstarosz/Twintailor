@@ -1,6 +1,3 @@
-# The document model: parameters, panels, operations, seams; formulas;
-# evaluation to 2D outlines; files. Uses nothing but the standard library, and
-# the system's calls that put a saved file on the disk (src/File.cpp).
 twintailor_library(core SOURCES
     src/Curves.cpp
     src/Document.cpp
@@ -15,12 +12,10 @@ twintailor_library(core SOURCES
     src/Text.cpp
 )
 
-# What the programs say they are (Version.h). A library of its own, as it is
-# compiled again with every change: only the programs are linked again for it.
+# Compiled again with every change, so a library of its own: only the programs are linked again for it.
 twintailor_library(version SOURCES src/Version.cpp)
 set(version ${PROJECT_VERSION})
 set(commit unknown)
-find_package(Git QUIET)
 if(Git_FOUND)
     set(git COMMAND ${GIT_EXECUTABLE} -C ${PROJECT_SOURCE_DIR})
     set(quietly OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -28,7 +23,6 @@ if(Git_FOUND)
     if(NOT failed)
         set(commit ${head})
     endif()
-    # Commits since the release; none are told where git does not have its tag.
     execute_process(${git} rev-list --count v${PROJECT_VERSION}..HEAD RESULT_VARIABLE failed OUTPUT_VARIABLE since ${quietly})
     if(NOT failed AND since GREATER 0)
         string(APPEND version "+${since}")

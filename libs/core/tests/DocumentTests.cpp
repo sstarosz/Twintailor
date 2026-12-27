@@ -280,7 +280,8 @@ TEST_CASE("an instance is sewn as its source once the other side has an instance
         EXPECT((legs.doc.sewAsSource(first).added.empty() && legs.doc.seams().size() == 2), "alone, there is nothing to sew to");
         const PanelId second = legs.instance(frontFirst ? legs.back : legs.front);
         const std::vector<SeamId> added = legs.doc.sewAsSource(second).added;
-        const PanelId front = frontFirst ? first : second, back = frontFirst ? second : first;
+        const PanelId front = frontFirst ? first : second;
+        const PanelId back = frontFirst ? second : first;
         EXPECT((added.size() == 2 && legs.doc.seams().size() == 4), "with both there, both seams come");
         EXPECT((legs.sewn({front, legs.frontRect.right()}, {back, legs.backRect.left()})), "the same two edges, on the same sides");
         EXPECT((legs.sewn({back, legs.backRect.right()}, {front, legs.frontRect.left()}, true)), "and start to start stays start to start");
@@ -356,7 +357,8 @@ TEST_CASE("a seam from the source to its own instance is not copied") {
 
 TEST_CASE("a second pair of instances is sewn to itself, not to the first") {
     Legs legs;
-    const PanelId front1 = legs.instance(legs.front), back1 = legs.instance(legs.back);
+    const PanelId front1 = legs.instance(legs.front);
+    const PanelId back1 = legs.instance(legs.back);
     CHECK(legs.doc.sewAsSource(back1).added.size() == 2);
     const PanelId front2 = legs.instance(legs.front);
     EXPECT((legs.doc.sewAsSource(front2).added.empty()), "the one instance of the back is taken");
@@ -371,7 +373,8 @@ TEST_CASE("a second pair of instances is sewn to itself, not to the first") {
 
 TEST_CASE("the newest free instance is the other side of a copied seam") {
     Legs legs;
-    const PanelId older = legs.instance(legs.back), newer = legs.instance(legs.back);
+    const PanelId older = legs.instance(legs.back);
+    const PanelId newer = legs.instance(legs.back);
     const PanelId front = legs.instance(legs.front);
     CHECK(legs.doc.sewAsSource(front).added.size() == 2);
     EXPECT((legs.sewn({front, legs.frontRect.right()}, {newer, legs.backRect.left()})), "the newer one");
@@ -380,7 +383,8 @@ TEST_CASE("the newest free instance is the other side of a copied seam") {
 
 TEST_CASE("a plain instance and a mirrored one are not sewn together by their sources' seams") {
     Legs legs;
-    const PanelId front = legs.instance(legs.front, false), mirrored = legs.instance(legs.back, true);
+    const PanelId front = legs.instance(legs.front, false);
+    const PanelId mirrored = legs.instance(legs.back, true);
     EXPECT((legs.doc.sewAsSource(front).added.empty() && legs.doc.sewAsSource(mirrored).added.empty() && legs.doc.seams().size() == 2),
            "one of each kind: nothing");
     const PanelId plain = legs.instance(legs.back, false);
@@ -390,7 +394,8 @@ TEST_CASE("a plain instance and a mirrored one are not sewn together by their so
 
 TEST_CASE("an instance of an instance is sewn as the instance it follows") {
     Legs legs;
-    const PanelId front = legs.instance(legs.front), back = legs.instance(legs.back);
+    const PanelId front = legs.instance(legs.front);
+    const PanelId back = legs.instance(legs.back);
     CHECK(legs.doc.sewAsSource(back).added.size() == 2);
     const PanelId frontOfFront = legs.instance(front, false);
     EXPECT((legs.doc.sewAsSource(frontOfFront).added.empty()), "the other side is not there yet");
@@ -412,7 +417,8 @@ TEST_CASE("a copied seam never goes to the panel the instance follows") {
 TEST_CASE("only an instance is sewn as its source") {
     Legs legs;
     EXPECT((!legs.doc.instanceOf(legs.front) && legs.doc.sewAsSource(legs.front).added.empty()), "a panel with its own shape adds nothing");
-    const PanelId front = legs.instance(legs.front), back = legs.instance(legs.back, false);
+    const PanelId front = legs.instance(legs.front);
+    const PanelId back = legs.instance(legs.back, false);
     REQUIRE(legs.doc.instanceOf(front).has_value());
     EXPECT(
         (legs.doc.instanceOf(front)->source == legs.front && legs.doc.instanceOf(front)->mirrored && !legs.doc.instanceOf(back)->mirrored),
@@ -454,7 +460,8 @@ TEST_CASE("a panel with no fabric chosen is cut from what it follows is cut from
     };
     EXPECT(allFrom(FabricId{}), "all are cut from it");
 
-    const FabricId red = doc.add(Fabric{.name = "Red"}), blue = doc.add(Fabric{.name = "Blue"});
+    const FabricId red = doc.add(Fabric{.name = "Red"});
+    const FabricId blue = doc.add(Fabric{.name = "Blue"});
     doc.setFabric(front, red);
     EXPECT(allFrom(red), "an instance and a split off piece follow their source");
     doc.setFabric(instance, blue);
@@ -476,8 +483,9 @@ TEST_CASE(
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
-    const PanelId same = doc.add(Panel{.name = "same"}), mirrored = doc.add(Panel{.name = "mirrored"}),
-                  back = doc.add(Panel{.name = "back"});
+    const PanelId same = doc.add(Panel{.name = "same"});
+    const PanelId mirrored = doc.add(Panel{.name = "mirrored"});
+    const PanelId back = doc.add(Panel{.name = "back"});
     doc.add(same, Instance{.source = front});
     doc.add(mirrored, Instance{.source = front, .mirrored = true});
     doc.add(back, Instance{.source = mirrored, .mirrored = true});

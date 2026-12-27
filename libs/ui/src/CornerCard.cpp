@@ -26,7 +26,7 @@ void CornerCard::open(const session::Outcome::CornerField& what,
                       const QString& y) {
     put(m_x, {}, Limits::any(), x);
     put(m_y, {}, Limits::any(), y);
-    m_what = what;
+    setWhat(what);
     openAt(*m_x);
 }
 

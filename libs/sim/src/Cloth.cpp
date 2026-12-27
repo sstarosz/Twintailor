@@ -322,7 +322,8 @@ Cloth Cloth::continued(const ClothMesh& mesh,
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.m_solver->behaviour()));
     cloth.m_waiting = std::move(waiting);
     // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
-    std::vector<uint32_t> out, frozen;
+    std::vector<uint32_t> out;
+    std::vector<uint32_t> frozen;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) -
                                                   beforeMesh.panels.begin());

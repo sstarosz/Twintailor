@@ -38,7 +38,9 @@ std::optional<Met> nearestMet(const Scene& scene,
             if (corners[0] >= points.size() || corners[1] >= points.size() || corners[2] >= points.size()) {
                 continue;
             }
-            const Vec3 a = at(corners[0]), ab = at(corners[1]) - a, ac = at(corners[2]) - a;
+            const Vec3 a = at(corners[0]);
+            const Vec3 ab = at(corners[1]) - a;
+            const Vec3 ac = at(corners[2]) - a;
             const Vec3 p = cross(ray.direction, ac);
             const double det = dot(ab, p);
             if (std::abs(det) < 1e-12) {

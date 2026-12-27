@@ -94,12 +94,17 @@ protected:
         ValueField* field = nullptr;
         FieldId id{};
     };
-    std::vector<Entry> m_entries;
-    QLabel* m_caption;
-    QToolButton* m_cancel = nullptr;
+    const std::vector<Entry>& entries() const { return m_entries; }
+    void removeEntries();  // with their frames
+    void setCaption(const QString& caption);
+    void setCancelTip(const QString& tip);
 
 private:
     void giveFocusBack();
+
+    std::vector<Entry> m_entries;
+    QLabel* m_caption;
+    QToolButton* m_cancel = nullptr;
 
     QString m_name;
     QVBoxLayout* m_column;
@@ -121,6 +126,10 @@ public:
 
 protected:
     using Card::Card;
+    void setWhat(const What& what) { m_what = what; }
+    void forgetWhat() { m_what.reset(); }
+
+private:
     std::optional<What> m_what;
 };
 

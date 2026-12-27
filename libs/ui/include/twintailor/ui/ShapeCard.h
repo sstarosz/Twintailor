@@ -45,8 +45,8 @@ public:
     // Whether the shape was drawn just before the card opened, and Escape takes it back.
     bool isJustDrawn() const { return m_justDrawn; }
     // The field of the shape's number at this place in the layer's order.
-    ValueField* numberField(std::size_t place) const { return m_entries.at(place).field; }
-    std::size_t numbers() const { return m_entries.size(); }
+    ValueField* numberField(std::size_t place) const { return entries().at(place).field; }
+    std::size_t numbers() const { return entries().size(); }
     QToolButton* radiusButton() const { return m_radius; }
     QToolButton* diameterButton() const { return m_diameterButton; }
     QToolButton* circumferenceButton() const { return m_circumferenceButton; }

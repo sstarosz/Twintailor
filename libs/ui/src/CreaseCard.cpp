@@ -30,8 +30,8 @@ CreaseCard::CreaseCard(QWidget* parent) : CardFor("crease", {}, parent) {
     addApplyAndCancel(bar);
     m_remove = addButton(bar, "creaseRemove", "Delete", {});
     connect(m_remove, &QToolButton::clicked, this, [this] {
-        if (m_what) {
-            remove(m_what->layer);
+        if (what()) {
+            remove(what()->layer);
         }
     });
 }
@@ -43,11 +43,11 @@ void CreaseCard::open(const session::Outcome::CreaseField& what,
          {std::tuple{m_angle, what.angle, shown.angle}, {m_hold, what.hold, shown.hold}, {m_opens, what.opens, shown.opens}}) {
         put(field, id, limited.at(id.index).limits, text);
     }
-    m_caption->setText(what.ofPleat ? "Fold of a pleat · Enter keeps · Esc takes the changes back"
-                                    : "Crease · Enter keeps · Esc takes the changes back");
+    setCaption(what.ofPleat ? "Fold of a pleat · Enter keeps · Esc takes the changes back"
+                            : "Crease · Enter keeps · Esc takes the changes back");
     m_remove->setToolTip(what.ofPleat ? "Take this fold's own crease away: it is pressed as its Pleats layer says"
                                       : "Take the crease away: the cloth bends at the line as anywhere else");
-    m_what = what;
+    setWhat(what);
     openAt(*m_angle);
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 // Once a dragged number moves, the pointer is hidden and held still, so that a drag has no screen's edge.
 
+#include <cstdint>
 #include <QLineEdit>
 #include <QStringList>
 #include <optional>
@@ -15,7 +16,7 @@ struct Result;
 }  // namespace twintailor
 
 namespace twintailor::session {
-enum class DragPhase;
+enum class DragPhase : uint8_t;
 }  // namespace twintailor::session
 
 namespace twintailor::ui {

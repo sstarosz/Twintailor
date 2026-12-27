@@ -48,7 +48,8 @@ std::vector<Vec2> placed(const EdgeOnTable& edgeAt,
     if (edge.size() < 2) {
         return {};
     }
-    const double low = std::min(part.from, part.to), high = std::max(part.from, part.to);
+    const double low = std::min(part.from, part.to);
+    const double high = std::max(part.from, part.to);
     if (low <= 0.0 && high >= 1.0) {  // the whole edge, as most seams sew
         if (part.backwards()) {
             std::ranges::reverse(edge);
@@ -102,7 +103,8 @@ public:
         share = std::clamp(share, 0.0, 1.0);
         const auto found = next ? std::ranges::upper_bound(m_ends, share) : std::ranges::lower_bound(m_ends, share);
         const std::size_t i = std::min(static_cast<std::size_t>(found - m_ends.begin()), m_ends.size() - 1);
-        const double from = i == 0 ? 0.0 : m_ends[i - 1], span = m_ends[i] - from;
+        const double from = i == 0 ? 0.0 : m_ends[i - 1];
+        const double span = m_ends[i] - from;
         const std::vector<double>& run = m_runs[i];
         const std::vector<Vec2>& line = (*m_along)[i];
         const double target = (span > 0.0 ? (share - from) / span : 0.0) * run.back();
@@ -141,13 +143,14 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt,
     if (!whole || a.empty() || b.empty()) {
         return seam;
     }
-    const std::pair<Vec2, Vec2> starts{along[0].front().front(), along[1].front().front()},
-        ends{along[0].back().back(), along[1].back().back()};
+    const std::pair<Vec2, Vec2> starts{along[0].front().front(), along[1].front().front()};
+    const std::pair<Vec2, Vec2> ends{along[0].back().back(), along[1].back().back()};
     seam.fromOnePlace = length(starts.first - starts.second) < samePlace || length(ends.first - ends.second) < samePlace;
     if (!seam.fromOnePlace) {
         seam.links = {starts, ends};
     }
-    const SideOnTable first(a, along[0]), second(b, along[1]);
+    const SideOnTable first(a, along[0]);
+    const SideOnTable second(b, along[1]);
     // Where a part ends and where the next starts, each to its place on the other side: one link where the two are
     // one place on the table, two where they lie apart, as on two panels.
     const auto link = [&](double share) {
@@ -245,8 +248,10 @@ std::vector<TableSeam> tableSeams(const Document& doc,
             continue;
         }
         const auto second = std::ranges::find(seam.parts, true, &TableSeam::Part::sideB);
-        const Vec2 startA = seam.parts.front().along.front(), endA = std::prev(second)->along.back();
-        const Vec2 startB = second->along.front(), endB = seam.parts.back().along.back();
+        const Vec2 startA = seam.parts.front().along.front();
+        const Vec2 endA = std::prev(second)->along.back();
+        const Vec2 startB = second->along.front();
+        const Vec2 endB = seam.parts.back().along.back();
         if (length(startA - startB) < samePlace) {
             openings.insert(openings.end(), {endA, endB});
         } else {
@@ -269,8 +274,10 @@ std::optional<SeamId> seamAt(std::span<const TableSeam> seams,
                              Vec2 at,
                              double reach,
                              Links links) {
-    std::optional<SeamId> byPart, byLink;
-    double partOff = reach, linkOff = reach;
+    std::optional<SeamId> byPart;
+    std::optional<SeamId> byLink;
+    double partOff = reach;
+    double linkOff = reach;
     for (const TableSeam& seam : seams) {
         for (const TableSeam::Part& part : seam.parts) {
             for (std::size_t i = 1; i < part.along.size(); ++i) {

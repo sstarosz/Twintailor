@@ -412,7 +412,8 @@ int main(int argc,
             emit window.outliner()->panelShownChanged(panel, on);
         };
         const auto of = [&](PanelId panel, const char* garment) { return doc.get(panel).name.contains(garment); };
-        std::vector<PanelId> shirt, skirt;
+        std::vector<PanelId> shirt;
+        std::vector<PanelId> skirt;
         for (const PanelId panel : doc.panels()) {
             if (!of(panel, "jacket")) {
                 (of(panel, "skirt") || of(panel, "waistband") ? skirt : shirt).push_back(panel);

@@ -24,7 +24,8 @@ bool reaches(std::span<const Vec2> along,
                      {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
     // Whether the line from a to b has a point in the box.
     const auto crosses = [&box](Vec2 a, Vec2 b) {
-        double enter = 0.0, leave = 1.0;  // the part of the line that is between both pairs of sides
+        double enter = 0.0;
+        double leave = 1.0;  // the part of the line that is between both pairs of sides
         const auto between = [&](double start, double run, double low, double high) {
             if (run == 0.0) {
                 return start >= low && start <= high;

@@ -81,7 +81,8 @@ TEST_CASE("an arc can become a free curve that follows it") {
     if (!follow) {
         return;
     }
-    const Vec2 start = shape.vertices[arc.start].position, end = shape.vertices[arc.end].position;
+    const Vec2 start = shape.vertices[arc.start].position;
+    const Vec2 end = shape.vertices[arc.end].position;
     doc.add(panel, Bezier{.edge = circle.arc(),
                           .startHandle = {follow->control1.x - start.x, follow->control1.y - start.y},
                           .endHandle = {follow->control2.x - end.x, follow->control2.y - end.y}});
@@ -152,7 +153,8 @@ TEST_CASE("a pleat a split goes through says its stitches in both pieces: the on
     const Pleat* const withFold = split(piece, 0);
     const Pleat* const withLine = split(panel, 2);
     REQUIRE((withFold && withLine));
-    const std::vector<PleatStitches> one = stitchesOf(*withFold), other = stitchesOf(*withLine);
+    const std::vector<PleatStitches> one = stitchesOf(*withFold);
+    const std::vector<PleatStitches> other = stitchesOf(*withLine);
     REQUIRE((one.size() == 1 && other.size() == 1));
     EXPECT((one[0].fold == other[0].fold && one[0].laidOn == other[0].laidOn), "both pieces say the same stretch");
     EXPECT((std::abs(length(one[0].fold[1] - one[0].fold[0]) - 8.0) < 1e-9), "8 cm down, as a whole pleat's");

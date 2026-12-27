@@ -14,7 +14,8 @@ TEST_CASE("angles go from degrees to radians and back") {
 }
 
 TEST_CASE("vectors in the plane add, scale and multiply") {
-    const Vec2 a{3.0, 4.0}, b{1.0, 2.0};
+    const Vec2 a{3.0, 4.0};
+    const Vec2 b{1.0, 2.0};
     EXPECT((a + b == Vec2{4.0, 6.0}), "added");
     EXPECT((a - b == Vec2{2.0, 2.0}), "taken away");
     EXPECT((a * 2.0 == Vec2{6.0, 8.0}), "scaled");
@@ -42,7 +43,8 @@ TEST_CASE("a direction in the plane has an angle, a length of one and a left") {
 }
 
 TEST_CASE("vectors in space add, scale and multiply") {
-    const Vec3 a{1.0, 0.0, 0.0}, b{0.0, 1.0, 0.0};
+    const Vec3 a{1.0, 0.0, 0.0};
+    const Vec3 b{0.0, 1.0, 0.0};
     EXPECT((a + b == Vec3{1.0, 1.0, 0.0}), "added");
     EXPECT((a - b == Vec3{1.0, -1.0, 0.0}), "taken away");
     EXPECT((a * 3.0 == Vec3{3.0, 0.0, 0.0}), "scaled");
@@ -71,7 +73,8 @@ TEST_CASE("a box holds all its points, grows to hold another, and has a middle")
 }
 
 TEST_CASE("a point's distance to a segment is to the nearest of its points, an end included") {
-    const Vec2 a{0.0, 0.0}, b{10.0, 0.0};
+    const Vec2 a{0.0, 0.0};
+    const Vec2 b{10.0, 0.0};
     EXPECT_NEAR(distanceToSegment({4.0, 3.0}, a, b), 3.0, "square to it");
     EXPECT_NEAR(distanceToSegment({13.0, 4.0}, a, b), 5.0, "beyond an end, to that end");
     EXPECT_NEAR(distanceToSegment({-3.0, -4.0}, a, b), 5.0, "and before the other");

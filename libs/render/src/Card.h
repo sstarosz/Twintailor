@@ -6,23 +6,22 @@
 #include <string>
 #include <utility>  // before Vulkan-Hpp: some of its versions use std::exchange without it
 
-// Vulkan's functions are found when the program runs (vk::raii::Context
-// loads the library), so nothing is linked against Vulkan.
 #include <vulkan/vulkan_raii.hpp>
 
 namespace twintailor::render {
 
-struct Card {
-    vk::raii::Context context;  // making a Card loads Vulkan, and throws where there is none
-    vk::raii::Instance instance{nullptr};
-    vk::raii::PhysicalDevice physical{nullptr};
-    vk::raii::Device device{nullptr};
-    vk::raii::Queue queue{nullptr};
-    std::uint32_t family = 0;
-    vk::Format depthFormat = vk::Format::eUndefined;
-    float widestLine = 1.0F;        // pixels
-    bool drawsWires = false;        // a triangle as its three sides
-    bool drawsIntoWindows = false;  // it was opened for windows, and the driver offers what that needs
+class Card {
+public:
+    const vk::raii::Instance& instance() const { return m_instance; }
+    const vk::raii::PhysicalDevice& physical() const { return m_physical; }
+    const vk::raii::Device& device() const { return m_device; }
+    const vk::raii::Queue& queue() const { return m_queue; }
+    std::uint32_t family() const { return m_family; }
+    vk::Format depthFormat() const { return m_depthFormat; }
+    float widestLine() const { return m_widestLine; }  // pixels
+    bool drawsWires() const { return m_drawsWires; }   // a triangle as its three sides
+    // It was opened for windows, and the driver offers what that needs.
+    bool drawsIntoWindows() const { return m_drawsIntoWindows; }
 
     // Chooses a card, a real one before a software one, and gets it ready; with
     // `forWindows`, for drawing into windows too. On failure, why.
@@ -59,6 +58,16 @@ private:
                   vk::Semaphore then);
     void waitFor(vk::Semaphore signalled) const;  // takes a signal, with no commands
 
+    vk::raii::Context m_context;  // making a Card loads Vulkan, and throws where there is none
+    vk::raii::Instance m_instance{nullptr};
+    vk::raii::PhysicalDevice m_physical{nullptr};
+    vk::raii::Device m_device{nullptr};
+    vk::raii::Queue m_queue{nullptr};
+    std::uint32_t m_family = 0;
+    vk::Format m_depthFormat = vk::Format::eUndefined;
+    float m_widestLine = 1.0F;
+    bool m_drawsWires = false;
+    bool m_drawsIntoWindows = false;
     vk::raii::CommandPool m_pool{nullptr};
     vk::raii::CommandBuffer m_commands{nullptr};
     vk::raii::Fence m_done{nullptr};

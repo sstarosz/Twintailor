@@ -657,7 +657,7 @@ Expr readExpr(Words& words,
     }
     const std::string head = words.word();
     if (head == "n") {
-        return Expr(words.real());
+        return {words.real()};
     }
     if (head == "p") {
         return Expr(Param{words.id()});
@@ -1523,7 +1523,7 @@ std::variant<SavedScene, FileError> fromText(std::string_view text) { return Rea
 
 //----------------------------------------------------------------------------
 // Saving a file to disk and opening one. Writing asks the system, and not the
-// standard library, which cannot wait for the disk (decision 0046).
+// standard library, which cannot wait for the disk.
 
 namespace {
 
@@ -1614,7 +1614,7 @@ bool replaceFile(const std::filesystem::path& from,
 
 }  // namespace
 
-std::filesystem::path filePath(std::string_view utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
+std::filesystem::path filePath(std::string_view utf8) { return {std::u8string(utf8.begin(), utf8.end())}; }
 
 std::string writeFile(const std::string& path,
                       std::string_view text) {

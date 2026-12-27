@@ -39,7 +39,9 @@ TEST_CASE("a rectangle is covered by triangles") {
     EXPECT((longestSide(mesh) < 2.0 * 2.0), "no triangle is much larger than asked");
     EXPECT((mesh.points.size() > 250 && mesh.points.size() < 450), "about one particle per 3.5 square cm");
     for (const auto& t : mesh.triangles) {
-        const Vec2 a = mesh.points[t[0]], b = mesh.points[t[1]], c = mesh.points[t[2]];
+        const Vec2 a = mesh.points[t[0]];
+        const Vec2 b = mesh.points[t[1]];
+        const Vec2 c = mesh.points[t[2]];
         if ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y) <= 0.0) {
             EXPECT((false), "every triangle is counter-clockwise");
             break;
@@ -116,11 +118,13 @@ TEST_CASE("curved and hollow panels mesh") {
 
     const double discArea = pi * 20 * 20;
     EXPECT((std::abs(cloth.find(disc)->area() - discArea) < 0.01 * discArea), "the disc within 1% of its area");
-    const double inner = 70.0 / (2 * pi), outer = inner + 30;
+    const double inner = 70.0 / (2 * pi);
+    const double outer = inner + 30;
     const double ringArea = pi * (outer * outer - inner * inner);
     EXPECT((std::abs(cloth.find(ring)->area() - ringArea) < 0.01 * ringArea), "the full ring within 1%: its hole is left open");
     EXPECT((cloth.find(ring)->edges.size() == 2), "a full ring has two edges; its slit is closed up");
-    const double halfInner = 70.0 / pi, halfOuter = halfInner + 30;
+    const double halfInner = 70.0 / pi;
+    const double halfOuter = halfInner + 30;
     const double halfArea = pi / 2 * (halfOuter * halfOuter - halfInner * halfInner);
     EXPECT((std::abs(cloth.find(half)->area() - halfArea) < 0.01 * halfArea), "half a ring within 1%");
 }
@@ -192,7 +196,8 @@ TEST_CASE("sewn edges pair up") {
     EXPECT((bandMesh.problem.empty() && skirtMesh.problem.empty()), "both still mesh");
     // The band's bottom runs left to right, the skirt's top right to left: start meets end.
     const Stitch first = cloth.stitches.front();
-    const Vec2 onBand = bandMesh.points[first.pointA], onSkirt = skirtMesh.points[first.pointB];
+    const Vec2 onBand = bandMesh.points[first.pointA];
+    const Vec2 onSkirt = skirtMesh.points[first.pointB];
     EXPECT((std::abs(onBand.x) < 1e-9 && std::abs(onSkirt.x) < 1e-9), "the band's left end meets the skirt's left end");
 
     doc.set(seam, Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({skirt, skirtRect.top()})}});
@@ -301,8 +306,8 @@ TEST_CASE("a band sewn to two edges has a particle where they meet, and its stit
            "the band's bottom has a particle at its middle");
     bool walked = !cloth.stitches.empty();
     for (const Stitch& stitch : cloth.stitches) {
-        const double onBand = cloth.panels[stitch.panelA].points[stitch.pointA].x,
-                     onOther = cloth.panels[stitch.panelB].points[stitch.pointB].x;
+        const double onBand = cloth.panels[stitch.panelA].points[stitch.pointA].x;
+        const double onOther = cloth.panels[stitch.panelB].points[stitch.pointB].x;
         const bool toFront = cloth.panels[stitch.panelB].panel == front;
         walked = walked && std::abs(onBand - (toFront ? onOther : onOther + 30.0)) < 1e-6;
     }
@@ -375,7 +380,8 @@ TEST_CASE(
                "the hem is one line of particles through the foot");
         double widest = 0.0;
         for (const Stitch& s : cloth.stitches) {
-            const Vec2 a = mesh.points[s.pointA], b = mesh.points[s.pointB];
+            const Vec2 a = mesh.points[s.pointA];
+            const Vec2 b = mesh.points[s.pointB];
             EXPECT((std::abs(a.y - b.y) < 1e-6 && std::abs((a.x + b.x) / 2.0 - 20.0) < 1e-6), "each stitch goes straight across the dart");
             widest = std::max(widest, length(a - b));
         }
@@ -461,7 +467,8 @@ TEST_CASE(
     EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the widened panel");
     EXPECT((mesh.creases.size() == 4 && !mesh.hinges.empty()), "a crease for each of the two pleats' fold and inner fold");
     std::vector<double> lines;  // where the creases stand across the panel
-    bool back = true, each = true;
+    bool back = true;
+    bool each = true;
     for (const CreaseLine& crease : mesh.creases) {
         lines.push_back(crease.start.x);
         back = back && std::abs(std::abs(crease.angle) - 180.0) < 1e-9 && crease.across;
@@ -478,7 +485,8 @@ TEST_CASE(
         const EdgeParticles* along = mesh.along(edge);
         return along && std::ranges::any_of(along->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; });
     };
-    bool ends = true, across = false;
+    bool ends = true;
+    bool across = false;
     for (const double x : lines) {
         ends = ends && particleAt(rect.top(), x) && particleAt(rect.bottom(), x);
     }
@@ -496,7 +504,8 @@ TEST_CASE(
     const auto sewnTo = [&](double x) -> std::optional<Vec2> {
         for (const Stitch& stitch : cloth.stitches) {
             const bool onA = stitch.panelA == skirt;
-            const uint32_t own = onA ? stitch.pointA : stitch.pointB, other = onA ? stitch.pointB : stitch.pointA;
+            const uint32_t own = onA ? stitch.pointA : stitch.pointB;
+            const uint32_t other = onA ? stitch.pointB : stitch.pointA;
             const PanelMesh& otherPanel = cloth.panels[onA ? stitch.panelB : stitch.panelA];
             if (std::abs(mesh.points[own].x - x) < 1e-9 && std::abs(mesh.points[own].y - 20.0) < 1e-9) {
                 return otherPanel.points[other];
@@ -514,7 +523,8 @@ TEST_CASE(
     }
     EXPECT(shown, "nothing a pleat folds away is sewn");
     const auto onePlace = [&](double a, double b) {
-        const std::optional<Vec2> first = sewnTo(a), second = sewnTo(b);
+        const std::optional<Vec2> first = sewnTo(a);
+        const std::optional<Vec2> second = sewnTo(b);
         return first && second && length(*first - *second) < 1e-9;
     };
     EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
@@ -539,8 +549,8 @@ TEST_CASE(
     const double own = linesOf(shapes[panel].pleats[1]).fold[0].x;
     for (const CreaseLine& crease : mesh.creases) {
         // Each runs between the pleated edge, at y 20, and the side across.
-        const double atEdge = crease.start.y > crease.end.y ? crease.angle : crease.endAngle,
-                     across = crease.start.y > crease.end.y ? crease.endAngle : crease.angle;
+        const double atEdge = crease.start.y > crease.end.y ? crease.angle : crease.endAngle;
+        const double across = crease.start.y > crease.end.y ? crease.endAngle : crease.angle;
         if (std::abs(crease.start.x - own) < 1e-6) {
             EXPECT((std::abs(atEdge + 90.0) < 1e-9 && std::abs(across + 90.0) < 1e-9 && crease.hold == 1.0),
                    "the fold with a Crease of its own is a right angle all the way, held firmly");
@@ -609,8 +619,13 @@ TEST_CASE(
         }
         return found;
     };
-    const Stitched none = stitched(8, 0), half = stitched(8, 4), toTheHip = stitched(8, 8), past = stitched(8, 14), all = stitched(8, 100),
-                   noHip = stitched(0, 5), noHipAll = stitched(0, 20);
+    const Stitched none = stitched(8, 0);
+    const Stitched half = stitched(8, 4);
+    const Stitched toTheHip = stitched(8, 8);
+    const Stitched past = stitched(8, 14);
+    const Stitched all = stitched(8, 100);
+    const Stitched noHip = stitched(0, 5);
+    const Stitched noHipAll = stitched(0, 20);
     std::printf(
         "      stitched down: 4 of 8 cm reach %.2f (%zu stitches), 8: %.2f (%zu), 14: %.2f (%zu), all the way: %.2f (%zu); no hip line, 5 cm: %.2f (%zu)\n",
         half.reach, half.stitches, toTheHip.reach, toTheHip.stitches, past.reach, past.stitches, all.reach, all.stitches, noHip.reach,
@@ -657,12 +672,16 @@ TEST_CASE(
         }
         return share;
     };
-    bool creased = true, hanging = true, laidOn = true;
-    std::size_t stitched = 0, onTheFolds = 0;
+    bool creased = true;
+    bool hanging = true;
+    bool laidOn = true;
+    std::size_t stitched = 0;
+    std::size_t onTheFolds = 0;
     for (const Pleat& pleat : shapes.panels[0].pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
         for (const auto& [line, angle] : {std::pair{lines.fold, -180.0}, std::pair{lines.inner, 180.0}}) {
-            const auto above = has(line[0], line[1]), below = has(line[1], line[2]);
+            const auto above = has(line[0], line[1]);
+            const auto below = has(line[1], line[2]);
             creased = creased && above != mesh.creases.end() && below != mesh.creases.end() && above->angle == angle &&
                       below->angle == angle && above->hold == 1.0;
             hanging = hanging && creased && below->across && !above->across;
@@ -728,13 +747,17 @@ TEST_CASE(
     const PanelMesh& rest = *cloth.find(panel);
     const PanelMesh& cutOff = *cloth.find(piece);
     REQUIRE((rest.problem.empty() && cutOff.problem.empty()));
-    const auto restIs = static_cast<uint32_t>(&rest - cloth.panels.data()), pieceIs = static_cast<uint32_t>(&cutOff - cloth.panels.data());
-    std::size_t down8 = 0, layers = 0;
-    bool asFarDown = true, inPlace = true;
+    const auto restIs = static_cast<uint32_t>(&rest - cloth.panels.data());
+    const auto pieceIs = static_cast<uint32_t>(&cutOff - cloth.panels.data());
+    std::size_t down8 = 0;
+    std::size_t layers = 0;
+    bool asFarDown = true;
+    bool inPlace = true;
     for (const Stitch& stitch : cloth.stitches) {
         // A stitch that holds the fold down goes from the line it is laid on, in the rest, to the fold, in the piece.
         if (stitch.seam == SeamId{} && stitch.panelA == restIs && stitch.panelB == pieceIs) {
-            const Vec2 on = cutOff.points[stitch.pointB], under = rest.points[stitch.pointA];
+            const Vec2 on = cutOff.points[stitch.pointB];
+            const Vec2 under = rest.points[stitch.pointA];
             ++down8;
             asFarDown =
                 asFarDown && std::abs(on.x - lines.fold[0].x) < 1e-6 && std::abs(under.x - lines.laidOn[0].x) < 1e-6 &&
@@ -745,7 +768,8 @@ TEST_CASE(
         if (stitch.panelA != pieceIs || stitch.panelB != restIs) {
             continue;
         }
-        const Vec2 on = cutOff.points[stitch.pointA], under = rest.points[stitch.pointB];
+        const Vec2 on = cutOff.points[stitch.pointA];
+        const Vec2 under = rest.points[stitch.pointB];
         if (stitch.seam == waist && stitch.under != 0.0) {
             ++layers;
             // The layer in the rest lies two layers under the piece's face, as far from the fold as from the line it is laid on.
@@ -856,11 +880,11 @@ TEST_CASE(
                "its particles lie on the line");
         std::size_t triangles = 0;
         for (const auto& t : mesh.triangles) {
-            const bool hasA = t[0] == hinge.a || t[1] == hinge.a || t[2] == hinge.a,
-                       hasB = t[0] == hinge.b || t[1] == hinge.b || t[2] == hinge.b;
-            triangles += hasA && hasB;
+            const bool hasA = t[0] == hinge.a || t[1] == hinge.a || t[2] == hinge.a;
+            const bool hasB = t[0] == hinge.b || t[1] == hinge.b || t[2] == hinge.b;
+            triangles += static_cast<std::size_t>(hasA && hasB);
         }
-        shared += triangles == 2;
+        shared += static_cast<std::size_t>(triangles == 2);
     }
     EXPECT((shared == mesh.hinges.size()), "no triangle lies across the line");
 }
@@ -916,11 +940,15 @@ TEST_CASE(
     REQUIRE(mesh.problem.empty());
     const auto skirt = static_cast<uint32_t>(&mesh - cloth.panels.data());
     const double layer = apartWhenTouching(doc.get(FabricId{}).thickness, doc.get(FabricId{}).thickness);
-    std::size_t through = 0, hidden = 0, sewn = 0;
+    std::size_t through = 0;
+    std::size_t hidden = 0;
+    std::size_t sewn = 0;
     bool inPlace = true;
     for (const Pleat& pleat : shapes[panel].pleats) {
         const PleatLines lines = linesOf(pleat);
-        const Vec2 fold = lines.fold[0], inner = lines.inner[0], laidOn = lines.laidOn[0];
+        const Vec2 fold = lines.fold[0];
+        const Vec2 inner = lines.inner[0];
+        const Vec2 laidOn = lines.laidOn[0];
         const double away = fold.x > inner.x ? 1.0 : -1.0;  // the cloth that shows lies on this side of the fold
         // The particles of the pleated edge inside the pleat: past the fold, up to the line it is laid on.
         for (uint32_t i = 0; i < mesh.points.size(); ++i) {
@@ -939,7 +967,8 @@ TEST_CASE(
             if (stitch.under == 0.0 || stitch.panelA != skirt) {
                 continue;
             }
-            const Vec2 shows = mesh.points[stitch.pointA], under = mesh.points[stitch.pointB];
+            const Vec2 shows = mesh.points[stitch.pointA];
+            const Vec2 under = mesh.points[stitch.pointB];
             const double along = (shows.x - fold.x) * away;
             if (along < -1e-6 || along > 3.0 + 1e-6 || (under.x - laidOn.x) * away < -1e-6 || (under.x - fold.x) * away > 1e-6) {
                 continue;  // another pleat's
@@ -965,10 +994,12 @@ TEST_CASE(
     // Pleats 3 cm deep whose faces are 3 cm wide: 1.5 cm of the last one's layers lies under its own panel, and 1.5 cm under the next.
     for (const bool closed : {true, false}) {
         Document doc;
-        const PanelId left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right"}), band = doc.add(Panel{.name = "band"});
-        const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 9_cm, .height = 20_cm}),
-                          rightRect = doc.add(right, Rect{.width = 9_cm, .height = 20_cm}),
-                          bandRect = doc.add(band, Rect{.width = 18_cm, .height = 4_cm});
+        const PanelId left = doc.add(Panel{.name = "left"});
+        const PanelId right = doc.add(Panel{.name = "right"});
+        const PanelId band = doc.add(Panel{.name = "band"});
+        const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 9_cm, .height = 20_cm});
+        const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 9_cm, .height = 20_cm});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 18_cm, .height = 4_cm});
         doc.add(left, Pleats{.edge = leftRect.top(), .count = 3, .depth = 3_cm});
         doc.add(right, Pleats{.edge = rightRect.top(), .count = 3, .depth = 3_cm});
         if (closed) {
@@ -980,8 +1011,8 @@ TEST_CASE(
         const Result shapes = evaluate(doc);
         REQUIRE(shapes.ok());
         const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
-        const auto leftIndex = static_cast<uint32_t>(cloth.find(left) - cloth.panels.data()),
-                   rightIndex = static_cast<uint32_t>(cloth.find(right) - cloth.panels.data());
+        const auto leftIndex = static_cast<uint32_t>(cloth.find(left) - cloth.panels.data());
+        const auto rightIndex = static_cast<uint32_t>(cloth.find(right) - cloth.panels.data());
         const double layer = apartWhenTouching(doc.get(FabricId{}).thickness, doc.get(FabricId{}).thickness);
         const auto sewnUnder = [&](uint32_t shows, uint32_t under) {
             return std::ranges::count_if(cloth.stitches, [&](const Stitch& stitch) {
@@ -989,7 +1020,8 @@ TEST_CASE(
                        (std::abs(stitch.under - layer) < 1e-9 || std::abs(stitch.under - 2.0 * layer) < 1e-9);
             });
         };
-        const auto one = sewnUnder(leftIndex, rightIndex), two = sewnUnder(rightIndex, leftIndex);
+        const auto one = sewnUnder(leftIndex, rightIndex);
+        const auto two = sewnUnder(rightIndex, leftIndex);
         std::printf("      pleats of two panels on a band %s: %td and %td stitches through layers go from one panel to the other\n",
                     closed ? "sewn round" : "that is open", one, two);
         EXPECT((std::max(one, two) >= 4),
@@ -1014,7 +1046,9 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
     const auto bandIndex = static_cast<uint32_t>(cloth.find(band) - cloth.panels.data());
     // Where one pleat ends and the next begins, a particle of the band is sewn to both sides of the 5 cm of
     // cloth inside the pleat, give or take the quarter of the particle distance a cut may be off.
-    std::size_t sewn = 0, acrossAPleat = 0, twoPlaces = 0;
+    std::size_t sewn = 0;
+    std::size_t acrossAPleat = 0;
+    std::size_t twoPlaces = 0;
     for (const Stitch& one : cloth.stitches) {
         for (const Stitch& other : cloth.stitches) {
             // The skirt's edge laps under the band's: those are the stitches edge to edge.
@@ -1036,8 +1070,8 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
 
 TEST_CASE("each panel's cloth is as thick as the fabric it is cut from") {
     Document doc;
-    const PanelId thin = doc.add(Panel{.name = "thin"}),
-                  thick = doc.add(Panel{.name = "thick", .fabric = doc.add(Fabric{.thickness = 0.4})});
+    const PanelId thin = doc.add(Panel{.name = "thin"});
+    const PanelId thick = doc.add(Panel{.name = "thick", .fabric = doc.add(Fabric{.thickness = 0.4})});
     for (const PanelId panel : {thin, thick}) {
         doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
     }
@@ -1060,9 +1094,12 @@ TEST_CASE(
     const OpRef<Rect> plainRect = doc.add(plain, Rect{.width = 24_cm, .height = 4_cm});
     const SeamId flat = doc.add(Seam::between({band, bandRect.top()}, {plain, plainRect.bottom()}));
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
-    const auto bandIndex = static_cast<uint32_t>(cloth.find(band) - cloth.panels.data()),
-               skirtIndex = static_cast<uint32_t>(cloth.find(panel) - cloth.panels.data());
-    std::size_t lapped = 0, edgeToEdge = 0, throughLayers = 0, plainStitches = 0;
+    const auto bandIndex = static_cast<uint32_t>(cloth.find(band) - cloth.panels.data());
+    const auto skirtIndex = static_cast<uint32_t>(cloth.find(panel) - cloth.panels.data());
+    std::size_t lapped = 0;
+    std::size_t edgeToEdge = 0;
+    std::size_t throughLayers = 0;
+    std::size_t plainStitches = 0;
     bool underTheBand = true;
     for (const Stitch& stitch : cloth.stitches) {
         if (stitch.seam == flat) {
@@ -1129,12 +1166,14 @@ TEST_CASE("a seam's fold that opens gives its stitches less and less fold toward
 TEST_CASE("a panel that keeps its particles has them whatever is done to the panels sewn to it, and is sewn at every one of them") {
     // A sleeve's cap sewn to two edges of different panels that meet at a shoulder, and a band sewn to both of those.
     Document doc;
-    const PanelId sleeve = doc.add(Panel{.name = "sleeve"}), front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"}),
-                  band = doc.add(Panel{.name = "band"});
+    const PanelId sleeve = doc.add(Panel{.name = "sleeve"});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> cap = doc.add(sleeve, Rect{.width = 40_cm, .height = 20_cm});
     doc.add(sleeve, Curve{.edge = cap.top(), .bulge = 5_cm});
-    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm}),
-                      backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
     doc.add(Seam{.a = {SeamStretch::whole({sleeve, cap.top()}, false)},
                  .b = {SeamStretch::whole({front, frontRect.bottom()}), SeamStretch::whole({back, backRect.bottom()})}});
@@ -1197,9 +1236,10 @@ TEST_CASE("a panel that keeps its particles has them whatever is done to the pan
 
 TEST_CASE("a panel that keeps its particles is meshed anew once its own outline or particle distance is another") {
     Document doc;
-    const PanelId kept = doc.add(Panel{.name = "kept"}), other = doc.add(Panel{.name = "other"});
-    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 20_cm, .height = 30_cm}),
-                      otherRect = doc.add(other, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 20_cm, .height = 30_cm});
     doc.add(Seam::between({kept, rect.right()}, {other, otherRect.left()}));
     const ClothMesh before = meshOf(doc, evaluate(doc));
     const auto asAnew = [&](const Document& changed) {
@@ -1220,16 +1260,18 @@ TEST_CASE("a panel that keeps its particles is meshed anew once its own outline 
 
 TEST_CASE("a seam sewn anew to part of an edge that keeps its particles starts and ends at the nearest of them") {
     Document doc;
-    const PanelId kept = doc.add(Panel{.name = "kept"}), pocket = doc.add(Panel{.name = "pocket"});
-    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm}),
-                      pocketRect = doc.add(pocket, Rect{.width = 15_cm, .height = 5_cm});
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const PanelId pocket = doc.add(Panel{.name = "pocket"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<Rect> pocketRect = doc.add(pocket, Rect{.width = 15_cm, .height = 5_cm});
     const ClothMesh before = meshOf(doc, evaluate(doc));
     doc.add(Seam{.a = {{kept, {rect.bottom(), 0.27}, {rect.bottom(), 0.64}, true}},
                  .b = {SeamStretch::whole({pocket, pocketRect.top()}, false)}});
     const ClothMesh now = meshOf(doc, evaluate(doc), {.before = &before, .kept = {kept}});
     EXPECT((now.find(kept)->points == before.find(kept)->points), "it keeps them");
     // 10.8 cm to 25.6 cm, with a particle every 2 cm.
-    double first = 1e9, last = -1e9;
+    double first = 1e9;
+    double last = -1e9;
     for (const Stitch& stitch : now.stitches) {
         first = std::min(first, now.panels[stitch.panelA].points[stitch.pointA].x),
         last = std::max(last, now.panels[stitch.panelA].points[stitch.pointA].x);

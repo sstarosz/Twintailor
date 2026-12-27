@@ -120,7 +120,8 @@ void addLine(Surface& into,
         if (i + 1 == line.size()) {
             break;
         }
-        const Vec2 a = line[i], b = line[i + 1];
+        const Vec2 a = line[i];
+        const Vec2 b = line[i + 1];
         const double reach = std::hypot(b.x - a.x, b.y - a.y);
         if (reach < 1e-9) {
             continue;
@@ -208,8 +209,10 @@ void addLabels(std::vector<Surface>& overlay,
                             .right = view.right * unit,
                             .up = view.up * unit};
         const Writing back{.origin = words.origin - nearer, .right = words.right, .up = words.up};
-        const double stroke = strokePixels / textPixels * gridHeight, edge = outlinePixels / textPixels * gridHeight;
-        Surface outline{.colour = outlineColour, .lit = false}, text{.colour = label.colour, .lit = false};
+        const double stroke = strokePixels / textPixels * gridHeight;
+        const double edge = outlinePixels / textPixels * gridHeight;
+        Surface outline{.colour = outlineColour, .lit = false};
+        Surface text{.colour = label.colour, .lit = false};
         for (const auto& [glyph, start] : placed) {
             for (const Line& line : glyph.lines) {
                 Line moved;

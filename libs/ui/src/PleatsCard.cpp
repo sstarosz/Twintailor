@@ -28,7 +28,7 @@ PleatsCard::PleatsCard(QWidget* parent) : CardFor("pleats", "Pleats · Enter kee
     const auto kind = [&](Pleats::Kind which, const char* name, const char* word, const char* tip) {
         QToolButton* button = addChoice(laid, name, word, tip);
         connect(button, &QToolButton::clicked, this, [this, which] {
-            if (m_what) {
+            if (what()) {
                 emit kindChosen(which);
             }
             m_count->setFocus();
@@ -92,7 +92,7 @@ void PleatsCard::open(const session::Outcome::PleatsField& what,
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
-    m_what = what;
+    setWhat(what);
     openAt(*m_count);
 }
 

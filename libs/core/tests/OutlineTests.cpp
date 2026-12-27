@@ -316,7 +316,8 @@ TEST_CASE("a corner is moved with the curves on it: a big arc, two corners of on
     Document flat;
     const PanelId flatPanel = flat.add(Panel{.name = "slice"});
     const OpRef<Circle> half = flat.add(flatPanel, Circle{.radius = 10_cm, .sweep = 90_deg});
-    const Vec2 start = evaluate(flat)[flatPanel].position(half.start()), end = evaluate(flat)[flatPanel].position(half.end());
+    const Vec2 start = evaluate(flat)[flatPanel].position(half.start());
+    const Vec2 end = evaluate(flat)[flatPanel].position(half.end());
     const OpRef<AdjustPoint> onto =
         flat.add(flatPanel, AdjustPoint{.corner = half.start(), .dx = Expr(end.x - start.x), .dy = Expr(end.y - start.y)});
     const Result refused = evaluate(flat);

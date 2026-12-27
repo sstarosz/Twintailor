@@ -37,7 +37,7 @@ LengthCard::LengthCard(QWidget* parent) : CardFor("length", {}, parent) {
     bar->addWidget(m_scope);
     addApplyAndCancel(bar, "Cancel · Esc");
     connect(m_scope, &QComboBox::activated, this, [this](int chosen) {
-        if (m_what) {
+        if (what()) {
             emit scopeChosen(chosen == 0);
         }
         m_field->setFocus();
@@ -46,8 +46,8 @@ LengthCard::LengthCard(QWidget* parent) : CardFor("length", {}, parent) {
 
 void LengthCard::open(const session::Outcome::LengthField& what,
                       const QString& text) {
-    m_what = what;
-    m_caption->setText(QString::fromStdString(what.caption));
+    setWhat(what);
+    setCaption(QString::fromStdString(what.caption));
     const QString name = QString::fromStdString(what.parameterName);
     m_named->setText(name + " =");
     m_named->setToolTip(

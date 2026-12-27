@@ -57,7 +57,8 @@ std::vector<Plane> planesOf(const Gizmo& gizmo);
 constexpr std::array<Vec3, 4> planeCorners(const Gizmo& gizmo,
                                            const Seen& seen,
                                            const Plane& plane) {
-    const Vec3 a = plane.a, b = plane.b;
+    const Vec3 a = plane.a;
+    const Vec3 b = plane.b;
     const Vec3 middle = gizmo.centre + (a + b) * (seen.arrow * 0.3);
     const double half = seen.arrow * 0.09;
     return {middle - a * half - b * half, middle + a * half - b * half, middle + a * half + b * half, middle - a * half + b * half};

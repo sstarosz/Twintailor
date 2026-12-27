@@ -35,7 +35,8 @@ double width(const Editor& editor,
 TEST_CASE("a change is made and the outlines follow it") {
     OnePanel start;
     Editor editor(start.doc);
-    const auto versionBefore = editor.version(), shapesBefore = editor.shapesVersion();
+    const auto versionBefore = editor.version();
+    const auto shapesBefore = editor.shapesVersion();
     const auto done = editor.change([&](Document& doc) { doc.set(start.waist, Expr(90)); });
     EXPECT(done.has_value(), "the change is made");
     EXPECT_NEAR(width(editor, start.panel, start.rect), 90.0, "the band follows the waist");
@@ -228,7 +229,8 @@ TEST_CASE("a panel gets its place in space once; then the table no longer moves 
     EXPECT((editor.document().get(start.panel).arrangement == first), "which undo takes back");
 
     // A base for instances is never in space, and a panel without an outline has nowhere to stand.
-    PanelId base, empty;
+    PanelId base;
+    PanelId empty;
     REQUIRE(editor.change(
         [&](Document& doc) {
             base = doc.add(Panel{.name = "base", .construction = true});

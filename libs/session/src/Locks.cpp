@@ -202,7 +202,7 @@ std::string lockOf(const Document& doc,
         return exactCopyLock(doc, *instance);
     }
     // The operation that made the corner decides where it is, unless it shapes the source of an instance.
-    const bool sourceMadeIt = instance && doc.contains(drawn.op) && !(doc.panelOf(drawn.op) == panel);
+    const bool sourceMadeIt = instance != nullptr && doc.contains(drawn.op) && !(doc.panelOf(drawn.op) == panel);
     if (doc.contains(drawn.op) && !sourceMadeIt && usesAFormula(doc.get(drawn.op))) {
         return lockedBy(doc, doc.get(drawn.op), "this corner's position comes from");
     }

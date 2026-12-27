@@ -111,7 +111,8 @@ ValueField::ValueField(Unit unit,
 QSize ValueField::sizeHint() const {
     // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
     ensurePolished();
-    const QMargins text = textMargins(), contents = contentsMargins();
+    const QMargins text = textMargins();
+    const QMargins contents = contentsMargins();
     const int room =
         fontMetrics().horizontalAdvance(QStringLiteral("-000.00")) + 4 + text.left() + text.right() + contents.left() + contents.right();
     QStyleOptionFrame option;

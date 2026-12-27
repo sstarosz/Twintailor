@@ -122,7 +122,8 @@ TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found
     // strip along the crease.
     Surface cloth = square(40.0F, 0.0F, PanelId{3});
     const auto between = [&](std::uint32_t from, std::uint32_t to) {
-        const Point a = cloth.points[from], b = cloth.points[to];
+        const Point a = cloth.points[from];
+        const Point b = cloth.points[to];
         cloth.points.push_back({a.x + (b.x - a.x) * 0.1F, a.y + (b.y - a.y) * 0.1F, a.z});
         cloth.normals.push_back(cloth.normals[from]);
         cloth.between.push_back({.from = from, .to = to, .share = 0.1F});

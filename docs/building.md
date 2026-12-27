@@ -1,14 +1,14 @@
 # Building, testing and releasing
 
 Needs CMake 3.25 or newer, a C++23 compiler (Visual Studio 2022 17.10 or newer;
-or GCC on Linux, see [below](#on-linux)), clang-tidy (in
-the Visual Studio Installer, "C++ Clang tools for Windows") and vcpkg; the
-libraries in `vcpkg.json` (Catch2, CDT) are built by vcpkg the first time. The window also needs Qt 6
+or GCC on Linux, see [below](#on-linux)), clang-tidy (in the Visual Studio
+Installer, "C++ Clang tools for Windows") and vcpkg. The window also needs Qt 6
 (6.12 on Windows: the presets point `CMAKE_PREFIX_PATH` at it; its tests use Qt
 Test, which comes with Qt) and the Vulkan SDK (its headers, with Vulkan-Hpp,
 and `glslangValidator` for the shaders); CMake finds the SDK through the
-`VULKAN_SDK` variable its installer sets. Without them, everything but the
-window is built. The program is `twintailor`; on Windows Qt's libraries are
+`VULKAN_SDK` variable its installer sets. `-DTWINTAILOR_BUILD_UI=OFF` builds
+without them, and without the 3D view, the window, the program and the cloth
+probe. The program is `twintailor`; on Windows Qt's libraries are
 copied next to it when it is built, and the avatars (the OBJ files in
 `assets/`) go in an `assets/` folder beside it, where the window looks for
 them.
@@ -28,8 +28,7 @@ sets):
     ctest --preset x64-win-msvc2026-benchmarks     # benchmarks, with their tables
 
 The tests run 8 at a time, the benchmarks alone; a test must not depend on
-another one or on a folder another one uses
-([decision 0050](decisions/0050-tests-run-side-by-side-and-ci-keeps-its-objects.md)).
+another one or on a folder another one uses.
 While working, build one target and run its tests, for example
 `cmake --build --preset x64-win-msvc2026-release --target twintailor_core_tests`
 and `ctest --preset x64-win-msvc2026-quick -R "core:"`. A test that takes 10
@@ -37,10 +36,7 @@ seconds or more on CI is tagged `[slow]` and labelled `unit-slow` or
 `integration-slow`; the quick preset leaves those out, and CI runs them all.
 
 Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake`.
-`-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
-window, for machines without a display. A warning stops the build;
-`-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler.
+A warning stops the build.
 
 ### On Linux
 
@@ -68,7 +64,7 @@ vcpkg is cloned and set up once, and `VCPKG_ROOT` names its folder:
 `x64-linux-clang` is the same with Clang. The benchmarks' limits and baselines
 are those of MSVC on the owner's PC: on another machine compare a branch with
 `main`, not with them. There is no package to hand out for Linux.
-clang-tidy has no preset there: `-DTWINTAILOR_CLANG_TIDY=ON` turns it on.
+clang-tidy has no preset there: `-DTWINTAILOR_CLANG_TIDY=checks` turns it on.
 
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own:
@@ -79,22 +75,17 @@ times slower. It has two presets, each with a build folder of its own:
     cmake --preset x64-win-msvc2026-analyze            # its static analyzer
     cmake --build --preset x64-win-msvc2026-analyze
 
-The static analyzer follows every path through a function, and is most of
-clang-tidy's time, so it is apart from the other checks and builds only the
-libraries.
+The static analyzer follows every path through a function and takes nearly all of clang-tidy's time (74 of 80 seconds on four
+files), so it is run apart from the other checks, on the libraries and the program.
 
 A finding stops either build as a warning does. The folders are kept between
 runs, so after a change only the files it touched are checked again. CI reads
 all the code on Linux for every pull request, so build them when you changed what
-only Windows compiles, or to see a finding before CI does
-([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
-[0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)). A
+only Windows compiles, or to see a finding before CI does. A
 few checks are not asked of the tests, benchmarks and probes
 (`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why).
-`-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=ON` turns one on in
-any other build folder (not both together). A change of `.clang-tidy`
-alone builds nothing again: build the tidy folder from clean to check
-with it.
+`-DTWINTAILOR_CLANG_TIDY=checks` or `=analyzer` turns one on in any other build folder. A change of `.clang-tidy`
+alone builds nothing again: build the tidy folder from clean to check with it.
 
 ### Layout of the code
 

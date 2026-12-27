@@ -53,7 +53,8 @@ inline double longestSide(const PanelMesh& mesh) {
     double longest = 0.0;
     for (const auto& t : mesh.triangles) {
         for (int i = 0; i < 3; ++i) {
-            const Vec2 a = mesh.points[t[i]], b = mesh.points[t[(i + 1) % 3]];
+            const Vec2 a = mesh.points[t[i]];
+            const Vec2 b = mesh.points[t[(i + 1) % 3]];
             longest = std::max(longest, std::hypot(b.x - a.x, b.y - a.y));
         }
     }
@@ -67,7 +68,8 @@ inline double worstStretch(const ClothMesh& mesh,
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const auto& t : mesh.panels[p].triangles) {
             for (int i = 0; i < 3; ++i) {
-                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                const Vec2 a = mesh.panels[p].points[t[i]];
+                const Vec2 b = mesh.panels[p].points[t[(i + 1) % 3]];
                 const double flat = std::hypot(b.x - a.x, b.y - a.y);
                 worst = std::max(worst, length(now[p][t[(i + 1) % 3]] - now[p][t[i]]) / flat - 1.0);
             }
@@ -82,7 +84,7 @@ struct TriangleOf {
     std::size_t triangle = 0;
 };
 
-enum class CrossingAt {
+enum class CrossingAt : uint8_t {
     NoStitch,  // triangles that share a corner, or have corners sewn together, are passed over: they meet there
     Lap,       // only those passed over so where a stitch holds one layer under another, as a skirt's top under its
                // waistband: these two lie on each other and do not meet. Layers that only touch are left out.
@@ -104,7 +106,8 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
     };
     for (const Stitch& stitch : mesh.stitches) {
         for (std::size_t by = 0; std::cmp_less(by, (stitch.under == 0.0 && stitch.lap == 0.0 ? 2 : 1)); ++by) {
-            const Point a = placeOf({stitch.panelA, stitch.pointA}, by), b = placeOf({stitch.panelB, stitch.pointB}, by);
+            const Point a = placeOf({stitch.panelA, stitch.pointA}, by);
+            const Point b = placeOf({stitch.panelB, stitch.pointB}, by);
             if (a != b) {
                 joined[by][a] = b;
             }
@@ -135,17 +138,25 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         return {};
     }
     const auto through = [](Vec3 p, Vec3 q, const Triangle& t) {
-        const Vec3 a = t.at[0], ab = t.at[1] - a, ac = t.at[2] - a, normal = cross(ab, ac);
-        const double dp = dot(p - a, normal), dq = dot(q - a, normal);
+        const Vec3 a = t.at[0];
+        const Vec3 ab = t.at[1] - a;
+        const Vec3 ac = t.at[2] - a;
+        const Vec3 normal = cross(ab, ac);
+        const double dp = dot(p - a, normal);
+        const double dq = dot(q - a, normal);
         if (dp * dq >= 0.0) {
             return false;
         }
         const Vec3 x = p + (q - p) * (dp / (dp - dq)) - a;
-        const double abab = dot(ab, ab), abac = dot(ab, ac), acac = dot(ac, ac), whole = abab * acac - abac * abac;
+        const double abab = dot(ab, ab);
+        const double abac = dot(ab, ac);
+        const double acac = dot(ac, ac);
+        const double whole = abab * acac - abac * abac;
         if (whole < 1e-18) {
             return false;
         }
-        const double v = (acac * dot(ab, x) - abac * dot(ac, x)) / whole, w = (abab * dot(ac, x) - abac * dot(ab, x)) / whole;
+        const double v = (acac * dot(ab, x) - abac * dot(ac, x)) / whole;
+        const double w = (abab * dot(ac, x) - abac * dot(ab, x)) / whole;
         return v > 1e-9 && w > 1e-9 && v + w < 1.0 - 1e-9;
     };
     const auto shareAPlace = [](const Triangle& s, const Triangle& t, std::size_t by) {
@@ -179,7 +190,8 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
     for (const auto& [where, in] : cells) {
         for (std::size_t m = 0; m < in.size(); ++m) {
             for (std::size_t n = m + 1; n < in.size(); ++n) {
-                const Triangle &s = all[in[m]], &t = all[in[n]];
+                const Triangle& s = all[in[m]];
+                const Triangle& t = all[in[n]];
                 const bool wanted = which == CrossingAt::NoStitch ? !shareAPlace(s, t, 0) : shareAPlace(s, t, 0) && !shareAPlace(s, t, 1);
                 if (!wanted || crossing.contains(std::minmax(in[m], in[n]))) {
                     continue;

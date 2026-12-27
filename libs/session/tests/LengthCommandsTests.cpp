@@ -72,7 +72,8 @@ TEST_CASE("a length typed on the table leaves a panel without seams where it is,
     sewnDoc.add(Seam{.a = {SeamStretch::whole({start.panel, start.rect.top()})}, .b = {SeamStretch::whole({band, bandRect.bottom()})}});
     SetField anywhere = taller;
     anywhere.grows = Grows::AwayFromSeams;
-    const Panel sewn = placeAfter(sewnDoc, taller), grown = placeAfter(sewnDoc, anywhere);
+    const Panel sewn = placeAfter(sewnDoc, taller);
+    const Panel grown = placeAfter(sewnDoc, anywhere);
     EXPECT((sewn.at.y == grown.at.y && sewn.arrangement == grown.arrangement), "sewn, it grows as it does for a formula or a field");
     EXPECT((sewn.at.y != alone.at.y), "which moves it on the table, so that the seam stays");
 }

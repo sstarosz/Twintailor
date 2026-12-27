@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -11,7 +12,7 @@ class Document;
 
 namespace twintailor::session {
 
-enum class Offer {
+enum class Offer : uint8_t {
     Rectangle,
     Circle,
     RingSector,

@@ -28,7 +28,8 @@ inline BodySurface limb(Vec3 from,
     along = span > 1e-9 ? along * (1.0 / span) : Vec3{0, 1, 0};
     // Two directions square to the limb.
     const Vec3 helper = std::abs(along.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
-    const Vec3 u = normalized(cross(helper, along)), v = cross(along, u);
+    const Vec3 u = normalized(cross(helper, along));
+    const Vec3 v = cross(along, u);
 
     // Rings of points from the pole at one end to the pole at the other.
     struct Ring {

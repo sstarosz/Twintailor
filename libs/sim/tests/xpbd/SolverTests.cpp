@@ -84,7 +84,8 @@ struct TwoSheets {
     }
 
     double lowestAbove() const {
-        double lowest = 1e9, highest = -1e9;
+        double lowest = 1e9;
+        double highest = -1e9;
         for (std::size_t i = 0; i < cloth.at.size(); ++i) {
             if (cloth.panelOf[i] == 1) {
                 lowest = std::min(lowest, cloth.at[i].y);
@@ -101,7 +102,8 @@ struct TwoSheets {
 TEST_CASE("cloth thrown at cloth stops before it, while seams are drawn shut too") {
     // Neither being sewn, one or the other, or both.
     for (const std::vector<uint8_t>& beingSewn : {std::vector<uint8_t>{0, 0}, {0, 1}, {1, 0}, {1, 1}}) {
-        TwoSheets one, both;
+        TwoSheets one;
+        TwoSheets both;
         one.cloth.beingSewn = both.cloth.beingSewn = beingSewn;
         one.move({0, -5, 0}, {});
         EXPECT((one.lowestAbove() > 0.0), "one sheet thrown at the other stays on its side");
@@ -138,7 +140,8 @@ TEST_CASE("cloth goes the same way, to the last digit, whether all that is near 
     const auto part = [&] { return static_cast<double>(random() % 10000) / 10000.0; };
     std::size_t emptyThenHeldBack = 0;
     for (int start = 0; start < 12; ++start) {
-        TwoSheets all, close;
+        TwoSheets all;
+        TwoSheets close;
         constexpr double reach = 1.7;
         const double lift = 0.9 + 0.05 * start;
         for (TwoSheets* sheets : {&all, &close}) {
@@ -298,7 +301,8 @@ TEST_CASE("cloth that is moved out of other cloth is not moved into the body it 
         }
         return most;
     };
-    const double without = deepest(nullptr), with = deepest(body.field.get());
+    const double without = deepest(nullptr);
+    const double with = deepest(body.field.get());
     std::printf("      moved out of other cloth, it comes %.4f cm nearer to the body than it may, and %.4f where the body is told of\n",
                 without, with);
     REQUIRE(without > 0.005);
@@ -435,7 +439,8 @@ TEST_CASE("cloth crumpled through the triangles beside its own is seen to go thr
         cloth.at[i].y += 50.0;  // the second one is out of the way
     }
     // One particle is pushed through the triangle that is next to its own: they have a corner in common, but no side.
-    const std::size_t pushed = (across / 2) * across + across / 2 - 1, over = pushed + 1;
+    const std::size_t pushed = (across / 2) * across + across / 2 - 1;
+    const std::size_t over = pushed + 1;
     cloth.at[over].y += 0.5;
     for (const std::size_t beside : {pushed - 1, pushed - across, pushed - across + 1, pushed + across - 1}) {
         cloth.at[beside].y += 1.0;  // these sides pass above it
@@ -457,10 +462,12 @@ TEST_CASE("cloth sewn together at a point does not go through itself there") {
     // The upper sheet is sewn to the lower at one point, and rises from it to every side, turned a little.
     TwoSheets sheets;
     Particles& cloth = sheets.cloth;
-    const uint32_t lower = (across / 2) * across + across / 2, upper = across * across + lower;
+    const uint32_t lower = (across / 2) * across + across / 2;
+    const uint32_t upper = across * across + lower;
     const Vec3 at = cloth.at[lower];
     for (std::size_t i = across * across; i < cloth.at.size(); ++i) {
-        const double x = cloth.flat[i].x - cloth.flat[upper].x, z = cloth.flat[i].y - cloth.flat[upper].y;
+        const double x = cloth.flat[i].x - cloth.flat[upper].x;
+        const double z = cloth.flat[i].y - cloth.flat[upper].y;
         cloth.at[i] = at + Vec3{0.95 * x - 0.3 * z, 0.2 * std::hypot(x, z), 0.3 * x + 0.95 * z};
     }
     cloth.at[upper].y -= 1e-15;  // the last digit says it is under the other
@@ -481,8 +488,10 @@ TEST_CASE("particles sewn into one point go as far as the one that is stopped fi
     TwoSheets sheets;
     Particles& cloth = sheets.cloth;
     const uint32_t middle = across * across + (across / 2) * across + across / 2;
-    const std::vector<uint32_t> joined{0, middle}, ends{2};
-    const Vec3 from = cloth.at[0], over = cloth.at[middle];
+    const std::vector<uint32_t> joined{0, middle};
+    const std::vector<uint32_t> ends{2};
+    const Vec3 from = cloth.at[0];
+    const Vec3 over = cloth.at[middle];
     sheets.contact.isOld(cloth, touching, 0.0);
     sheets.contact.enclose(cloth);
     sheets.contact.find(cloth, 1.0);
@@ -525,7 +534,10 @@ TEST_CASE("cloth stopped in its room goes on with the cloth beside it, and stays
         }
         return went;
     };
-    const double still = goes({}), aside = goes({0, 0, 40}), back = goes({-40, 0, 0}), along = goes({40, 0, 0});
+    const double still = goes({});
+    const double aside = goes({0, 0, 40});
+    const double back = goes({-40, 0, 0});
+    const double along = goes({40, 0, 0});
     std::printf("      pulled along its sheet it goes %.2f cm; where the cloth beside it goes aside %.2f, back %.2f, the same way %.2f\n",
                 still, aside, back, along);
     EXPECT((still > 0.0 && along > still + 0.2), "drawn on, the cloth takes it along");
@@ -557,7 +569,8 @@ TEST_CASE("near cloth is not searched for each time room is measured, also while
         }
         return count;
     };
-    const int loose = searches(false), held = searches(true);
+    const int loose = searches(false);
+    const int held = searches(true);
     std::printf("      in 12 times, near cloth was searched for %d times, and %d while it is held up\n", loose, held);
     EXPECT((loose <= 4), "for loose cloth one search is good for three times");
     EXPECT((held <= 4), "and for cloth that is drawn to its seams");
@@ -613,7 +626,9 @@ TEST_CASE("what loose cloth is stopped by is itself: it falls and turns on as a 
         sheets.contact.measureRoom(cloth, touching);
         // How the cloth that is free moves as a whole, and how it turns about its middle: by its speeds.
         const auto asAWhole = [&] {
-            Vec3 middle{}, moving{}, turning{};
+            Vec3 middle{};
+            Vec3 moving{};
+            Vec3 turning{};
             for (std::size_t i = 0; i < cloth.at.size(); ++i) {
                 middle = middle + cloth.at[i], moving = moving + cloth.speed[i];
             }
@@ -643,7 +658,9 @@ TEST_CASE("what loose cloth is stopped by is itself: it falls and turns on as a 
         return std::array{length(movingStopped - moving), length(turningStopped - turning), length(movingOn - moving),
                           length(turningOn - turning)};
     };
-    TwoSheets loose, lying, pinned;
+    TwoSheets loose;
+    TwoSheets lying;
+    TwoSheets pinned;
     const auto [stopped, stoppedTurning, still, stillTurning] = thrown(loose);
     std::printf("      two loose sheets: %.1f cm a second and %.1f of turn stopped, of which %.3f and %.3f stay lost\n", stopped,
                 stoppedTurning, still, stillTurning);

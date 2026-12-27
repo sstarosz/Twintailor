@@ -43,9 +43,11 @@ inline std::optional<Vec3> onPlane(const Ray& ray,
 // Whether a place is inside a convex shape of the picture, its corners in order.
 constexpr bool insideConvex(PicturePoint at,
                             std::span<const PicturePoint> corners) {
-    bool positive = false, negative = false;
+    bool positive = false;
+    bool negative = false;
     for (std::size_t i = 0; i < corners.size(); ++i) {
-        const PicturePoint a = corners[i], b = corners[(i + 1) % corners.size()];
+        const PicturePoint a = corners[i];
+        const PicturePoint b = corners[(i + 1) % corners.size()];
         const double side = cross(b - a, at - a);
         positive = positive || side > 0.0;
         negative = negative || side < 0.0;

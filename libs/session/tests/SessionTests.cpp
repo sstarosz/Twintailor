@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -49,7 +50,8 @@ inline void frames(Session& session,
 }
 
 inline double heightOf(const std::vector<Vec3>& points) {
-    double low = 1e9, high = -1e9;
+    double low = 1e9;
+    double high = -1e9;
     for (const Vec3& p : points) {
         low = std::min(low, p.y), high = std::max(high, p.y);
     }
@@ -211,7 +213,8 @@ TEST_CASE("on its own thread the mesh is made in the background and catches up")
         }
     };
     const auto height = [&] {
-        double low = 1e9, high = -1e9;
+        double low = 1e9;
+        double high = -1e9;
         for (const auto& p : session.mesh()->panels.front().points) {
             low = std::min(low, p.y), high = std::max(high, p.y);
         }
@@ -535,7 +538,7 @@ TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a pr
     REQUIRE((!first.cloth().sewing && first.cloth().draped == shirtOnly));
     const std::string saved = toText(first.document(), first.state());
 
-    enum class Meanwhile { Nothing, Changed, Undone };
+    enum class Meanwhile : uint8_t { Nothing, Changed, Undone };
     for (const Meanwhile what : {Meanwhile::Nothing, Meanwhile::Changed, Meanwhile::Undone}) {
         const auto read = fromText(saved);
         const SavedScene* opened = std::get_if<SavedScene>(&read);
@@ -1188,7 +1191,8 @@ TEST_CASE("resetting the cloth of one panel puts that panel back where it is arr
         return static_cast<std::size_t>(std::ranges::find(session.cloth().mesh->panels, panel, &sim::PanelMesh::panel) -
                                         session.cloth().mesh->panels.begin());
     };
-    const std::size_t skirt = indexOf(two.start.panel), other = indexOf(two.other);
+    const std::size_t skirt = indexOf(two.start.panel);
+    const std::size_t other = indexOf(two.other);
     const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
     REQUIRE(furthest({hung[other]}, {arranged[other]}) > 1.0);  // it has moved from where it was arranged
 
@@ -1553,7 +1557,8 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     EXPECT((!session.panelActive(start.panel) && session.sceneVersion() > version), "deactivated is something to draw again");
     session.simulate(true);  // the change paused the cloth
     frames(session, 2);
-    const double stoodAt = heightOf(start.panel), othersAt = heightOf(other);
+    const double stoodAt = heightOf(start.panel);
+    const double othersAt = heightOf(other);
     frames(session, 10);
     EXPECT(heightOf(start.panel) == stoodAt, "a deactivated panel stands where it was");
     EXPECT(heightOf(other) < othersAt, "the other goes on falling");
@@ -1594,7 +1599,8 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
 TEST_CASE("a frozen panel stands still with other cloth resting on it, through an edit and undo; it is either frozen or deactivated") {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 25});
-    const PanelId lower = doc.add(Panel{.name = "lower"}), upper = doc.add(Panel{.name = "upper"});
+    const PanelId lower = doc.add(Panel{.name = "lower"});
+    const PanelId upper = doc.add(Panel{.name = "upper"});
     doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
     doc.add(upper, Rect{.width = width, .height = 25_cm});
     doc.arrange(lower, Arrangement{.placed = true, .at = {60, 60, 60}, .tilt = 90});
@@ -1660,7 +1666,8 @@ TEST_CASE(
     "a frozen panel keeps every particle where it is while the panel sewn to it changes, through undo and a file, until it is unfrozen") {
     Document doc;
     const Param height = doc.add(Parameter{.name = "height", .value = 40});
-    const PanelId still = doc.add(Panel{.name = "still"}), other = doc.add(Panel{.name = "other"});
+    const PanelId still = doc.add(Panel{.name = "still"});
+    const PanelId other = doc.add(Panel{.name = "other"});
     const OpRef<Rect> stillRect = doc.add(still, Rect{.width = 30_cm, .height = 40_cm});
     const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 30_cm, .height = height});
     doc.arrange(still, Arrangement{.placed = true, .at = {0, 3, 0}, .tilt = 80});

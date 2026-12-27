@@ -50,7 +50,7 @@ public:
     void frame();  // everything in view
 
     // How the view draws, for the help line and for tests.
-    enum class Drawing { Window, Picture, Nothing };
+    enum class Drawing : uint8_t { Window, Picture, Nothing };
     Drawing drawing() const { return m_drawing; }
     QString problem() const { return m_problem; }
     const render::OrbitCamera& camera() const { return m_camera; }
@@ -150,7 +150,7 @@ private:
     };
     std::optional<Shown> m_shown;
 
-    enum class Hand { None, Orbit, Pan, Dolly, Pick };
+    enum class Hand : uint8_t { None, Orbit, Pan, Dolly, Pick };
     Hand m_hand = Hand::None;
     Qt::MouseButton m_held = Qt::NoButton;  // the button that does it
     QPointF m_handAt;

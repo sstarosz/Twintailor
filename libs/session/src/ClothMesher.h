@@ -58,7 +58,7 @@ public:
     void forget();
 
     // Why a mesh could not be made, the one time it could not.
-    std::optional<std::string> takeProblem();
+    [[nodiscard]] std::optional<std::string> takeProblem();
     // Whether no mesh could be made of this state (Editor::meshVersion).
     bool failed(std::uint64_t version) const { return m_failed == version; }
     // Whether the mesh is still of an earlier state than this one.

@@ -105,11 +105,11 @@ On Linux the presets are `x64-linux-gcc` and `x64-linux-clang`
 | --- | --- |
 | [User guide](docs/user-guide.md) | Everything the program does |
 | [Known limits](docs/known-limits.md) | What it cannot do yet |
-| [Roadmap](ROADMAP.md) | What comes next |
-| [Modules](docs/modules.md) | The parts of the program and their codes |
+| [Milestones](https://github.com/sstarosz/Twintailor/milestones) | What comes next |
 | [Building](docs/building.md) | Building, testing, releasing |
-| [Architecture](docs/architecture.md) | The parts of the code and the rules that stay true |
-| [Decisions](docs/decisions/README.md) | Why things are the way they are |
+| [Requirements](docs/requirements.md) | What the program must be like, module by module |
+| [Architecture](docs/architecture.md) | The modules, the parts of the code and the rules that stay true |
+| [Decisions](docs/decisions.md) | Why things are the way they are |
 | [Performance](docs/benchmarks.md) | Time budgets and benchmarks |
 
 ## Licence

@@ -331,7 +331,8 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
 // full strength again).
 TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo",
           "[slow]") {
-    double opened = 0.0, redone = 0.0;
+    double opened = 0.0;
+    double redone = 0.0;
     int still = 0;
     for (const double fullness : {1.0, 1.2, 2.2}) {
         for (const double length : {24.0, 30.0, 36.0}) {
@@ -345,8 +346,9 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
             for (Hanging* each : {&in, &again, &back}) {
                 each->play(2.0);
             }
-            const double itself = furthest(in.draped, shapeOf(in.session)), whenOpened = furthest(in.draped, shapeOf(again.session)),
-                         whenRedone = furthest(in.draped, shapeOf(back.session));
+            const double itself = furthest(in.draped, shapeOf(in.session));
+            const double whenOpened = furthest(in.draped, shapeOf(again.session));
+            const double whenRedone = furthest(in.draped, shapeOf(back.session));
             std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length,
                         fullness, itself, whenOpened, whenRedone);
             if (itself > 0.05) {
@@ -369,7 +371,8 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
 // They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
 TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one",
           "[slow]") {
-    std::size_t through = 0, skirts = 0;
+    std::size_t through = 0;
+    std::size_t skirts = 0;
     for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0}) {
         for (const bool atTheHem : {false, true}) {
             Hanging in(Shaping{.length = length, .fullness = 1.0, .above = 7.0, .below = 8.5});

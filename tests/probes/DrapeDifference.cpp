@@ -147,7 +147,8 @@ double differing(const Placement& a,
                  const Placement& b,
                  double apart,
                  std::size_t only) {
-    std::size_t far = 0, all = 0;
+    std::size_t far = 0;
+    std::size_t all = 0;
     for (std::size_t p = 0; p < a.size(); ++p) {
         if (only != allPanels && only != p) {
             continue;
@@ -178,8 +179,10 @@ Difference differenceOf(const std::vector<std::vector<double>>& apart,
             if (s == t) {
                 continue;
             }
-            const std::size_t first = dealt[s] ? s + starts : s, second = dealt[s] ? s : s + starts;
-            const std::size_t otherFirst = dealt[t] ? t + starts : t, otherSecond = dealt[t] ? t : t + starts;
+            const std::size_t first = dealt[s] ? s + starts : s;
+            const std::size_t second = dealt[s] ? s : s + starts;
+            const std::size_t otherFirst = dealt[t] ? t + starts : t;
+            const std::size_t otherSecond = dealt[t] ? t : t + starts;
             sum.first += apart[first][otherFirst], sum.second += apart[second][otherSecond], sum.between += apart[first][otherSecond];
         }
     }
@@ -301,9 +304,13 @@ std::optional<double> numberIn(const char* text) {
 int main(int argc,
          char** argv) {
     std::filesystem::path folder;
-    std::string name = "now", beside;
+    std::string name = "now";
+    std::string beside;
     std::vector<std::string> scenes;
-    double seconds = 6.0, from = 0.0, starts = 12.0, apart = 0.5;
+    double seconds = 6.0;
+    double from = 0.0;
+    double starts = 12.0;
+    double apart = 0.5;
     std::optional<double> distance;
     bool onlyKept = false;
     for (int i = 1; i < argc; ++i) {
@@ -343,7 +350,8 @@ int main(int argc,
 
     for (const std::string& scene : scenes) {
         Document doc;
-        std::string title = scene, file = std::filesystem::path(scene).stem().string();
+        std::string title = scene;
+        std::string file = std::filesystem::path(scene).stem().string();
         if (const std::optional<double> sample = numberIn(scene.c_str());
             sample && *sample <= static_cast<double>(session::samples().size())) {
             const session::Sample& found = session::samples()[static_cast<std::size_t>(*sample) - 1];
@@ -374,7 +382,8 @@ int main(int argc,
         if (beside.empty()) {
             continue;
         }
-        const std::optional<std::vector<Draped>> before = read(pathOf(beside), mesh, seconds), now = read(pathOf(name), mesh, seconds);
+        const std::optional<std::vector<Draped>> before = read(pathOf(beside), mesh, seconds);
+        const std::optional<std::vector<Draped>> now = read(pathOf(name), mesh, seconds);
         for (const auto& [drapes, of] : {std::pair{&before, &beside}, std::pair{&now, &name}}) {
             if (!*drapes) {
                 return std::fprintf(stderr, "%s is not there, or is of another mesh or another time.\n", pathOf(*of).string().c_str()), 1;

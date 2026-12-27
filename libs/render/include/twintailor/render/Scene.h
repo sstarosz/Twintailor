@@ -79,7 +79,7 @@ struct Lines {
 };
 
 // Where words stand against the place they are for, on the screen.
-enum class Beside { Below, Right };
+enum class Beside : uint8_t { Below, Right };
 
 // Words written on the body, such as a tape's length. Where they stand on the screen
 // depends on the view, so the scene holds only what is written and where it may be

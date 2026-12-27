@@ -21,7 +21,8 @@ TEST_CASE("what opens of the damaged trousers evaluates and meshes") {
     const std::string text = toText(trousers);
     REQUIRE(text.contains("Instance"));  // the trousers, with all they are made of
 
-    std::size_t opened = 0, meshed = 0;
+    std::size_t opened = 0;
+    std::size_t meshed = 0;
     testing::forEachDamaged(
         text,
         [&](const std::string& damaged) {

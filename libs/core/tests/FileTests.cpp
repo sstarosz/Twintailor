@@ -69,7 +69,8 @@ TEST_CASE("documents round-trip through text") {
     }
     Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "and writes the same text again");
-    const Result before = evaluate(doc), after = evaluate(again);
+    const Result before = evaluate(doc);
+    const Result after = evaluate(again);
     EXPECT((before.errors.size() == after.errors.size() && before.seams.size() == after.seams.size()), "same problems, same seams");
     EXPECT_NEAR((after[half].length(rect.bottom())), (before[half].length(rect.bottom())), "same shapes");
     EXPECT((again.get(point).at.edge == rect.bottom() && toText(again).contains("AddPoint")), "an added point survives");
@@ -227,8 +228,10 @@ TEST_CASE("how the avatar's file was read is saved with it; one read as it is sa
 
 TEST_CASE("how the scene was left is saved beside the pattern") {
     Document doc;
-    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
-    const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<Rect> b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
     const SeamId seam = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
     const MeasurementId waist = doc.add(Measurement{.name = "waist", .spots = {SurfaceSpot{4, 0.25, 0.5}}, .length = 68.0});
     const SceneState left{.inactive = {back},
@@ -436,7 +439,8 @@ TEST_CASE("a seam of stretches survives saving and opening: several on a side, p
 TEST_CASE("a seam of version 2 opens as one whole edge to another") {
     const std::string kept = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"
                              "op 4 Rect 1 2 n 20 n 30 0 0\nseam 5 1 e 2 1 0 3 e 4 3 0 0\nend\n";
-    const PanelEdge a{PanelId{1}, OpRef<Rect>(OpId{2}).right()}, b{PanelId{3}, OpRef<Rect>(OpId{4}).left()};
+    const PanelEdge a{PanelId{1}, OpRef<Rect>(OpId{2}).right()};
+    const PanelEdge b{PanelId{3}, OpRef<Rect>(OpId{4}).left()};
     const auto seamIn = [](const std::string& text) {
         const std::variant<SavedScene, FileError> read = fromText(text);
         return std::holds_alternative<SavedScene>(read) ? std::get<SavedScene>(read).document.get(SeamId{5}) : Seam{};
@@ -594,9 +598,8 @@ TEST_CASE("a set length survives saving and opening, with what it keeps") {
 // ---- Kept texts ----
 //
 // Whole files, holding everything a file can: each is read and comes to the same
-// shapes. Those of version 1 are as 0.1 saved them and never change (decision
-// 0012); they are written back as a file of today. A new kind of line has a
-// kept text of its own.
+// shapes. Those of version 1 are as 0.1 saved them and never change; they
+// are written back as a file of today. A new kind of line has a kept text of its own.
 
 namespace {
 
@@ -831,9 +834,13 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens") {
 
 TEST_CASE("the kept trousers open, with their lengths, seams and avatar") {
     Document doc = opened(trousersText);
-    const PanelId front{9}, back{17}, leftFront{28};
-    const OpRef<Rect> frontBody(OpId{10}), backBody(OpId{18});
-    const EdgeRef frontInseam = frontBody.right(), backInseam = OpRef<AddPoint>(OpId{19}).after(backBody.left());
+    const PanelId front{9};
+    const PanelId back{17};
+    const PanelId leftFront{28};
+    const OpRef<Rect> frontBody(OpId{10});
+    const OpRef<Rect> backBody(OpId{18});
+    const EdgeRef frontInseam = frontBody.right();
+    const EdgeRef backInseam = OpRef<AddPoint>(OpId{19}).after(backBody.left());
     Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 8));
     bool sewn = true;
@@ -864,7 +871,8 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar") {
 }
 
 TEST_CASE("a saved file cut short or with a word changed opens or says on which line it is wrong") {
-    std::size_t opened = 0, refused = 0;
+    std::size_t opened = 0;
+    std::size_t refused = 0;
     for (const char* text : {trousersText, piecesText}) {
         testing::forEachDamaged(text, [&](const std::string& damaged) {
             INFO(damaged);
@@ -906,8 +914,15 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths") {
     EXPECT((asNumber(doc.get(OpRef<Dart>(OpId{44})).fromEdge) == 0.0),
            "a dart saved without how far in it is from its edge is on the edge");
 
-    const PanelId half{5}, rest{14}, twin{16}, ring{18}, disc{20}, slice{22}, hem{24};
-    const OpRef<Rect> body(OpId{6}), skirt(OpId{25});
+    const PanelId half{5};
+    const PanelId rest{14};
+    const PanelId twin{16};
+    const PanelId ring{18};
+    const PanelId disc{20};
+    const PanelId slice{22};
+    const PanelId hem{24};
+    const OpRef<Rect> body(OpId{6});
+    const OpRef<Rect> skirt(OpId{25});
     const OpRef<Mirror> fold(OpId{12});
     const Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 1));
@@ -1070,7 +1085,7 @@ TEST_CASE("cloth that was draped before its seams began to close again says so, 
     EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
 }
 
-// A kept text (decision 0012): never changed.
+// A kept text: never changed.
 TEST_CASE("how far a seam folds the cloth is saved and read back, also for a seam that is off; one without the word folds nothing") {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a"});

@@ -51,7 +51,8 @@ inline std::vector<uint32_t> byPlace(const sim::PanelMesh& panel) {
     std::vector<uint32_t> order(panel.points.size());
     std::ranges::iota(order, 0U);
     std::ranges::sort(order, [&](uint32_t a, uint32_t b) {
-        const Vec2 p = panel.points[a], q = panel.points[b];
+        const Vec2 p = panel.points[a];
+        const Vec2 q = panel.points[b];
         return p.x != q.x ? p.x < q.x : p.y < q.y;
     });
     return order;

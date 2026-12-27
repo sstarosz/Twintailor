@@ -42,7 +42,8 @@ TEST_CASE("under a round narrower than the grid is fine, contactOnRounds does no
     const Vec3 tip{0.37, 30.0, 0.21};
     const BodySurface post = tests::limb(tip - Vec3{0, 20, 0}, tip, 4.0, 0.6, 24);
     const DistanceField field(post);
-    double grid = -1e9, rounds = -1e9;
+    double grid = -1e9;
+    double rounds = -1e9;
     for (const Vec3& corner : post.points) {
         grid = std::max(grid, field.contact(corner).distance);
         rounds = std::max(rounds, field.contactOnRounds(corner).distance);
@@ -116,7 +117,9 @@ TEST_CASE("a field's distances near a surface are the true ones") {
     const auto truly = [&](Vec3 p) {
         double nearest = 1e30;
         for (const auto& t : read->triangles) {
-            const Vec3 a = read->points[t[0]], b = read->points[t[1]], c = read->points[t[2]];
+            const Vec3 a = read->points[t[0]];
+            const Vec3 b = read->points[t[1]];
+            const Vec3 c = read->points[t[2]];
             for (int i = 0; i <= 150; ++i) {
                 for (int k = 0; k <= 150 - i; ++k) {
                     nearest = std::min(nearest, length(p - (a + (b - a) * (i / 150.0) + (c - a) * (k / 150.0))));

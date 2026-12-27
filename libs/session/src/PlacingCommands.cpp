@@ -45,7 +45,8 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc,
     }
     if (last) {
         if (const Scale* scale = std::get_if<Scale>(&doc.get(*last))) {
-            const std::optional<double> x = asNumber(scale->x), y = asNumber(scale->y);
+            const std::optional<double> x = asNumber(scale->x);
+            const std::optional<double> y = asNumber(scale->y);
             if (!x || !y) {
                 return std::unexpected("the scale of " + name + " is set by a formula. Change it in the Attribute Editor.");
             }
@@ -221,7 +222,8 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc,
         if (std::ranges::contains(parts, other, &ScalePart::panel)) {
             continue;
         }
-        const std::optional<Bounds> was = bounds(before[other]), now = bounds(after[other]);
+        const std::optional<Bounds> was = bounds(before[other]);
+        const std::optional<Bounds> now = bounds(after[other]);
         if (!was || !now) {
             continue;
         }

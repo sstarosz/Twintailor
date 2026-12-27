@@ -71,7 +71,8 @@ TEST_CASE("panels are given a particle distance together, in one undo step, and 
     const PanelId sleeve = start.doc.add(Panel{.name = "sleeve", .particleDistance = 3.0});
     const PanelId other = start.doc.add(Panel{.name = "other"});
     Editor editor(start.doc);
-    const std::uint64_t outlines = editor.shapesVersion(), mesh = editor.meshVersion();
+    const std::uint64_t outlines = editor.shapesVersion();
+    const std::uint64_t mesh = editor.meshVersion();
     const auto of = [&](PanelId panel) { return editor.document().get(panel).particleDistance; };
     REQUIRE(editor.run(SetParticleDistance{{start.panel, sleeve}, 1_cm}));
     EXPECT((of(start.panel) == 1.0 && of(sleeve) == 1.0 && !of(other)), "both are finer, the panel not named is as it was");
@@ -121,7 +122,8 @@ TEST_CASE("the fabric is given a thickness and its other numbers within their li
 
 TEST_CASE("the grain of several panels is set together: one that follows another of them follows it still") {
     Box start;
-    const PanelId mirrored = start.doc.add(Panel{.name = "mirrored"}), other = start.doc.add(Panel{.name = "other"});
+    const PanelId mirrored = start.doc.add(Panel{.name = "mirrored"});
+    const PanelId other = start.doc.add(Panel{.name = "other"});
     start.doc.add(mirrored, Instance{.source = start.panel, .mirrored = true});
     Editor editor(start.doc);
     EXPECT(!editor.run(SetGrain{{start.panel}, 181.0}), "no angle past half a turn");
@@ -188,7 +190,8 @@ TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; t
     Front start;
     const OpId pleats = start.doc.add(start.panel, Pleats{.edge = start.rect.bottom(), .count = 3, .depth = 2_cm}).id;
     Editor editor(start.doc);
-    const OperationField hold{pleats, FieldId{6}}, depth{pleats, FieldId{1}};
+    const OperationField hold{pleats, FieldId{6}};
+    const OperationField depth{pleats, FieldId{1}};
     const auto numberOf = [&](FieldId id) { return asNumber(fields(editor.document().get(pleats))[id.index].value); };
 
     REQUIRE(editor.run(SetField{.field = hold, .value = 0.5, .pulled = true}));

@@ -84,12 +84,15 @@ TEST_CASE("a sewn tube stays on the hips") {
     const OpRef<Rect> rect = doc.add(band, Rect{.width = 80_cm, .height = 6_cm});
     doc.add(Seam::between({band, rect.left()}, {band, rect.right()}));
     const Body& body = project::avatar();
-    const double waistLine = project::avatarWaist, hipLine = project::avatarHips;
+    const double waistLine = project::avatarWaist;
+    const double hipLine = project::avatarHips;
     doc.arrange(band, Arrangement{.placed = true, .at = {0, waistLine + 2, 80.0 / (2 * pi)}, .wrap = 358});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, body, 5.0);
-    double lowest = 1e9, highest = -1e9, deepest = 1e9;
+    double lowest = 1e9;
+    double highest = -1e9;
+    double deepest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
         lowest = std::min(lowest, p.y);
         highest = std::max(highest, p.y);
@@ -196,7 +199,9 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body",
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, deepest = 1e9, lowest = 1e9;
+    double widest = 0.0;
+    double deepest = 1e9;
+    double lowest = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -225,7 +230,8 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body",
         for (std::size_t p = 0; p < of.panels.size(); ++p) {
             for (const auto& t : of.panels[p].triangles) {
                 for (int i = 0; i < 3; ++i) {
-                    const Vec2 a = of.panels[p].points[t[i]], b = of.panels[p].points[t[(i + 1) % 3]];
+                    const Vec2 a = of.panels[p].points[t[i]];
+                    const Vec2 b = of.panels[p].points[t[(i + 1) % 3]];
                     if (length(now.positions()[p][t[(i + 1) % 3]] - now.positions()[p][t[i]]) > 1.15 * std::hypot(b.x - a.x, b.y - a.y)) {
                         ++edges;
                     }
@@ -260,7 +266,10 @@ void expectTrousersToHang(const Document& doc) {
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, deepest = 1e9, lowest = 1e9, waist = 0.0;
+    double widest = 0.0;
+    double deepest = 1e9;
+    double lowest = 1e9;
+    double waist = 0.0;
     std::size_t waistPoints = 0;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
@@ -287,7 +296,8 @@ void expectTrousersToHang(const Document& doc) {
     // each height, the particles furthest to the left and to the right within a centimetre of it.
     double offTheSides = 0.0;
     for (double height = project::avatarHips; height <= project::avatarWaist - 6.0; height += 2.0) {
-        Vec3 left{1e9, 0, 0}, right{-1e9, 0, 0};
+        Vec3 left{1e9, 0, 0};
+        Vec3 right{-1e9, 0, 0};
         for (const std::vector<Vec3>& panel : cloth.positions()) {
             for (const Vec3& at : panel) {
                 if (std::abs(at.y - height) >= 1.0) {
@@ -322,7 +332,8 @@ void expectTrousersToHang(const Document& doc) {
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const auto& t : mesh.panels[p].triangles) {
             for (int i = 0; i < 3; ++i) {
-                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                const Vec2 a = mesh.panels[p].points[t[i]];
+                const Vec2 b = mesh.panels[p].points[t[(i + 1) % 3]];
                 if (length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) > 1.15 * length(b - a)) {
                     ++stretched;
                 }
@@ -357,7 +368,9 @@ void expectTheShirtOverTheTrousers(const Document& doc,
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, hem = 1e9, waistband = 0.0;
+    double widest = 0.0;
+    double hem = 1e9;
+    double waistband = 0.0;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -373,7 +386,8 @@ void expectTheShirtOverTheTrousers(const Document& doc,
         }
     }
     // Where the two lie on each other: is the shirt's particle further from the body than the trousers' nearest one?
-    std::size_t over = 0, under = 0;
+    std::size_t over = 0;
+    std::size_t under = 0;
     for (std::size_t p = 0; p < 2; ++p) {
         for (const Vec3& at : cloth.positions()[p]) {
             const Vec3* nearest = nullptr;
@@ -437,13 +451,15 @@ TEST_CASE(
         }
         return places;
     };
-    const std::vector<Vec3> shirt = placesOf({"front", "back"}), skirt = placesOf({"skirt front", "skirt back"}),
-                            bands = placesOf({"front waistband", "back waistband"}),
-                            jacket = placesOf({"jacket left front", "jacket right front", "jacket back"});
+    const std::vector<Vec3> shirt = placesOf({"front", "back"});
+    const std::vector<Vec3> skirt = placesOf({"skirt front", "skirt back"});
+    const std::vector<Vec3> bands = placesOf({"front waistband", "back waistband"});
+    const std::vector<Vec3> jacket = placesOf({"jacket left front", "jacket right front", "jacket back"});
     REQUIRE((!shirt.empty() && !skirt.empty() && !bands.empty() && !jacket.empty()));
     // Of the outer cloth near the inner one, the share that is further from the body than it.
     const auto over = [&](const std::vector<Vec3>& outer, const std::vector<Vec3>& inner) {
-        std::size_t near = 0, further = 0;
+        std::size_t near = 0;
+        std::size_t further = 0;
         for (const Vec3& at : outer) {
             const Vec3 other = *std::ranges::min_element(inner, {}, [&](const Vec3& place) { return length(place - at); });
             if (length(other - at) > 2.0) {
@@ -453,7 +469,8 @@ TEST_CASE(
         }
         return near < 50 ? 0.0 : static_cast<double>(further) / static_cast<double>(near);
     };
-    const double skirtOver = over(skirt, shirt), jacketOver = over(jacket, shirt);
+    const double skirtOver = over(skirt, shirt);
+    const double jacketOver = over(jacket, shirt);
     const double waist = std::ranges::min(bands, {}, &Vec3::y).y;
     std::printf(
         "      uniform: widest stitch %.2f cm, the skirt is over the shirt at %.0f%% of it, the jacket at %.0f%%, the waistband's lowest %.1f cm\n",
@@ -473,7 +490,8 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto heights = [&] {
-        double low = 1e9, high = -1e9;
+        double low = 1e9;
+        double high = -1e9;
         for (const auto& panel : cloth.positions()) {
             for (const Vec3& at : panel) {
                 low = std::min(low, at.y), high = std::max(high, at.y);
@@ -483,7 +501,8 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     };
     const double topAtFirst = heights().second;
     run(cloth, body, 8.0);
-    double widest = 0.0, deepest = 1e9;
+    double widest = 0.0;
+    double deepest = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -494,14 +513,19 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
         }
     }
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
-        double low = 1e9, high = -1e9, sx = 0, sz = 0, worst = 0;
+        double low = 1e9;
+        double high = -1e9;
+        double sx = 0;
+        double sz = 0;
+        double worst = 0;
         for (const Vec3& at : cloth.positions()[p]) {
             low = std::min(low, at.y), high = std::max(high, at.y), sx += at.x, sz += at.z;
         }
         const auto n = static_cast<double>(cloth.positions()[p].size());
         for (const auto& t : mesh.panels[p].triangles) {
             for (int i = 0; i < 3; ++i) {
-                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                const Vec2 a = mesh.panels[p].points[t[i]];
+                const Vec2 b = mesh.panels[p].points[t[(i + 1) % 3]];
                 worst = std::max(
                     worst,
                     length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) / std::hypot(b.x - a.x, b.y - a.y) - 1.0);
@@ -543,17 +567,23 @@ Footed footedStocking() {
     const auto distance = [&](const char* name, double cm) {
         return doc.add(Measurement{.name = name, .lie = TapeLie::Along, .length = cm});
     };
-    const Expr ankle = girth("ankle", 21.0), calf = girth("calf", 36.2), knee = girth("knee", 35.8), thigh = girth("thigh", 47.5),
-               foot = girth("foot", 20.7);
-    const Expr toCalf = distance("ankle_to_calf", 25.6), toKnee = distance("ankle_to_knee", 34.3),
-               toThigh = distance("ankle_to_thigh", 52.0);
+    const Expr ankle = girth("ankle", 21.0);
+    const Expr calf = girth("calf", 36.2);
+    const Expr knee = girth("knee", 35.8);
+    const Expr thigh = girth("thigh", 47.5);
+    const Expr foot = girth("foot", 20.7);
+    const Expr toCalf = distance("ankle_to_calf", 25.6);
+    const Expr toKnee = distance("ankle_to_knee", 34.3);
+    const Expr toThigh = distance("ankle_to_thigh", 52.0);
     const Expr footLength = distance("foot_length", 19.7);
 
     const Expr footHeight = foot / 2;          // half a girth is how wide the flat stocking is there
     const Expr toeHeight = footHeight * 0.85;  // the toe is a little lower than the foot at the ankle
     const Expr height = footHeight + toThigh;
-    const Expr calfAt = footHeight + toCalf, kneeAt = footHeight + toKnee;
-    const Expr toeRound = 3_cm, heelRound = 4_cm;  // how much of the corner is cut off
+    const Expr calfAt = footHeight + toCalf;
+    const Expr kneeAt = footHeight + toKnee;
+    const Expr toeRound = 3_cm;
+    const Expr heelRound = 4_cm;  // how much of the corner is cut off
 
     made.pattern = doc.add(Panel{.name = "stocking pattern", .construction = true});
     const PanelId piece = made.pattern;
@@ -640,10 +670,11 @@ TEST_CASE(
     const Pattern& shape = shapes[made.pattern];
     std::size_t arcs = 0;
     for (const Edge& edge : shape.edges) {
-        arcs += edge.arc.has_value();
+        arcs += static_cast<std::size_t>(edge.arc.has_value());
     }
     EXPECT((arcs >= 8), "the heel, the toe and the instep are arcs, and so are the sides of the leg");
-    double toe = -1e9, heel = 1e9;
+    double toe = -1e9;
+    double heel = 1e9;
     for (const Vertex& vertex : shape.vertices) {
         if (vertex.position.y < 10.0) {
             toe = std::max(toe, vertex.position.x), heel = std::min(heel, vertex.position.x);
@@ -657,7 +688,8 @@ TEST_CASE(
     const Cloth cloth(mesh, arranged(made.doc, mesh));
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto& at = cloth.positions()[p];
-        Vec3 normal{}, centre{};
+        Vec3 normal{};
+        Vec3 centre{};
         for (const auto& t : mesh.panels[p].triangles) {
             normal = normal + cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
         }
@@ -665,7 +697,8 @@ TEST_CASE(
             centre = centre + v;
         }
         centre = centre * (1.0 / static_cast<double>(at.size()));
-        double front = -1e9, back = 1e9;
+        double front = -1e9;
+        double back = 1e9;
         for (const Vec3& v : at) {
             if (v.y < 10.0) {
                 front = std::max(front, v.z), back = std::min(back, v.z);
@@ -689,7 +722,8 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm",
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, deepest = 1e9;
+    double widest = 0.0;
+    double deepest = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -705,7 +739,9 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm",
     // inside the body.
     for (std::size_t p = 2; p < 4; ++p) {
         const double side = p == 2 ? 1.0 : -1.0;  // the left arm is at +x
-        Vec3 sum{}, low{1e9, 1e9, 1e9}, high{-1e9, -1e9, -1e9};
+        Vec3 sum{};
+        Vec3 low{1e9, 1e9, 1e9};
+        Vec3 high{-1e9, -1e9, -1e9};
         for (const Vec3& at : cloth.positions()[p]) {
             sum = sum + at;
             low = {std::min(low.x, at.x), std::min(low.y, at.y), std::min(low.z, at.z)};
@@ -734,7 +770,10 @@ TEST_CASE(
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, deepest = 1e9, lowest = 1e9, highest = -1e9;
+    double widest = 0.0;
+    double deepest = 1e9;
+    double lowest = 1e9;
+    double highest = -1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -750,7 +789,8 @@ TEST_CASE(
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const auto& t : mesh.panels[p].triangles) {
             for (int i = 0; i < 3; ++i) {
-                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                const Vec2 a = mesh.panels[p].points[t[i]];
+                const Vec2 b = mesh.panels[p].points[t[(i + 1) % 3]];
                 const double flat = std::hypot(b.x - a.x, b.y - a.y);
                 if (length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) > 1.15 * flat) {
                     ++stretched, longestStretched = std::max(longestStretched, flat);
@@ -775,10 +815,12 @@ TEST_CASE(
     }
     // The collar's leaf hangs from the stand's top, outside it: its free edge is below the edge sewn to the stand
     // on both sides of the neck, and it lies on the shirt.
-    const std::size_t stand = 6, leaf = 7;
+    const std::size_t stand = 6;
+    const std::size_t leaf = 7;
     // How far each particle of the leaf is, on the table, from the edge sewn to the stand, and each of the stand from
     // the edge sewn to the leaf: both edges are curved.
-    std::vector<uint32_t> sewnToStand, sewnToLeaf;
+    std::vector<uint32_t> sewnToStand;
+    std::vector<uint32_t> sewnToLeaf;
     for (const Stitch& stitch : mesh.stitches) {
         if (stitch.panelA == stand && stitch.panelB == leaf) {
             sewnToStand.push_back(stitch.pointB), sewnToLeaf.push_back(stitch.pointA);
@@ -798,10 +840,13 @@ TEST_CASE(
         }
         return apart;
     };
-    const std::vector<double> fromSeam = apartFrom(leaf, sewnToStand), standFromSeam = apartFrom(stand, sewnToLeaf);
+    const std::vector<double> fromSeam = apartFrom(leaf, sewnToStand);
+    const std::vector<double> standFromSeam = apartFrom(stand, sewnToLeaf);
     double farthest = 0.0;
-    std::array<double, 2> sewnEdge{}, freeEdge{};
-    std::array<int, 2> sewnCount{}, freeCount{};
+    std::array<double, 2> sewnEdge{};
+    std::array<double, 2> freeEdge{};
+    std::array<int, 2> sewnCount{};
+    std::array<int, 2> freeCount{};
     for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
         const Vec3 p = cloth.positions()[leaf][k];
         farthest = std::max(farthest, distanceTo(body, p));
@@ -875,12 +920,18 @@ TEST_CASE("trousers with only the right leg arranged, the left made as mirrored 
     Document right = session::samples()[6].build();
     std::vector<PanelId> pieces = right.panels();
     REQUIRE(pieces.size() == 6);
-    const PanelId front = pieces[0], back = pieces[1], band = pieces[4];
+    const PanelId front = pieces[0];
+    const PanelId back = pieces[1];
+    const PanelId band = pieces[4];
     // The last seams of the sample: the centre seams, the bands sewn to the legs, right then left, and the bands' ends.
     const std::vector<SeamId> seams = right.seams();
     const auto edgeOfSeam = [&](std::size_t fromLast) { return right.get(seams[seams.size() - fromLast]).a.front().from.edge; };
-    const EdgeRef frontRise = edgeOfSeam(10), frontCentre = edgeOfSeam(9), backRise = edgeOfSeam(8), backCentre = edgeOfSeam(7);
-    const EdgeRef bandFront = edgeOfSeam(2), bandBack = edgeOfSeam(1);
+    const EdgeRef frontRise = edgeOfSeam(10);
+    const EdgeRef frontCentre = edgeOfSeam(9);
+    const EdgeRef backRise = edgeOfSeam(8);
+    const EdgeRef backCentre = edgeOfSeam(7);
+    const EdgeRef bandFront = edgeOfSeam(2);
+    const EdgeRef bandBack = edgeOfSeam(1);
     right.remove(pieces[2]);
     right.remove(pieces[3]);
     right.remove(pieces[5]);
@@ -890,7 +941,7 @@ TEST_CASE("trousers with only the right leg arranged, the left made as mirrored 
     session::Drafting drafting;
     drafting.handle(table, session::SelectPanels{{front, back, band}, session::Pick::Replace});
     drafting.handle(table, session::DuplicateSelection{session::Follow::MirroredInstance});
-    const std::vector<PanelId> made = drafting.selection.panels();
+    const std::vector<PanelId> made = drafting.selection().panels();
     REQUIRE(made.size() == 3);
     drafting.handle(table, session::SewEdges{{front, frontRise}, {made[0], frontRise}});
     drafting.handle(table, session::SewEdges{{front, frontCentre}, {made[0], frontCentre}});
@@ -929,7 +980,8 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     const auto waistAndHem = [&] {
         const sim::PanelMesh& panel = *session.cloth().mesh->find(skirt);
         const auto& at = session.cloth().positions[static_cast<std::size_t>(&panel - session.cloth().mesh->panels.data())];
-        double waist = 0.0, hem = 0.0;
+        double waist = 0.0;
+        double hem = 0.0;
         for (const uint32_t i : panel.along(rect.top())->points) {
             waist += at[i].y / static_cast<double>(panel.along(rect.top())->points.size());
         }
@@ -988,7 +1040,8 @@ TEST_CASE("a tapered stocking sews shut round a leg with no particle left throug
     EXPECT((apart < 3.0 && openAsPlaced == 0), "placed, it goes round the leg all the way down, its sides all but meeting");
     run(cloth, body, 5.0);
     const double widest = widestStitch();
-    double deepest = 1e9, lowest = 1e9;
+    double deepest = 1e9;
+    double lowest = 1e9;
     for (const Vec3& p : cloth.positions()[0]) {
         deepest = std::min(deepest, distanceTo(body, p)), lowest = std::min(lowest, p.y);
     }
@@ -1019,7 +1072,9 @@ TEST_CASE(
         }
         return best;
     };
-    const SurfaceSpot hip = nearTo({10, 85, 8}), knee = nearTo({9.5, 48, 6}), ankle = nearTo({9.0, 8, 0});
+    const SurfaceSpot hip = nearTo({10, 85, 8});
+    const SurfaceSpot knee = nearTo({9.5, 48, 6});
+    const SurfaceSpot ankle = nearTo({9.0, 8, 0});
     const double straight = length(*placeOf(body, hip) - *placeOf(body, knee));
     const std::optional<Tape> along = tapeAlong(body, {hip, knee});
     REQUIRE(along);
@@ -1057,7 +1112,8 @@ TEST_CASE(
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 12.0);
-    double widest = 0.0, nearest = 1e9;
+    double widest = 0.0;
+    double nearest = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -1095,7 +1151,11 @@ TEST_CASE(
         Cloth cloth(mesh, arranged(doc, mesh));
         const Body& body = project::avatar();
         run(cloth, body, 8.0);
-        double widest = 0.0, nearest = 1e9, bandLow = 1e9, bandHigh = -1e9, hem = 1e9;
+        double widest = 0.0;
+        double nearest = 1e9;
+        double bandLow = 1e9;
+        double bandHigh = -1e9;
+        double hem = 1e9;
         for (const Stitch& stitch : mesh.stitches) {
             widest =
                 std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -1134,7 +1194,8 @@ TEST_CASE(
     Cloth cloth(mesh, start);
     const Body& body = project::avatar();
     run(cloth, body, 10.0);
-    double widest = 0.0, nearest = 1e9;
+    double widest = 0.0;
+    double nearest = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
@@ -1145,7 +1206,10 @@ TEST_CASE(
         }
     }
     // How far out the hem is, side to side and front to back: the outer edge of each half's ring.
-    double left = 1e9, right = -1e9, back = 1e9, front = -1e9;
+    double left = 1e9;
+    double right = -1e9;
+    double back = 1e9;
+    double front = -1e9;
     for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
         for (const EdgeParticles& edge : mesh.panels[i].edges) {
             if (!(edge.edge == OpRef<RingSector>(doc.operations(mesh.panels[i].panel).front()).outer())) {
@@ -1238,7 +1302,8 @@ TEST_CASE(
         widestStitch(), deepest(), hem, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     // The skirt's top lies inside the band: each particle of it above the particle of the band's lower edge
     // it is sewn to. Edge to edge, the layers of a pleat pushed each other off the seam and left holes in it.
-    std::size_t lapped = 0, inside = 0;
+    std::size_t lapped = 0;
+    std::size_t inside = 0;
     double least = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         if (stitch.lap == 0.0) {
@@ -1342,8 +1407,8 @@ TEST_CASE(
     // bottom right corner: 5 cm lower, as the skirt is 37.5 cm long at the one and 42.5 cm at the other.
     const OpRef<Rect> rect(doc.operations(front)[0]);
     const OpRef<Cut> hemCut(doc.operations(front)[3]);
-    const Vec3 right = nearest(1, shapes[front].position(hemCut.start())),
-               left = nearest(3, shapes[doc.panels()[3]].position(rect.bottomRight()));
+    const Vec3 right = nearest(1, shapes[front].position(hemCut.start()));
+    const Vec3 left = nearest(3, shapes[doc.panels()[3]].position(rect.bottomRight()));
     std::printf("      the hem at the wearer's right side at y %.1f, at the left at y %.1f\n", right.y, left.y);
     EXPECT((right.x < -10.0 && left.x > 10.0 && right.y - left.y > 3.0), "the skirt is longest at the wearer's left side");
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
@@ -1375,7 +1440,8 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
             if (std::minmax(stitch.panelA, stitch.panelB) != std::minmax(front, back)) {
                 continue;
             }
-            const Vec3 a = at[stitch.panelA][stitch.pointA], b = at[stitch.panelB][stitch.pointB];
+            const Vec3 a = at[stitch.panelA][stitch.pointA];
+            const Vec3 b = at[stitch.panelB][stitch.pointB];
             widest = std::max(widest, length(a - b));
             stitches.push_back((a + b) * 0.5);
         }
@@ -1401,7 +1467,9 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
         // Whether the way from p to q goes through a triangle more than a millimetre from the seam: within one,
         // the two sides are sewn together.
         const auto through = [&](Vec3 p, Vec3 q, const std::array<Vec3, 3>& t) {
-            const Vec3 e1 = t[1] - t[0], e2 = t[2] - t[0], way = q - p;
+            const Vec3 e1 = t[1] - t[0];
+            const Vec3 e2 = t[2] - t[0];
+            const Vec3 way = q - p;
             const Vec3 h = cross(way, e2);
             const double det = dot(e1, h);
             if (std::abs(det) < 1e-12) {
@@ -1409,13 +1477,16 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
             }
             const Vec3 s = p - t[0];
             const Vec3 k = cross(s, e1);
-            const double u = dot(s, h) / det, v = dot(way, k) / det, along = dot(e2, k) / det;
+            const double u = dot(s, h) / det;
+            const double v = dot(way, k) / det;
+            const double along = dot(e2, k) / det;
             constexpr double inside = 1e-3;
             return u > inside && v > inside && u + v < 1 - inside && along > inside && along < 1 - inside &&
                    fromTheSeam(p + way * along) > 0.1;
         };
         std::size_t crossing = 0;
-        const std::vector<std::array<Vec3, 3>> fronts = besideTheSeam(front), backs = besideTheSeam(back);
+        const std::vector<std::array<Vec3, 3>> fronts = besideTheSeam(front);
+        const std::vector<std::array<Vec3, 3>> backs = besideTheSeam(back);
         for (const auto& f : fronts) {
             for (const auto& b : backs) {
                 bool crosses = false;
@@ -1527,7 +1598,9 @@ TEST_CASE("a plain rectangle with creases pressed shut at the waist that open to
     };
     // How far from the body's middle the skirt's cloth at a height of the flat panel is, and how high, on average.
     const auto ring = [&](double y) {
-        double radius = 0.0, height = 0.0, count = 0.0;
+        double radius = 0.0;
+        double height = 0.0;
+        double count = 0.0;
         for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) {
             if (std::abs(mesh.panels[1].points[i].y - y) > 0.8) {
                 continue;
@@ -1623,7 +1696,9 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
-    double widest = 0.0, deepest = 1e9, hem = 1e9;
+    double widest = 0.0;
+    double deepest = 1e9;
+    double hem = 1e9;
     for (const Stitch& stitch : mesh.stitches) {
         widest =
             std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]) -

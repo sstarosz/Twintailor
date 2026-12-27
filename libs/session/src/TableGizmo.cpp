@@ -24,9 +24,11 @@ Vec2 directionOf(const TableGizmo& gizmo,
 
 constexpr bool insideQuad(Vec2 p,
                           const std::array<Vec2, 4>& quad) {
-    bool positive = false, negative = false;
+    bool positive = false;
+    bool negative = false;
     for (std::size_t i = 0; i < 4; ++i) {
-        const Vec2 a = quad[i], b = quad[(i + 1) % 4];
+        const Vec2 a = quad[i];
+        const Vec2 b = quad[(i + 1) % 4];
         const double side = cross(b - a, p - a);
         positive = positive || side > 0.0;
         negative = negative || side < 0.0;
@@ -78,8 +80,10 @@ Vec2 handleEnd(const TableGizmo& gizmo,
 }
 
 std::array<Vec2, 4> planeCorners(const TableGizmo& gizmo) {
-    const Vec2 a = directionOf(gizmo, TableHandle::AlongX), b = directionOf(gizmo, TableHandle::AlongY);
-    const double out = 0.3 * tableArrowPixels * gizmo.cmPerPixel, half = tablePlanePixels * gizmo.cmPerPixel;
+    const Vec2 a = directionOf(gizmo, TableHandle::AlongX);
+    const Vec2 b = directionOf(gizmo, TableHandle::AlongY);
+    const double out = 0.3 * tableArrowPixels * gizmo.cmPerPixel;
+    const double half = tablePlanePixels * gizmo.cmPerPixel;
     const Vec2 middle = gizmo.centre + (a + b) * out;
     const auto corner = [&](double alongA, double alongB) { return middle + (a * alongA + b * alongB) * half; };
     return {corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)};
@@ -117,7 +121,8 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo,
 double turnBy(const TableGizmo& gizmo,
               Vec2 pressed,
               Vec2 now) {
-    const Vec2 from = pressed - gizmo.centre, to = now - gizmo.centre;
+    const Vec2 from = pressed - gizmo.centre;
+    const Vec2 to = now - gizmo.centre;
     if (length(from) < 1e-12 || length(to) < 1e-12) {
         return 0.0;
     }
@@ -134,7 +139,8 @@ Factors scaleBy(const TableGizmo& gizmo,
         return {even, even};
     }
     const Vec2 direction = directionOf(gizmo, handle);
-    const double from = dot(pressed - gizmo.centre, direction), to = dot(now - gizmo.centre, direction);
+    const double from = dot(pressed - gizmo.centre, direction);
+    const double to = dot(now - gizmo.centre, direction);
     // Taken hold of right at the middle, the handle's own length stands in for the distance.
     const double held = std::abs(from) > tableMiddlePixels * gizmo.cmPerPixel ? from : tableArrowPixels * gizmo.cmPerPixel;
     const double factor = std::max(1.0 + (to - from) / held, smallest);

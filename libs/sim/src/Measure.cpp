@@ -91,14 +91,17 @@ Tape cutThrough(const BodySurface& body,
         if (triangle[0] >= side.size() || triangle[1] >= side.size() || triangle[2] >= side.size()) {
             continue;
         }
-        const bool a = side[triangle[0]] >= 0.0, b = side[triangle[1]] >= 0.0, c = side[triangle[2]] >= 0.0;
+        const bool a = side[triangle[0]] >= 0.0;
+        const bool b = side[triangle[1]] >= 0.0;
+        const bool c = side[triangle[2]] >= 0.0;
         if (a == b && b == c) {
             continue;
         }
         std::array<Vec3, 2> crossing{};
         std::size_t found = 0;
         for (std::size_t i = 0; i < 3 && found < 2; ++i) {
-            std::uint32_t from = triangle[i], to = triangle[(i + 1) % 3];
+            std::uint32_t from = triangle[i];
+            std::uint32_t to = triangle[(i + 1) % 3];
             if ((side[from] >= 0.0) == (side[to] >= 0.0)) {
                 continue;
             }
@@ -107,7 +110,8 @@ Tape cutThrough(const BodySurface& body,
             }
             crossing[found++] = body.points[from] + (body.points[to] - body.points[from]) * (side[from] / (side[from] - side[to]));
         }
-        const std::size_t first = end(crossing[0]), second = end(crossing[1]);
+        const std::size_t first = end(crossing[0]);
+        const std::size_t second = end(crossing[1]);
         joined[root(first)] = root(second);
         const Vec3 along = crossing[1] - crossing[0];
         const double squared = dot(along, along);
@@ -123,7 +127,8 @@ Tape cutThrough(const BodySurface& body,
 
     // The outside of the loop that passes the spot, in the plane's own two directions.
     const Vec3 helper = std::abs(across.y) < 0.9 ? Vec3{0.0, 1.0, 0.0} : Vec3{1.0, 0.0, 0.0};
-    const Vec3 u = normalized(cross(helper, across)), w = cross(across, u);
+    const Vec3 u = normalized(cross(helper, across));
+    const Vec3 w = cross(across, u);
     struct Flat {
         double x, y;
         Vec3 at;
@@ -193,7 +198,8 @@ std::optional<Tape> tapeRound(const BodySurface& body,
     // Every plane that holds that direction faces along some way in the surface: the one with the
     // shortest tape is tried every few degrees, and then finer around the best.
     const Vec3 helper = std::abs(outward.y) < 0.9 ? Vec3{0.0, 1.0, 0.0} : Vec3{1.0, 0.0, 0.0};
-    const Vec3 one = normalized(cross(helper, outward)), other = cross(outward, one);
+    const Vec3 one = normalized(cross(helper, outward));
+    const Vec3 other = cross(outward, one);
     std::optional<Tape> best;
     double bestTurn = 0.0;
     const auto tryAt = [&](double degrees) {
@@ -344,7 +350,8 @@ void outlineOf(const BodySurface& body,
                const Each& each) {
     for (std::size_t i = 0; i < 3; ++i) {
         each(cornerOf(triangle[i]));
-        const std::uint32_t one = triangle[i], other = triangle[(i + 1) % 3];
+        const std::uint32_t one = triangle[i];
+        const std::uint32_t other = triangle[(i + 1) % 3];
         const int parts = partsOf(body, one, other);
         for (int k = 1; k < parts; ++k) {
             each(cutOf(body, one, other, k));
@@ -390,7 +397,8 @@ std::optional<std::vector<Vec3>> shortestWay(const BodySurface& body,
     at = {start, goal};
     reached = {0.0, std::numeric_limits<double>::infinity()};
     from.assign(2, nowhere);
-    constexpr std::uint32_t startNode = 0, goalNode = 1;
+    constexpr std::uint32_t startNode = 0;
+    constexpr std::uint32_t goalNode = 1;
 
     using Entry = std::pair<double, std::uint32_t>;  // the way so far plus the way left as the crow flies, and the node
     std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
@@ -472,9 +480,11 @@ std::optional<std::vector<Vec3>> shortestWay(const BodySurface& body,
                 const Vec3 p = one + (other - one) * t;
                 return apart(points[i - 1], p) + apart(p, points[i + 1]);
             };
-            double low = 0.0, high = 1.0;
+            double low = 0.0;
+            double high = 1.0;
             for (int step = 0; step < 40; ++step) {
-                const double a = low + (high - low) / 3.0, b = high - (high - low) / 3.0;
+                const double a = low + (high - low) / 3.0;
+                const double b = high - (high - low) / 3.0;
                 if (cost(a) < cost(b)) {
                     high = b;
                 } else {

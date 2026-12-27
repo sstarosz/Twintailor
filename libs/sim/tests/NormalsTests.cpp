@@ -53,9 +53,11 @@ TEST_CASE("two panels sewn closed have equal normals on the two sides of the sea
     REQUIRE(normals[0].size() == mesh.panels[0].points.size());
     REQUIRE(normals[1].size() == mesh.panels[1].points.size());
     REQUIRE(mesh.stitches.size() > 3);
-    bool shared = true, between = true;
+    bool shared = true;
+    bool between = true;
     for (const Stitch& s : mesh.stitches) {
-        const Vec3 a = normals[s.panelA][s.pointA], b = normals[s.panelB][s.pointB];
+        const Vec3 a = normals[s.panelA][s.pointA];
+        const Vec3 b = normals[s.panelB][s.pointB];
         shared = shared && same(a, b);
         between = between && a.z > 0.55 && a.z < 0.99 && a.x > 0.1 && std::abs(length(a) - 1.0) < 1e-9;
     }
@@ -119,7 +121,9 @@ TEST_CASE(
         for (const Vec3& at : positions[0]) {
             middle = middle + at * (1.0 / static_cast<double>(positions[0].size()));
         }
-        bool outOfTheFold = true, asTheSides = true, whole = true;
+        bool outOfTheFold = true;
+        bool asTheSides = true;
+        bool whole = true;
         for (std::size_t k = 0; k < flat.points.size(); ++k) {
             const Vec3 n = normals[0][k];
             whole = whole && std::abs(length(n) - 1.0) < 1e-9;
@@ -155,7 +159,9 @@ TEST_CASE(
     const Placement positions = arranged(doc, mesh);
     const auto normals = clothNormals(mesh, positions);
     REQUIRE(mesh.stitches.size() > 3);
-    bool closed = true, alike = true, outOfTheFold = true;
+    bool closed = true;
+    bool alike = true;
+    bool outOfTheFold = true;
     for (const Stitch& s : mesh.stitches) {
         closed = closed && length(positions[s.panelA][s.pointA] - positions[s.panelB][s.pointB]) < joinedWithin;
         alike = alike && same(normals[s.panelA][s.pointA], normals[s.panelB][s.pointB]);

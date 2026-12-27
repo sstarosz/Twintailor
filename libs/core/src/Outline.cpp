@@ -104,7 +104,8 @@ bool runsAlong(const Pattern& p,
     if (e.arc || e.cubic) {
         return false;
     }
-    const Vec2 from = startOf(p, e), to = endOf(p, e);
+    const Vec2 from = startOf(p, e);
+    const Vec2 to = endOf(p, e);
     return std::abs(cross(from - a, unitAlong)) < tolerance && std::abs(cross(to - a, unitAlong)) < tolerance &&
            dot(to - from, unitAlong) > 0.0;
 }
@@ -179,7 +180,8 @@ Problem setCurveLength(Pattern& pattern,
                        double wanted,
                        double startShare) {
     const Edge edge = pattern.edges[index];
-    const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
+    const Vec2 start = startOf(pattern, edge);
+    const Vec2 end = endOf(pattern, edge);
     const double now = length(end - start);
     if (now < tolerance) {
         return "the edge has no length to stretch: its two corners are in the same place";
@@ -263,7 +265,8 @@ Problem setLength(Pattern& pattern,
     if (!chord) {
         return "a whole turn of a circle has no ends to move; change its radius instead";
     }
-    const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
+    const Vec2 start = startOf(pattern, edge);
+    const Vec2 end = endOf(pattern, edge);
     const double now = length(end - start);
     if (now < tolerance) {
         return "the edge has no length to stretch: its two corners are in the same place";
@@ -306,7 +309,8 @@ Problem setLineLength(Pattern& pattern,
     if (*first == *second) {
         return "the two ends of the line are the same corner";
     }
-    const Vec2 start = pattern.vertices[*first].position, end = pattern.vertices[*second].position;
+    const Vec2 start = pattern.vertices[*first].position;
+    const Vec2 end = pattern.vertices[*second].position;
     const double now = length(end - start);
     if (now < tolerance) {
         return "the line has no length to stretch: its two ends are in the same place";
@@ -417,7 +421,8 @@ Problem dart(Pattern& pattern,
         return "the dart would start or end on a corner that is already there; put it further along the edge, or make it narrower";
     }
 
-    const Vec2 a = pattern.vertices[start].position, b = pattern.vertices[end].position;
+    const Vec2 a = pattern.vertices[start].position;
+    const Vec2 b = pattern.vertices[end].position;
     if (length(b - a) < tolerance) {
         return "the dart has no width; make it wider";
     }
@@ -462,13 +467,17 @@ Problem dartInside(Pattern& pattern,
     if (length(along) < 1e-12) {
         return "the edge to measure a dart from has no length";
     }
-    const Vec2 ahead = normalized(along), in = leftOf(ahead);  // the outline runs counter-clockwise: the cloth is on the left
-    const Vec2 on = pointAt(pattern, *found, at), widest = on + in * fromEdge;
+    const Vec2 ahead = normalized(along);
+    const Vec2 in = leftOf(ahead);  // the outline runs counter-clockwise: the cloth is on the left
+    const Vec2 on = pointAt(pattern, *found, at);
+    const Vec2 widest = on + in * fromEdge;
     // Its middle line, from the tail to the tip, and its widest place across that.
-    const Vec2 way = in * std::cos(radians(lean)) + ahead * std::sin(radians(lean)),
-               across = ahead * std::cos(radians(lean)) - in * std::sin(radians(lean));
-    const Vec2 start = widest - across * (width / 2.0), end = widest + across * (width / 2.0), tip = widest + way * depth,
-               back = widest - way * tail;
+    const Vec2 way = in * std::cos(radians(lean)) + ahead * std::sin(radians(lean));
+    const Vec2 across = ahead * std::cos(radians(lean)) - in * std::sin(radians(lean));
+    const Vec2 start = widest - across * (width / 2.0);
+    const Vec2 end = widest + across * (width / 2.0);
+    const Vec2 tip = widest + way * depth;
+    const Vec2 back = widest - way * tail;
     for (const Vec2 corner : {start, end, tip, back}) {
         if (!encloses(pattern, corner)) {
             return "the dart would reach out of the panel; make it smaller, or move it further in";
@@ -484,7 +493,12 @@ Problem dartInside(Pattern& pattern,
     pattern.vertices.insert(
         pattern.vertices.end(),
         {{names.tail, back}, {names.start, start}, {names.tip, tip}, {names.end, end}, {names.tailAgain, back}, {names.footAgain, on}});
-    const uint32_t tailAt = first, startAt = first + 1, tipAt = first + 2, endAt = first + 3, tailAgain = first + 4, footAgain = first + 5;
+    const uint32_t tailAt = first;
+    const uint32_t startAt = first + 1;
+    const uint32_t tipAt = first + 2;
+    const uint32_t endAt = first + 3;
+    const uint32_t tailAgain = first + 4;
+    const uint32_t footAgain = first + 5;
     std::array<Edge, 6> round{Edge{.name = names.wayIn, .start = foot, .end = tailAt, .seam = true},
                               Edge{.name = names.firstTailLeg, .start = tailAt, .end = startAt},
                               Edge{.name = names.firstLeg, .start = startAt, .end = tipAt},
@@ -528,7 +542,8 @@ std::optional<double> crossing(Vec2 a,
                                Vec2 b,
                                Vec2 c,
                                Vec2 d) {
-    const Vec2 r = b - a, s = d - c;
+    const Vec2 r = b - a;
+    const Vec2 s = d - c;
     const double denominator = r.x * s.y - r.y * s.x;
     if (std::abs(denominator) < 1e-12) {
         return std::nullopt;
@@ -563,19 +578,24 @@ bool crossesItself(const Pattern& pattern) {
     };
     std::vector<Piece> pieces(count);
     for (std::size_t i = 0; i < count; ++i) {
-        const Vec2 a = points[i], b = points[(i + 1) % count];
+        const Vec2 a = points[i];
+        const Vec2 b = points[(i + 1) % count];
         pieces[i] = {i, std::min(a.x, b.x), std::max(a.x, b.x)};
     }
     // Swept from left to right: only pieces whose spans across x overlap are compared.
     std::ranges::sort(pieces, {}, &Piece::left);
     for (std::size_t i = 0; i < count; ++i) {
         for (std::size_t j = i + 1; j < count && pieces[j].left <= pieces[i].right; ++j) {
-            const std::size_t first = pieces[i].index, second = pieces[j].index;
+            const std::size_t first = pieces[i].index;
+            const std::size_t second = pieces[j].index;
             const std::size_t gap = first > second ? first - second : second - first;
             if (gap == 1 || gap == count - 1) {
                 continue;  // neighbours share an end
             }
-            const Vec2 a = points[first], b = points[(first + 1) % count], c = points[second], d = points[(second + 1) % count];
+            const Vec2 a = points[first];
+            const Vec2 b = points[(first + 1) % count];
+            const Vec2 c = points[second];
+            const Vec2 d = points[(second + 1) % count];
             if (across(side(a, b, c), side(a, b, d)) && across(side(c, d, a), side(c, d, b))) {
                 return true;
             }
@@ -697,8 +717,10 @@ void keepLinesInside(Pattern& pattern) {
         // halving the piece, so that the end it gets is on the outline and can be cut from.
         const auto onTheCurve = [&](double piece, double across, Vec2 a, Vec2 b) {
             const auto side = [&](double t) { return cross(b - a, pointOnLine(line, t) - a); };
-            double low = piece / pieces, high = (piece + 1.0) / pieces;
-            const bool lowIsNegative = side(low) < 0.0, highIsNegative = side(high) < 0.0;
+            double low = piece / pieces;
+            double high = (piece + 1.0) / pieces;
+            const bool lowIsNegative = side(low) < 0.0;
+            const bool highIsNegative = side(high) < 0.0;
             if (shape.size() == 2 || lowIsNegative == highIsNegative) {
                 return (piece + across) / pieces;
             }
@@ -718,7 +740,8 @@ void keepLinesInside(Pattern& pattern) {
         }
         std::ranges::sort(marks);
         // The longest stretch of the line that is inside the outline.
-        double from = 0.0, to = 0.0;
+        double from = 0.0;
+        double to = 0.0;
         for (std::size_t i = 0; i + 1 < marks.size(); ++i) {
             const double middle = (marks[i] + marks[i + 1]) / 2.0;
             if (marks[i + 1] - marks[i] > 1e-9 && within(pointOnLine(line, middle)) && marks[i + 1] - marks[i] > to - from) {
@@ -734,7 +757,8 @@ void keepLinesInside(Pattern& pattern) {
             }
             continue;
         }
-        const Vec2 start = pointOnLine(line, from), end = pointOnLine(line, to);
+        const Vec2 start = pointOnLine(line, from);
+        const Vec2 end = pointOnLine(line, to);
         // What is left of a curved line is part of the same curve, or of the same circle.
         if (line.cubic) {
             line.cubic = pieceOf(line.start, *line.cubic, line.end, from, to);
@@ -795,7 +819,8 @@ std::optional<Vec2> pressedAt(const Pattern& pattern,
         if (dot(point - pleat.hipStart, ways.inward) < -tolerance) {
             return std::nullopt;
         }
-        const double wide = dot(pleat.hipEnd - pleat.hipStart, ways.along), u = dot(point - pleat.hipStart, ways.along);
+        const double wide = dot(pleat.hipEnd - pleat.hipStart, ways.along);
+        const double u = dot(point - pleat.hipStart, ways.along);
         if (wide < tolerance || u <= 0.0) {
             continue;
         }
@@ -858,8 +883,10 @@ std::optional<Trued> trued(const Pattern& pattern,
     }
 
     // The shape as it lies folded: from its folded start to its folded end, straight or an arc as high.
-    const Vec2 start = shape.front(), end = shape.back();
-    const std::optional<Vec2> startWorn = pressedAt(pattern, start), endWorn = pressedAt(pattern, end);
+    const Vec2 start = shape.front();
+    const Vec2 end = shape.back();
+    const std::optional<Vec2> startWorn = pressedAt(pattern, start);
+    const std::optional<Vec2> endWorn = pressedAt(pattern, end);
     if (!startWorn || !endWorn) {
         return std::nullopt;
     }
@@ -879,7 +906,8 @@ std::optional<Trued> trued(const Pattern& pattern,
         std::optional<double> by;
         if (arc) {
             const Vec2 off = *at - arc->center;
-            const double half = dot(c.inward, off), rest = dot(off, off) - arc->radius * arc->radius;
+            const double half = dot(c.inward, off);
+            const double rest = dot(off, off) - arc->radius * arc->radius;
             if (half * half - rest >= 0.0) {
                 const double root = std::sqrt(half * half - rest);
                 by = std::abs(-half - root) < std::abs(-half + root) ? -half - root : -half + root;
@@ -907,7 +935,8 @@ std::optional<Trued> trued(const Pattern& pattern,
             result.bulges.push_back(0.0);
             continue;
         }
-        const Vec2 a = worn[i] - arc->center, b = worn[i + 1] - arc->center;
+        const Vec2 a = worn[i] - arc->center;
+        const Vec2 b = worn[i + 1] - arc->center;
         const double sweep = std::atan2(cross(a, b), dot(a, b));
         const bool reflected =
             dot(result.flat[i + 1] - result.flat[i], crossings.front().along) * dot(worn[i + 1] - worn[i], crossings.front().along) < 0.0;
@@ -1239,8 +1268,10 @@ Problem mirror(Pattern& pattern,
     // the image an earlier mirror made of it. One left would lie inside the
     // joined outline, walked once each way.
     const auto [first, pieces] = sideOf(pattern, axisIndex);
-    const uint32_t from = pattern.edges[first].start, to = pattern.edges[(first + pieces - 1) % count].end;
-    const Vec2 a = pattern.vertices[from].position, b = pattern.vertices[to].position;
+    const uint32_t from = pattern.edges[first].start;
+    const uint32_t to = pattern.edges[(first + pieces - 1) % count].end;
+    const Vec2 a = pattern.vertices[from].position;
+    const Vec2 b = pattern.vertices[to].position;
 
     // Everything except that side, walked from its end to its start.
     std::vector<Edge> half;
@@ -1329,7 +1360,8 @@ Problem pleat(Pattern& pattern,
     if (fan && fan->sweep > 0.0) {
         return "pleats on a curved edge fan out from it, so the edge must curve into its panel, as the inner edge of a ring does: pleat that edge, or a straight one";
     }
-    const Vec2 start = startOf(pattern, pleated), end = endOf(pattern, pleated);
+    const Vec2 start = startOf(pattern, pleated);
+    const Vec2 end = endOf(pattern, pleated);
     const double width = fan ? fan->radius * radians(-fan->sweep) : length(end - start);
     if (width < tolerance) {
         return "the edge has no length to pleat";
@@ -1375,12 +1407,14 @@ Problem pleat(Pattern& pattern,
     const double hipDepth = hip ? (cloth - hipWidth) / (2.0 * folds) : depth;
     // The cloth needs room for particles between a pleat's lines: folds closer than that would make it
     // fine enough to take minutes to drape.
-    constexpr double leastDepth = 0.5, leastShowing = 1.0;  // cm
+    constexpr double leastDepth = 0.5;
+    constexpr double leastShowing = 1.0;  // cm
     // A problem the depth can mend says which depths pass every check here, with the other numbers as
     // they are, rounded inwards to a millimetre: finding them by trying is slow, and for box pleats with
     // a hip line they can be a millimetre or two apart.
     const auto depthsThatFit = [&]() -> std::string {
-        double least = leastDepth, most = std::numeric_limits<double>::infinity();
+        double least = leastDepth;
+        double most = std::numeric_limits<double>::infinity();
         if (box) {
             most = (width / count - leastShowing) / 2.0;  // a box's two folds and the cloth between boxes
         }
@@ -1500,7 +1534,8 @@ Problem pleat(Pattern& pattern,
             if (low > -tolerance || high < tolerance) {
                 continue;  // on one side of the line, or ends on it
             }
-            const Vec2 from = startOf(pattern, edge), to = endOf(pattern, edge);
+            const Vec2 from = startOf(pattern, edge);
+            const Vec2 to = endOf(pattern, edge);
             const bool parallel = !edge.arc && !edge.cubic && std::abs(cross(normalized(to - from), along)) < 1e-9;
             const double distance = dot(from - place, inward);
             if (!parallel || distance < tolerance || far) {
@@ -1604,7 +1639,9 @@ Problem pleat(Pattern& pattern,
         const auto number = static_cast<uint16_t>(k + 1);
         const OpRef<Pleats> names(layer);
         if (fan) {
-            const double first = inserts[k].at + 2.0 * depth * before, last = first + 2.0 * depth, hem = fan->radius + across[k];
+            const double first = inserts[k].at + 2.0 * depth * before;
+            const double last = first + 2.0 * depth;
+            const double hem = fan->radius + across[k];
             Pleat pleat{onTheFan(first, fan->radius),        onTheFan(last, fan->radius), onTheFan(first, fan->radius),
                         onTheFan(last, fan->radius),         onTheFan(first, hem),        onTheFan(last, hem),
                         onTheFan((first + last) / 2.0, hem), inserts[k].foldAtStart,      layer};

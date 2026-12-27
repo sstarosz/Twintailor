@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -21,7 +22,7 @@ inline constexpr double gizmoArrowPixels = 125.0;     // an arrow or scale handl
 inline constexpr double gizmoRingPixels = 100.0;      // the radius of a ring about an axis
 inline constexpr double gizmoViewRingPixels = 122.0;  // the radius of the ring about the line of sight
 
-enum class GizmoHandle {
+enum class GizmoHandle : uint8_t {
     Middle,  // Move: across the view; Scale: evenly
     AlongX,
     AlongY,

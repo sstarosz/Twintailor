@@ -22,7 +22,7 @@ public:
     // given up: nothing waits for a body that is no longer wanted.
     bool follow(const std::shared_ptr<const Avatar>& avatar);
     // Takes the work if it is done. Returns why it failed, the one time it does.
-    std::optional<std::string> takeIfReady();
+    [[nodiscard]] std::optional<std::string> takeIfReady();
 
     // Whether this avatar can be collided with now (none always can).
     bool readyFor(const std::shared_ptr<const Avatar>& avatar) const { return !m_preparing.valid() && !m_problem && m_of == avatar; }

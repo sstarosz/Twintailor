@@ -47,7 +47,8 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
         }
         INFO(name);
         const Document doc = sample.build();
-        std::size_t named = 0, all = 0;
+        std::size_t named = 0;
+        std::size_t all = 0;
         for (const PanelId panel : doc.panels()) {
             for (const OpId layer : doc.operations(panel)) {
                 if (std::holds_alternative<Instance>(doc.get(layer))) {
@@ -107,8 +108,10 @@ TEST_CASE(
     Document doc = session::samples()[0].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 2);
-    const PanelId waistband = panels[0], skirt = panels[1];
-    const OpRef<Rect> band = layer<Rect>(doc, waistband, 0), skirtRect = layer<Rect>(doc, skirt, 0);
+    const PanelId waistband = panels[0];
+    const PanelId skirt = panels[1];
+    const OpRef<Rect> band = layer<Rect>(doc, waistband, 0);
+    const OpRef<Rect> skirtRect = layer<Rect>(doc, skirt, 0);
 
     Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
@@ -202,7 +205,8 @@ TEST_CASE(
     Document doc = session::samples()[3].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 2);
-    const PanelId leftSleeve = panels[0], rightSleeve = panels[1];
+    const PanelId leftSleeve = panels[0];
+    const PanelId rightSleeve = panels[1];
     const OpRef<Rect> half = layer<Rect>(doc, leftSleeve, 0);
     const OpRef<Bezier> cap = layer<Bezier>(doc, leftSleeve, 2);
     const OpRef<Mirror> fold = layer<Mirror>(doc, leftSleeve, 4);
@@ -247,7 +251,9 @@ TEST_CASE(
     Document doc = session::samples()[4].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 3);
-    const PanelId base = panels[0], rightFront = panels[1], leftFront = panels[2];
+    const PanelId base = panels[0];
+    const PanelId rightFront = panels[1];
+    const PanelId leftFront = panels[2];
     const OpRef<Rect> body = layer<Rect>(doc, base, 0);
     const OpRef<Curve> scoop = layer<Curve>(doc, base, 1);
     const OpRef<Cut> hem = layer<Cut>(doc, leftFront, 2);
@@ -287,11 +293,14 @@ TEST_CASE(
     Document doc = session::samples()[5].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 2);
-    const PanelId front = panels[0], back = panels[1];
+    const PanelId front = panels[0];
+    const PanelId back = panels[1];
     // Each half: its rectangle, the neck point, the underarm point, the shoulder, the armhole,
     // the neck's drop, the neckline, and the mirror.
-    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
-    const OpRef<AddPoint> neck = layer<AddPoint>(doc, front, 1), underarm = layer<AddPoint>(doc, front, 2);
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0);
+    const OpRef<Rect> backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> neck = layer<AddPoint>(doc, front, 1);
+    const OpRef<AddPoint> underarm = layer<AddPoint>(doc, front, 2);
     const OpRef<Mirror> backFold = layer<Mirror>(doc, back, 7);
 
     Result shapes = evaluate(doc);
@@ -328,9 +337,12 @@ TEST_CASE(
     Document doc = session::samples()[11].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 8);
-    const PanelId front = panels[0], back = panels[1];
-    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
-    const OpRef<AddPoint> frontWaist = layer<AddPoint>(doc, front, 3), backWaist = layer<AddPoint>(doc, back, 3);
+    const PanelId front = panels[0];
+    const PanelId back = panels[1];
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0);
+    const OpRef<Rect> backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> frontWaist = layer<AddPoint>(doc, front, 3);
+    const OpRef<AddPoint> backWaist = layer<AddPoint>(doc, back, 3);
     const auto darts = [&](PanelId panel) {
         std::vector<OpRef<Dart>> found;
         for (const OpId op : doc.operations(panel)) {
@@ -341,7 +353,8 @@ TEST_CASE(
         return found;
     };
     REQUIRE((darts(front).size() == 2 && darts(back).size() == 1));
-    const OpRef<Dart> frontWaistDart = darts(front)[0], backWaistDart = darts(back)[0];
+    const OpRef<Dart> frontWaistDart = darts(front)[0];
+    const OpRef<Dart> backWaistDart = darts(back)[0];
     const auto wide = [](const Pattern& pattern, const OpRef<Dart>& dart) {
         return length(pattern.position(dart.end()) - pattern.position(dart.start()));
     };
@@ -354,7 +367,8 @@ TEST_CASE(
     const auto allSewn = [](const Result& shapes) { return std::ranges::all_of(shapes.seams, &SeamResult::sewn); };
     // How much longer one side of the seams between the front and the back is than the other, for each side of the body.
     const auto sidesApart = [&](const Result& shapes) {
-        double a = 0.0, b = 0.0;
+        double a = 0.0;
+        double b = 0.0;
         for (const SeamResult& sewn : shapes.seams) {
             if (!sewn.partsA.empty() && !sewn.partsB.empty() && sewn.partsA.front().edge.panel == front &&
                 sewn.partsB.front().edge.panel == back) {
@@ -423,8 +437,8 @@ namespace {
 double turnAt(const Pattern& pattern,
               const EdgeRef& before,
               const EdgeRef& after) {
-    const std::vector<Vec2> first = edgePoints(pattern, pattern.edge(before), 0.001_cm),
-                            second = edgePoints(pattern, pattern.edge(after), 0.001_cm);
+    const std::vector<Vec2> first = edgePoints(pattern, pattern.edge(before), 0.001_cm);
+    const std::vector<Vec2> second = edgePoints(pattern, pattern.edge(after), 0.001_cm);
     const auto heading = [](Vec2 from, Vec2 to) { return std::atan2(to.y - from.y, to.x - from.x); };
     const double turn = heading(second[0], second[1]) - heading(first[first.size() - 2], first.back());
     return std::abs(std::remainder(turn, 2.0 * std::numbers::pi)) * 180.0 / std::numbers::pi;
@@ -437,24 +451,34 @@ TEST_CASE(
     Document doc = session::samples()[6].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 6);
-    const PanelId front = panels[0], back = panels[1], leftFront = panels[2], rightBand = panels[4];
+    const PanelId front = panels[0];
+    const PanelId back = panels[1];
+    const PanelId leftFront = panels[2];
+    const PanelId rightBand = panels[4];
     // The front's layers: its rectangle, the crotch point, the seat point where the crotch curve
     // begins, the hip point; the back's the same.
-    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
-    const OpRef<AddPoint> frontCrotch = layer<AddPoint>(doc, front, 1), frontSeat = layer<AddPoint>(doc, front, 2),
-                          frontHip = layer<AddPoint>(doc, front, 3);
-    const OpRef<AddPoint> backCrotch = layer<AddPoint>(doc, back, 1), backSeat = layer<AddPoint>(doc, back, 2),
-                          backHip = layer<AddPoint>(doc, back, 3);
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0);
+    const OpRef<Rect> backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> frontCrotch = layer<AddPoint>(doc, front, 1);
+    const OpRef<AddPoint> frontSeat = layer<AddPoint>(doc, front, 2);
+    const OpRef<AddPoint> frontHip = layer<AddPoint>(doc, front, 3);
+    const OpRef<AddPoint> backCrotch = layer<AddPoint>(doc, back, 1);
+    const OpRef<AddPoint> backSeat = layer<AddPoint>(doc, back, 2);
+    const OpRef<AddPoint> backHip = layer<AddPoint>(doc, back, 3);
     // Its waist dart comes after the waist is given its length.
-    const OpRef<Dart> frontDart = layer<Dart>(doc, front, 7), backDart = layer<Dart>(doc, back, 7);
+    const OpRef<Dart> frontDart = layer<Dart>(doc, front, 7);
+    const OpRef<Dart> backDart = layer<Dart>(doc, back, 7);
     // The waist as sewn: the two parts of the waist edge, on either side of the dart.
     const auto sewnWaist = [](const Pattern& pattern, const OpRef<Rect>& body, const OpRef<Dart>& dart) {
         return pattern.length(body.top()) + pattern.length(dart.after(body.top()));
     };
     // The front has the side on its left and the inside of the leg on its right; the back the other way round.
-    const EdgeRef frontUpperSide = frontBody.left(), frontLowerSide = frontHip.after(frontBody.left());
-    const EdgeRef backUpperSide = backHip.after(backBody.right()), backLowerSide = backBody.right();
-    const EdgeRef frontInseam = frontBody.right(), backInseam = backCrotch.after(backBody.left());
+    const EdgeRef frontUpperSide = frontBody.left();
+    const EdgeRef frontLowerSide = frontHip.after(frontBody.left());
+    const EdgeRef backUpperSide = backHip.after(backBody.right());
+    const EdgeRef backLowerSide = backBody.right();
+    const EdgeRef frontInseam = frontBody.right();
+    const EdgeRef backInseam = backCrotch.after(backBody.left());
     const EdgeRef frontRise = frontCrotch.after(frontBody.right());
 
     Result shapes = evaluate(doc);
@@ -515,7 +539,7 @@ TEST_CASE("the stockings sample is measured on the avatar: its girths are eased,
     for (const MeasurementId measurement : doc.measurements()) {
         const Measurement& tape = doc.get(measurement);
         EXPECT((tape.placed()), "each is placed on the avatar: " + tape.name);
-        eased += tape.ease != 0.0 && tape.easeInPercent;
+        eased += static_cast<std::size_t>(tape.ease != 0.0 && tape.easeInPercent);
     }
     EXPECT((doc.measurements().size() == 7 && eased == 4), "four girths with an ease, and three distances along the skin");
     const Result shapes = evaluate(doc);
@@ -549,7 +573,8 @@ TEST_CASE(
     // The red piece's seam: one straight line down the inner fold of the second pleat from the front's right side.
     const auto& red = std::get<Offcut>(doc.get(doc.operations(panels[3]).front()));
     const Edge& seamEdge = shapes[panels[3]].edge(red.of.edge());
-    const Vec2 seamTop = shapes[panels[3]].vertices[seamEdge.start].position, seamHem = shapes[panels[3]].vertices[seamEdge.end].position;
+    const Vec2 seamTop = shapes[panels[3]].vertices[seamEdge.start].position;
+    const Vec2 seamHem = shapes[panels[3]].vertices[seamEdge.end].position;
     const PleatLines second = linesOf(shapes[panels[1]].pleats[1]);
     EXPECT((std::abs(seamTop.x - second.inner[0].x) < 1e-6 && std::abs(seamHem.x - second.inner[2].x) < 1e-6 &&
             std::abs(second.inner[0].x - second.inner[2].x) < 1e-6),
@@ -665,7 +690,8 @@ TEST_CASE(
     // The front's left side and the back's right side are the wearer's right; the front's right side is its
     // red piece's.
     const auto frontSides = [&](const Result& in) { return Sides{sidesOf(in[panels[1]]).left, sidesOf(in[panels[3]]).right}; };
-    const Sides front = frontSides(shapes), back = sidesOf(shapes[panels[2]]);
+    const Sides front = frontSides(shapes);
+    const Sides back = sidesOf(shapes[panels[2]]);
     EXPECT((near(front.left, 37.5) && near(back.right, 37.5)),
            "the skirt is 37.5 cm long at the wearer's right side, on the front and on the back");
     EXPECT((near(front.right, 42.5) && near(back.left, 42.5)), "and 42.5 cm at the left, so the side seams fit");
@@ -679,7 +705,8 @@ TEST_CASE(
     setParameter(doc, "hem_slant", 4_cm);
     const Result steeper = evaluate(doc);
     REQUIRE(steeper.ok());
-    const Sides frontSteeper = frontSides(steeper), backSteeper = sidesOf(steeper[panels[2]]);
+    const Sides frontSteeper = frontSides(steeper);
+    const Sides backSteeper = sidesOf(steeper[panels[2]]);
     EXPECT(
         (near(frontSteeper.left, 36.0) && near(frontSteeper.right, 44.0) && near(backSteeper.right, 36.0) && near(backSteeper.left, 44.0)),
         "with hem_slant 4 cm the skirt is 36 cm at the right side and 44 cm at the left: both halves follow the one parameter");
@@ -687,7 +714,8 @@ TEST_CASE(
     setParameter(doc, "hem_slant", 0_cm);
     const Result straight = evaluate(doc);
     REQUIRE(straight.ok());
-    const Sides frontStraight = frontSides(straight), backStraight = sidesOf(straight[panels[2]]);
+    const Sides frontStraight = frontSides(straight);
+    const Sides backStraight = sidesOf(straight[panels[2]]);
     EXPECT((near(frontStraight.left, 40.0) && near(frontStraight.right, 40.0) && near(backStraight.left, 40.0) &&
             near(backStraight.right, 40.0)),
            "with hem_slant 0 the hem is straight, 40 cm long all round");
@@ -736,7 +764,8 @@ TEST_CASE(
                     if (!lines.inPanel[0] || !lines.inPanel[2]) {
                         continue;  // a pleat a split goes through
                     }
-                    const std::optional<double> fold = heightAt(lines.fold[2].x), laidOn = heightAt(lines.laidOn[2].x);
+                    const std::optional<double> fold = heightAt(lines.fold[2].x);
+                    const std::optional<double> laidOn = heightAt(lines.laidOn[2].x);
                     EXPECT((fold && laidOn && near(*fold, *laidOn)),
                            "it is trued: a pleat's fold and the line it is laid on are marked as high" + when);
                 }
@@ -755,8 +784,12 @@ TEST_CASE(
     Document doc = session::samples()[11].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 8);
-    const PanelId front = panels[0], back = panels[1], leftSleeve = panels[2], leftCuff = panels[3], rightSleeve = panels[4],
-                  rightCuff = panels[5];
+    const PanelId front = panels[0];
+    const PanelId back = panels[1];
+    const PanelId leftSleeve = panels[2];
+    const PanelId leftCuff = panels[3];
+    const PanelId rightSleeve = panels[4];
+    const PanelId rightCuff = panels[5];
     EXPECT((doc.get(leftSleeve).name == "left sleeve" && doc.get(leftCuff).name == "left cuff"), "the left sleeve and its cuff are drawn");
     REQUIRE((doc.instanceOf(rightSleeve) && doc.instanceOf(rightCuff)));
     EXPECT((doc.instanceOf(rightSleeve)->source == leftSleeve && doc.instanceOf(rightCuff)->source == leftCuff),
@@ -781,7 +814,8 @@ TEST_CASE(
         return found;
     };
     for (const PanelId sleeve : {leftSleeve, rightSleeve}) {
-        const SewnSides toFront = between(shapes, front, sleeve), toBack = between(shapes, back, sleeve);
+        const SewnSides toFront = between(shapes, front, sleeve);
+        const SewnSides toBack = between(shapes, back, sleeve);
         REQUIRE((toFront.seams == 1 && toBack.seams == 1));
         EXPECT_NEAR(toFront.a, toBack.a, "the front's armhole and the back's are as long");
         EXPECT((std::abs(toFront.b + toBack.b - toFront.a - toBack.a - 1.5) < 0.1),
@@ -814,7 +848,10 @@ TEST_CASE(
     Document doc = session::samples()[11].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 8);
-    const PanelId front = panels[0], back = panels[1], stand = panels[6], leaf = panels[7];
+    const PanelId front = panels[0];
+    const PanelId back = panels[1];
+    const PanelId stand = panels[6];
+    const PanelId leaf = panels[7];
     EXPECT((doc.get(stand).name == "collar stand" && doc.get(leaf).name == "collar"), "the stand and the leaf are drawn");
     EXPECT((doc.get(stand).particleDistance == 1.0 && doc.get(leaf).particleDistance == 1.0),
            "both are of cloth with particles 1 cm apart");
@@ -923,7 +960,8 @@ TEST_CASE(
         std::size_t caps = 0;
         for (const SeamResult& seam : shapes.seams) {
             REQUIRE(seam.sewn());
-            const std::string a = doc.get(seam.partsA.front().edge.panel).name, b = doc.get(seam.partsB.front().edge.panel).name;
+            const std::string a = doc.get(seam.partsA.front().edge.panel).name;
+            const std::string b = doc.get(seam.partsB.front().edge.panel).name;
             if (!a.starts_with("jacket") || a.contains("sleeve") || !b.contains("sleeve")) {
                 continue;
             }

@@ -1,29 +1,14 @@
-# What clang-tidy checks as a library is built, for those that ask for it
-# (twintailor_clang_tidy in cmake/Twintailor.cmake); a finding stops the build,
-# as a compiler warning does. Why these:
-# docs/decisions/0029-clang-tidy-on-core.md,
-# docs/decisions/0033-clang-tidy-on-sim-and-const.md,
-# docs/decisions/0036-clang-tidy-on-session.md,
-# docs/decisions/0038-clang-tidy-on-render.md and
-# docs/decisions/0041-clang-tidy-on-the-window.md
-#
-# Whole families are on, and what is off is listed with the reason:
+# Whole families are on. What is off, and why:
 #
 # bugprone-easily-swappable-parameters  x and y, low and high: pairs that belong together
 # misc-include-cleaner                  a header's includes are for its users too
 # misc-no-recursion                     formulas are trees, and panels are made from panels
-# misc-non-private-member-variables-in-classes   plain structs describe things
-# modernize-return-braced-init-list     a returned type is named where it helps a reader
 # modernize-use-designated-initializers  Vec2{x, y} says enough
-# modernize-use-nodiscard               on nearly every reading function: noise
+# modernize-use-nodiscard               it is written by hand where a dropped result is a mistake
 # modernize-use-trailing-return-type    the return type comes first
-# performance-enum-size                 no enum here is stored by the thousand
 # readability-avoid-nested-conditional-operator   chains of ?: that read as a table
 # readability-function-cognitive-complexity   a reader's judgement
 # readability-identifier-length         a, b, x, y are the plain words
-# readability-implicit-bool-conversion  `if (pointer)` is plain
-# readability-inconsistent-ifelse-braces   readability-braces-around-statements asks for them all
-# readability-isolate-declaration       double x = 0.0, y = 0.0;
 # readability-magic-numbers             geometry is full of 2 and 360
 # readability-math-missing-parentheses  the precedence of arithmetic is known
 # readability-named-parameter           an unused parameter has no name
@@ -42,21 +27,15 @@ Checks: >
   misc-*,
   -misc-include-cleaner,
   -misc-no-recursion,
-  -misc-non-private-member-variables-in-classes,
   modernize-*,
-  -modernize-return-braced-init-list,
   -modernize-use-designated-initializers,
   -modernize-use-nodiscard,
   -modernize-use-trailing-return-type,
   performance-*,
-  -performance-enum-size,
   readability-*,
   -readability-avoid-nested-conditional-operator,
   -readability-function-cognitive-complexity,
   -readability-identifier-length,
-  -readability-implicit-bool-conversion,
-  -readability-inconsistent-ifelse-braces,
-  -readability-isolate-declaration,
   -readability-magic-numbers,
   -readability-math-missing-parentheses,
   -readability-named-parameter,
@@ -65,6 +44,11 @@ Checks: >
 CheckOptions:
   # `(void)` says that a result is meant to be dropped.
   bugprone-unused-return-value.AllowCastToVoid: true
+  # A struct whose members are all public is plain data.
+  misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
+  # `if (pointer)` and `if (count)` are plain.
+  readability-implicit-bool-conversion.AllowPointerConditions: true
+  readability-implicit-bool-conversion.AllowIntegerConditions: true
   readability-identifier-naming.PrivateMemberCase: camelBack
   readability-identifier-naming.PrivateMemberPrefix: m_
   readability-identifier-naming.ProtectedMemberCase: camelBack

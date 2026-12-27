@@ -11,7 +11,7 @@
 namespace twintailor {
 
 // A direction along one of the axes of a file.
-enum class Axis { X, Y, Z, MinusX, MinusY, MinusZ };
+enum class Axis : uint8_t { X, Y, Z, MinusX, MinusY, MinusZ };
 
 // Whether two directions lie along the same axis, one way or the other.
 constexpr bool alongOneLine(Axis a,

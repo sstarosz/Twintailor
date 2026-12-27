@@ -68,7 +68,8 @@ BodySurface egg(int around = 140,
     BodySurface surface;
     for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
-            const double up = pi * r / rings, turn = 2.0 * pi * a / around;
+            const double up = pi * r / rings;
+            const double turn = 2.0 * pi * a / around;
             surface.points.push_back(
                 {15.0 * std::sin(up) * std::cos(turn), 100.0 - 30.0 * std::cos(up), 12.0 * std::sin(up) * std::sin(turn)});
         }
@@ -143,7 +144,8 @@ int main(int argc,
     // ---- Bodies ----
     const BodySurface surface = egg();
     report.time("prepare a 19,600-triangle body to collide with", 900.0, [&] { const DistanceField field(surface); }, 3);
-    const Body scanned = bodyFrom(surface), nobody;
+    const Body scanned = bodyFrom(surface);
+    const Body nobody;
 
     // Choosing an avatar waits for its file to be read: a detailed body, as modelling
     // programs write it, with a UV and a normal for every point.

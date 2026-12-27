@@ -75,7 +75,7 @@ std::optional<Read> read(const std::string& file) {
         }
         auto* const session = reinterpret_cast<HANDLE>(1);  // any number that names this look at symbols
         SymSetOptions(SYMOPT_LOAD_LINES);
-        if (!SymInitializeW(session, program.parent_path().c_str(), FALSE)) {
+        if (SymInitializeW(session, program.parent_path().c_str(), FALSE) == 0) {
             break;
         }
         if (SymLoadModuleExW(session, nullptr, program.c_str(), nullptr, module.BaseOfImage, module.SizeOfImage, nullptr, 0)) {

@@ -1,14 +1,13 @@
-# What this builds and checks, and why it is split so: docs/building.md, "Continuous integration".
 name: CI
 
 # A change of documents or of the physics rating's page alone is not built. CHANGELOG.md and THIRD-PARTY.md are
 # not in the lists, because the tests and the package read them.
 on:
   pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
   workflow_dispatch:
   # release.yml builds a tag's release with this same job.
   workflow_call:
@@ -22,7 +21,6 @@ on:
         type: string
         default: ''
 
-# A newer push to the same pull request or branch cancels the run before it.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -36,15 +34,11 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 90
     env:
-      # vcpkg keeps what it built here; the cache step below carries it between runs.
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
-      # sccache keeps the compiled objects in GitHub's cache.
       SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # vcpkg is the one that comes with Visual Studio: the developer environment
-      # below sets VCPKG_ROOT to it. The versions come from builtin-baseline in vcpkg.json.
       - name: Restore vcpkg's built libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -52,9 +46,6 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
-      # Only qtbase is installed: Core, Widgets, Test and windeployqt are all in
-      # it. Change the key with the version, the archives or aqtinstall.
-      #
       # aqtinstall 3.3.0, the latest release, cannot read Qt 6.11+ on Windows
       # (Qt changed its repository's layout), so a commit of its main branch
       # that can is used. Back to a release once aqtinstall makes one:
@@ -95,7 +86,6 @@ jobs:
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
-      # Puts cl.exe and Ninja on the path, as Visual Studio's developer prompt does.
       - name: Open the MSVC developer environment
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
@@ -111,8 +101,6 @@ jobs:
       - name: Test
         run: ctest --preset x64-win-msvc2026-ci
 
-      # What is handed out: installed into a folder of its own, checked (what
-      # is in it, and the installed program is started once), and zipped.
       - name: Install into a folder, start it and zip it
         if: inputs.package != ''
         shell: pwsh
@@ -125,7 +113,6 @@ jobs:
           Set-Location package
           cmake -E tar cf "$env:PACKAGE.zip" --format=zip $env:PACKAGE
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The debug symbols, apart from the package: a crash dump is read with them.
           Set-Location "$env:GITHUB_WORKSPACE/out/build/x64-win-msvc2026/apps/twintailor/Release"
           cmake -E tar cf "$env:GITHUB_WORKSPACE/package/$env:PACKAGE-symbols.zip" --format=zip twintailor.pdb
 

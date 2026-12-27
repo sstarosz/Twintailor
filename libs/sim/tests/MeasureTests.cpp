@@ -86,8 +86,8 @@ TEST_CASE("a tape round one of two limbs side by side goes round that one only")
     for (const auto& [a, b, c] : other.triangles) {
         legs.triangles.push_back({a + base, b + base, c + base});
     }
-    const std::optional<Tape> thick = tapeRound(legs, spotNear(legs, {-20, 50, 0}), TapeLie::Level),
-                              thin = tapeRound(legs, spotNear(legs, {18, 50, 0}), TapeLie::Level);
+    const std::optional<Tape> thick = tapeRound(legs, spotNear(legs, {-20, 50, 0}), TapeLie::Level);
+    const std::optional<Tape> thin = tapeRound(legs, spotNear(legs, {18, 50, 0}), TapeLie::Level);
     REQUIRE((thick && thin));
     EXPECT((std::abs(thick->length - roundOf(8, 64)) < 0.1), "the thick one");
     EXPECT((std::abs(thin->length - roundOf(6, 64)) < 0.1), "the thin one");
@@ -106,14 +106,17 @@ TEST_CASE("a tape along the skin of an upright limb goes up it, and round it, an
     // is as long as the height between them and the way round the limb between them, at a right angle.
     const BodySurface leg = tests::limb({0, 10, 0}, {0, 90, 0}, 8, 8, 64);
     const auto unfolded = [&](const SurfaceSpot& a, const SurfaceSpot& b) {
-        const Vec3 p = *placeOf(leg, a), q = *placeOf(leg, b);
+        const Vec3 p = *placeOf(leg, a);
+        const Vec3 q = *placeOf(leg, b);
         double turn = std::abs(std::atan2(p.z, p.x) - std::atan2(q.z, q.x));
         if (turn > std::numbers::pi) {
             turn = 2.0 * std::numbers::pi - turn;
         }
         return std::hypot(p.y - q.y, 8.0 * turn);
     };
-    const SurfaceSpot low = spotNear(leg, {8, 30, 0}), high = spotNear(leg, {8, 70, 0}), opposite = spotNear(leg, {-8, 70, 0});
+    const SurfaceSpot low = spotNear(leg, {8, 30, 0});
+    const SurfaceSpot high = spotNear(leg, {8, 70, 0});
+    const SurfaceSpot opposite = spotNear(leg, {-8, 70, 0});
 
     const std::optional<Tape> straight = tapeAlong(leg, {low, high});
     REQUIRE(straight);

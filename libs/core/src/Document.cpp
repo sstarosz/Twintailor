@@ -146,7 +146,7 @@ PanelCopy Document::copy(PanelId source,
 
     const PanelId id{m_nextId++};
     m_panels.push_back({id, std::move(description), std::move(operations)});
-    return PanelCopy(source, id, std::move(mapping));
+    return {source, id, std::move(mapping)};
 }
 
 void Document::rename(PanelId panel,

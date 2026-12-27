@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPointer>
@@ -60,7 +61,7 @@ public:
     // the help line when it cannot, and then changes nothing. An avatar goes
     // into the document, as one undo step.
     bool openFile(const QString& path);
-    bool saveAs(const QString& path);
+    [[nodiscard]] bool saveAs(const QString& path);
     // Writes the garment to an OBJ file (Session::obj) and says in the help
     // line how many panels went where.
     bool exportObj(const QString& path);
@@ -98,7 +99,7 @@ public:
     void cannotGoOn(const QString& error);
     void select(std::optional<PanelId> panel);
     // What is selected; the docks show its first panel.
-    const session::Drafting::Selection& selection() const { return m_drafting.selection; }
+    const session::Drafting::Selection& selection() const { return m_drafting.selection(); }
     void selectSeam(SeamId seam);  // instead of panels
     std::optional<OpId> viewedStep() const { return m_viewUntil; }
     // The body shown in 3D or hidden; hidden, it is also out of the simulation.
@@ -150,7 +151,7 @@ private:
     bool saveWhereAsked(const QString& dialog);
     // Whether the document may be left behind, `before` doing something: yes if
     // it is saved; otherwise the user is asked to save it, drop it or cancel.
-    bool mayDiscard(const QString& before);
+    [[nodiscard]] bool mayDiscard(const QString& before);
     // The document's name in the title, with "*" while it has unsaved changes.
     void showTitle(const QString& title);
     void showUnsaved();
@@ -173,7 +174,7 @@ private:
     // Writes a recovery copy of unsaved work now; how that went, in words.
     QString copyBeforeEnding();
     // The kinds of file the window asks for, each with a folder of its own.
-    enum class Files { Patterns, Avatars, Exports };
+    enum class Files : uint8_t { Patterns, Avatars, Exports };
     // Where a dialog for such files starts: the folder of the last one, while
     // it is there. Else the program's own avatars, the patterns' folder for
     // exports, and for patterns wherever the system starts (empty).

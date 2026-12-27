@@ -47,7 +47,8 @@ TEST_CASE("work spread from inside a piece of work, and from two threads at once
     spread(8, [&](std::size_t) { spread(16, [&](std::size_t) { ++inner; }); });
     EXPECT((inner == 8 * 16), "each piece spread its own work, on threads of its own while the workers were busy");
 
-    std::atomic<int> first{0}, second{0};
+    std::atomic<int> first{0};
+    std::atomic<int> second{0};
     {
         const std::jthread other([&] {
             for (int round = 0; round < 100; ++round) {

@@ -329,7 +329,8 @@ private:
     }
     Touch twoSides(uint32_t a,
                    uint32_t b) const {
-        const uint32_t s = a < b ? a : b, o = a < b ? b : a;
+        const uint32_t s = a < b ? a : b;
+        const uint32_t o = a < b ? b : a;
         return {{m_sides[s][0], m_sides[s][1], m_sides[o][0], m_sides[o][1]}, true, false, {s, o}};
     }
 

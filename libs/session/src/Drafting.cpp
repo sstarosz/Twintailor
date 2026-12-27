@@ -122,8 +122,8 @@ Outcome Drafting::handle(Session& session,
             }
         },
         gesture);
-    if (selection.panel) {
-        selection.seams.clear(), selection.edges.clear(), selection.lines.clear();  // whatever selected a panel lets go of them
+    if (m_selection.panel) {
+        m_selection.seams.clear(), m_selection.edges.clear(), m_selection.lines.clear();  // whatever selected a panel lets go of them
     }
     if (outcome.refused && !outcome.refusedAt) {
         outcome.refusedAt = placeNamed(gesture);
@@ -192,7 +192,7 @@ const Drafting::Carried* Drafting::carries(const Document& doc,
     }
     if (phase == DragPhase::Begin) {
         const Panel& placed = doc.get(panel);
-        std::vector<PanelId> panels = selection.has(panel) ? selectedInOrder(doc, selection) : std::vector<PanelId>{panel};
+        std::vector<PanelId> panels = m_selection.has(panel) ? selectedInOrder(doc, m_selection) : std::vector<PanelId>{panel};
         m_carried = Carried{panel, std::move(panels), placed.at, placed.angle};
     }
     if (!m_carried || m_carried->grabbed != panel) {
@@ -206,18 +206,18 @@ void Drafting::forget(const Document& doc) {
     m_draggingCorners = false;
     m_draggingHandle = false;
     m_carried.reset();
-    selection.corners.clear();
+    m_selection.corners.clear();
     letGoOfABarePanel();
-    for (const PanelId gone : selection.panels()) {
+    for (const PanelId gone : m_selection.panels()) {
         if (!doc.contains(gone)) {
             drop(gone);
         }
     }
-    std::erase_if(selection.seams, [&](SeamId seam) { return !doc.contains(seam); });
-    std::erase_if(selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
-    std::erase_if(selection.lines, [&](const PanelLine& line) { return !doc.contains(line.panel); });
-    if (clothSpot && !doc.contains(clothSpot->panel)) {
-        clothSpot.reset();
+    std::erase_if(m_selection.seams, [&](SeamId seam) { return !doc.contains(seam); });
+    std::erase_if(m_selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(m_selection.lines, [&](const PanelLine& line) { return !doc.contains(line.panel); });
+    if (m_clothSpot && !doc.contains(m_clothSpot->panel)) {
+        m_clothSpot.reset();
     }
 }
 
@@ -242,7 +242,7 @@ void take(std::vector<Thing>& chosen,
 bool there(const Result& shapes,
            const PanelEdge& side) {
     const PanelResult* panel = findBy(shapes.panels, side.panel, &PanelResult::panel);
-    return panel && panel->pattern.contains(side.edge);
+    return panel != nullptr && panel->pattern.contains(side.edge);
 }
 
 // Whether the panel is there and has that line, or a pleat with that fold, and which of the two.
@@ -282,55 +282,55 @@ std::vector<PanelId> Drafting::Selection::panels() const {
 bool Drafting::Selection::has(PanelId candidate) const { return panel == candidate || std::ranges::contains(others, candidate); }
 
 void Drafting::join(PanelId panel) {
-    if (selection.panel == panel) {
+    if (m_selection.panel == panel) {
         return;
     }
-    std::erase(selection.others, panel);
-    if (selection.panel) {
-        selection.others.push_back(*selection.panel);
+    std::erase(m_selection.others, panel);
+    if (m_selection.panel) {
+        m_selection.others.push_back(*m_selection.panel);
     }
-    selection.corners.clear();
-    selection.panel = panel;
+    m_selection.corners.clear();
+    m_selection.panel = panel;
 }
 
 void Drafting::drop(PanelId panel) {
-    std::erase(selection.others, panel);
-    if (selection.panel != panel) {
+    std::erase(m_selection.others, panel);
+    if (m_selection.panel != panel) {
         return;
     }
-    selection.corners.clear();
-    selection.panel.reset();
-    if (!selection.others.empty()) {
-        selection.panel = selection.others.back();
-        selection.others.pop_back();
+    m_selection.corners.clear();
+    m_selection.panel.reset();
+    if (!m_selection.others.empty()) {
+        m_selection.panel = m_selection.others.back();
+        m_selection.others.pop_back();
     }
 }
 
 void Drafting::show(const Document& doc,
                     PanelId panel) {
-    if (selection.panel == panel || !doc.contains(panel)) {
+    if (m_selection.panel == panel || !doc.contains(panel)) {
         return;
     }
-    if (selection.has(panel)) {
+    if (m_selection.has(panel)) {
         join(panel);
     } else {
-        selection = {.panel = panel, .corners = {}, .others = {}};
+        m_selection = {.panel = panel, .corners = {}, .others = {}};
     }
 }
 
 Outcome Drafting::on(Session& session,
                      const SelectPanel& g) {
     if (g.how == Pick::Replace) {
-        if (g.panel != selection.panel) {
-            selection.corners.clear();
+        if (g.panel != m_selection.panel) {
+            m_selection.corners.clear();
         }
-        selection.panel = g.panel;
-        selection.others.clear();
-        selection.seams.clear();
-        selection.edges.clear();
-        selection.lines.clear();
+        m_selection.panel = g.panel;
+        m_selection.others.clear();
+        m_selection.seams.clear();
+        m_selection.edges.clear();
+        m_selection.lines.clear();
     } else if (g.panel && session.document().contains(*g.panel)) {
-        if (g.how == Pick::Toggle && selection.has(*g.panel)) {
+        if (g.how == Pick::Toggle && m_selection.has(*g.panel)) {
             drop(*g.panel);
         } else {
             join(*g.panel);
@@ -343,18 +343,18 @@ Outcome Drafting::on(Session& session,
                      const SelectPanels& g) {
     const Document& doc = session.document();
     if (g.how == Pick::Replace) {
-        selection.panel.reset();
-        selection.others.clear();
-        selection.corners.clear();
-        selection.seams.clear();
-        selection.edges.clear();
-        selection.lines.clear();
+        m_selection.panel.reset();
+        m_selection.others.clear();
+        m_selection.corners.clear();
+        m_selection.seams.clear();
+        m_selection.edges.clear();
+        m_selection.lines.clear();
     }
     for (const PanelId panel : g.panels) {
         if (!doc.contains(panel)) {
             continue;
         }
-        if (g.how == Pick::Toggle && selection.has(panel)) {
+        if (g.how == Pick::Toggle && m_selection.has(panel)) {
             drop(panel);
         } else {
             join(panel);
@@ -366,62 +366,63 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const SelectEdges& g) {
     if (g.how == Pick::Replace) {
-        selection = {};
+        m_selection = {};
     }
     const Result& shapes = session.editor().shapes();
     const auto onlyEdgesAndLines = [&] {
-        selection = {.panel = {}, .corners = {}, .others = {}, .edges = std::move(selection.edges), .lines = std::move(selection.lines)};
+        m_selection = {
+            .panel = {}, .corners = {}, .others = {}, .edges = std::move(m_selection.edges), .lines = std::move(m_selection.lines)};
     };
     for (const PanelEdge& edge : g.edges) {
         if (!there(shapes, edge)) {
             continue;
         }
         onlyEdgesAndLines();
-        take(selection.edges, edge, g.how);
+        take(m_selection.edges, edge, g.how);
     }
     for (const PanelLine& line : g.lines) {
         if (!lineIn(shapes, line).there) {
             continue;
         }
         onlyEdgesAndLines();
-        take(selection.lines, line, g.how);
+        take(m_selection.lines, line, g.how);
     }
     return {};
 }
 
 bool Drafting::picked(PanelId panel,
                       const EdgeRef& edge) const {
-    return std::ranges::contains(selection.edges, PanelEdge{panel, edge});
+    return std::ranges::contains(m_selection.edges, PanelEdge{panel, edge});
 }
 
 std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     std::vector<PanelEdge> edges;
-    for (const PanelEdge& edge : selection.edges) {
+    for (const PanelEdge& edge : m_selection.edges) {
         if (there(shapes, edge)) {
             edges.push_back(edge);
         }
     }
-    if (tool == Tool::Sew && edges.size() == 2) {
+    if (m_tool == Tool::Sew && edges.size() == 2) {
         return SewEdges{edges[0], edges[1]};
     }
     std::vector<PanelLine> lines;
-    for (const PanelLine& line : selection.lines) {
+    for (const PanelLine& line : m_selection.lines) {
         if (lineIn(shapes, line).there) {
             lines.push_back(line);
         }
     }
     if (edges.empty() && lines.size() == 1) {
         const auto [panel, line] = lines.front();
-        if (tool == Tool::Crease) {
+        if (m_tool == Tool::Crease) {
             return FoldAt{panel, line};
         }
-        if (tool == Tool::Curve) {
+        if (m_tool == Tool::Curve) {
             return BendLineAt{panel, line};
         }
-        if (tool == Tool::Length) {
+        if (m_tool == Tool::Length) {
             return EditLineLength{panel, line};
         }
-        if (tool == Tool::Split) {
+        if (m_tool == Tool::Split) {
             return SplitAt{panel, line};
         }
     }
@@ -429,19 +430,19 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
         return std::nullopt;
     }
     const auto [panel, edge] = edges.front();
-    if (tool == Tool::Curve || tool == Tool::FreeCurve) {
-        return BendEdge{panel, edge, tool == Tool::FreeCurve};
+    if (m_tool == Tool::Curve || m_tool == Tool::FreeCurve) {
+        return BendEdge{panel, edge, m_tool == Tool::FreeCurve};
     }
-    if (tool == Tool::Length) {
+    if (m_tool == Tool::Length) {
         return EditLength{panel, edge, true};
     }
-    if (tool == Tool::Mirror) {
+    if (m_tool == Tool::Mirror) {
         return MirrorAcross{panel, edge};
     }
-    if (tool == Tool::Pleats) {
+    if (m_tool == Tool::Pleats) {
         return PleatEdge{panel, edge};
     }
-    if (tool == Tool::Measure) {
+    if (m_tool == Tool::Measure) {
         return NameLength{panel, edge};
     }
     return std::nullopt;
@@ -450,14 +451,14 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
 Outcome Drafting::on(Session& session,
                      const SelectSeams& g) {
     if (g.how == Pick::Replace) {
-        selection = {};
+        m_selection = {};
     }
     for (const SeamId seam : g.seams) {
         if (!session.document().contains(seam)) {
             continue;
         }
-        selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams)};
-        take(selection.seams, seam, g.how);
+        m_selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(m_selection.seams)};
+        take(m_selection.seams, seam, g.how);
     }
     return {};
 }
@@ -465,38 +466,38 @@ Outcome Drafting::on(Session& session,
 void Drafting::enter(SelectionMode chosen) {
     m_mode = chosen;
     if (chosen != SelectionMode::Edge) {
-        selection.edges.clear(), selection.lines.clear();
+        m_selection.edges.clear(), m_selection.lines.clear();
     }
     if (chosen != SelectionMode::Seam) {
-        selection.seams.clear();
+        m_selection.seams.clear();
     }
     if (chosen == SelectionMode::Panel) {
         // It shows the corners of one panel only.
-        std::erase_if(selection.corners, [&](const PanelCorner& corner) { return selection.panel != corner.panel; });
+        std::erase_if(m_selection.corners, [&](const PanelCorner& corner) { return m_selection.panel != corner.panel; });
         return;
     }
     if (chosen == SelectionMode::Corner) {
-        selection.others.clear();
+        m_selection.others.clear();
         letGoOfABarePanel();
     } else {
-        selection = {.panel = {},
-                     .corners = {},
-                     .others = {},
-                     .seams = std::move(selection.seams),
-                     .edges = std::move(selection.edges),
-                     .lines = std::move(selection.lines)};
+        m_selection = {.panel = {},
+                       .corners = {},
+                       .others = {},
+                       .seams = std::move(m_selection.seams),
+                       .edges = std::move(m_selection.edges),
+                       .lines = std::move(m_selection.lines)};
     }
 }
 
 // Left selected, such a panel would be removed by the next Delete, which is meant for corners.
 void Drafting::letGoOfABarePanel() {
-    if (m_mode == SelectionMode::Corner && selection.corners.empty()) {
-        selection = {};
+    if (m_mode == SelectionMode::Corner && m_selection.corners.empty()) {
+        m_selection = {};
     }
 }
 
 void Drafting::use(Tool chosen) {
-    tool = chosen;
+    m_tool = chosen;
     m_placing.reset();  // another tool, or the tool chosen anew, drops what was to be placed
     m_along.clear();    // and the spots clicked for a tape
     if (gizmoOf(chosen) && m_mode != SelectionMode::Panel) {
@@ -508,7 +509,7 @@ Outcome Drafting::on(Session&,
                      const ChooseMode& g) {
     enter(g.mode);
     if (g.mode != SelectionMode::Panel) {
-        tool = Tool::Select;
+        m_tool = Tool::Select;
     }
     return {};
 }
@@ -518,7 +519,7 @@ Outcome Drafting::on(Session& session,
     const Document& doc = session.document();
     std::vector<PanelCorner> chosen;
     if (g.how != Pick::Replace) {
-        chosen = selection.corners;
+        chosen = m_selection.corners;
     }
     std::optional<PanelId> picked;  // of the last corner picked
     for (const PanelCorner& corner : g.corners) {
@@ -539,7 +540,7 @@ Outcome Drafting::on(Session& session,
         }
         show(doc, *picked);
     }
-    selection.corners = std::move(chosen);
+    m_selection.corners = std::move(chosen);
     letGoOfABarePanel();
     return {};
 }
@@ -558,7 +559,7 @@ Outcome Drafting::on(Session& session,
     if (const auto sewn = session.run(AddSeam{Seam::between(g.a, g.b)}); !sewn) {
         refuse(outcome, sewn.error());
     } else if (wereSelected) {
-        selection.edges.clear();  // the seam is what is there now
+        m_selection.edges.clear();  // the seam is what is there now
         outcome.notice =
             "Sewn: the start of one edge to the end of the other. If the wrong ends meet, press 4, click the seam and press the twist button on its card.";
     }
@@ -576,7 +577,7 @@ Outcome Drafting::on(Session& session,
     const Seam seam{.a = g.a, .b = g.b};
     if (g.replacing && doc.contains(*g.replacing)) {
         if (taken(session.run(SetSeam{*g.replacing, seam}), outcome)) {
-            selection = {std::nullopt, {}, {}, {*g.replacing}};  // still being looked at
+            m_selection = {std::nullopt, {}, {}, {*g.replacing}};  // still being looked at
         }
     } else {
         taken(session.run(AddSeam{seam}), outcome);
@@ -592,7 +593,7 @@ void Drafting::draw(Session& session,
     if (!taken(made, outcome)) {
         return;
     }
-    selection = {made->panel, {}, {}};
+    m_selection = {made->panel, {}, {}};
     outcome.setShape = Outcome::ShapeField{made->shape, made->panel};
 }
 
@@ -621,7 +622,7 @@ Expr sizeOf(const Expr& radius,
 Outcome Drafting::on(Session& session,
                      const DrawRect& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     draw(session, AddPanel{.shape = Rect{.width = Expr(g.width), .height = Expr(g.height)}, .at = g.at}, outcome);
     return outcome;
 }
@@ -629,7 +630,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const DrawCircle& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     draw(session, AddPanel{.shape = Circle{.radius = Expr(g.radius)}, .at = g.centre}, outcome);
     return outcome;
 }
@@ -637,7 +638,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const DrawRing& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     // Half centimetres, as the drag gives them.
     const double depth = std::max(0.5, std::round(g.radius * 0.75 * 2.0) / 2.0);
     const double inner = std::max(0.5, g.radius - depth);
@@ -662,7 +663,7 @@ Outcome Drafting::on(Session& session,
     if (!std::holds_alternative<Rect>(first) && !std::holds_alternative<Circle>(first) && !std::holds_alternative<RingSector>(first)) {
         return outcome;
     }
-    selection = {g.panel, {}, {}};
+    m_selection = {g.panel, {}, {}};
     outcome.setShape = Outcome::ShapeField{layers.front(), g.panel};
     return outcome;
 }
@@ -670,7 +671,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const BendEdge& g) {
     Outcome outcome;
-    tool = Tool::Select;  // so the handles can be dragged straight away
+    m_tool = Tool::Select;  // so the handles can be dragged straight away
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) {
         return outcome;
@@ -707,7 +708,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const BendLineAt& g) {
     Outcome outcome;
-    tool = Tool::Select;  // so the handle can be dragged straight away
+    m_tool = Tool::Select;  // so the handle can be dragged straight away
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) {
         return outcome;
@@ -756,7 +757,7 @@ LineEnd lineEnd(const Document& doc,
 Outcome Drafting::on(Session& session,
                      const AddPointOn& g) {
     Outcome outcome;
-    tool = Tool::Select;  // to drag the new corner straight away,
+    m_tool = Tool::Select;  // to drag the new corner straight away,
     if (m_mode != SelectionMode::Corner) {
         enter(SelectionMode::Panel);  // in a mode that has corners
     }
@@ -766,7 +767,7 @@ Outcome Drafting::on(Session& session,
     }
     show(session.document(), g.panel);
     if (m_mode == SelectionMode::Corner) {
-        selection.corners = {{g.panel, added->corner}};
+        m_selection.corners = {{g.panel, added->corner}};
     }
     outcome.notice = "Drag the point to move it. Double-click it to type how far it is from the corner.";
     return outcome;
@@ -787,7 +788,7 @@ Outcome::DartField dartField(OpRef<Dart> dart,
 Outcome Drafting::on(Session& session,
                      const AddDartOn& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     AddDart add{.panel = g.panel, .at = {g.at.edge, Expr(g.at.along)}};
     if (g.inside) {
         const Document& doc = session.document();
@@ -958,7 +959,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const SplitAt& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     show(session.document(), g.panel);
     taken(session.run(SplitPanel{g.panel, g.line}), outcome);
     return outcome;
@@ -967,7 +968,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const MirrorAcross& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     const Result& shapes = session.editor().shapes();
     if (!session.document().contains(g.panel) || !shapes[g.panel].contains(g.edge)) {
         return outcome;
@@ -990,7 +991,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const PleatEdge& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     const auto added = session.run(typingIn(session), AddPleats{g.panel, g.edge});
     if (!taken(added, outcome)) {
         return outcome;
@@ -1008,7 +1009,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const NameLength& g) {
     Outcome outcome;
-    tool = Tool::Select;
+    m_tool = Tool::Select;
     const std::expected<NameEdgeLength::Done, std::string> named = session.run(typingIn(session), NameEdgeLength{g.panel, g.edge});
     if (!taken(named, outcome)) {
         return outcome;
@@ -1155,15 +1156,15 @@ Outcome Drafting::on(Session& session,
     // other corner selects just that one.
     const PanelCorner held{g.panel, g.corner};
     if (g.phase == DragPhase::Begin) {
-        std::vector<PanelCorner> chosen = selection.corners;
+        std::vector<PanelCorner> chosen = m_selection.corners;
         show(doc, g.panel);  // may let the corners go
         if (!std::ranges::contains(chosen, held)) {
             chosen = {held};
         }
-        selection.corners = std::move(chosen);
+        m_selection.corners = std::move(chosen);
     }
     const std::vector<PanelCorner> grabbed =
-        std::ranges::contains(selection.corners, held) ? selection.corners : std::vector<PanelCorner>{held};
+        std::ranges::contains(m_selection.corners, held) ? m_selection.corners : std::vector<PanelCorner>{held};
 
     if (g.phase == DragPhase::Begin) {
         const auto movable = movableCorners(session.document(), session.editor().shapes(), grabbed, Vec2{});
@@ -1211,8 +1212,8 @@ Outcome Drafting::on(Session& session,
     if (g.phase == DragPhase::Begin) {
         // Whether it can be bent at all: drawn by the Line tool, and not by a formula.
         const LineBetween* between = doc.contains(g.line.op) ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
-        const bool formula = between && !asNumber(between->bulge);
-        m_draggingHandle = between && !formula;
+        const bool formula = between != nullptr && !asNumber(between->bulge);
+        m_draggingHandle = between != nullptr && !formula;
         if (!between) {
             outcome.notice = "This line was drawn by another layer, so it stays straight.";
         }
@@ -1239,10 +1240,10 @@ Outcome Drafting::on(Session& session,
         const LineBetween* between =
             doc.contains(g.line.op) && doc.panelOf(g.line.op) == g.panel ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
         const Offset* const offset = !between ? nullptr : g.end == LineBetween::Corner::Start ? &between->fromOffset : &between->toOffset;
-        m_draggingHandle = offset && asNumber(offset->x) && asNumber(offset->y);
+        m_draggingHandle = offset != nullptr && asNumber(offset->x) && asNumber(offset->y);
         if (m_mode != SelectionMode::Edge) {
             show(doc, g.panel);
-            selection.corners = {{g.panel, cornerOf(g.line.op, g.end)}};
+            m_selection.corners = {{g.panel, cornerOf(g.line.op, g.end)}};
         }
     } else if (!m_draggingHandle) {
         return outcome;
@@ -1344,8 +1345,8 @@ Outcome Drafting::on(Session& session,
     }
     // The Length tool has done its work once there is a length to type.
     const auto done = [&] {
-        if (tool == Tool::Length) {
-            tool = Tool::Select;
+        if (m_tool == Tool::Length) {
+            m_tool = Tool::Select;
         }
     };
     if (const std::optional<LengthSetting> setting = lineLengthSetBy(doc, session.editor().shapes(), g.panel, g.line)) {
@@ -1377,7 +1378,7 @@ Outcome Drafting::on(Session& session,
     // The Length tool (`ownLength`) has done its work once there is a length to type.
     const auto done = [&] {
         if (g.ownLength) {
-            tool = Tool::Select;
+            m_tool = Tool::Select;
         }
     };
     const std::optional<LengthSetting> setting = lengthSetBy(doc, session.editor().shapes(), g.panel, g.edge);
@@ -1453,7 +1454,7 @@ std::vector<PanelId> Drafting::add(Session& session,
     if (!taken(made, outcome)) {
         return {};
     }
-    selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
+    m_selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
     if (made->seams > 0) {
         outcome.notice = sewnAsOn(made->seams, command.panels.size(), session.document().get(command.panels.front()).name, command.how);
     }
@@ -1486,33 +1487,33 @@ Outcome Drafting::on(Session& session,
                      const DeleteSelection& g) {
     Outcome outcome;
     const Document& doc = session.document();
-    if (!selection.seams.empty()) {
+    if (!m_selection.seams.empty()) {
         const Edit all = session.begin();  // however many, one undo step
-        for (const SeamId seam : selection.seams) {
+        for (const SeamId seam : m_selection.seams) {
             if (doc.contains(seam)) {
                 taken(session.run(all, RemoveSeam{seam}), outcome);
             }
         }
         session.commit(all);
-        selection.seams.clear();
+        m_selection.seams.clear();
         return outcome;
     }
-    if (!selection.edges.empty()) {
+    if (!m_selection.edges.empty()) {
         refuse(outcome, "Delete does not remove an edge. To take out a point you added, press 1, click its corner and press Delete.");
         return outcome;
     }
-    if (!selection.lines.empty()) {
+    if (!m_selection.lines.empty()) {
         refuse(
             outcome,
             "Delete does not remove a line. To take a crease away, double-click it and press Delete on its card; to take a line out, remove its layer under Layers in the Attribute Editor.");
         return outcome;
     }
-    const std::vector<PanelId> panels = selectedInOrder(doc, selection);
+    const std::vector<PanelId> panels = selectedInOrder(doc, m_selection);
     if (panels.empty()) {
         refuse(outcome, "Nothing is selected. Click a panel, some of its corners or a seam, and press Delete again.");
         return outcome;
     }
-    if (g.wholePanels || selection.corners.empty()) {
+    if (g.wholePanels || m_selection.corners.empty()) {
         if (taken(session.run(DeletePanels{panels}), outcome)) {
             for (const PanelId panel : panels) {
                 drop(panel);
@@ -1520,14 +1521,14 @@ Outcome Drafting::on(Session& session,
         }
         return outcome;
     }
-    const DeleteCorners remove{selection.corners};
+    const DeleteCorners remove{m_selection.corners};
     if (const auto done = session.run(remove); !done) {
         refuse(outcome, done.error());  // a sentence that says what to do instead
         if (const auto no = remove.refusal(doc)) {
             outcome.openLayer = no->layer;
         }
     } else {
-        selection.corners.clear();
+        m_selection.corners.clear();
         letGoOfABarePanel();
     }
     return outcome;
@@ -1537,7 +1538,7 @@ Outcome Drafting::on(Session& session,
                      const CopySelection&) {
     Outcome outcome;
     const Document& doc = session.document();
-    const std::vector<PanelId> panels = selectedInOrder(doc, selection);
+    const std::vector<PanelId> panels = selectedInOrder(doc, m_selection);
     if (panels.empty()) {
         refuse(outcome, "Nothing to copy. Click a panel first, then press Ctrl+C.");
         return outcome;
@@ -1552,7 +1553,7 @@ Outcome Drafting::on(Session& session,
 Outcome Drafting::on(Session& session,
                      const DuplicateSelection& g) {
     Outcome outcome;
-    const std::vector<PanelId> panels = selectedInOrder(session.document(), selection);
+    const std::vector<PanelId> panels = selectedInOrder(session.document(), m_selection);
     if (panels.empty()) {
         refuse(outcome, "Nothing to duplicate. Click a panel first, then press Ctrl+D.");
         return outcome;
@@ -1599,7 +1600,7 @@ Outcome Drafting::on(Session& session,
     const Document& doc = session.document();
     std::vector<PanelId> instances;
     PanelId followed{};  // by the first of them
-    for (const PanelId panel : selectedInOrder(doc, selection)) {
+    for (const PanelId panel : selectedInOrder(doc, m_selection)) {
         if (const auto instance = doc.instanceOf(panel)) {
             if (instances.empty()) {
                 followed = instance->source;

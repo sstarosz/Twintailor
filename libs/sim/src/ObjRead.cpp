@@ -150,7 +150,8 @@ std::expected<BodySurface, std::string> readObj(std::string_view text) {
         rest.remove_prefix(length);
     }
     spread(pieces.size(), [&](std::size_t i) { count(pieces[i]); });
-    std::size_t lines = 0, points = 0;
+    std::size_t lines = 0;
+    std::size_t points = 0;
     for (ObjPiece& piece : pieces) {
         piece.linesBefore = lines;
         piece.pointsBefore = points;

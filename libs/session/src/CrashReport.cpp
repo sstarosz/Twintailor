@@ -26,7 +26,8 @@ ActionLog::ActionLog(std::string file,
 
 void ActionLog::startAgain() {
     // Written beside the log and put in its place, so that a stop in between leaves the one before.
-    const std::filesystem::path file = filePath(m_file), beside = filePath(m_file + ".new");
+    const std::filesystem::path file = filePath(m_file);
+    const std::filesystem::path beside = filePath(m_file + ".new");
     m_out.close();
     {
         std::ofstream fresh(beside, std::ios::trunc);

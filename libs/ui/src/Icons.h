@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <QColor>
 #include <QIcon>
 #include <QString>
@@ -11,7 +12,7 @@ class QWidget;
 
 namespace twintailor::ui {
 
-enum class Icon {
+enum class Icon : uint8_t {
     Select,
     Move,
     Rotate,

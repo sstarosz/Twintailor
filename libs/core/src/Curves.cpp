@@ -73,11 +73,14 @@ std::vector<double> rayHits(const Pattern& p,
         // crossing; each piece that changes sign is narrowed down by halving.
         const Cubic curve = cubicOf(p, e, *e.cubic);
         const auto side = [&](double t) { return cross(curve.at(t) - origin, direction); };
-        double t0 = 0.0, side0 = side(0.0);
+        double t0 = 0.0;
+        double side0 = side(0.0);
         for (int i = 1; i <= cubicPieces; ++i) {
-            const double t1 = static_cast<double>(i) / cubicPieces, side1 = side(t1);
+            const double t1 = static_cast<double>(i) / cubicPieces;
+            const double side1 = side(t1);
             if ((side0 <= 0.0) != (side1 <= 0.0)) {
-                double low = t0, high = t1;
+                double low = t0;
+                double high = t1;
                 const bool lowIsNegative = side0 <= 0.0;
                 for (int step = 0; step < 60; ++step) {
                     const double middle = (low + high) / 2.0;
@@ -235,7 +238,8 @@ double alongAt(const Pattern& p,
         return 1.0;
     }
     const Cubic curve = cubicOf(p, e, *e.cubic);
-    double low = 0.0, high = 1.0;
+    double low = 0.0;
+    double high = 1.0;
     for (int halving = 0; halving < 40; ++halving) {
         const double middle = (low + high) / 2.0;
         (lengthUpTo(curve, middle) < fromStart ? low : high) = middle;
@@ -272,15 +276,18 @@ std::optional<CubicCurve> cubicFromBulge(Vec2 a,
             return CubicCurve{turned.control2, turned.control1};
         });
     }
-    const double chord = length(b - a), half = radians(std::abs(arc->sweep)) / 2.0;
+    const double chord = length(b - a);
+    const double half = radians(std::abs(arc->sweep)) / 2.0;
     // How far along the straight way the arc's own first handle is, as a share of it; here nearer the start, as the top is.
     const double first = 2.0 * at * 4.0 / 3.0 * std::tan(half / 2.0) * arc->radius * std::cos(half) / chord;
     // The top is `t` of the way along the curve: in the middle for an arc, and less far from it than the top is along the
     // straight way, so that both handles rise to the same side and neither lies before the start or past the end.
-    const double t = 0.5 + 0.35 * (at - 0.5), u = 1.0 - t;
+    const double t = 0.5 + 0.35 * (at - 0.5);
+    const double u = 1.0 - t;
     const double second = (at - t * t * t - 3.0 * t * u * u * first) / (3.0 * t * t * u);
     // As high as puts the top there, `bulge` from the straight way.
-    const double firstHigh = (2.0 * u - t) / (3.0 * t * u * u), secondHigh = (2.0 * t - u) / (3.0 * t * t * u);
+    const double firstHigh = (2.0 * u - t) / (3.0 * t * u * u);
+    const double secondHigh = (2.0 * t - u) / (3.0 * t * t * u);
     const Vec2 right = leftOf(normalized(b - a)) * -bulge;
     return CubicCurve{a + (b - a) * first + right * firstHigh, a + (b - a) * second + right * secondHigh};
 }
@@ -311,7 +318,8 @@ CubicCurve carriedAlong(Vec2 a,
     if (chord < tolerance || length(newB - newA) < tolerance) {
         return curve;
     }
-    const Vec2 along = normalized(b - a), newLeft = leftOf(normalized(newB - newA));
+    const Vec2 along = normalized(b - a);
+    const Vec2 newLeft = leftOf(normalized(newB - newA));
     const auto moved = [&](Vec2 p) { return newA + (newB - newA) * (dot(p - a, along) / chord) + newLeft * cross(along, p - a); };
     return {moved(curve.control1), moved(curve.control2)};
 }
@@ -337,7 +345,8 @@ std::optional<Arc> arcFromSweep(Vec2 a,
 std::pair<Edge, Edge> halves(const Pattern& p,
                              const Edge& whole,
                              double along) {
-    Edge first = whole, second = whole;
+    Edge first = whole;
+    Edge second = whole;
     if (first.arc) {
         first.arc->sweep *= along;
     }
@@ -347,7 +356,9 @@ std::pair<Edge, Edge> halves(const Pattern& p,
     if (whole.cubic) {
         // De Casteljau: the two halves are exact pieces of the same curve.
         const Cubic c = cubicOf(p, whole, *whole.cubic);
-        const Vec2 a = between(c.p0, c.p1, along), b = between(c.p1, c.p2, along), d = between(c.p2, c.p3, along);
+        const Vec2 a = between(c.p0, c.p1, along);
+        const Vec2 b = between(c.p1, c.p2, along);
+        const Vec2 d = between(c.p2, c.p3, along);
         first.cubic = CubicCurve{a, between(a, b, along)};
         second.cubic = CubicCurve{between(b, d, along), d};
     }

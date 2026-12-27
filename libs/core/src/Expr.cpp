@@ -79,7 +79,7 @@ Expr operator/(const Expr& a,
 Expr operator-(const Expr& a) {
     // The negative of a plain number is a plain number, not a formula.
     if (const std::optional<double> number = asNumber(a)) {
-        return Expr(-*number);
+        return {-*number};
     }
     return unary(Kind::Negate, a);
 }

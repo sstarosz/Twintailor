@@ -266,7 +266,8 @@ void divideAt(Document& doc,
 
     std::array<std::vector<Spot>, 2> cuts;
     for (const double share : shares) {
-        const std::optional<Spot> one = spotAt(*walks[0], share), other = spotAt(*walks[1], share);
+        const std::optional<Spot> one = spotAt(*walks[0], share);
+        const std::optional<Spot> other = spotAt(*walks[1], share);
         if (one && other) {
             cuts[0].push_back(*one);
             cuts[1].push_back(*other);
@@ -276,7 +277,8 @@ void divideAt(Document& doc,
         return;
     }
 
-    const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
+    const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]);
+    const std::vector<std::vector<SeamStretch>> b = inPieces(seam.b, cuts[1]);
     for (std::size_t i = 0; i < a.size(); ++i) {
         const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold, .opens = seam.opens, .hold = seam.hold};
         if (i == 0) {
@@ -374,13 +376,15 @@ KeptPlace fromTheNearerEnd(const Document& doc,
     KeptPlace kept{std::move(drawn), AddPoint::Measured::Share};
     const std::optional<double> share = asNumber(kept.at.along);
     if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(kept.at.edge)) {
-        const double whole = shape->length(kept.at.edge), fromStart = shape->length(kept.at.edge, *share);
+        const double whole = shape->length(kept.at.edge);
+        const double fromStart = shape->length(kept.at.edge, *share);
         const Edge& edge = shape->edge(kept.at.edge);
         const auto putOnAnEdge = [&](std::size_t corner) {
             const OpId made = shape->vertices[corner].name.op;
             return doc.contains(made) && (std::holds_alternative<AddPoint>(doc.get(made)) || std::holds_alternative<Dart>(doc.get(made)));
         };
-        const bool startMoves = putOnAnEdge(edge.start), endMoves = putOnAnEdge(edge.end);
+        const bool startMoves = putOnAnEdge(edge.start);
+        const bool endMoves = putOnAnEdge(edge.end);
         if (from) {
             kept.measured = *from;
         } else if (startMoves != endMoves) {
@@ -442,12 +446,14 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc,
     }
     const OpRef<Bezier> curve = *shaping;
     // A Scale after the curve stretches the handle's offset, so the offset moves by the drag divided by it.
-    double stretchX = 1.0, stretchY = 1.0;
+    double stretchX = 1.0;
+    double stretchY = 1.0;
     bool later = false;
     for (const OpId op : doc.operations(panel)) {
         if (later && doc.enabled(op)) {
             if (const Scale* scale = std::get_if<Scale>(&doc.get(op))) {
-                const std::optional<double> x = asNumber(scale->x), y = asNumber(scale->y);
+                const std::optional<double> x = asNumber(scale->x);
+                const std::optional<double> y = asNumber(scale->y);
                 if (x && y) {
                     stretchX *= *x;
                     stretchY *= *y;
@@ -529,8 +535,9 @@ void sewDart(Document& doc,
             other.role = std::to_underlying(role);
             return other;
         };
-        const EdgeRef second = leg(Dart::Edge::SecondLeg), firstTail = leg(Dart::Edge::FirstTailLeg),
-                      secondTail = leg(Dart::Edge::SecondTailLeg);
+        const EdgeRef second = leg(Dart::Edge::SecondLeg);
+        const EdgeRef firstTail = leg(Dart::Edge::FirstTailLeg);
+        const EdgeRef secondTail = leg(Dart::Edge::SecondTailLeg);
         if (!now->pattern.contains(second) || !now->pattern.contains(firstTail) || !now->pattern.contains(secondTail) ||
             sewnAlready(edge.name)) {
             continue;
@@ -662,7 +669,8 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern,
     if (byHand) {
         // The outline runs counter-clockwise, so the edge runs on to the right of the way in. Its tip is the end
         // further from the edge.
-        const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
+        const Vec2 in = (middle - best->at) * (1.0 / best->off);
+        const Vec2 ahead{in.y, -in.x};
         const bool tipLast = dot(way, in) >= 0.0;
         const Vec2 toTip = tipLast ? way : way * -1.0;
         under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))), snapping);
@@ -713,7 +721,8 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc,
         // Its height is from the tail to the tip; where the two are not as far from the widest place, the
         // tip's own depth and the tail's own make up the difference.
         const auto sized = [&](const OpRef<Dart>& dart, double scale) {
-            const double toTip = tenth(depth * scale), toTail = std::min(tenth(tail * scale), room);
+            const double toTip = tenth(depth * scale);
+            const double toTail = std::min(tenth(tail * scale), room);
             doc.set(dart, &Dart::height, Expr(toTip + toTail));
             doc.set(dart, &Dart::depth, Expr((toTip - toTail) / 2.0));
             doc.set(dart, &Dart::tail, Expr((toTail - toTip) / 2.0));
@@ -792,7 +801,8 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc,
     const std::optional<EdgePoint>& a = ends[0].onEdge;
     const std::optional<EdgePoint>& b = ends[1].onEdge;
     if (a && b && a->edge == b->edge) {
-        const std::optional<double> x = asNumber(a->along), y = asNumber(b->along);
+        const std::optional<double> x = asNumber(a->along);
+        const std::optional<double> y = asNumber(b->along);
         if (x && y) {
             if (*x == *y) {
                 return std::unexpected("a line needs two different ends");
@@ -854,7 +864,8 @@ std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc,
         return std::unexpected("This line comes from the panel " + doc.get(doc.panelOf(layer)).name + ". Change that panel instead.");
     }
     const Offset was = atStart ? between->fromOffset : between->toOffset;
-    const std::optional<double> x = asNumber(was.x), y = asNumber(was.y);
+    const std::optional<double> x = asNumber(was.x);
+    const std::optional<double> y = asNumber(was.y);
     if (!x || !y) {
         return std::unexpected("Locked: where this line ends comes from a formula. Change the formula in its layer.");
     }
@@ -949,7 +960,8 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc,
     double wanted = 0.0;
     if (through) {
         // How far to the right of the line, which is the way a positive bulge goes, the point is from its middle.
-        const Vec2 left = leftOf(normalized(along)), right{-left.x, -left.y};
+        const Vec2 left = leftOf(normalized(along));
+        const Vec2 right{-left.x, -left.y};
         wanted = tenth(dot(*through - (drawn.start + along * 0.5), right));
         // And how far along the line it is, unless a formula says so; not nearer an end than a tenth of the way.
         if (const std::optional<double> at = asNumber(between->bulgeAt); at && wanted != 0.0) {
@@ -979,7 +991,8 @@ std::expected<Nothing, std::string> ArcEdge::apply(Document& doc,
     // The edge as it is drawn here: a mirror reflects and reverses it, which leaves its bulge as it is.
     const Pattern& shape = before[panel];
     const Edge& now = shape.edge(edge);
-    const Vec2 start = shape.vertices[now.start].position, end = shape.vertices[now.end].position;
+    const Vec2 start = shape.vertices[now.start].position;
+    const Vec2 end = shape.vertices[now.end].position;
     const Vec2 along = end - start;
     const double chord = length(along);
     if (chord < 1e-6) {
@@ -992,7 +1005,8 @@ std::expected<Nothing, std::string> ArcEdge::apply(Document& doc,
             return std::unexpected("This edge is not bent by an arc layer of this panel: click it with the Curve tool first.");
         }
         // How far to the right of the edge, which is the way a positive bulge goes, the point is from its middle.
-        const Vec2 left = leftOf(normalized(along)), right{-left.x, -left.y};
+        const Vec2 left = leftOf(normalized(along));
+        const Vec2 right{-left.x, -left.y};
         wanted = tenth(dot(*through - (start + along * 0.5), right));
     } else {
         if (arc) {
@@ -1040,7 +1054,7 @@ std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc,
     };
     const PanelResult* was = findBy(before.panels, panel, &PanelResult::panel);
     const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel);
-    if (was && now && std::abs(area(outlinePoints(now->pattern)) - area(outlinePoints(was->pattern))) < 0.01) {
+    if (was != nullptr && now != nullptr && std::abs(area(outlinePoints(now->pattern)) - area(outlinePoints(was->pattern))) < 0.01) {
         return std::unexpected("this cut takes nothing away: the line is on the panel's edge. Click a line across the panel.");
     }
     return Done{cut};
@@ -1129,7 +1143,8 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc,
     double hipDown = 0.0;
     const Edge& pleated = shape.edge(drawn);
     if (!pleated.arc) {
-        const Vec2 start = shape.vertices[pleated.start].position, end = shape.vertices[pleated.end].position;
+        const Vec2 start = shape.vertices[pleated.start].position;
+        const Vec2 end = shape.vertices[pleated.end].position;
         const Vec2 inward = leftOf(normalized(end - start));
         double reach = 0.0;
         for (const Vertex& corner : shape.vertices) {

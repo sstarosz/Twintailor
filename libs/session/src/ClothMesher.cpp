@@ -33,7 +33,8 @@ sim::ClothMesh withoutTheGone(const sim::ClothMesh& mesh,
         kept.panels.push_back(panel);
     }
     for (sim::Stitch stitch : mesh.stitches) {
-        const std::optional<std::uint32_t> a = now[stitch.panelA], b = now[stitch.panelB];
+        const std::optional<std::uint32_t> a = now[stitch.panelA];
+        const std::optional<std::uint32_t> b = now[stitch.panelB];
         if (!a || !b) {
             continue;
         }
