@@ -374,8 +374,8 @@ The budgets and the measured times are in
   [0038](decisions/0038-clang-tidy-on-render.md) and
   [0041](decisions/0041-clang-tidy-on-the-window.md)), in the builds of its
   own that the presets `x64-win-msvc2026-tidy` (its checks) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the library files a
-  change touched) make, and in jobs of their own in CI
+  `x64-win-msvc2026-analyze` (its static analyzer, on the libraries)
+  make, and in jobs of their own in CI, on Linux
   ([0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)); a
   finding stops that build as a warning does. A check is turned off as locally

@@ -147,13 +147,11 @@ These are goals. Where the program falls short of them is in
   twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-quick -R
   "core:"`, which leaves the slow tests out). The whole build and all the tests
   are for the end; run the slow ones of what you changed before that.
-- Before the pull request build the two clang-tidy presets:
-  `x64-win-msvc2026-tidy` (its checks, on the files you changed) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the library files among
-  them),
-  each as `cmake --preset <name>` and `cmake --build --preset <name>`. The
-  normal build does not run clang-tidy, and CI does, on Linux: what is under
-  `_WIN32` only these presets read
+- The normal build does not run clang-tidy. CI has it read all the code on Linux,
+  for every pull request. What only Windows compiles it does not see there: when you
+  changed that, build the presets `x64-win-msvc2026-tidy` (its checks) and
+  `x64-win-msvc2026-analyze` (its static analyzer) before the pull request, each as
+  `cmake --preset <name>` and `cmake --build --preset <name>`
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](docs/decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
 - **A change to the simulator (`libs/sim`) comes with proof that the cloth is not

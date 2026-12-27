@@ -1,5 +1,9 @@
 # 0051. The static analyzer reads what a change touched
 
+*Since 27 December 2026 all the code is read for every pull request, by the analyzer and by the other
+checks, on Linux ([building](../building.md#continuous-integration)). Choosing the changed files is gone:
+it saved minutes that nobody waited for, as the Windows job takes longer. The two builds stay apart.*
+
 **Date:** 2 December 2026, with the owner
 **Issues/PRs:** none
 
