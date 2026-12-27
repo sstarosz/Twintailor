@@ -3,6 +3,7 @@
 //
 //   spread(pieces.size(), [&](std::size_t i) { read(pieces[i]); });
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -28,6 +29,8 @@ enum class WhenBusy : std::uint8_t {
 // Trial only: what a program spent its time on, written at its end to the file TRIAL_STATS names.
 struct Trial {
     std::atomic<long long> stepNs{0}, steps{0}, particleSteps{0}, fieldNs{0}, fields{0}, started{0};
+    std::array<double, 24> parts{};
+    long long substeps = 0, particleSubsteps = 0;
     std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now();
     ~Trial();
 };

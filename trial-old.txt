@@ -1,0 +1,23 @@
+sim:a front with creases folded right back, sewn to a band as long as it shows, hangs from it with every stitch closed
+sim:a fold held less than all the way in thick cloth is round: the cloth turns over a band beside the line, and its two layers stand apart at the fold; held all the way it is pressed sharp
+sim:a dart inside a panel whose legs are sewn to each other is drawn shut: straight, concave and convex ones
+sim:each panel bends as its own fabric does, whatever the others are cut from: a heavier one sags more, a stiffer one less
+sim:a dart whose legs are sewn to each other is drawn shut: straight, concave and convex ones
+sim:a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there
+sim:a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb
+sim:a large panel falls the same every time, however its strips are shared out
+sim:a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance
+sim:a skirt of a front and a back that hangs in folds over a cone gets fuller, and then longer, with no cloth through cloth
+sim:pleats that open towards the hem hang wider there than pressed ones; one pleat whose folds have creases of their own, not pressed, opens while its neighbours stay shut
+sim:a hand pulling a pleat's fold sideways by 2 cm parts it from the cloth it lies on, and let go it shuts again within 2 seconds
+sim:the seams of a panel left out hold nothing, and are drawn closed when it is taken back
+sim:cloth pulled far askew does not fly apart, however far
+sim:cloth stays draped when the pattern changes
+sim:layers of cloth that touch rest further apart in a thicker fabric, by as much as it is thicker
+sim:a strip pleated with no hip line, sewn to a band held still, hangs with its pleats folded from the band to the hem
+sim:a crease of 180 degrees folds a sheet onto itself along its line and it stays folded; with a hold of 0 it is only a mark
+sim:draped cloth keeps its weight and friction while a seam elsewhere is drawn closed
+sim:with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was
+sim:a seam's fold turns the cloth as far as it is asked: a stiff panel sewn to one held still stands at 45, 90, 135 and 170 degrees to it, at any particle distance
+sim:cloth slides down sloping cloth as far as its weight and its friction say, and lies still where the slope is less steep than its friction
+sim:cloth does not pass through cloth

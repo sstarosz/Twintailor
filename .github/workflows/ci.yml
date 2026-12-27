@@ -3,43 +3,81 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
+env:
+  PYTHONUTF8: "1"
+  OPTS: -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF
+defaults:
+  run:
+    shell: bash
 jobs:
-  trial:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+      - run: grep -m1 "model name" /proc/cpuinfo
+      - run: |
+          cmake --preset x64-win-msvc2026 $OPTS
+          cmake --build out/build/x64-win-msvc2026 --config Release --target twintailor_sim_tests
+          python trial.py out/build/x64-win-msvc2026 parts
+      - name: The same with clang-cl
+        run: |
+          choco upgrade llvm -y --no-progress | tail -3
+          L="/c/Program Files/LLVM/bin/clang-cl.exe"; "$L" --version
+          cmake --preset x64-win-msvc2026 -B out/clang $OPTS "-DCMAKE_CXX_COMPILER=C:/Program Files/LLVM/bin/clang-cl.exe"
+          cmake --build out/clang --config Release --target twintailor_sim_tests
+          python trial.py out/clang one
+          python trial.py out/build/x64-win-msvc2026 one
+  build-linux:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: |
+          export VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT"
+          cmake --preset x64-linux-gcc $OPTS -DCMAKE_EXE_LINKER_FLAGS=-static
+          cmake --build out/build/x64-linux-gcc --config Release --target twintailor_sim_tests
+          cp out/build/x64-linux-gcc/libs/sim/tests/Release/twintailor_sim_tests .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: exe
+          path: twintailor_sim_tests
+  on-linux:
+    needs: build-linux
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-26.04]
+        os: [ubuntu-24.04, ubuntu-22.04, ubuntu-26.04]
+        n: [1, 2, 3]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    env:
-      PYTHONUTF8: "1"
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      - run: gh run download ${{ github.run_id }} --name exe && chmod +x twintailor_sim_tests && grep -m1 "model name" /proc/cpuinfo && python3 few.py ./twintailor_sim_tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+  before:
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: [084afeff, 43b571ac, 123f2abc, dc7e294b, 87b02e8d, 2a5b74b7, d17d49c0]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
-      - name: Computer
-        run: python -c "import platform,os;print(platform.processor(),os.cpu_count())"; cat /proc/cpuinfo | grep -m1 "model name" || true
-      - name: Build
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF
-            cmake --build out/build/x64-win-msvc2026 --config Release --target twintailor_sim_tests
-          else
-            export VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT"
-            cmake --preset x64-linux-gcc -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF
-            cmake --build out/build/x64-linux-gcc --config Release --target twintailor_sim_tests
-          fi
-      - name: Measure
-        run: python trial.py out/build/$([ "$RUNNER_OS" = Windows ] && echo x64-win-msvc2026 || echo x64-linux-gcc) all
-      - name: The same with clang-cl
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        run: |
-          cmake --preset x64-win-msvc2026 -B out/clang -DTWINTAILOR_BUILD_QT_APP=OFF -DTWINTAILOR_WARNINGS_AS_ERRORS=OFF -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_C_COMPILER=clang-cl
-          cmake --build out/clang --config Release --target twintailor_sim_tests
-          python trial.py out/clang one
+      - run: |
+          grep -m1 "model name" /proc/cpuinfo
+          git worktree add ../then ${{ matrix.commit }}
+          git worktree add ../now 5fd9f3eb
+          for d in then now; do
+            (cd ../$d; sed -i 's/return cores > 2 ? cores - 1 : 1;/return cores > 9999 ? cores : 1;/' $(grep -rl "cores - 1 : 1" libs/sim); git diff --stat
+             cmake --preset x64-win-msvc2026 $OPTS >/dev/null && cmake --build out/build/x64-win-msvc2026 --config Release --target twintailor_sim_tests | tail -2)
+          done
+          for d in then now then now; do python trial.py ../$d/out/build/x64-win-msvc2026 old "$d ${{ matrix.commit }}"; done

@@ -40,7 +40,10 @@ Trial::~Trial() {
     for (char c : line) { clean += c == '\0' || c == '\n' || c == '\r' || c == '\t' ? ' ' : c; }
     const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
     std::string out = std::to_string(wall) + "\t" + std::to_string(cpu) + "\t" + std::to_string(stepNs * 1e-9) + "\t" + std::to_string(steps.load()) + "\t" +
-                      std::to_string(particleSteps.load()) + "\t" + std::to_string(fieldNs * 1e-9) + "\t" + std::to_string(fields.load()) + "\t" + std::to_string(started.load()) + "\t" + clean + "\n";
+                      std::to_string(particleSteps.load()) + "\t" + std::to_string(fieldNs * 1e-9) + "\t" + std::to_string(fields.load()) + "\t" + std::to_string(started.load()) + "\t" + clean;
+    out += "\t" + std::to_string(substeps) + "\t" + std::to_string(particleSubsteps);
+    for (double part : parts) { out += "\t" + std::to_string(part * 1e-3); }
+    out += "\n";
     std::ofstream(file, std::ios::app | std::ios::binary).write(out.data(), static_cast<std::streamsize>(out.size()));
 }
 

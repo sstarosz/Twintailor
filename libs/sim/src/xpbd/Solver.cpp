@@ -6718,6 +6718,8 @@ void Solver::step(const Body& body,
     for (std::size_t i = 0; i < m_cloth.at.size(); ++i) {
         m_lastStep.tangled += m_contact.tangled(i) ? 1 : 0;
     }
+    for (std::size_t k = 0; k < stepParts; ++k) { trial.parts[k] += m_lastStep.milliseconds[k]; }
+    trial.substeps += m_substeps, trial.particleSubsteps += static_cast<long long>(m_substeps) * static_cast<long long>(m_cloth.at.size());
 }
 
 std::vector<std::vector<float>> Solver::watched(Watched what) const {
