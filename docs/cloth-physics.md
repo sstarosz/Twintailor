@@ -28,27 +28,27 @@ before it is trusted, and gets a `true` in the list at the end of `ClothPhysics.
 `--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then
 slow each other, so the time of a step is not rated: leave it out to measure speed.
 
-Open `index.html` in the folder. Summary says at once what to do, whichever score is shown:
+Open `index.html` in the folder. It has the score, how many set-ups are right (80 points or more), partly right and wrong
+(under 45), an icon for each group, and a picture for each question: the set-ups that ask it of several fabrics or speeds stand
+under it, with their points at each particle distance. The picture opens them side by side, a line opens that one with all that was
+asked. The right answer is drawn dashed, and a hand is a ring. The buttons say their keys. `results.csv` has every number.
+
+Beside an earlier run it also says what to do, and opens with what changed:
 
 | It says | When |
 | --- | --- |
-| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time, and lower than chance alone takes it (see `chance` above) |
-| Have a look | a set-up ends a little worse, an answer lost at least 5 points, or ends by chance and fell no lower than chance takes it |
-| Right, but slower | none ends worse, but one in twenty takes a quarter longer, or most take over 1.15 times as long |
-| Safe | none of these |
-
-Below it are the set-ups to open, those that became worse first; each plays beside the earlier run, with the right answer drawn
-dashed and a ring where a hand holds the cloth. The buttons on the page say their keys. `results.csv` has every number.
+| Investigate | a set-up ends at least 10 points lower over all its answers, and lower than chance alone takes it (see `chance` above) |
+| Have a look | a set-up's answer lost at least 5 points |
+| Safe | none of these. Set-ups that moved by chance alone are counted beside it |
 
 Cloth is drawn as thick as its fabric is, so the gap seen between two layers is the gap there is. A rim along a seam means that it
 is open.
 
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
-cloth, and bars under the time show how many there are at each moment.
+cloth, and the line where they cross is drawn over all.
 
 An answer's points are 100 / (1 + how far off / what earns half). Score 3.0 is the geometric mean of what a set-up really asks: the
-checks that nearly any cloth passes count only when one is failed. All groups weigh the same. The page can work out the earlier
-scores too; compare a score only with one of the same kind. Where a place of the cloth stops being a number, the cloth is lost and the
+checks that nearly any cloth passes count only when one is failed. All groups weigh the same. Where a place of the cloth stops being a number, the cloth is lost and the
 set-up has 0 points. Only how a set-up ends counts: crossings while pieces are being sewn are listed and do not lower it.
 
 ### Adding a set-up
@@ -57,6 +57,7 @@ set-up has 0 points. Only how a set-up ends counts: crossings while pieces are b
   of their own and count in no other.
 - The list `groups` there says which question of the cloth a set-up belongs to. A set-up is renamed only when its shape changes, as
   its history goes by its name.
+- The list `entries` there puts it beside those that ask the same question. One that is not in it has a picture of its own.
 - `added` has the day and time, the same for all of one pull request.
 
 ## On GitHub
