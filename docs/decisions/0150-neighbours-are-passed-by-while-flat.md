@@ -121,6 +121,8 @@ falls on a light one, which sinks in a heap; before this change it went through 
 - What goes through itself there already is passed by until it is clear. A seam that snaps shut can flip the corner at its end, at a skirt's
   hem, through the other side's; the seam's own bend turns it back. Kept apart, or moved out as other crossed cloth is, it stayed so at 11 of
   48 starts, and new cloth went on from it through the other side when the skirt was made longer. Either of the two alone held it.
+  Now 6 of 192 stay so, as many as with nothing looked at there. Tried on those: to look at what goes through beside a stitch that both have
+  a corner at, and to keep nothing there apart. No gain, 6 of 192.
 
 What follows, on Linux:
 

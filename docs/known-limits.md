@@ -558,6 +558,8 @@ label on GitHub.
 - What a closing seam catches between its two edges it is pulled through. A tight band sewn shut over a loose tube pushes the
   tube's spare cloth before its two ends, which meet with a fold of it between them: the seam shuts all the same, and the tube
   comes through the band there at most particle distances.
+- A seam that snaps shut can flip the corner at its open end, as at a skirt's hem, up through the other panel's. The seam turns nearly
+  all of them back; about 3 in 100 stay so. Pull the corner down by hand.
 - A shirt laid 2 to 4 cm to one side can stay caught in a shoulder or an armpit, stretched to twice its length and more. Lay it
   nearer to the middle, or pull it out by hand.
 - Cloth stretched over a body, a tight tube on a cone, can slip when a change makes it again as it was: by more than a millimetre at
