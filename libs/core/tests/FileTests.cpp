@@ -594,9 +594,8 @@ TEST_CASE("a set length survives saving and opening, with what it keeps") {
 // ---- Kept texts ----
 //
 // Whole files, holding everything a file can: each is read and comes to the same
-// shapes. Those of version 1 are as 0.1 saved them and never change (decision
-// 0012); they are written back as a file of today. A new kind of line has a
-// kept text of its own.
+// shapes. Those of version 1 are as 0.1 saved them and never change; they
+// are written back as a file of today. A new kind of line has a kept text of its own.
 
 namespace {
 
@@ -1070,7 +1069,7 @@ TEST_CASE("cloth that was draped before its seams began to close again says so, 
     EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
 }
 
-// A kept text (decision 0012): never changed.
+// A kept text: never changed.
 TEST_CASE("how far a seam folds the cloth is saved and read back, also for a seam that is off; one without the word folds nothing") {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a"});

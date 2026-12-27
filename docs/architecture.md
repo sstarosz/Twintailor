@@ -1,11 +1,8 @@
 # How Twintailor is built
 
-What each part of the code holds, what it may use, and the rules that must
-stay true. This is the one place these are written: `README.md`,
-`ROADMAP.md`, `CLAUDE.md` and `CMakeLists.txt` send readers here instead of
-repeating them. When a rule changes, it changes here, in the same pull
-request, with a decision record in [`decisions/`](decisions/README.md) if it
-is a new choice.
+The modules a user knows, what each part of the code holds and may use, and the rules that must stay true. How the code is
+written is in [conventions](conventions.md), why things are so in [decisions](decisions.md). A rule that changes is changed
+here, in the same pull request.
 
 ## Core data model
 
@@ -60,15 +57,45 @@ expression. Evaluation produces the new edge positions, and the same seam
 reference still identifies the top edge. The Table displays the outline,
 and the 3D renderer displays the arranged or draped cloth.
 
+## Modules
+
+A module is a part of the program that a person uses, and may be spread over several libraries. Its code is the label on issues
+and pull requests, the name of its meta issue (which lists the module's issues) and its heading in the
+[known limits](known-limits.md). A new one gets a row here, a label and a meta issue together.
+
+| Code | Module | What it covers | Meta issue |
+| --- | --- | --- | --- |
+| `SYS` | The program as a whole | What Twintailor is, how the parts fit, choices that touch everything | [#485](https://github.com/sstarosz/Twintailor/issues/485) |
+| `PAR` | Parameters and formulas | Parameters, formulas, named lengths, size sets | [#486](https://github.com/sstarosz/Twintailor/issues/486) |
+| `SHP` | Shapes and lines | Shapes, points, corners, edges, lines inside a panel, curves, lengths | [#487](https://github.com/sstarosz/Twintailor/issues/487) |
+| `OPS` | Operations | Cut, split, darts, pleats, creases, scale | [#488](https://github.com/sstarosz/Twintailor/issues/488) |
+| `SYM` | Symmetry and instances | Mirror, instances, exact copies, and how seams follow them | [#489](https://github.com/sstarosz/Twintailor/issues/489) |
+| `LAY` | Layers | The list of steps of a panel: order, names, groups, on and off, problems | [#490](https://github.com/sstarosz/Twintailor/issues/490) |
+| `SEAM` | Seams | Sew, Sew several, seam folds, gathering, closures | [#491](https://github.com/sstarosz/Twintailor/issues/491) |
+| `TBL` | The table | Selecting, dragging, snapping, cards and labels in the 2D view | [#492](https://github.com/sstarosz/Twintailor/issues/492) |
+| `AVT` | Avatar | The body: its unit, scale, axes and looks | [#493](https://github.com/sstarosz/Twintailor/issues/493) |
+| `MEA` | Measuring | Tapes round the body and along the skin, ease | [#494](https://github.com/sstarosz/Twintailor/issues/494) |
+| `PLC` | Placing on the body | Arrangement in 3D, wrap, wear order, 3D gizmos | [#495](https://github.com/sstarosz/Twintailor/issues/495) |
+| `MSH` | Cloth mesh | Panels into triangles, particle distance, carrying a drape over an edit | [#496](https://github.com/sstarosz/Twintailor/issues/496) |
+| `SOL` | Cloth solver | Collision, seams closing, speed, coming to rest | [#497](https://github.com/sstarosz/Twintailor/issues/497) |
+| `FAB` | Fabrics | Thickness, weight, stretch, stiffness, friction, colour and texture | [#498](https://github.com/sstarosz/Twintailor/issues/498) |
+| `DRP` | Working with the drape | Play, pause, reset, pulling, pins and freezing | [#499](https://github.com/sstarosz/Twintailor/issues/499) |
+| `V3D` | The 3D view | Drawing, camera, picking | [#500](https://github.com/sstarosz/Twintailor/issues/500) |
+| `UI` | The window | Menus, shelf, docks, keys, messages, Developer dock | [#501](https://github.com/sstarosz/Twintailor/issues/501) |
+| `FIL` | Files and safety | Twintailor's own files, undo, recovery, crash reports | [#502](https://github.com/sstarosz/Twintailor/issues/502) |
+| `IO` | Import and export | Avatars and textures in; OBJ, later SVG or PDF, out | [#503](https://github.com/sstarosz/Twintailor/issues/503) |
+| `SMP` | Samples and guide | Samples and the user guide | [#504](https://github.com/sstarosz/Twintailor/issues/504) |
+| `BLD` | Build and tests | Build, CI, tests, benchmarks, releases | [#505](https://github.com/sstarosz/Twintailor/issues/505) |
+
 ## The parts and what they may use
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)) |
+| `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system |
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), measuring round them and along their skin (`Measure`), the cloth solver, the garment as OBJ text | `core`, CDT |
 | `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread; `Threading` says how it runs), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames and the cloth's steps take, part by part, for View > Developer) | `core`, `sim` |
-| `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
-| `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
+| `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Its tests skip where there is no Vulkan | `session`, Vulkan headers |
+| `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs. | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package; `cli.cpp` is `twintailor-cli`, the program for a terminal: `--version` | `ui`; `cli.cpp` only `version`, which is `core/Version.h` in a library of its own |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
 | `tests/scenes/` | Project files that show one thing each, to open in the window; `SceneTests` opens and plays them all | |
@@ -80,51 +107,32 @@ Never make `core` depend on anything, never put drawing in `core`, `sim` or
 
 ### Inside a library
 
-Each library has `include/twintailor/<library>/` (its public headers, the
-only ones other code may include), `src/` (sources and private headers) and
-`tests/`. Implementation details stay in `src/` or in the `.cpp`, never under
-`include/`. CMake makes a library with
-`twintailor_library()` from `cmake/Twintailor.cmake`, as
-`twintailor::<library>`; its unit tests with `twintailor_unit_tests()`. `ui`
-has no `tests/`: its tests run the whole window on the project's avatar, so
-they are in `tests/integration/`.
+Each library has `include/twintailor/<library>/` (its public headers, the only ones other code may include), `src/` (sources and
+private headers) and `tests/`. CMake makes it with `twintailor_library()` from `cmake/Twintailor.cmake`, as
+`twintailor::<library>`, and its unit tests with `twintailor_unit_tests()`.
 
-**One header, one source, one test file**
-([decision 0075](decisions/0075-one-header-one-source-one-test-file.md)):
+### Adding an operation
 
-- `Editor.h` is compiled by `src/Editor.cpp` alone and tested by
-  `tests/EditorTests.cpp` alone. There is no `EditorUndo.cpp` beside them.
-- A long source stays one file. If it does two
-  jobs, they become two headers, each with its source and its tests.
-- A header with nothing to compile has no source. A source whose tests need
-  files has them in `tests/integration/`, under the same name
-  (`AutosaveTests.cpp`).
-- A private header may declare what another header's source gives its own
-  library only (`core/src/internal/FieldAccess.h`, compiled in `Fields.cpp`).
-  It brings no source and no test file of its own.
-- The window is the exception for tests: all of `ui` is tested through the
-  whole window, in `tests/integration/QtWindowTests.cpp`.
+An operation is one step in a panel's chain (a `Rect`, a `Cut`, a `Mirror`). Every place it must appear:
 
-**A header includes what it needs whole, and declares what it only names**
-([decision 0076](decisions/0076-a-header-declares-what-it-only-names.md)):
-
-- A type that is only named by reference or pointer, held by a smart pointer,
-  or handed to or from a function that is only declared, is declared
-  (`class Document;`, `struct Result;`). Whoever calls that function includes
-  it. A function that needs the whole type has its body in the `.cpp`.
-- What a class or struct holds itself, also inside `std::optional`,
-  `std::variant`, `std::vector` or `std::span`, is included. One exception:
-  `AttributeEditor` keeps a list of open seams without reading `sim/Cloth.h`.
-- The small headers of plain values (`Ids.h`, `Math.h`, `Units.h`, `Tools.h`,
-  `Threading.h`, `ChangeRules.h`) are included: every caller needs them.
+1. `Operations.h`: the struct, its `Names` (roles as enums) and the `OpData` variant.
+2. `Fields.cpp`: `describe` (label, fields, limits, units), `describeReferences` (what a copy of a panel follows too), and
+   `dimensions` if a field is an edge's length.
+3. `Evaluate.cpp`: an `apply` that never throws. Its geometry goes in `Shapes.cpp` (an outline a panel starts as), `Curves.cpp` (one
+   edge) or `Outline.cpp` (a change of the outline).
+4. `File.cpp`: its name in `typeNames`, in the order of `OpData` and never renamed once released, and `extras` if it holds more
+   than formulas and references.
+5. Tests: `EvaluateTests`, `DocumentTests` (it survives a copy), `FileTests` (it survives saving, with a text of its own) and a
+   line in `DrapeThroughOperationsTests`.
+6. With a tool: a gesture in `Drafting.h`, reported by `TableView`, with an icon, a hint and an entry in `Shelf.cpp`. Added from
+   a list: an entry in `Offers`.
 
 ### The cloth and its solver
 
 `sim::Cloth` is one garment's cloth through its life: it is carried over when the
 pattern changes, brought back by undo, and keeps the drape of a panel that has no
 mesh for a while. How a step is worked out is a solver's, and each solver has a
-folder of its own in `libs/sim/src/`, with its own code and memory
-([decision 0112](decisions/0112-each-solver-has-a-place-of-its-own.md)). The one
+folder of its own in `libs/sim/src/`, with its own code and memory. The one
 there is now is `xpbd::Solver`.
 
 - A solver is given the `ClothMesh`, a `Drape` (where each panel starts, how fast,
@@ -150,7 +158,7 @@ there is now is `xpbd::Solver`.
 
 - `core` turns a document into outlines, from scratch, every time.
 - `sim::meshOf` makes the mesh from those outlines alone, but for frozen panels: they keep the particles they have in the
-  mesh before ([decision 0135](decisions/0135-a-frozen-panel-keeps-still-and-is-touched.md)).
+  mesh before.
 - The open document is changed through `session::Session`, by commands; its
   `Editor` does the work, and `Session` works out again only what a change
   touched (version numbers, see Performance).
@@ -177,23 +185,20 @@ there is now is `xpbd::Solver`.
   file holds (`mostOfAnAvatar`) is refused (`session::SetAvatar`).
 - **A file is saved whole or not at all**: written beside the old one, put on
   the disk, then put in its place (`writeFile`). Its last line is `end`, and a
-  file without it is not opened
-  ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)).
+  file without it is not opened.
 - **How the scene is left is saved, but is not the document.** Hidden,
   deactivated and frozen panels, hidden seams, the body hidden or see-through and the
   drape are `SceneState` (`core/SceneState.h`): saved in the file beside the
   pattern, never an undo step, and a change of it counts as unsaved (the
   title's "*"), as a change of the document does.
 - **Unsaved work follows into a recovery copy** after every finished change
-  (`session::Autosave`,
-  [decision 0028](decisions/0028-recovery-copy-after-every-change.md)); an
+  (`session::Autosave`); an
   unfinished edit and cloth in motion wait. In that copy, and nowhere else, the
   avatar is in a file of its own.
 - **The file format is held in place by kept texts** in
   `core/tests/FileTests.cpp`, each read and written back to the letter. Files
   that were saved keep opening, the texts are never changed, and a new kind of
-  line gets a case with a text of its own
-  ([decision 0031](decisions/0031-no-earlier-file-before-0-1.md)).
+  line gets a case with a text of its own.
 - **Fields have a contract.** Every formula field is listed in
   `core/Fields.cpp` with its `Limits` and its `Unit`; evaluation reads values
   through that table. A new field without limits is a bug.
@@ -223,8 +228,7 @@ there is now is `xpbd::Solver`.
 
 ### Editing
 
-- **An action is a command** (`session/Commands.h`,
-  [decision 0027](decisions/0027-every-change-is-a-command.md)): a struct that
+- **An action is a command** (`session/Commands.h`): a struct that
   holds all it needs. Every change of the pattern, a panel's place and the
   avatar is one, and so are pulling the cloth and Reset. New actions are
   commands.
@@ -233,8 +237,7 @@ there is now is `xpbd::Solver`.
   (what follows the mouse), `commit` keeps it and `cancel` takes all of it
   back. One edit is open at a time, and anything else that changes the history
   ends it, so a forgotten edit cannot gather later changes. A drag whose edit
-  was ended is over until the next begins
-  ([decision 0034](decisions/0034-a-drag-cut-off-is-over.md)).
+  was ended is over until the next begins.
 - **A drag leaves one change.** A command says the whole change
   (`MoveCorners::by` is all of a drag) and each preview takes the place of the
   one before: the table and the 3D view show the result as it goes, while the
@@ -288,8 +291,7 @@ there is now is `xpbd::Solver`.
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
 - **A number that several selected things take together has a `ValueLine`**
-  under its field, filled with `showValues`, which fills the field as well
-  ([decision 0130](decisions/0130-one-field-for-several-values.md)).
+  under its field, filled with `showValues`, which fills the field as well.
 - **A dart's seams go and come with it.** Removing a dart takes the seam of
   its legs away; switching it off keeps that seam in the document, where it
   sews nothing and its card stays in the Seams list, grey, so that no row
@@ -317,14 +319,12 @@ there is now is `xpbd::Solver`.
   `tests/integration/DrapeThroughOperationsTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
-- **A change pauses the cloth**
-  ([decision 0043](decisions/0043-a-change-pauses-the-cloth.md)): every command
+- **A change pauses the cloth**: every command
   and preview, undo, redo, and what takes part. `Session` does it, in one place;
   a window only shows it. Pulling the cloth is no change.
 - **Draped cloth keeps its weight and friction** while new seams close
   (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
-  is draped. Of the rest, only pieces sewn to each other are held up, until their threads are drawn in
-  ([decision 0121](decisions/0121-only-pieces-being-sewn-are-held-up.md)).
+  is draped. Of the rest, only pieces sewn to each other are held up, until their threads are drawn in.
 - **Nothing starts a panel's cloth again but Reset** (of some panels only, too: the others keep their drape), and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
@@ -348,8 +348,7 @@ The budgets and the measured times are in
   Anything new that a 3D view shows must make it go up when it changes.
 - **A 3D scene is sent to the graphics card once.** A view makes a
   `render::Scene` when what it shows changed and does not change it after it is
-  drawn; the camera and the gizmo are handed over beside it
-  ([decision 0037](decisions/0037-the-scene-and-the-view-are-apart.md)).
+  drawn; the camera and the gizmo are handed over beside it.
 - **The interface never waits for the cloth.** It runs in
   `session::Simulation` on its own thread; nothing else touches it.
 - **Hot loops are written for speed:** no allocation per step or per pixel,
@@ -357,43 +356,6 @@ The budgets and the measured times are in
 
 ### Testing
 
-- **Everything that matters works without a window**, and is tested so.
-- **Unit tests read and write no files**: bodies are made in memory. Tests on
-  the project's avatar are in `tests/integration/AvatarTests.cpp`.
-- **Every feature and every fix arrives with a test that fails without it.**
-- **Warnings are defects:** they stop the build (`twintailor_warnings()`).
-- **Render's tests run under Vulkan's validation layers too**, where the SDK
-  has them, and any report fails them: a picture that looks right does not say
-  that Vulkan was used right.
-- **All C++ is laid out by clang-format** (`.clang-format`,
-  [conventions](conventions.md#layout-and-names-of-the-code)).
-- **All C++ is checked by clang-tidy** (`.clang-tidy`, decisions
-  [0029](decisions/0029-clang-tidy-on-core.md),
-  [0033](decisions/0033-clang-tidy-on-sim-and-const.md),
-  [0036](decisions/0036-clang-tidy-on-session.md),
-  [0038](decisions/0038-clang-tidy-on-render.md) and
-  [0041](decisions/0041-clang-tidy-on-the-window.md)), in the builds of its
-  own that the presets `x64-win-msvc2026-tidy` (its checks) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the libraries)
-  make, and in jobs of their own in CI, on Linux
-  ([0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
-  [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)); a
-  finding stops that build as a warning does. A check is turned off as locally
-  as it can be.
-- **What does not change is `const`, a constant is `constexpr`**, and so is a
-  function that can run while the program is compiled, where its body is in a
-  header already or local to a `.cpp`.
-
-## Conventions
-
-- Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
-- Outlines run counter-clockwise; an edge's start and end follow the outline. The ends of internal
-  lines are not part of that loop; a line goes where its corners go.
-- In space y is up, the floor is y = 0 (`Body::floor`, or `sim::noGround` when the scene has no ground) and the body
-  faces +z.
-- Colours with a meaning live in `libs/ui/include/twintailor/ui/Theme.h` (and,
-  for the 3D view, `libs/render`): teal = driven by a formula, violet = instance (in 3D only
-  when asked, View > Instances in violet), pink = symmetry, blue = seam, amber =
-  selected; x red, y green, z blue.
-- The 3D view works in picture pixels (`SpaceView::pixelScale`), so its gizmo
-  is as easy to take hold of at any scale; Qt scales the widgets.
+- **Render's tests run under Vulkan's validation layers too**, where the SDK has them, and any report fails them: a picture
+  that looks right does not say that Vulkan was used right.
+- The rest is in [conventions](conventions.md#tests).

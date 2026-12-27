@@ -1523,7 +1523,7 @@ std::variant<SavedScene, FileError> fromText(std::string_view text) { return Rea
 
 //----------------------------------------------------------------------------
 // Saving a file to disk and opening one. Writing asks the system, and not the
-// standard library, which cannot wait for the disk (decision 0046).
+// standard library, which cannot wait for the disk.
 
 namespace {
 

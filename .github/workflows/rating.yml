@@ -9,13 +9,13 @@
 #
 # It informs and blocks nothing, so it is not to be made a required check. The
 # time of a step is not rated here, as the runners differ; measure it on your
-# own machine (docs/benchmarks.md). Decision 0123.
+# own machine (docs/benchmarks.md).
 name: Cloth physics
 
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md]
   pull_request:
     paths: ['libs/sim/src/**', 'libs/sim/include/**', tests/probes/ClothPhysics.cpp, .github/workflows/rating.yml]
   workflow_dispatch:

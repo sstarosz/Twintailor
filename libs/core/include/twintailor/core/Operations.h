@@ -87,7 +87,7 @@ struct RingSector {
 // follows its source entirely; operations added after it apply on top.
 // Edges and corners keep the names they have in the source, so
 // sourceRect.top() also names the top edge here. An exact copy takes no new
-// layers of its own: it stays as its source is (decision 0104).
+// layers of its own: it stays as its source is.
 struct Instance {
     PanelId source;
     bool mirrored = false;  // flipped left-to-right

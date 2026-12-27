@@ -16,10 +16,10 @@ name: Linux
 
 on:
   pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
   workflow_dispatch:
 
 # A newer push to the same pull request or branch cancels the run before it.
