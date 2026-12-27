@@ -62,7 +62,7 @@ private:
     Renderer();
     friend class Swapchain;
     struct Inside;
-    std::unique_ptr<Inside> inside_;
+    std::unique_ptr<Inside> m_inside;
 };
 
 // A window's pictures: each present() draws one and shows it. A window of a
@@ -81,7 +81,7 @@ private:
     friend class Renderer;
     explicit Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface);
     struct Inside;
-    std::unique_ptr<Inside> inside_;
+    std::unique_ptr<Inside> m_inside;
 };
 
 } // namespace twintailor::render

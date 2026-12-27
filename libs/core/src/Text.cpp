@@ -29,13 +29,13 @@ constexpr int mostParts = 200;
 // Recursive descent. Each level returns nothing after recording an error.
 class Parser {
 public:
-    Parser(std::string_view text, const Document& doc) : text_(text), doc_(doc) {}
+    Parser(std::string_view text, const Document& doc) : m_text(text), m_doc(doc) {}
 
     std::variant<Expr, TextError> run() {
         std::optional<Expr> result = sum();
         skipSpaces();
-        if (result && at_ < text_.size()) fail(std::format("unexpected '{}'", text_[at_]));
-        if (error_) return *error_;
+        if (result && m_at < m_text.size()) fail(std::format("unexpected '{}'", m_text[m_at]));
+        if (m_error) return *m_error;
         return *result;
     }
 
@@ -64,7 +64,7 @@ private:
 
     // Every number, name, bracket and minus sign comes through here once.
     std::optional<Expr> unary() {
-        if (++parts_ > mostParts) return fail("the formula is too long; put a part of it in a parameter of its own");
+        if (++m_parts > mostParts) return fail("the formula is too long; put a part of it in a parameter of its own");
         if (take('-')) {
             std::optional<Expr> operand = unary();
             if (!operand) return std::nullopt;
@@ -75,8 +75,8 @@ private:
 
     std::optional<Expr> primary() {
         skipSpaces();
-        if (at_ >= text_.size()) return fail("the formula is incomplete");
-        const char c = text_[at_];
+        if (m_at >= m_text.size()) return fail("the formula is incomplete");
+        const char c = m_text[m_at];
 
         if (take('(')) {
             std::optional<Expr> inner = sum();
@@ -90,41 +90,41 @@ private:
     }
 
     std::optional<Expr> number() {
-        const std::size_t start = at_;
-        while (at_ < text_.size() && (std::isdigit(static_cast<unsigned char>(text_[at_])) || text_[at_] == '.')) ++at_;
-        const std::string_view digits = text_.substr(start, at_ - start);
+        const std::size_t start = m_at;
+        while (m_at < m_text.size() && (std::isdigit(static_cast<unsigned char>(m_text[m_at])) || m_text[m_at] == '.')) ++m_at;
+        const std::string_view digits = m_text.substr(start, m_at - start);
         const std::optional<double> read = readNumber<double>(digits);
         if (!read) {
-            at_ = start;
+            m_at = start;
             return fail(std::format("'{}' is not a number", digits));
         }
         double value = *read;
         // An optional unit directly after the number.
-        const std::size_t beforeUnit = at_;
+        const std::size_t beforeUnit = m_at;
         skipSpaces();
         const std::string_view unit = peekWord();
-        if (unit == "cm" || unit == "deg") at_ += unit.size();
+        if (unit == "cm" || unit == "deg") m_at += unit.size();
         else if (unit == "mm") {
-            at_ += unit.size();
+            m_at += unit.size();
             value /= 10.0;
-        } else if (text_.substr(at_).starts_with(degreeSign)) {
-            at_ += degreeSign.size();
-        } else if (text_.substr(at_).starts_with("%")) {
-            at_ += 1;
+        } else if (m_text.substr(m_at).starts_with(degreeSign)) {
+            m_at += degreeSign.size();
+        } else if (m_text.substr(m_at).starts_with("%")) {
+            m_at += 1;
             value /= 100.0;  // a fraction: 66.7 % is 0.667
-        } else at_ = beforeUnit;
+        } else m_at = beforeUnit;
         return Expr(value);
     }
 
     std::optional<Expr> named() {
-        const std::size_t start = at_;
+        const std::size_t start = m_at;
         const std::string_view word = peekWord();
-        at_ += word.size();
+        m_at += word.size();
 
         if (take('(')) {
             const std::size_t expected = word == "abs" ? 1 : word == "min" || word == "max" ? 2 : word == "clamp" ? 3 : 0;
             if (expected == 0) {
-                at_ = start;
+                m_at = start;
                 return fail(std::format("'{}' is not a function; use min, max, abs or clamp", word));
             }
             std::vector<Expr> arguments;
@@ -142,49 +142,49 @@ private:
         }
 
         if (word == "pi") return Expr(pi);
-        const std::vector<Param> parameters = doc_.parameters();
-        const auto named = std::ranges::find_if(parameters, [&](Param p) { return doc_.get(p).name == word; });
-        const std::vector<MeasurementId> measurements = doc_.measurements();
-        const auto measured = std::ranges::find_if(measurements, [&](MeasurementId m) { return doc_.get(m).name == word; });
+        const std::vector<Param> parameters = m_doc.parameters();
+        const auto named = std::ranges::find_if(parameters, [&](Param p) { return m_doc.get(p).name == word; });
+        const std::vector<MeasurementId> measurements = m_doc.measurements();
+        const auto measured = std::ranges::find_if(measurements, [&](MeasurementId m) { return m_doc.get(m).name == word; });
         if (named != parameters.end() && measured != measurements.end()) {
-            at_ = start;
+            m_at = start;
             return fail(std::format("'{}' is the name of a parameter and of a measurement; rename one of them", word));
         }
         if (named != parameters.end()) return Expr(*named);
         if (measured != measurements.end()) return Expr(*measured);
-        at_ = start;
+        m_at = start;
         return fail(std::format("there is no parameter or measurement named '{}'", word));
     }
 
     std::string_view peekWord() const {
-        std::size_t end = at_;
-        while (end < text_.size() && (std::isalnum(static_cast<unsigned char>(text_[end])) || text_[end] == '_')) ++end;
-        return text_.substr(at_, end - at_);
+        std::size_t end = m_at;
+        while (end < m_text.size() && (std::isalnum(static_cast<unsigned char>(m_text[end])) || m_text[end] == '_')) ++end;
+        return m_text.substr(m_at, end - m_at);
     }
 
     void skipSpaces() {
-        while (at_ < text_.size() && std::isspace(static_cast<unsigned char>(text_[at_]))) ++at_;
+        while (m_at < m_text.size() && std::isspace(static_cast<unsigned char>(m_text[m_at]))) ++m_at;
     }
 
     bool take(char c) {
         skipSpaces();
-        if (at_ < text_.size() && text_[at_] == c) {
-            ++at_;
+        if (m_at < m_text.size() && m_text[m_at] == c) {
+            ++m_at;
             return true;
         }
         return false;
     }
 
     std::nullopt_t fail(std::string message) {
-        if (!error_) error_ = TextError{at_, std::move(message)};
+        if (!m_error) m_error = TextError{m_at, std::move(message)};
         return std::nullopt;
     }
 
-    std::string_view text_;
-    const Document& doc_;
-    std::size_t at_ = 0;
-    int parts_ = 0;
-    std::optional<TextError> error_;
+    std::string_view m_text;
+    const Document& m_doc;
+    std::size_t m_at = 0;
+    int m_parts = 0;
+    std::optional<TextError> m_error;
 };
 
 // ---- Formatting ---------------------------------------------------------------

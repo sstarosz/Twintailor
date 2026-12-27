@@ -34,29 +34,29 @@ public:
     // Shows the kind of legs and their bow as the document has them, without saying the bow was typed;
     // the bow can be set only for curved legs.
     void showLegs(Dart::Legs legs, const QString& bow);
-    ValueField* widthField() const { return width_; }
-    ValueField* heightField() const { return height_; }
-    ValueField* depthField() const { return depth_; }
-    ValueField* bowField() const { return bow_; }
-    ValueField* fromEdgeField() const { return fromEdge_; }
-    ValueField* tailField() const { return tail_; }
-    ValueField* leanField() const { return lean_; }
-    QToolButton* legsButton(Dart::Legs legs) const { return legs_[static_cast<std::size_t>(legs)]; }
-    QToolButton* removeButton() const { return remove_; }
+    ValueField* widthField() const { return m_width; }
+    ValueField* heightField() const { return m_height; }
+    ValueField* depthField() const { return m_depth; }
+    ValueField* bowField() const { return m_bow; }
+    ValueField* fromEdgeField() const { return m_fromEdge; }
+    ValueField* tailField() const { return m_tail; }
+    ValueField* leanField() const { return m_lean; }
+    QToolButton* legsButton(Dart::Legs legs) const { return m_legs[static_cast<std::size_t>(legs)]; }
+    QToolButton* removeButton() const { return m_remove; }
 
 signals:
     void legsChosen(twintailor::Dart::Legs legs);
 
 private:
-    ValueField* width_ = nullptr;
-    ValueField* height_ = nullptr;
-    ValueField* depth_ = nullptr;
-    ValueField* bow_ = nullptr;
-    ValueField* fromEdge_ = nullptr;
-    ValueField* tail_ = nullptr;
-    ValueField* lean_ = nullptr;
-    std::array<QToolButton*, 3> legs_{};  // in Dart::Legs's order
-    QToolButton* remove_ = nullptr;
+    ValueField* m_width = nullptr;
+    ValueField* m_height = nullptr;
+    ValueField* m_depth = nullptr;
+    ValueField* m_bow = nullptr;
+    ValueField* m_fromEdge = nullptr;
+    ValueField* m_tail = nullptr;
+    ValueField* m_lean = nullptr;
+    std::array<QToolButton*, 3> m_legs{};  // in Dart::Legs's order
+    QToolButton* m_remove = nullptr;
 };
 
 } // namespace twintailor::ui

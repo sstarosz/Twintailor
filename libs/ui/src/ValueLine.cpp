@@ -29,7 +29,7 @@ double stepsToOne(double span, const ValueField& field) {
 
 } // namespace
 
-ValueLine::ValueLine(ValueField& field, QWidget* parent) : QWidget(parent), field_(field) {
+ValueLine::ValueLine(ValueField& field, QWidget* parent) : QWidget(parent), m_field(field) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);
@@ -40,10 +40,10 @@ QSize ValueLine::sizeHint() const { return {60, 18}; }
 
 void ValueLine::showValues(std::vector<Value> values) {
     std::ranges::stable_sort(values, {}, &Value::value);
-    if (press_) {
+    if (m_press) {
         // The dots stay under the pointer until it lets go, though every value is the same by now.
-        if (press_->moving && !values.empty()) field_.show(values.front().value);
-        press_->after = std::move(values);
+        if (m_press->moving && !values.empty()) m_field.show(values.front().value);
+        m_press->after = std::move(values);
         return;
     }
     showNow(std::move(values));
@@ -52,34 +52,34 @@ void ValueLine::showValues(std::vector<Value> values) {
 void ValueLine::showNow(std::vector<Value> values) {
     if (values.empty()) return;
     const double low = values.front().value, high = values.back().value;
-    if (low == high) field_.show(low);
-    else field_.showRange(low, high);
-    if (values != values_) {
-        values_ = std::move(values);
+    if (low == high) m_field.show(low);
+    else m_field.showRange(low, high);
+    if (values != m_values) {
+        m_values = std::move(values);
         update();
     }
     if (isHidden() == (low != high)) setVisible(low != high);
 }
 
 QPointF ValueLine::at(double value) const {
-    const double low = values_.front().value, high = values_.back().value;
+    const double low = m_values.front().value, high = m_values.back().value;
     return {margin + (width() - 2.0 * margin) * (value - low) / (high - low), height() / 2.0};
 }
 
 double ValueLine::valueAt(double x) const {
-    const double low = values_.front().value, high = values_.back().value;
+    const double low = m_values.front().value, high = m_values.back().value;
     const auto away = [&](const Value& each) { return std::abs(at(each.value).x() - x); };
-    const Value& nearest = *std::ranges::min_element(values_, {}, away);
+    const Value& nearest = *std::ranges::min_element(m_values, {}, away);
     if (away(nearest) <= reach) return nearest.value;
-    const double steps = stepsToOne(high - low, field_);
+    const double steps = stepsToOne(high - low, m_field);
     const double free = low + (high - low) * (x - margin) / std::max(1.0, width() - 2.0 * margin);
     return std::clamp(std::round(free * steps) / steps, low, high);
 }
 
 QString ValueLine::said(double value) const {
-    QString number = QString::fromStdString(formatValue(value, field_.unit()));
+    QString number = QString::fromStdString(formatValue(value, m_field.unit()));
     QStringList names;
-    for (const Value& each : values_)
+    for (const Value& each : m_values)
         if (each.value == value) names << each.of;
     if (names.isEmpty()) return number;
     const auto more = names.size() - namesSaid;
@@ -89,71 +89,71 @@ QString ValueLine::said(double value) const {
 
 void ValueLine::point(const QMouseEvent& event) {
     const double value = valueAt(event.position().x());
-    if (pointed_ == value) return;
-    pointed_ = value;
+    if (m_pointed == value) return;
+    m_pointed = value;
     QToolTip::showText(mapToGlobal(QPoint(static_cast<int>(at(value).x()), height() / 2)), said(value), this);
     update();
 }
 
 void ValueLine::mousePressEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton || values_.empty()) return;
-    field_.putBack();
-    press_ = Press{.x = event->position().x(), .after = values_};
+    if (event->button() != Qt::LeftButton || m_values.empty()) return;
+    m_field.putBack();
+    m_press = Press{.x = event->position().x(), .after = m_values};
     point(*event);
 }
 
 void ValueLine::mouseMoveEvent(QMouseEvent* event) {
-    if (values_.empty()) return;
-    const std::optional<double> before = pointed_;
+    if (m_values.empty()) return;
+    const std::optional<double> before = m_pointed;
     point(*event);
-    if (!press_ || !(event->buttons() & Qt::LeftButton)) return;
-    if (!press_->moving) {
-        if (std::abs(event->position().x() - press_->x) <= dragSlack) return;
-        press_->moving = true;
-        emit field_.dragged(*pointed_, session::DragPhase::Begin);
-    } else if (pointed_ != before) {
-        emit field_.dragged(*pointed_, session::DragPhase::Continue);
+    if (!m_press || !(event->buttons() & Qt::LeftButton)) return;
+    if (!m_press->moving) {
+        if (std::abs(event->position().x() - m_press->x) <= dragSlack) return;
+        m_press->moving = true;
+        emit m_field.dragged(*m_pointed, session::DragPhase::Begin);
+    } else if (m_pointed != before) {
+        emit m_field.dragged(*m_pointed, session::DragPhase::Continue);
     }
 }
 
 void ValueLine::mouseReleaseEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton || !press_) return;
-    Press was = std::move(*press_);
-    press_.reset();
-    const double value = *std::exchange(pointed_, std::nullopt);
+    if (event->button() != Qt::LeftButton || !m_press) return;
+    Press was = std::move(*m_press);
+    m_press.reset();
+    const double value = *std::exchange(m_pointed, std::nullopt);
     QToolTip::hideText();
     showNow(std::move(was.after));
-    if (was.moving) emit field_.dragged(value, session::DragPhase::End);
+    if (was.moving) emit m_field.dragged(value, session::DragPhase::End);
     // With all its digits: the panel that has this value keeps it as it is.
-    else emit field_.typed(QString::number(field_.unit() == Unit::Fraction ? value * 100.0 : value, 'f', 10));
+    else emit m_field.typed(QString::number(m_field.unit() == Unit::Fraction ? value * 100.0 : value, 'f', 10));
 }
 
 void ValueLine::leaveEvent(QEvent* event) {
     QWidget::leaveEvent(event);
-    if (press_) return;
-    pointed_.reset();
+    if (m_press) return;
+    m_pointed.reset();
     update();
 }
 
 void ValueLine::paintEvent(QPaintEvent*) {
-    if (values_.empty() || values_.front().value == values_.back().value) return;
+    if (m_values.empty() || m_values.front().value == m_values.back().value) return;
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(QPen(theme::switchedOff, 2.0));
-    painter.drawLine(at(values_.front().value), at(values_.back().value));
+    painter.drawLine(at(m_values.front().value), at(m_values.back().value));
     painter.setPen(Qt::NoPen);
     painter.setBrush(theme::mixed);
-    for (auto first = values_.begin(); first != values_.end();) {
-        const auto next = std::ranges::find_if(first, values_.end(), [&](const Value& each) { return each.value != first->value; });
-        const double share = static_cast<double>(next - first) / static_cast<double>(values_.size());
+    for (auto first = m_values.begin(); first != m_values.end();) {
+        const auto next = std::ranges::find_if(first, m_values.end(), [&](const Value& each) { return each.value != first->value; });
+        const double share = static_cast<double>(next - first) / static_cast<double>(m_values.size());
         const double radius = 3.5 + 2.5 * share;  // larger where more panels have the value
         painter.drawEllipse(at(first->value), radius, radius);
         first = next;
     }
-    if (!pointed_) return;
+    if (!m_pointed) return;
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(theme::text, 1.5));
-    painter.drawEllipse(at(*pointed_), 7.5, 7.5);
+    painter.drawEllipse(at(*m_pointed), 7.5, 7.5);
 }
 
 } // namespace twintailor::ui

@@ -86,36 +86,36 @@ std::vector<SewnPart> walked(const Pattern& pattern, const SeamStretch& stretch,
 
 class Evaluator {
 public:
-    explicit Evaluator(const Document& doc) : doc_(doc) {
+    explicit Evaluator(const Document& doc) : m_doc(doc) {
         const auto& entries = DocumentAccess::parameters(doc);
-        parameters_.reserve(entries.size());
-        for (std::size_t i = 0; i < entries.size(); ++i) parameters_.push_back({entries[i].id, i, State::Pending, 0.0});
-        std::ranges::sort(parameters_, {}, idNumber);
-        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).eased(), false});
-        for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
+        m_parameters.reserve(entries.size());
+        for (std::size_t i = 0; i < entries.size(); ++i) m_parameters.push_back({entries[i].id, i, State::Pending, 0.0});
+        std::ranges::sort(m_parameters, {}, idNumber);
+        for (const MeasurementId m : doc.measurements()) m_result.measurements.push_back({m, doc.get(m).eased(), false});
+        for (const PanelId p : doc.panels()) m_panels.push_back({p, State::Pending, {}});
     }
 
     // A panel's outline as `operation`, one of its own, gets to work on it.
     Pattern before(OpId operation) {
-        const PanelId panel = doc_.panelOf(operation);
+        const PanelId panel = m_doc.panelOf(operation);
         // Marked as being built, so that a panel that leads back to itself is found.
-        findBy(panels_, panel, &PanelState::panel)->state = State::Running;
+        findBy(m_panels, panel, &PanelState::panel)->state = State::Running;
         return build(panel, operation);
     }
 
     Result run() {
-        for (const Param p : doc_.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
-        for (const Param p : doc_.parameters())
-            if (const ParameterState* s = stateOf(p); s && s->state == State::Done) result_.values.push_back({p, s->value});
-        for (const PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
-        for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
-        for (const SeamId id : doc_.seams()) result_.seams.push_back(sew(id));
-        return std::move(result_);
+        for (const Param p : m_doc.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
+        for (const Param p : m_doc.parameters())
+            if (const ParameterState* s = stateOf(p); s && s->state == State::Done) m_result.values.push_back({p, s->value});
+        for (const PanelId panel : m_doc.panels()) (void)patternOf(panel);  // an instance may have built it already
+        for (PanelState& s : m_panels) m_result.panels.push_back({s.panel, std::move(s.pattern)});
+        for (const SeamId id : m_doc.seams()) m_result.seams.push_back(sew(id));
+        return std::move(m_result);
     }
 
 private:
     SeamResult sew(SeamId id) const {
-        const Seam& seam = doc_.get(id);
+        const Seam& seam = m_doc.get(id);
         SeamResult sewn{.seam = id};
         // Each side's parts, or none when a stretch's edge is gone.
         const auto partsOfSide = [&](const std::vector<SeamStretch>& side, Folds folds) -> std::optional<std::vector<SewnPart>> {
@@ -161,9 +161,9 @@ private:
     // left of that edge (partsOf), but not what another seam sews already: of two seams on the pieces of one edge,
     // the one with its cloth cut away does not sew the other's twice.
     bool onWhatAnotherSews(SeamId id, PanelId panel, const std::vector<SewnPart>& parts) const {
-        return std::ranges::any_of(doc_.seams(), [&](SeamId other) {
+        return std::ranges::any_of(m_doc.seams(), [&](SeamId other) {
             if (other == id) return false;
-            const Seam& seam = doc_.get(other);
+            const Seam& seam = m_doc.get(other);
             const auto sews = [&](const SeamStretch& stretch) {
                 return stretch.panel == panel && std::ranges::any_of(parts, [&](const SewnPart& part) { return stretch.from.edge == part.edge.edge || stretch.to.edge == part.edge.edge; });
             };
@@ -180,7 +180,7 @@ private:
         // A whole edge, also one that points divide: from the start of one of its pieces to the end of another.
         const EdgeRef &from = stretch.from.edge, &to = stretch.to.edge;
         const bool wholeEdge = from.op == to.op && from.role == to.role && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
-        if (!wholeEdge || !doc_.contains(stretch.panel)) return own;
+        if (!wholeEdge || !m_doc.contains(stretch.panel)) return own;
         // The edge both are pieces of: the layers that split the one as well as the other.
         EdgeRef edge = from;
         edge.via.erase(std::ranges::mismatch(edge.via, to.via).in1, edge.via.end());
@@ -189,8 +189,8 @@ private:
             return piece.op == edge.op && piece.role == edge.role && piece.via.size() >= edge.via.size() && std::equal(edge.via.begin(), edge.via.end(), piece.via.begin());
         };
         const auto named = [&](PanelId panel, const EdgeRef& piece) {
-            return std::ranges::any_of(doc_.seams(), [&](SeamId id) {
-                const Seam& seam = doc_.get(id);
+            return std::ranges::any_of(m_doc.seams(), [&](SeamId id) {
+                const Seam& seam = m_doc.get(id);
                 const auto names = [&](const SeamStretch& other) { return other.panel == panel && (other.from.edge == piece || other.to.edge == piece); };
                 return std::ranges::any_of(seam.a, names) || std::ranges::any_of(seam.b, names);
             });
@@ -201,10 +201,10 @@ private:
             std::vector<SewnPart> parts;
         };
         std::vector<Piece> pieces;
-        const PanelId whole = doc_.wholeOf(stretch.panel);
-        for (const PanelId other : doc_.panels()) {
+        const PanelId whole = m_doc.wholeOf(stretch.panel);
+        for (const PanelId other : m_doc.panels()) {
             const Pattern* pattern = other == stretch.panel ? nullptr : shapeOf(other);
-            if (!pattern || doc_.wholeOf(other) != whole) continue;
+            if (!pattern || m_doc.wholeOf(other) != whole) continue;
             for (const Edge& piece : pattern->edges)
                 if (!piece.seam && pieceOf(piece.name) && !named(other, piece.name))
                     if (std::vector<SewnPart> parts = walked(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards), folds); !parts.empty())
@@ -263,7 +263,7 @@ private:
     }
 
     const Pattern* shapeOf(PanelId panel) const {
-        const PanelResult* built = findBy(result_.panels, panel, &PanelResult::panel);
+        const PanelResult* built = findBy(m_result.panels, panel, &PanelResult::panel);
         return built ? &built->pattern : nullptr;
     }
 
@@ -284,14 +284,14 @@ private:
     // Problems found while rebuilding part of another panel for an offcut are
     // that panel's to report, and it reports them when it is built itself.
     void error(OpId op, std::string message) {
-        if (quiet_ == 0) result_.errors.push_back({op, std::move(message)});
+        if (m_quiet == 0) m_result.errors.push_back({op, std::move(message)});
     }
 
     // ---- Measurements ----
 
     // What a formula that uses the measurement gets; the measurement is marked as used.
     Value measured(MeasurementId m) {
-        MeasurementValue* const found = findBy(result_.measurements, m, &MeasurementValue::measurement);
+        MeasurementValue* const found = findBy(m_result.measurements, m, &MeasurementValue::measurement);
         if (!found) return fail("refers to a measurement that no longer exists");
         found->used = true;
         return found->length;
@@ -303,11 +303,11 @@ private:
     // They are sorted by id: a search through all of them for each would take
     // minutes where there are very many.
     ParameterState* stateOf(Param p) {
-        const auto found = std::ranges::lower_bound(parameters_, p.value, {}, idNumber);
-        return found != parameters_.end() && found->parameter == p ? &*found : nullptr;
+        const auto found = std::ranges::lower_bound(m_parameters, p.value, {}, idNumber);
+        return found != m_parameters.end() && found->parameter == p ? &*found : nullptr;
     }
 
-    const Parameter& parameterOf(const ParameterState& s) const { return DocumentAccess::parameters(doc_)[s.place].parameter; }
+    const Parameter& parameterOf(const ParameterState& s) const { return DocumentAccess::parameters(m_doc)[s.place].parameter; }
 
     Value valueOf(Param p) {
         if (ParameterState* s = stateOf(p); s && s->state == State::Pending) workOut(*s);
@@ -353,7 +353,7 @@ private:
                 s.value = *v;
             } else {
                 s.state = State::Failed;
-                result_.errors.push_back({s.parameter, v.error()});
+                m_result.errors.push_back({s.parameter, v.error()});
             }
         }
     }
@@ -370,8 +370,8 @@ private:
     // an angle or a number is taken anywhere, and a formula makes what it makes.
     std::optional<std::string> wrongKind(const Field& field) const {
         const std::optional<Param> alone = asParameter(field.value);
-        if (!alone || !doc_.contains(*alone)) return std::nullopt;
-        const Parameter& parameter = doc_.get(*alone);
+        if (!alone || !m_doc.contains(*alone)) return std::nullopt;
+        const Parameter& parameter = m_doc.get(*alone);
         const auto lengthOrShare = [](Unit unit) { return unit == Unit::Length || unit == Unit::Fraction; };
         if (parameter.unit == field.unit || !lengthOrShare(parameter.unit) || !lengthOrShare(field.unit)) return std::nullopt;
         return std::format("{} takes {}, and {} is {}: use a parameter that is {}, or a formula", field.label, kindOf(field.unit), parameter.name, kindOf(parameter.unit),
@@ -409,7 +409,7 @@ private:
     // instance can ask for its source; the reason instead when the panel is
     // gone or the request loops back on itself.
     std::expected<const Pattern*, std::string> patternOf(PanelId panel) {
-        PanelState* s = findBy(panels_, panel, &PanelState::panel);
+        PanelState* s = findBy(m_panels, panel, &PanelState::panel);
         if (!s) return std::unexpected("the source panel no longer exists");
         if (s->state == State::Running) return std::unexpected("the panel is an instance of itself, directly or through other panels");
         if (s->state == State::Pending) buildWithSources(*s);
@@ -425,12 +425,12 @@ private:
             next->state = State::Running;
             chain.push_back(next);
             const std::optional<PanelId> source = sourceOf(next->panel);
-            next = source ? findBy(panels_, *source, &PanelState::panel) : nullptr;
+            next = source ? findBy(m_panels, *source, &PanelState::panel) : nullptr;
         }
         for (PanelState* panel : chain | std::views::reverse) {
-            const int quiet = std::exchange(quiet_, 0);  // this is the panel's own build: report its problems
+            const int quiet = std::exchange(m_quiet, 0);  // this is the panel's own build: report its problems
             Pattern built = build(panel->panel);
-            quiet_ = quiet;
+            m_quiet = quiet;
             panel->pattern = std::move(built);
             panel->state = State::Done;
         }
@@ -439,9 +439,9 @@ private:
     // The source of the panel's first step, if that step is an instance: the
     // outline that building the panel asks for.
     std::optional<PanelId> sourceOf(PanelId panel) const {
-        for (const OpId op : doc_.operations(panel)) {
-            if (!doc_.enabled(op)) continue;
-            const OpData& data = doc_.get(op);
+        for (const OpId op : m_doc.operations(panel)) {
+            if (!m_doc.enabled(op)) continue;
+            const OpData& data = m_doc.get(op);
             if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) continue;
             const Instance* instance = std::get_if<Instance>(&data);
             return instance ? std::optional(instance->source) : std::nullopt;
@@ -457,40 +457,40 @@ private:
     // With `stopBefore`, only the operations above that one are run, and no
     // waiting mirror: the result is what that operation gets to work on.
     Pattern build(PanelId panel, std::optional<OpId> stopBefore = std::nullopt) {
-        const std::size_t reported = result_.errors.size();
+        const std::size_t reported = m_result.errors.size();
         Pattern pattern;
         bool first = true;
         std::vector<OpId> waiting;
         // The edges this panel is folded along at the end, for the layers that move corners.
         std::vector<EdgeRef> folds;
-        for (const OpId op : doc_.operations(panel))
-            if (const Mirror* mirror = std::get_if<Mirror>(&doc_.get(op)); mirror && mirror->appliedLast && doc_.enabled(op)) folds.push_back(mirror->across);
-        for (OpId op : doc_.operations(panel)) {
+        for (const OpId op : m_doc.operations(panel))
+            if (const Mirror* mirror = std::get_if<Mirror>(&m_doc.get(op)); mirror && mirror->appliedLast && m_doc.enabled(op)) folds.push_back(mirror->across);
+        for (OpId op : m_doc.operations(panel)) {
             if (stopBefore && op == *stopBefore) return pattern;
-            if (!doc_.enabled(op)) continue;
-            const OpData& data = doc_.get(op);
+            if (!m_doc.enabled(op)) continue;
+            const OpData& data = m_doc.get(op);
             if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) {
                 waiting.push_back(op);
                 continue;
             }
-            foldedAlong_ = &folds;  // before each layer: an instance's source, built on the way, has its own
+            m_foldedAlong = &folds;  // before each layer: an instance's source, built on the way, has its own
             if (const std::optional<std::vector<double>> values = fieldValues(data, op))
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
-            foldedAlong_ = nullptr;
+            m_foldedAlong = nullptr;
             outline::followCorners(pattern);
             first = false;
         }
         for (const OpId op : waiting) {
-            apply(std::get<Mirror>(doc_.get(op)), {}, op, first, pattern);
+            apply(std::get<Mirror>(m_doc.get(op)), {}, op, first, pattern);
             first = false;
         }
         // Whether the outline crosses itself is looked at once, at the end. When it does, which is rare, the panel is
         // built again with each layer looked at, so that the layer that made it is refused and named.
-        if (!layerByLayer_ && outline::crossesItself(pattern)) {
-            result_.errors.resize(reported);
-            layerByLayer_ = true;
+        if (!m_layerByLayer && outline::crossesItself(pattern)) {
+            m_result.errors.resize(reported);
+            m_layerByLayer = true;
             Pattern checked = build(panel);
-            layerByLayer_ = false;
+            m_layerByLayer = false;
             return checked;
         }
         outline::trueTheLines(pattern);
@@ -529,7 +529,7 @@ private:
         outline::Problem problem = change(changed);
         if (!problem) problem = outline::fitPleats(changed);
         // An outline that crosses itself is no piece of cloth. One that already did is the earlier layer's doing.
-        if (!problem && layerByLayer_ && outline::crossesItself(changed) && !outline::crossesItself(pattern))
+        if (!problem && m_layerByLayer && outline::crossesItself(changed) && !outline::crossesItself(pattern))
             problem = "the outline would cross itself: change this layer's numbers so that no edge runs over another";
         if (problem) error(op, *problem);
         else pattern = std::move(changed);
@@ -567,26 +567,26 @@ private:
     void apply(const Offcut& offcut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
         if (!starts(first, "an offcut", op)) return;
         const OpId cutId = offcut.of.id;
-        const Cut* cut = doc_.contains(cutId) ? std::get_if<Cut>(&doc_.get(cutId)) : nullptr;
+        const Cut* cut = m_doc.contains(cutId) ? std::get_if<Cut>(&m_doc.get(cutId)) : nullptr;
         if (!cut) {
             error(op, "the cut this piece comes from no longer exists");
             return;
         }
         // The other panel is whole then: a piece of it would be there twice.
-        if (!doc_.enabled(cutId)) {
+        if (!m_doc.enabled(cutId)) {
             error(op, "the cut this piece comes from is switched off; switch it on to have the piece back");
             return;
         }
-        if (depth_ >= 16) {
+        if (m_depth >= 16) {
             error(op, "panels are cut from each other in a loop");
             return;
         }
         // Rebuild the other panel up to its cut, then cut the other way.
-        ++depth_;
-        ++quiet_;
-        Pattern whole = build(doc_.panelOf(cutId), cutId);
-        --quiet_;
-        --depth_;
+        ++m_depth;
+        ++m_quiet;
+        Pattern whole = build(m_doc.panelOf(cutId), cutId);
+        --m_quiet;
+        --m_depth;
         if (!whole.contains(cut->along)) {
             error(op, "the cut this piece comes from has no line to follow");
             return;
@@ -662,8 +662,8 @@ private:
         InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
         if (std::abs(value[5] - 0.5) > 1e-9) drawn.cubic = outline::cubicFromBulge(start, end, value[4], value[5]);
         std::vector<OpId> darts;
-        for (const OpId other : doc_.operations(doc_.panelOf(op)))
-            if (std::holds_alternative<Dart>(doc_.get(other))) darts.push_back(other);
+        for (const OpId other : m_doc.operations(m_doc.panelOf(op)))
+            if (std::holds_alternative<Dart>(m_doc.get(other))) darts.push_back(other);
         if (!outline::lineStaysInside(pattern, drawn, darts)) {
             error(op, "the line leaves the panel, past its outline or over a hole in it: bend it less, or move its ends, so that it stays on the cloth");
             return;
@@ -706,8 +706,8 @@ private:
     // other corner would cross the line, which goes on past its edge both ways: the half would lie over
     // its own image. The outline runs counter-clockwise, so the half is on the left of the line.
     outline::Problem leavesTheMirrorLine(const Pattern& pattern, std::size_t vertex, Vec2 by) const {
-        if (!foldedAlong_) return std::nullopt;
-        for (const EdgeRef& fold : *foldedAlong_) {
+        if (!m_foldedAlong) return std::nullopt;
+        for (const EdgeRef& fold : *m_foldedAlong) {
             const std::vector<std::size_t> side = outline::cornersOfSide(pattern, fold);
             if (side.empty()) continue;
             const Vec2 start = pattern.vertices[side.front()].position;
@@ -835,7 +835,7 @@ private:
 
     void apply(const Crease& crease, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a crease", op, pattern)) return;
-        if (doc_.contains(crease.line.op) && std::holds_alternative<Pleats>(doc_.get(crease.line.op))) {
+        if (m_doc.contains(crease.line.op) && std::holds_alternative<Pleats>(m_doc.get(crease.line.op))) {
             // A fold of a pleat: the pleat keeps the way it turns. Its image in a mirror has the same name.
             bool found = false;
             for (Pleat& pleat : pattern.pleats)
@@ -861,14 +861,14 @@ private:
         attempt(pattern, op, [&](Pattern& changed) { return outline::scale(changed, value[0], value[1]); });
     }
 
-    const Document& doc_;
-    std::vector<ParameterState> parameters_;
-    std::vector<PanelState> panels_;
-    Result result_;
-    int quiet_ = 0;  // above zero: operation problems are not recorded
-    const std::vector<EdgeRef>* foldedAlong_ = nullptr;
-    bool layerByLayer_ = false;  // the panel being built is looked at after each layer for an outline that crosses itself  // while a layer is applied: the edges its panel is mirrored across at the end
-    int depth_ = 0;  // how many offcuts deep the current build is
+    const Document& m_doc;
+    std::vector<ParameterState> m_parameters;
+    std::vector<PanelState> m_panels;
+    Result m_result;
+    int m_quiet = 0;  // above zero: operation problems are not recorded
+    const std::vector<EdgeRef>* m_foldedAlong = nullptr;
+    bool m_layerByLayer = false;  // the panel being built is looked at after each layer for an outline that crosses itself  // while a layer is applied: the edges its panel is mirrored across at the end
+    int m_depth = 0;  // how many offcuts deep the current build is
 };
 
 } // namespace

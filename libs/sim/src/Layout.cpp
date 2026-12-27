@@ -28,24 +28,24 @@ namespace {
 class Orientation {
 public:
     explicit Orientation(const Arrangement& in)
-        : cosRoll_(std::cos(radians(in.roll))), sinRoll_(std::sin(radians(in.roll))), cosTilt_(std::cos(radians(in.tilt))),
-          sinTilt_(std::sin(radians(in.tilt))), cosTurn_(std::cos(radians(in.turn))), sinTurn_(std::sin(radians(in.turn))) {}
+        : m_cosRoll(std::cos(radians(in.roll))), m_sinRoll(std::sin(radians(in.roll))), m_cosTilt(std::cos(radians(in.tilt))),
+          m_sinTilt(std::sin(radians(in.tilt))), m_cosTurn(std::cos(radians(in.turn))), m_sinTurn(std::sin(radians(in.turn))) {}
 
     // Where a direction of the panel's own points in space.
     Vec3 applied(Vec3 p) const {
-        p = {p.x * cosRoll_ - p.y * sinRoll_, p.x * sinRoll_ + p.y * cosRoll_, p.z};
-        p = {p.x, p.y * cosTilt_ - p.z * sinTilt_, p.y * sinTilt_ + p.z * cosTilt_};
-        return {p.x * cosTurn_ + p.z * sinTurn_, p.y, -p.x * sinTurn_ + p.z * cosTurn_};
+        p = {p.x * m_cosRoll - p.y * m_sinRoll, p.x * m_sinRoll + p.y * m_cosRoll, p.z};
+        p = {p.x, p.y * m_cosTilt - p.z * m_sinTilt, p.y * m_sinTilt + p.z * m_cosTilt};
+        return {p.x * m_cosTurn + p.z * m_sinTurn, p.y, -p.x * m_sinTurn + p.z * m_cosTurn};
     }
     // The same undone: turn, tilt and roll back, in the opposite order.
     Vec3 undone(Vec3 p) const {
-        p = {p.x * cosTurn_ - p.z * sinTurn_, p.y, p.x * sinTurn_ + p.z * cosTurn_};
-        p = {p.x, p.y * cosTilt_ + p.z * sinTilt_, -p.y * sinTilt_ + p.z * cosTilt_};
-        return {p.x * cosRoll_ + p.y * sinRoll_, -p.x * sinRoll_ + p.y * cosRoll_, p.z};
+        p = {p.x * m_cosTurn - p.z * m_sinTurn, p.y, p.x * m_sinTurn + p.z * m_cosTurn};
+        p = {p.x, p.y * m_cosTilt + p.z * m_sinTilt, -p.y * m_sinTilt + p.z * m_cosTilt};
+        return {p.x * m_cosRoll + p.y * m_sinRoll, -p.x * m_sinRoll + p.y * m_cosRoll, p.z};
     }
 
 private:
-    double cosRoll_, sinRoll_, cosTilt_, sinTilt_, cosTurn_, sinTurn_;
+    double m_cosRoll, m_sinRoll, m_cosTilt, m_sinTilt, m_cosTurn, m_sinTurn;
 };
 
 // Standing upright a step in front of the body, where the table has the spot
@@ -81,7 +81,7 @@ constexpr double forgiven = 1.0;  // cm of width by which a short stretch may ch
 // wrapped round.
 class Rows {
 public:
-    Rows(const PanelMesh& mesh, const Bounds& box) : lowest_(box.min.y) {
+    Rows(const PanelMesh& mesh, const Bounds& box) : m_lowest(box.min.y) {
         const std::size_t count = heights(box);
         for (std::size_t k = 0; k < count; ++k) {
             const double at = height(box, k);
@@ -95,42 +95,42 @@ public:
                     right = std::max(right, x);
                 }
             if (right < left) {  // no outline here: nothing to measure
-                rows_.clear();
+                m_rows.clear();
                 return;
             }
-            rows_.push_back({(left + right) / 2, right - left});
+            m_rows.push_back({(left + right) / 2, right - left});
         }
         // Each row made as wide as a gentle taper from every other row would have it: one
         // that has to be widened by more than is forgiven shows that the panel is not gentle.
-        std::vector<Row> eased = rows_;
-        const double most = gentle * step_;
+        std::vector<Row> eased = m_rows;
+        const double most = gentle * m_step;
         for (std::size_t k = 1; k < eased.size(); ++k) eased[k].width = std::max(eased[k].width, eased[k - 1].width - most);
         for (std::size_t k = eased.size() - 1; k > 0; --k) eased[k - 1].width = std::max(eased[k - 1].width, eased[k].width - most);
         for (std::size_t k = 0; k < eased.size(); ++k)
-            if (eased[k].width - rows_[k].width > forgiven) {
-                rows_.clear();
+            if (eased[k].width - m_rows[k].width > forgiven) {
+                m_rows.clear();
                 return;
             }
-        rows_ = std::move(eased);
+        m_rows = std::move(eased);
     }
 
     // A panel folded with pleats or creases that open widens as fast as they open: it is a cone, narrow
     // where they are shut. Each height is as wide as the panel's box is there folded, as `across` says
     // (`box` as cut), so that a hem a later layer cut on a slant or curved leaves the heights it
     // shortens laid as the rest, not about a middle of their own.
-    template <class Across> Rows(const Bounds& box, const Across& across) : lowest_(box.min.y) {
+    template <class Across> Rows(const Bounds& box, const Across& across) : m_lowest(box.min.y) {
         const std::size_t count = heights(box);
-        for (std::size_t k = 0; k < count; ++k) rows_.push_back(across(height(box, k)));
+        for (std::size_t k = 0; k < count; ++k) m_rows.push_back(across(height(box, k)));
     }
 
-    bool empty() const { return rows_.empty(); }
-    double widest() const { return std::ranges::max(rows_, {}, &Row::width).width; }
+    bool empty() const { return m_rows.empty(); }
+    double widest() const { return std::ranges::max(m_rows, {}, &Row::width).width; }
     // The row at a height, between the two measured around it.
     Row at(double y) const {
-        const double place = std::clamp((y - lowest_) / step_, 0.0, static_cast<double>(rows_.size() - 1));
-        const std::size_t below = std::min(static_cast<std::size_t>(place), rows_.size() - 2);
+        const double place = std::clamp((y - m_lowest) / m_step, 0.0, static_cast<double>(m_rows.size() - 1));
+        const std::size_t below = std::min(static_cast<std::size_t>(place), m_rows.size() - 2);
         const double up = place - static_cast<double>(below);
-        const Row a = rows_[below], b = rows_[below + 1];
+        const Row a = m_rows[below], b = m_rows[below + 1];
         return {a.middle + (b.middle - a.middle) * up, a.width + (b.width - a.width) * up};
     }
 
@@ -139,17 +139,17 @@ private:
     std::size_t heights(const Bounds& box) {
         const double tall = box.max.y - box.min.y;
         const auto count = static_cast<std::size_t>(std::clamp(tall / rowEvery, 1.0, 400.0)) + 1;
-        step_ = tall / static_cast<double>(count - 1);
-        rows_.reserve(count);
+        m_step = tall / static_cast<double>(count - 1);
+        m_rows.reserve(count);
         return count;
     }
     // The k-th height, just inside the box, so that the lowest and the highest rows cross the sides.
     double height(const Bounds& box, std::size_t k) const {
-        return std::clamp(box.min.y + step_ * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
+        return std::clamp(box.min.y + m_step * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
     }
 
-    std::vector<Row> rows_;
-    double lowest_, step_ = 1.0;
+    std::vector<Row> m_rows;
+    double m_lowest, m_step = 1.0;
 };
 
 // Folded flat onto itself, each flap lies a layer above the one it was turned over, and the flaps beyond it
@@ -638,14 +638,14 @@ Vec3 awayFromBody(Vec3 at) {
 // Particles of cloth worn under a panel, found by where they are.
 class Underneath {
 public:
-    explicit Underneath(double cell) : cell_(cell) {}
+    explicit Underneath(double cell) : m_cell(cell) {}
 
     void add(Vec3 at, Vec3 out, double layerGap, double particleDistance) {
-        const std::size_t index = particles_.size();
-        particles_.push_back({at, out, layerGap, particleDistance});
-        cells_[keyOf(cellOf(at))].push_back(static_cast<uint32_t>(index));
+        const std::size_t index = m_particles.size();
+        m_particles.push_back({at, out, layerGap, particleDistance});
+        m_cells[keyOf(cellOf(at))].push_back(static_cast<uint32_t>(index));
     }
-    bool empty() const { return particles_.empty(); }
+    bool empty() const { return m_particles.empty(); }
 
     // How far `at` lies out from the cloth underneath, along the way that cloth faces, at the particle
     // nearest it of those it lies over (or under) within `reach`: one it lies beside is passed by. With that
@@ -662,10 +662,10 @@ public:
         for (long long x = low[0]; x <= high[0]; ++x)
             for (long long y = low[1]; y <= high[1]; ++y)
                 for (long long z = low[2]; z <= high[2]; ++z) {
-                    const auto cell = cells_.find(keyOf({x, y, z}));
-                    if (cell == cells_.end()) continue;
+                    const auto cell = m_cells.find(keyOf({x, y, z}));
+                    if (cell == m_cells.end()) continue;
                     for (const uint32_t index : cell->second) {
-                        const Particle& under = particles_[index];
+                        const Particle& under = m_particles[index];
                         const Vec3 apart = at - under.at;
                         const double distance = dot(apart, apart);
                         if (distance >= nearest) continue;
@@ -684,14 +684,14 @@ private:
         double layerGap = 0.0, particleDistance = 0.0;
     };
     std::array<long long, 3> cellOf(Vec3 at) const {
-        return {static_cast<long long>(std::floor(at.x / cell_)), static_cast<long long>(std::floor(at.y / cell_)), static_cast<long long>(std::floor(at.z / cell_))};
+        return {static_cast<long long>(std::floor(at.x / m_cell)), static_cast<long long>(std::floor(at.y / m_cell)), static_cast<long long>(std::floor(at.z / m_cell))};
     }
     // Cells within a few metres of the body, each its own key.
     static long long keyOf(std::array<long long, 3> cell) { return ((cell[0] + 4096) * 8192 + (cell[1] + 4096)) * 8192 + (cell[2] + 4096); }
 
-    double cell_;
-    std::vector<Particle> particles_;
-    std::unordered_map<long long, std::vector<uint32_t>> cells_;
+    double m_cell;
+    std::vector<Particle> m_particles;
+    std::unordered_map<long long, std::vector<uint32_t>> m_cells;
 };
 
 // How deep under cloth of a lower wear order a panel's particle may lie and still be taken as worn under

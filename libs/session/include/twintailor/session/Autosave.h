@@ -68,29 +68,29 @@ private:
     std::string result();
     std::optional<std::string> finished();
 
-    std::string folder_;
-    double wait_;
+    std::string m_folder;
+    double m_wait;
     struct Versions {
         std::uint64_t document, scene;
     };
-    std::optional<Versions> copied_;   // what the latest copy is of
-    std::uint64_t atRest_ = 0;         // the scene's version when the cloth was last at rest
-    std::uint64_t documentAtRest_ = 0;  // and the document's
-    std::optional<double> changedAt_;  // since when something has not been copied
-    std::optional<double> retryAt_;    // after a failure: not before then
+    std::optional<Versions> m_copied;   // what the latest copy is of
+    std::uint64_t m_atRest = 0;         // the scene's version when the cloth was last at rest
+    std::uint64_t m_documentAtRest = 0;  // and the document's
+    std::optional<double> m_changedAt;  // since when something has not been copied
+    std::optional<double> m_retryAt;    // after a failure: not before then
     // The avatar file of the latest copy. Empty: the next copy writes one.
     struct AvatarFile {
         std::uint64_t number;
         std::shared_ptr<const Avatar> avatar;  // none: the file says there is none
     };
-    std::optional<AvatarFile> avatar_;
-    std::uint64_t numbers_ = 0;  // the highest number used in the folder
-    std::future<std::string> writing_;  // from std::async: an Autosave that goes waits for it
-    bool writingAvatar_ = false;         // the copy being written writes the avatar's file too
-    bool failed_ = false;                // a copy has failed, and update() has not seen to it
-    bool kept_ = false;                  // the folder may hold a copy of this Autosave's
-    std::optional<std::string> toTell_;  // why one could not be written, for the next update()
-    bool told_ = false;                  // a failure has been reported, and no copy has been written since
+    std::optional<AvatarFile> m_avatar;
+    std::uint64_t m_numbers = 0;  // the highest number used in the folder
+    std::future<std::string> m_writing;  // from std::async: an Autosave that goes waits for it
+    bool m_writingAvatar = false;         // the copy being written writes the avatar's file too
+    bool m_failed = false;                // a copy has failed, and update() has not seen to it
+    bool m_kept = false;                  // the folder may hold a copy of this Autosave's
+    std::optional<std::string> m_toTell;  // why one could not be written, for the next update()
+    bool m_told = false;                  // a failure has been reported, and no copy has been written since
 };
 
 } // namespace twintailor::session

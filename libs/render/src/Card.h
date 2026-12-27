@@ -37,10 +37,10 @@ struct Card {
     void submit(Write write, vk::Semaphore after = {}, vk::Semaphore then = {}) {
         try {
             waitUntilDone();
-            commands.reset();
-            commands.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
-            write(std::as_const(commands));
-            commands.end();
+            m_commands.reset();
+            m_commands.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+            write(std::as_const(m_commands));
+            m_commands.end();
             handOver(after, then);
         } catch (...) {
             if (after) waitFor(after);
@@ -54,10 +54,10 @@ private:
     void handOver(vk::Semaphore after, vk::Semaphore then);
     void waitFor(vk::Semaphore signalled) const;  // takes a signal, with no commands
 
-    vk::raii::CommandPool pool{nullptr};
-    vk::raii::CommandBuffer commands{nullptr};
-    vk::raii::Fence done{nullptr};
-    bool atWork = false;  // it has commands that have not been waited for
+    vk::raii::CommandPool m_pool{nullptr};
+    vk::raii::CommandBuffer m_commands{nullptr};
+    vk::raii::Fence m_done{nullptr};
+    bool m_atWork = false;  // it has commands that have not been waited for
 };
 
 // Waits for the card to be done with what is about to be destroyed. A card that

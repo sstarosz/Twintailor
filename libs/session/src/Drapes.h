@@ -40,10 +40,10 @@ public:
     void keep(const Editor& editor, std::uint64_t state, std::optional<Drape> drape);
     // What is kept for a state; null: nothing, and the cloth there is stays.
     const std::optional<Drape>* of(std::uint64_t state) const;
-    void clear() { drapes_.clear(); }
+    void clear() { m_drapes.clear(); }
 
 private:
-    std::map<std::uint64_t, std::optional<Drape>> drapes_;
+    std::map<std::uint64_t, std::optional<Drape>> m_drapes;
 };
 
 } // namespace twintailor::session

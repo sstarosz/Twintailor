@@ -22,21 +22,21 @@ namespace {
 // millions of lines, so nothing is copied for any of them.
 class ObjLine {
 public:
-    explicit ObjLine(std::string_view line) : at_(line.data()), end_(at_ + line.size()) {}
+    explicit ObjLine(std::string_view line) : m_at(line.data()), m_end(m_at + line.size()) {}
 
     // The next word; empty at the end of the line.
     std::string_view word() {
-        while (at_ != end_ && blank(*at_)) ++at_;
-        const char* const from = at_;
-        while (at_ != end_ && !blank(*at_)) ++at_;
-        return {from, at_};
+        while (m_at != m_end && blank(*m_at)) ++m_at;
+        const char* const from = m_at;
+        while (m_at != m_end && !blank(*m_at)) ++m_at;
+        return {from, m_at};
     }
 
 private:
     static constexpr bool blank(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v'; }
 
-    const char* at_;
-    const char* end_;
+    const char* m_at;
+    const char* m_end;
 };
 
 // The number a word begins with, a "+" before it or not; false if there is none.

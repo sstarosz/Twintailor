@@ -23,21 +23,21 @@ class Editor {
 public:
     explicit Editor(Document document = {});
 
-    const Document& document() const { return document_; }
+    const Document& document() const { return m_document; }
     // The outlines and parameter values as of now, and a share of them that
     // stays valid however the document changes later.
-    const Result& shapes() const { return *shapes_; }
-    std::shared_ptr<const Result> sharedShapes() const { return shapes_; }
+    const Result& shapes() const { return *m_shapes; }
+    std::shared_ptr<const Result> sharedShapes() const { return m_shapes; }
     // Goes up whenever the outlines are evaluated again.
-    std::uint64_t shapesVersion() const { return shapesVersion_; }
+    std::uint64_t shapesVersion() const { return m_shapesVersion; }
     // Goes up with shapesVersion(), and when the same outlines are to be meshed otherwise (Touches::MeshOnly).
-    std::uint64_t meshVersion() const { return meshVersion_; }
+    std::uint64_t meshVersion() const { return m_meshVersion; }
     // Goes up with every change, undo and redo.
-    std::uint64_t version() const { return version_; }
+    std::uint64_t version() const { return m_version; }
     // Which state of the history the document is in: a new number for every
     // new undo step, while undo and redo come back to the numbers they had.
     // What is kept per state (the session keeps the drape) is kept by it.
-    std::uint64_t step() const { return step_; }
+    std::uint64_t step() const { return m_step; }
     // Whether this state of the history is the one the document is in, or one
     // that undo or redo can come to.
     bool reaches(std::uint64_t step) const;
@@ -46,11 +46,11 @@ public:
     // to the saved state count as saved. A new or newly opened document starts
     // saved. Not the same as step(): an edit changes the document again and
     // again under one number, and a save during a drag must not hide that.
-    bool unsaved() const { return content_ != saved_; }
+    bool unsaved() const { return m_content != m_saved; }
     // The document as it is now has been written to its file.
-    void markSaved() { saved_ = content_; }
+    void markSaved() { m_saved = m_content; }
     // No file holds the document as it is: a recovered copy.
-    void markUnsaved() { saved_ = 0; }
+    void markUnsaved() { m_saved = 0; }
 
     // ---- A change by itself: one undo step ----
     // Runs a command, and hands back what it has to tell; or why it cannot be
@@ -94,16 +94,16 @@ public:
     // left to redo. Says whether there was anything to take back.
     bool cancel(Edit edit);
     // Whether this edit is still open.
-    bool editing(Edit edit) const { return open_ && open_->edit == edit; }
+    bool editing(Edit edit) const { return m_open && m_open->edit == edit; }
     // Whether an edit is open that has changed something: a change that may
     // still be taken back, as during a drag.
-    bool unfinished() const { return open_ && open_->stepTaken; }
+    bool unfinished() const { return m_open && m_open->stepTaken; }
 
     // ---- The history ----
     // Undo, redo and replace() throw std::bad_alloc, and change nothing, when
     // there is not enough memory for the outlines. A change is refused then.
-    bool canUndo() const { return !undo_.empty(); }
-    bool canRedo() const { return !redo_.empty(); }
+    bool canUndo() const { return !m_undo.empty(); }
+    bool canRedo() const { return !m_redo.empty(); }
     bool undo();
     bool redo();
 
@@ -145,14 +145,14 @@ private:
                                           bool newStep);
     void takeStep(Document&& left);
 
-    Document document_;
-    std::shared_ptr<const Result> shapes_;
+    Document m_document;
+    std::shared_ptr<const Result> m_shapes;
     struct Kept {
         Document document;
         std::uint64_t step{};
         std::uint64_t content{};
     };
-    std::vector<Kept> undo_, redo_;
+    std::vector<Kept> m_undo, m_redo;
     static void makeRoom(std::vector<Kept>& steps);  // for one more
     // Makes the nearest state kept in `from` the document, and keeps the one there was in `to`; false: none is kept.
     bool goTo(std::vector<Kept>& from, std::vector<Kept>& to);
@@ -166,17 +166,17 @@ private:
         bool stepTaken = false;  // whether it has its undo step yet
         std::optional<PreviewFrom> previewFrom{};
     };
-    std::optional<Open> open_;
+    std::optional<Open> m_open;
     // The open edit, if it is this one; else none.
-    Open* openOf(Edit edit) { return open_ && open_->edit == edit ? &*open_ : nullptr; }
-    std::uint64_t lastEdit_ = 0;
-    std::uint64_t shapesVersion_ = 1;
-    std::uint64_t meshVersion_ = 1;
-    std::uint64_t version_ = 1;
-    std::uint64_t step_ = 1, lastStep_ = 1;
+    Open* openOf(Edit edit) { return m_open && m_open->edit == edit ? &*m_open : nullptr; }
+    std::uint64_t m_lastEdit = 0;
+    std::uint64_t m_shapesVersion = 1;
+    std::uint64_t m_meshVersion = 1;
+    std::uint64_t m_version = 1;
+    std::uint64_t m_step = 1, m_lastStep = 1;
     // Which document this is: a new number for every change, in an edit or not,
     // while undo and redo come back to the numbers they had.
-    std::uint64_t content_ = 1, lastContent_ = 1, saved_ = 1;
+    std::uint64_t m_content = 1, m_lastContent = 1, m_saved = 1;
 };
 
 } // namespace twintailor::session

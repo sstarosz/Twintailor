@@ -26,9 +26,9 @@ signals:
     void scopeChosen(bool thisEdgeOnly);
 
 private:
-    QLabel* named_ = nullptr;  // "hem =", for a length that is a parameter alone
-    ValueField* field_ = nullptr;
-    QComboBox* scope_ = nullptr;
+    QLabel* m_named = nullptr;  // "hem =", for a length that is a parameter alone
+    ValueField* m_field = nullptr;
+    QComboBox* m_scope = nullptr;
 };
 
 } // namespace twintailor::ui

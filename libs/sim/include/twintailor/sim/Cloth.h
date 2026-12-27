@@ -186,8 +186,8 @@ private:
     // continued() for the mesh this cloth was made of, its panels only carried through space.
     Cloth carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const;
 
-    std::unique_ptr<xpbd::Solver> solver_;  // never none, but in a cloth that was moved from
-    std::vector<Waiting> waiting_;
+    std::unique_ptr<xpbd::Solver> m_solver;  // never none, but in a cloth that was moved from
+    std::vector<Waiting> m_waiting;
 };
 
 } // namespace twintailor::sim

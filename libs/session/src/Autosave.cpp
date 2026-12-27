@@ -106,56 +106,56 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
     return found;
 }
 
-Autosave::Autosave(std::string folder, double waitSeconds) : folder_(std::move(folder)), wait_(waitSeconds) {
-    for (const CopyFile& file : copyFilesIn(folder_)) numbers_ = std::max(numbers_, file.number);
+Autosave::Autosave(std::string folder, double waitSeconds) : m_folder(std::move(folder)), m_wait(waitSeconds) {
+    for (const CopyFile& file : copyFilesIn(m_folder)) m_numbers = std::max(m_numbers, file.number);
 }
 
 std::optional<std::string> Autosave::update(const Session& session, double now, const std::string& title, const std::string& path) {
-    std::optional<std::string> problem = std::exchange(toTell_, std::nullopt);
-    if (writing_.valid() && writing_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    std::optional<std::string> problem = std::exchange(m_toTell, std::nullopt);
+    if (m_writing.valid() && m_writing.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         if (std::optional<std::string> failed = finished()) problem = std::move(failed);
-    if (std::exchange(failed_, false)) retryAt_ = now + wait_;
+    if (std::exchange(m_failed, false)) m_retryAt = now + m_wait;
     if (!session.unsaved()) {
         // A copy that is being written goes once it is: no frame waits for it.
-        if (kept_ && !writing_.valid()) forget();
-        changedAt_.reset();
+        if (m_kept && !m_writing.valid()) forget();
+        m_changedAt.reset();
         return problem;
     }
     // The cloth in motion is no change by itself: what it was at rest, before, is worth more than one step on. Nor
     // is the undo step that Play or a pull makes as it starts to move; it is copied when the cloth rests.
     const bool moving = (session.simulating() && !session.cloth().resting) || session.pulling();
-    if (!moving) atRest_ = session.sceneVersion();
-    if (!moving || !session.clothShown()) documentAtRest_ = session.editor().version();
-    if (copied_ && copied_->document == documentAtRest_ && copied_->scene >= atRest_) {
-        changedAt_.reset();
+    if (!moving) m_atRest = session.sceneVersion();
+    if (!moving || !session.clothShown()) m_documentAtRest = session.editor().version();
+    if (m_copied && m_copied->document == m_documentAtRest && m_copied->scene >= m_atRest) {
+        m_changedAt.reset();
         return problem;
     }
-    if (!changedAt_) changedAt_ = now;
-    if (writing_.valid() || (retryAt_ && now < *retryAt_)) return problem;
-    if (session.editor().unfinished() && now - *changedAt_ < wait_) return problem;
+    if (!m_changedAt) m_changedAt = now;
+    if (m_writing.valid() || (m_retryAt && now < *m_retryAt)) return problem;
+    if (session.editor().unfinished() && now - *m_changedAt < m_wait) return problem;
     write(session, title, path);
     return problem;
 }
 
 void Autosave::write(const Session& session, const std::string& title, const std::string& path) {
-    if (writing_.valid())
-        if (std::optional<std::string> failed = finished()) toTell_ = std::move(failed);
-    copied_ = Versions{session.editor().version(), session.sceneVersion()};
-    changedAt_.reset();
-    retryAt_.reset();
-    failed_ = false;
-    kept_ = true;
+    if (m_writing.valid())
+        if (std::optional<std::string> failed = finished()) m_toTell = std::move(failed);
+    m_copied = Versions{session.editor().version(), session.sceneVersion()};
+    m_changedAt.reset();
+    m_retryAt.reset();
+    m_failed = false;
+    m_kept = true;
     const std::shared_ptr<const Avatar> avatar = session.document().avatar();
     std::error_code ignored;
     // Also when the file has gone: a pattern without its avatar cannot be read.
-    writingAvatar_ = !avatar_ || avatar_->avatar != avatar || !std::filesystem::exists(filePath(numbered(folder_, avatarKind, avatar_->number)), ignored);
-    if (writingAvatar_) avatar_ = AvatarFile{++numbers_, avatar};
+    m_writingAvatar = !m_avatar || m_avatar->avatar != avatar || !std::filesystem::exists(filePath(numbered(m_folder, avatarKind, m_avatar->number)), ignored);
+    if (m_writingAvatar) m_avatar = AvatarFile{++m_numbers, avatar};
     Document pattern = session.document();
     pattern.setAvatar(nullptr);  // it has a file of its own
     // The work has its own copies; the avatar it shares with them is never changed.
-    writing_ = std::async(std::launch::async,
-                          [folder = folder_, pattern = std::move(pattern), state = session.state(), avatar, another = writingAvatar_,
-                           number = avatar_->number, title = title, path = path]() -> std::string {
+    m_writing = std::async(std::launch::async,
+                           [folder = m_folder, pattern = std::move(pattern), state = session.state(), avatar, another = m_writingAvatar,
+                            number = m_avatar->number, title = title, path = path]() -> std::string {
                               // Whatever goes wrong is the answer: an error left in the future would come out wherever that is asked.
                               try {
                                   // Whose it is first: a pattern with nothing beside it would come back without its name.
@@ -191,33 +191,33 @@ std::expected<void, std::string> Autosave::writeNow(const Session& session, cons
 }
 
 void Autosave::forget() {
-    if (writing_.valid()) writing_.get();
-    removeCopies(folder_, std::nullopt);
+    if (m_writing.valid()) m_writing.get();
+    removeCopies(m_folder, std::nullopt);
     std::error_code ignored;
-    std::filesystem::remove(filePath(aboutIn(folder_)), ignored);
-    copied_.reset();
-    avatar_.reset();
-    changedAt_.reset();
-    retryAt_.reset();
-    toTell_.reset();
-    failed_ = false;
-    kept_ = false;
-    told_ = false;
+    std::filesystem::remove(filePath(aboutIn(m_folder)), ignored);
+    m_copied.reset();
+    m_avatar.reset();
+    m_changedAt.reset();
+    m_retryAt.reset();
+    m_toTell.reset();
+    m_failed = false;
+    m_kept = false;
+    m_told = false;
 }
 
 std::optional<std::string> Autosave::wait() {
-    if (!writing_.valid()) return std::exchange(toTell_, std::nullopt);
+    if (!m_writing.valid()) return std::exchange(m_toTell, std::nullopt);
     return finished();
 }
 
 // What became of the copy that was being written, empty if it is written. One
 // that failed is as if it had never been begun.
 std::string Autosave::result() {
-    std::string failed = writing_.get();
+    std::string failed = m_writing.get();
     if (!failed.empty()) {
-        copied_.reset();
-        if (writingAvatar_) avatar_.reset();
-        failed_ = true;
+        m_copied.reset();
+        if (m_writingAvatar) m_avatar.reset();
+        m_failed = true;
     }
     return failed;
 }
@@ -226,10 +226,10 @@ std::string Autosave::result() {
 std::optional<std::string> Autosave::finished() {
     const std::string failed = result();
     if (failed.empty()) {
-        told_ = false;
+        m_told = false;
         return std::nullopt;
     }
-    if (std::exchange(told_, true)) return std::nullopt;
+    if (std::exchange(m_told, true)) return std::nullopt;
     return "The recovery copy could not be written (" + failed + "). Save your work.";
 }
 

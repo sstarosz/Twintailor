@@ -19,33 +19,33 @@ namespace {
 
 class Way {
 public:
-    explicit Way(std::vector<Vec2> points) : points_(std::move(points)), far_(points_.size(), 0.0) {
-        for (std::size_t i = 1; i < points_.size(); ++i) far_[i] = far_[i - 1] + length(points_[i] - points_[i - 1]);
+    explicit Way(std::vector<Vec2> points) : m_points(std::move(points)), m_far(m_points.size(), 0.0) {
+        for (std::size_t i = 1; i < m_points.size(); ++i) m_far[i] = m_far[i - 1] + length(m_points[i] - m_points[i - 1]);
     }
-    double to(std::size_t point) const { return far_[point]; }
-    double whole() const { return far_.back(); }
+    double to(std::size_t point) const { return m_far[point]; }
+    double whole() const { return m_far.back(); }
     Vec2 at(double far) const {
-        const auto after = std::ranges::upper_bound(far_.begin() + 1, far_.end() - 1, far) - far_.begin();
+        const auto after = std::ranges::upper_bound(m_far.begin() + 1, m_far.end() - 1, far) - m_far.begin();
         const auto to = static_cast<std::size_t>(after);
-        const double step = far_[to] - far_[to - 1];
-        return step > 0.0 ? points_[to - 1] + (points_[to] - points_[to - 1]) * ((far - far_[to - 1]) / step) : points_[to];
+        const double step = m_far[to] - m_far[to - 1];
+        return step > 0.0 ? m_points[to - 1] + (m_points[to] - m_points[to - 1]) * ((far - m_far[to - 1]) / step) : m_points[to];
     }
     double nearest(Vec2 spot) const {
-        double best = 0.0, apart = distanceToSegment(spot, points_[0], points_[1]);
-        for (std::size_t i = 1; i < points_.size(); ++i) {
-            const Vec2 a = points_[i - 1], along = points_[i] - a;
-            const double away = distanceToSegment(spot, a, points_[i]);
+        double best = 0.0, apart = distanceToSegment(spot, m_points[0], m_points[1]);
+        for (std::size_t i = 1; i < m_points.size(); ++i) {
+            const Vec2 a = m_points[i - 1], along = m_points[i] - a;
+            const double away = distanceToSegment(spot, a, m_points[i]);
             if (i > 1 && away >= apart) continue;
             apart = away;
             const double square = dot(along, along);
-            best = far_[i - 1] + (square > 0.0 ? std::clamp(dot(spot - a, along) / square, 0.0, 1.0) * std::sqrt(square) : 0.0);
+            best = m_far[i - 1] + (square > 0.0 ? std::clamp(dot(spot - a, along) / square, 0.0, 1.0) * std::sqrt(square) : 0.0);
         }
         return best;
     }
 
 private:
-    std::vector<Vec2> points_;
-    std::vector<double> far_;
+    std::vector<Vec2> m_points;
+    std::vector<double> m_far;
 };
 
 std::vector<Vec2> placesOf(const PanelMesh& mesh, std::span<const uint32_t> points) {

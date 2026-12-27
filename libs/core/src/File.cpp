@@ -392,24 +392,24 @@ struct Problem {
 // One line's words. A quoted word may hold spaces.
 class Words {
 public:
-    explicit Words(std::string_view line) : line_(line) {}
+    explicit Words(std::string_view line) : m_line(line) {}
 
     bool done() {
         skipSpaces();
-        return at_ >= line_.size();
+        return m_at >= m_line.size();
     }
     std::string word() {
         skipSpaces();
-        if (at_ >= line_.size()) throw Problem{"the line ends too soon"};
+        if (m_at >= m_line.size()) throw Problem{"the line ends too soon"};
         std::string out;
-        if (line_[at_] == '"') {
-            ++at_;
+        if (m_line[m_at] == '"') {
+            ++m_at;
             while (true) {
-                if (at_ >= line_.size()) throw Problem{"a name's closing quote is missing"};
-                const char c = line_[at_++];
+                if (m_at >= m_line.size()) throw Problem{"a name's closing quote is missing"};
+                const char c = m_line[m_at++];
                 if (c == '"') break;
-                if (c == '\\' && at_ < line_.size()) {
-                    const char next = line_[at_++];
+                if (c == '\\' && m_at < m_line.size()) {
+                    const char next = m_line[m_at++];
                     out += next == 'n' ? '\n' : next;
                 } else {
                     out += c;
@@ -417,7 +417,7 @@ public:
             }
             return out;
         }
-        while (at_ < line_.size() && line_[at_] != ' ' && line_[at_] != '\t') out += line_[at_++];
+        while (m_at < m_line.size() && m_line[m_at] != ' ' && m_line[m_at] != '\t') out += m_line[m_at++];
         return out;
     }
     long long whole() {
@@ -457,10 +457,10 @@ private:
         return static_cast<uint32_t>(value);
     }
     void skipSpaces() {
-        while (at_ < line_.size() && (line_[at_] == ' ' || line_[at_] == '\t')) ++at_;
+        while (m_at < m_line.size() && (m_line[m_at] == ' ' || m_line[m_at] == '\t')) ++m_at;
     }
-    std::string_view line_;
-    std::size_t at_ = 0;
+    std::string_view m_line;
+    std::size_t m_at = 0;
 };
 
 // How many steps deep a formula in a file may go. A typed one is far shallower
@@ -584,20 +584,20 @@ public:
             std::string_view line = text.substr(0, end);
             if (line.ends_with('\r')) line.remove_suffix(1);  // git and editors on Windows may change the line ends
             text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
-            ++lineNumber_;
+            ++m_lineNumber;
             try {
                 Words words(line);
                 if (words.done()) continue;
                 const std::string what = words.word();
-                if (version_ == 0) {
+                if (m_version == 0) {
                     readFirstLine(what, words);
                     continue;
                 }
-                if (ended_) throw Problem{"there is more after the end of the file"};
+                if (m_ended) throw Problem{"there is more after the end of the file"};
                 readLine(what, words);
                 if (!words.done()) throw Problem{"there is more on the line than expected"};
             } catch (const Problem& problem) {
-                return FileError{lineNumber_, problem.message};
+                return FileError{m_lineNumber, problem.message};
             }
         }
         return finish();
@@ -608,8 +608,8 @@ private:
         if (what != programWord) throw Problem{"this is not a Twintailor file"};
         const long long version = words.whole();
         if (version < 1 || version > formatVersion) throw Problem{"this file was written by a newer version"};
-        version_ = version;
-        if (version_ < 5) doc_.set(FabricId{}, asBefore(Fabric{}));
+        m_version = version;
+        if (m_version < 5) m_doc.set(FabricId{}, asBefore(Fabric{}));
     }
 
     // Before a fabric had a stretch and a damping of its own, none did.
@@ -662,29 +662,29 @@ private:
 
     // What can only be told once the last line has been read.
     std::variant<SavedScene, FileError> finish() {
-        if (version_ == 0) return FileError{0, "the file is empty"};
-        if (state_.drape && !drape_.whole(*state_.drape)) return FileError{drape_.line, "the draped cloth is cut short: the file is incomplete"};
-        if (body_.avatar) {
-            if (body_.avatar->surface.points.size() != body_.points || body_.avatar->surface.triangles.size() != body_.triangles)
-                return FileError{body_.line, "the avatar is cut short: the file is incomplete"};
-            doc_.setAvatar(std::move(body_.avatar));
+        if (m_version == 0) return FileError{0, "the file is empty"};
+        if (m_state.drape && !m_drape.whole(*m_state.drape)) return FileError{m_drape.line, "the draped cloth is cut short: the file is incomplete"};
+        if (m_body.avatar) {
+            if (m_body.avatar->surface.points.size() != m_body.points || m_body.avatar->surface.triangles.size() != m_body.triangles)
+                return FileError{m_body.line, "the avatar is cut short: the file is incomplete"};
+            m_doc.setAvatar(std::move(m_body.avatar));
         }
-        if (version_ >= 2 && !ended_)
-            return FileError{lineNumber_, "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
-        return SavedScene{std::move(doc_), std::move(state_)};
+        if (m_version >= 2 && !m_ended)
+            return FileError{m_lineNumber, "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
+        return SavedScene{std::move(m_doc), std::move(m_state)};
     }
 
     // An id that no line before this one has taken.
     uint32_t fresh(uint32_t id) {
-        if (std::ranges::contains(seen_, id)) throw Problem{std::format("the id {} is used twice", id)};
-        seen_.push_back(id);
+        if (std::ranges::contains(m_seen, id)) throw Problem{std::format("the id {} is used twice", id)};
+        m_seen.push_back(id);
         return id;
     }
 
     // A panel the scene's lines name: they come after the pattern's.
     PanelId knownPanel(Words& words) {
         const PanelId id{words.id()};
-        if (!doc_.contains(id)) throw Problem{"this names a panel that is not in the file"};
+        if (!m_doc.contains(id)) throw Problem{"this names a panel that is not in the file"};
         return id;
     }
 
@@ -692,7 +692,7 @@ private:
 
     void readNext(Words& words) {
         const uint32_t next = words.id();
-        if (next > 1) DocumentAccess::used(doc_, next - 1);
+        if (next > 1) DocumentAccess::used(m_doc, next - 1);
     }
 
     void readParameter(Words& words) {
@@ -706,7 +706,7 @@ private:
             if (!place) throw Problem{std::format("\"{}\" is not a unit this version knows", unit)};
             parameter.unit = static_cast<Unit>(*place);
         }
-        DocumentAccess::restore(doc_, id, std::move(parameter));
+        DocumentAccess::restore(m_doc, id, std::move(parameter));
     }
 
     void readPanel(Words& words) {
@@ -717,20 +717,20 @@ private:
         description.at = words.vec2();
         description.angle = words.real();
         if (!words.done()) description.particleDistance = words.particleDistance();  // none: the default
-        DocumentAccess::restore(doc_, id, std::move(description));
-        panel_ = id;
+        DocumentAccess::restore(m_doc, id, std::move(description));
+        m_panel = id;
     }
 
     // The window writes no wear order outside its limits, so one that is has been damaged.
     void readWearOrder(Words& words) {
-        if (!panel_) throw Problem{"a wear order comes before any panel"};
+        if (!m_panel) throw Problem{"a wear order comes before any panel"};
         const long long order = words.whole();
         if (order < 0 || order > outermostWearOrder) throw Problem{std::format("a panel's wear order must be from 0 to {}", outermostWearOrder)};
-        doc_.setWearOrder(*panel_, static_cast<int>(order));
+        m_doc.setWearOrder(*m_panel, static_cast<int>(order));
     }
 
     void readArrangement(Words& words) {
-        if (!panel_) throw Problem{"an arrangement comes before any panel"};
+        if (!m_panel) throw Problem{"an arrangement comes before any panel"};
         Arrangement in;
         in.placed = true;
         in.at = words.vec3();
@@ -739,11 +739,11 @@ private:
         in.roll = words.real();
         in.wrap = words.real();
         if (!words.done()) in.anchor = words.vec2();  // none: the middle of the outline's box
-        doc_.arrange(*panel_, in);
+        m_doc.arrange(*m_panel, in);
     }
 
     void readOperation(Words& words) {
-        if (!panel_) throw Problem{"an operation comes before any panel"};
+        if (!m_panel) throw Problem{"an operation comes before any panel"};
         const OpId id{fresh(words.id())};
         const std::string type = words.word();
         const std::optional<std::size_t> kind = placeOf(typeNames, type);
@@ -782,13 +782,13 @@ private:
         for (long long& value : more) value = words.whole();
         if (!setExtras(*data, more)) throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
         std::string name = words.done() ? std::string{} : words.word();
-        DocumentAccess::restore(doc_, *panel_, id, std::move(*data), enabled, std::move(name));
+        DocumentAccess::restore(m_doc, *m_panel, id, std::move(*data), enabled, std::move(name));
     }
 
     void readSeam(Words& words) {
         const SeamId id{fresh(words.id())};
         Seam seam;
-        if (version_ < 3) {
+        if (m_version < 3) {
             // One whole edge to another, and whether the start of one meets the start of the other.
             const PanelId panelA{words.id()};
             const EdgeRef edgeA = readEdge(words);
@@ -832,8 +832,8 @@ private:
         }
         for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
             for (const SeamStretch& stretch : *side)
-                if (!doc_.contains(stretch.panel)) throw Problem{"a seam names a panel that is not in the file"};
-        DocumentAccess::restore(doc_, id, std::move(seam));
+                if (!m_doc.contains(stretch.panel)) throw Problem{"a seam names a panel that is not in the file"};
+        DocumentAccess::restore(m_doc, id, std::move(seam));
     }
 
     void readMeasurement(Words& words) {
@@ -856,22 +856,22 @@ private:
         // A tape round is laid at one spot, one along the skin goes through two or more.
         if (measured.spots.size() > 1 && measured.lie != TapeLie::Along) throw Problem{"a tape round has more than one spot"};
         if (measured.spots.size() == 1 && measured.lie == TapeLie::Along) throw Problem{"a tape along the skin needs two spots at least"};
-        DocumentAccess::restore(doc_, id, std::move(measured));
+        DocumentAccess::restore(m_doc, id, std::move(measured));
     }
 
     // The room a measurement has: its number and whether it is a share, after the measurement itself.
     void readEase(Words& words) {
         const MeasurementId id{words.id()};
-        if (!doc_.contains(id)) throw Problem{"an ease is given to a measurement that is not in the file"};
-        Measurement measured = doc_.get(id);
+        if (!m_doc.contains(id)) throw Problem{"an ease is given to a measurement that is not in the file"};
+        Measurement measured = m_doc.get(id);
         measured.ease = words.real();
         measured.easeInPercent = words.count(1) != 0;
-        doc_.set(id, std::move(measured));
+        m_doc.set(id, std::move(measured));
     }
 
     void readFabric(Words& words) {
         // Before a pattern could have several, its one fabric was saved as its thickness alone.
-        const std::optional<FabricId> id = version_ < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
+        const std::optional<FabricId> id = m_version < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
         Fabric fabric = asBefore({});
         if (id) {
             if (id->value != 0) fresh(id->value);
@@ -882,7 +882,7 @@ private:
         fabric.stiffnessWarp = fabric.stiffnessWeft = fabric.stiffnessWarp * std::pow(fabric.thickness / Fabric{}.thickness, 2);
         if (!id) {
             checkFabric(fabric);
-            doc_.set(FabricId{}, std::move(fabric));
+            m_doc.set(FabricId{}, std::move(fabric));
             return;
         }
         fabric.front = readColour(words);
@@ -896,9 +896,9 @@ private:
             else throw Problem{"a fabric is followed by a word this program does not know"};
         }
         checkFabric(fabric);
-        if (!std::exchange(fabricsRead_, true)) DocumentAccess::clearFabrics(doc_);
-        else if (doc_.contains(*id)) throw Problem{std::format("the id {} is used twice", id->value)};
-        DocumentAccess::restore(doc_, *id, std::move(fabric));
+        if (!std::exchange(m_fabricsRead, true)) DocumentAccess::clearFabrics(m_doc);
+        else if (m_doc.contains(*id)) throw Problem{std::format("the id {} is used twice", id->value)};
+        DocumentAccess::restore(m_doc, *id, std::move(fabric));
     }
 
     // The window writes no number outside its limits, so one that is has been damaged.
@@ -915,81 +915,81 @@ private:
     }
 
     void readPanelFabric(Words& words) {
-        if (!panel_) throw Problem{"a fabric is chosen before any panel"};
+        if (!m_panel) throw Problem{"a fabric is chosen before any panel"};
         const FabricId fabric{words.chosen()};
-        if (!doc_.contains(fabric)) throw Problem{"a panel is cut from a fabric that is not in the file"};
-        doc_.setFabric(*panel_, fabric);
+        if (!m_doc.contains(fabric)) throw Problem{"a panel is cut from a fabric that is not in the file"};
+        m_doc.setFabric(*m_panel, fabric);
     }
 
     void readGrain(Words& words) {
-        if (!panel_) throw Problem{"a grain comes before any panel"};
-        doc_.setGrain(*panel_, words.real());
+        if (!m_panel) throw Problem{"a grain comes before any panel"};
+        m_doc.setGrain(*m_panel, words.real());
     }
 
     // ---- How the scene was left ----
 
     void readInactive(Words& words) {
-        state_.inactive.push_back(knownPanel(words));
-        std::erase(state_.frozen, state_.inactive.back());
+        m_state.inactive.push_back(knownPanel(words));
+        std::erase(m_state.frozen, m_state.inactive.back());
     }
     void readFrozen(Words& words) {
-        if (const PanelId panel = knownPanel(words); !std::ranges::contains(state_.inactive, panel)) state_.frozen.push_back(panel);
+        if (const PanelId panel = knownPanel(words); !std::ranges::contains(m_state.inactive, panel)) m_state.frozen.push_back(panel);
     }
-    void readHidden(Words& words) { state_.hidden.push_back(knownPanel(words)); }
+    void readHidden(Words& words) { m_state.hidden.push_back(knownPanel(words)); }
 
     void readHiddenSeam(Words& words) {
         const SeamId id{words.id()};
-        if (!doc_.contains(id)) throw Problem{"this names a seam that is not in the file"};
-        state_.hiddenSeams.push_back(id);
+        if (!m_doc.contains(id)) throw Problem{"this names a seam that is not in the file"};
+        m_state.hiddenSeams.push_back(id);
     }
 
     void readHiddenMeasurement(Words& words) {
         const MeasurementId id{words.id()};
-        if (!doc_.contains(id)) throw Problem{"this names a measurement that is not in the file"};
-        state_.hiddenMeasurements.push_back(id);
+        if (!m_doc.contains(id)) throw Problem{"this names a measurement that is not in the file"};
+        m_state.hiddenMeasurements.push_back(id);
     }
 
     void readBody(Words& words) {
         const std::string how = words.word();
-        if (how == "hidden") state_.bodyHidden = true;
-        else if (how == "seethrough") state_.bodySeeThrough = true;
+        if (how == "hidden") m_state.bodyHidden = true;
+        else if (how == "seethrough") m_state.bodySeeThrough = true;
         else throw Problem{std::format("\"{}\" is not a way of showing the body this version knows", how)};
     }
 
     void readGround(Words& words) {
         const std::string how = words.word();
         if (how != "off") throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
-        state_.groundOff = true;
+        m_state.groundOff = true;
     }
 
     void readDrape(Words& words) {
-        if (state_.drape) throw Problem{"there is a second drape"};
-        state_.drape.emplace();
-        state_.drape->time = words.real();
-        state_.drape->sewing = words.whole() != 0;
-        drape_.panels = words.count(mostOfAnAvatar);
+        if (m_state.drape) throw Problem{"there is a second drape"};
+        m_state.drape.emplace();
+        m_state.drape->time = words.real();
+        m_state.drape->sewing = words.whole() != 0;
+        m_drape.panels = words.count(mostOfAnAvatar);
         while (!words.done()) {
             const std::string what = words.word();
             if (what == "eager") {
-                state_.drape->eagerness = readEagerness(words);
-                state_.drape->pushedOut.between = state_.drape->eagerness;  // "pushed" after it says otherwise
+                m_state.drape->eagerness = readEagerness(words);
+                m_state.drape->pushedOut.between = m_state.drape->eagerness;  // "pushed" after it says otherwise
             } else if (what == "pushed") {
-                PushedOut& pushed = state_.drape->pushedOut;
+                PushedOut& pushed = m_state.drape->pushedOut;
                 pushed.between = readEagerness(words);
                 const auto times = [&] { return static_cast<std::uint32_t>(words.count(PushedOut::notYet)); };
                 for (std::array<std::uint32_t, 2>* const each : {&pushed.fewest, &pushed.inVain})
                     for (std::uint32_t& one : *each) one = times();
                 pushed.leftSome = times();
             } else if (what == "searched") {
-                state_.drape->searchedWithin = words.real();
-                if (state_.drape->searchedWithin <= 0.0) throw Problem{"near cloth is searched for within more than 0 cm"};
+                m_state.drape->searchedWithin = words.real();
+                if (m_state.drape->searchedWithin <= 0.0) throw Problem{"near cloth is searched for within more than 0 cm"};
             } else if (what == "parts") {
-                for (int& times : state_.drape->lookedForParts) times = static_cast<int>(words.count());
+                for (int& times : m_state.drape->lookedForParts) times = static_cast<int>(words.count());
             } else {
                 throw Problem{std::format("\"{}\" is nothing this version knows of a drape", what)};
             }
         }
-        drape_.line = lineNumber_;
+        m_drape.line = m_lineNumber;
     }
 
     static double readEagerness(Words& words) {
@@ -1005,13 +1005,13 @@ private:
     }
 
     void readCloth(Words& words) {
-        if (!state_.drape || state_.drape->panels.size() == drape_.panels) throw Problem{"there is more cloth than the drape announces"};
-        if (!drape_.latestWhole(*state_.drape)) throw Problem{"the cloth before this one is cut short"};
+        if (!m_state.drape || m_state.drape->panels.size() == m_drape.panels) throw Problem{"there is more cloth than the drape announces"};
+        if (!m_drape.latestWhole(*m_state.drape)) throw Problem{"the cloth before this one is cut short"};
         DrapedPanel cloth;
         cloth.panel = knownPanel(words);
         cloth.anchor = words.vec2();
-        drape_.particles = words.count(mostOfAnAvatar);
-        drape_.triangles = words.count(mostOfAnAvatar);
+        m_drape.particles = words.count(mostOfAnAvatar);
+        m_drape.triangles = words.count(mostOfAnAvatar);
         while (!words.done()) {
             if (const std::string how = words.word(); how == "draped") cloth.draped = true;
             else if (how == "eager") cloth.eagernessOfParts = readEagerness(words);
@@ -1019,94 +1019,94 @@ private:
             else if (how == "with") cloth.goesWith = knownPanel(words);
             else throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
         }
-        state_.drape->panels.push_back(std::move(cloth));
+        m_state.drape->panels.push_back(std::move(cloth));
     }
 
     void readParticle(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().at.size() == drape_.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().at.size() == m_drape.particles)
             throw Problem{"there is a particle more than the cloth announces"};
         const Vec2 flat = words.vec2();
         const Vec3 at = words.vec3();
-        state_.drape->panels.back().flat.push_back(flat);
-        state_.drape->panels.back().at.push_back(at);
+        m_state.drape->panels.back().flat.push_back(flat);
+        m_state.drape->panels.back().at.push_back(at);
     }
 
     void readClothTriangle(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().triangles.size() == drape_.triangles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().triangles.size() == m_drape.triangles)
             throw Problem{"there is a triangle more than the cloth announces"};
-        state_.drape->panels.back().triangles.push_back(readTriangle(words, drape_.particles, "a triangle of the cloth names a particle that is not there"));
+        m_state.drape->panels.back().triangles.push_back(readTriangle(words, m_drape.particles, "a triangle of the cloth names a particle that is not there"));
     }
 
     void readSpeed(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().speed.size() == drape_.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().speed.size() == m_drape.particles)
             throw Problem{"there is a speed more than the cloth has particles"};
-        state_.drape->panels.back().speed.push_back(words.vec3());
+        m_state.drape->panels.back().speed.push_back(words.vec3());
     }
 
     void readSearchedAt(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().searchedAt.size() == drape_.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().searchedAt.size() == m_drape.particles)
             throw Problem{"near cloth was searched for round a particle more than the cloth has"};
         SearchedFrom from{.at = words.vec3()};
         if (!words.done()) from.further = words.real();
-        state_.drape->panels.back().searchedAt.push_back(from);
+        m_state.drape->panels.back().searchedAt.push_back(from);
     }
 
     void readSkinFoundAt(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty() || state_.drape->panels.back().skinFoundAt.size() == drape_.particles)
+        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().skinFoundAt.size() == m_drape.particles)
             throw Problem{"the skin was looked for under a particle more than the cloth has"};
-        state_.drape->panels.back().skinFoundAt.push_back(words.vec3());
+        m_state.drape->panels.back().skinFoundAt.push_back(words.vec3());
     }
 
     void readStopped(Words& words) {
-        if (!state_.drape || state_.drape->panels.empty()) throw Problem{"a particle was stopped where no cloth is"};
+        if (!m_state.drape || m_state.drape->panels.empty()) throw Problem{"a particle was stopped where no cloth is"};
         const long long particle = words.whole();
-        if (particle < 0 || std::cmp_greater_equal(particle, drape_.particles)) throw Problem{"a particle was stopped that the cloth does not have"};
-        state_.drape->panels.back().stopped.push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
+        if (particle < 0 || std::cmp_greater_equal(particle, m_drape.particles)) throw Problem{"a particle was stopped that the cloth does not have"};
+        m_state.drape->panels.back().stopped.push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
     }
 
     // ---- The avatar ----
 
     void readAvatar(Words& words) {
-        if (body_.avatar) throw Problem{"there is a second avatar"};
-        body_.avatar = std::make_shared<Avatar>();
-        body_.avatar->name = words.word();
-        body_.points = words.count(mostOfAnAvatar);
-        body_.triangles = words.count(mostOfAnAvatar);
-        body_.line = lineNumber_;
+        if (m_body.avatar) throw Problem{"there is a second avatar"};
+        m_body.avatar = std::make_shared<Avatar>();
+        m_body.avatar->name = words.word();
+        m_body.points = words.count(mostOfAnAvatar);
+        m_body.triangles = words.count(mostOfAnAvatar);
+        m_body.line = m_lineNumber;
     }
 
     void readAvatarImport(Words& words) {
-        if (!body_.avatar) throw Problem{"an import comes before the avatar it is of"};
-        if (body_.imported) throw Problem{"there is a second import of the avatar"};
-        body_.avatar->readAs = readImport(words);
-        body_.imported = true;
+        if (!m_body.avatar) throw Problem{"an import comes before the avatar it is of"};
+        if (m_body.imported) throw Problem{"there is a second import of the avatar"};
+        m_body.avatar->readAs = readImport(words);
+        m_body.imported = true;
     }
 
     // These two fill the avatar through its pointer, so they could be const; they
     // are not, to stand in readLine's table with the rest.
     void readAvatarPoint(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!body_.avatar || body_.avatar->surface.points.size() == body_.points) throw Problem{"there is a point more than the avatar announces"};
-        body_.avatar->surface.points.push_back(words.vec3());
+        if (!m_body.avatar || m_body.avatar->surface.points.size() == m_body.points) throw Problem{"there is a point more than the avatar announces"};
+        m_body.avatar->surface.points.push_back(words.vec3());
     }
 
     void readAvatarTriangle(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!body_.avatar || body_.avatar->surface.triangles.size() == body_.triangles) throw Problem{"there is a triangle more than the avatar announces"};
-        body_.avatar->surface.triangles.push_back(readTriangle(words, body_.points, "a triangle of the avatar names a point that is not there"));
+        if (!m_body.avatar || m_body.avatar->surface.triangles.size() == m_body.triangles) throw Problem{"there is a triangle more than the avatar announces"};
+        m_body.avatar->surface.triangles.push_back(readTriangle(words, m_body.points, "a triangle of the avatar names a point that is not there"));
     }
 
     // The word is all of its line; that nothing follows it is checked as for every line.
-    void readEnd(Words&) { ended_ = true; }
+    void readEnd(Words&) { m_ended = true; }
 
-    Document doc_;
-    SceneState state_;
-    ReadingDrape drape_;
-    ReadingAvatar body_;
-    std::vector<uint32_t> seen_;      // every id read so far
-    std::optional<PanelId> panel_;    // the panel the "op" lines belong to
-    std::size_t lineNumber_ = 0;
-    bool fabricsRead_ = false;        // a fabric of the file has taken the place of a new document's
-    long long version_ = 0;           // as the first line says; 0 until it has been read
-    bool ended_ = false;              // the last line has come
+    Document m_doc;
+    SceneState m_state;
+    ReadingDrape m_drape;
+    ReadingAvatar m_body;
+    std::vector<uint32_t> m_seen;      // every id read so far
+    std::optional<PanelId> m_panel;    // the panel the "op" lines belong to
+    std::size_t m_lineNumber = 0;
+    bool m_fabricsRead = false;        // a fabric of the file has taken the place of a new document's
+    long long m_version = 0;           // as the first line says; 0 until it has been read
+    bool m_ended = false;              // the last line has come
 };
 
 } // namespace

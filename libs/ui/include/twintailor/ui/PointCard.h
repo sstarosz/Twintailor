@@ -37,9 +37,9 @@ public:
     double placeWithin(double value) const;
     // The field the place is typed in: one in cm, one a share, whichever the measure shows.
     ValueField* placeField() const;
-    ValueField* moveXField() const { return moveX_; }
-    ValueField* moveYField() const { return moveY_; }
-    QToolButton* measureButton(AddPoint::Measured measured) const { return measures_[static_cast<std::size_t>(measured)]; }
+    ValueField* moveXField() const { return m_moveX; }
+    ValueField* moveYField() const { return m_moveY; }
+    QToolButton* measureButton(AddPoint::Measured measured) const { return m_measures[static_cast<std::size_t>(measured)]; }
 
 signals:
     void measureChosen(twintailor::AddPoint::Measured measured);
@@ -50,12 +50,12 @@ protected:
 private:
     void showOtherMeasure();
 
-    ValueField* inCm_ = nullptr;     // the place, when it is measured from an end
-    ValueField* asShare_ = nullptr;  // the place, when it is a share of the edge
-    std::array<QToolButton*, 3> measures_{};  // in AddPoint::Measured's order
-    ValueField* moveX_ = nullptr;
-    ValueField* moveY_ = nullptr;
-    double edgeLength_ = 0.0;  // of the point's edge, in cm; 0: not known
+    ValueField* m_inCm = nullptr;     // the place, when it is measured from an end
+    ValueField* m_asShare = nullptr;  // the place, when it is a share of the edge
+    std::array<QToolButton*, 3> m_measures{};  // in AddPoint::Measured's order
+    ValueField* m_moveX = nullptr;
+    ValueField* m_moveY = nullptr;
+    double m_edgeLength = 0.0;  // of the point's edge, in cm; 0: not known
 };
 
 } // namespace twintailor::ui

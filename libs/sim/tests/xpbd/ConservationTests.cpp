@@ -24,7 +24,7 @@
 namespace twintailor::sim::xpbd {
 
 struct SolverParts {
-    static const Particles& cloth(const Solver& solver) { return solver.cloth_; }
+    static const Particles& cloth(const Solver& solver) { return solver.m_cloth; }
 };
 
 }  // namespace twintailor::sim::xpbd

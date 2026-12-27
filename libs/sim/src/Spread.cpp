@@ -61,7 +61,7 @@ public:
     // else waiting for them would never end.
     Workers() {
         try {
-            for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this] { serve(); });
+            for (std::size_t k = 1; k < threadsToUse(); ++k) m_threads.emplace_back([this] { serve(); });
         } catch (...) {
             sendAway();
             throw;
@@ -73,45 +73,45 @@ public:
 
     // False, with nothing done, while the workers are busy with another job.
     bool work(Job& job) {
-        const std::unique_lock oneAtATime(busy_, std::try_to_lock);
+        const std::unique_lock oneAtATime(m_busy, std::try_to_lock);
         if (!oneAtATime) return false;
-        job_ = &job;
-        ++round_;
-        round_.notify_all();
+        m_job = &job;
+        ++m_round;
+        m_round.notify_all();
         job.take();
         // A worker says it is at work before it looks for the job, and the job is taken away before who is at work is
         // looked at: one that is late finds no job, and one that found it is waited for.
-        job_ = nullptr;
-        lookFor([&] { return atWork_ == 0; });
-        for (std::size_t some = atWork_; some != 0; some = atWork_) atWork_.wait(some);
+        m_job = nullptr;
+        lookFor([&] { return m_atWork == 0; });
+        for (std::size_t some = m_atWork; some != 0; some = m_atWork) m_atWork.wait(some);
         return true;
     }
 
 private:
     void serve() {
-        for (std::size_t seen = 0; !quit_;) {
-            lookFor([&] { return round_ != seen; });
-            round_.wait(seen);
-            seen = round_;
-            ++atWork_;
-            if (Job* const job = job_) job->take();
-            if (--atWork_ == 0) atWork_.notify_all();
+        for (std::size_t seen = 0; !m_quit;) {
+            lookFor([&] { return m_round != seen; });
+            m_round.wait(seen);
+            seen = m_round;
+            ++m_atWork;
+            if (Job* const job = m_job) job->take();
+            if (--m_atWork == 0) m_atWork.notify_all();
         }
     }
     void sendAway() {
-        quit_ = true;
-        ++round_;
-        round_.notify_all();
+        m_quit = true;
+        ++m_round;
+        m_round.notify_all();
     }
 
-    std::atomic<std::size_t> round_{0};  // counts the jobs
-    std::atomic<Job*> job_{nullptr};
-    std::atomic<bool> quit_{false};
-    // Between round_, which the workers look at, and atWork_, which they write: on one cache line each write would
+    std::atomic<std::size_t> m_round{0};  // counts the jobs
+    std::atomic<Job*> m_job{nullptr};
+    std::atomic<bool> m_quit{false};
+    // Between m_round, which the workers look at, and m_atWork, which they write: on one cache line each write would
     // disturb those that look.
-    std::mutex busy_;  // held by the call the workers are on
-    std::vector<std::jthread> threads_;
-    std::atomic<std::size_t> atWork_{0};
+    std::mutex m_busy;  // held by the call the workers are on
+    std::vector<std::jthread> m_threads;
+    std::atomic<std::size_t> m_atWork{0};
 };
 
 } // namespace

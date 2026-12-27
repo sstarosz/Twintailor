@@ -91,8 +91,8 @@ public:
     Finds() = default;
     Finds(Finds&&) noexcept = default;
     Finds& operator=(Finds&&) noexcept = default;
-    Finds(const Finds& other) : memory_(other.memory_.size()), many_(other.many_), taken_(other.taken_), noRoom_(other.noRoom_) {
-        for (std::size_t run = 0; run < std::min(taken_, many_.size()); ++run) std::ranges::copy(other[run], memory_.data() + run * inARun);
+    Finds(const Finds& other) : m_memory(other.m_memory.size()), m_many(other.m_many), m_taken(other.m_taken), m_noRoom(other.m_noRoom) {
+        for (std::size_t run = 0; run < std::min(m_taken, m_many.size()); ++run) std::ranges::copy(other[run], m_memory.data() + run * inARun);
     }
     Finds& operator=(const Finds& other) {
         if (this != &other) *this = Finds(other);
@@ -103,59 +103,59 @@ public:
     void ready(std::size_t stretches, std::size_t least) {
         std::size_t found = 0;
         for (std::size_t run = 0; run < size(); ++run) found += (*this)[run].size();
-        if (const std::size_t part = found / 16; memory_.size() < std::max(least, found + part) + stretches * inARun) {
+        if (const std::size_t part = found / 16; m_memory.size() < std::max(least, found + part) + stretches * inARun) {
             const std::size_t runs = std::max(least, 2 * found) / inARun + stretches + 1;
-            many_.clear(), memory_.clear();  // so that it is not copied
-            memory_.resize(runs * inARun);
-            many_.resize(runs);
+            m_many.clear(), m_memory.clear();  // so that it is not copied
+            m_memory.resize(runs * inARun);
+            m_many.resize(runs);
         }
-        taken_ = 0;
-        noRoom_.resize(std::max(noRoom_.size(), stretches));
-        for (std::vector<T>& finds : noRoom_) finds.clear();
+        m_taken = 0;
+        m_noRoom.resize(std::max(m_noRoom.size(), stretches));
+        for (std::vector<T>& finds : m_noRoom) finds.clear();
     }
     // Where one stretch puts what it finds.
     class Into {
     public:
-        Into(Finds& all, std::size_t stretch) : all_(all), noRoom_(all.noRoom_[stretch]) {}
+        Into(Finds& all, std::size_t stretch) : m_all(all), m_noRoom(all.m_noRoom[stretch]) {}
         ~Into() { endRun(); }
         Into(const Into&) = delete;
         Into& operator=(const Into&) = delete;
         void push_back(const T& one) {
-            if (at_ == end_) {
+            if (m_at == m_end) {
                 endRun();
-                run_ = std::atomic_ref(all_.taken_).fetch_add(1, std::memory_order_relaxed);
-                if (run_ < all_.many_.size()) first_ = at_ = all_.memory_.data() + run_ * inARun, end_ = at_ + inARun;
+                m_run = std::atomic_ref(m_all.m_taken).fetch_add(1, std::memory_order_relaxed);
+                if (m_run < m_all.m_many.size()) m_first = m_at = m_all.m_memory.data() + m_run * inARun, m_end = m_at + inARun;
             }
-            if (at_ != end_) *at_++ = one;
-            else noRoom_.push_back(one);
+            if (m_at != m_end) *m_at++ = one;
+            else m_noRoom.push_back(one);
         }
         // Whether this is what it put there last; it may not know right after a run was full.
-        bool endsWith(const T& one) const { return at_ != first_ && *(at_ - 1) == one; }
+        bool endsWith(const T& one) const { return m_at != m_first && *(m_at - 1) == one; }
 
     private:
         void endRun() {
-            if (at_ != nullptr) all_.many_[run_] = static_cast<uint32_t>(at_ - (all_.memory_.data() + run_ * inARun));
-            first_ = at_ = end_ = nullptr;
+            if (m_at != nullptr) m_all.m_many[m_run] = static_cast<uint32_t>(m_at - (m_all.m_memory.data() + m_run * inARun));
+            m_first = m_at = m_end = nullptr;
         }
-        Finds& all_;
-        std::vector<T>& noRoom_;
-        std::size_t run_ = 0;
-        T *first_ = nullptr, *at_ = nullptr, *end_ = nullptr;
+        Finds& m_all;
+        std::vector<T>& m_noRoom;
+        std::size_t m_run = 0;
+        T *m_first = nullptr, *m_at = nullptr, *m_end = nullptr;
     };
     // The runs taken, and after them, of each stretch, what there was no run left for.
-    std::size_t size() const { return std::min(taken_, many_.size()) + noRoom_.size(); }
+    std::size_t size() const { return std::min(m_taken, m_many.size()) + m_noRoom.size(); }
     std::span<const T> operator[](std::size_t run) const {
-        const std::size_t runs = std::min(taken_, many_.size());
-        return run < runs ? std::span(memory_).subspan(run * inARun, many_[run]) : std::span(noRoom_[run - runs]);
+        const std::size_t runs = std::min(m_taken, m_many.size());
+        return run < runs ? std::span(m_memory).subspan(run * inARun, m_many[run]) : std::span(m_noRoom[run - runs]);
     }
 
 private:
     static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>);
     static constexpr std::size_t inARun = 256;
-    std::vector<T, Uncleared<T>> memory_;
-    std::vector<uint32_t> many_;  // of each run: how many are in it
-    std::size_t taken_ = 0;       // so many runs were asked for, the last ones maybe in vain
-    std::vector<std::vector<T>> noRoom_;
+    std::vector<T, Uncleared<T>> m_memory;
+    std::vector<uint32_t> m_many;  // of each run: how many are in it
+    std::size_t m_taken = 0;       // so many runs were asked for, the last ones maybe in vain
+    std::vector<std::vector<T>> m_noRoom;
 };
 
 // The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
@@ -177,10 +177,10 @@ public:
     void enclose(std::span<const Vec3> at, std::span<const double> further = {});
     void find(std::span<const Vec3> at, double reach) { find(at, reach, reach, 0.0); }
     void putInOrder();
-    std::span<const Touch> all() const { return touches_; }  // what the latest search found
+    std::span<const Touch> all() const { return m_touches; }  // what the latest search found
     // Those sewn to it, or to a neighbour of it in its pattern, or next to one that is sewn to it.
-    std::span<const uint32_t> besideBySeam(uint32_t a) const { return bySeam_.empty() ? std::span<const uint32_t>{} : bySeam_[a]; }
-    bool isBesideASeam(uint32_t a) const { return !bySeam_.empty() && !bySeam_[a].empty(); }
+    std::span<const uint32_t> besideBySeam(uint32_t a) const { return m_bySeam.empty() ? std::span<const uint32_t>{} : m_bySeam[a]; }
+    bool isBesideASeam(uint32_t a) const { return !m_bySeam.empty() && !m_bySeam[a].empty(); }
 
     // The search for cloth that moves little until the next one. Of the pairs nearer than `reach` it lists those nearer than
     // `close`, and asks for the others only where they matter: farPairs(), nearestTo(). Folded neighbours are few, and all listed. And it finds which side of a
@@ -190,17 +190,17 @@ public:
     struct Pierce {
         uint32_t side = 0, face = 0;
     };
-    const Finds<Pierce>& mayPierce() const { return piercing_; }
+    const Finds<Pierce>& mayPierce() const { return m_piercing; }
     // Those that may go through each other because one of the two has moved further than `than` since.
     const Finds<Pierce>& movedMayPierce(std::span<const double> moved, double than);
-    const std::array<uint32_t, 3>& sidesOf(uint32_t face) const { return sidesOfFace_[face]; }
+    const std::array<uint32_t, 3>& sidesOf(uint32_t face) const { return m_sidesOfFace[face]; }
     bool isPair(std::span<const Vec3> at, uint32_t side, uint32_t other) const;  // whether two sides are a pair of the search, listed or not
     // The pairs that are not listed and may be nearer than `near` now, as far as each particle has moved since; in the order of the list.
     std::span<const Touch> farPairs(std::span<const Vec3> at, std::span<const double> moved, std::span<const double> ahead, double near);
     // Of two groups of panels that no listed pair joins, whether a pair that is not listed does: join(one, other) for each two found.
     const Finds<std::array<uint32_t, 2>>& joined(std::span<const Vec3> at, std::span<const uint32_t> groupOf);
-    double close() const { return close_; }  // the pairs nearer than this are all listed
-    bool listsAll() const { return close_ >= reach_; }
+    double close() const { return m_close; }  // the pairs nearer than this are all listed
+    bool listsAll() const { return m_close >= m_reach; }
     static bool isBefore(const Touch& a, const Touch& b);  // in the order of the list
     // How far apart the nearest of the pairs that the particle is in was, listed or not; infinite where there is none.
     double nearestTo(uint32_t particle, std::span<const Vec3> at) const;
@@ -247,35 +247,35 @@ private:
     double furtherBoth(const Touch& touch) const;  // how much further than `reach` the two are looked for
     bool isOfSearch(const Touch& touch, std::span<const Vec3> at) const;  // whether the search looks as far as the two are apart
     void setCell(Touch& touch, std::span<const Vec3> at) const;
-    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, faces_[face][0], faces_[face][1], faces_[face][2]}, false, false, {particle, face}}; }
+    Touch cornerAndFace(uint32_t particle, uint32_t face) const { return {{particle, m_faces[face][0], m_faces[face][1], m_faces[face][2]}, false, false, {particle, face}}; }
     Touch twoSides(uint32_t a, uint32_t b) const {
         const uint32_t s = a < b ? a : b, o = a < b ? b : a;
-        return {{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, false, {s, o}};
+        return {{m_sides[s][0], m_sides[s][1], m_sides[o][0], m_sides[o][1]}, true, false, {s, o}};
     }
 
-    std::vector<std::array<uint32_t, 3>> faces_;
-    std::vector<std::array<uint32_t, 2>> sides_;
-    std::vector<char> leftOut_;
-    std::vector<std::vector<uint32_t>> bySeam_;  // of each particle, in order; empty where nothing is sewn
-    std::vector<double> further_;  // of each particle, as enclose() was told
-    std::vector<char> frozen_;  // empty when none is
-    Groups byParticle_, byFace_, bySide_;
-    PassedBy facesPassedBy_, sidesPassedBy_;  // by a particle, by a side
-    PassedBy particlesPassedBy_;              // by a triangle: the same pairs as facesPassedBy_
-    PassedBy facesPassedBySide_;              // by a side: the triangles all of whose sides it passes by
-    std::vector<std::array<uint32_t, 3>> sidesOfFace_;
-    Neighbours neighbourFaces_, neighbourSides_;
-    std::vector<Vec3> middleOfFace_, middleOfSide_;  // times their corners
-    double reach_ = 0.0, close_ = 0.0, perCm_ = 1.0;  // of the latest search
-    Finds<Touch> found_;
-    std::vector<Touch> touches_;
-    std::vector<uint32_t> blockEnds_;  // where each block of the list ends
-    std::vector<uint32_t> next_;  // of each part of what was found and each block of the list, where the one's pairs begin in the other
-    Finds<Pierce> piercing_, movedPiercing_;  // of the search and of movedMayPierce()
-    Finds<Touch> far_;
-    Finds<std::array<uint32_t, 2>> joined_;
-    std::vector<Touch> farTouches_;
-    AtParticles facesAt_, sidesAt_;
+    std::vector<std::array<uint32_t, 3>> m_faces;
+    std::vector<std::array<uint32_t, 2>> m_sides;
+    std::vector<char> m_leftOut;
+    std::vector<std::vector<uint32_t>> m_bySeam;  // of each particle, in order; empty where nothing is sewn
+    std::vector<double> m_further;  // of each particle, as enclose() was told
+    std::vector<char> m_frozen;  // empty when none is
+    Groups m_byParticle, m_byFace, m_bySide;
+    PassedBy m_facesPassedBy, m_sidesPassedBy;  // by a particle, by a side
+    PassedBy m_particlesPassedBy;              // by a triangle: the same pairs as m_facesPassedBy
+    PassedBy m_facesPassedBySide;              // by a side: the triangles all of whose sides it passes by
+    std::vector<std::array<uint32_t, 3>> m_sidesOfFace;
+    Neighbours m_neighbourFaces, m_neighbourSides;
+    std::vector<Vec3> m_middleOfFace, m_middleOfSide;  // times their corners
+    double m_reach = 0.0, m_close = 0.0, m_perCm = 1.0;  // of the latest search
+    Finds<Touch> m_found;
+    std::vector<Touch> m_touches;
+    std::vector<uint32_t> m_blockEnds;  // where each block of the list ends
+    std::vector<uint32_t> m_next;  // of each part of what was found and each block of the list, where the one's pairs begin in the other
+    Finds<Pierce> m_piercing, m_movedPiercing;  // of the search and of movedMayPierce()
+    Finds<Touch> m_far;
+    Finds<std::array<uint32_t, 2>> m_joined;
+    std::vector<Touch> m_farTouches;
+    AtParticles m_facesAt, m_sidesAt;
 };
 
 } // namespace twintailor::sim::xpbd

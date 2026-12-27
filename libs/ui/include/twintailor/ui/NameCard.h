@@ -21,8 +21,8 @@ public:
     // Says what is wrong with the name typed, under the field; empty: nothing is.
     void showProblem(const QString& problem);
     QString problem() const;
-    bool isOpen() const { return open_; }
-    QLineEdit* field() const { return field_; }
+    bool isOpen() const { return m_open; }
+    QLineEdit* field() const { return m_field; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
@@ -36,11 +36,11 @@ protected:
 private:
     void accept();
 
-    bool open_ = false;
-    QString was_;
-    QLabel* caption_ = nullptr;
-    QLineEdit* field_ = nullptr;
-    QLabel* problem_ = nullptr;
+    bool m_open = false;
+    QString m_was;
+    QLabel* m_caption = nullptr;
+    QLineEdit* m_field = nullptr;
+    QLabel* m_problem = nullptr;
 };
 
 } // namespace twintailor::ui

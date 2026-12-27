@@ -256,7 +256,7 @@ public:
 
     SewnEdges(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge, const std::vector<EdgeKey>& closed, const std::vector<Tuck>& tucks, const std::vector<KeptEdge>& kept) {
         for (const KeptEdge& edge : kept) {
-            Cut& cut = cuts_.emplace_back(edge.key, shapes[edge.key.panel].length(edge.key.edge), distanceOf(doc, edge.key.panel, fallbackDistance), edge.at);
+            Cut& cut = m_cuts.emplace_back(edge.key, shapes[edge.key.panel].length(edge.key.edge), distanceOf(doc, edge.key.panel, fallbackDistance), edge.at);
             for (std::size_t k = 1; k < edge.at.size(); ++k) cut.nearest = std::min(cut.nearest, (edge.at[k] - edge.at[k - 1]) * cut.length);
             cut.kept = edge.points;
         }
@@ -281,7 +281,7 @@ public:
             throughTheLayers(walks, doc, shapes, fallbackDistance, tucks, met);
         }
         // A crease's line meets a sewn edge where a particle must be, as a seam's ends do.
-        for (Cut& cut : cuts_) {
+        for (Cut& cut : m_cuts) {
             const Pattern& pattern = shapes[cut.edge.panel];
             if (!pattern.contains(cut.edge.edge)) continue;
             for (const double at : foldCuts(pattern, pattern.edge(cut.edge.edge))) add(cut, at);
@@ -296,10 +296,10 @@ public:
 
     // None when the edge is in no seam.
     const Division* of(const EdgeKey& key) const {
-        const auto found = std::ranges::find(divisions_, key, &Division::edge);
-        return found == divisions_.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(m_divisions, key, &Division::edge);
+        return found == m_divisions.end() ? nullptr : &*found;
     }
-    const std::vector<Pairing>& pairings() const { return pairings_; }
+    const std::vector<Pairing>& pairings() const { return m_pairings; }
 
 private:
     // A seam's side as it is walked: its parts, and how far along the side each starts, in cm.
@@ -551,13 +551,13 @@ private:
     }
 
     Cut& cutOf(const EdgeKey& edge, double length, double distance) {
-        const auto found = std::ranges::find(cuts_, edge, &Cut::edge);
-        if (found != cuts_.end()) return *found;
-        return cuts_.emplace_back(edge, length, distance, std::vector<double>{0.0, 1.0});
+        const auto found = std::ranges::find(m_cuts, edge, &Cut::edge);
+        if (found != m_cuts.end()) return *found;
+        return m_cuts.emplace_back(edge, length, distance, std::vector<double>{0.0, 1.0});
     }
     Cut* findCut(const EdgeKey& edge) {
-        const auto found = std::ranges::find(cuts_, edge, &Cut::edge);
-        return found == cuts_.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(m_cuts, edge, &Cut::edge);
+        return found == m_cuts.end() ? nullptr : &*found;
     }
     // Whether the cut is new: not as close as a quarter of the particle distance to one there.
     static bool add(Cut& cut, double at) {
@@ -605,7 +605,7 @@ private:
     void countPieces(const std::vector<Walk>& walks, const std::vector<EdgeKey>& closed) {
         std::vector<std::size_t> first;  // where each edge's pieces start among all pieces
         std::size_t count = 0;
-        for (const Cut& cut : cuts_) {
+        for (const Cut& cut : m_cuts) {
             first.push_back(count);
             count += cut.at.size() - 1;
         }
@@ -616,10 +616,10 @@ private:
             return i;
         };
         const auto pieceOf = [&](const SewnPart& part, double at) -> std::pair<std::size_t, std::size_t> {
-            const auto cut = std::ranges::find(cuts_, EdgeKey{part.edge.panel, part.edge.edge}, &Cut::edge);
+            const auto cut = std::ranges::find(m_cuts, EdgeKey{part.edge.panel, part.edge.edge}, &Cut::edge);
             const auto above = std::ranges::upper_bound(cut->at, at);
             const std::size_t piece = std::clamp<std::size_t>(static_cast<std::size_t>(above - cut->at.begin()), 1, cut->at.size() - 1) - 1;
-            return {static_cast<std::size_t>(cut - cuts_.begin()), piece};
+            return {static_cast<std::size_t>(cut - m_cuts.begin()), piece};
         };
 
         for (const Walk& walk : walks) {
@@ -644,25 +644,25 @@ private:
                     forwards[s] = !walk.sides[s].parts[i].backwards();
                     // A cut too near another on its edge is not made there, though the other side may have it:
                     // the piece is then longer than the stretch between the two cuts, which is left unsewn.
-                    const Cut& cut = cuts_[pieces[s].first];
+                    const Cut& cut = m_cuts[pieces[s].first];
                     const double piece = (cut.at[pieces[s].second + 1] - cut.at[pieces[s].second]) * cut.length;
                     cutThere = cutThere && piece - (alongAt(walk.sides[s], shares[k + 1]) - alongAt(walk.sides[s], shares[k])) < 0.26 * cut.nearest;
                 }
                 if (!cutThere) continue;
                 const std::size_t a = first[pieces[0].first] + pieces[0].second, b = first[pieces[1].first] + pieces[1].second;
                 group[root(a)] = root(b);
-                const Pairing next{walk.seam, cuts_[pieces[0].first].edge, cuts_[pieces[1].first].edge, pieces[0].second, pieces[1].second, forwards[0], forwards[1], walk.layersUnder};
-                const bool again = !pairings_.empty() && pairings_.back().seam == next.seam && pairings_.back().a == next.a && pairings_.back().b == next.b &&
-                                   pairings_.back().pieceA == next.pieceA && pairings_.back().pieceB == next.pieceB;
-                if (!again) pairings_.push_back(next);  // two shares this close are one place
+                const Pairing next{walk.seam, m_cuts[pieces[0].first].edge, m_cuts[pieces[1].first].edge, pieces[0].second, pieces[1].second, forwards[0], forwards[1], walk.layersUnder};
+                const bool again = !m_pairings.empty() && m_pairings.back().seam == next.seam && m_pairings.back().a == next.a && m_pairings.back().b == next.b &&
+                                   m_pairings.back().pieceA == next.pieceA && m_pairings.back().pieceB == next.pieceB;
+                if (!again) m_pairings.push_back(next);  // two shares this close are one place
             }
         }
 
         std::vector<double> longest(count, 0.0), finest(count, std::numeric_limits<double>::max());
         std::vector<std::size_t> fewest(count, 1);
         std::vector<bool> asKept(count, false);  // cut at kept particles: no more between them
-        for (std::size_t e = 0; e < cuts_.size(); ++e) {
-            const Cut& cut = cuts_[e];
+        for (std::size_t e = 0; e < m_cuts.size(); ++e) {
+            const Cut& cut = m_cuts[e];
             const std::size_t pieces = cut.at.size() - 1;
             const bool loop = std::ranges::find(closed, cut.edge) != closed.end();
             for (std::size_t k = 0; k < pieces; ++k) {
@@ -673,20 +673,20 @@ private:
                 if (loop) fewest[g] = std::max(fewest[g], (fewestRoundALoop + pieces - 1) / pieces);
             }
         }
-        for (std::size_t e = 0; e < cuts_.size(); ++e) {
-            const Cut& cut = cuts_[e];
+        for (std::size_t e = 0; e < m_cuts.size(); ++e) {
+            const Cut& cut = m_cuts[e];
             Division division{cut.edge, cut.at, {}, cut.kept};
             for (std::size_t k = 0; k + 1 < cut.at.size(); ++k) {
                 const std::size_t g = root(first[e] + k);
                 division.pieces.push_back(asKept[g] ? 1 : std::max(piecesOf(longest[g], finest[g]), fewest[g]));
             }
-            divisions_.push_back(std::move(division));
+            m_divisions.push_back(std::move(division));
         }
     }
 
-    std::vector<Cut> cuts_;
-    std::vector<Division> divisions_;
-    std::vector<Pairing> pairings_;
+    std::vector<Cut> m_cuts;
+    std::vector<Division> m_divisions;
+    std::vector<Pairing> m_pairings;
 };
 
 struct Segment {
@@ -721,7 +721,7 @@ double shareOf(uint64_t random) { return static_cast<double>(random >> 11U) * 0x
 class Cells {
 public:
     Cells(const Bounds& box, double size)
-        : origin_(box.min), size_(size), columns_(across(box.max.x - box.min.x)), rows_(across(box.max.y - box.min.y)), first_(columns_ * rows_, none) {}
+        : m_origin(box.min), m_size(size), m_columns(across(box.max.x - box.min.x)), m_rows(across(box.max.y - box.min.y)), m_first(m_columns * m_rows, none) {}
 
     // A thing that reaches from `from` to `to`: it is in every cell the box around those two touches.
     void add(Vec2 from, Vec2 to, uint32_t thing) {
@@ -729,10 +729,10 @@ public:
         const auto [right, top] = cellOf({std::max(from.x, to.x), std::max(from.y, to.y)});
         for (std::size_t row = bottom; row <= top; ++row)
             for (std::size_t column = left; column <= right; ++column) {
-                const std::size_t cell = row * columns_ + column;
-                next_.push_back(first_[cell]);
-                things_.push_back(thing);
-                first_[cell] = static_cast<uint32_t>(things_.size() - 1);
+                const std::size_t cell = row * m_columns + column;
+                m_next.push_back(m_first[cell]);
+                m_things.push_back(thing);
+                m_first[cell] = static_cast<uint32_t>(m_things.size() - 1);
             }
     }
     // Whether `close` is true of a thing in a cell no further than `reach` from `at`.
@@ -742,24 +742,24 @@ public:
         const auto [right, top] = cellOf({at.x + reach, at.y + reach});
         for (std::size_t row = bottom; row <= top; ++row)
             for (std::size_t column = left; column <= right; ++column)
-                for (uint32_t entry = first_[row * columns_ + column]; entry != none; entry = next_[entry])
-                    if (close(things_[entry])) return true;
+                for (uint32_t entry = m_first[row * m_columns + column]; entry != none; entry = m_next[entry])
+                    if (close(m_things[entry])) return true;
         return false;
     }
 
 private:
     static constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
-    std::size_t across(double span) const { return static_cast<std::size_t>(std::max(std::ceil(span / size_), 0.0)) + 1; }
+    std::size_t across(double span) const { return static_cast<std::size_t>(std::max(std::ceil(span / m_size), 0.0)) + 1; }
     std::pair<std::size_t, std::size_t> cellOf(Vec2 at) const {
-        const auto clamped = [&](double offset, std::size_t count) { return static_cast<std::size_t>(std::clamp(std::floor(offset / size_), 0.0, static_cast<double>(count - 1))); };
-        return {clamped(at.x - origin_.x, columns_), clamped(at.y - origin_.y, rows_)};
+        const auto clamped = [&](double offset, std::size_t count) { return static_cast<std::size_t>(std::clamp(std::floor(offset / m_size), 0.0, static_cast<double>(count - 1))); };
+        return {clamped(at.x - m_origin.x, m_columns), clamped(at.y - m_origin.y, m_rows)};
     }
-    Vec2 origin_;
-    double size_;
-    std::size_t columns_, rows_;
-    std::vector<uint32_t> first_;   // each cell's latest entry
-    std::vector<uint32_t> next_;    // each entry's next in its cell
-    std::vector<uint32_t> things_;  // what each entry is
+    Vec2 m_origin;
+    double m_size;
+    std::size_t m_columns, m_rows;
+    std::vector<uint32_t> m_first;   // each cell's latest entry
+    std::vector<uint32_t> m_next;    // each entry's next in its cell
+    std::vector<uint32_t> m_things;  // what each entry is
 };
 
 // How far apart the particles inside are kept at least, as a share of the particle distance. Spread
@@ -788,25 +788,25 @@ constexpr int rowsBesideFolds = 2;
 class Lines {
 public:
     Lines(const std::vector<Vec2>& points, const std::vector<Segment>& boundary, const std::vector<Segment>& folds, const Bounds& box, double distance)
-        : cells_(box, distance), outlinePieces_(boundary.size()), bottom_(box.min.y), rowHeight_(distance), rows_(static_cast<std::size_t>((box.max.y - box.min.y) / distance) + 1) {
+        : m_cells(box, distance), m_outlinePieces(boundary.size()), m_bottom(box.min.y), m_rowHeight(distance), m_rows(static_cast<std::size_t>((box.max.y - box.min.y) / distance) + 1) {
         for (const std::vector<Segment>* lines : {&boundary, &folds})
-            for (const Segment& s : *lines) pieces_.emplace_back(points[s.a], points[s.b]);
-        for (std::size_t i = 0; i < pieces_.size(); ++i) cells_.add(pieces_[i].first, pieces_[i].second, static_cast<uint32_t>(i));
-        for (std::size_t i = 0; i < outlinePieces_; ++i)
-            for (std::size_t row = rowOf(std::min(pieces_[i].first.y, pieces_[i].second.y)); row <= rowOf(std::max(pieces_[i].first.y, pieces_[i].second.y)); ++row)
-                rows_[row].push_back(static_cast<uint32_t>(i));
+            for (const Segment& s : *lines) m_pieces.emplace_back(points[s.a], points[s.b]);
+        for (std::size_t i = 0; i < m_pieces.size(); ++i) m_cells.add(m_pieces[i].first, m_pieces[i].second, static_cast<uint32_t>(i));
+        for (std::size_t i = 0; i < m_outlinePieces; ++i)
+            for (std::size_t row = rowOf(std::min(m_pieces[i].first.y, m_pieces[i].second.y)); row <= rowOf(std::max(m_pieces[i].first.y, m_pieces[i].second.y)); ++row)
+                m_rows[row].push_back(static_cast<uint32_t>(i));
     }
     // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(m_pieces); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach, double creaseReach) const {
-        return cells_.anyNear(p, std::max(reach, creaseReach), [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < (i < outlinePieces_ ? reach : creaseReach); });
+        return m_cells.anyNear(p, std::max(reach, creaseReach), [&](uint32_t i) { return distanceToSegment(p, m_pieces[i].first, m_pieces[i].second) < (i < m_outlinePieces ? reach : creaseReach); });
     }
     // How far from `from` the way `way` (of length 1) meets a piece, up to `reach`.
     double across(Vec2 from, Vec2 way, double reach) const {
         double nearest = reach;
-        cells_.anyNear(from + way * (reach / 2.0), reach / 2.0, [&](uint32_t i) {
-            const auto& [a, b] = pieces_[i];
+        m_cells.anyNear(from + way * (reach / 2.0), reach / 2.0, [&](uint32_t i) {
+            const auto& [a, b] = m_pieces[i];
             const Vec2 side = b - a;
             const double turn = cross(way, side);
             if (std::abs(turn) < 1e-12) return false;
@@ -819,20 +819,20 @@ public:
     // Inside: an odd number of the outline's pieces cross the row to the right of the place.
     bool inside(Vec2 p) const {
         std::size_t crossings = 0;
-        for (const uint32_t i : rows_[rowOf(p.y)]) {
-            const auto& [a, b] = pieces_[i];
+        for (const uint32_t i : m_rows[rowOf(p.y)]) {
+            const auto& [a, b] = m_pieces[i];
             if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) ++crossings;
         }
         return crossings % 2 == 1;
     }
 
 private:
-    std::size_t rowOf(double y) const { return static_cast<std::size_t>(std::clamp(std::floor((y - bottom_) / rowHeight_), 0.0, static_cast<double>(rows_.size() - 1))); }
-    std::vector<std::pair<Vec2, Vec2>> pieces_;  // the outline's, then the creases'
-    Cells cells_;
-    std::size_t outlinePieces_;
-    double bottom_, rowHeight_;
-    std::vector<std::vector<uint32_t>> rows_;  // the outline's pieces by the rows of height `rowHeight_` they cross
+    std::size_t rowOf(double y) const { return static_cast<std::size_t>(std::clamp(std::floor((y - m_bottom) / m_rowHeight), 0.0, static_cast<double>(m_rows.size() - 1))); }
+    std::vector<std::pair<Vec2, Vec2>> m_pieces;  // the outline's, then the creases'
+    Cells m_cells;
+    std::size_t m_outlinePieces;
+    double m_bottom, m_rowHeight;
+    std::vector<std::vector<uint32_t>> m_rows;  // the outline's pieces by the rows of height `m_rowHeight` they cross
 };
 
 // Particles inside the outline, spread evenly but in no pattern, so that the cloth has no lines it folds

@@ -91,7 +91,7 @@ public:
     static constexpr double stillWithin = 0.05;
     // Forgets the cloth.
     void stop();
-    bool exists() const { return exists_; }
+    bool exists() const { return m_exists; }
 
     // With Threading::OneStepPerAdvance: one step, if running. Otherwise nothing.
     void advance();
@@ -127,55 +127,55 @@ private:
     void wake();
     void work();
 
-    const Threading threading_;
-    bool exists_ = false;
-    std::uint64_t asked_ = 0;  // which cloth was asked for last: counted by start(), resume(), restore() and stop()
-    std::shared_ptr<std::atomic<bool>> calledOff_;  // whether the latest prepare() is
+    const Threading m_threading;
+    bool m_exists = false;
+    std::uint64_t m_asked = 0;  // which cloth was asked for last: counted by start(), resume(), restore() and stop()
+    std::shared_ptr<std::atomic<bool>> m_calledOff;  // whether the latest prepare() is
 
     // The cloth's own things: touched only by whoever runs the cloth.
-    std::optional<sim::Cloth> cloth_;
+    std::optional<sim::Cloth> m_cloth;
     // Of a cloth that has taken its first step before it was to: where it started, and what is told of it until that step is due.
     struct Ahead {
         sim::Placement arranged;
         ClothNews told;
     };
-    std::optional<Ahead> ahead_;  // of cloth_, until its first step or until something else is to happen to it first
+    std::optional<Ahead> m_ahead;  // of m_cloth, until its first step or until something else is to happen to it first
     struct Ready {                // prepare()'s
         std::shared_ptr<const sim::ClothMesh> mesh;
         sim::Body body;
         sim::Cloth cloth;
         Ahead ahead;
     };
-    std::optional<Ready> ready_;
-    std::shared_ptr<const sim::ClothMesh> mesh_;
-    sim::Body body_;
-    sim::Watched watched_ = sim::Watched::Nothing;
-    std::vector<PanelId> leftOut_, frozen_;
+    std::optional<Ready> m_ready;
+    std::shared_ptr<const sim::ClothMesh> m_mesh;
+    sim::Body m_body;
+    sim::Watched m_watched = sim::Watched::Nothing;
+    std::vector<PanelId> m_leftOut, m_frozen;
     struct Held {
         std::uint32_t panel, point;
         Vec3 to;
     };
-    std::optional<Held> held_;
+    std::optional<Held> m_held;
     // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
     void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt, std::optional<Ahead> ahead = std::nullopt);
     void forget();  // no cloth, no mesh, nothing held
-    bool failed_ = false;
-    bool resting_ = false;
-    int stepsOfSecond_ = 0;  // steps since secondAgo_
-    std::string problem_;  // the error that failed it
-    std::uint64_t steps_ = 0;  // ClothNews::steps
-    sim::Placement secondAgo_;  // where the cloth was when the second being looked through began
-    bool knowsSecondAgo_ = false;  // whether one has: secondAgo_ keeps its memory where not
-    std::uint64_t made_ = 0;  // which of the asked cloths this is
+    bool m_failed = false;
+    bool m_resting = false;
+    int m_stepsOfSecond = 0;  // steps since m_secondAgo
+    std::string m_problem;  // the error that failed it
+    std::uint64_t m_steps = 0;  // ClothNews::steps
+    sim::Placement m_secondAgo;  // where the cloth was when the second being looked through began
+    bool m_knowsSecondAgo = false;  // whether one has: m_secondAgo keeps its memory where not
+    std::uint64_t m_made = 0;  // which of the asked cloths this is
 
     // Shared between the two threads, under the lock.
-    std::mutex lock_;
-    std::condition_variable news_;
-    std::vector<Change> changes_;
-    bool running_ = false;
-    bool quit_ = false;
-    ClothNews latest_;
-    std::thread thread_;
+    std::mutex m_lock;
+    std::condition_variable m_news;
+    std::vector<Change> m_changes;
+    bool m_running = false;
+    bool m_quit = false;
+    ClothNews m_latest;
+    std::thread m_thread;
 };
 
 } // namespace twintailor::session

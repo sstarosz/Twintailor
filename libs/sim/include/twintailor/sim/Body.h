@@ -77,7 +77,7 @@ public:
     // grid's axes: cm per cm. About 1 for a clean closed surface, more where
     // surfaces cross or overlap and the distance jumps. A point that has
     // moved m cm has come at most m times the root of 3 times this nearer.
-    double steepest() const { return steepest_; }
+    double steepest() const { return m_steepest; }
 
 private:
     // The distances near the surface; false if it was called off.
@@ -86,24 +86,24 @@ private:
     void measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
     template <class DistanceOf> Contact contactBy(Vec3 point, const DistanceOf& distanceOf) const;
-    std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * ny_ + y) * nx_ + x; }
-    float at(int x, int y, int z) const { return distance_[indexOf(x, y, z)]; }
+    std::size_t indexOf(int x, int y, int z) const { return (static_cast<std::size_t>(z) * m_ny + y) * m_nx + x; }
+    float at(int x, int y, int z) const { return m_distance[indexOf(x, y, z)]; }
 
-    Vec3 origin_;
-    double cell_ = 0.0, band_ = 0.0;  // between the grid's points; how far from the surface it is exact
-    double steepest_ = 0.0;
-    int nx_ = 0, ny_ = 0, nz_ = 0;
-    std::vector<float> distance_;
+    Vec3 m_origin;
+    double m_cell = 0.0, m_band = 0.0;  // between the grid's points; how far from the surface it is exact
+    double m_steepest = 0.0;
+    int m_nx = 0, m_ny = 0, m_nz = 0;
+    std::vector<float> m_distance;
     // How much nearer the skin is at some of the grid's points, by those points: a bit of each point says whether it is one of
     // them, and beside each 64 of these is how many there are before them.
-    std::vector<float> rounds_;
-    std::vector<uint64_t> isRound_;
-    std::vector<uint32_t> roundsBefore_;
+    std::vector<float> m_rounds;
+    std::vector<uint64_t> m_isRound;
+    std::vector<uint32_t> m_roundsBefore;
     // The cells with a gap in them between two parts of the skin, by their lowest corners, and how far each of the
     // two is from each corner.
-    std::vector<std::size_t> gapCells_;
-    std::vector<std::array<std::array<float, 8>, 2>> inGaps_;
-    std::vector<uint64_t> isGap_;  // of each cell, a bit: whether it is one of them
+    std::vector<std::size_t> m_gapCells;
+    std::vector<std::array<std::array<float, 8>, 2>> m_inGaps;
+    std::vector<uint64_t> m_isGap;  // of each cell, a bit: whether it is one of them
 };
 
 // A body that is the given surface, ready to collide with (see DistanceField).

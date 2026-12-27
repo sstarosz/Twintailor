@@ -87,11 +87,11 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
         [&](const auto& g) {
             if constexpr (requires { g.phase; }) {
                 // Each drag is an edit of its own, from its beginning to its end.
-                if (g.phase == DragPhase::Begin) dragged_.reset();
+                if (g.phase == DragPhase::Begin) m_dragged.reset();
                 // One whose edit something else ended is over until the mouse is pressed again: the rest of
                 // it, said from where it began, would be done on top of what it has done already.
                 Outcome done;
-                if (!dragged_ || session.editing(*dragged_)) done = on(session, g);
+                if (!m_dragged || session.editing(*m_dragged)) done = on(session, g);
                 if (g.phase == DragPhase::End) endDrag(session);
                 return done;
             } else {
@@ -106,42 +106,42 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
 
 Outcome Drafting::on(Session& session, const CancelDrag&) {
     // The edit stays in hand though it is over: the rest of the drag finds it ended (handle).
-    if (dragged_) session.cancel(*dragged_);
-    carried_.reset();
-    draggingCorners_ = false;
-    draggingHandle_ = false;
-    along_.clear();
+    if (m_dragged) session.cancel(*m_dragged);
+    m_carried.reset();
+    m_draggingCorners = false;
+    m_draggingHandle = false;
+    m_along.clear();
     return {};
 }
 
 Edit Drafting::dragIn(Session& session) {
-    if (!dragged_) dragged_ = session.begin();
-    return *dragged_;
+    if (!m_dragged) m_dragged = session.begin();
+    return *m_dragged;
 }
 
 void Drafting::endDrag(Session& session) {
-    if (dragged_) session.commit(*dragged_);
-    dragged_.reset();
-    carried_.reset();
-    draggingCorners_ = false;
-    draggingHandle_ = false;
+    if (m_dragged) session.commit(*m_dragged);
+    m_dragged.reset();
+    m_carried.reset();
+    m_draggingCorners = false;
+    m_draggingHandle = false;
 }
 
 Edit Drafting::typingIn(Session& session) {
-    if (!typed_ || !session.editing(*typed_)) typed_ = session.begin();
-    return *typed_;
+    if (!m_typed || !session.editing(*m_typed)) m_typed = session.begin();
+    return *m_typed;
 }
 
-bool Drafting::typingEnded(const Session& session) const { return typed_ && !session.editing(*typed_); }
+bool Drafting::typingEnded(const Session& session) const { return m_typed && !session.editing(*m_typed); }
 
 void Drafting::commitTyping(Session& session) {
-    if (typed_) session.commit(*typed_);
-    typed_.reset();
+    if (m_typed) session.commit(*m_typed);
+    m_typed.reset();
 }
 
 void Drafting::cancelTyping(Session& session) {
-    if (typed_) session.cancel(*typed_);
-    typed_.reset();
+    if (m_typed) session.cancel(*m_typed);
+    m_typed.reset();
 }
 
 const Drafting::Carried* Drafting::carries(const Document& doc, PanelId panel, DragPhase phase) {
@@ -149,17 +149,17 @@ const Drafting::Carried* Drafting::carries(const Document& doc, PanelId panel, D
     if (phase == DragPhase::Begin) {
         const Panel& placed = doc.get(panel);
         std::vector<PanelId> panels = selection.has(panel) ? selectedInOrder(doc, selection) : std::vector<PanelId>{panel};
-        carried_ = Carried{panel, std::move(panels), placed.at, placed.angle};
+        m_carried = Carried{panel, std::move(panels), placed.at, placed.angle};
     }
-    if (!carried_ || carried_->grabbed != panel) return nullptr;
-    std::erase_if(carried_->panels, [&](PanelId one) { return !doc.contains(one); });
-    return &*carried_;
+    if (!m_carried || m_carried->grabbed != panel) return nullptr;
+    std::erase_if(m_carried->panels, [&](PanelId one) { return !doc.contains(one); });
+    return &*m_carried;
 }
 
 void Drafting::forget(const Document& doc) {
-    draggingCorners_ = false;
-    draggingHandle_ = false;
-    carried_.reset();
+    m_draggingCorners = false;
+    m_draggingHandle = false;
+    m_carried.reset();
     selection.corners.clear();
     letGoOfABarePanel();
     for (const PanelId gone : selection.panels())
@@ -330,7 +330,7 @@ Outcome Drafting::on(Session& session, const SelectSeams& g) {
 }
 
 void Drafting::enter(SelectionMode chosen) {
-    mode_ = chosen;
+    m_mode = chosen;
     if (chosen != SelectionMode::Edge) selection.edges.clear(), selection.lines.clear();
     if (chosen != SelectionMode::Seam) selection.seams.clear();
     if (chosen == SelectionMode::Panel) {
@@ -348,14 +348,14 @@ void Drafting::enter(SelectionMode chosen) {
 
 // Left selected, such a panel would be removed by the next Delete, which is meant for corners.
 void Drafting::letGoOfABarePanel() {
-    if (mode_ == SelectionMode::Corner && selection.corners.empty()) selection = {};
+    if (m_mode == SelectionMode::Corner && selection.corners.empty()) selection = {};
 }
 
 void Drafting::use(Tool chosen) {
     tool = chosen;
-    placing_.reset();  // another tool, or the tool chosen anew, drops what was to be placed
-    along_.clear();    // and the spots clicked for a tape
-    if (gizmoOf(chosen) && mode_ != SelectionMode::Panel) enter(SelectionMode::Panel);
+    m_placing.reset();  // another tool, or the tool chosen anew, drops what was to be placed
+    m_along.clear();    // and the spots clicked for a tape
+    if (gizmoOf(chosen) && m_mode != SelectionMode::Panel) enter(SelectionMode::Panel);
 }
 
 Outcome Drafting::on(Session&, const ChooseMode& g) {
@@ -376,7 +376,7 @@ Outcome Drafting::on(Session& session, const SelectCorners& g) {
     }
     if (picked) {
         // The panel mode shows the corners of one panel only.
-        if (mode_ != SelectionMode::Corner) std::erase_if(chosen, [&](const PanelCorner& one) { return !(one.panel == *picked); });
+        if (m_mode != SelectionMode::Corner) std::erase_if(chosen, [&](const PanelCorner& one) { return !(one.panel == *picked); });
         // Shown: the panel of the corner picked last, or if that was taken out, of one still selected.
         if (!chosen.empty() && !std::ranges::contains(chosen, *picked, &PanelCorner::panel)) picked = chosen.back().panel;
         show(doc, *picked);
@@ -545,11 +545,11 @@ LineEnd lineEnd(const Document& doc, PanelId panel, const ClickedPlace& place) {
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
     tool = Tool::Select;                                              // to drag the new corner straight away,
-    if (mode_ != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
+    if (m_mode != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
     const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
-    if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
+    if (m_mode == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
     outcome.notice = "Drag the point to move it. Double-click it to type how far it is from the corner.";
     return outcome;
 }
@@ -677,7 +677,7 @@ Outcome Drafting::on(Session& session, const EditCrease& g) {
         if (!taken(made, outcome)) return outcome;
         crease = made->crease;
     }
-    if (mode_ == SelectionMode::Panel) show(session.document(), g.panel);
+    if (m_mode == SelectionMode::Panel) show(session.document(), g.panel);
     outcome.notice = creaseNumbers;
     outcome.setCrease = creaseField(*crease, {g.panel, g.line}, found.ofPleat);
     return outcome;
@@ -746,22 +746,22 @@ Outcome Drafting::on(Session& session, const MeasureAt& g) {
         return outcome;
     }
     const Document& doc = session.document();
-    if (placing_ && !doc.contains(*placing_)) placing_.reset();
+    if (m_placing && !doc.contains(*m_placing)) m_placing.reset();
     std::vector<SurfaceSpot> spots{*g.spot};
     if (along) {
-        along_.push_back(*g.spot);
-        if (along_.size() < 2 || (g.more && along_.size() < mostSpotsOfAMeasurement)) {
-            outcome.notice = std::format("{} spot{} so far. Click where the tape ends; Ctrl-click to go through another spot first. Escape starts again.", along_.size(),
-                                         along_.size() == 1 ? "" : "s");
+        m_along.push_back(*g.spot);
+        if (m_along.size() < 2 || (g.more && m_along.size() < mostSpotsOfAMeasurement)) {
+            outcome.notice = std::format("{} spot{} so far. Click where the tape ends; Ctrl-click to go through another spot first. Escape starts again.", m_along.size(),
+                                         m_along.size() == 1 ? "" : "s");
             return outcome;
         }
-        spots = std::move(along_);
-        along_.clear();
+        spots = std::move(m_along);
+        m_along.clear();
     }
-    std::optional<MeasurementId> done = placing_;
-    if (placing_) {
-        if (!taken(session.run(PlaceMeasurement{*placing_, spots, g.lie}), outcome)) return outcome;
-        placing_.reset();
+    std::optional<MeasurementId> done = m_placing;
+    if (m_placing) {
+        if (!taken(session.run(PlaceMeasurement{*m_placing, spots, g.lie}), outcome)) return outcome;
+        m_placing.reset();
     } else {
         const auto added = session.run(AddMeasurement{spots, g.lie});
         if (!taken(added, outcome)) return outcome;
@@ -778,7 +778,7 @@ Outcome Drafting::on(Session& session, const PlaceAgain& g) {
     if (!session.document().contains(g.measurement)) return outcome;
     const Measurement& measured = session.document().get(g.measurement);
     use(measured.lie == TapeLie::Along ? Tool::MeasureAlong : Tool::Measure);
-    placing_ = g.measurement;
+    m_placing = g.measurement;
     outcome.notice = measured.lie == TapeLie::Along
                          ? std::format("Click the body where {} begins, then where it ends. Ctrl-click adds a spot on the way.", measured.name)
                          : std::format("Click the body where {} is measured. Shift-click measures straight across a limb.", measured.name);
@@ -803,8 +803,8 @@ Outcome Drafting::on(Session& session, const ScalePanel& g) {
     if (!carried) return outcome;
     if (g.x == 1.0 && g.y == 1.0) {
         // A drag that is where it began has changed nothing: no layer and no undo step.
-        if (dragged_) session.cancel(*dragged_);
-        dragged_.reset();
+        if (m_dragged) session.cancel(*m_dragged);
+        m_dragged.reset();
     } else {
         taken(session.preview(dragIn(session), ScalePanels{carried->panels, g.x, g.y}), outcome);
     }
@@ -850,10 +850,10 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
 
     if (g.phase == DragPhase::Begin) {
         const auto movable = movableCorners(session.document(), session.editor().shapes(), grabbed, Vec2{});
-        draggingCorners_ = movable.has_value();
+        m_draggingCorners = movable.has_value();
         if (!movable) refuse(outcome, movable.error());  // a formula places them
     }
-    if (!draggingCorners_) return outcome;
+    if (!m_draggingCorners) return outcome;
     // Held to one axis, the other coordinate is not moved at all, whatever the pointer does.
     const Vec2 by{g.along == Along::Y ? 0.0 : g.by.x, g.along == Along::X ? 0.0 : g.by.y};
     // Refused, for instance, for the only point of a whole circle.
@@ -867,10 +867,10 @@ Outcome Drafting::on(Session& session, const MoveHandle& g) {
     if (!doc.contains(g.panel)) return outcome;
     if (g.phase == DragPhase::Begin) {
         const std::string why = handleLock(doc, g.panel, g.edge, g.endHandle);
-        draggingHandle_ = why.empty();
+        m_draggingHandle = why.empty();
         outcome.notice = why;
     }
-    if (!draggingHandle_) return outcome;
+    if (!m_draggingHandle) return outcome;
     taken(session.preview(dragIn(session), MoveCurveHandle{g.panel, g.edge, g.endHandle, g.by}), outcome);
     return outcome;
 }
@@ -883,11 +883,11 @@ Outcome Drafting::on(Session& session, const MoveLineBend& g) {
         // Whether it can be bent at all: drawn by the Line tool, and not by a formula.
         const LineBetween* between = doc.contains(g.line.op) ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
         const bool formula = between && !asNumber(between->bulge);
-        draggingHandle_ = between && !formula;
+        m_draggingHandle = between && !formula;
         if (!between) outcome.notice = "This line was drawn by another layer, so it stays straight.";
         if (formula) outcome.notice = "Locked: this line's bulge comes from a formula. Change the formula in its layer.";
     }
-    if (!draggingHandle_) return outcome;
+    if (!m_draggingHandle) return outcome;
     taken(session.preview(dragIn(session), BendLine{g.panel, g.line, inOwn(doc, g.panel, g.to)}), outcome);
     return outcome;
 }
@@ -900,12 +900,12 @@ Outcome Drafting::on(Session& session, const MoveLineEndTo& g) {
         // Locked where it ends by a formula, or drawn by another layer or panel: the first step says why, and the rest do nothing.
         const LineBetween* between = doc.contains(g.line.op) && doc.panelOf(g.line.op) == g.panel ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
         const Offset* const offset = !between ? nullptr : g.end == LineBetween::Corner::Start ? &between->fromOffset : &between->toOffset;
-        draggingHandle_ = offset && asNumber(offset->x) && asNumber(offset->y);
-        if (mode_ != SelectionMode::Edge) {
+        m_draggingHandle = offset && asNumber(offset->x) && asNumber(offset->y);
+        if (m_mode != SelectionMode::Edge) {
             show(doc, g.panel);
             selection.corners = {{g.panel, cornerOf(g.line.op, g.end)}};
         }
-    } else if (!draggingHandle_) {
+    } else if (!m_draggingHandle) {
         return outcome;
     }
     taken(session.preview(dragIn(session), MoveLineEnd{g.panel, g.line, g.end, lineEnd(doc, g.panel, g.to)}), outcome);
@@ -918,10 +918,10 @@ Outcome Drafting::on(Session& session, const MoveEdgeBend& g) {
     if (!doc.contains(g.panel)) return outcome;
     if (g.phase == DragPhase::Begin) {
         const std::optional<std::string> why = bulgeLock(doc, g.panel, g.edge);
-        draggingHandle_ = why && why->empty();
+        m_draggingHandle = why && why->empty();
         if (why && !why->empty()) outcome.notice = *why;
     }
-    if (!draggingHandle_) return outcome;
+    if (!m_draggingHandle) return outcome;
     taken(session.preview(dragIn(session), ArcEdge{g.panel, g.edge, inOwn(doc, g.panel, g.to)}), outcome);
     return outcome;
 }
@@ -1128,7 +1128,7 @@ Outcome Drafting::on(Session& session, const CopySelection&) {
         refuse(outcome, "Nothing to copy. Click a panel first, then press Ctrl+C.");
         return outcome;
     }
-    copied_ = panels;
+    m_copied = panels;
     outcome.notice = panels.size() == 1 ? std::format("Copied {}. Press Ctrl+V to paste it where the pointer is.", doc.get(panels.front()).name)
                                         : std::format("Copied {} panels. Press Ctrl+V to paste them where the pointer is.", panels.size());
     return outcome;
@@ -1149,25 +1149,25 @@ Outcome Drafting::on(Session& session, const PastePanel& g) {
     Outcome outcome;
     if (g.phase != DragPhase::Begin) {
         // The copies follow the pointer from where they were pasted.
-        if (!carried_ || !g.at) return outcome;
-        const MovePanels follow{carried_->panels, *g.at - carried_->at};
+        if (!m_carried || !g.at) return outcome;
+        const MovePanels follow{m_carried->panels, *g.at - m_carried->at};
         taken(session.preview(dragIn(session), follow), outcome);
         return outcome;
     }
-    if (copied_.empty()) {
+    if (m_copied.empty()) {
         refuse(outcome, "Nothing has been copied. Select a panel and press Ctrl+C first.");
         return outcome;
     }
     // Panels deleted since they were copied are left out.
-    const std::size_t copiedBefore = copied_.size();
-    std::erase_if(copied_, [&](PanelId panel) { return !session.document().contains(panel); });
-    if (copied_.empty()) {
+    const std::size_t copiedBefore = m_copied.size();
+    std::erase_if(m_copied, [&](PanelId panel) { return !session.document().contains(panel); });
+    if (m_copied.empty()) {
         refuse(outcome, copiedBefore == 1 ? "The panel that was copied is gone. Select a panel and press Ctrl+C again."
                                           : "The panels that were copied are gone. Select a panel and press Ctrl+C again.");
         return outcome;
     }
-    const std::vector<PanelId> made = add(session, {.panels = copied_, .how = Follow::Copy, .at = g.at}, outcome, g.at ? std::optional(dragIn(session)) : std::nullopt);
-    if (g.at && !made.empty()) carried_ = Carried{made.front(), made, *g.at, 0.0};
+    const std::vector<PanelId> made = add(session, {.panels = m_copied, .how = Follow::Copy, .at = g.at}, outcome, g.at ? std::optional(dragIn(session)) : std::nullopt);
+    if (g.at && !made.empty()) m_carried = Carried{made.front(), made, *g.at, 0.0};
     return outcome;
 }
 

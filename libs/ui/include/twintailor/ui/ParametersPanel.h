@@ -64,9 +64,9 @@ signals:
 
 private:
     void showMeasurements(const Document& doc);
-    QGridLayout* grid_;
-    QVBoxLayout* measured_;
-    QLabel* measuredTitle_ = nullptr;
+    QGridLayout* m_grid;
+    QVBoxLayout* m_measured;
+    QLabel* m_measuredTitle = nullptr;
     struct MeasureRow {
         MeasurementId measurement;
         QWidget* row = nullptr;
@@ -77,7 +77,7 @@ private:
         QToolButton* place = nullptr;
         QToolButton* bin = nullptr;
     };
-    std::vector<MeasureRow> measures_;
+    std::vector<MeasureRow> m_measures;
     struct Row {
         Param parameter;
         NameField* name = nullptr;
@@ -85,7 +85,7 @@ private:
         ValueField* field = nullptr;
         QLabel* problem = nullptr;
     };
-    std::vector<Row> rows_;
+    std::vector<Row> m_rows;
 };
 
 } // namespace twintailor::ui

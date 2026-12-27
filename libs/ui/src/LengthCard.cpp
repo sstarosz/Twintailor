@@ -22,42 +22,42 @@ LengthCard::LengthCard(QWidget* parent) : CardFor("length", {}, parent) {
     // A length that is a parameter alone is typed as the parameter: its name stands before the number.
     QFrame* number = addFrame(bar, "=");
     number->setMinimumWidth(110);
-    named_ = number->findChild<QLabel*>();
-    named_->setObjectName("lengthNamed");
-    field_ = addField(number, Unit::Length, "lengthEditor", "Type a length, or press on the number and pull sideways to change it.\nShift: faster · Alt: finer");
-    scope_ = new QComboBox(this);
-    scope_->setObjectName("lengthScope");
-    scope_->setFocusPolicy(Qt::ClickFocus);
-    takeWheelOnlyWithFocus(*scope_);
-    scope_->addItems({"Edge only", "Shape's setting"});
-    scope_->setToolTip("Edge only: this edge gets a length of its own and the rest of the shape keeps its setting.\n"
-                       "The shape's setting: the shape sets this edge, and the edge opposite it with it.");
-    bar->addWidget(scope_);
+    m_named = number->findChild<QLabel*>();
+    m_named->setObjectName("lengthNamed");
+    m_field = addField(number, Unit::Length, "lengthEditor", "Type a length, or press on the number and pull sideways to change it.\nShift: faster · Alt: finer");
+    m_scope = new QComboBox(this);
+    m_scope->setObjectName("lengthScope");
+    m_scope->setFocusPolicy(Qt::ClickFocus);
+    takeWheelOnlyWithFocus(*m_scope);
+    m_scope->addItems({"Edge only", "Shape's setting"});
+    m_scope->setToolTip("Edge only: this edge gets a length of its own and the rest of the shape keeps its setting.\n"
+                        "The shape's setting: the shape sets this edge, and the edge opposite it with it.");
+    bar->addWidget(m_scope);
     addApplyAndCancel(bar, "Cancel · Esc");
-    connect(scope_, &QComboBox::activated, this, [this](int chosen) {
-        if (what_) emit scopeChosen(chosen == 0);
-        field_->setFocus();
+    connect(m_scope, &QComboBox::activated, this, [this](int chosen) {
+        if (m_what) emit scopeChosen(chosen == 0);
+        m_field->setFocus();
     });
 }
 
 void LengthCard::open(const session::Outcome::LengthField& what, const QString& text) {
-    what_ = what;
-    caption_->setText(QString::fromStdString(what.caption));
+    m_what = what;
+    m_caption->setText(QString::fromStdString(what.caption));
     const QString name = QString::fromStdString(what.parameterName);
-    named_->setText(name + " =");
-    named_->setToolTip(QString("This length is %1. What you type is %1's value: the edge keeps its name, and everything that uses %1 follows.").arg(name));
-    named_->setVisible(what.parameter.has_value());
+    m_named->setText(name + " =");
+    m_named->setToolTip(QString("This length is %1. What you type is %1's value: the edge keeps its name, and everything that uses %1 follows.").arg(name));
+    m_named->setVisible(what.parameter.has_value());
     {
-        const QSignalBlocker quiet(scope_);
-        scope_->setVisible(what.canSwitch);
-        scope_->setItemText(1, what.shapeSetting.empty() ? QString("Shape's setting") : "Shape's " + QString::fromStdString(what.shapeSetting).toLower());
-        scope_->setCurrentIndex(what.ownLength ? 0 : 1);
+        const QSignalBlocker quiet(m_scope);
+        m_scope->setVisible(what.canSwitch);
+        m_scope->setItemText(1, what.shapeSetting.empty() ? QString("Shape's setting") : "Shape's " + QString::fromStdString(what.shapeSetting).toLower());
+        m_scope->setCurrentIndex(what.ownLength ? 0 : 1);
     }
-    put(field_, what.field, Limits::any(), text);
-    openAt(*field_);
+    put(m_field, what.field, Limits::any(), text);
+    openAt(*m_field);
 }
 
-QLineEdit* LengthCard::field() const { return field_; }
+QLineEdit* LengthCard::field() const { return m_field; }
 
 void LengthCard::leave() { cancel(); }
 

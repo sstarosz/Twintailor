@@ -18,9 +18,9 @@ namespace twintailor::sim {
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour, const std::atomic<bool>* stop) : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, behaviour, stop)) {}
 
-Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : solver_(std::move(solver)) {}
+Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver)) {}
 
-Cloth::Cloth(const Cloth& other) : solver_(std::make_unique<xpbd::Solver>(*other.solver_)), waiting_(other.waiting_) {}
+Cloth::Cloth(const Cloth& other) : m_solver(std::make_unique<xpbd::Solver>(*other.m_solver)), m_waiting(other.m_waiting) {}
 Cloth& Cloth::operator=(const Cloth& other) {
     if (this != &other) *this = Cloth(other);
     return *this;
@@ -29,33 +29,33 @@ Cloth::Cloth(Cloth&&) noexcept = default;
 Cloth& Cloth::operator=(Cloth&&) noexcept = default;
 Cloth::~Cloth() = default;
 
-void Cloth::pin(uint32_t panel, uint32_t point) { solver_->pin(panel, point); }
-void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { solver_->hold(panel, point, to); }
-void Cloth::letGo() { solver_->letGo(); }
-bool Cloth::holding() const { return solver_->holding(); }
-void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop) { solver_->leaveOut(panels, frozen, stop); }
-void Cloth::step(const Body& body, const std::atomic<bool>* stop) { solver_->step(body, stop); }
+void Cloth::pin(uint32_t panel, uint32_t point) { m_solver->pin(panel, point); }
+void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { m_solver->hold(panel, point, to); }
+void Cloth::letGo() { m_solver->letGo(); }
+bool Cloth::holding() const { return m_solver->holding(); }
+void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop) { m_solver->leaveOut(panels, frozen, stop); }
+void Cloth::step(const Body& body, const std::atomic<bool>* stop) { m_solver->step(body, stop); }
 
-const Placement& Cloth::positions() const { return solver_->positions(); }
-double Cloth::time() const { return solver_->time(); }
-double Cloth::fastest() const { return solver_->fastest(); }
-bool Cloth::sewing() const { return solver_->sewing(); }
-std::vector<uint32_t> Cloth::draped() const { return solver_->draped(); }
-bool Cloth::isDraped(uint32_t panel) const { return solver_->isDraped(panel); }
-const std::vector<OpenSeam>& Cloth::openSeams() const { return solver_->openSeams(); }
-bool Cloth::sound() const { return solver_->sound(); }
-int Cloth::substeps() const { return solver_->substeps(); }
+const Placement& Cloth::positions() const { return m_solver->positions(); }
+double Cloth::time() const { return m_solver->time(); }
+double Cloth::fastest() const { return m_solver->fastest(); }
+bool Cloth::sewing() const { return m_solver->sewing(); }
+std::vector<uint32_t> Cloth::draped() const { return m_solver->draped(); }
+bool Cloth::isDraped(uint32_t panel) const { return m_solver->isDraped(panel); }
+const std::vector<OpenSeam>& Cloth::openSeams() const { return m_solver->openSeams(); }
+bool Cloth::sound() const { return m_solver->sound(); }
+int Cloth::substeps() const { return m_solver->substeps(); }
 void Cloth::going(Going& into) const {
     into.speeds.resize(positions().size());
-    for (std::size_t p = 0; p < into.speeds.size(); ++p) into.speeds[p].assign_range(solver_->speeds(p));
-    solver_->triedSoFar(into.eagerness, into.pushedOut);
-    solver_->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
-    solver_->searched(into.searchedAt, into.searchedWithin);
-    solver_->wentOn(into.stopped, into.goesWith);
-    solver_->skinFound(into.skinFoundAt);
+    for (std::size_t p = 0; p < into.speeds.size(); ++p) into.speeds[p].assign_range(m_solver->speeds(p));
+    m_solver->triedSoFar(into.eagerness, into.pushedOut);
+    m_solver->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
+    m_solver->searched(into.searchedAt, into.searchedWithin);
+    m_solver->wentOn(into.stopped, into.goesWith);
+    m_solver->skinFound(into.skinFoundAt);
 }
-const StepTimes& Cloth::lastStep() const { return solver_->lastStep(); }
-std::vector<std::vector<float>> Cloth::watched(Watched what) const { return solver_->watched(what); }
+const StepTimes& Cloth::lastStep() const { return m_solver->lastStep(); }
+std::vector<std::vector<float>> Cloth::watched(Watched what) const { return m_solver->watched(what); }
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going) {
     std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
@@ -67,15 +67,15 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
                      const Going& going) {
     const Drape start{.at = positions, .speed = going.speeds, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
     Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
-    cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
-    cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
-    cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
-    cloth.solver_->goOnAsItWent(going.stopped, going.goesWith);
-    cloth.solver_->findSkinFirst(going.skinFoundAt);
+    cloth.m_solver->goOnTrying(going.eagerness, going.pushedOut);
+    cloth.m_solver->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
+    cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
+    cloth.m_solver->goOnAsItWent(going.stopped, going.goesWith);
+    cloth.m_solver->findSkinFirst(going.skinFoundAt);
     if (!sewn) return cloth;
-    cloth.solver_->countAsSewn();
+    cloth.m_solver->countAsSewn();
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
-        if (!std::ranges::contains(draped, p)) cloth.solver_->neverHung(p);
+        if (!std::ranges::contains(draped, p)) cloth.m_solver->neverHung(p);
     return cloth;
 }
 
@@ -85,12 +85,12 @@ Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) con
     for (const Moved& m : moved) {
         const auto found = std::ranges::find(mesh.panels, m.panel, &PanelMesh::panel);
         if (found == mesh.panels.end()) continue;
-        for (Waiting& kept : cloth.waiting_)
+        for (Waiting& kept : cloth.m_waiting)
             if (kept.mesh.panel == m.panel)
                 for (Vec3& at : kept.at) at = m.motion(at);
-        cloth.solver_->carry(static_cast<std::size_t>(found - mesh.panels.begin()), m.motion);
+        cloth.m_solver->carry(static_cast<std::size_t>(found - mesh.panels.begin()), m.motion);
     }
-    cloth.solver_->drawSeamsInAgain(solver_->closedAfterAChange());
+    cloth.m_solver->drawSeamsInAgain(m_solver->closedAfterAChange());
     return cloth;
 }
 
@@ -131,13 +131,13 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         if (hasCloth(old)) {
             was = &*earlier;
             wasAt = before.positions()[old].data();
-            wasSpeed = before.solver_->speeds(old).data();
-            wasDraped = before.solver_->isDraped(old);
+            wasSpeed = before.m_solver->speeds(old).data();
+            wasDraped = before.m_solver->isDraped(old);
             wasJustNow = true;
-            start.put[p] = motion == moved.end() ? before.solver_->put(old) : Put::Carried;
+            start.put[p] = motion == moved.end() ? before.m_solver->put(old) : Put::Carried;
         } else {
-            const auto kept = std::ranges::find(before.waiting_, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
-            if (kept != before.waiting_.end()) {
+            const auto kept = std::ranges::find(before.m_waiting, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
+            if (kept != before.m_waiting.end()) {
                 was = &kept->mesh;
                 wasAt = kept->at.data();
                 wasDraped = kept->draped;
@@ -159,7 +159,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             for (std::size_t q = 0; q < beforeMesh.panels.size(); ++q) {
                 const PanelMesh& other = beforeMesh.panels[q];
                 if (other.panel == panel.panel || other.whole != panel.whole || !hasCloth(q)) continue;
-                pieces.push_back({&other, before.positions()[q].data(), before.solver_->speeds(q).data(), before.solver_->isDraped(q)});
+                pieces.push_back({&other, before.positions()[q].data(), before.m_solver->speeds(q).data(), before.m_solver->isDraped(q)});
             }
         if (!was && pieces.empty()) continue;  // new cloth, where it is arranged
         if (!was) {
@@ -232,30 +232,30 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             start.speed[p][i] = motion->motion.turned(start.speed[p][i]);
         }
     }
-    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.solver_->behaviour()));
-    cloth.waiting_ = std::move(waiting);
+    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.m_solver->behaviour()));
+    cloth.m_waiting = std::move(waiting);
     // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
     std::vector<uint32_t> out, frozen;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) - beforeMesh.panels.begin());
         if (old >= before.positions().size()) continue;
-        if (before.solver_->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
-        else if (before.solver_->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
+        if (before.m_solver->isLeftOut(old)) out.push_back(static_cast<uint32_t>(p));
+        else if (before.m_solver->isFrozen(old)) frozen.push_back(static_cast<uint32_t>(p));
         else continue;
-        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) cloth.solver_->neverHung(static_cast<uint32_t>(p));
+        if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) cloth.m_solver->neverHung(static_cast<uint32_t>(p));
     }
-    cloth.solver_->leaveOut(out, frozen);
-    cloth.solver_->keepClosedSeams(before.solver_->closedAfterAChange());
+    cloth.m_solver->leaveOut(out, frozen);
+    cloth.m_solver->keepClosedSeams(before.m_solver->closedAfterAChange());
     // Made anew the same, as after undo: what could not be pushed out before is not tried at full strength again, and
     // what is near what is as it was found.
     if (mesh == beforeMesh) {
         Going going;
         before.going(going);
-        cloth.solver_->goOnTrying(going.eagerness, going.pushedOut);
-        cloth.solver_->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
-        cloth.solver_->searchFirst(going.searchedAt, going.searchedWithin);
-        cloth.solver_->goOnAsItWent(going.stopped, going.goesWith);
-        cloth.solver_->findSkinFirst(going.skinFoundAt);
+        cloth.m_solver->goOnTrying(going.eagerness, going.pushedOut);
+        cloth.m_solver->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
+        cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
+        cloth.m_solver->goOnAsItWent(going.stopped, going.goesWith);
+        cloth.m_solver->findSkinFirst(going.skinFoundAt);
     }
     return cloth;
 }

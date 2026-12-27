@@ -21,7 +21,7 @@ public:
 private:
     friend struct ExprAccess;
     explicit Expr(std::shared_ptr<const ExprNode> node);
-    std::shared_ptr<const ExprNode> node_;
+    std::shared_ptr<const ExprNode> m_node;
 };
 
 // The number, if the formula is nothing but a number typed in; empty if it

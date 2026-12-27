@@ -13,12 +13,12 @@ public:
 
     // Shows the card for this corner, with where it is now; x is selected for typing.
     void open(const session::Outcome::CornerField& what, const QString& x, const QString& y);
-    ValueField* xField() const { return x_; }
-    ValueField* yField() const { return y_; }
+    ValueField* xField() const { return m_x; }
+    ValueField* yField() const { return m_y; }
 
 private:
-    ValueField* x_ = nullptr;
-    ValueField* y_ = nullptr;
+    ValueField* m_x = nullptr;
+    ValueField* m_y = nullptr;
 };
 
 } // namespace twintailor::ui

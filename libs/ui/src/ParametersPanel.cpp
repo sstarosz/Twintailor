@@ -32,20 +32,20 @@ namespace {
 // A measurement's row: it tells when the pointer comes onto it and leaves it.
 class PointedRow : public QWidget {
 public:
-    PointedRow(std::function<void(bool)> pointed, QWidget* parent) : QWidget(parent), pointed_(std::move(pointed)) {}
+    PointedRow(std::function<void(bool)> pointed, QWidget* parent) : QWidget(parent), m_pointed(std::move(pointed)) {}
 
 protected:
     void enterEvent(QEnterEvent* event) override {
-        pointed_(true);
+        m_pointed(true);
         QWidget::enterEvent(event);
     }
     void leaveEvent(QEvent* event) override {
-        pointed_(false);
+        m_pointed(false);
         QWidget::leaveEvent(event);
     }
 
 private:
-    std::function<void(bool)> pointed_;
+    std::function<void(bool)> m_pointed;
 };
 
 // A widget of the row that shows `id`; null if none does.
@@ -72,26 +72,26 @@ ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
     top->addStretch(1);
     top->addWidget(add);
     column->addLayout(top);
-    grid_ = new QGridLayout();
-    grid_->setHorizontalSpacing(6);
-    grid_->setVerticalSpacing(3);
-    grid_->setColumnStretch(0, 1);
-    column->addLayout(grid_);
-    measuredTitle_ = new QLabel("Measurements", this);
-    measuredTitle_->setStyleSheet(theme::textColour(theme::quiet));
-    measuredTitle_->hide();
-    column->addWidget(measuredTitle_);
-    measured_ = new QVBoxLayout();
-    measured_->setSpacing(3);
-    column->addLayout(measured_);
+    m_grid = new QGridLayout();
+    m_grid->setHorizontalSpacing(6);
+    m_grid->setVerticalSpacing(3);
+    m_grid->setColumnStretch(0, 1);
+    column->addLayout(m_grid);
+    m_measuredTitle = new QLabel("Measurements", this);
+    m_measuredTitle->setStyleSheet(theme::textColour(theme::quiet));
+    m_measuredTitle->hide();
+    column->addWidget(m_measuredTitle);
+    m_measured = new QVBoxLayout();
+    m_measured->setSpacing(3);
+    column->addLayout(m_measured);
     column->addStretch(1);
 }
 
 void ParametersPanel::showMeasurements(const Document& doc) {
     const std::vector<MeasurementId> measurements = doc.measurements();
-    if (!std::ranges::equal(measurements, measures_, {}, {}, &MeasureRow::measurement)) {
-        for (const MeasureRow& row : measures_) retire(row.row);
-        measures_.clear();
+    if (!std::ranges::equal(measurements, m_measures, {}, {}, &MeasureRow::measurement)) {
+        for (const MeasureRow& row : m_measures) retire(row.row);
+        m_measures.clear();
         emit measurementPointed(std::nullopt);  // the row pointed at may be gone
         for (const MeasurementId id : measurements) {
             MeasureRow made{.measurement = id};
@@ -128,12 +128,12 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
             for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) across->addWidget(widget);
-            measured_->addWidget(made.row);
-            measures_.push_back(made);
+            m_measured->addWidget(made.row);
+            m_measures.push_back(made);
         }
     }
-    measuredTitle_->setVisible(!measures_.empty());
-    for (const MeasureRow& row : measures_) {
+    m_measuredTitle->setVisible(!m_measures.empty());
+    for (const MeasureRow& row : m_measures) {
         const Measurement& measured = doc.get(row.measurement);
         row.name->showName(QString::fromStdString(measured.name));
         row.length->setText(QString::fromStdString(formatValue(measured.length, Unit::Length) + (measured.ease == 0.0 ? "" : "  " + formatValue(measured.eased(), Unit::Length))));
@@ -149,26 +149,26 @@ void ParametersPanel::showMeasurements(const Document& doc) {
     }
 }
 
-QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::name); }
-QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::length); }
-QLineEdit* ParametersPanel::easeField(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::ease); }
-QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::lie); }
-QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::place); }
-QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const { return partOf(measures_, measurement, &MeasureRow::measurement, &MeasureRow::bin); }
+QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::name); }
+QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::length); }
+QLineEdit* ParametersPanel::easeField(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::ease); }
+QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::lie); }
+QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::place); }
+QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const { return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::bin); }
 
 void ParametersPanel::show(const Document& doc, const Result& shapes) {
     showMeasurements(doc);
     const std::vector<Param> parameters = doc.parameters();
     // The rows are made again only when the list itself changed.
-    bool same = parameters.size() == rows_.size();
+    bool same = parameters.size() == m_rows.size();
     for (std::size_t i = 0; same && i < parameters.size(); ++i)
-        same = rows_[i].parameter == parameters[i] && rows_[i].field->unit() == doc.get(parameters[i]).unit;
+        same = m_rows[i].parameter == parameters[i] && m_rows[i].field->unit() == doc.get(parameters[i]).unit;
     if (!same) {
-        while (const QLayoutItem* item = grid_->takeAt(0)) {
+        while (const QLayoutItem* item = m_grid->takeAt(0)) {
             retire(item->widget());
             delete item;
         }
-        rows_.clear();
+        m_rows.clear();
         int row = 0;
         for (const Param parameter : parameters) {
             auto* name = new NameField(this);
@@ -196,19 +196,19 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             problem->setWordWrap(true);
             problem->setStyleSheet(theme::textColour(theme::error));
             problem->hide();
-            grid_->addWidget(name, row, 0);
-            grid_->addWidget(uses, row, 1);
-            grid_->addWidget(field, row, 2);
-            grid_->addWidget(copy, row, 3);
-            grid_->addWidget(bin, row, 4);
-            grid_->addWidget(problem, row + 1, 0, 1, 5);
-            rows_.push_back({parameter, name, uses, field, problem});
+            m_grid->addWidget(name, row, 0);
+            m_grid->addWidget(uses, row, 1);
+            m_grid->addWidget(field, row, 2);
+            m_grid->addWidget(copy, row, 3);
+            m_grid->addWidget(bin, row, 4);
+            m_grid->addWidget(problem, row + 1, 0, 1, 5);
+            m_rows.push_back({parameter, name, uses, field, problem});
             row += 2;
         }
     }
     const std::vector<std::pair<Param, std::size_t>> counted = fieldsUsing(doc);  // in the order of the rows
-    for (std::size_t i = 0; i < rows_.size(); ++i) {
-        const Row& row = rows_[i];
+    for (std::size_t i = 0; i < m_rows.size(); ++i) {
+        const Row& row = m_rows[i];
         const QString name = QString::fromStdString(doc.get(row.parameter).name);
         row.name->showName(name);
         row.name->setToolTip(name + "\nThe name formulas use: letters, digits and underscores, starting with a letter.");
@@ -229,11 +229,11 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
     }
 }
 
-ValueField* ParametersPanel::field(Param parameter) const { return partOf(rows_, parameter, &Row::parameter, &Row::field); }
-QLineEdit* ParametersPanel::nameField(Param parameter) const { return partOf(rows_, parameter, &Row::parameter, &Row::name); }
+ValueField* ParametersPanel::field(Param parameter) const { return partOf(m_rows, parameter, &Row::parameter, &Row::field); }
+QLineEdit* ParametersPanel::nameField(Param parameter) const { return partOf(m_rows, parameter, &Row::parameter, &Row::name); }
 
 QString ParametersPanel::problemShown(Param parameter) const {
-    const Row* row = findBy(rows_, parameter, &Row::parameter);
+    const Row* row = findBy(m_rows, parameter, &Row::parameter);
     return row ? row->problem->text() : QString();
 }
 

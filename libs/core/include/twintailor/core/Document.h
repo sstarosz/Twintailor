@@ -224,9 +224,9 @@ class PanelCopy {
 public:
     PanelCopy(PanelId source, PanelId panel, std::vector<std::pair<OpId, OpId>> operations);
 
-    PanelId source() const { return source_; }
-    PanelId panel() const { return panel_; }
-    operator PanelId() const { return panel_; }
+    PanelId source() const { return m_source; }
+    PanelId panel() const { return m_panel; }
+    operator PanelId() const { return m_panel; }
 
     OpId operator[](OpId original) const;  // throws std::out_of_range if not part of the copy
     template <OperationType T>
@@ -234,9 +234,9 @@ public:
 
 private:
     friend class Document;  // remaps a seam's edges into the copy, where an edge of another panel stays
-    PanelId source_;
-    PanelId panel_;
-    std::vector<std::pair<OpId, OpId>> operations_;  // original -> copy
+    PanelId m_source;
+    PanelId m_panel;
+    std::vector<std::pair<OpId, OpId>> m_operations;  // original -> copy
 };
 
 // What Document::sewAsSource did: the seams it added, and how many of the source's seams it left out because
@@ -351,7 +351,7 @@ public:
     void remove(MeasurementId measurement);
 
     // ---- Reading -----------------------------------------------------------
-    const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
+    const std::shared_ptr<const Avatar>& avatar() const { return m_avatar; }
     std::vector<Param> parameters() const;
     std::vector<PanelId> panels() const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
@@ -429,13 +429,13 @@ private:
     PanelEntry& entry(PanelId panel);
     OperationEntry& entry(OpId operation);
 
-    std::vector<ParameterEntry> parameters_;
-    std::vector<PanelEntry> panels_;
-    std::vector<SeamEntry> seams_;
-    std::vector<MeasurementEntry> measurements_;
-    std::shared_ptr<const Avatar> avatar_;
-    std::vector<FabricEntry> fabrics_{FabricEntry{}};
-    uint32_t nextId_ = 1;
+    std::vector<ParameterEntry> m_parameters;
+    std::vector<PanelEntry> m_panels;
+    std::vector<SeamEntry> m_seams;
+    std::vector<MeasurementEntry> m_measurements;
+    std::shared_ptr<const Avatar> m_avatar;
+    std::vector<FabricEntry> m_fabrics{FabricEntry{}};
+    uint32_t m_nextId = 1;
 };
 
 } // namespace twintailor

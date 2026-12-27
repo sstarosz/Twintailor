@@ -191,30 +191,30 @@ double apart(Vec3 a, Vec3 b) { return length(a - b); }
 // The triangles that meet at each point of the body.
 class Around {
 public:
-    explicit Around(const BodySurface& body) : body_(body), first_(body.points.size() + 1, 0) {
+    explicit Around(const BodySurface& body) : m_body(body), m_first(body.points.size() + 1, 0) {
         const auto usable = [&](const std::array<std::uint32_t, 3>& t) { return std::ranges::all_of(t, [&](std::uint32_t i) { return i < body.points.size(); }); };
         for (const auto& t : body.triangles)
             if (usable(t))
-                for (const std::uint32_t i : t) ++first_[i + 1];
-        for (std::size_t i = 0; i < body.points.size(); ++i) first_[i + 1] += first_[i];
-        around_.resize(first_.back());
-        std::vector<std::uint32_t> next(first_.begin(), first_.end() - 1);
+                for (const std::uint32_t i : t) ++m_first[i + 1];
+        for (std::size_t i = 0; i < body.points.size(); ++i) m_first[i + 1] += m_first[i];
+        m_around.resize(m_first.back());
+        std::vector<std::uint32_t> next(m_first.begin(), m_first.end() - 1);
         for (std::uint32_t t = 0; t < body.triangles.size(); ++t)
             if (usable(body.triangles[t]))
-                for (const std::uint32_t i : body.triangles[t]) around_[next[i]++] = t;
+                for (const std::uint32_t i : body.triangles[t]) m_around[next[i]++] = t;
     }
     // The triangles of a point.
-    std::span<const std::uint32_t> of(std::uint32_t point) const { return {around_.data() + first_[point], around_.data() + first_[point + 1]}; }
+    std::span<const std::uint32_t> of(std::uint32_t point) const { return {m_around.data() + m_first[point], m_around.data() + m_first[point + 1]}; }
     // The triangles that have both points: the one or two beside an edge.
     template <class Each>
     void beside(std::uint32_t a, std::uint32_t b, const Each& each) const {
         for (const std::uint32_t t : of(a))
-            if (std::ranges::contains(body_.triangles[t], b)) each(t);
+            if (std::ranges::contains(m_body.triangles[t], b)) each(t);
     }
 
 private:
-    const BodySurface& body_;
-    std::vector<std::uint32_t> first_, around_;
+    const BodySurface& m_body;
+    std::vector<std::uint32_t> m_first, m_around;
 };
 
 // A point of the search: a corner of the body, or the k-th cut of the edge between two (a below b).

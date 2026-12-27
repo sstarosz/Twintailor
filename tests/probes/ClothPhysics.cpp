@@ -145,7 +145,7 @@ struct Setup {
 // A set-up as it runs: it is stepped and looked at, and what is seen is kept for the page.
 class Bench {
 public:
-    Bench(const Setup& setup, Case& into, int steps, int frames = framesShown) : into_(into), every_(std::max(1, steps / frames)) {
+    Bench(const Setup& setup, Case& into, int steps, int frames = framesShown) : m_into(into), m_every(std::max(1, steps / frames)) {
         mesh = sim::meshOf(setup.document, evaluate(setup.document));
         if (mesh.panels.size() != setup.laid.size()) throw std::runtime_error(into.name + ": a panel has no cloth.");
         sim::Placement start;
@@ -160,12 +160,12 @@ public:
         }
         for (const sim::PanelMesh& panel : mesh.panels) {
             if (panel.triangles.empty()) throw std::runtime_error(into.name + ": a panel has no triangles.");
-            const auto first = static_cast<uint32_t>(into.panels.empty() ? 0 : count_);
+            const auto first = static_cast<uint32_t>(into.panels.empty() ? 0 : m_count);
             into.panels.push_back(first);
             into.thick.push_back(panel.thickness);
-            firstTriangle_.push_back(into.triangles.size());
+            m_firstTriangle.push_back(into.triangles.size());
             for (const auto& t : panel.triangles) into.triangles.push_back({t[0] + first, t[1] + first, t[2] + first});
-            count_ += panel.points.size();
+            m_count += panel.points.size();
         }
         for (const sim::Stitch& s : mesh.stitches) into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
         if (!setup.body.points.empty()) body = sim::bodyFrom(setup.body);
@@ -174,17 +174,17 @@ public:
         cloth = std::make_unique<sim::Cloth>(mesh, start);
         for (const uint32_t p : setup.pinned)
             for (uint32_t i = 0; i < start[p].size(); ++i) cloth->pin(p, i);
-        into_.film.push_back(now());
+        m_into.film.push_back(now());
     }
     void step(int times = 1) {
         for (int i = 0; i < times; ++i) {
             const auto before = std::chrono::steady_clock::now();
             cloth->step(body);
-            spent_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
-            ++taken_;
+            m_spent += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
+            ++m_taken;
             keep();
         }
-        into_.milliseconds = spent_ / taken_;
+        m_into.milliseconds = m_spent / m_taken;
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -218,8 +218,8 @@ public:
         return static_cast<uint32_t>(std::ranges::min_element(at(panel), {}, [&](const Vec3& each) { return length(each - place); }) - at(panel).begin());
     }
     std::size_t crossings() const { return sim::testing::crossings(mesh, cloth->positions()); }
-    std::size_t skinThrough() const { return sim::testing::skinThrough(mesh, cloth->positions(), into_.body); }
-    std::size_t mostCrossings() const { return most_; }  // at any step so far
+    std::size_t skinThrough() const { return sim::testing::skinThrough(mesh, cloth->positions(), m_into.body); }
+    std::size_t mostCrossings() const { return m_most; }  // at any step so far
     double widestStitch() const {
         double widest = 0.0;
         for (const sim::Stitch& s : mesh.stitches) widest = std::max(widest, length(at(static_cast<uint32_t>(s.panelA))[s.pointA] - at(static_cast<uint32_t>(s.panelB))[s.pointB]));
@@ -238,32 +238,32 @@ private:
         Moment made{.time = cloth->time(), .points = {}, .raised = raised, .hand = held, .crossing = {}};
         for (const std::vector<Vec3>& panel : cloth->positions()) made.points.insert(made.points.end(), panel.begin(), panel.end());
         for (const auto& [one, other] : sim::testing::crossingPairs(mesh, cloth->positions()))
-            for (const auto& of : {one, other}) made.crossing.push_back(firstTriangle_[of.panel] + of.triangle);
+            for (const auto& of : {one, other}) made.crossing.push_back(m_firstTriangle[of.panel] + of.triangle);
         return made;
     }
     // A step is kept for the page when the cloth has moved since the last one kept, or when more cloth goes through
     // cloth than ever before. The newest step is always there, until the next takes its place.
     void keep() {
         if (!cloth->sound()) {  // the film ends with the last step that had places for all of it
-            into_.lost = true;
+            m_into.lost = true;
             return;
         }
         Moment made = now();
-        if (newestOnly_) into_.film.pop_back();
-        const Moment& from = into_.film.back();
+        if (m_newestOnly) m_into.film.pop_back();
+        const Moment& from = m_into.film.back();
         double moved = 0.0;
         for (std::size_t i = 0; i < made.points.size(); ++i) moved = std::max(moved, length(made.points[i] - from.points[i]));
         const std::size_t crossing = made.crossing.size() / 2;
-        newestOnly_ = !(moved > movesAFrame || (moved > hardlyMoves && taken_ % every_ == 0) || crossing > most_);
-        most_ = std::max(most_, crossing);
-        into_.film.push_back(std::move(made));
+        m_newestOnly = !(moved > movesAFrame || (moved > hardlyMoves && m_taken % m_every == 0) || crossing > m_most);
+        m_most = std::max(m_most, crossing);
+        m_into.film.push_back(std::move(made));
     }
-    Case& into_;
-    int every_ = 1, taken_ = 0;
-    double spent_ = 0.0;
-    std::size_t count_ = 0, most_ = 0;
-    bool newestOnly_ = false;  // the last frame is there only as the newest
-    std::vector<std::size_t> firstTriangle_;  // of each panel, in the case's triangles
+    Case& m_into;
+    int m_every = 1, m_taken = 0;
+    double m_spent = 0.0;
+    std::size_t m_count = 0, m_most = 0;
+    bool m_newestOnly = false;  // the last frame is there only as the newest
+    std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
 };
 
 std::string words(const char* how, double value) {
@@ -2522,35 +2522,35 @@ Case besideFiner(double particles) {
 // be lifted for it. Speeds are those from one step to the next, so a step's height is the one halfway.
 class Energy {
 public:
-    explicit Energy(const Bench& bench) : bench_(bench) {
+    explicit Energy(const Bench& bench) : m_bench(bench) {
         for (uint32_t p = 0; p < bench.mesh.panels.size(); ++p) {
-            std::vector<double>& of = area_.emplace_back(bench.at(p).size(), 0.0);
+            std::vector<double>& of = m_area.emplace_back(bench.at(p).size(), 0.0);
             for (const auto& t : bench.mesh.panels[p].triangles) {
                 const Vec2 a = bench.flat[p][t[1]] - bench.flat[p][t[0]], b = bench.flat[p][t[2]] - bench.flat[p][t[0]];
                 const double third = std::abs(a.x * b.y - a.y * b.x) / 6.0;
                 for (const uint32_t i : t) of[i] += third;
-                all_ += 3.0 * third;
+                m_all += 3.0 * third;
             }
         }
-        before_ = bench.cloth->positions();
+        m_before = bench.cloth->positions();
     }
     // In cm, over the step that was just taken. All panels are of one fabric.
     double now() {
         double sum = 0.0;
-        for (uint32_t p = 0; p < area_.size(); ++p)
-            for (std::size_t i = 0; i < area_[p].size(); ++i) {
-                const Vec3 at = bench_.at(p)[i], went = (at - before_[p][i]) * 60.0;
-                sum += area_[p][i] * ((at.y + before_[p][i].y) / 2.0 + dot(went, went) / (2.0 * gravity));
+        for (uint32_t p = 0; p < m_area.size(); ++p)
+            for (std::size_t i = 0; i < m_area[p].size(); ++i) {
+                const Vec3 at = m_bench.at(p)[i], went = (at - m_before[p][i]) * 60.0;
+                sum += m_area[p][i] * ((at.y + m_before[p][i].y) / 2.0 + dot(went, went) / (2.0 * gravity));
             }
-        before_ = bench_.cloth->positions();
-        return sum / all_;
+        m_before = m_bench.cloth->positions();
+        return sum / m_all;
     }
 
 private:
-    const Bench& bench_;
-    std::vector<std::vector<double>> area_;  // of the cloth round each particle
-    double all_ = 0.0;
-    sim::Placement before_;
+    const Bench& m_bench;
+    std::vector<std::vector<double>> m_area;  // of the cloth round each particle
+    double m_all = 0.0;
+    sim::Placement m_before;
 };
 
 // A hand leads a point of the cloth from where it is by `by`, holds it still for a second and lets go. Cloth that the hand

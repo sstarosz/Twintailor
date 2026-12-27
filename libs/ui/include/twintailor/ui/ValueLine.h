@@ -35,15 +35,15 @@ private:
     void point(const QMouseEvent& event);
     void showNow(std::vector<Value> values);
 
-    ValueField& field_;
-    std::vector<Value> values_;  // from the smallest to the largest
-    std::optional<double> pointed_;
+    ValueField& m_field;
+    std::vector<Value> m_values;  // from the smallest to the largest
+    std::optional<double> m_pointed;
     struct Press {
         double x = 0.0;
         bool moving = false;
         std::vector<Value> after{};
     };
-    std::optional<Press> press_;
+    std::optional<Press> m_press;
 };
 
 } // namespace twintailor::ui

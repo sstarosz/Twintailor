@@ -111,21 +111,21 @@ private:
     void showSeamRows();                    // the seams' eyes, and the one on "Seams"
     void showMeasurementRows();    // the measurements' eyes, and the one on "Measurements"
 
-    std::vector<PanelId> hidden_, inactive_, frozen_;
-    std::vector<SeamId> hiddenSeams_;
-    std::vector<MeasurementId> hiddenMeasurements_;
-    std::optional<QPoint> pointer_;  // in the viewport; none: it is elsewhere
-    bool onButton_ = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
+    std::vector<PanelId> m_hidden, m_inactive, m_frozen;
+    std::vector<SeamId> m_hiddenSeams;
+    std::vector<MeasurementId> m_hiddenMeasurements;
+    std::optional<QPoint> m_pointer;  // in the viewport; none: it is elsewhere
+    bool m_onButton = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
 
-    Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
-    QTreeWidgetItem* simulation_;
-    QTreeWidgetItem* fabrics_;
-    QTreeWidgetItem* body_;
-    QTreeWidgetItem* panels_;
-    QTreeWidgetItem* seams_;
-    QTreeWidgetItem* measurements_;
-    bool showing_ = false;  // set while the tree is filled, so that it reports nothing
-    std::string shown_;     // what the rows were made from: they are made again only when it changes
+    Body m_bodyNow{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
+    QTreeWidgetItem* m_simulation;
+    QTreeWidgetItem* m_fabrics;
+    QTreeWidgetItem* m_body;
+    QTreeWidgetItem* m_panels;
+    QTreeWidgetItem* m_seams;
+    QTreeWidgetItem* m_measurements;
+    bool m_showing = false;  // set while the tree is filled, so that it reports nothing
+    std::string m_shown;     // what the rows were made from: they are made again only when it changes
 };
 
 } // namespace twintailor::ui

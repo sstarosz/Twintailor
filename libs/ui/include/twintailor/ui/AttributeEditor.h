@@ -57,11 +57,11 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
               const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt,
               const std::vector<PanelId>& others = {});
-    QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
+    QCheckBox* groundBox() const { return m_ground; }  // for tests; hidden unless the simulation's settings are shown
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
-    QPushButton* frontColour() const { return front_; }  // hidden as a fabric's numbers are
-    QPushButton* backColour() const { return back_; }
-    QComboBox* panelFabric() const { return panelFabric_; }  // first "none chosen", then the document's fabrics
+    QPushButton* frontColour() const { return m_front; }  // hidden as a fabric's numbers are
+    QPushButton* backColour() const { return m_back; }
+    QComboBox* panelFabric() const { return m_panelFabric; }  // first "none chosen", then the document's fabrics
     // How many particles, triangles and stitches the cloth of the selected panels
     // has now; none while they have no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -85,13 +85,13 @@ public:
     // What "+ Add operation" offers now, and choosing one as from its menu.
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
-    std::vector<SeamId> seamsShown() const { return seams_; }
+    std::vector<SeamId> seamsShown() const { return m_seams; }
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
-    ValueField* particleDistance() const { return distance_; }
-    ValueField* wearOrder() const { return wearOrder_; }
-    ValueField* grain() const { return grain_; }
+    ValueField* particleDistance() const { return m_distance; }
+    ValueField* wearOrder() const { return m_wearOrder; }
+    ValueField* grain() const { return m_grain; }
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
@@ -168,9 +168,9 @@ private:
     // The cards of the seams that touch `own`; with none, of the selected ones.
     void rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected = {});
     void hover(std::optional<SeamId> seam);  // reported when it changes
-    std::optional<SeamId> hovered_;
+    std::optional<SeamId> m_hovered;
     void hoverLayer(std::optional<OpId> layer);  // reported when it changes
-    std::optional<OpId> hoveredLayer_;
+    std::optional<OpId> m_hoveredLayer;
     // Where a layer dragged with its middle at height `y` (in the layers' coordinates) would go:
     // its place among the operations, and the layer it would sit just above.
     struct Drop {
@@ -192,39 +192,39 @@ private:
     void endDrag(bool drop);
     void chooseFromDocument();  // the next refresh makes the rows again, its lists and ticks as the document has them
 
-    QWidget* page_;
-    Section* layersSection_;
-    QScrollArea* layerScroll_;  // the layers scroll on their own
-    QWidget* layerPage_;        // what scrolls: the rows are its children
-    QVBoxLayout* layerRows_;
-    Section* spaceSection_;
-    Section* tableSection_;
-    Section* wornSection_;
-    Section* particlesSection_;
-    Section* simulationSection_;
-    Section* panelFabricSection_;
-    QComboBox* panelFabric_;
-    ValueField* grain_;
-    ValueLine* grainLine_ = nullptr;
-    std::vector<FabricId> fabrics_;  // the list's entries after the first
-    std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
-    Section* lookSection_;
-    Section* physicsSection_;
-    QPushButton* front_;
-    QPushButton* back_;
-    QToolButton* backAsFront_;
-    Fabric look_;  // the one whose colours are shown
-    QCheckBox* ground_;
-    std::array<ValueField*, fabricNumbers.size()> fabricFields_{};  // in the order of fabricNumbers
-    ValueField* wearOrder_;
-    ValueLine* wearOrderLine_ = nullptr;
-    ValueField* distance_;
-    ValueLine* distanceLine_ = nullptr;
-    QLabel* meshCounts_;
-    Section* seamsSection_;
-    QVBoxLayout* seamRows_;
-    std::vector<SeamId> seams_;
-    std::string shownSeams_;  // what the seam rows were made from
+    QWidget* m_page;
+    Section* m_layersSection;
+    QScrollArea* m_layerScroll;  // the layers scroll on their own
+    QWidget* m_layerPage;        // what scrolls: the rows are its children
+    QVBoxLayout* m_layerRows;
+    Section* m_spaceSection;
+    Section* m_tableSection;
+    Section* m_wornSection;
+    Section* m_particlesSection;
+    Section* m_simulationSection;
+    Section* m_panelFabricSection;
+    QComboBox* m_panelFabric;
+    ValueField* m_grain;
+    ValueLine* m_grainLine = nullptr;
+    std::vector<FabricId> m_fabrics;  // the list's entries after the first
+    std::vector<std::pair<QString, FabricColour>> m_fabricEntries;  // what the list was made from
+    Section* m_lookSection;
+    Section* m_physicsSection;
+    QPushButton* m_front;
+    QPushButton* m_back;
+    QToolButton* m_backAsFront;
+    Fabric m_look;  // the one whose colours are shown
+    QCheckBox* m_ground;
+    std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
+    ValueField* m_wearOrder;
+    ValueLine* m_wearOrderLine = nullptr;
+    ValueField* m_distance;
+    ValueLine* m_distanceLine = nullptr;
+    QLabel* m_meshCounts;
+    Section* m_seamsSection;
+    QVBoxLayout* m_seamRows;
+    std::vector<SeamId> m_seams;
+    std::string m_shownSeams;  // what the seam rows were made from
     // What a seam's card says that changes without it being made again: a
     // number during a drag, and what the cloth leaves open.
     struct SeamCard {
@@ -242,25 +242,25 @@ private:
         QString open;             // why it is left open and what to do; empty while it is not
         bool broken = false, uneven = false, off = false;
     };
-    std::vector<SeamCard> seamCards_;  // in the order of seams_
-    std::vector<sim::OpenSeam> openSeams_;
+    std::vector<SeamCard> m_seamCards;  // in the order of m_seams
+    std::vector<sim::OpenSeam> m_openSeams;
     void sayOpenSeams();
     void toggleSeam(SeamId seam);  // as a click on its card's top
-    std::vector<SeamId> unfolded_;  // seam cards the user opened; every other one is closed
-    std::vector<ValueField*> space_;  // in the order of session::SpaceField
-    std::vector<ValueField*> table_;  // in the order of session::TableField
+    std::vector<SeamId> m_unfolded;  // seam cards the user opened; every other one is closed
+    std::vector<ValueField*> m_space;  // in the order of session::SpaceField
+    std::vector<ValueField*> m_table;  // in the order of session::TableField
     struct OpenField {
         OpId layer;
         FieldId id;
         ValueField* value = nullptr;
     };
-    std::vector<OpenField> openFields_;
+    std::vector<OpenField> m_openFields;
 
-    std::optional<PanelId> panel_;
-    std::vector<LayerRow> rows_;  // newest on top, as shown
-    std::vector<OpId> made_;   // the same, oldest first: the order they are applied in
-    std::vector<OpId> onTop_;  // the mirrors applied last: they stay on top
-    std::vector<OpId> closed_;  // layers the user closed; every other one shows its fields
+    std::optional<PanelId> m_panel;
+    std::vector<LayerRow> m_rows;  // newest on top, as shown
+    std::vector<OpId> m_made;   // the same, oldest first: the order they are applied in
+    std::vector<OpId> m_onTop;  // the mirrors applied last: they stay on top
+    std::vector<OpId> m_closed;  // layers the user closed; every other one shows its fields
     // A layer being dragged by its name: its row stays as a dim gap while a picture of it follows the mouse.
     struct Dragging {
         OpId layer;
@@ -271,12 +271,12 @@ private:
         int grabbed = 0;  // how far below the top of the row the mouse took hold
         std::optional<Drop> drop{};
     };
-    std::optional<Dragging> dragging_;
-    std::vector<QPointer<QPropertyAnimation>> slides_;
-    std::optional<OpId> viewed_;
-    std::vector<std::pair<OpId, QString>> problems_;  // as the layers' tooltips say them
-    std::vector<session::Offered> offers_;             // what "+ Add operation" offers
-    std::string shownLayers_;  // what the layer rows were made from, to make them again only when it changes
+    std::optional<Dragging> m_dragging;
+    std::vector<QPointer<QPropertyAnimation>> m_slides;
+    std::optional<OpId> m_viewed;
+    std::vector<std::pair<OpId, QString>> m_problems;  // as the layers' tooltips say them
+    std::vector<session::Offered> m_offers;             // what "+ Add operation" offers
+    std::string m_shownLayers;  // what the layer rows were made from, to make them again only when it changes
 };
 
 } // namespace twintailor::ui

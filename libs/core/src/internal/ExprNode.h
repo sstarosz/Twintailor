@@ -17,8 +17,8 @@ struct ExprNode {
 };
 
 struct ExprAccess {
-    static const ExprNode& node(const Expr& e) { return *e.node_; }
-    static const std::shared_ptr<const ExprNode>& share(const Expr& e) { return e.node_; }
+    static const ExprNode& node(const Expr& e) { return *e.m_node; }
+    static const std::shared_ptr<const ExprNode>& share(const Expr& e) { return e.m_node; }
     static Expr make(ExprNode node) { return Expr(std::make_shared<const ExprNode>(std::move(node))); }
 };
 

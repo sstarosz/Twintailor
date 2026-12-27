@@ -32,23 +32,23 @@ public:
     void show(double value);
     // Shows that the things it is for have different numbers: "1 to 2 cm". A number typed is for them all.
     void showRange(double low, double high);
-    bool numberOnly() const { return numberOnly_; }
+    bool numberOnly() const { return m_numberOnly; }
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since
     void putBack();  // drops what is being typed, as Escape does
-    Unit unit() const { return unit_; }
+    Unit unit() const { return m_unit; }
     // How much a drag changes the number per pixel; by default it follows the number's size.
-    void setDragStep(double perPixel) { dragStep_ = perPixel; }
+    void setDragStep(double perPixel) { m_dragStep = perPixel; }
     // The values the number takes (Fields.h): a drag stops at them. Every number, until it is set.
-    void setLimits(const Limits& limits) { limits_ = limits; }
-    const Limits& limits() const { return limits_; }
+    void setLimits(const Limits& limits) { m_limits = limits; }
+    const Limits& limits() const { return m_limits; }
     // A field that is open for typing from the start (a card's) is dragged as well: a press and a pull
     // sideways changes the number in it, with no text cursor, taking the number that is typed in it now,
     // if it is a plain number in the field's unit. A click without a pull is for typing: from another
     // field it selects the number, in the field being typed in it places the cursor.
-    void setDragWhileTyping(bool on) { dragWhileTyping_ = on; }
+    void setDragWhileTyping(bool on) { m_dragWhileTyping = on; }
     // Selects the number without a unit typed after it, so that what is typed next takes its place; all of
     // the text when it is not a plain number in the field's unit. A click into the field, Tab and a
     // double-click do this themselves.
@@ -56,7 +56,7 @@ public:
     // A few words written after the unit, quiet, where they cannot be typed over: the same value measured
     // another way, "58 cm (49.4 %)". Empty for none.
     void setNote(const QString& note);
-    const QString& note() const { return note_; }
+    const QString& note() const { return m_note; }
     // As wide as "-000.00" and its unit and note beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
     // and does not change its width while a number is typed.
     QSize sizeHint() const override;
@@ -92,17 +92,17 @@ private:
     void keepRoomForUnit();
     int numberLength() const;
 
-    Unit unit_;
-    QString note_;
-    QString shown_;                 // the text as last shown, to tell whether anything was typed
-    std::optional<double> number_;  // the number shown; empty for a formula
-    std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
-    QStringList parameters_;        // the names of the parameters of the field's unit, for its menu
-    QString parameter_;             // the parameter the field shows alone, as "= chest"; empty for any other value
-    std::optional<double> dragStep_;
-    Limits limits_ = Limits::any();
-    bool dragWhileTyping_ = false;
-    bool numberOnly_ = false;  // last shown as a number that is never a formula
+    Unit m_unit;
+    QString m_note;
+    QString m_shown;                 // the text as last shown, to tell whether anything was typed
+    std::optional<double> m_number;  // the number shown; empty for a formula
+    std::optional<double> m_worked;  // what the formula shown comes to; empty for a number, and with a problem
+    QStringList m_parameters;        // the names of the parameters of the field's unit, for its menu
+    QString m_parameter;             // the parameter the field shows alone, as "= chest"; empty for any other value
+    std::optional<double> m_dragStep;
+    Limits m_limits = Limits::any();
+    bool m_dragWhileTyping = false;
+    bool m_numberOnly = false;  // last shown as a number that is never a formula
     struct Drag {
         double lastX;    // where the pointer was at the last move, in the field
         double start;    // the number when the button went down
@@ -116,8 +116,8 @@ private:
         double taken = start;    // the last value reported and not refused
         bool refusedNow = false;  // the value just reported was refused
     };
-    std::optional<Drag> drag_;
-    bool clickedIn_ = false;  // pressed while another widget had the focus
+    std::optional<Drag> m_drag;
+    bool m_clickedIn = false;  // pressed while another widget had the focus
 };
 
 // What a field shows of a value: the number without its unit, which the field writes beside it, or a

@@ -42,11 +42,11 @@ private:
     int rowOf(double y) const;
     std::array<double, 3> weights(uint32_t triangle, Vec2 spot) const;  // all to the first corner for one with no area
 
-    const PanelMesh& mesh_;
-    Bounds box_;
-    double cell_ = 1.0;
-    int columns_ = 0, rows_ = 0;
-    std::vector<std::vector<uint32_t>> cells_;
+    const PanelMesh& m_mesh;
+    Bounds m_box;
+    double m_cell = 1.0;
+    int m_columns = 0, m_rows = 0;
+    std::vector<std::vector<uint32_t>> m_cells;
 };
 
 } // namespace twintailor::sim

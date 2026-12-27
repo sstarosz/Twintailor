@@ -130,17 +130,17 @@ Colour Picture::at(int x, int y) const {
     return {part(0), part(1), part(2), part(3)};
 }
 
-Renderer::Renderer() : inside_(std::make_unique<Inside>()) {}
+Renderer::Renderer() : m_inside(std::make_unique<Inside>()) {}
 Renderer::~Renderer() {
-    if (inside_ && *inside_->card.device) waitBeforeGoing(inside_->card.device);
+    if (m_inside && *m_inside->card.device) waitBeforeGoing(m_inside->card.device);
 }
 
-float Renderer::widestLine() const { return inside_->card.widestLine; }
-VkInstance_T* Renderer::instance() const { return static_cast<VkInstance>(*inside_->card.instance); }
+float Renderer::widestLine() const { return m_inside->card.widestLine; }
+VkInstance_T* Renderer::instance() const { return static_cast<VkInstance>(*m_inside->card.instance); }
 
 std::expected<std::unique_ptr<Renderer>, std::string> Renderer::create(Options options) try {
     std::unique_ptr<Renderer> made(new Renderer());
-    Inside& in = *made->inside_;
+    Inside& in = *made->m_inside;
     if (const std::expected<void, std::string> opened = in.card.open(options.forWindows); !opened) return std::unexpected(opened.error());
 
     const auto module = [&](const auto& code) { return vk::raii::ShaderModule(in.card.device, vk::ShaderModuleCreateInfo({}, sizeof code, code)); };
@@ -295,7 +295,7 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
 }
 
 std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay) try {
-    Inside& in = *inside_;
+    Inside& in = *m_inside;
     const int width = view.size.width, height = view.size.height;
     if (width <= 0 || height <= 0) return Picture{std::max(width, 0), std::max(height, 0), {}};
     const vk::Extent2D extent(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
@@ -446,15 +446,15 @@ struct Swapchain::Inside {
     void remake(vk::Extent2D wanted);
 };
 
-Swapchain::Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface) : inside_(std::make_unique<Inside>(*renderer.inside_, vk::SurfaceKHR(surface))) {}
+Swapchain::Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface) : m_inside(std::make_unique<Inside>(*renderer.m_inside, vk::SurfaceKHR(surface))) {}
 
 Swapchain::~Swapchain() {
-    if (!inside_) return;
-    waitBeforeGoing(inside_->renderer.card.device);
+    if (!m_inside) return;
+    waitBeforeGoing(m_inside->renderer.card.device);
 }
 
 std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(VkSurfaceKHR_T* surface) try {
-    const Card& card = inside_->card;
+    const Card& card = m_inside->card;
     // Vulkan's functions for windows are there only then: calling one would end the program.
     if (!card.drawsIntoWindows)
         return std::unexpected("This renderer cannot draw into windows: it was made without them, or the graphics driver offers none. "
@@ -464,12 +464,12 @@ std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(Vk
     std::unique_ptr<Swapchain> made(new Swapchain(*this, surface));
     const std::vector<vk::SurfaceFormatKHR> formats = card.physical.getSurfaceFormatsKHR(vk::SurfaceKHR(surface));
     if (formats.empty()) return std::unexpected("The window offers no picture format to draw in.");
-    vk::Format& format = made->inside_->chain.format;
+    vk::Format& format = made->m_inside->chain.format;
     format = formats.front().format == vk::Format::eUndefined ? vk::Format::eB8G8R8A8Unorm : formats.front().format;
     // Colours are given as they are to be seen: a plain (not sRGB) format keeps them so.
     for (const vk::SurfaceFormatKHR& f : formats)
         if (f.format == vk::Format::eB8G8R8A8Unorm || f.format == vk::Format::eR8G8B8A8Unorm) format = f.format;
-    made->inside_->imageReady = vk::raii::Semaphore(card.device, vk::SemaphoreCreateInfo());
+    made->m_inside->imageReady = vk::raii::Semaphore(card.device, vk::SemaphoreCreateInfo());
     return made;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("The 3D view could not use the window: {}", problem.what()));
@@ -494,7 +494,7 @@ void Swapchain::Inside::remake(vk::Extent2D wanted) {
 }
 
 std::expected<void, std::string> Swapchain::present(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay) try {
-    Inside& in = *inside_;
+    Inside& in = *m_inside;
     Renderer::Inside& r = in.renderer;
     if (view.size.width <= 0 || view.size.height <= 0) return {};
     const vk::Extent2D wanted(static_cast<std::uint32_t>(view.size.width), static_cast<std::uint32_t>(view.size.height));
@@ -528,7 +528,7 @@ std::expected<void, std::string> Swapchain::present(const std::shared_ptr<const 
     r.card.waitUntilDone();
     return {};
 } catch (const std::exception& problem) {
-    inside_->chain.stale = true;
+    m_inside->chain.stale = true;
     return std::unexpected(std::format("The 3D view could not be shown: {}", problem.what()));
 }
 

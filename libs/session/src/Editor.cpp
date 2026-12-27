@@ -136,8 +136,8 @@ bool usedMeasurementChanged(const Result& before, const Document& next) {
 
 } // namespace
 
-Editor::Editor(Document document) : document_(std::move(document)), shapes_(std::make_shared<const Result>(evaluate(document_))) {
-    placeNewPanels(document_, *shapes_);
+Editor::Editor(Document document) : m_document(std::move(document)), m_shapes(std::make_shared<const Result>(evaluate(m_document))) {
+    placeNewPanels(m_document, *m_shapes);
 }
 
 // A document moves between the history and the editor without fail.
@@ -149,9 +149,9 @@ void Editor::makeRoom(std::vector<Kept>& steps) {
 
 // Room for a step is made first: it is the last thing that can fail, and until here nothing has changed.
 void Editor::takeStep(Document&& left) {
-    makeRoom(undo_);
-    undo_.push_back({std::move(left), step_, content_});
-    step_ = ++lastStep_;
+    makeRoom(m_undo);
+    m_undo.push_back({std::move(left), m_step, m_content});
+    m_step = ++m_lastStep;
 }
 
 std::expected<void, std::string> Editor::make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb,
@@ -176,18 +176,18 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);
-    if (newStep) takeStep(std::move(document_));  // the last that can fail
-    document_ = std::move(next);
-    if (shapes != shapes_) {
-        shapes_ = std::move(shapes);
-        ++shapesVersion_;
-        ++meshVersion_;
+    if (newStep) takeStep(std::move(m_document));  // the last that can fail
+    m_document = std::move(next);
+    if (shapes != m_shapes) {
+        m_shapes = std::move(shapes);
+        ++m_shapesVersion;
+        ++m_meshVersion;
     } else if (rules.touches == Touches::MeshOnly) {
-        ++meshVersion_;
+        ++m_meshVersion;
     }
-    content_ = ++lastContent_;
-    redo_.clear();
-    ++version_;
+    m_content = ++m_lastContent;
+    m_redo.clear();
+    ++m_version;
     return {};
 } catch (const std::bad_alloc&) {
     return std::unexpected(noMemory);
@@ -208,14 +208,14 @@ auto whole(const std::function<void(Document&)>& verb) {
 } // namespace
 
 std::expected<void, std::string> Editor::alone(const Verb& verb, ChangeRules rules) {
-    open_.reset();
-    return make(document_, shapes_, verb, rules, true);
+    m_open.reset();
+    return make(m_document, m_shapes, verb, rules, true);
 }
 
 std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, ChangeRules rules) {
     Open* const open = openOf(edit);
     if (!open) return std::unexpected(editIsOver);
-    std::expected<void, std::string> made = make(document_, shapes_, verb, rules, !open->stepTaken);
+    std::expected<void, std::string> made = make(m_document, m_shapes, verb, rules, !open->stepTaken);
     if (!made) return made;
     open->stepTaken = true;
     open->previewFrom.reset();  // the next preview starts from here
@@ -225,7 +225,7 @@ std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, Chan
 std::expected<void, std::string> Editor::shown(Edit edit, const Verb& verb, ChangeRules rules) {
     Open* const open = openOf(edit);
     if (!open) return std::unexpected(editIsOver);
-    if (!open->previewFrom) open->previewFrom = PreviewFrom{document_, shapes_};
+    if (!open->previewFrom) open->previewFrom = PreviewFrom{m_document, m_shapes};
     const PreviewFrom& from = *open->previewFrom;
     std::expected<void, std::string> made = make(from.document, from.shapes, verb, rules, !open->stepTaken);
     if (made) open->stepTaken = true;
@@ -241,72 +241,72 @@ std::expected<void, std::string> Editor::change(Edit edit, const std::function<v
 }
 
 Edit Editor::begin() {
-    open_ = Open{Edit{++lastEdit_}};
-    return open_->edit;
+    m_open = Open{Edit{++m_lastEdit}};
+    return m_open->edit;
 }
 
 void Editor::addStep(Edit edit) {
     Open* const open = openOf(edit);
     if (!open || open->stepTaken) return;
-    takeStep(Document(document_));
+    takeStep(Document(m_document));
     open->stepTaken = true;
-    redo_.clear();
-    ++version_;
+    m_redo.clear();
+    ++m_version;
 }
 
 void Editor::commit(Edit edit) {
-    if (editing(edit)) open_.reset();
+    if (editing(edit)) m_open.reset();
 }
 
 bool Editor::cancel(Edit edit) {
     const Open* const open = openOf(edit);
     if (!open) return false;
     const bool taken = open->stepTaken;
-    open_.reset();
+    m_open.reset();
     if (!taken) return false;
     undo();  // an edit has one step
-    redo_.clear();
+    m_redo.clear();
     return true;
 }
 
 bool Editor::reaches(std::uint64_t step) const {
     const auto isIt = [&](const Kept& kept) { return kept.step == step; };
-    return step == step_ || std::ranges::any_of(undo_, isIt) || std::ranges::any_of(redo_, isIt);
+    return step == m_step || std::ranges::any_of(m_undo, isIt) || std::ranges::any_of(m_redo, isIt);
 }
 
-bool Editor::undo() { return goTo(undo_, redo_); }
+bool Editor::undo() { return goTo(m_undo, m_redo); }
 
-bool Editor::redo() { return goTo(redo_, undo_); }
+bool Editor::redo() { return goTo(m_redo, m_undo); }
 
 bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
-    open_.reset();
+    m_open.reset();
     if (from.empty()) return false;
     // All that can fail comes first: until it is done, nothing has changed.
     std::shared_ptr<const Result> shapes = outlinesOf(from.back().document);
     makeRoom(to);
     Kept& next = from.back();
-    to.push_back({std::exchange(document_, std::move(next.document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
+    to.push_back({std::exchange(m_document, std::move(next.document)), std::exchange(m_step, next.step), std::exchange(m_content, next.content)});
     from.pop_back();
-    shapes_ = std::move(shapes);
-    ++shapesVersion_;
-    ++meshVersion_;
-    ++version_;
+    m_shapes = std::move(shapes);
+    ++m_shapesVersion;
+    ++m_meshVersion;
+    ++m_version;
     return true;
 }
 
 void Editor::replace(Document document) {
     std::shared_ptr<const Result> shapes = outlinesOf(document);
     placeNewPanels(document, *shapes);
-    open_.reset();
-    document_ = std::move(document);
-    undo_.clear();
-    redo_.clear();
-    step_ = ++lastStep_;
-    content_ = saved_ = ++lastContent_;
-    shapes_ = std::move(shapes);
-    ++shapesVersion_;
-    ++meshVersion_;
-    ++version_;
+    m_open.reset();
+    m_document = std::move(document);
+    m_undo.clear();
+    m_redo.clear();
+    m_step = ++m_lastStep;
+    m_content = m_saved = ++m_lastContent;
+    m_shapes = std::move(shapes);
+    ++m_shapesVersion;
+    ++m_meshVersion;
+    ++m_version;
 }
 
 } // namespace twintailor::session

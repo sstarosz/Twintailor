@@ -67,17 +67,17 @@ protected:
         ValueField* field = nullptr;
         FieldId id{};
     };
-    std::vector<Entry> entries_;
-    QLabel* caption_;
-    QToolButton* cancel_ = nullptr;
+    std::vector<Entry> m_entries;
+    QLabel* m_caption;
+    QToolButton* m_cancel = nullptr;
 
 private:
     void giveFocusBack();
 
-    QString name_;
-    QVBoxLayout* column_;
-    QToolButton* apply_ = nullptr;
-    QLabel* problem_;
+    QString m_name;
+    QVBoxLayout* m_column;
+    QToolButton* m_apply = nullptr;
+    QLabel* m_problem;
 };
 
 // `What` is what is being set.
@@ -85,16 +85,16 @@ template <class What>
 class CardFor : public Card {
 public:
     // While the card is open.
-    const std::optional<What>& what() const { return what_; }
-    bool isOpen() const override { return what_.has_value(); }
+    const std::optional<What>& what() const { return m_what; }
+    bool isOpen() const override { return m_what.has_value(); }
     void dismiss() override {
-        what_.reset();
+        m_what.reset();
         hide();
     }
 
 protected:
     using Card::Card;
-    std::optional<What> what_;
+    std::optional<What> m_what;
 };
 
 } // namespace twintailor::ui

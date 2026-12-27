@@ -80,23 +80,23 @@ std::expected<void, std::string> Card::open(bool forWindows) {
     device = vk::raii::Device(physical, vk::DeviceCreateInfo({}, oneQueue, {}, deviceExtensions, &features));
     drawsIntoWindows = !extensions.empty() && !deviceExtensions.empty();
     queue = vk::raii::Queue(device, family, 0);
-    pool = vk::raii::CommandPool(device, vk::CommandPoolCreateInfo(vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family));
-    commands = std::move(vk::raii::CommandBuffers(device, vk::CommandBufferAllocateInfo(*pool, vk::CommandBufferLevel::ePrimary, 1)).front());
-    done = vk::raii::Fence(device, vk::FenceCreateInfo());
+    m_pool = vk::raii::CommandPool(device, vk::CommandPoolCreateInfo(vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family));
+    m_commands = std::move(vk::raii::CommandBuffers(device, vk::CommandBufferAllocateInfo(*m_pool, vk::CommandBufferLevel::ePrimary, 1)).front());
+    m_done = vk::raii::Fence(device, vk::FenceCreateInfo());
     return {};
 }
 
 void Card::handOver(vk::Semaphore after, vk::Semaphore then) {
     // What waits for a picture of a window is the drawing into it.
     const vk::PipelineStageFlags waitAt = vk::PipelineStageFlagBits::eColorAttachmentOutput;
-    const vk::CommandBuffer list = *commands;
+    const vk::CommandBuffer list = *m_commands;
     vk::SubmitInfo info;
     info.setCommandBuffers(list);
     if (after) info.setWaitSemaphores(after).setWaitDstStageMask(waitAt);
     if (then) info.setSignalSemaphores(then);
-    device.resetFences({*done});
-    queue.submit(info, *done);
-    atWork = true;
+    device.resetFences({*m_done});
+    queue.submit(info, *m_done);
+    m_atWork = true;
 }
 
 void Card::waitFor(vk::Semaphore signalled) const {
@@ -108,9 +108,9 @@ void Card::waitFor(vk::Semaphore signalled) const {
 }
 
 void Card::waitUntilDone() {
-    if (!atWork) return;
-    if (device.waitForFences({*done}, VK_TRUE, UINT64_MAX) != vk::Result::eSuccess) throw std::runtime_error("The graphics card did not finish drawing.");
-    atWork = false;
+    if (!m_atWork) return;
+    if (device.waitForFences({*m_done}, VK_TRUE, UINT64_MAX) != vk::Result::eSuccess) throw std::runtime_error("The graphics card did not finish drawing.");
+    m_atWork = false;
 }
 
 void waitBeforeGoing(const vk::raii::Device& device) {

@@ -20,7 +20,7 @@ public:
     AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* parent = nullptr);
 
     // The unit, scale, up and facing as chosen; where it stands is not chosen here.
-    AvatarImport choice() const { return choice_; }
+    AvatarImport choice() const { return m_choice; }
 
     // OK: takes what is being typed first, and stays open if that cannot be used.
     void accept() override;
@@ -39,13 +39,13 @@ private:
     void showChoice();
     void listFacings();
 
-    Vec3 fileSize_;
-    AvatarImport choice_;
-    QComboBox* unit_;
-    ValueField* scale_;
-    ValueField* height_;
-    QComboBox* up_;
-    QComboBox* facing_;
+    Vec3 m_fileSize;
+    AvatarImport m_choice;
+    QComboBox* m_unit;
+    ValueField* m_scale;
+    ValueField* m_height;
+    QComboBox* m_up;
+    QComboBox* m_facing;
 };
 
 } // namespace twintailor::ui

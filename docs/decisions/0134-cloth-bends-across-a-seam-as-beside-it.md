@@ -9,7 +9,7 @@ A closed seam with no fold was a hinge: it bent as if there were no cloth. Card 
 and a ring of two halves, as a sleeve or a skirt is, lay folded flat: 1 cm wide where 12.7 is right. On 12 December every
 seam was made to resist, and it was taken back: the trousers stretched more and a pleated skirt stayed restless.
 
-That trial also kept the far corners of the two triangles apart, as `folds_` does inside a panel: a hard link, which
+That trial also kept the far corners of the two triangles apart, as `m_folds` does inside a panel: a hard link, which
 pulls. The bend alone is enough.
 
 ## Decision

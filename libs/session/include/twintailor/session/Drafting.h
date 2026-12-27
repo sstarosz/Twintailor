@@ -528,8 +528,8 @@ public:
     // A tool chosen. One with a gizmo works on panels, so it chooses that mode.
     void use(Tool chosen);
     // The spots clicked so far for a tape along the skin, drawn while it waits for the last.
-    const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
-    SelectionMode mode() const { return mode_; }
+    const std::vector<SurfaceSpot>& spotsSoFar() const { return m_along; }
+    SelectionMode mode() const { return m_mode; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
     // hand back to handle(): Sew sews two; Curve, Length, Mirror, Pleats and Measure act on one. With one
     // line selected and no edge, Crease, Curve, Length and Split act on the line. Empty: nothing,
@@ -537,7 +537,7 @@ public:
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
     // document) has none.
-    const std::vector<PanelId>& copied() const { return copied_; }
+    const std::vector<PanelId>& copied() const { return m_copied; }
 
 private:
     Outcome on(Session&, const SelectPanel&);
@@ -602,14 +602,14 @@ private:
     // The edit the drag in progress is made in; and its end, which keeps what it made.
     Edit dragIn(Session& session);
     void endDrag(Session& session);
-    std::optional<Edit> dragged_, typed_;
+    std::optional<Edit> m_dragged, m_typed;
 
     // The new panels become the selection; the help line says how they were sewn.
     std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&, std::optional<Edit> edit = {});
     // The new panel becomes the selection.
     void draw(Session&, const AddPanel&, Outcome&);
-    bool draggingCorners_ = false;  // a drag of corners that began with one that can move
-    bool draggingHandle_ = false;   // the same for a curve's handle, or the bend of a line
+    bool m_draggingCorners = false;  // a drag of corners that began with one that can move
+    bool m_draggingHandle = false;   // the same for a curve's handle, or the bend of a line
     // A drag of panels, on the table or in space: those it takes along, and where
     // the one taken hold of was on the table as it began.
     struct Carried {
@@ -618,16 +618,16 @@ private:
         Vec2 at;
         double angle;
     };
-    std::optional<Carried> carried_;
+    std::optional<Carried> m_carried;
     // What a drag of `panel` carries, if it carries panels; else none. One that begins takes hold of the
     // selected panels if `panel` is one of them, else of it alone; those that are gone are let go.
     const Carried* carries(const Document& doc, PanelId panel, DragPhase phase);
     // Whether a drag of `panel` is in progress.
-    bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
-    std::optional<MeasurementId> placing_;     // the measurement the next click places again
-    std::vector<SurfaceSpot> along_;           // the spots of a tape along the skin clicked so far
-    std::vector<PanelId> copied_;              // what CopySelection remembered
-    SelectionMode mode_ = SelectionMode::Panel;
+    bool carrying(PanelId panel) const { return m_carried && m_carried->grabbed == panel; }
+    std::optional<MeasurementId> m_placing;     // the measurement the next click places again
+    std::vector<SurfaceSpot> m_along;           // the spots of a tape along the skin clicked so far
+    std::vector<PanelId> m_copied;              // what CopySelection remembered
+    SelectionMode m_mode = SelectionMode::Panel;
 };
 
 } // namespace twintailor::session

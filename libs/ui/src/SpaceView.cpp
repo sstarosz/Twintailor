@@ -78,8 +78,8 @@ QString hintFor(session::ClothDrag drag) {
 // It only forwards what the hands do, and draws when asked.
 class SpaceWindow : public QWindow {
 public:
-    explicit SpaceWindow(SpaceView& view) : view_(view) { setSurfaceType(QSurface::VulkanSurface); }
-    ~SpaceWindow() override { swapchain_.reset(); }
+    explicit SpaceWindow(SpaceView& view) : m_view(view) { setSurfaceType(QSurface::VulkanSurface); }
+    ~SpaceWindow() override { m_swapchain.reset(); }
 
     void draw() { requestUpdate(); }
 
@@ -89,7 +89,7 @@ protected:
         case QEvent::UpdateRequest: present(); return true;
         case QEvent::PlatformSurface:
             // The surface is about to go: so must the swapchain on it.
-            if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) swapchain_.reset();
+            if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) m_swapchain.reset();
             break;
         default: break;
         }
@@ -98,84 +98,84 @@ protected:
     void exposeEvent(QExposeEvent*) override {
         if (isExposed()) present();
     }
-    void mousePressEvent(QMouseEvent* event) override { view_.press(event->position(), event->button(), event->modifiers()); }
-    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(event->position(), event->buttons(), event->modifiers()); }
-    void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
-    void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
-    void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
+    void mousePressEvent(QMouseEvent* event) override { m_view.press(event->position(), event->button(), event->modifiers()); }
+    void mouseMoveEvent(QMouseEvent* event) override { m_view.moveTo(event->position(), event->buttons(), event->modifiers()); }
+    void mouseReleaseEvent(QMouseEvent* event) override { m_view.release(event->button()); }
+    void wheelEvent(QWheelEvent* event) override { m_view.wheel(event->angleDelta().y() / 120.0); }
+    void keyPressEvent(QKeyEvent* event) override { m_view.key(event->keyCombination()); }
 
 private:
     void present() {
 #if QT_CONFIG(vulkan)
-        if (!isExposed() || !view_.renderer()) return;
-        if (!swapchain_) {
+        if (!isExposed() || !m_view.renderer()) return;
+        if (!m_swapchain) {
             VkSurfaceKHR surface = QVulkanInstance::surfaceForWindow(this);
             if (!surface) {
-                view_.couldNotDraw("The window gave Vulkan no surface to draw in.");
+                m_view.couldNotDraw("The window gave Vulkan no surface to draw in.");
                 return;
             }
-            auto made = view_.renderer()->swapchainFor(surface);
+            auto made = m_view.renderer()->swapchainFor(surface);
             if (!made) {
-                view_.couldNotDraw(QString::fromStdString(made.error()));
+                m_view.couldNotDraw(QString::fromStdString(made.error()));
                 return;
             }
-            swapchain_ = std::move(*made);
+            m_swapchain = std::move(*made);
         }
         QElapsedTimer took;
         took.start();
-        const render::View view = view_.view(view_.pictureSize());
-        if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) view_.couldNotDraw(QString::fromStdString(shown.error()));
-        else emit view_.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
+        const render::View view = m_view.view(m_view.pictureSize());
+        if (const auto shown = m_swapchain->present(m_view.scene(), view, m_view.overlay(view)); !shown) m_view.couldNotDraw(QString::fromStdString(shown.error()));
+        else emit m_view.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
 #endif
     }
 
-    SpaceView& view_;
-    std::unique_ptr<render::Swapchain> swapchain_;
+    SpaceView& m_view;
+    std::unique_ptr<render::Swapchain> m_swapchain;
 };
 
 // ---- Drawing off screen and painting the picture ---------------------------
 
 class SpacePicture : public QWidget {
 public:
-    explicit SpacePicture(SpaceView& view, QWidget* parent) : QWidget(parent), view_(view) {
+    explicit SpacePicture(SpaceView& view, QWidget* parent) : QWidget(parent), m_view(view) {
         setMouseTracking(true);  // the gizmo's handles light up under the mouse
         setFocusPolicy(Qt::ClickFocus);
         setObjectName("spacePicture");  // for tests, which send it real mouse events
     }
     void draw() {
-        if (!view_.renderer() || width() <= 0 || height() <= 0) return;
+        if (!m_view.renderer() || width() <= 0 || height() <= 0) return;
         QElapsedTimer took;
         took.start();
-        const render::View view = view_.view(view_.pictureSize());
-        auto drawn = view_.renderer()->draw(view_.scene(), view, view_.overlay(view));
+        const render::View view = m_view.view(m_view.pictureSize());
+        auto drawn = m_view.renderer()->draw(m_view.scene(), view, m_view.overlay(view));
         if (!drawn) {
-            view_.couldNotDraw(QString::fromStdString(drawn.error()));
+            m_view.couldNotDraw(QString::fromStdString(drawn.error()));
             return;
         }
         picture = std::move(*drawn);
-        image_ = QImage(picture->pixels.data(), picture->width, picture->height, qsizetype{picture->width} * 4, QImage::Format_RGBA8888);
-        image_.setDevicePixelRatio(devicePixelRatioF());
+        m_image = QImage(picture->pixels.data(), picture->width, picture->height, qsizetype{picture->width} * 4, QImage::Format_RGBA8888);
+        m_image.setDevicePixelRatio(devicePixelRatioF());
         update();
-        emit view_.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
+        emit m_view.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
     }
     std::optional<render::Picture> picture;
 
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
-        if (image_.isNull()) painter.fillRect(rect(), QColor::fromRgbF(background.red, background.green, background.blue));
-        else painter.drawImage(QPointF(0, 0), image_);
+        if (m_image.isNull()) painter.fillRect(rect(), QColor::fromRgbF(background.red, background.green, background.blue));
+        else painter.drawImage(QPointF(0, 0), m_image);
     }
     void resizeEvent(QResizeEvent*) override { draw(); }
-    void mousePressEvent(QMouseEvent* event) override { view_.press(event->position(), event->button(), event->modifiers()); }
-    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(event->position(), event->buttons(), event->modifiers()); }
-    void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
-    void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
-    void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
+    void mousePressEvent(QMouseEvent* event) override { m_view.press(event->position(), event->button(), event->modifiers()); }
+    void mouseMoveEvent(QMouseEvent* event) override { m_view.moveTo(event->position(), event->buttons(), event->modifiers()); }
+    void mouseReleaseEvent(QMouseEvent* event) override { m_view.release(event->button()); }
+    void wheelEvent(QWheelEvent* event) override { m_view.wheel(event->angleDelta().y() / 120.0); }
+    void keyPressEvent(QKeyEvent* event) override { m_view.key(event->keyCombination()); }
 
 private:
-    SpaceView& view_;
-    QImage image_;  // shares the picture's pixels
+    SpaceView& m_view;
+    QImage m_image;  // shares the picture's pixels
 };
 
 // ---- The view ------------------------------------------------------------------
@@ -186,127 +186,127 @@ SpaceView::SpaceView(QWidget* parent) : QWidget(parent) {
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
-    time_ = new QLabel(this);
-    time_->setObjectName("spaceTime");
-    time_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    time_->setContentsMargins(8, 2, 8, 2);
-    time_->setStyleSheet(theme::textColour(theme::quiet));
-    column->addWidget(time_);
+    m_time = new QLabel(this);
+    m_time->setObjectName("spaceTime");
+    m_time->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_time->setContentsMargins(8, 2, 8, 2);
+    m_time->setStyleSheet(theme::textColour(theme::quiet));
+    column->addWidget(m_time);
 
     // A window of its own where the system has one for Vulkan; the off-screen
     // platform has none, so there the picture is read back and painted.
     const bool windows = QGuiApplication::platformName() != "offscreen";
     auto made = render::Renderer::create({.forWindows = windows});
     if (!made) {
-        problem_ = QString::fromStdString(made.error());
+        m_problem = QString::fromStdString(made.error());
     } else {
-        renderer_ = std::move(*made);
+        m_renderer = std::move(*made);
 #if QT_CONFIG(vulkan)
         if (windows) {
-            vulkan_ = std::make_unique<QVulkanInstance>();
-            vulkan_->setVkInstance(reinterpret_cast<VkInstance>(renderer_->instance()));
-            if (vulkan_->create()) {
-                window_ = new SpaceWindow(*this);
-                window_->setVulkanInstance(vulkan_.get());
-                windowHolder_ = QWidget::createWindowContainer(window_, this);
-                windowHolder_->setFocusPolicy(Qt::ClickFocus);
-                column->addWidget(windowHolder_, 1);
-                drawing_ = Drawing::Window;
+            m_vulkan = std::make_unique<QVulkanInstance>();
+            m_vulkan->setVkInstance(reinterpret_cast<VkInstance>(m_renderer->instance()));
+            if (m_vulkan->create()) {
+                m_window = new SpaceWindow(*this);
+                m_window->setVulkanInstance(m_vulkan.get());
+                m_windowHolder = QWidget::createWindowContainer(m_window, this);
+                m_windowHolder->setFocusPolicy(Qt::ClickFocus);
+                column->addWidget(m_windowHolder, 1);
+                m_drawing = Drawing::Window;
             } else {
-                vulkan_.reset();
+                m_vulkan.reset();
             }
         }
 #endif
-        if (drawing_ == Drawing::Nothing) {
-            picture_ = new SpacePicture(*this, this);
-            column->addWidget(picture_, 1);
-            drawing_ = Drawing::Picture;
+        if (m_drawing == Drawing::Nothing) {
+            m_picture = new SpacePicture(*this, this);
+            column->addWidget(m_picture, 1);
+            m_drawing = Drawing::Picture;
         }
     }
-    if (drawing_ == Drawing::Nothing) {
-        why_ = new QLabel("The 3D view needs Vulkan. " + problem_, this);
-        why_->setWordWrap(true);
-        why_->setAlignment(Qt::AlignCenter);
-        why_->setStyleSheet(QString("color: %1; padding: 24px").arg(theme::quiet.name()));
-        column->addWidget(why_, 1);
+    if (m_drawing == Drawing::Nothing) {
+        m_why = new QLabel("The 3D view needs Vulkan. " + m_problem, this);
+        m_why->setWordWrap(true);
+        m_why->setAlignment(Qt::AlignCenter);
+        m_why->setStyleSheet(QString("color: %1; padding: 24px").arg(theme::quiet.name()));
+        column->addWidget(m_why, 1);
     }
     // A picture drawn: what stood in the way is over, and failing again is news.
-    connect(this, &SpaceView::drawn, this, [this] { problem_.clear(); });
+    connect(this, &SpaceView::drawn, this, [this] { m_problem.clear(); });
 }
 
 void SpaceView::couldNotDraw(const QString& why) {
-    if (why == problem_) return;  // said already: it is tried again with every picture
-    problem_ = why;
+    if (why == m_problem) return;  // said already: it is tried again with every picture
+    m_problem = why;
     emit told(why + (why.endsWith('.') ? "" : ".") + " Save your work and start Twintailor again.");
 }
 
 SpaceView::~SpaceView() {
     // The window and its swapchain go first, then Qt's view of the instance, then the renderer.
-    delete windowHolder_;
-    windowHolder_ = nullptr;
-    window_ = nullptr;
-    vulkan_.reset();
+    delete m_windowHolder;
+    m_windowHolder = nullptr;
+    m_window = nullptr;
+    m_vulkan.reset();
 }
 
-const render::Picture* SpaceView::picture() const { return picture_ && picture_->picture ? &*picture_->picture : nullptr; }
+const render::Picture* SpaceView::picture() const { return m_picture && m_picture->picture ? &*m_picture->picture : nullptr; }
 
 void SpaceView::show(const session::Session& session, session::Tool tool, render::SceneOptions options) {
-    if (const std::optional<session::GizmoMode> mode = session::gizmoOf(tool); mode != mode_) {
-        mode_ = mode;
-        hovered_.reset();
+    if (const std::optional<session::GizmoMode> mode = session::gizmoOf(tool); mode != m_mode) {
+        m_mode = mode;
+        m_hovered.reset();
         redraw();
     }
     // The scene is kept even where nothing can be drawn: a click is picked in it.
-    tool_ = tool;
-    draped_ = session.clothShown();
-    playing_ = session.simulating();
+    m_tool = tool;
+    m_draped = session.clothShown();
+    m_playing = session.simulating();
     options.pixel = pixelScale();
     const Shown now{session.sceneVersion(), options};
-    if (shown_ == now) return;
-    shown_ = now;
-    selected_ = options.selected;
+    if (m_shown == now) return;
+    m_shown = now;
+    m_selected = options.selected;
     // A hidden panel has nothing to take hold of.
-    gizmo_ = selected_ && session.panelShown(*selected_) ? render::gizmoOf(session, *selected_) : std::nullopt;
-    render::Scene made = render::sceneOf(session, options, &body_);
+    m_gizmo = m_selected && session.panelShown(*m_selected) ? render::gizmoOf(session, *m_selected) : std::nullopt;
+    render::Scene made = render::sceneOf(session, options, &m_body);
     made.background = background;
-    scene_ = std::make_shared<const render::Scene>(std::move(made));
-    extent_ = render::extentOf(session, &body_);
-    if (!framed_ && extent_) {
-        camera_.frame(*extent_, pictureSize());
-        framed_ = true;
+    m_scene = std::make_shared<const render::Scene>(std::move(made));
+    m_extent = render::extentOf(session, &m_body);
+    if (!m_framed && m_extent) {
+        m_camera.frame(*m_extent, pictureSize());
+        m_framed = true;
     }
     redraw();
 }
 
 void SpaceView::frame() {
-    if (extent_) camera_.frame(*extent_, pictureSize());
+    if (m_extent) m_camera.frame(*m_extent, pictureSize());
     redraw();
 }
 
 void SpaceView::showTime(std::optional<double> seconds, bool sewing) {
     const QString now = seconds ? QString("%1 s%2").arg(*seconds, 0, 'f', 1).arg(sewing ? "  ·  sewing" : "") : QString();
-    if (now != time_->text()) time_->setText(now);
+    if (now != m_time->text()) m_time->setText(now);
 }
 
 std::vector<render::Surface> SpaceView::overlay(const render::View& view) const {
     std::vector<render::Surface> front;
     if (const std::optional<render::Gizmo> shown = gizmo())
-        render::addGizmo(front, *shown, view, carrying_ && carrying_->byGizmo ? std::optional(carrying_->handle) : hovered_);
-    render::addLabels(front, scene_->labels, view, pixelScale());
-    render::addMarkers(front, scene_->markers, view, pixelScale());
+        render::addGizmo(front, *shown, view, m_carrying && m_carrying->byGizmo ? std::optional(m_carrying->handle) : m_hovered);
+    render::addLabels(front, m_scene->labels, view, pixelScale());
+    render::addMarkers(front, m_scene->markers, view, pixelScale());
     render::addCornerAxes(front, view, pixelScale());
     return front;
 }
 
 double SpaceView::pixelScale() const {
-    if (window_) return window_->devicePixelRatio();
-    if (picture_) return picture_->devicePixelRatioF();
+    if (m_window) return m_window->devicePixelRatio();
+    if (m_picture) return m_picture->devicePixelRatioF();
     return devicePixelRatioF();
 }
 
 QSize SpaceView::surfaceSize() const {
-    if (window_) return window_->size();
-    if (picture_) return picture_->size();
+    if (m_window) return m_window->size();
+    if (m_picture) return m_picture->size();
     return size();
 }
 
@@ -318,119 +318,119 @@ render::ViewSize SpaceView::pictureSize() const {
 }
 
 std::optional<render::Gizmo> SpaceView::gizmo() const {
-    if (!gizmo_ || !mode_) return std::nullopt;
-    render::Gizmo shown = *gizmo_;
-    shown.mode = *mode_;
+    if (!m_gizmo || !m_mode) return std::nullopt;
+    render::Gizmo shown = *m_gizmo;
+    shown.mode = *m_mode;
     shown.pixel = pixelScale();
     // A handle that is held goes only where the hand has taken it, however the
     // cloth under it moves meanwhile.
-    if (carrying_ && carrying_->byGizmo)
-        shown.centre = shown.mode == session::GizmoMode::Move ? carrying_->gizmo.centre + carrying_->by : carrying_->gizmo.centre;
+    if (m_carrying && m_carrying->byGizmo)
+        shown.centre = shown.mode == session::GizmoMode::Move ? m_carrying->gizmo.centre + m_carrying->by : m_carrying->gizmo.centre;
     return shown;
 }
 
 void SpaceView::redraw() {
-    if (window_) window_->draw();
-    if (picture_) picture_->draw();
+    if (m_window) m_window->draw();
+    if (m_picture) m_picture->draw();
 }
 
 // Maya's hands: Alt with the left button orbits, with the middle pans, with
 // the right dollies. The left button alone picks a panel, or takes hold of
 // the selected panel's gizmo.
 void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers keys) {
-    if (hand_ != Hand::None) {
-        if (button != held_) return;  // another button changes nothing while one holds
+    if (m_hand != Hand::None) {
+        if (button != m_held) return;  // another button changes nothing while one holds
         release(button);              // its release never came
     }
-    held_ = button;
-    hand_ = Hand::None;
-    carrying_.reset();
-    pulling_.reset();
-    if (keys & Qt::AltModifier) hand_ = button == Qt::LeftButton ? Hand::Orbit : button == Qt::MiddleButton ? Hand::Pan : button == Qt::RightButton ? Hand::Dolly : Hand::None;
-    else if (button == Qt::MiddleButton) hand_ = Hand::Pan;  // the middle button pans without Alt too
+    m_held = button;
+    m_hand = Hand::None;
+    m_carrying.reset();
+    m_pulling.reset();
+    if (keys & Qt::AltModifier) m_hand = button == Qt::LeftButton ? Hand::Orbit : button == Qt::MiddleButton ? Hand::Pan : button == Qt::RightButton ? Hand::Dolly : Hand::None;
+    else if (button == Qt::MiddleButton) m_hand = Hand::Pan;  // the middle button pans without Alt too
     else if (button == Qt::LeftButton) {
         // The gizmo first, then the cloth under the mouse: pulled or carried
         // (session::clothDrag); anything else is a click.
-        hand_ = Hand::Pick;
-        lie_ = tool_ == session::Tool::MeasureAlong ? TapeLie::Along : keys & Qt::ShiftModifier ? TapeLie::Across : TapeLie::Level;
-        more_ = keys & Qt::ControlModifier;
-        joins_ = keys & (Qt::ShiftModifier | Qt::ControlModifier);
+        m_hand = Hand::Pick;
+        m_lie = m_tool == session::Tool::MeasureAlong ? TapeLie::Along : keys & Qt::ShiftModifier ? TapeLie::Across : TapeLie::Level;
+        m_more = keys & Qt::ControlModifier;
+        m_joins = keys & (Qt::ShiftModifier | Qt::ControlModifier);
         const std::optional<render::Gizmo> shown = gizmo();
         const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, view(), inPicture(at)) : std::nullopt;
-        if (handle && selected_) {
-            carrying_ = Carrying{.panel = *selected_, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
-        } else if (const std::optional<render::ClothHit> hit = render::clothAt(*scene_, view(), inPicture(at))) {
-            if (!session::measuring(tool_)) emit clothPressed(*hit);
-            const session::ClothDrag drag = session::clothDrag(tool_, draped_, playing_, hit->panel == selected_);
-            if (drag == session::ClothDrag::Pull) pulling_ = Pulling{*hit, hit->at};
+        if (handle && m_selected) {
+            m_carrying = Carrying{.panel = *m_selected, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
+        } else if (const std::optional<render::ClothHit> hit = render::clothAt(*m_scene, view(), inPicture(at))) {
+            if (!session::measuring(m_tool)) emit clothPressed(*hit);
+            const session::ClothDrag drag = session::clothDrag(m_tool, m_draped, m_playing, hit->panel == m_selected);
+            if (drag == session::ClothDrag::Pull) m_pulling = Pulling{*hit, hit->at};
             else if (drag == session::ClothDrag::Carry)
-                carrying_ = Carrying{.panel = hit->panel,
-                                     .gizmo = {.mode = session::GizmoMode::Move, .centre = hit->at, .pixel = pixelScale()},
-                                     .handle = render::GizmoHandle::Middle,
-                                     .byGizmo = false,
-                                     .by = {},
-                                     .turn = {},
-                                     .scale = {}};
-            if (draped_ && !session::measuring(tool_)) emit hinted(hintFor(drag));
+                m_carrying = Carrying{.panel = hit->panel,
+                                      .gizmo = {.mode = session::GizmoMode::Move, .centre = hit->at, .pixel = pixelScale()},
+                                      .handle = render::GizmoHandle::Middle,
+                                      .byGizmo = false,
+                                      .by = {},
+                                      .turn = {},
+                                      .scale = {}};
+            if (m_draped && !session::measuring(m_tool)) emit hinted(hintFor(drag));
         }
     }
-    handAt_ = at;
-    pressedAt_ = at;
-    movedFromPress_ = false;
+    m_handAt = at;
+    m_pressedAt = at;
+    m_movedFromPress = false;
 }
 
 void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers keys) {
-    if (hand_ != Hand::None && !(held & held_)) release(held_);  // its release never came
-    if (hand_ == Hand::None) {
+    if (m_hand != Hand::None && !(held & m_held)) release(m_held);  // its release never came
+    if (m_hand == Hand::None) {
         // Only hovering: light the gizmo's handle under the mouse.
         std::optional<render::GizmoHandle> under;
         if (const std::optional<render::Gizmo> shown = gizmo()) under = render::handleAt(*shown, view(), inPicture(at));
-        if (under != hovered_) {
-            hovered_ = under;
-            if (under && mode_) emit hinted(hintFor(*under, *mode_));
+        if (under != m_hovered) {
+            m_hovered = under;
+            if (under && m_mode) emit hinted(hintFor(*under, *m_mode));
             redraw();
         }
         return;
     }
-    const QPointF moved = at - handAt_;
-    handAt_ = at;
-    if (!movedFromPress_ && std::hypot(at.x() - pressedAt_.x(), at.y() - pressedAt_.y()) > clickSlack) movedFromPress_ = true;
-    switch (hand_) {
-    case Hand::Orbit: camera_.orbit(moved.x(), moved.y()); break;
-    case Hand::Pan: camera_.pan(moved.x(), moved.y(), std::max(1, height() - time_->height())); break;
-    case Hand::Dolly: camera_.dolly(std::pow(1.005, -(moved.x() + moved.y()))); break;  // right or down comes nearer
+    const QPointF moved = at - m_handAt;
+    m_handAt = at;
+    if (!m_movedFromPress && std::hypot(at.x() - m_pressedAt.x(), at.y() - m_pressedAt.y()) > clickSlack) m_movedFromPress = true;
+    switch (m_hand) {
+    case Hand::Orbit: m_camera.orbit(moved.x(), moved.y()); break;
+    case Hand::Pan: m_camera.pan(moved.x(), moved.y(), std::max(1, height() - m_time->height())); break;
+    case Hand::Dolly: m_camera.dolly(std::pow(1.005, -(moved.x() + moved.y()))); break;  // right or down comes nearer
     case Hand::Pick:
-        if (pulling_ && movedFromPress_) {
-            if (const std::optional<Vec3> by = render::acrossTheView(view(), pulling_->held.at, inPicture(pressedAt_), inPicture(at))) {
-                pulling_->to = pulling_->held.at + *by;
-                const session::DragPhase phase = pulling_->started ? session::DragPhase::Continue : session::DragPhase::Begin;
-                pulling_->started = true;
-                emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, phase);
+        if (m_pulling && m_movedFromPress) {
+            if (const std::optional<Vec3> by = render::acrossTheView(view(), m_pulling->held.at, inPicture(m_pressedAt), inPicture(at))) {
+                m_pulling->to = m_pulling->held.at + *by;
+                const session::DragPhase phase = m_pulling->started ? session::DragPhase::Continue : session::DragPhase::Begin;
+                m_pulling->started = true;
+                emit clothPulled(m_pulling->held.panel, m_pulling->held.point, m_pulling->to, phase);
             }
         }
-        if (carrying_ && movedFromPress_) {
+        if (m_carrying && m_movedFromPress) {
             const bool snapping = keys & Qt::ControlModifier;
-            const render::PicturePoint from = inPicture(pressedAt_), to = inPicture(at);
-            const session::DragPhase phase = carrying_->started ? session::DragPhase::Continue : session::DragPhase::Begin;
+            const render::PicturePoint from = inPicture(m_pressedAt), to = inPicture(at);
+            const session::DragPhase phase = m_carrying->started ? session::DragPhase::Continue : session::DragPhase::Begin;
             bool taken = false;  // the hand is somewhere the handle can follow
-            switch (carrying_->gizmo.mode) {
+            switch (m_carrying->gizmo.mode) {
             case session::GizmoMode::Move:
                 // Whole centimetres with Ctrl, else millimetres.
-                if (const std::optional<Vec3> by = render::moveBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 1.0 : 0.1))
-                    carrying_->by = *by, taken = true;
+                if (const std::optional<Vec3> by = render::moveBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 1.0 : 0.1))
+                    m_carrying->by = *by, taken = true;
                 break;
             case session::GizmoMode::Rotate:
-                if (const std::optional<render::Turn> turn = render::turnBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 15.0 : 0.1))
-                    carrying_->turn = *turn, taken = true;
+                if (const std::optional<render::Turn> turn = render::turnBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 15.0 : 0.1))
+                    m_carrying->turn = *turn, taken = true;
                 break;
             case session::GizmoMode::Scale:
-                if (const std::optional<session::Factors> scale = render::scaleBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 0.1 : 0.01))
-                    carrying_->scale = *scale, taken = true;
+                if (const std::optional<session::Factors> scale = render::scaleBy(m_carrying->gizmo, m_carrying->handle, view(), from, to, snapping ? 0.1 : 0.01))
+                    m_carrying->scale = *scale, taken = true;
                 break;
             }
             if (taken) {
-                carrying_->started = true;
-                emit gestured(reportOf(*carrying_, phase));
+                m_carrying->started = true;
+                emit gestured(reportOf(*m_carrying, phase));
             }
         }
         return;  // the picture follows the document
@@ -440,13 +440,13 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
 }
 
 void SpaceView::release(Qt::MouseButton button) {
-    if (hand_ == Hand::None || button != held_) return;
-    if (hand_ == Hand::Pick) {
-        if (carrying_ && carrying_->started) emit gestured(reportOf(*carrying_, session::DragPhase::End));
-        else if (pulling_ && pulling_->started) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
-        else if (session::measuring(tool_)) {
-            if (!movedFromPress_) emit gestured(session::MeasureAt{render::bodyAt(*scene_, view(), inPicture(pressedAt_)), lie_, more_});
-        } else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)), joins_ ? session::Pick::Toggle : session::Pick::Replace);
+    if (m_hand == Hand::None || button != m_held) return;
+    if (m_hand == Hand::Pick) {
+        if (m_carrying && m_carrying->started) emit gestured(reportOf(*m_carrying, session::DragPhase::End));
+        else if (m_pulling && m_pulling->started) emit clothPulled(m_pulling->held.panel, m_pulling->held.point, m_pulling->to, session::DragPhase::End);
+        else if (session::measuring(m_tool)) {
+            if (!m_movedFromPress) emit gestured(session::MeasureAt{render::bodyAt(*m_scene, view(), inPicture(m_pressedAt)), m_lie, m_more});
+        } else if (!(m_carrying && m_carrying->byGizmo) && !m_movedFromPress) emit panelClicked(render::panelAt(*m_scene, view(), inPicture(m_pressedAt)), m_joins ? session::Pick::Toggle : session::Pick::Replace);
     }
     letGo();
 }
@@ -461,29 +461,29 @@ session::Gesture SpaceView::reportOf(const Carrying& held, session::DragPhase ph
 }
 
 void SpaceView::letGo() {
-    hand_ = Hand::None;
-    carrying_.reset();
-    pulling_.reset();
+    m_hand = Hand::None;
+    m_carrying.reset();
+    m_pulling.reset();
     redraw();
 }
 
 void SpaceView::cancel() {
-    if (hand_ != Hand::Pick) return;  // the camera's drags change nothing that could be taken back
+    if (m_hand != Hand::Pick) return;  // the camera's drags change nothing that could be taken back
     letGo();
 }
 
 void SpaceView::wheel(double steps) {
-    camera_.dolly(std::pow(0.88, steps));
+    m_camera.dolly(std::pow(0.88, steps));
     redraw();
 }
 
 void SpaceView::key(QKeyCombination pressed) {
     if (pressed == QKeyCombination(Qt::Key_F)) {
-        if (scene_->chosen) {
-            camera_.frame(*scene_->chosen, pictureSize());
+        if (m_scene->chosen) {
+            m_camera.frame(*m_scene->chosen, pictureSize());
             redraw();
         } else frame();
-    } else if (pressed == QKeyCombination(Qt::Key_Escape) && ((carrying_ && carrying_->started) || (pulling_ && pulling_->started))) emit gestured(session::CancelDrag{});
+    } else if (pressed == QKeyCombination(Qt::Key_Escape) && ((m_carrying && m_carrying->started) || (m_pulling && m_pulling->started))) emit gestured(session::CancelDrag{});
     else emit keyed(pressed);
 }
 

@@ -5033,7 +5033,7 @@ namespace {
 class Answering {
 public:
     explicit Answering(QMessageBox::StandardButton with) {
-        QObject::connect(&timer_, &QTimer::timeout, [this, with] {
+        QObject::connect(&m_timer, &QTimer::timeout, [this, with] {
             QWidget* modal = QApplication::activeModalWidget();
             if (auto* box = qobject_cast<QMessageBox*>(modal)) {
                 questions.push_back(box->text());
@@ -5045,14 +5045,14 @@ public:
                 files->reject();
             }
         });
-        timer_.start(0);
+        m_timer.start(0);
     }
     QStringList questions;
     int fileDialogs = 0;
     QStringList fileFilters;  // of the last file dialog
 
 private:
-    QTimer timer_;
+    QTimer m_timer;
 };
 
 void choose(Window& w, const char* menuItem) {

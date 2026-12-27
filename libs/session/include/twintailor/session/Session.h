@@ -38,8 +38,8 @@ public:
     Session& operator=(const Session&) = delete;
 
     // The outlines, the history and what else there is to read of the document.
-    const Editor& editor() const { return editor_; }
-    const Document& document() const { return editor_.document(); }
+    const Editor& editor() const { return m_editor; }
+    const Document& document() const { return m_editor.document(); }
 
     // ---- Commands and edits (Commands.h) ----
     // As the editor's (Editor::run, begin, preview, commit, cancel). A pull of
@@ -48,7 +48,7 @@ public:
     template <DocumentChange C>
     Answer<C> run(const C& command) {
         noteCommand(C::logName);
-        auto done = editor_.run(command);
+        auto done = m_editor.run(command);
         if (done) pauseForChange();
         letGoAfterThePull();
         return done;
@@ -57,14 +57,14 @@ public:
     template <DocumentChange C>
     Answer<C> run(Edit edit, const C& command) {
         noteCommand(C::logName);
-        auto done = editor_.run(edit, command);
+        auto done = m_editor.run(edit, command);
         if (done) pauseForChange();
         return done;
     }
     template <DocumentChange C>
     Answer<C> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
-        auto done = editor_.preview(edit, command);
+        auto done = m_editor.preview(edit, command);
         if (done) pauseForChange();
         return done;
     }
@@ -82,7 +82,7 @@ public:
     // The document and the drape are as before the edit. Says whether there was
     // anything to take back.
     bool cancel(Edit edit);
-    bool editing(Edit edit) const { return editor_.editing(edit); }
+    bool editing(Edit edit) const { return m_editor.editing(edit); }
     bool pulling() const;
     // One step back or forth in the history, as the editor's: an open edit ends
     // first, and the drape comes back at the next update(). False: there was no step.
@@ -115,7 +115,7 @@ public:
     // The document and the scene as they are now have been written to a file.
     void markSaved();
     // No file holds them: a recovered copy.
-    void markUnsaved() { editor_.markUnsaved(); }
+    void markUnsaved() { m_editor.markUnsaved(); }
 
     // ---- The mesh and the arrangement ----
     // The pattern as triangles, each panel as fine as its own particle
@@ -262,8 +262,8 @@ private:
     void followShapes(bool now);
     std::optional<std::string> takeNews();
 
-    Editor editor_;
-    std::unique_ptr<State> state_;
+    Editor m_editor;
+    std::unique_ptr<State> m_state;
 };
 
 } // namespace twintailor::session

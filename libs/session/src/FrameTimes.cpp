@@ -36,12 +36,12 @@ FrameTimes::Times timesOf(std::span<const double> times) {
 } // namespace
 
 void FrameTimes::Latest::add(double milliseconds) {
-    times_[next_] = milliseconds;
-    next_ = (next_ + 1) % kept;
-    count_ = std::min(count_ + 1, kept);
+    m_times[m_next] = milliseconds;
+    m_next = (m_next + 1) % kept;
+    m_count = std::min(m_count + 1, kept);
 }
 
-FrameTimes::Times FrameTimes::Latest::times() const { return timesOf(std::span(times_).first(count_)); }
+FrameTimes::Times FrameTimes::Latest::times() const { return timesOf(std::span(m_times).first(m_count)); }
 
 int FrameTimes::tickMilliseconds(double hertz) {
     if (!(hertz > 0.0)) hertz = 60.0;
@@ -49,65 +49,65 @@ int FrameTimes::tickMilliseconds(double hertz) {
 }
 
 void FrameTimes::shown(View view, double atMilliseconds) {
-    std::optional<double>& last = lastShown_[indexOf(view)];
-    if (last && atMilliseconds - *last <= pause && atMilliseconds >= *last) frames_[indexOf(view)].add(atMilliseconds - *last);
+    std::optional<double>& last = m_lastShown[indexOf(view)];
+    if (last && atMilliseconds - *last <= pause && atMilliseconds >= *last) m_frames[indexOf(view)].add(atMilliseconds - *last);
     last = atMilliseconds;
 }
 
-void FrameTimes::took(Work work, double milliseconds) { work_[indexOf(work)].add(milliseconds); }
+void FrameTimes::took(Work work, double milliseconds) { m_work[indexOf(work)].add(milliseconds); }
 
-FrameTimes::Times FrameTimes::of(View view) const { return frames_[indexOf(view)].times(); }
-FrameTimes::Times FrameTimes::of(Work work) const { return work_[indexOf(work)].times(); }
+FrameTimes::Times FrameTimes::of(View view) const { return m_frames[indexOf(view)].times(); }
+FrameTimes::Times FrameTimes::of(Work work) const { return m_work[indexOf(work)].times(); }
 
 void FrameTimes::stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth) {
-    if (count == 0 || steppedCount_ == count) return;  // no step yet, or one already told of
-    steppedCount_ = count;
-    steps_[nextStep_] = step;
-    clothOf_[nextStep_] = cloth;
-    nextStep_ = (nextStep_ + 1) % keptSteps;
-    stepCount_ = std::min(stepCount_ + 1, keptSteps);
+    if (count == 0 || m_steppedCount == count) return;  // no step yet, or one already told of
+    m_steppedCount = count;
+    m_steps[m_nextStep] = step;
+    m_clothOf[m_nextStep] = cloth;
+    m_nextStep = (m_nextStep + 1) % keptSteps;
+    m_stepCount = std::min(m_stepCount + 1, keptSteps);
 }
 
 std::vector<sim::StepTimes> FrameTimes::steps() const {
     std::vector<sim::StepTimes> oldestFirst;
-    oldestFirst.reserve(stepCount_);
-    const std::size_t first = (nextStep_ + keptSteps - stepCount_) % keptSteps;
-    for (std::size_t i = 0; i < stepCount_; ++i) oldestFirst.push_back(steps_[(first + i) % keptSteps]);
+    oldestFirst.reserve(m_stepCount);
+    const std::size_t first = (m_nextStep + keptSteps - m_stepCount) % keptSteps;
+    for (std::size_t i = 0; i < m_stepCount; ++i) oldestFirst.push_back(m_steps[(first + i) % keptSteps]);
     return oldestFirst;
 }
 
 std::vector<std::size_t> FrameTimes::clothStarts() const {
     std::vector<std::size_t> starts;
-    const std::size_t first = (nextStep_ + keptSteps - stepCount_) % keptSteps;
-    for (std::size_t i = 1; i < stepCount_; ++i)
-        if (clothOf_[(first + i) % keptSteps] != clothOf_[(first + i - 1) % keptSteps]) starts.push_back(i);
+    const std::size_t first = (m_nextStep + keptSteps - m_stepCount) % keptSteps;
+    for (std::size_t i = 1; i < m_stepCount; ++i)
+        if (m_clothOf[(first + i) % keptSteps] != m_clothOf[(first + i - 1) % keptSteps]) starts.push_back(i);
     return starts;
 }
 
 void FrameTimes::forget() {
-    const std::optional<std::uint64_t> told = steppedCount_;
+    const std::optional<std::uint64_t> told = m_steppedCount;
     *this = FrameTimes{};
-    steppedCount_ = told;
+    m_steppedCount = told;
 }
 
 FrameTimes::Times FrameTimes::of(sim::StepPart part) const {
     std::vector<double> times;
-    times.reserve(stepCount_);
-    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].of(part));
+    times.reserve(m_stepCount);
+    for (std::size_t i = 0; i < m_stepCount; ++i) times.push_back(m_steps[i].of(part));
     return timesOf(times);
 }
 
 FrameTimes::Times FrameTimes::of(const sim::StepGroup& group) const {
     std::vector<double> times;
-    times.reserve(stepCount_);
-    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].of(group));
+    times.reserve(m_stepCount);
+    for (std::size_t i = 0; i < m_stepCount; ++i) times.push_back(m_steps[i].of(group));
     return timesOf(times);
 }
 
 FrameTimes::Times FrameTimes::ofSteps() const {
     std::vector<double> times;
-    times.reserve(stepCount_);
-    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].whole());
+    times.reserve(m_stepCount);
+    for (std::size_t i = 0; i < m_stepCount; ++i) times.push_back(m_steps[i].whole());
     return timesOf(times);
 }
 
@@ -145,7 +145,7 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
         if (group && group->first == which) add(std::string(group->name), of(*group));
         add(std::string(group ? "  " : "") + std::string(sim::nameOf(which)), of(which));
     }
-    const sim::StepTimes& latest = steps_[(nextStep_ + keptSteps - 1) % keptSteps];
+    const sim::StepTimes& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
     lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n", count(latest.particles),
                          latest.substeps, count(latest.pairsLookedAt), count(latest.tangled));
     return lines;

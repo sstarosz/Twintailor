@@ -20,47 +20,47 @@ std::shared_ptr<const BodySurface> surfaceOf(const std::shared_ptr<const Avatar>
 AvatarBody::~AvatarBody() { giveUp(); }  // the future waits for its work, which now ends soon
 
 void AvatarBody::giveUp() {
-    if (progress_) progress_->stop = true;
+    if (m_progress) m_progress->stop = true;
 }
 
 bool AvatarBody::follow(const std::shared_ptr<const Avatar>& avatar) {
-    if (avatar == of_) return false;
+    if (avatar == m_of) return false;
     // The same shape read again (a sample opened after another) is the body that is there already.
-    const bool same = avatar && of_ && avatar->surface == of_->surface;
-    of_ = avatar;
+    const bool same = avatar && m_of && avatar->surface == m_of->surface;
+    m_of = avatar;
     if (same) return false;
-    problem_.reset();
-    prepared_ = sim::Body{};
-    surface_ = surfaceOf(avatar);
+    m_problem.reset();
+    m_prepared = sim::Body{};
+    m_surface = surfaceOf(avatar);
     giveUp();  // first: replacing its future waits for the work to end
-    progress_ = avatar ? std::make_shared<sim::Progress>() : nullptr;
+    m_progress = avatar ? std::make_shared<sim::Progress>() : nullptr;
     // The background work holds the surface too, which never changes; and how it gets on.
-    preparing_ = avatar ? std::async(std::launch::async,
-                                     [surface = surface_, progress = progress_] { return sim::bodyFrom(*surface, progress.get()); })
+    m_preparing = avatar ? std::async(std::launch::async,
+                                      [surface = m_surface, progress = m_progress] { return sim::bodyFrom(*surface, progress.get()); })
                         : std::future<sim::Body>{};
     return true;
 }
 
 std::optional<std::string> AvatarBody::takeIfReady() {
-    if (!preparing_.valid() || preparing_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return std::nullopt;
+    if (!m_preparing.valid() || m_preparing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return std::nullopt;
     try {
-        prepared_ = preparing_.get();
+        m_prepared = m_preparing.get();
         return std::nullopt;
     } catch (const std::exception& problem) {
-        problem_ = std::format("The avatar could not be made ready for the cloth ({}), so the cloth waits. Save your work and start Twintailor again.",
-                               problem.what());
-        return problem_;
+        m_problem = std::format("The avatar could not be made ready for the cloth ({}), so the cloth waits. Save your work and start Twintailor again.",
+                                problem.what());
+        return m_problem;
     }
 }
 
 std::optional<double> AvatarBody::progress() const {
-    if (!preparing_.valid() || !progress_) return std::nullopt;
-    return static_cast<double>(progress_->done.load());
+    if (!m_preparing.valid() || !m_progress) return std::nullopt;
+    return static_cast<double>(m_progress->done.load());
 }
 
 bool AvatarBody::showInstead(std::shared_ptr<const BodySurface> other) {
-    if (instead_ == other) return false;
-    instead_ = std::move(other);
+    if (m_instead == other) return false;
+    m_instead = std::move(other);
     return true;
 }
 

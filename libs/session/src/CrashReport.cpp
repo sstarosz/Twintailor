@@ -17,41 +17,41 @@
 
 namespace twintailor::session {
 
-ActionLog::ActionLog(std::string file, std::string heading, std::size_t kept) : file_(std::move(file)), heading_(std::move(heading)), kept_(kept) {
+ActionLog::ActionLog(std::string file, std::string heading, std::size_t kept) : m_file(std::move(file)), m_heading(std::move(heading)), m_kept(kept) {
     startAgain();
 }
 
 void ActionLog::startAgain() {
     // Written beside the log and put in its place, so that a stop in between leaves the one before.
-    const std::filesystem::path file = filePath(file_), beside = filePath(file_ + ".new");
-    out_.close();
+    const std::filesystem::path file = filePath(m_file), beside = filePath(m_file + ".new");
+    m_out.close();
     {
         std::ofstream fresh(beside, std::ios::trunc);
-        fresh << heading_ << '\n';
-        for (const std::string& line : lines_) fresh << line << '\n';
+        fresh << m_heading << '\n';
+        for (const std::string& line : m_lines) fresh << line << '\n';
     }
     std::error_code ignored;
     std::filesystem::rename(beside, file, ignored);
-    out_.clear();
-    out_.open(file, std::ios::app);
-    written_ = lines_.size();
+    m_out.clear();
+    m_out.open(file, std::ios::app);
+    m_written = m_lines.size();
 }
 
 void ActionLog::note(std::string_view what) {
     try {
-        const std::chrono::duration<double> after = std::chrono::steady_clock::now() - began_;
+        const std::chrono::duration<double> after = std::chrono::steady_clock::now() - m_began;
         std::string line = std::format("{:9.2f} s  {}", after.count(), what);
         std::ranges::replace(line, '\n', ' ');
         std::ranges::replace(line, '\r', ' ');
-        lines_.push_back(std::move(line));
-        if (lines_.size() > kept_) lines_.pop_front();
-        if (written_ >= 2 * kept_) {
+        m_lines.push_back(std::move(line));
+        if (m_lines.size() > m_kept) m_lines.pop_front();
+        if (m_written >= 2 * m_kept) {
             startAgain();
             return;
         }
         // Handed to the system at once: it is there though the program stops right after.
-        out_ << lines_.back() << '\n' << std::flush;
-        ++written_;
+        m_out << m_lines.back() << '\n' << std::flush;
+        ++m_written;
     } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): out of memory, most likely: the program goes on without the line
     }
 }

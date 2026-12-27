@@ -38,30 +38,30 @@ public:
     // Shows the numbers again, without saying they were typed: after the radius, diameter or circumference was chosen.
     void showNumbers(const Shown& shown);
     // What the circle's first number is: its radius, diameter or circumference.
-    session::RoundSize roundSize() const { return size_; }
+    session::RoundSize roundSize() const { return m_size; }
     // Whether the shape is a circle, whose size can be typed three ways.
-    bool isRound() const { return round_; }
+    bool isRound() const { return m_round; }
     // Whether the shape was drawn just before the card opened, and Escape takes it back.
-    bool isJustDrawn() const { return justDrawn_; }
+    bool isJustDrawn() const { return m_justDrawn; }
     // The field of the shape's number at this place in the layer's order.
-    ValueField* numberField(std::size_t place) const { return entries_.at(place).field; }
-    std::size_t numbers() const { return entries_.size(); }
-    QToolButton* radiusButton() const { return radius_; }
-    QToolButton* diameterButton() const { return diameterButton_; }
-    QToolButton* circumferenceButton() const { return circumferenceButton_; }
+    ValueField* numberField(std::size_t place) const { return m_entries.at(place).field; }
+    std::size_t numbers() const { return m_entries.size(); }
+    QToolButton* radiusButton() const { return m_radius; }
+    QToolButton* diameterButton() const { return m_diameterButton; }
+    QToolButton* circumferenceButton() const { return m_circumferenceButton; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void sizeChosen(twintailor::session::RoundSize size);  // the radius is to be typed as this
 
 private:
-    QHBoxLayout* row_ = nullptr;          // the numbers, made for each shape as it opens, and a circle's sizes
-    QToolButton* radius_ = nullptr;
-    QToolButton* diameterButton_ = nullptr;
-    QToolButton* circumferenceButton_ = nullptr;
-    session::RoundSize size_ = session::RoundSize::Radius;
-    bool justDrawn_ = true;
-    bool round_ = false;
+    QHBoxLayout* m_row = nullptr;          // the numbers, made for each shape as it opens, and a circle's sizes
+    QToolButton* m_radius = nullptr;
+    QToolButton* m_diameterButton = nullptr;
+    QToolButton* m_circumferenceButton = nullptr;
+    session::RoundSize m_size = session::RoundSize::Radius;
+    bool m_justDrawn = true;
+    bool m_round = false;
 };
 
 } // namespace twintailor::ui

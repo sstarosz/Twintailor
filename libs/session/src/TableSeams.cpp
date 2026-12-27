@@ -63,39 +63,39 @@ std::vector<Vec2> placed(const EdgeOnTable& edgeAt, const SewnPart& part) {
 class SideOnTable {
 public:
     // `along`: each part's line on the table, at least two points each.
-    SideOnTable(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along) : along_(&along) {
+    SideOnTable(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along) : m_along(&along) {
         double total = 0.0;
         for (const SewnPart& part : side) total += part.length;
         double sum = 0.0;
         for (std::size_t i = 0; i < side.size(); ++i) {
             sum += side[i].length;
-            ends_.push_back(total > 0.0 ? sum / total : static_cast<double>(i + 1) / static_cast<double>(side.size()));
+            m_ends.push_back(total > 0.0 ? sum / total : static_cast<double>(i + 1) / static_cast<double>(side.size()));
             std::vector<double> run{0.0};
             for (std::size_t j = 1; j < along[i].size(); ++j) run.push_back(run.back() + length(along[i][j] - along[i][j - 1]));
-            runs_.push_back(std::move(run));
+            m_runs.push_back(std::move(run));
         }
     }
     // At a place where one part ends and the next starts, the end of the first, or with `next` the start of the
     // next: on the table the two may lie apart.
     Vec2 at(double share, bool next = false) const {
         share = std::clamp(share, 0.0, 1.0);
-        const auto found = next ? std::ranges::upper_bound(ends_, share) : std::ranges::lower_bound(ends_, share);
-        const std::size_t i = std::min(static_cast<std::size_t>(found - ends_.begin()), ends_.size() - 1);
-        const double from = i == 0 ? 0.0 : ends_[i - 1], span = ends_[i] - from;
-        const std::vector<double>& run = runs_[i];
-        const std::vector<Vec2>& line = (*along_)[i];
+        const auto found = next ? std::ranges::upper_bound(m_ends, share) : std::ranges::lower_bound(m_ends, share);
+        const std::size_t i = std::min(static_cast<std::size_t>(found - m_ends.begin()), m_ends.size() - 1);
+        const double from = i == 0 ? 0.0 : m_ends[i - 1], span = m_ends[i] - from;
+        const std::vector<double>& run = m_runs[i];
+        const std::vector<Vec2>& line = (*m_along)[i];
         const double target = (span > 0.0 ? (share - from) / span : 0.0) * run.back();
         const std::size_t j = std::clamp(static_cast<std::size_t>(std::ranges::upper_bound(run, target) - run.begin()), std::size_t{1}, run.size() - 1);
         const double piece = run[j] - run[j - 1];
         return line[j - 1] + (line[j] - line[j - 1]) * (piece > 0.0 ? std::clamp((target - run[j - 1]) / piece, 0.0, 1.0) : 0.0);
     }
     // Where each part but the last ends, as a share of the side's length.
-    std::vector<double> joints() const { return {ends_.begin(), ends_.end() - 1}; }
+    std::vector<double> joints() const { return {m_ends.begin(), m_ends.end() - 1}; }
 
 private:
-    const std::vector<std::vector<Vec2>>* along_;
-    std::vector<double> ends_;                // where each part ends, as a share of the side's length
-    std::vector<std::vector<double>> runs_;   // each part's line: how far along it each point is, on the table
+    const std::vector<std::vector<Vec2>>* m_along;
+    std::vector<double> m_ends;                // where each part ends, as a share of the side's length
+    std::vector<std::vector<double>> m_runs;   // each part's line: how far along it each point is, on the table
 };
 
 } // namespace
