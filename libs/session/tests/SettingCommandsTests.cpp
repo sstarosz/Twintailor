@@ -42,12 +42,12 @@ TEST_CASE("a parameter or a layer's field is set by one command, one undo step")
 }
 
 TEST_CASE("a panel is renamed, but not to nothing") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     REQUIRE(editor.run(RenamePanel{start.panel, "bodice"}));
     EXPECT((editor.document().get(start.panel).name == "bodice"), "renamed");
     const auto empty = editor.run(RenamePanel{start.panel, "  "});
-    EXPECT((!empty && empty.error().find("needs a name") != std::string::npos && editor.document().get(start.panel).name == "bodice"),
+    EXPECT((!empty && empty.error().contains("needs a name") && editor.document().get(start.panel).name == "bodice"),
            "a name of spaces is none");
 }
 
@@ -99,7 +99,7 @@ TEST_CASE("panels are given a wear order together, a whole number within its lim
 
 // #307
 TEST_CASE("the fabric is given a thickness and its other numbers within their limits, and an undo takes it back") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     REQUIRE(editor.run(SetFabricNumber{FabricId{}, &Fabric::thickness, 0.4}));
     EXPECT((editor.document().get(FabricId{}).thickness == 0.4), "a wool");
@@ -163,7 +163,7 @@ TEST_CASE("a fabric is added like another, named, coloured and given to panels, 
 }
 
 TEST_CASE("a parameter is added with the first free name, renamed to one that formulas can use, and removed") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto first = editor.run(AddParameter{});
     const auto second = editor.run(AddParameter{});
@@ -175,9 +175,9 @@ TEST_CASE("a parameter is added with the first free name, renamed to one that fo
            "or as asked");
 
     const auto taken = editor.run(RenameParameter{first->parameter, "waist"});
-    EXPECT((!taken && taken.error().find("already a parameter") != std::string::npos), "a name is used once");
+    EXPECT((!taken && taken.error().contains("already a parameter")), "a name is used once");
     const auto odd = editor.run(RenameParameter{first->parameter, "two words"});
-    EXPECT((!odd && odd.error().find("can't be a parameter name") != std::string::npos), "and a formula must be able to say it");
+    EXPECT((!odd && odd.error().contains("can't be a parameter name")), "and a formula must be able to say it");
     EXPECT((!editor.run(AddParameter{.name = "pi"})), "also for a new one");
     REQUIRE(editor.run(RenameParameter{first->parameter, "hip"}));
     REQUIRE(editor.run(RemoveParameter{first->parameter}));
@@ -229,7 +229,7 @@ TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy
 }
 
 TEST_CASE("putting on an avatar is a command and an undo step, and no outline is worked out again") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const std::uint64_t shapes = editor.shapesVersion();
     const auto avatar = std::make_shared<const Avatar>();
@@ -240,7 +240,7 @@ TEST_CASE("putting on an avatar is a command and an undo step, and no outline is
 
 // #147
 TEST_CASE("an avatar with more than a file holds is refused with why, and the pattern stays as it was") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const std::uint64_t version = editor.version();
     const auto with = [](std::size_t triangles) {
@@ -250,7 +250,7 @@ TEST_CASE("an avatar with more than a file holds is refused with why, and the pa
                                .triangles = std::vector<std::array<std::uint32_t, 3>>(triangles, {0, 1, 2})}});
     };
     const auto refused = editor.run(SetAvatar{with(mostOfAnAvatar + 1)});
-    EXPECT((!refused && refused.error().find("Reduce the model") != std::string::npos), "refused, with what to do");
+    EXPECT((!refused && refused.error().contains("Reduce the model")), "refused, with what to do");
     EXPECT((!editor.document().avatar() && editor.version() == version && !editor.canUndo()), "nothing is changed");
     EXPECT((editor.run(SetAvatar{with(mostOfAnAvatar)}).has_value()), "as many as a file holds is taken");
 }

@@ -64,7 +64,7 @@ TEST_CASE("a measurement is made with its length, named in turn, placed again, r
     REQUIRE(editor.run(RenameMeasurement{first->measurement, "thigh"}));
     EXPECT(editor.document().get(first->measurement).name == "thigh", "renamed");
     const auto nameless = editor.run(RenameMeasurement{first->measurement, ""});
-    EXPECT((!nameless && nameless.error().find("needs a name") != std::string::npos), "not to nothing");
+    EXPECT((!nameless && nameless.error().contains("needs a name")), "not to nothing");
     REQUIRE(editor.run(PlaceMeasurement{first->measurement, {spot}, TapeLie::Across}));
     EXPECT((editor.document().get(first->measurement).lie == TapeLie::Across && editor.document().get(first->measurement).name == "thigh"),
            "laid the other way");
@@ -74,7 +74,7 @@ TEST_CASE("a measurement is made with its length, named in turn, placed again, r
 
     const SurfaceSpot beyond{static_cast<std::uint32_t>(body->surface.triangles.size()), 0.2, 0.2};
     const auto missed = editor.run(AddMeasurement{.spots = {beyond}});
-    EXPECT((!missed && missed.error().find("Click the body") != std::string::npos), "a spot the body has not is refused, with what to do");
+    EXPECT((!missed && missed.error().contains("Click the body")), "a spot the body has not is refused, with what to do");
 }
 
 TEST_CASE("without a body there is nothing to measure") {
@@ -148,13 +148,11 @@ TEST_CASE("a measurement and a parameter cannot share a name, since formulas use
     EXPECT(editor.document().get(made->measurement).name == "measure2", "a new one skips the name a parameter has");
 
     const auto taken = editor.run(RenameMeasurement{made->measurement, "measure1"});
-    EXPECT((!taken && taken.error().find("already a parameter named 'measure1'") != std::string::npos),
-           "not renamed to a parameter's name");
+    EXPECT((!taken && taken.error().contains("already a parameter named 'measure1'")), "not renamed to a parameter's name");
     const auto untypable = editor.run(RenameMeasurement{made->measurement, "upper arm"});
-    EXPECT((!untypable && untypable.error().find("can't be a measurement name") != std::string::npos), "nor to a name formulas cannot use");
+    EXPECT((!untypable && untypable.error().contains("can't be a measurement name")), "nor to a name formulas cannot use");
     const auto parameter = editor.run(RenameParameter{editor.document().parameters().front(), "measure2"});
-    EXPECT((!parameter && parameter.error().find("already a measurement named 'measure2'") != std::string::npos),
-           "and a parameter not to a measurement's");
+    EXPECT((!parameter && parameter.error().contains("already a measurement named 'measure2'")), "and a parameter not to a measurement's");
 }
 
 TEST_CASE("a measurement removed leaves a formula that used it without a value, and undo brings it back") {
@@ -202,10 +200,9 @@ TEST_CASE(
     EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
 
     const auto one = editor.run(AddMeasurement{.spots = {low}, .lie = TapeLie::Along});
-    EXPECT((!one && one.error().find("does not join") != std::string::npos),
-           "one spot is no way along the skin, and it says what to click");
+    EXPECT((!one && one.error().contains("does not join")), "one spot is no way along the skin, and it says what to click");
     const auto two = editor.run(AddMeasurement{.spots = {low, high}, .lie = TapeLie::Level});
-    EXPECT((!two && two.error().find("nothing to measure") != std::string::npos), "a tape round is laid at one spot");
+    EXPECT((!two && two.error().contains("nothing to measure")), "a tape round is laid at one spot");
 
     const auto thick = limb(11);
     REQUIRE(editor.run(SetAvatar{thick}));
@@ -246,7 +243,7 @@ TEST_CASE(
     EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (27.0), "four centimetres more");
     EXPECT((editor.undo() && std::abs(editor.shapes()[panel].length(rect.top()) - 22.5) < 1e-9), "one undo takes it back");
     const auto all = editor.run(EaseMeasurement{calf, -100.0, true});
-    EXPECT((!all && all.error().find("-100 %") != std::string::npos), "a share that takes all of the length is refused, with why");
+    EXPECT((!all && all.error().contains("-100 %")), "a share that takes all of the length is refused, with why");
     EXPECT((!editor.run(EaseMeasurement{calf, std::nan(""), false})), "and so is no number");
 
     REQUIRE(editor.run(RenameMeasurement{calf, "calf_girth"}));

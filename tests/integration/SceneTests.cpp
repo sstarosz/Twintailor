@@ -64,7 +64,7 @@ TEST_CASE("every scene kept in tests/scenes opens and plays") {
             if (const FileError* error = std::get_if<FileError>(&read)) {
                 FAIL("line " << error->line << ": " << error->message);
             }
-            SavedScene& scene = std::get<SavedScene>(read);
+            auto& scene = std::get<SavedScene>(read);
             EXPECT(!scene.document.avatar(), "a scene is cloth alone: the avatar is the user's, and makes the file large");
             EXPECT(evaluate(scene.document).ok(), "its pattern has no errors");
             const bool draped = scene.state.drape.has_value();

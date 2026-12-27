@@ -51,7 +51,7 @@ TEST_CASE("an edge whose corners were moved keeps its own length: the shape's se
     REQUIRE(editor.run(GiveEdgeLength{start.panel, start.rect.top()}));
     const std::uint64_t version = editor.version();
     const auto refused = editor.run(RemoveEdgeLength{start.panel, start.rect.top()});
-    EXPECT((!refused && refused.error().find("corners were moved") != std::string::npos), "it says why");
+    EXPECT((!refused && refused.error().contains("corners were moved")), "it says why");
     EXPECT((editor.version() == version && editor.document().operations(start.panel).size() == 3), "and nothing is taken away");
 }
 
@@ -81,7 +81,7 @@ TEST_CASE("a length typed on the table leaves a panel without seams where it is,
 }
 
 TEST_CASE("an edge's length is named: the parameter holds what set it, and a number given to the parameter is the edge's length") {
-    Front start;
+    const Front start;
     Editor editor(start.doc);
     const auto top = editor.run(NameEdgeLength{start.panel, start.rect.top()});
     EXPECT((!top && top.error().contains("width already") && editor.document().parameters().size() == 1),

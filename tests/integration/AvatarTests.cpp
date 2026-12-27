@@ -80,8 +80,8 @@ TEST_CASE("a sewn tube stays on the hips") {
     // A band: one rectangle wrapped all the way round at the waist and sewn into a tube.
     // 80 cm around: loose at the avatar's waist (about 65) and too narrow to pass its hips (about 98).
     Document doc;
-    PanelId band = doc.add(Panel{.name = "band"});
-    OpRef<Rect> rect = doc.add(band, Rect{.width = 80_cm, .height = 6_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> rect = doc.add(band, Rect{.width = 80_cm, .height = 6_cm});
     doc.add(Seam::between({band, rect.left()}, {band, rect.right()}));
     const Body& body = project::avatar();
     const double waistLine = project::avatarWaist, hipLine = project::avatarHips;
@@ -344,10 +344,12 @@ TEST_CASE("the trousers sample sews shut on the avatar and hangs from the waist"
     expectTrousersToHang(session::samples()[6].build());
 }
 
+namespace {
+
 // A shirt worn over the sample's trousers, sewn on the avatar. The shirt's front and back are the first two
 // panels; `trousers` is the index of the trousers' first: their four panels, then their two waistbands.
-static void expectTheShirtOverTheTrousers(const Document& doc,
-                                          std::size_t trousers) {
+void expectTheShirtOverTheTrousers(const Document& doc,
+                                   std::size_t trousers) {
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
@@ -397,6 +399,8 @@ static void expectTheShirtOverTheTrousers(const Document& doc,
     EXPECT((cloth.fastest() < 5.0), "it has settled");
     EXPECT((waistband > project::avatarHips + 10.0), "the trousers hang from the waist");
 }
+
+}  // namespace
 
 TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt over the trousers",
           "[slow]") {
@@ -494,7 +498,7 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
         for (const Vec3& at : cloth.positions()[p]) {
             low = std::min(low, at.y), high = std::max(high, at.y), sx += at.x, sz += at.z;
         }
-        const double n = static_cast<double>(cloth.positions()[p].size());
+        const auto n = static_cast<double>(cloth.positions()[p].size());
         for (const auto& t : mesh.panels[p].triangles) {
             for (int i = 0; i < 3; ++i) {
                 const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
@@ -926,10 +930,10 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
         const sim::PanelMesh& panel = *session.cloth().mesh->find(skirt);
         const auto& at = session.cloth().positions[static_cast<std::size_t>(&panel - session.cloth().mesh->panels.data())];
         double waist = 0.0, hem = 0.0;
-        for (uint32_t i : panel.along(rect.top())->points) {
+        for (const uint32_t i : panel.along(rect.top())->points) {
             waist += at[i].y / static_cast<double>(panel.along(rect.top())->points.size());
         }
-        for (uint32_t i : panel.along(rect.bottom())->points) {
+        for (const uint32_t i : panel.along(rect.bottom())->points) {
             hem += at[i].y / static_cast<double>(panel.along(rect.bottom())->points.size());
         }
         return std::pair{waist, hem};

@@ -609,8 +609,11 @@ int main(int argc,
     }
     file.cores = machine;
     std::optional<File> before;
-    if (!beside.empty() && !(before = readCosts(folder / (beside + ".cost")))) {
-        return std::fprintf(stderr, "There are no times of %s in the folder.\n", beside.c_str()), 1;
+    if (!beside.empty()) {
+        before = readCosts(folder / (beside + ".cost"));
+        if (!before) {
+            return std::fprintf(stderr, "There are no times of %s in the folder.\n", beside.c_str()), 1;
+        }
     }
 
     for (const unsigned sample : samples) {
@@ -618,7 +621,7 @@ int main(int argc,
                                   : Scene{.name = session::samples()[sample - 1].name, .doc = session::samples()[sample - 1].build()};
         if (distance) {
             for (const PanelId panel : scene.doc.panels()) {
-                scene.doc.setParticleDistance(panel, *distance);
+                scene.doc.setParticleDistance(panel, distance);
             }
             scene.name += std::format(", {:g} cm", *distance);
         }

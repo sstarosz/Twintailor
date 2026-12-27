@@ -2,6 +2,7 @@
 // whatever up, made a body that stands on the floor in cm, and the way back.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -86,7 +87,7 @@ TEST_CASE("z up becomes y up, and what faced -y faces +z") {
 
 TEST_CASE("every pair of axes turns the body without mirroring it, and the way back finds the file's points") {
     const BodySurface file = box({1.0, 2.0, 3.0}, {2.0, 4.0, 7.0});
-    const Axis all[] = {Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ};
+    const std::array all{Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ};
     bool outward = true, back = true;
     for (const Axis up : all) {
         for (const Axis facing : all) {

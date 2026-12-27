@@ -16,10 +16,10 @@ using namespace twintailor;
 
 TEST_CASE("cut keeps the chosen side") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Left});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Left});
 
     // The line leaves through the top edge at x = 30.
     Result result = evaluate(doc);
@@ -46,15 +46,15 @@ TEST_CASE("cut keeps the chosen side") {
 
 TEST_CASE("cut through a curved edge shortens the arc") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
     // A half ring hanging down. The slant leaves the left end of the outer
     // arc at 45 degrees downward and meets the outer arc again at its lowest
     // point, so it slices off the outer arc's left quarter.
-    OpRef<Line> slant = doc.add(panel, Line{.from = ring.outerStart(), .angle = -45_deg});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line(), .keep = Cut::Side::Left});
+    const OpRef<Line> slant = doc.add(panel, Line{.from = ring.outerStart(), .angle = -45_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line(), .keep = Cut::Side::Left});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const double outerRadius = 70.0 / pi + 60.0;
     EXPECT((result.ok()), "no errors");
     EXPECT((result[panel].edges.size() == 5), "the four edges plus the cut");
@@ -69,7 +69,7 @@ TEST_CASE("cut through a free curve splits it exactly") {
     PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
     doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {0_cm, 5_cm}, .endHandle = {0_cm, 5_cm}});  // a hump
-    OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
     OpRef<Cut> cut = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Left});
 
     const double whole = [&] {
@@ -78,7 +78,7 @@ TEST_CASE("cut through a free curve splits it exactly") {
         return evaluate(uncut)[panel].length(rect.top());
     }();
 
-    Result left = evaluate(doc);
+    const Result left = evaluate(doc);
     EXPECT((left.ok()), "no errors");
     const Vec2 meeting = left[panel].position(cut.end());
     EXPECT((std::abs(meeting.x - meeting.y) < 1e-6), "the cut ends on the 45 degree line");
@@ -86,7 +86,7 @@ TEST_CASE("cut through a free curve splits it exactly") {
     EXPECT((left[panel].edge(rect.top()).cubic.has_value()), "what is left of the top is still a free curve");
 
     doc.set(cut, &Cut::keep, Cut::Side::Right);
-    Result right = evaluate(doc);
+    const Result right = evaluate(doc);
     EXPECT((std::abs(left[panel].length(rect.top()) + right[panel].length(rect.top()) - whole) < 1e-6),
            "the two pieces add up to the whole curve");
 }
@@ -94,12 +94,12 @@ TEST_CASE("cut through a free curve splits it exactly") {
 TEST_CASE("a cut between two corners made on one edge") {
     // A chord across a whole circle: both ends of the cut are on its one edge.
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm});
     // The circle's edge starts at the bottom and runs counter-clockwise:
     // 0.25 is the rightmost point, 0.5 the top.
     const auto chord = lineOnEdges(doc, panel, EdgePoint{circle.arc(), 0.25}, EdgePoint{circle.arc(), 0.5});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = chord.line.line(), .keep = Cut::Side::Left});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = chord.line.line(), .keep = Cut::Side::Left});
 
     // Looking from right to top, the small cap is on the right; the left side
     // is the large part, which keeps the circle's first and last quarters.
@@ -117,11 +117,11 @@ TEST_CASE("a cut between two corners made on one edge") {
 
     // The same on a straight edge: a notch cut out of a rectangle's side with a curved top.
     Document notch;
-    PanelId n = notch.add(Panel{.name = "n"});
-    OpRef<Rect> rect = notch.add(n, Rect{.width = 40_cm, .height = 20_cm});
+    const PanelId n = notch.add(Panel{.name = "n"});
+    const OpRef<Rect> rect = notch.add(n, Rect{.width = 40_cm, .height = 20_cm});
     notch.add(n, Curve{.edge = rect.top(), .bulge = 6_cm});
     const auto across = lineOnEdges(notch, n, EdgePoint{rect.top(), 0.2}, EdgePoint{rect.top(), 0.8});
-    OpRef<Cut> flat = notch.add(n, Cut{.along = across.line.line(), .keep = Cut::Side::Left});
+    const OpRef<Cut> flat = notch.add(n, Cut{.along = across.line.line(), .keep = Cut::Side::Left});
     result = evaluate(notch);
     EXPECT((result.ok()), "a chord across a curved top: no errors");
     EXPECT((result[n].contains(rect.top()) && result[n].contains(across.second.after(rect.top()))),
@@ -132,11 +132,11 @@ TEST_CASE("a cut between two corners made on one edge") {
 
 TEST_CASE("mirror joins two halves") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Pattern& shape = result[panel];
     EXPECT((result.ok()), "no errors");
     EXPECT((shape.edges.size() == 6), "three edges from each half");
@@ -152,25 +152,25 @@ TEST_CASE("mirror joins two halves") {
 
 TEST_CASE("mirror across a curved edge is an error") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
     doc.add(panel, Curve{.edge = half.left(), .bulge = 1_cm});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
 
     EXPECT((evaluate(doc).failed(mirror)), "reported");
 }
 
 TEST_CASE("sleeve cap is smooth across the mirror") {
     Document doc;
-    PanelId left = doc.add(Panel{.name = "left sleeve"});
-    OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
+    const PanelId left = doc.add(Panel{.name = "left sleeve"});
+    const OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
     doc.add(left, AdjustPoint{.corner = half.topLeft(), .dx = 0_cm, .dy = 5_cm});  // the crown, on the centre line
     doc.add(left, Bezier{.edge = half.top(), .startHandle = {-7.5_cm, 0_cm}, .endHandle = {7.5_cm, 0_cm}});
-    OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
-    PanelId right = doc.add(Panel{.name = "right sleeve"});
+    const OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
+    const PanelId right = doc.add(Panel{.name = "right sleeve"});
     doc.add(right, Instance{.source = left, .mirrored = true});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Pattern& sleeve = result[left];
     const Edge& drawn = sleeve.edge(half.top());
     const Edge& image = sleeve.edge(fold.image(half.top()));
@@ -210,11 +210,11 @@ bool closedLoop(const Pattern& shape) {
 
 TEST_CASE("a second cut along the same line, keeping the other side, would leave no cloth: it is refused and the first cut's piece stays") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
     doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Left});
-    OpRef<Cut> again = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Right});
+    const OpRef<Cut> again = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Right});
 
     const Result result = evaluate(doc);
     EXPECT((result.failed(again)), "the second cut is a problem");
@@ -272,16 +272,16 @@ TEST_CASE("a mirror folds along the whole straight side that its edge is part of
 
 TEST_CASE("mirror records its axis") {
     Document doc;
-    PanelId left = doc.add(Panel{.name = "left"});
-    OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
-    OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
-    PanelId right = doc.add(Panel{.name = "right"});
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> half = doc.add(left, Rect{.width = 15_cm, .height = 60_cm});
+    const OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
+    const PanelId right = doc.add(Panel{.name = "right"});
     doc.add(right, Instance{.source = left, .mirrored = true});
-    PanelId shifted = doc.add(Panel{.name = "shifted"});
-    OpRef<Rect> other = doc.add(shifted, Rect{.width = 15_cm, .height = 60_cm});
+    const PanelId shifted = doc.add(Panel{.name = "shifted"});
+    const OpRef<Rect> other = doc.add(shifted, Rect{.width = 15_cm, .height = 60_cm});
     doc.add(shifted, Mirror{.across = other.right()});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result[left].axes.size() == 1), "one axis");
     EXPECT((result[left].axes[0].mirror == OpId(fold)), "named by its mirror");
     EXPECT_NEAR((result[left].axes[0].start.x), (0.0), "on the centre line");

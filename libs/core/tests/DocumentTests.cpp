@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <stdexcept>
@@ -18,9 +19,9 @@ using namespace twintailor;
 
 TEST_CASE("copy keeps expressions and is otherwise independent") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
-    PanelId band = doc.add(Panel{.name = "waistband"});
-    OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId band = doc.add(Panel{.name = "waistband"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
 
     PanelCopy skirt = doc.copy(band, Panel{.name = "skirt"});
     OpRef<Rect> skirtRect = skirt[bandRect];
@@ -30,7 +31,7 @@ TEST_CASE("copy keeps expressions and is otherwise independent") {
     EXPECT((doc.get(skirt).name == "skirt"), "the copy has its own name");
 
     doc.set(waist, 80_cm);
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT_NEAR((result[band].length(bandRect.top())), (80.0), "original follows waist");
     EXPECT_NEAR((result[skirt].length(skirtRect.top())), (80.0), "copy follows waist");
     EXPECT_NEAR((result[band].length(bandRect.left())), (4.0), "original keeps its height");
@@ -40,16 +41,16 @@ TEST_CASE("copy keeps expressions and is otherwise independent") {
 
 TEST_CASE("copy points references at the copy") {
     Document doc;
-    PanelId original = doc.add(Panel{.name = "original"});
-    OpRef<Rect> rect = doc.add(original, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Curve> curve = doc.add(original, Curve{.edge = rect.top(), .bulge = 2_cm});
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Curve> curve = doc.add(original, Curve{.edge = rect.top(), .bulge = 2_cm});
 
-    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
-    OpRef<Rect> copyRect = copy[rect];
-    OpRef<Curve> copyCurve = copy[curve];
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const OpRef<Rect> copyRect = copy[rect];
+    const OpRef<Curve> copyCurve = copy[curve];
 
     EXPECT((doc.get(copyCurve).edge == copyRect.top()), "the copied curve bends the copied rectangle");
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT((result[copy].edge(copyRect.top()).arc.has_value()), "the copy is curved");
 }
@@ -61,7 +62,7 @@ TEST_CASE("a copied scale scales the copy, and follows the same parameter") {
     const OpRef<Rect> rect = doc.add(original, Rect{.width = 20_cm, .height = 20_cm});
     const OpRef<Scale> scale = doc.add(original, Scale{.x = wider, .y = 1.0});
 
-    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     EXPECT_NEAR((result[copy].length(copy[rect].bottom())), (25.0), "the copy is scaled as the original is");
@@ -79,7 +80,7 @@ TEST_CASE("a copied point is on the copy's edge, and so is its after-part") {
     const OpRef<AddPoint> point = doc.add(original, AddPoint{.at = {rect.top(), 0.5}});
     const OpRef<Curve> curve = doc.add(original, Curve{.edge = point.after(rect.top()), .bulge = 1_cm});
 
-    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
     const OpRef<Rect> copyRect = copy[rect];
     const OpRef<AddPoint> copyPoint = copy[point];
     EXPECT((doc.get(copyPoint).at.edge == copyRect.top()), "the copied point splits the copy's top");
@@ -95,7 +96,7 @@ TEST_CASE("a copied set length sets the length of the copy's edge") {
     const OpRef<Rect> rect = doc.add(original, Rect{.width = 20_cm, .height = 30_cm});
     const OpRef<SetLength> top = doc.add(original, SetLength{.edge = rect.top(), .length = 50_cm});
 
-    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
     const OpRef<Rect> copyRect = copy[rect];
     EXPECT((doc.get(copy[top]).edge == copyRect.top()), "the copied length is of the copy's top edge");
     doc.set(top, &SetLength::length, Expr(40_cm));
@@ -142,9 +143,9 @@ TEST_CASE("every reference within a copied panel points into the copy, and one o
 
 TEST_CASE("document copy is an independent snapshot") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = waist, .height = 4_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = waist, .height = 4_cm});
 
     const Document snapshot = doc;  // what undo stores
     doc.set(waist, 80_cm);
@@ -157,12 +158,12 @@ TEST_CASE("document copy is an independent snapshot") {
 
 TEST_CASE("remove, rename and move") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
-    PanelId a = doc.add(Panel{.name = "a"});
-    PanelId b = doc.add(Panel{.name = "b"});
-    OpRef<Rect> r1 = doc.add(a, Rect{.width = 1_cm, .height = 1_cm});
-    OpRef<Rect> r2 = doc.add(a, Rect{.width = 2_cm, .height = 2_cm});
-    OpRef<Rect> r3 = doc.add(a, Rect{.width = 3_cm, .height = 3_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const PanelId b = doc.add(Panel{.name = "b"});
+    const OpRef<Rect> r1 = doc.add(a, Rect{.width = 1_cm, .height = 1_cm});
+    const OpRef<Rect> r2 = doc.add(a, Rect{.width = 2_cm, .height = 2_cm});
+    const OpRef<Rect> r3 = doc.add(a, Rect{.width = 3_cm, .height = 3_cm});
 
     doc.rename(waist, "waistline");
     EXPECT((doc.get(waist).name == "waistline"), "parameter renamed");
@@ -266,12 +267,7 @@ struct Legs {
               const PanelEdge& b,
               bool startToStart = false) const {
         const Seam wanted{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, startToStart)}};
-        for (SeamId id : doc.seams()) {
-            if (doc.get(id) == wanted) {
-                return true;
-            }
-        }
-        return false;
+        return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id) == wanted; });
     }
 };
 
@@ -538,7 +534,7 @@ TEST_CASE("a copy of a panel keeps the line length on the copy's own line") {
     const OpRef<Rect> rect = doc.add(original, Rect{.width = 20_cm, .height = 30_cm});
     const LineOnEdges across = lineOnEdges(doc, original, {rect.left(), 0.5}, {rect.right(), 0.5});
     const OpRef<SetLineLength> width = doc.add(original, SetLineLength{.line = across.line.line(), .length = 30_cm});
-    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
     EXPECT((doc.get(copy[width]).line == copy[across.line].line()), "the copied length is of the copy's line");
     doc.set(width, &SetLineLength::length, Expr(40_cm));
     const Result result = evaluate(doc);

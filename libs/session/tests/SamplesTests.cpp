@@ -72,10 +72,12 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
     EXPECT(armhole, "the T-shirt's armhole is called so, by its place and its name");
 }
 
+namespace {
+
 // Sets the parameter of that name, as one typed in the dock would.
-static void setParameter(Document& doc,
-                         const std::string& name,
-                         double value) {
+void setParameter(Document& doc,
+                  const std::string& name,
+                  double value) {
     for (const Param parameter : doc.parameters()) {
         if (doc.get(parameter).name == name) {
             doc.set(parameter, value);
@@ -88,14 +90,16 @@ static void setParameter(Document& doc,
 // The layer at that place in a panel's list, under its own kind, so that its
 // edges and corners can be named as the sample named them.
 template <class Op>
-static OpRef<Op> layer(const Document& doc,
-                       PanelId panel,
-                       std::size_t at) {
+OpRef<Op> layer(const Document& doc,
+                PanelId panel,
+                std::size_t at) {
     const std::vector<OpId> layers = doc.operations(panel);
     REQUIRE(at < layers.size());
     REQUIRE(std::holds_alternative<Op>(doc.get(layers[at])));
     return OpRef<Op>(layers[at]);
 }
+
+}  // namespace
 
 TEST_CASE(
     "the waistband and skirt sample shares the waist: a wider waist widens both panels, the skirt gathered into the band, and the skirt keeps its length") {
@@ -410,18 +414,22 @@ TEST_CASE(
     EXPECT((allSewn(shapes) && sidesApart(shapes) < 0.5), "and the sides match still");
 }
 
+namespace {
+
 // How far the outline turns where one edge ends and the next begins, in degrees: the
 // heading of the first's last piece against that of the second's first, each in pieces
 // no further than 0.01 mm from the true curve.
-static double turnAt(const Pattern& pattern,
-                     const EdgeRef& before,
-                     const EdgeRef& after) {
+double turnAt(const Pattern& pattern,
+              const EdgeRef& before,
+              const EdgeRef& after) {
     const std::vector<Vec2> first = edgePoints(pattern, pattern.edge(before), 0.001_cm),
                             second = edgePoints(pattern, pattern.edge(after), 0.001_cm);
     const auto heading = [](Vec2 from, Vec2 to) { return std::atan2(to.y - from.y, to.x - from.x); };
     const double turn = heading(second[0], second[1]) - heading(first[first.size() - 2], first.back());
     return std::abs(std::remainder(turn, 2.0 * std::numbers::pi)) * 180.0 / std::numbers::pi;
 }
+
+}  // namespace
 
 TEST_CASE(
     "the trousers sample: a front and a back for each leg, the waist and the hem given lengths of their own, and a wider waist moves only the side") {
@@ -538,7 +546,7 @@ TEST_CASE(
     EXPECT((shapes[panels[1]].pleats.size() == 12 && shapes[panels[3]].pleats.size() == 12),
            "the front's pieces too, each with the lines on its side, so that they fold as the front would");
     // The red piece's seam: one straight line down the inner fold of the second pleat from the front's right side.
-    const Offcut& red = std::get<Offcut>(doc.get(doc.operations(panels[3]).front()));
+    const auto& red = std::get<Offcut>(doc.get(doc.operations(panels[3]).front()));
     const Edge& seamEdge = shapes[panels[3]].edge(red.of.edge());
     const Vec2 seamTop = shapes[panels[3]].vertices[seamEdge.start].position, seamHem = shapes[panels[3]].vertices[seamEdge.end].position;
     const PleatLines second = linesOf(shapes[panels[1]].pleats[1]);
@@ -561,12 +569,14 @@ TEST_CASE(
            "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
 }
 
+namespace {
+
 // How far under the top each side of a skirt half ends: the lowest point at its left and at its right.
 struct Sides {
     double left = 0.0, right = 0.0;
 };
 
-static Sides sidesOf(const Pattern& pattern) {
+Sides sidesOf(const Pattern& pattern) {
     const Bounds box = bounds(pattern).value();
     Sides sides;
     for (const Edge& edge : pattern.edges) {
@@ -582,10 +592,12 @@ static Sides sidesOf(const Pattern& pattern) {
     return sides;
 }
 
-static bool near(double a,
-                 double b) {
+bool near(double a,
+          double b) {
     return std::abs(a - b) < 1e-6;
 }
+
+}  // namespace
 
 // #228
 // #322

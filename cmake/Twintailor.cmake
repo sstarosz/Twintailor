@@ -1,6 +1,7 @@
 # Helpers shared by every target of the project.
 
-# Warnings are defects: the same strict set on every compiler.
+# Warnings are defects: the same strict set on every compiler, and clang-tidy's
+# checks where they are asked for. Every target of the project calls this.
 function(twintailor_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
@@ -14,6 +15,7 @@ function(twintailor_warnings target)
     if(TWINTAILOR_WARNINGS_AS_ERRORS)
         set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
     endif()
+    twintailor_clang_tidy(${target})
 endfunction()
 
 # clang-tidy, which looks for mistakes the compiler does not. The one that comes
@@ -68,13 +70,34 @@ function(twintailor_choose_analyzed_sources)
     set(TWINTAILOR_ANALYZED_SOURCES "${full}" PARENT_SCOPE)
 endfunction()
 
+# Checks of .clang-tidy that the tests, benchmarks and probes are not asked:
+# an empty optional or an exception that gets out fails the test, as it should;
+# tables are printed with printf; small numbers are multiplied; a count goes up
+# by a fraction; chance is the same in every run on purpose; a probe's numbers
+# are typed by one who can see what it made of them; the names of a helper's
+# arguments are free; pi and roots are written out where they are what is
+# tested; JSON is written with its quotes escaped; and a test need not be the
+# fastest.
+set(TWINTAILOR_NOT_FOR_TESTS
+    ,-bugprone-exception-escape
+    ,-bugprone-float-loop-counter
+    ,-bugprone-implicit-widening-of-multiplication-result
+    ,-bugprone-random-generator-seed
+    ,-bugprone-throwing-static-initialization
+    ,-bugprone-unchecked-optional-access
+    ,-bugprone-unchecked-string-to-number-conversion
+    ,-cppcoreguidelines-pro-type-vararg
+    ,-modernize-raw-string-literal
+    ,-modernize-use-std-numbers
+    ,-modernize-use-std-print
+    ,-performance-*
+    ,-readability-suspicious-call-argument)
+
 # Checks a target's sources with clang-tidy as they are compiled. The checks are
-# in libs/.clang-tidy, whose HeaderFilterRegex names the libraries whose
-# headers are checked: a library that asks for this is named there. The static
+# in .clang-tidy, whose HeaderFilterRegex names the folders whose headers are
+# checked: a new library or folder of tests is named there. The static
 # analyzer is run apart from the other checks, in a build of its own, and for
 # the sources TWINTAILOR_ANALYZED_SOURCES names: the others are not linted.
-#
-#   twintailor_clang_tidy(twintailor_core)
 function(twintailor_clang_tidy target)
     if(NOT TWINTAILOR_CLANG_TIDY AND NOT TWINTAILOR_CLANG_ANALYZER)
         return()
@@ -91,7 +114,7 @@ function(twintailor_clang_tidy target)
         list(APPEND command "--warnings-as-errors=*")
     endif()
     if(TWINTAILOR_CLANG_ANALYZER)
-        # Added to the checks of libs/.clang-tidy, after them.
+        # Added to the checks of .clang-tidy, after them.
         list(APPEND command "--checks=-*,clang-analyzer-*")
         if(NOT TWINTAILOR_ANALYZED_SOURCES STREQUAL "ALL")
             get_target_property(sources ${target} SOURCES)
@@ -103,7 +126,13 @@ function(twintailor_clang_tidy target)
             endforeach()
         endif()
     else()
-        list(APPEND command "--checks=-clang-analyzer-*")
+        set(left_out "-clang-analyzer-*")
+        cmake_path(RELATIVE_PATH CMAKE_CURRENT_SOURCE_DIR BASE_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE folder)
+        if(folder MATCHES "(^|/)tests(/|$)")
+            string(JOIN "" not_asked ${TWINTAILOR_NOT_FOR_TESTS})
+            string(APPEND left_out "${not_asked}")
+        endif()
+        list(APPEND command "--checks=${left_out}")
     endif()
     set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${command}")
 endfunction()

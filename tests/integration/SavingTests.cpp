@@ -29,7 +29,7 @@ std::string emptyFolder(const char* name) {
 }
 
 std::string textOf(const std::string& path) {
-    std::ifstream file(filePath(path), std::ios::binary);
+    const std::ifstream file(filePath(path), std::ios::binary);
     std::ostringstream text;
     text << file.rdbuf();
     return text.str();

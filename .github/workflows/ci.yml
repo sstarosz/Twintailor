@@ -159,10 +159,9 @@ jobs:
           path: ${{ github.workspace }}\test-results.xml
           if-no-files-found: ignore
 
-  # The libraries only, in Debug and with no tests or program, as the preset
-  # says: what clang-tidy reads is the libraries' sources. Its findings stop
-  # this job as a warning stops the build above. Its static analyzer is not
-  # part of these checks; the job below runs it.
+  # All the code, in Debug: the libraries, the program, the tests and the
+  # probes. Its findings stop this job as a warning stops the build above. Its
+  # static analyzer is not part of these checks; the job below runs it.
   clang-tidy:
     name: Windows, clang-tidy
     runs-on: windows-2025
@@ -231,7 +230,7 @@ jobs:
         shell: pwsh
         run: cmake --preset x64-win-msvc2026-tidy "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
 
-      - name: Check the libraries
+      - name: Check the code
         run: cmake --build --preset x64-win-msvc2026-tidy
 
   # clang-tidy's static analyzer alone. A pull request has it read the library

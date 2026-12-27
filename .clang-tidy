@@ -70,5 +70,5 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberCase: camelBack
   readability-identifier-naming.ProtectedMemberPrefix: m_
 
-# The headers of the libraries that are checked, and no one else's.
-HeaderFilterRegex: 'libs[\\/](core|sim|session|render|ui)[\\/](include|src)[\\/]'
+# Our own headers, and no one else's: not what Qt makes in the build folder.
+HeaderFilterRegex: '(libs[\\/](core|sim|session|render|ui)[\\/](include|src|tests)|apps[\\/]twintailor|tests[\\/](benchmarks|integration|probes|support))[\\/]([A-Za-z]+[\\/])*[A-Za-z]+\.h$'

@@ -12,13 +12,13 @@ using namespace twintailor;
 
 TEST_CASE("formulas are computed") {
     Document doc;
-    Param a = doc.add(Parameter{.name = "a", .value = 10});
-    Param b = doc.add(Parameter{.name = "b", .value = a / 4 + 1});
-    Param c = doc.add(Parameter{.name = "c", .value = -a * 2 - b});
-    Param d = doc.add(Parameter{.name = "d", .value = min(a, b) + max(a, b) + abs(c)});
-    Param e = doc.add(Parameter{.name = "e", .value = clamp(a, 0, 5) + clamp(a, 20, 30)});
+    const Param a = doc.add(Parameter{.name = "a", .value = 10});
+    const Param b = doc.add(Parameter{.name = "b", .value = a / 4 + 1});
+    const Param c = doc.add(Parameter{.name = "c", .value = -a * 2 - b});
+    const Param d = doc.add(Parameter{.name = "d", .value = min(a, b) + max(a, b) + abs(c)});
+    const Param e = doc.add(Parameter{.name = "e", .value = clamp(a, 0, 5) + clamp(a, 20, 30)});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((result[b]), (3.5), "a / 4 + 1");
     EXPECT_NEAR((result[c]), (-23.5), "-a * 2 - b");

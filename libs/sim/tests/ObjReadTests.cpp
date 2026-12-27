@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <string>
 
@@ -57,7 +58,7 @@ TEST_CASE("a surface read from OBJ text is a body") {
 
     // A cloth dropped on it stays on top.
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "cloth"});
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
     doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -121,7 +122,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
     REQUIRE((read->points.size() == 3 * many && read->triangles.size() == many));
     bool right = true;
     for (int i = 0; i < many; ++i) {
-        const uint32_t first = static_cast<uint32_t>(3 * i);
+        const auto first = static_cast<uint32_t>(3 * i);
         right = right && read->triangles[i] == std::array<uint32_t, 3>{first, first + 1, first + 2};
         right = right && read->points[first].x == i && read->points[first + 1].y == 1.0 && read->points[first + 2].z == 1.0;
     }
@@ -129,7 +130,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
 
     // The first thing wrong is named by its line, wherever it is, and so is only the first.
     const std::size_t late = text.size() - 200000, early = text.size() / 3;
-    const auto lineAt = [&](std::size_t at) { return 1 + std::count(text.begin(), text.begin() + at, '\n'); };
+    const auto lineAt = [&](std::size_t at) { return 1 + std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'); };
     const auto spoil = [&](std::string& into, std::size_t near) {
         const std::size_t line = into.find("\nv ", near) + 1;
         into.replace(line, 1, "f");  // a vertex line turned into a face that names nonsense

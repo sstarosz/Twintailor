@@ -87,7 +87,7 @@ struct MemoryFailsAt {
     ~MemoryFailsAt() { failsAfter = -1; }
     MemoryFailsAt(const MemoryFailsAt&) = delete;
     MemoryFailsAt& operator=(const MemoryFailsAt&) = delete;
-    bool failed() const { return failsAfter < 0; }  // whether it came to that allocation
+    static bool failed() { return failsAfter < 0; }  // whether it came to that allocation
 };
 
 }  // namespace
@@ -97,8 +97,11 @@ void* operator new(std::size_t size) {
     if (left == 0) {
         throw std::bad_alloc();
     }
-    if (failsAfter >= 0 && failsAfter-- == 0) {
-        throw std::bad_alloc();
+    if (failsAfter >= 0) {
+        --failsAfter;
+        if (failsAfter < 0) {
+            throw std::bad_alloc();
+        }
     }
     if (left > 0) {
         --left;
@@ -157,7 +160,7 @@ std::optional<std::string> told(Session& session) {
 
 bool says(const std::optional<std::string>& news,
           const char* words) {
-    return news && news->find(words) != std::string::npos;
+    return news && news->contains(words);
 }
 
 }  // namespace
@@ -215,7 +218,7 @@ TEST_CASE("a mesh that cannot be made is said once; the one before stays, and th
 }
 
 TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth can be started again") {
-    Square start;
+    const Square start;
     Session session(start.doc, Threading::OwnThread);
     for (int frame = 0; frame < 1000 && session.meshesMade() == 0; ++frame) {
         session.update();
@@ -233,7 +236,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
         }
     }
     session.simulate(true);
-    for (int frame = 0; frame < 1000 && !(session.clothShown() && session.cloth().time > 0.0); ++frame) {
+    for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().time <= 0.0); ++frame) {
         EXPECT((!session.update()), "nothing more to tell");
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -248,7 +251,7 @@ TEST_CASE("a recovery copy that runs out of memory is a copy that could not be w
     for (int i = 0; i < 200; ++i) {
         start.doc.add(Parameter{.name = "parameter " + std::to_string(i), .value = i});  // a large file
     }
-    Session session(start.doc, Threading::OneStepPerAdvance);
+    const Session session(start.doc, Threading::OneStepPerAdvance);
     Autosave autosave(std::string(utf8.begin(), utf8.end()), 0.0);
     {
         const NoMemoryElsewhere failing;
@@ -268,7 +271,7 @@ TEST_CASE("an avatar file that runs out of memory on one of the cores gives the 
     }
     // Large enough to be read in many pieces, side by side.
     std::string text = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
-    while (text.size() < 40u << 20) {
+    while (text.size() < 40U << 20) {
         text += "f 1 2 3\n";
     }
     const NoMemoryElsewhere failing;
@@ -375,7 +378,7 @@ TEST_CASE("a change that runs out of memory while the outlines are worked out ch
         {
             const MemoryFailsAt memory(after);
             done = editor.change([&](Document& doc) { doc.set(start.width, Expr(90)); }, {.ifItBreaks = IfItBreaks::Allow});
-            reached = memory.failed();
+            reached = MemoryFailsAt::failed();
         }
         if (!reached) {
             break;
@@ -386,7 +389,7 @@ TEST_CASE("a change that runs out of memory while the outlines are worked out ch
             continue;  // what failed was not needed
         }
         ++refused;
-        EXPECT((done->error().find("not enough memory") != std::string::npos), done->error());
+        EXPECT((done->error().contains("not enough memory")), done->error());
         EXPECT((*asNumber(editor.document().get(start.width).value) == 100.0 && editor.step() == step && !editor.canUndo()),
                "the document and the history are as they were");
     }
@@ -424,7 +427,7 @@ TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outli
                 } catch (const std::bad_alloc&) {
                     failed = true;
                 }
-                reached = memory.failed();
+                reached = MemoryFailsAt::failed();
             }
             if (!reached) {
                 break;
@@ -518,7 +521,7 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
             const MemoryFailsAt memory(after);
             try {
                 const sim::ClothMesh mesh = sim::meshOf(start.doc, shapes);
-                reached = memory.failed();
+                reached = MemoryFailsAt::failed();
                 if (reached && !mesh.panels.empty()) {
                     problem.swap(const_cast<std::string&>(mesh.panels[0].problem));  // NOLINT: takes no memory
                 }
@@ -552,7 +555,7 @@ TEST_CASE("a pattern file that runs out of memory while it is read is never open
         try {
             const NoMemoryHere failing(from);
             opened = open(path);
-        } catch (const std::bad_alloc&) {  // as a whole: nothing was opened
+        } catch (const std::bad_alloc&) {  // NOLINT(bugprone-empty-catch): as a whole: nothing was opened
         }
         if (!opened) {
             continue;

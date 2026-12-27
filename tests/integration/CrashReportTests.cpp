@@ -66,7 +66,7 @@ TEST_CASE("a line of the log is on disk at once, and old lines go while the head
     log.note("an error\nin two lines");
     EXPECT((saidIn(file) == std::vector<std::string>{"Twintailor 1.2.3", "first", "an error in two lines"}),
            "written while the log is open");
-    EXPECT((linesOf(file)[1].find("0.0") != std::string::npos), "with the time since it began");
+    EXPECT((linesOf(file)[1].contains("0.0")), "with the time since it began");
     for (int i = 0; i < 20; ++i) {
         log.note("line " + std::to_string(i));
     }
@@ -135,7 +135,7 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     }
     EXPECT((saidIn(file) == expected), all);
     for (const std::string& line : linesOf(file)) {
-        EXPECT((line.find("secret") == std::string::npos), "no name of the pattern's");
+        EXPECT((!line.contains("secret")), "no name of the pattern's");
     }
 
     session.endLog();

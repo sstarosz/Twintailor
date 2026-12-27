@@ -27,8 +27,8 @@ using namespace twintailor::sim::testing;
 
 TEST_CASE("a rectangle is covered by triangles") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     EXPECT((cloth.panels.size() == 1 && cloth.panels[0].problem.empty()), "one mesh, no problem");
     const PanelMesh& mesh = cloth.panels[0];
@@ -51,9 +51,9 @@ TEST_CASE("a rectangle is covered by triangles") {
 
 TEST_CASE("each panel is meshed as finely as its own particle distance says") {
     Document doc;
-    PanelId coarse = doc.add(Panel{.name = "coarse"});
+    const PanelId coarse = doc.add(Panel{.name = "coarse"});
     doc.add(coarse, Rect{.width = 30_cm, .height = 30_cm});
-    PanelId fine = doc.add(Panel{.name = "fine", .particleDistance = 1.0});
+    const PanelId fine = doc.add(Panel{.name = "fine", .particleDistance = 1.0});
     doc.add(fine, Rect{.width = 30_cm, .height = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 3_cm});
     EXPECT((cloth.find(fine)->points.size() > 5 * cloth.find(coarse)->points.size()),
@@ -66,10 +66,10 @@ TEST_CASE("each panel is meshed as finely as its own particle distance says") {
 
 TEST_CASE("a seam between panels of different distances is cut as finely as the finer one") {
     Document doc;
-    PanelId a = doc.add(Panel{.name = "a", .particleDistance = 4.0});
-    OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
-    PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
-    OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
+    const PanelId a = doc.add(Panel{.name = "a", .particleDistance = 4.0});
+    const OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
+    const PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
+    const OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
     doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
     const ClothMesh cloth = meshOf(doc, evaluate(doc));
     EXPECT((cloth.find(a)->along(ra.right())->points.size() == 21 && cloth.find(b)->along(rb.left())->points.size() == 21),
@@ -79,10 +79,10 @@ TEST_CASE("a seam between panels of different distances is cut as finely as the 
 
 TEST_CASE("a seam switched off has no stitches, and its edges are cut into particles as when it is on") {
     Document doc;
-    PanelId a = doc.add(Panel{.name = "a", .particleDistance = 4.0});
-    OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
-    PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
-    OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
+    const PanelId a = doc.add(Panel{.name = "a", .particleDistance = 4.0});
+    const OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
+    const PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
+    const OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
     const SeamId seam = doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
     const SeamId other = doc.add(Seam::between({a, ra.top()}, {b, rb.top()}));
     const ClothMesh sewn = meshOf(doc, evaluate(doc));
@@ -102,11 +102,11 @@ TEST_CASE("a seam switched off has no stitches, and its edges are cut into parti
 
 TEST_CASE("curved and hollow panels mesh") {
     Document doc;
-    PanelId disc = doc.add(Panel{.name = "disc"});
+    const PanelId disc = doc.add(Panel{.name = "disc"});
     doc.add(disc, Circle{.radius = 20_cm});
-    PanelId ring = doc.add(Panel{.name = "ring"});
+    const PanelId ring = doc.add(Panel{.name = "ring"});
     doc.add(ring, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 30_cm});
-    PanelId half = doc.add(Panel{.name = "half"});
+    const PanelId half = doc.add(Panel{.name = "half"});
     doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     EXPECT((cloth.panels.size() == 3), "three meshes");
@@ -127,11 +127,11 @@ TEST_CASE("curved and hollow panels mesh") {
 
 TEST_CASE("the particles inside a panel fill it, none nearer its outline than 0.6 of the particle distance") {
     Document doc;
-    PanelId half = doc.add(Panel{.name = "half ring"});
+    const PanelId half = doc.add(Panel{.name = "half ring"});
     doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 30_cm});
-    PanelId slice = doc.add(Panel{.name = "slice"});
+    const PanelId slice = doc.add(Panel{.name = "slice"});
     doc.add(slice, Circle{.radius = 40_cm, .sweep = 25_deg});
-    PanelId curved = doc.add(Panel{.name = "curved"});
+    const PanelId curved = doc.add(Panel{.name = "curved"});
     const OpRef<Rect> rect = doc.add(curved, Rect{.width = 30_cm, .height = 50_cm});
     doc.add(curved, Bezier{.edge = rect.top(), .startHandle = {-8, -14}, .endHandle = {8, -14}});
     doc.add(curved, AdjustPoint{.corner = rect.bottomRight(), .dx = 11_cm, .dy = 7_cm});
@@ -176,11 +176,11 @@ TEST_CASE("the particles inside a panel are numbered along its longer side") {
 
 TEST_CASE("sewn edges pair up") {
     Document doc;
-    PanelId band = doc.add(Panel{.name = "band"});
-    OpRef<Rect> bandRect = doc.add(band, Rect{.width = 80_cm, .height = 4_cm});
-    PanelId skirt = doc.add(Panel{.name = "skirt"});
-    OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = 120_cm, .height = 60_cm});
-    SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 80_cm, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = 120_cm, .height = 60_cm});
+    const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
 
     ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const PanelMesh& bandMesh = *cloth.find(band);
@@ -208,8 +208,8 @@ TEST_CASE("sewn edges pair up") {
 
 TEST_CASE("a tube sews to itself") {
     Document doc;
-    PanelId tube = doc.add(Panel{.name = "tube"});
-    OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 20_cm});
+    const PanelId tube = doc.add(Panel{.name = "tube"});
+    const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 20_cm});
     doc.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     EXPECT((cloth.stitches.size() == 11), "the two sides pair up along their 10 pieces");
@@ -222,15 +222,15 @@ TEST_CASE("a tube sews to itself") {
 
 TEST_CASE("bad outlines are reported, not thrown") {
     Document doc;
-    PanelId bow = doc.add(Panel{.name = "bow"});
-    OpRef<Rect> rect = doc.add(bow, Rect{.width = 20_cm, .height = 20_cm});
-    PanelId fine = doc.add(Panel{.name = "fine"});
+    const PanelId bow = doc.add(Panel{.name = "bow"});
+    const OpRef<Rect> rect = doc.add(bow, Rect{.width = 20_cm, .height = 20_cm});
+    const PanelId fine = doc.add(Panel{.name = "fine"});
     doc.add(fine, Rect{.width = 10_cm, .height = 10_cm});
     const ClothMesh cloth = meshOf(doc, testing::crossed(doc, bow, rect.topRight(), {-30, 0}));  // dragged across the opposite side
     EXPECT((cloth.panels.size() == 2), "both panels are listed");
     EXPECT((!cloth.find(bow)->problem.empty() && cloth.find(bow)->triangles.empty()), "the self-crossing one says why it has no triangles");
     EXPECT((cloth.find(fine)->problem.empty()), "the other is unaffected");
-    PanelId huge = doc.add(Panel{.name = "huge"});
+    const PanelId huge = doc.add(Panel{.name = "huge"});
     doc.add(huge, Rect{.width = 5000_cm, .height = 5000_cm});
     EXPECT((!meshOf(doc, evaluate(doc), {.particleDistance = 0.1_cm}).find(huge)->problem.empty()),
            "a mesh that would be enormous is refused");
@@ -254,7 +254,7 @@ TEST_CASE("a panel of an absurd size is refused before anything is made for it")
         EXPECT((std::chrono::steady_clock::now() - began < std::chrono::seconds(2)), "at once");
         for (const PanelId panel : {huge, disc, strip}) {
             const PanelMesh& mesh = *cloth.find(panel);
-            EXPECT((mesh.problem.find("this large") != std::string::npos), "the panel says why it has no triangles");
+            EXPECT((mesh.problem.contains("this large")), "the panel says why it has no triangles");
             EXPECT((mesh.triangles.empty() && mesh.edges.empty() && mesh.points.size() <= 4), "and nothing was put along its edges");
         }
     }

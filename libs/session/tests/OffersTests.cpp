@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
@@ -74,14 +75,7 @@ TEST_CASE("a length for one edge is offered for a shape, and asks for its edge")
     const PanelId empty = doc.add(Panel{.name = "empty"});
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
-    const auto offeredFor = [&](PanelId p) {
-        for (const Offered& offer : offersFor(doc, p)) {
-            if (offer.offer == Offer::SetLength) {
-                return true;
-            }
-        }
-        return false;
-    };
+    const auto offeredFor = [&](PanelId p) { return std::ranges::contains(offersFor(doc, p), Offer::SetLength, &Offered::offer); };
     EXPECT((offeredFor(panel) && !offeredFor(empty)), "a panel with a shape is offered it, an empty one is not");
 
     const Added added = addOffered(doc, panel, Offer::SetLength);

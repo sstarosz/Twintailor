@@ -885,7 +885,7 @@ std::vector<Finding> judge(const Look& now,
         findings.push_back({rank, text});
     }
     const Seen& opens = now.starts[0];
-    const Seen* const opened = before ? &before->starts[0] : nullptr;
+    const Seen* const opened = before ? before->starts.data() : nullptr;
     if (!untilCalm && opens.fastest > 10.0 && (!opened || opens.fastest > 2.0 * opened->fastest)) {
         findings.push_back({1, std::format("some cloth still moves at {:.0f} cm/s as it opens{}", opens.fastest,
                                            opened ? std::format("; {}: {:.0f}", other, opened->fastest) : "")});
@@ -1065,7 +1065,8 @@ int main(int argc,
             garment.starts = std::max(1U, static_cast<unsigned>(*starts));
         }
         Document doc;
-        std::string file = std::filesystem::path(garment.scene).stem().string(), title = file;
+        const std::string file = std::filesystem::path(garment.scene).stem().string();
+        std::string title = file;
         BodySurface skin = avatar;
         Body body = project::avatar();
         if (const std::optional<double> sample = numberIn(garment.scene.c_str());
@@ -1077,7 +1078,7 @@ int main(int argc,
             if (const FileError* const wrong = std::get_if<FileError>(&opened)) {
                 return std::fprintf(stderr, "%s: %s\n", garment.scene.c_str(), wrong->message.c_str()), 1;
             }
-            const SavedScene& scene = std::get<SavedScene>(opened);
+            const auto& scene = std::get<SavedScene>(opened);
             doc = scene.document;
             garment.inactive = scene.state.inactive, garment.frozen = scene.state.frozen;
             if (scene.state.bodyHidden || !doc.avatar()) {
@@ -1093,7 +1094,7 @@ int main(int argc,
         if (!onlyKept) {
             all = playAll(garment, doc, body, skin, static_cast<unsigned>(from));
         }
-        for (std::size_t which = 0; which < (garment.pull ? 2 : 1); ++which) {
+        for (std::size_t which = 0; std::cmp_less(which, (garment.pull ? 2 : 1)); ++which) {
             const std::string of = file + (which == 0 ? "" : "-pulled");
             const auto pathOf = [&](const std::string& version) { return folder / std::format("{}.{}.looks", of, version); };
             if (!onlyKept) {

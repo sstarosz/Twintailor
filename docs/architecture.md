@@ -365,15 +365,18 @@ The budgets and the measured times are in
 - **Render's tests run under Vulkan's validation layers too**, where the SDK
   has them, and any report fails them: a picture that looks right does not say
   that Vulkan was used right.
-- **Every library is checked by clang-tidy** (`libs/.clang-tidy`, decisions
+- **All C++ is laid out by clang-format** (`.clang-format`, `cmake/format.mjs`,
+  decision [0162](decisions/0162-one-code-style.md)).
+- **All C++ is checked by clang-tidy** (`.clang-tidy`, decisions
   [0029](decisions/0029-clang-tidy-on-core.md),
   [0033](decisions/0033-clang-tidy-on-sim-and-const.md),
   [0036](decisions/0036-clang-tidy-on-session.md),
-  [0038](decisions/0038-clang-tidy-on-render.md) and
-  [0041](decisions/0041-clang-tidy-on-the-window.md)), in the builds of its
+  [0038](decisions/0038-clang-tidy-on-render.md),
+  [0041](decisions/0041-clang-tidy-on-the-window.md) and
+  [0162](decisions/0162-one-code-style.md)), in the builds of its
   own that the presets `x64-win-msvc2026-tidy` (its checks) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the files a change
-  touched) make, and in jobs of their own in CI
+  `x64-win-msvc2026-analyze` (its static analyzer, on the library files a
+  change touched) make, and in jobs of their own in CI
   ([0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
   [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)); a
   finding stops that build as a warning does. A check is turned off as locally

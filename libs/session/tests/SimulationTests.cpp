@@ -193,7 +193,7 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
     const PanelId sheet = mesh->panels[0].panel;
     const sim::Body floorAbove{.floor = 105.0};
     struct Between {
-        const char* what;
+        const char* what{};
         sim::Body body{};
         bool leftOut = false, held = false;
         bool afterStart = false;

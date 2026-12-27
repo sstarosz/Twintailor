@@ -13,7 +13,7 @@ using namespace twintailor;
 
 TEST_CASE("formulas round-trip through text") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     doc.add(Parameter{.name = "ease", .value = 2_cm});
 
     const auto roundTrip = [&](const char* text, double expected, const char* shown) {
@@ -24,7 +24,7 @@ TEST_CASE("formulas round-trip through text") {
         }
         const Expr expr = std::get<Expr>(parsed);
         EXPECT((formatExpr(expr, doc) == shown), shown);
-        Param probe = doc.add(Parameter{.name = "probe", .value = expr});
+        const Param probe = doc.add(Parameter{.name = "probe", .value = expr});
         EXPECT_NEAR((evaluate(doc)[probe]), (expected), text);
         doc.remove(probe);
     };
@@ -195,11 +195,10 @@ TEST_CASE("a measurement is typed by its name, and a name that is both a paramet
     doc.rename(ease, "hips");
     const std::variant<Expr, TextError> both = parseExpr("hips", doc);
     REQUIRE(std::holds_alternative<TextError>(both));
-    EXPECT(std::get<TextError>(both).message.find("parameter and of a measurement") != std::string::npos, "it says which names clash");
+    EXPECT(std::get<TextError>(both).message.contains("parameter and of a measurement"), "it says which names clash");
     const std::variant<Expr, TextError> neither = parseExpr("knee", doc);
     REQUIRE(std::holds_alternative<TextError>(neither));
-    EXPECT(std::get<TextError>(neither).message.find("no parameter or measurement named 'knee'") != std::string::npos,
-           "and what is not there");
+    EXPECT(std::get<TextError>(neither).message.contains("no parameter or measurement named 'knee'"), "and what is not there");
 
     doc.remove(hip);
     EXPECT(formatExpr(Expr(hip), doc) == "<removed>", "a measurement that is gone is shown so");

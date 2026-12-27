@@ -52,15 +52,15 @@ TEST_CASE("the status bar's line gives every number its unit, and the cloth when
     times.took(FrameTimes::Work::Tick, 0.4);
     times.took(FrameTimes::Work::SpaceDrawing, 2.0);
     const std::string line = times.text(FrameTimes::Cloth{.stepMilliseconds = 11.24, .particles = 2925, .running = true, .sewing = false});
-    EXPECT((line.find("3D 16.7 ms a frame, 1 in 20 over 16.7 ms") != std::string::npos), "the 3D view's frames");
-    EXPECT((line.find("table still") != std::string::npos), "the table showed nothing new");
-    EXPECT((line.find("tick 0.40 ms") != std::string::npos && line.find("3D drawing 2.00 ms") != std::string::npos), "the work of a frame");
-    EXPECT((line.find("change") == std::string::npos), "work that did not happen is left out");
-    EXPECT((line.find("cloth step 11.2 ms, 2,925 particles, running") != std::string::npos), "the cloth's step, its size and what it does");
+    EXPECT((line.contains("3D 16.7 ms a frame, 1 in 20 over 16.7 ms")), "the 3D view's frames");
+    EXPECT((line.contains("table still")), "the table showed nothing new");
+    EXPECT((line.contains("tick 0.40 ms") && line.contains("3D drawing 2.00 ms")), "the work of a frame");
+    EXPECT((!line.contains("change")), "work that did not happen is left out");
+    EXPECT((line.contains("cloth step 11.2 ms, 2,925 particles, running")), "the cloth's step, its size and what it does");
     EXPECT((times.text(FrameTimes::Cloth{.stepMilliseconds = 9.0, .particles = 800, .running = true, .sewing = true})
-                .find("800 particles, sewing") != std::string::npos),
+                .contains("800 particles, sewing")),
            "sewing says so");
-    EXPECT((times.text(FrameTimes::Cloth{}).find("paused") != std::string::npos), "a cloth that does not run is paused");
+    EXPECT((times.text(FrameTimes::Cloth{}).contains("paused")), "a cloth that does not run is paused");
 }
 
 TEST_CASE("the window ticks once for every picture its screen shows") {
@@ -131,15 +131,14 @@ TEST_CASE("where another cloth starts is marked among the steps; forgotten, noth
 
 TEST_CASE("the report gives each part of a step its time and share, and what the latest step looked at") {
     FrameTimes times;
-    EXPECT((times.report(std::nullopt).find("No cloth steps yet.") != std::string::npos), "with no steps it says so");
+    EXPECT((times.report(std::nullopt).contains("No cloth steps yet.")), "with no steps it says so");
     times.stepped(1, aStep(15.0, 5.0), 1);
     const std::string report = times.report(std::nullopt);
     EXPECT((report.starts_with("3D still  ·  table still\n")), "it begins with the frames' line");
-    EXPECT((report.find("20.0 ms a step") != std::string::npos), "then the whole step");
-    EXPECT((report.find("  Search cloth near cloth ") != std::string::npos && report.find("75 %") != std::string::npos),
-           "the search took three quarters of it");
+    EXPECT((report.contains("20.0 ms a step")), "then the whole step");
+    EXPECT((report.contains("  Search cloth near cloth ") && report.contains("75 %")), "the search took three quarters of it");
     EXPECT((report.find("    Find the pairs ") > report.find("  Search cloth near cloth ")), "with its parts under it");
-    EXPECT((report.find("    Lengths ") > report.find("  Keep the shape ") && report.find("25 %") != std::string::npos),
+    EXPECT((report.find("    Lengths ") > report.find("  Keep the shape ") && report.contains("25 %")),
            "and the lengths the rest, under keeping the shape");
-    EXPECT((report.find("2,925 particles, 30 sub-steps, 41,200 pairs") != std::string::npos), "and what the latest step looked at");
+    EXPECT((report.contains("2,925 particles, 30 sub-steps, 41,200 pairs")), "and what the latest step looked at");
 }

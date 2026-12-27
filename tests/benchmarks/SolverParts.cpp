@@ -38,8 +38,12 @@
 #include "Spread.h"
 #include "xpbd/Solver.h"
 
+namespace {
+
 // How often memory is asked for, by any thread: a step should not.
-static std::atomic<long> asked = 0;
+std::atomic<long> asked = 0;
+
+}  // namespace
 void* operator new(std::size_t size) {
     ++asked;
     if (void* at = std::malloc(size == 0 ? 1 : size)) {
@@ -442,7 +446,7 @@ int main(int argc,
             runs = std::max(1, std::atoi(argv[++i]));
         } else if (folder.empty()) {
             folder = word;
-        } else if (const int n = std::atoi(argv[i]); n >= 1 && n <= static_cast<int>(session::samples().size())) {
+        } else if (const int n = std::atoi(argv[i]); n >= 1 && std::cmp_less_equal(n, session::samples().size())) {
             samples.push_back(n);
         } else {
             return std::fprintf(stderr, "There is no sample %s.\n", argv[i]), 1;

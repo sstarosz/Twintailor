@@ -368,7 +368,7 @@ TEST_CASE("a sheet thrown at a held one does not go through it") {
             solver.pin(0, i);
         }
     }
-    Body body;
+    const Body body;
     std::size_t most = 0;
     for (int step = 0; step < 15; ++step) {
         solver.step(body);
@@ -394,7 +394,7 @@ TEST_CASE("a crease that shuts on a loose sheet leaves no cloth through cloth",
             [&](Vec2 p) { return Vec3{p.x - side / 2.0 + 0.3 * start, 100.6 + side / 2.0 * std::sin(half), p.y + 0.2 * start}; });
         Solver solver = loose(mesh, drape);
         REQUIRE(crossings(mesh, solver) == 0);
-        Body body;
+        const Body body;
         for (int step = 0; step < 25; ++step) {
             solver.step(body);
         }

@@ -62,8 +62,7 @@ TEST_CASE("panels are scaled by one command: the lengths of a plain shape change
     EXPECT((editor.undo() && !editor.canUndo()), "one undo step");
 
     const auto uneven = editor.run(ScalePanels{{start.a, start.b}, 2.0, 1.0});
-    EXPECT((!uneven && uneven.error().find("evenly") != std::string::npos && !editor.canUndo()),
-           "several are scaled evenly only, and it says so");
+    EXPECT((!uneven && uneven.error().contains("evenly") && !editor.canUndo()), "several are scaled evenly only, and it says so");
     REQUIRE(editor.run(ScalePanels{{start.a}, 1.0, 1.0}));
     EXPECT((editor.shapes()[start.a].length(start.rect.bottom()) == 20.0 && editor.document().operations(start.a).size() == 1),
            "by 1 nothing changes");
@@ -104,8 +103,7 @@ TEST_CASE("a panel is moved and turned in space; one without a place starts from
     REQUIRE(editor.run(MovePanelInSpace{start.b, {0, 0, 5}}));
     EXPECT((editor.document().get(start.b).arrangement.placed), "moved, it has one");
     const auto nowhere = editor.run(MovePanelInSpace{empty, {1, 0, 0}});
-    EXPECT((!nowhere && nowhere.error().find("empty") != std::string::npos),
-           "a panel without an outline has nowhere to start from, and it says so");
+    EXPECT((!nowhere && nowhere.error().contains("empty")), "a panel without an outline has nowhere to start from, and it says so");
 }
 
 TEST_CASE("a panel is placed in space again from where the table has it, keeping its anchor") {

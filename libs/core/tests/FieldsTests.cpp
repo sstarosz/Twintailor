@@ -23,9 +23,9 @@ static_assert(isChosen(Reference{LineRef{OpId{1}}}) && isChosen(Reference{PanelI
 
 TEST_CASE("operations can be edited without knowing their type") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
     const OpId untyped = rect;
 
     const std::vector<Field> listed = fields(doc.get(untyped));
@@ -56,11 +56,11 @@ TEST_CASE("how many fields use a parameter: of layers, and of other parameters")
 
 TEST_CASE("views can tell what drives an edge") {
     Document doc;
-    Param bicep = doc.add(Parameter{.name = "bicep", .value = 30_cm});
-    PanelId panel = doc.add(Panel{.name = "sleeve"});
-    OpRef<Rect> half = doc.add(panel, Rect{.width = bicep / 2, .height = 60_cm});
-    OpRef<Mirror> fold = doc.add(panel, Mirror{.across = half.left()});
-    Result result = evaluate(doc);
+    const Param bicep = doc.add(Parameter{.name = "bicep", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "sleeve"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = bicep / 2, .height = 60_cm});
+    const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = half.left()});
+    const Result result = evaluate(doc);
 
     const OpData& data = doc.get(OpId(half));
     const std::vector<Dimension> driven = dimensions(data, half);
@@ -82,12 +82,12 @@ TEST_CASE("views can tell what drives an edge") {
 
 TEST_CASE("every field states what values it accepts") {
     Document doc;
-    Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = sweep, .depth = 60_cm});
-    PanelId other = doc.add(Panel{.name = "other"});
-    OpRef<Rect> rect = doc.add(other, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<Line> line = doc.add(other, Line{.from = rect.topLeft(), .angle = -45_deg});
+    const Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = sweep, .depth = 60_cm});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> rect = doc.add(other, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<Line> line = doc.add(other, Line{.from = rect.topLeft(), .angle = -45_deg});
 
     const std::vector<Field> ringFields = fields(doc.get(OpId(ring)));
     EXPECT((ringFields[1].limits.rule() == "must be greater than 0 and at most 360"), "the sweep's rule, in words");
@@ -102,13 +102,13 @@ TEST_CASE("every field states what values it accepts") {
 
     // evaluate() enforces exactly these rules.
     EXPECT((evaluate(doc).ok()), "all within limits, negative angle included");
-    for (double bad : {0.0, -10.0, 361.0}) {
+    for (const double bad : {0.0, -10.0, 361.0}) {
         doc.set(sweep, bad);
         EXPECT((evaluate(doc).failed(ring)), "a sweep outside its limits is an error on the operation");
     }
     doc.set(sweep, 360_deg);
     doc.set(rect, &Rect::width, -5_cm);
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(rect) && !result.failed(ring)), "a negative width fails that rectangle only");
     EXPECT((result[other].edges.empty()), "and it makes no outline");
     EXPECT((!result.failed(line)), "operations after it stay quiet; the one error is enough");
@@ -116,14 +116,14 @@ TEST_CASE("every field states what values it accepts") {
 
 TEST_CASE("references can be read, named and set without knowing the type") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "sleeve"});
+    const PanelId panel = doc.add(Panel{.name = "sleeve"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 15_cm, .height = 60_cm});
     OpRef<Curve> curve = doc.add(panel, Curve{.edge = EdgeRef{}, .bulge = 2_cm});
-    OpRef<Mirror> fold = doc.add(panel, Mirror{.across = rect.left()});
-    OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomRight(), .angle = 100_deg});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
-    PanelId other = doc.add(Panel{.name = "other arm"});
-    OpRef<Instance> instance = doc.add(other, Instance{.source = panel});
+    const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = rect.left()});
+    const OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomRight(), .angle = 100_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
+    const PanelId other = doc.add(Panel{.name = "other arm"});
+    const OpRef<Instance> instance = doc.add(other, Instance{.source = panel});
 
     const std::vector<ReferenceField> slots = references(doc.get(OpId(curve)));
     EXPECT((slots.size() == 1 && slots[0].label == "Edge"), "a curve has one reference, its edge");

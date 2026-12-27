@@ -27,8 +27,10 @@
 using namespace twintailor;
 using namespace twintailor::sim;
 
+namespace {
+
 // A garment the size of a skirt: front and back, sewn down both sides.
-static Document skirt() {
+Document skirt() {
     Document doc;
     const Param waist = doc.add(Parameter{.name = "waist", .value = 120});
     const PanelId front = doc.add(Panel{.name = "front"});
@@ -43,7 +45,7 @@ static Document skirt() {
 }
 
 // Many panels with many kinds of operation, to time evaluation.
-static Document manyPanels() {
+Document manyPanels() {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 30});
     const Param ease = doc.add(Parameter{.name = "ease", .value = width / 10 + 1});
@@ -61,8 +63,8 @@ static Document manyPanels() {
 
 // A closed, smooth surface with about as many triangles as an avatar: an
 // egg 30 cm wide and 60 cm tall, standing at chest height.
-static BodySurface egg(int around = 140,
-                       int rings = 70) {
+BodySurface egg(int around = 140,
+                int rings = 70) {
     BodySurface surface;
     for (int r = 0; r <= rings; ++r) {
         for (int a = 0; a < around; ++a) {
@@ -83,7 +85,7 @@ static BodySurface egg(int around = 140,
 
 // A surface as the text of an OBJ file, with a UV and a normal for every
 // point, as modelling programs write one.
-static std::string objText(const BodySurface& surface) {
+std::string objText(const BodySurface& surface) {
     std::string text;
     auto out = std::back_inserter(text);
     for (const Vec3& p : surface.points) {
@@ -101,6 +103,8 @@ static std::string objText(const BodySurface& surface) {
     return text;
 }
 
+}  // namespace
+
 int main(int argc,
          char** argv) {
     perf::Report report(argc, argv);
@@ -112,7 +116,7 @@ int main(int argc,
     const Document many = manyPanels();
     report.time("evaluate 40 panels of 6 operations", 12.0, [&] { evaluate(many); });
     report.time("copy that document (an undo step)", 0.5, [&] {
-        Document copy = many;
+        const Document copy = many;
         (void)copy;
     });
     report.time("write it as text", 3.0, [&] { toText(many); });
@@ -138,7 +142,7 @@ int main(int argc,
 
     // ---- Bodies ----
     const BodySurface surface = egg();
-    report.time("prepare a 19,600-triangle body to collide with", 900.0, [&] { DistanceField field(surface); }, 3);
+    report.time("prepare a 19,600-triangle body to collide with", 900.0, [&] { const DistanceField field(surface); }, 3);
     const Body scanned = bodyFrom(surface), nobody;
 
     // Choosing an avatar waits for its file to be read: a detailed body, as modelling
@@ -148,7 +152,7 @@ int main(int argc,
     const BodySurface detailed = readObj(obj).value();
     report.time("guess its unit and stand it on the floor", 25.0, [&] { imported(detailed, guessImport(detailed)); });
     // After OK the cloth waits for this, with a bar in the status line.
-    report.time("prepare that body to collide with", 1500.0, [&] { DistanceField field(detailed); }, 3);
+    report.time("prepare that body to collide with", 1500.0, [&] { const DistanceField field(detailed); }, 3);
 
     // ---- The cloth ----
     // A step is timed on cloth that has been falling for a second, so that it is in contact and its seams are closing.
@@ -159,7 +163,7 @@ int main(int argc,
         }
         return perf::bestMilliseconds([&] { cloth.step(body); }, 40);
     };
-    Behaviour plain;
+    const Behaviour plain;
     Behaviour through;
     through.collidesWithItself = false;
     report.record("cloth step, 2,800 particles, no body", 16.0, step(nobody, plain));
@@ -171,7 +175,7 @@ int main(int argc,
             cloth.step(scanned);
         }
         report.time("carry the cloth over to the same mesh", 6.0, [&] {
-            Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+            const Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
             (void)carried;
         });
     }
@@ -189,7 +193,7 @@ int main(int argc,
         there.at.x += 0.1;
         const std::vector<Moved> moved{{front, Motion{.before = pleated.get(front).arrangement, .after = there}}};
         report.time("carry a draped pleated skirt's front through space: a step of a gizmo drag", 8.0, [&] {
-            Cloth carried = Cloth::continued(folds, start, cloth, folds, moved);
+            const Cloth carried = Cloth::continued(folds, start, cloth, folds, moved);
             (void)carried;
         });
     }

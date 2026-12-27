@@ -20,7 +20,7 @@ TEST_CASE("the ends of an edge whose length a formula gives are locked; the othe
     EXPECT((lockOf(rect.topRight()).empty() && lockOf(rect.topLeft()).empty()), "nothing is locked while the shape is plain numbers");
 
     const OpRef<SetLength> top = doc.add(panel, SetLength{.edge = rect.top(), .length = waist / 2});
-    EXPECT((lockOf(rect.topRight()).find("formula") != std::string::npos && lockOf(rect.topLeft()).find("formula") != std::string::npos),
+    EXPECT((lockOf(rect.topRight()).contains("formula") && lockOf(rect.topLeft()).contains("formula")),
            "both ends of the top are locked, and it says a formula is why");
     EXPECT((lockOf(rect.bottomRight()).empty() && lockOf(rect.bottomLeft()).empty()), "the other corners can still be dragged");
 
@@ -144,9 +144,8 @@ TEST_CASE("an instance's corner can be dragged though a formula shapes its sourc
 
     doc.set(instance, &Instance::exact, true);
     const std::string said = lockOf(copy, rect.bottomLeft());
-    EXPECT((said.find("exact copy of front") != std::string::npos),
-           "on an exact copy every corner is locked, and it says whose copy it is");
-    EXPECT((session::handleLock(doc, copy, rect.top(), false).find("exact copy") != std::string::npos), "and so is every handle");
+    EXPECT((said.contains("exact copy of front")), "on an exact copy every corner is locked, and it says whose copy it is");
+    EXPECT((session::handleLock(doc, copy, rect.top(), false).contains("exact copy")), "and so is every handle");
 }
 
 TEST_CASE("a piece cut off is locked by what moved its corner before the cut, not after") {
@@ -178,8 +177,7 @@ TEST_CASE("the ends of a line whose length a formula gives are locked; with a pl
     EXPECT((lockOf(across.first.corner()).empty() && lockOf(across.second.corner()).empty()),
            "a typed number leaves the ends to be dragged");
     doc.set(width, &SetLineLength::length, Expr(knee));
-    EXPECT((lockOf(across.first.corner()).find("knee") != std::string::npos &&
-            lockOf(across.second.corner()).find("knee") != std::string::npos),
+    EXPECT((lockOf(across.first.corner()).contains("knee") && lockOf(across.second.corner()).contains("knee")),
            "a formula locks both, and says which parameter");
     EXPECT((lockOf(rect.bottomLeft()).empty()), "the corners of the rectangle are free");
 }

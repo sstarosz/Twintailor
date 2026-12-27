@@ -324,7 +324,7 @@ int main(int argc,
         } else if (word == "--apart" && number) {
             apart = *number / 10.0, ++i;
         } else if (word == "--particles" && number) {
-            distance = *number, ++i;
+            distance = number, ++i;
         } else if (word.starts_with("--")) {
             return std::fprintf(stderr, "%s is not understood. The first lines of DrapeDifference.cpp say how to run it.\n", argv[i]), 1;
         } else if (folder.empty()) {
@@ -358,7 +358,7 @@ int main(int argc,
         }
         if (distance) {
             for (const PanelId panel : doc.panels()) {
-                doc.setParticleDistance(panel, *distance);
+                doc.setParticleDistance(panel, distance);
             }
             title += std::format(", {:g} cm", *distance), file += std::format("-{:g}cm", *distance);
         }

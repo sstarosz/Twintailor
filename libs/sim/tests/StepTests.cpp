@@ -44,7 +44,7 @@ TEST_CASE("each group of parts follows the one before, each part is in one at mo
         names.insert(stepGroups[g].name);
     }
     EXPECT((names.size() == stepParts + stepGroups.size()), "a group is not named as a part is");
-    EXPECT((groupOf(StepPart::Order) == &stepGroups[0] && groupOf(StepPart::Move) == nullptr), "a part knows its group");
+    EXPECT((groupOf(StepPart::Order) == stepGroups.data() && groupOf(StepPart::Move) == nullptr), "a part knows its group");
 }
 
 TEST_CASE("the hottest colour is the most any particle has, and always the same for stretch and tangled") {

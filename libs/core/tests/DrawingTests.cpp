@@ -14,12 +14,12 @@ using namespace twintailor;
 
 TEST_CASE("panels have a place and clicks snap to the outline") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel", .at = {5.0, 7.0}});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel", .at = {5.0, 7.0}});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
     EXPECT_NEAR((doc.get(panel).at.x), (5.0), "a panel can be created at a place");
     doc.place(panel, {100.0, -20.0});
     EXPECT_NEAR((doc.get(panel).at.y), (-20.0), "and moved");
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT_NEAR((result[panel].position(rect.bottomLeft()).x), (0.0), "placing does not change the panel's own shape");
 
     const std::optional<OutlinePoint> hit = nearestOnOutline(result[panel], Vec2{10.0, 22.0});
@@ -48,13 +48,13 @@ TEST_CASE("how far along an edge a point is, from its start, straight or curved"
 
 TEST_CASE("outlines can be drawn and hit-tested") {
     Document doc;
-    PanelId square = doc.add(Panel{.name = "square"});
+    const PanelId square = doc.add(Panel{.name = "square"});
     doc.add(square, Rect{.width = 10_cm, .height = 20_cm});
-    PanelId ring = doc.add(Panel{.name = "ring"});
-    OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
-    PanelId empty = doc.add(Panel{.name = "empty"});
+    const PanelId ring = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
+    const PanelId empty = doc.add(Panel{.name = "empty"});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((outlinePoints(result[square]).size() == 4), "a rectangle is its four corners");
     EXPECT((outlinePoints(result[ring]).size() > 40), "arcs become many short pieces");
     EXPECT_NEAR((bounds(result[square])->max.y), (20.0), "bounds of the rectangle");
@@ -72,8 +72,8 @@ TEST_CASE("outlines can be drawn and hit-tested") {
 
 TEST_CASE("an arc can become a free curve that follows it") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "slice"});
-    OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm, .sweep = 90_deg});
+    const PanelId panel = doc.add(Panel{.name = "slice"});
+    const OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm, .sweep = 90_deg});
     const Pattern shape = evaluate(doc)[panel];
     const Edge& arc = shape.edge(circle.arc());
     const std::optional<CubicCurve> follow = cubicFromArc(shape, arc);
@@ -85,7 +85,7 @@ TEST_CASE("an arc can become a free curve that follows it") {
     doc.add(panel, Bezier{.edge = circle.arc(),
                           .startHandle = {follow->control1.x - start.x, follow->control1.y - start.y},
                           .endHandle = {follow->control2.x - end.x, follow->control2.y - end.y}});
-    Result r = evaluate(doc);
+    const Result r = evaluate(doc);
     EXPECT((r.ok()), "no errors");
     EXPECT((std::abs(r[panel].length(circle.arc()) - 10.0 * pi / 2.0) < 0.01), "same length as the arc it replaced");
 }
@@ -108,13 +108,13 @@ TEST_CASE("an arc of an enormous radius is still drawn as a curve") {
 
 TEST_CASE("small things the window needs") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
     doc.add(panel, Curve{.edge = rect.top(), .bulge = 5_cm});
     doc.setConstruction(panel, true);
     EXPECT((doc.get(panel).construction), "a panel can be made a base");
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const std::vector<Vec2> straight = edgePoints(result[panel], result[panel].edge(rect.left()));
     const std::vector<Vec2> curved = edgePoints(result[panel], result[panel].edge(rect.top()));
     EXPECT((straight.size() == 2), "a straight edge is its two ends");

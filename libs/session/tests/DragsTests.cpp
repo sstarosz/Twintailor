@@ -39,7 +39,7 @@ TEST_CASE("with every corner placed by a formula there is why, and with no such 
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = waist / 2, .height = 4_cm});
     const auto locked = movableCorners(doc, evaluate(doc), {{panel, rect.topRight()}}, {1.0, 0.0});
     REQUIRE(!locked);
-    EXPECT(locked.error().find("formula") != std::string::npos, "it says a formula is why");
+    EXPECT(locked.error().contains("formula"), "it says a formula is why");
 
     const auto none = movableCorners(doc, evaluate(doc), {}, {1.0, 0.0});
     REQUIRE(!none);

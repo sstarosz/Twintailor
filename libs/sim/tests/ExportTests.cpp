@@ -249,7 +249,8 @@ TEST_CASE("an OBJ's normals are the cloth's") {
     bool same = true;
     for (const auto& panel : normals) {
         for (const Vec3& n : panel) {
-            same = same && at < read.vn.size() && length(read.vn[at++] - n) < 1e-5;
+            same = same && at < read.vn.size() && length(read.vn[at] - n) < 1e-5;
+            ++at;
         }
     }
     EXPECT((same && at == made.particles), "one by one");

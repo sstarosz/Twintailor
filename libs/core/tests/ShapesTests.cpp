@@ -13,10 +13,10 @@ using namespace twintailor;
 
 TEST_CASE("rectangle has named edges and corners") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Pattern& shape = result[panel];
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((shape.length(rect.bottom())), (30.0), "bottom");
@@ -30,10 +30,10 @@ TEST_CASE("rectangle has named edges and corners") {
 
 TEST_CASE("ring sector inner edge has the requested length") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Pattern& shape = result[panel];
     const double radius = 70.0 / pi;  // half circle: 70 = radius * pi
     EXPECT((result.ok()), "no errors");
@@ -51,10 +51,10 @@ TEST_CASE("ring sector inner edge has the requested length") {
 
 TEST_CASE("full circle keeps the same four edges") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Pattern& shape = result[panel];
     EXPECT((result.ok()), "no errors");
     EXPECT((shape.edges.size() == 4), "four edges");
@@ -66,9 +66,9 @@ TEST_CASE("full circle keeps the same four edges") {
 
 TEST_CASE("circle and its slices") {
     Document doc;
-    Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm, .sweep = sweep});
+    const Param sweep = doc.add(Parameter{.name = "sweep", .value = 360_deg});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm, .sweep = sweep});
 
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
@@ -87,22 +87,22 @@ TEST_CASE("circle and its slices") {
     EXPECT_NEAR((result[panel].position(circle.centre()).y), (0.0), "meeting at the centre");
 
     Document plain;
-    PanelId p = plain.add(Panel{.name = "p"});
-    OpRef<Circle> whole = plain.add(p, Circle{.radius = 5_cm});
+    const PanelId p = plain.add(Panel{.name = "p"});
+    const OpRef<Circle> whole = plain.add(p, Circle{.radius = 5_cm});
     EXPECT_NEAR((evaluate(plain)[p].length(whole.arc())), (10.0 * pi), "sweep defaults to a whole circle");
 }
 
 TEST_CASE("a full ring closes on itself") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "ring"});
-    OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 60_cm});
     Pattern shape = evaluate(doc)[panel];
     EXPECT((shape.edge(ring.startSide()).seam && shape.edge(ring.endSide()).seam), "its two sides are a seam");
     EXPECT((!shape.edge(ring.inner()).seam && !shape.edge(ring.outer()).seam), "its circles are real edges");
     EXPECT((std::ranges::all_of(shape.vertices, &Vertex::seam)), "the ends of the slit are not corners of the cloth");
     Document half;
-    PanelId h = half.add(Panel{.name = "half"});
-    OpRef<RingSector> open = half.add(h, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
+    const PanelId h = half.add(Panel{.name = "half"});
+    const OpRef<RingSector> open = half.add(h, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
     EXPECT((!evaluate(half)[h].edge(open.startSide()).seam), "a partial ring's sides are edges");
     EXPECT((std::ranges::none_of(evaluate(half)[h].vertices, &Vertex::seam)), "and their ends are corners");
 }

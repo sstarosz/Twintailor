@@ -47,7 +47,7 @@ TEST_CASE("a change that would break something is refused and says why") {
     Editor editor(start.doc);
     const auto done = editor.change([&](Document& doc) { doc.set(start.waist, Expr(-5)); });
     EXPECT(!done.has_value(), "a negative waist is refused");
-    EXPECT((!done && done.error().find("band") != std::string::npos), "the reason names the panel it would break");
+    EXPECT((!done && done.error().contains("band")), "the reason names the panel it would break");
     EXPECT_NEAR(width(editor, start.panel, start.rect), 80.0, "and nothing changed");
     EXPECT(!editor.canUndo(), "a refused change leaves nothing to undo");
 }
@@ -69,8 +69,7 @@ TEST_CASE("an exact copy takes no layer of its own, saying to change its source;
     Editor editor(start.doc);
     const auto grown =
         editor.change([&](Document& doc) { doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); });
-    EXPECT((!grown && grown.error().find("band copy is an exact copy of band") != std::string::npos &&
-            grown.error().find("untick Exact copy") != std::string::npos),
+    EXPECT((!grown && grown.error().contains("band copy is an exact copy of band") && grown.error().contains("untick Exact copy")),
            "a new layer is refused, saying whose copy it is and what to do");
     EXPECT((editor.document().operations(copy).size() == 2), "and the copy is as it was");
     EXPECT((editor.change([&](Document& doc) { doc.place(copy, Vec2{50, 0}); }).has_value()), "it is still placed on the table");
@@ -89,11 +88,11 @@ TEST_CASE("an exact copy takes no layer of its own, saying to change its source;
 }
 
 TEST_CASE("a verb that throws is refused with its words") {
-    OnePanel start;
+    const OnePanel start;
     Editor editor(start.doc);
     const auto done = editor.change([&](Document& doc) { doc.remove(PanelId{999}); });
     EXPECT(!done.has_value(), "the change is refused");
-    EXPECT(editor.document().panels().size() == 1u, "and the document is as it was");
+    EXPECT(editor.document().panels().size() == 1U, "and the document is as it was");
 }
 
 TEST_CASE("the changes of one edit are one undo step") {
@@ -286,7 +285,7 @@ TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the 
         const sim::ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
         const sim::Placement placed = sim::arranged(editor.document(), mesh);
         const sim::PanelMesh& panel = *mesh.find(skirt);
-        const std::size_t index = static_cast<std::size_t>(&panel - mesh.panels.data());
+        const auto index = static_cast<std::size_t>(&panel - mesh.panels.data());
         return std::pair{placed[index][panel.along(rect.top())->points.front()].y,
                          placed[index][panel.along(rect.bottom())->points.front()].y};
     };
@@ -347,7 +346,7 @@ TEST_CASE("a change that mends one problem and breaks something that works is re
     REQUIRE(editor.shapes().errors.size() == 1);
 
     const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(-1)); });
-    EXPECT((!swapped && swapped.error().find("back") != std::string::npos), "refused, naming the panel that worked");
+    EXPECT((!swapped && swapped.error().contains("back")), "refused, naming the panel that worked");
     EXPECT_NEAR(width(editor, back, backRect), 10.0, "and nothing changed");
 
     const auto mended = editor.change([&](Document& changed) { changed.set(first, Expr(10)); });
@@ -362,5 +361,5 @@ TEST_CASE("a parameter that worked is not broken by a change that mends another"
     const Param second = doc.add(Parameter{.name = "second", .value = 10});
     Editor editor(doc);
     const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(1) / Expr(0)); });
-    EXPECT((!swapped && swapped.error().find("second") != std::string::npos), "refused, naming it");
+    EXPECT((!swapped && swapped.error().contains("second")), "refused, naming it");
 }

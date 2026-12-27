@@ -56,7 +56,7 @@ TEST_CASE("a layer is added as the list offers it, and says what is still to be 
 
 // #340
 TEST_CASE("a layer is named for what it is for in one undo step; spaces are dropped, and nothing typed gives back its kind") {
-    Layered start;
+    const Layered start;
     Editor editor(start.doc);
     REQUIRE(editor.run(RenameLayer{start.up, "  shoulder point "}));
     EXPECT((editor.document().name(start.up) == "shoulder point"), "named, without the spaces around it");
@@ -65,12 +65,11 @@ TEST_CASE("a layer is named for what it is for in one undo step; spaces are drop
     REQUIRE(editor.run(RenameLayer{start.up, "   "}));
     EXPECT((editor.document().name(start.up).empty()), "nothing typed: called by its kind again");
     const auto tooLong = editor.run(RenameLayer{start.up, std::string(61, 'a')});
-    EXPECT((!tooLong && tooLong.error().find("at most 60") != std::string::npos),
-           "a name too long is refused, and says how long it may be");
+    EXPECT((!tooLong && tooLong.error().contains("at most 60")), "a name too long is refused, and says how long it may be");
 }
 
 TEST_CASE("a layer is switched off and on, and removed; a problem that leaves is shown, not refused") {
-    Layered start;
+    const Layered start;
     Editor editor(start.doc);
     REQUIRE(editor.run(SwitchLayer{start.wide, false}));
     EXPECT((width(editor, start.panel) == 20.0 && !editor.document().enabled(start.wide)), "off, it is skipped");
@@ -83,7 +82,7 @@ TEST_CASE("a layer is switched off and on, and removed; a problem that leaves is
 }
 
 TEST_CASE("a layer is moved among its panel's layers; the starting shape stays first") {
-    Layered start;
+    const Layered start;
     Editor editor(start.doc);
     REQUIRE(editor.run(MoveLayer{start.up, 1}));
     EXPECT((editor.document().operations(start.panel)[1] == OpId(start.up) &&
@@ -92,7 +91,7 @@ TEST_CASE("a layer is moved among its panel's layers; the starting shape stays f
     REQUIRE(editor.undo());
     const std::uint64_t version = editor.version();
     const auto first = editor.run(MoveLayer{start.up, 0});
-    EXPECT((!first && first.error().find("starting shape") != std::string::npos), "nothing goes before the shape");
+    EXPECT((!first && first.error().contains("starting shape")), "nothing goes before the shape");
     EXPECT((!editor.run(MoveLayer{start.rect, 1}) && !editor.run(MoveLayer{start.up, 7}) && !editor.run(MoveLayer{start.up, 2})),
            "nor does the shape move, nor past the end, nor to where it is");
     EXPECT((editor.version() == version), "and nothing changed");
@@ -138,7 +137,7 @@ TEST_CASE("a choice that would break the pattern is refused, and says where") {
     REQUIRE(editor.shapes().ok());
     const Cut::Side other = editor.document().get(cut).keep == Cut::Side::Left ? Cut::Side::Right : Cut::Side::Left;
     const auto refused = editor.run(SetCutSide{cut, other});
-    EXPECT((!refused && refused.error().find("Mirror") != std::string::npos && !editor.canUndo()),
+    EXPECT((!refused && refused.error().contains("Mirror") && !editor.canUndo()),
            "cutting the mirror's edge away is refused, naming the mirror");
 }
 
@@ -183,8 +182,7 @@ TEST_CASE(
     EXPECT_NEAR((*asNumber(editor.document().get(onTop).at.along)), (21.0 * 0.25), "a quarter along 21 cm is 5.25 cm from the start");
 
     const auto refused = editor.run(SetPointMeasure{byFormula, Measured::Share});
-    EXPECT((!refused && refused.error().find("Type a number for it first") != std::string::npos),
-           "a place that is a formula is refused, with what to do");
+    EXPECT((!refused && refused.error().contains("Type a number for it first")), "a place that is a formula is refused, with what to do");
     EXPECT((editor.document().get(byFormula).measured == Measured::FromStart), "and stays as it was");
 }
 
@@ -205,13 +203,13 @@ TEST_CASE("which way pleats turn is set by a command; box pleats wider than thei
     REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsEnd}));
     REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(4_cm)}));
     const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
-    EXPECT((!refused && refused.error().find("make them 0.5 to 2.5 cm deep") != std::string::npos &&
+    EXPECT((!refused && refused.error().contains("make them 0.5 to 2.5 cm deep") &&
             editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd),
            "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
 }
 
 TEST_CASE("the first edge chosen for a Set length from the list gives it that edge's own length") {
-    Layered start;
+    const Layered start;
     Editor editor(start.doc);
     const auto added = editor.run(AddLayer{start.panel, Offer::SetLength});
     REQUIRE((added.has_value() && added->toChoose.has_value()));
@@ -226,7 +224,7 @@ TEST_CASE("the first edge chosen for a Set length from the list gives it that ed
 
 // #337
 TEST_CASE("the first edge chosen for a free curve from the list gives it handles where they can be seen, as the Curve tool does") {
-    Layered start;
+    const Layered start;
     Editor editor(start.doc);
     const auto added = editor.run(AddLayer{start.panel, Offer::FreeCurve});
     REQUIRE((added.has_value() && added->toChoose.has_value()));

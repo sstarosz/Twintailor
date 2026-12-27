@@ -309,7 +309,7 @@ private:
             moved = std::max(moved, length(made.points[i] - from.points[i]));
         }
         const std::size_t crossing = made.crossing.size() / 2;
-        m_newestOnly = !(moved > movesAFrame || (moved > hardlyMoves && m_taken % m_every == 0) || crossing > m_most);
+        m_newestOnly = moved <= movesAFrame && (moved <= hardlyMoves || m_taken % m_every != 0) && crossing <= m_most;
         m_most = std::max(m_most, crossing);
         m_into.film.push_back(std::move(made));
     }
@@ -3485,7 +3485,7 @@ Case turnedByHand(double particles) {
     Bench bench(setup, made, stepsFor(over) + stepsFor(2.0 * over) + 240, 2 * framesShown);
     std::vector<char> turned;
     for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-        turned.push_back(bench.at(0)[i].y > foldAt + 0.01);
+        turned.push_back(bench.at(0)[i].y > foldAt + 0.01 ? 1 : 0);
         if (!turned.back()) {
             bench.cloth->pin(0, i);
         }
@@ -4304,7 +4304,7 @@ std::vector<double> sizesFrom(const std::string& text) {
     std::istringstream in(text);
     for (std::string each; std::getline(in, each, ',');) {
         const double size = std::atof(each.c_str());
-        if (!(size >= 0.5 && size <= 5.0)) {
+        if (size < 0.5 || size > 5.0) {
             throw std::invalid_argument("Say the cm between particles, 0.5 to 5 with commas between them, as in --sizes 2,1.");
         }
         sizes.push_back(size);

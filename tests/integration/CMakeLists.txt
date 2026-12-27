@@ -112,6 +112,11 @@ endif()
 add_test(NAME "release: the workflows name exact tools"
     COMMAND ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/.github/workflows -P ${PROJECT_SOURCE_DIR}/cmake/CheckWorkflows.cmake)
 set_tests_properties("release: the workflows name exact tools" PROPERTIES LABELS integration)
+find_program(TWINTAILOR_NODE node)
+if(TWINTAILOR_NODE)
+    add_test(NAME "layout: types of several arguments stay in one piece" COMMAND ${TWINTAILOR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/formatTests.mjs)
+    set_tests_properties("layout: types of several arguments stay in one piece" PROPERTIES LABELS integration TIMEOUT 60)
+endif()
 # Which library files the static analyzer reads for a change (decision 0051):
 # "|" stands between files, as a ";" would split the command.
 function(analyzer_reads name changed expect)
@@ -127,7 +132,7 @@ analyzer_reads("a header that is only included by other headers is read through 
 analyzer_reads("the same file named twice is read once" "libs/core/src/Document.cpp|libs/core/include/twintailor/core/Document.h|libs/core/src/Document.cpp" "libs/core/src/Document.cpp")
 analyzer_reads("documents, tests and CMake are no reason to read a library" "docs/building.md|libs/core/tests/ExprTests.cpp|tests/integration/QtWindowTests.cpp|CMakeLists.txt" "")
 analyzer_reads("a file that was deleted is not read" "libs/core/src/ThereWasNoSuchFile.cpp" "")
-analyzer_reads("a change of the checks has every file read" "docs/building.md|libs/.clang-tidy|libs/core/src/Document.cpp" "ALL")
+analyzer_reads("a change of the checks has every file read" "docs/building.md|.clang-tidy|libs/core/src/Document.cpp" "ALL")
 
 set(version_pattern "${PROJECT_VERSION}")
 string(REPLACE "." "\\." version_pattern "${version_pattern}")

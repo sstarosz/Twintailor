@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -18,7 +19,7 @@ struct Drawn {
 };
 Drawn byTheCard(const View& view,
                 Vec3 p) {
-    double out[4];
+    std::array<double, 4> out{};
     for (int row = 0; row < 4; ++row) {
         out[row] = view.matrix.at(row, 0) * p.x + view.matrix.at(row, 1) * p.y + view.matrix.at(row, 2) * p.z + view.matrix.at(row, 3);
     }

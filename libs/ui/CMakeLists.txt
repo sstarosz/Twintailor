@@ -65,7 +65,6 @@ twintailor_library(ui
         include/twintailor/ui/ValueLine.h
     DEPENDS twintailor::core twintailor::sim twintailor::session twintailor::render Qt6::Widgets)
 set_target_properties(twintailor_ui PROPERTIES AUTOMOC ON)
-twintailor_clang_tidy(twintailor_ui)
 # Windows takes a window's icon from the program's file (apps/twintailor); elsewhere the window carries it.
 if(NOT WIN32)
     qt_add_resources(twintailor_ui twintailor_icon PREFIX /icon BASE ${PROJECT_SOURCE_DIR}/assets/icon

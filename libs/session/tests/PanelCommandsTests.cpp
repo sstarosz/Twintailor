@@ -179,7 +179,7 @@ TEST_CASE("whichever side a panel is mirrored across, and however it is turned o
             const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
             doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -4_cm, .dy = 3_cm});  // a half that is not its own image
             const std::array<EdgeRef, 4> sides{rect.left(), rect.top(), rect.right(), rect.bottom()};
-            const std::size_t across = static_cast<std::size_t>(side);
+            const auto across = static_cast<std::size_t>(side);
             // A corner moved off the edge mirrored across would leave the line: the corner moved is not on it.
             if (across == 1 || across == 2) {
                 doc.remove(doc.operations(panel)[1]);

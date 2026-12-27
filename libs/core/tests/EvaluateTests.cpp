@@ -37,7 +37,7 @@ TEST_CASE(
     doc.set(point, &AddPoint::at, EdgePoint{.edge = rect.bottom(), .along = waist});
     const Result wrong = evaluate(doc);
     REQUIRE(wrong.errors.size() == 1);
-    EXPECT((wrong.errors.front().message.find("takes a share, and waist is a length") != std::string::npos),
+    EXPECT((wrong.errors.front().message.contains("takes a share, and waist is a length")),
            "it says the field takes a share and the parameter is a length");
     doc.set(point, &AddPoint::at, EdgePoint{.edge = rect.bottom(), .along = Expr(10.0) / waist});
     EXPECT((evaluate(doc).ok()), "a formula of a length makes what it makes: it is no problem");
@@ -45,11 +45,11 @@ TEST_CASE(
 
 TEST_CASE("parameter may be defined before the one it uses") {
     Document doc;
-    Param hip = doc.add(Parameter{.name = "hip", .value = 0});
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const Param hip = doc.add(Parameter{.name = "hip", .value = 0});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     doc.set(hip, waist + 20_cm);
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((result[hip]), (90.0), "hip follows waist");
 }
@@ -57,8 +57,8 @@ TEST_CASE("parameter may be defined before the one it uses") {
 TEST_CASE("circular parameters are errors") {
     Document doc;
     Param a = doc.add(Parameter{.name = "a", .value = 1});
-    Param b = doc.add(Parameter{.name = "b", .value = a + 1});
-    Param fine = doc.add(Parameter{.name = "fine", .value = 5});
+    const Param b = doc.add(Parameter{.name = "b", .value = a + 1});
+    const Param fine = doc.add(Parameter{.name = "fine", .value = 5});
     doc.set(a, b + 1);
 
     Result result = evaluate(doc);
@@ -116,15 +116,15 @@ TEST_CASE("a very long chain of instances is built, and one that goes round is r
     doc.add(panels.back(), Instance{.source = panels.front()});
     const Result round = evaluate(doc);
     REQUIRE(round.errors.size() == 1);
-    EXPECT((round.errors.front().message.find("instance of itself") != std::string::npos), "said once, where the circle closes");
+    EXPECT((round.errors.front().message.contains("instance of itself")), "said once, where the circle closes");
 }
 
 TEST_CASE("division by zero is an error") {
     Document doc;
-    Param zero = doc.add(Parameter{.name = "zero", .value = 0});
-    Param bad = doc.add(Parameter{.name = "bad", .value = 1 / Expr(zero)});
+    const Param zero = doc.add(Parameter{.name = "zero", .value = 0});
+    const Param bad = doc.add(Parameter{.name = "bad", .value = 1 / Expr(zero)});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(bad)), "reported on the dividing parameter");
     EXPECT((!result.failed(zero)), "not on the divisor");
 }
@@ -215,12 +215,12 @@ TEST_CASE("an operation that cannot be done says why, once, and leaves the outli
 
 TEST_CASE("rectangle with bad size is an error on that operation") {
     Document doc;
-    PanelId good = doc.add(Panel{.name = "good"});
-    PanelId bad = doc.add(Panel{.name = "bad"});
-    OpRef<Rect> goodRect = doc.add(good, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<Rect> badRect = doc.add(bad, Rect{.width = 0_cm, .height = 10_cm});
+    const PanelId good = doc.add(Panel{.name = "good"});
+    const PanelId bad = doc.add(Panel{.name = "bad"});
+    const OpRef<Rect> goodRect = doc.add(good, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<Rect> badRect = doc.add(bad, Rect{.width = 0_cm, .height = 10_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(badRect)), "the bad rectangle is reported");
     EXPECT((!result.failed(goodRect)), "the good one is not");
     EXPECT((result[bad].edges.empty()), "the bad panel has no outline");
@@ -229,31 +229,31 @@ TEST_CASE("rectangle with bad size is an error on that operation") {
 
 TEST_CASE("second rectangle in a panel is an error") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> first = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<Rect> second = doc.add(panel, Rect{.width = 99_cm, .height = 99_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> first = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<Rect> second = doc.add(panel, Rect{.width = 99_cm, .height = 99_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(second)), "the second rectangle is reported");
     EXPECT_NEAR((result[panel].length(first.top())), (10.0), "the panel keeps the last good result");
 }
 
 TEST_CASE("operation using a removed parameter is an error") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = waist, .height = 4_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = waist, .height = 4_cm});
 
     doc.remove(waist);
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(rect)), "the rectangle is reported");
 }
 
 TEST_CASE("ring sector with bad sweep is an error") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<RingSector> tooWide = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 400_deg, .depth = 60_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<RingSector> tooWide = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 400_deg, .depth = 60_cm});
     EXPECT((evaluate(doc).failed(tooWide)), "more than 360 degrees");
 
     doc.set(tooWide, &RingSector::sweep, 0_deg);
@@ -265,11 +265,11 @@ TEST_CASE("ring sector with bad sweep is an error") {
 
 TEST_CASE("curve bends an edge and keeps its name") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 5_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 5_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     // A bulge of half the edge length is a semicircle.
     EXPECT_NEAR((result[panel].length(rect.bottom())), (pi * 5.0), "semicircle length");
@@ -284,25 +284,25 @@ TEST_CASE("curve bends an edge and keeps its name") {
 
 TEST_CASE("curve on a missing edge is an error") {
     Document doc;
-    PanelId a = doc.add(Panel{.name = "a"});
-    PanelId b = doc.add(Panel{.name = "b"});
-    OpRef<Rect> inA = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const PanelId b = doc.add(Panel{.name = "b"});
+    const OpRef<Rect> inA = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
     doc.add(b, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<Curve> wrongPanel = doc.add(b, Curve{.edge = inA.top(), .bulge = 1_cm});
+    const OpRef<Curve> wrongPanel = doc.add(b, Curve{.edge = inA.top(), .bulge = 1_cm});
 
     EXPECT((evaluate(doc).failed(wrongPanel)), "an edge from another panel is not found");
 }
 
 TEST_CASE("bezier follows its corners and replaces an arc") {
     Document doc;
-    Param width = doc.add(Parameter{.name = "width", .value = 30_cm});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 20_cm});
+    const Param width = doc.add(Parameter{.name = "width", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 20_cm});
     doc.add(panel, Curve{.edge = rect.top(), .bulge = 3_cm});
     doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {0_cm, 5_cm}, .endHandle = {0_cm, 5_cm}});
     doc.add(panel, AdjustPoint{.corner = rect.topLeft(), .dx = 0_cm, .dy = 4_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     const Edge& top = result[panel].edge(rect.top());
     EXPECT((result.ok()), "no errors, including adjusting a corner of the free curve");
     EXPECT((top.cubic.has_value() && !top.arc.has_value()), "the free curve replaced the arc");
@@ -316,33 +316,33 @@ TEST_CASE("bezier follows its corners and replaces an arc") {
 
 TEST_CASE("operation after a cut that removed its edge is an error") {
     Document doc;
-    Param angle = doc.add(Parameter{.name = "angle", .value = 20_deg});
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = angle});
+    const Param angle = doc.add(Parameter{.name = "angle", .value = 20_deg});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = angle});
     doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Left});
-    OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.right(), .bulge = 1_cm});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.right(), .bulge = 1_cm});
 
     EXPECT((evaluate(doc).ok()), "at 20 degrees the right edge survives");
     doc.set(angle, 60_deg);
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(curve)), "at 60 degrees the cut removes it, and the curve says so");
     EXPECT((result[panel].edges.size() == 3), "the panel keeps the cut result");
 }
 
 TEST_CASE("split is a cut plus its offcut") {
     Document doc;
-    Param position = doc.add(Parameter{.name = "position", .value = 0.25, .unit = Unit::Fraction});
-    PanelId kept = doc.add(Panel{.name = "kept"});
-    OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
+    const Param position = doc.add(Parameter{.name = "position", .value = 0.25, .unit = Unit::Fraction});
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
     // A level line, `position` of the way down the left edge. It runs left to
     // right, so its right-hand side is the part below it.
     const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), position}, EdgePoint{rect.right(), 1 - Expr(position)});
-    OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Right});
+    const OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Right});
     const EdgeRef keptLeft = drawn.first.after(rect.left()), keptRight = rect.right(), removedRight = drawn.second.after(rect.right());
     doc.add(kept, Curve{.edge = keptLeft, .bulge = 1_cm});  // after the cut
-    PanelId removed = doc.add(Panel{.name = "removed"});
-    OpRef<Offcut> offcut = doc.add(removed, Offcut{.of = cut});
+    const PanelId removed = doc.add(Panel{.name = "removed"});
+    const OpRef<Offcut> offcut = doc.add(removed, Offcut{.of = cut});
 
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
@@ -396,31 +396,31 @@ TEST_CASE("a piece whose cut is switched off is empty until the cut is switched 
 
 TEST_CASE("offcuts of each other are an error, not a hang") {
     Document doc;
-    PanelId a = doc.add(Panel{.name = "a"});
-    PanelId b = doc.add(Panel{.name = "b"});
-    OpRef<Rect> rect = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<LineBetween> lineA = lineOnEdges(doc, a, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
-    OpRef<Cut> cutA = doc.add(a, Cut{.along = lineA.line()});
-    OpRef<Offcut> offcutB = doc.add(b, Offcut{.of = cutA});
-    OpRef<LineBetween> lineB = lineOnEdges(doc, b, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.top(), 0.5});
-    OpRef<Cut> cutB = doc.add(b, Cut{.along = lineB.line()});
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const PanelId b = doc.add(Panel{.name = "b"});
+    const OpRef<Rect> rect = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<LineBetween> lineA = lineOnEdges(doc, a, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
+    const OpRef<Cut> cutA = doc.add(a, Cut{.along = lineA.line()});
+    const OpRef<Offcut> offcutB = doc.add(b, Offcut{.of = cutA});
+    const OpRef<LineBetween> lineB = lineOnEdges(doc, b, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.top(), 0.5});
+    const OpRef<Cut> cutB = doc.add(b, Cut{.along = lineB.line()});
     // Now make a's first operation an offcut of b's cut: each needs the other first.
     doc.remove(OpId(rect));
-    OpRef<Offcut> offcutA = doc.add(a, Offcut{.of = cutB});
+    const OpRef<Offcut> offcutA = doc.add(a, Offcut{.of = cutB});
     doc.move(OpId(offcutA), 0);
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(offcutA) || result.failed(offcutB)), "reported");
 }
 
 TEST_CASE("mirror applied last keeps later edits symmetric") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
     // Added after the mirror in the list, but the mirror waits for them.
     doc.add(panel, AdjustPoint{.corner = half.bottomRight(), .dx = -3_cm, .dy = 0_cm});
-    OpRef<Curve> curve = doc.add(panel, Curve{.edge = half.top(), .bulge = 2_cm});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = half.top(), .bulge = 2_cm});
 
     Result result = evaluate(doc);
     const Pattern* shape = &result[panel];
@@ -442,15 +442,15 @@ TEST_CASE("mirror applied last keeps later edits symmetric") {
 
 TEST_CASE("operations can be switched off and stepped through") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
-    OpRef<Curve> curve = doc.add(panel, Curve{.edge = half.top(), .bulge = 2_cm});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
-    OpRef<AdjustPoint> adjust = doc.add(panel, AdjustPoint{.corner = half.bottomRight(), .dx = -3_cm, .dy = 0_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = half.top(), .bulge = 2_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = half.left()});
+    const OpRef<AdjustPoint> adjust = doc.add(panel, AdjustPoint{.corner = half.bottomRight(), .dx = -3_cm, .dy = 0_cm});
 
     EXPECT((doc.enabled(curve)), "operations start switched on");
     doc.setEnabled(curve, false);
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok() && !result[panel].edge(half.top()).arc.has_value()), "switched off: the curve is skipped");
     EXPECT_NEAR((result[panel].position(half.bottomRight()).x), (7.0), "the others still run");
     doc.setEnabled(curve, true);
@@ -467,21 +467,21 @@ TEST_CASE("operations can be switched off and stepped through") {
     EXPECT_NEAR((evaluateUpTo(doc, adjust)[panel].position(half.bottomRight()).x), (7.0), "after the last step: everything");
     EXPECT((doc.enabled(adjust)), "stepping back changes nothing in the document");
 
-    PanelCopy copy = doc.copy(panel, Panel{.name = "copy"});
+    const PanelCopy copy = doc.copy(panel, Panel{.name = "copy"});
     doc.setEnabled(copy[curve], false);
     EXPECT((doc.enabled(curve) && !doc.enabled(copy[curve])), "each operation has its own switch");
 }
 
 TEST_CASE("instance follows its source") {
     Document doc;
-    Param width = doc.add(Parameter{.name = "width", .value = 10_cm});
-    PanelId instancePanel = doc.add(Panel{.name = "instance"});  // listed before its source
-    PanelId source = doc.add(Panel{.name = "source", .construction = true});
-    OpRef<Rect> rect = doc.add(source, Rect{.width = width, .height = 20_cm});
+    const Param width = doc.add(Parameter{.name = "width", .value = 10_cm});
+    const PanelId instancePanel = doc.add(Panel{.name = "instance"});  // listed before its source
+    const PanelId source = doc.add(Panel{.name = "source", .construction = true});
+    const OpRef<Rect> rect = doc.add(source, Rect{.width = width, .height = 20_cm});
     doc.add(source, Curve{.edge = rect.top(), .bulge = 2_cm});
     doc.add(instancePanel, Instance{.source = source, .mirrored = true});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT((doc.get(source).construction), "source is a construction panel");
     EXPECT((result[instancePanel].flipped && !result[source].flipped), "only the instance is flipped");
@@ -496,27 +496,27 @@ TEST_CASE("instance follows its source") {
 
 TEST_CASE("instance loops and missing sources are errors") {
     Document doc;
-    PanelId a = doc.add(Panel{.name = "a"});
-    PanelId b = doc.add(Panel{.name = "b"});
-    PanelId gone = doc.add(Panel{.name = "gone"});
-    OpRef<Instance> aOfB = doc.add(a, Instance{.source = b});
-    OpRef<Instance> bOfA = doc.add(b, Instance{.source = a});
-    PanelId c = doc.add(Panel{.name = "c"});
-    OpRef<Instance> cOfGone = doc.add(c, Instance{.source = gone});
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const PanelId b = doc.add(Panel{.name = "b"});
+    const PanelId gone = doc.add(Panel{.name = "gone"});
+    const OpRef<Instance> aOfB = doc.add(a, Instance{.source = b});
+    const OpRef<Instance> bOfA = doc.add(b, Instance{.source = a});
+    const PanelId c = doc.add(Panel{.name = "c"});
+    const OpRef<Instance> cOfGone = doc.add(c, Instance{.source = gone});
     doc.remove(gone);
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(aOfB) || result.failed(bOfA)), "the loop is reported");
     EXPECT((result.failed(cOfGone)), "the missing source is reported");
 }
 
 TEST_CASE("adjust point moves one corner") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
     doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -30_cm, .dy = 0_cm});
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((result[panel].length(rect.top())), (0.0), "top edge collapses");
     EXPECT_NEAR((result[panel].length(rect.right())), (50.0), "right edge becomes the 30-40-50 diagonal");
@@ -531,7 +531,7 @@ TEST_CASE("add point splits an edge, and the new corner can be moved") {
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern& front = result[panel];
-    EXPECT((front.vertices.size() == 5u && front.edges.size() == 5u), "one more corner and one more edge");
+    EXPECT((front.vertices.size() == 5U && front.edges.size() == 5U), "one more corner and one more edge");
     // The top edge runs from the top-right corner to the top-left one.
     EXPECT_NEAR((front.position(shoulder.corner()).x), (30.0), "a quarter of the way along the top, from its start at the right");
     EXPECT_NEAR((front.position(shoulder.corner()).y), (60.0), "on the top edge");
@@ -571,7 +571,7 @@ TEST_CASE(
     EXPECT_NEAR((result[panel].position(armhole.corner()).y), (44.8 - 18.0), "the armhole point is 18 cm down from the top");
     EXPECT_NEAR((result[panel].position(armhole.corner()).x), (21.0 - 2.0), "and 2 cm in from the side, by its offset");
     EXPECT_NEAR((result[panel].position(hem.corner()).x), (5.0), "a point 5 cm from the start of the bottom");
-    EXPECT((result[panel].vertices.size() == 8u), "each is one corner more: four layers, four corners");
+    EXPECT((result[panel].vertices.size() == 8U), "each is one corner more: four layers, four corners");
 
     doc.set(width, Expr(23));
     result = evaluate(doc);
@@ -587,7 +587,7 @@ TEST_CASE(
     result = evaluate(doc);
     EXPECT((result.failed(neckPoint.id)), "a point further from the end than the edge is long is a problem");
     const bool said = std::ranges::any_of(result.errors, [](const Error& error) {
-        return error.message.find("25 cm from the end is past the edge, which is 23 cm long") != std::string::npos;
+        return error.message.contains("25 cm from the end is past the edge, which is 23 cm long");
     });
     EXPECT(said, "that says how far and how long");
 }
@@ -650,8 +650,7 @@ TEST_CASE("a corner on the line a panel is mirrored across moves only along it: 
     doc.set(neck, &AdjustPoint::dx, Expr(2_cm));
     result = evaluate(doc);
     EXPECT((result.failed(neck.id)), "moved 2 cm across the line too, it is a problem");
-    const bool said = std::ranges::any_of(
-        result.errors, [](const Error& error) { return error.message.find("moves only along it") != std::string::npos; });
+    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.contains("moves only along it"); });
     EXPECT(said, "that says it moves only along the line");
     EXPECT_NEAR((result[panel].position(rect.topLeft()).y), (44.8), "and the layer is left out, as any layer with a problem");
     doc.set(neck, &AdjustPoint::dx, Expr(0_cm));
@@ -673,8 +672,8 @@ TEST_CASE("a corner on the line a panel is mirrored across moves only along it: 
     doc.set(shoulder, &AdjustPoint::dy, Expr(10_cm));
     result = evaluate(doc);
     EXPECT((result.failed(shoulder.id)), "moved 1 cm past the line, above the end of the centre front, it is a problem");
-    const bool crossing = std::ranges::any_of(
-        result.errors, [](const Error& error) { return error.message.find("would cross the line") != std::string::npos; });
+    const bool crossing =
+        std::ranges::any_of(result.errors, [](const Error& error) { return error.message.contains("would cross the line"); });
     EXPECT(crossing, "that says it would cross the line");
     doc.set(shoulder, &AdjustPoint::dx, Expr(-21_cm));
     EXPECT((evaluate(doc).ok()), "moved up to the line it is none");
@@ -701,7 +700,7 @@ TEST_CASE(
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern* back = &result[panel];
-    EXPECT((back->vertices.size() == 7u && back->edges.size() == 7u), "three more corners and three more edges");
+    EXPECT((back->vertices.size() == 7U && back->edges.size() == 7U), "three more corners and three more edges");
     EXPECT_NEAR((back->position(dart.start()).x), (40.0 - 9.0 + 1.25), "the dart opens 1.25 cm before 9 cm along the waist");
     EXPECT_NEAR((back->position(dart.end()).x), (40.0 - 9.0 - 1.25), "and ends 1.25 cm after it: 2.5 cm wide");
     EXPECT_NEAR((back->position(dart.tip()).x), (31.0), "the tip is under the middle of the opening");
@@ -757,8 +756,7 @@ TEST_CASE("the legs of a concave dart bow into the dart and those of a convex on
     doc.set(dart, &Dart::legs, Dart::Legs::Concave);
     const Result crossed = evaluate(doc);
     const bool said = std::ranges::any_of(crossed.errors, [](const Error& error) {
-        return error.message.find("would cross each other before the tip") != std::string::npos &&
-               error.message.find("0.50 cm or less") != std::string::npos;
+        return error.message.contains("would cross each other before the tip") && error.message.contains("0.50 cm or less");
     });
     EXPECT((crossed.failed(dart.id) && said),
            "concave legs that bow 0.6 cm would cross each other before the tip: a problem that says 0.50 cm or less");
@@ -775,10 +773,10 @@ TEST_CASE(
     Result result = evaluate(doc);
     EXPECT((result.failed(dart.id)), "1 cm from the corner a dart 2.5 cm wide does not fit");
     const auto says = [&](std::string_view words) {
-        return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; });
+        return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.contains(words); });
     };
     EXPECT((says("does not fit on its edge") && says("2 cm of room")), "it says so, and how much room there is");
-    EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
+    EXPECT((result[panel].edges.size() == 4U), "and the layer is left out");
 
     doc.set(dart, &Dart::at, EdgePoint{rect.top(), 20_cm});
     doc.set(dart, &Dart::height, Expr(31_cm));
@@ -812,7 +810,7 @@ TEST_CASE(
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern* back = &result[panel];
-    EXPECT((back->vertices.size() == 11u && back->edges.size() == 11u), "seven more corners and seven more edges");
+    EXPECT((back->vertices.size() == 11U && back->edges.size() == 11U), "seven more corners and seven more edges");
     const auto at = [&](const CornerRef& corner, Vec2 place) { return length(back->position(corner) - place) < 1e-9; };
     EXPECT((at(dart.start(), {8.5, 14.0}) && at(dart.end(), {11.5, 14.0})),
            "its widest place is 14 cm in from the hem, 3 cm wide about 10 cm along it");
@@ -928,11 +926,11 @@ TEST_CASE(
         doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .height = 26_cm, .depth = -1_cm, .fromEdge = 14_cm, .tail = 1_cm});
     Result result = evaluate(doc);
     const auto says = [&](std::string_view words) {
-        return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; });
+        return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.contains(words); });
     };
     EXPECT((result.failed(dart.id) && says("would reach the edge") && says("13.9 cm or less")),
            "a tail as long as the dart is far from the hem would reach it: it says how long the tail may be");
-    EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
+    EXPECT((result[panel].edges.size() == 4U), "and the layer is left out");
 
     // The tail 10 cm and the tip 17 cm from the widest place: half the height, 13 cm, and their own.
     doc.set(dart, &Dart::tail, Expr(-3_cm));
@@ -991,11 +989,9 @@ TEST_CASE(
         const OpRef<LineBetween> through = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.6}, EdgePoint{rect.right(), 0.4});
         const OpRef<Cut> cut = doc.add(panel, Cut{.along = through.line(), .keep = keep});
         const Result result = evaluate(doc);
-        EXPECT((result.failed(cut.id) && std::ranges::any_of(result.errors,
-                                                             [](const Error& error) {
-                                                                 return error.message.find("through a dart inside the panel") !=
-                                                                        std::string::npos;
-                                                             })),
+        EXPECT((result.failed(cut.id) &&
+                std::ranges::any_of(result.errors,
+                                    [](const Error& error) { return error.message.contains("through a dart inside the panel"); })),
                "a cut through the dart is refused: it says to move the line clear of the dart");
         EXPECT((result[panel].contains(dart.tip()) && result[panel].contains(dart.tail()) && result[panel].contains(rect.top()) &&
                 result[panel].contains(rect.bottom())),
@@ -1136,35 +1132,35 @@ TEST_CASE("scale keeps arcs round, and refuses to stretch a whole circle one way
 
 TEST_CASE("corners of arcs can move") {
     Document doc;
-    PanelId slice = doc.add(Panel{.name = "slice"});
-    OpRef<Circle> circle = doc.add(slice, Circle{.radius = 10_cm, .sweep = 90_deg});
+    const PanelId slice = doc.add(Panel{.name = "slice"});
+    const OpRef<Circle> circle = doc.add(slice, Circle{.radius = 10_cm, .sweep = 90_deg});
     const double before = evaluate(doc)[slice].length(circle.arc());
     doc.add(slice, AdjustPoint{.corner = circle.start(), .dx = 1_cm, .dy = 0_cm});
-    Result moved = evaluate(doc);
+    const Result moved = evaluate(doc);
     EXPECT((moved.ok()), "moving a corner of a slice's arc is fine");
     EXPECT((std::abs(moved[slice].length(circle.arc()) - before) > 1e-6), "the arc follows its corner");
     EXPECT((std::abs(moved[slice].edge(circle.arc()).arc->sweep - 90.0) < 1e-6), "and keeps turning through the same angle");
 
     Document whole;
-    PanelId disc = whole.add(Panel{.name = "disc"});
-    OpRef<Circle> full = whole.add(disc, Circle{.radius = 10_cm});
+    const PanelId disc = whole.add(Panel{.name = "disc"});
+    const OpRef<Circle> full = whole.add(disc, Circle{.radius = 10_cm});
     whole.add(disc, AdjustPoint{.corner = full.start(), .dx = 1_cm, .dy = 0_cm});
     EXPECT((!evaluate(whole).ok()), "a whole circle's only point cannot be moved");
 
-    PanelId ringPanel = doc.add(Panel{.name = "ring"});
-    OpRef<RingSector> ring = doc.add(ringPanel, RingSector{.innerLength = 40_cm, .sweep = 120_deg, .depth = 20_cm});
+    const PanelId ringPanel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(ringPanel, RingSector{.innerLength = 40_cm, .sweep = 120_deg, .depth = 20_cm});
     doc.add(ringPanel, AdjustPoint{.corner = ring.outerStart(), .dx = 2_cm, .dy = 1_cm});
     EXPECT((evaluate(doc).ok()), "a ring's corners move too");
 }
 
 TEST_CASE("baking replaces formulas with numbers") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 80});
-    PanelId band = doc.add(Panel{.name = "band"});
-    OpRef<Rect> rect = doc.add(band, Rect{.width = waist / 2, .height = 10_cm});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 80});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> rect = doc.add(band, Rect{.width = waist / 2, .height = 10_cm});
     EXPECT((bake(doc, band) == 1), "one formula was replaced");
     doc.set(waist, Expr(100));
-    Result r = evaluate(doc);
+    const Result r = evaluate(doc);
     EXPECT((r.ok()), "no errors");
     EXPECT_NEAR((r[band].length(rect.bottom())), (40.0), "the width no longer follows the parameter");
     EXPECT((bake(doc, band) == 0), "baking again changes nothing");
@@ -1214,14 +1210,14 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
 
 TEST_CASE("seams follow their edges") {
     Document doc;
-    Param waist = doc.add(Parameter{.name = "waist", .value = 80});
-    PanelId band = doc.add(Panel{.name = "band"});
-    OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
-    PanelId skirt = doc.add(Panel{.name = "skirt"});
-    OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = waist * 1.5, .height = 60_cm});
-    SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 80});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = waist * 1.5, .height = 60_cm});
+    const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
 
-    Result r = evaluate(doc);
+    const Result r = evaluate(doc);
     EXPECT((r.ok() && r.seams.size() == 1 && r[seam].sewn()), "the seam is sewn");
     EXPECT_NEAR((r[seam].lengthA), (80.0), "one side is the band");
     EXPECT_NEAR((r[seam].lengthB), (120.0), "the other is gathered onto it");
@@ -1231,9 +1227,9 @@ TEST_CASE("seams follow their edges") {
     EXPECT_NEAR((evaluate(doc)[seam].lengthA), (90.0), "it follows the parameter");
 
     // Cutting the sewn edge away breaks the seam but is no error.
-    OpRef<Line> line = doc.add(skirt, Line{.from = skirtRect.topLeft(), .angle = -45_deg});
-    OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
-    Result afterCut = evaluate(doc);
+    const OpRef<Line> line = doc.add(skirt, Line{.from = skirtRect.topLeft(), .angle = -45_deg});
+    const OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const Result afterCut = evaluate(doc);
     EXPECT((afterCut.ok()), "cutting is not an error");
     const bool topRemains = afterCut[skirt].contains(skirtRect.top());
     EXPECT((afterCut[seam].sewn() == topRemains), "the seam is broken exactly when its edge is gone");
@@ -1477,19 +1473,19 @@ TEST_CASE("removing a panel takes its stretches out of its seams; a side left wi
 
 TEST_CASE("modifying operation cannot come first") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = EdgeRef{}});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = EdgeRef{}});
 
     EXPECT((evaluate(doc).failed(mirror)), "reported");
 }
 
 TEST_CASE("outline before an operation is what it works on") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Left});
-    OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.left(), .bulge = 1_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Left});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.left(), .bulge = 1_cm});
 
     EXPECT((outlineBefore(doc, rect).edges.empty()), "nothing exists before the first operation");
     EXPECT((outlineBefore(doc, cut).edges.size() == 4), "before the cut: the whole rectangle");
@@ -1651,7 +1647,7 @@ TEST_CASE("a set length that cannot be done says why and changes nothing") {
     const OpRef<Bezier> bezier = doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-2_cm, 3_cm}, .endHandle = {2_cm, 3_cm}});
     const double before = evaluate(doc)[panel].length(rect.top());
     const OpRef<SetLength> onCurve = doc.add(panel, SetLength{.edge = rect.top(), .length = 2_cm});
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     EXPECT((result.failed(onCurve.id) && !result.failed(bezier.id)),
            "a free curve whose handles alone are longer than asked cannot be given that length");
     EXPECT_NEAR((result[panel].length(rect.top())), (before), "and stays as it was");
@@ -1746,7 +1742,7 @@ TEST_CASE("a parameter takes its value from a measurement, and says so when the 
     EXPECT(result.failed(half), "no value once the measurement is gone");
     EXPECT(!valueOf(Expr(hip), result).has_value(), "nor from the result");
     REQUIRE(!result.errors.empty());
-    EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
+    EXPECT(result.errors[0].message.contains("measurement that no longer exists"), "and it says why");
 }
 
 TEST_CASE("a line ends where its corner and offset say, and its ends are corners that another line may start from") {
@@ -2168,7 +2164,7 @@ TEST_CASE("a line that leaves the panel is a problem of its layer, and is not dr
             said = error.message;
         }
     }
-    EXPECT((said.find("leaves the panel") != std::string::npos), "and the layer says that it leaves the panel");
+    EXPECT((said.contains("leaves the panel")), "and the layer says that it leaves the panel");
 }
 
 TEST_CASE("a set line length gives the distance between two points of the outline, and the sides bend there") {
@@ -2217,8 +2213,7 @@ TEST_CASE("a line length that cannot be done says why, where it is") {
     REQUIRE(result.failed(bad.id));
     bool said = false;
     for (const Error& error : result.errors) {
-        said = said ||
-               (error.where == decltype(error.where)(bad.id) && error.message.find("not a corner of the outline") != std::string::npos);
+        said = said || (error.where == decltype(error.where)(bad.id) && error.message.contains("not a corner of the outline"));
     }
     EXPECT(said, "a line with an end inside the panel has nothing to move, and the message says how to draw one that has");
 
@@ -2245,7 +2240,7 @@ TEST_CASE("a crease marks its line: how far the cloth turns there and how firmly
     EXPECT((!plain[panel].line(across.line.line()).fold), "a line has no fold until a crease is put on it");
 
     const OpRef<Crease> crease = doc.add(panel, Crease{.line = across.line.line(), .angle = turn, .hold = 0.75});
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const std::optional<Fold> fold = result[panel].line(across.line.line()).fold;
     REQUIRE(fold.has_value());
@@ -2279,7 +2274,7 @@ TEST_CASE(
     REQUIRE(result.failed(elsewhere.id));
     bool said = false;
     for (const Error& error : result.errors) {
-        said = said || (error.where == decltype(error.where)(elsewhere.id) && error.message.find("choose a line") != std::string::npos);
+        said = said || (error.where == decltype(error.where)(elsewhere.id) && error.message.contains("choose a line"));
     }
     EXPECT(said, "a line of another panel is not there, and the message says to choose one");
 
@@ -2315,7 +2310,7 @@ TEST_CASE("creases that fold the cloth right back fold away what they lay over i
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 54_cm, .height = 4_cm});
     const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
 
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     REQUIRE(result[seam].sewn());
     const std::vector<EdgeSpan> away = foldedAway(result[panel], result[panel].edge(rect.top()));
     REQUIRE(away.size() == 1);
@@ -2597,7 +2592,7 @@ TEST_CASE("pleats on a curved edge that cannot be made say why") {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {
         const Result result = evaluate(doc);
         for (const Error& error : result.errors) {
-            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) {
+            if (error.where == decltype(error.where)(layer) && error.message.contains(words)) {
                 return true;
             }
         }
@@ -2648,12 +2643,9 @@ TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from
     EXPECT_NEAR((hidden), (58.0), "the hem hides as much as the hip line, and shows 50 cm");
 
     const auto problem = [&](const char* words) {
-        for (const Error& error : evaluate(doc).errors) {
-            if (error.where == decltype(error.where)(OpId(pleats)) && error.message.find(words) != std::string::npos) {
-                return true;
-            }
-        }
-        return false;
+        return std::ranges::any_of(evaluate(doc).errors, [&](const Error& error) {
+            return error.where == decltype(error.where)(OpId(pleats)) && error.message.contains(words);
+        });
     };
     doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
     EXPECT((problem("more than the cloth")), "the hips cannot be wider than the cloth");
@@ -2722,8 +2714,8 @@ TEST_CASE("inverted box pleats so deep that the folds of two neighbours would li
     };
     EXPECT((problem().empty()), "3 cm deep, the folds of two neighbours just meet");
     doc.set(pleats, &Pleats::depth, 3.5_cm);
-    EXPECT((problem().find("the folds of two neighbours would lie on each other") != std::string::npos), "3.5 cm deep they would overlap");
-    EXPECT((problem().find("make them 0.5 to 3 cm deep") != std::string::npos), "and the problem says 0.5 to 3 cm fit");
+    EXPECT((problem().contains("the folds of two neighbours would lie on each other")), "3.5 cm deep they would overlap");
+    EXPECT((problem().contains("make them 0.5 to 3 cm deep")), "and the problem says 0.5 to 3 cm fit");
     doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
     EXPECT((problem().empty()), "a box pleat that deep fits: its folds lie under the box");
 }
@@ -2772,21 +2764,20 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do") {
         }
         return std::string();
     };
-    EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos),
-           "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
+    EXPECT((problem().contains("make them 0.9 to 1 cm deep")), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
     for (const double depth : {0.9, 1.0}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
         EXPECT((problem().empty()), std::format("box pleats {} cm deep fit", depth));
     }
     for (const double depth : {0.8, 1.1}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
-        EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), std::format("{} cm do not, and say so", depth));
+        EXPECT((problem().contains("make them 0.9 to 1 cm deep")), std::format("{} cm do not, and say so", depth));
     }
 
     doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
     doc.set(pleats, &Pleats::count, Expr(6.0));
     doc.set(pleats, &Pleats::depth, Expr(1.2));
-    EXPECT((problem().find("make it less than 50.4 cm, or make them at least 1.6 cm deep") != std::string::npos),
+    EXPECT((problem().contains("make it less than 50.4 cm, or make them at least 1.6 cm deep")),
            "6 knife pleats 1.2 cm deep are too little cloth for the hips: at least 1.6 cm");
     doc.set(pleats, &Pleats::depth, Expr(1.6));
     EXPECT((problem().empty()), "and 1.6 cm fits");
@@ -2794,8 +2785,7 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do") {
     doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
     doc.set(pleats, &Pleats::count, Expr(30.0));
     doc.set(pleats, &Pleats::depth, Expr(1.0));
-    EXPECT((problem().find("no depth fits so many pleats here: make them fewer") != std::string::npos),
-           "30 box pleats on 36 cm fit no depth");
+    EXPECT((problem().contains("no depth fits so many pleats here: make them fewer")), "30 box pleats on 36 cm fit no depth");
 }
 
 TEST_CASE(
@@ -2870,9 +2860,8 @@ TEST_CASE(
     result = evaluate(doc);
     EXPECT((result.failed(own.id) && !result.failed(pleats.id)),
            "with two pleats the third is gone: the crease says so, and the pleats are made");
-    EXPECT((std::ranges::any_of(
-               result.errors,
-               [](const Error& error) { return error.message.find("Give that layer more pleats again") != std::string::npos; })),
+    EXPECT((std::ranges::any_of(result.errors,
+                                [](const Error& error) { return error.message.contains("Give that layer more pleats again"); })),
            "and says what to do");
     doc.set(pleats, &Pleats::count, Expr(4.0));
     result = evaluate(doc);
@@ -2883,7 +2872,7 @@ TEST_CASE("pleats that cannot be made say why, and change nothing") {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {
         const Result result = evaluate(doc);
         for (const Error& error : result.errors) {
-            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) {
+            if (error.where == decltype(error.where)(layer) && error.message.contains(words)) {
                 return true;
             }
         }
@@ -2953,9 +2942,11 @@ TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps tho
     EXPECT_NEAR((result[shorter].pleats[0].farStart.y), (10.0), "a cut across the pleats shortens their lines to it");
 }
 
+namespace {
+
 // Whether an edge is `hem`, or a piece truing made of it.
-static bool pieceOf(const EdgeRef& edge,
-                    const EdgeRef& hem) {
+bool pieceOf(const EdgeRef& edge,
+             const EdgeRef& hem) {
     if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) {
         return false;
     }
@@ -2968,9 +2959,9 @@ static bool pieceOf(const EdgeRef& edge,
 }
 
 // Whether the place on the outline nearest a point is on `hem` and folded away by the pleats.
-static bool foldedAwayAt(const Pattern& pattern,
-                         const EdgeRef& hem,
-                         Vec2 point) {
+bool foldedAwayAt(const Pattern& pattern,
+                  const EdgeRef& hem,
+                  Vec2 point) {
     const std::optional<OutlinePoint> on = nearestOnOutline(pattern, point);
     if (!on || !pieceOf(on->edge, hem)) {
         return false;
@@ -2982,8 +2973,8 @@ static bool foldedAwayAt(const Pattern& pattern,
 
 // Whether every line of a pattern's pleats runs inside it, square to the top below the hip line,
 // and ends on `hem` (or a piece of it), which folds away the stretch between each pleat's lines.
-static bool pleatLinesEndOn(const Pattern& pattern,
-                            const EdgeRef& hem) {
+bool pleatLinesEndOn(const Pattern& pattern,
+                     const EdgeRef& hem) {
     if (pattern.pleats.empty()) {
         return false;
     }
@@ -3006,6 +2997,8 @@ static bool pleatLinesEndOn(const Pattern& pattern,
     return true;
 }
 
+}  // namespace
+
 TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat line ends on the outline") {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, at y = 12.
     Document doc;
@@ -3017,7 +3010,7 @@ TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat 
     // A hem cut on a slant, from 5 cm up on the left to 10 cm up on the right.
     const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line.line(), .keep = Cut::Side::Left});
-    Result result = evaluate(doc);
+    const Result result = evaluate(doc);
     REQUIRE(!failed(cut.id));
     EXPECT((result[panel].pleats.size() == 2 && pleatLinesEndOn(result[panel], cut.edge())),
            "after a slanted cut across the hem, every pleat line ends on the cut");
@@ -3168,7 +3161,7 @@ TEST_CASE("a layer after the pleats that moves their edge is refused, and says t
     const auto refused = [&](OpId op) {
         const Result result = evaluate(doc);
         const bool said = std::ranges::any_of(result.errors, [&](const auto& error) {
-            return error.where == decltype(error.where)(op) && error.message.find("above the Pleats layer") != std::string::npos;
+            return error.where == decltype(error.where)(op) && error.message.contains("above the Pleats layer");
         });
         return said && result[panel].pleats == pleated.pleats;
     };

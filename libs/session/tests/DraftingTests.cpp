@@ -17,11 +17,13 @@
 
 namespace twintailor::session::testing {
 
+namespace {
+
 template <class T>
 std::size_t count(const Document& doc,
                   PanelId panel) {
     std::size_t n = 0;
-    for (OpId op : doc.operations(panel)) {
+    for (const OpId op : doc.operations(panel)) {
         n += std::holds_alternative<T>(doc.get(op));
     }
     return n;
@@ -31,7 +33,7 @@ template <class T>
 const T& last(const Document& doc,
               PanelId panel) {
     const T* found = nullptr;
-    for (OpId op : doc.operations(panel)) {
+    for (const OpId op : doc.operations(panel)) {
         if (const T* t = std::get_if<T>(&doc.get(op))) {
             found = t;
         }
@@ -75,11 +77,13 @@ struct Row {
         a = doc.add(Panel{.name = "a", .at = {0, 0}});
         b = doc.add(Panel{.name = "b", .at = {40, 0}});
         c = doc.add(Panel{.name = "c", .at = {80, 0}});
-        for (PanelId panel : {a, b, c}) {
+        for (const PanelId panel : {a, b, c}) {
             doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
         }
     }
 };
+
+}  // namespace
 
 }  // namespace twintailor::session::testing
 
@@ -378,7 +382,7 @@ TEST_CASE(
            "one undo puts it back");
 
     const Outcome locked = drafting.handle(session, EditPoint{driven, drivenRect.topRight()});
-    EXPECT((locked.refused && !locked.setCorner && locked.notice.find("width") != std::string::npos),
+    EXPECT((locked.refused && !locked.setCorner && locked.notice.contains("width")),
            "a corner a formula places is refused, naming the formula");
 }
 
@@ -631,7 +635,7 @@ TEST_CASE(
 
     const OpRef<AdjustPoint> moved(session.document().operations(front).back());
     const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(2_cm)});
-    EXPECT((!typed && typed.error().find("moves only along it") != std::string::npos),
+    EXPECT((!typed && typed.error().contains("moves only along it")),
            "2 cm across the line typed for it is refused, and says it moves only along the line");
     EXPECT((asNumber(session.document().get(moved).dx) == 0.0), "and it stays on the line");
 }
@@ -974,7 +978,7 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
 // What the tools of the table draw, cut and sew.
 
 TEST_CASE("bending a mirrored edge bends its original; a line may not cross the mirror") {
-    Half half;
+    const Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.tool = Tool::FreeCurve;
@@ -992,7 +996,7 @@ TEST_CASE("bending a mirrored edge bends its original; a line may not cross the 
 
 TEST_CASE(
     "Curve bends an edge into an arc, outwards; the circle in its middle drags it through the pointer, one undo step; on a mirrored edge the original bends") {
-    Half half;
+    const Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.tool = Tool::Curve;
@@ -1067,7 +1071,7 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
     EXPECT((again.refused), "and it is marked as refused");
 
     const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), {}, DragPhase::Begin});
-    EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("width") != std::string::npos),
+    EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.contains("width")),
            "a corner a formula places is locked, and says which parameter");
     EXPECT(locked.refused, "a refusal, which the window shows where the corner is (#347)");
     EXPECT((locked.refusedAt && std::get<PanelCorner>(*locked.refusedAt) == PanelCorner{front, frontRect.bottomRight()}),
@@ -1113,7 +1117,7 @@ TEST_CASE("a Sew tool's stretches are sewn as given; a seam opened again takes t
 }
 
 TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work goes back to Select") {
-    Document doc;
+    const Document doc;
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     EXPECT((drafting.tool == Tool::Select), "it starts with Select");
@@ -1132,7 +1136,7 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
 // #240
 TEST_CASE(
     "a shape drawn with the Rectangle, Circle or Ring tool asks for its numbers on its card; what is set there is one undo step with it, and Esc takes it back") {
-    Document doc;
+    const Document doc;
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const auto set = [&](OpId layer, FieldId field, const Expr& value) {
@@ -1244,15 +1248,14 @@ TEST_CASE("with the Measure tool a click on the body measures it; a measurement 
     Drafting drafting;
     drafting.use(Tool::Measure);
     const Outcome beside = drafting.handle(session, MeasureAt{std::nullopt});
-    EXPECT((beside.notice.find("Click the body") != std::string::npos && session.document().measurements().empty()),
+    EXPECT((beside.notice.contains("Click the body") && session.document().measurements().empty()),
            "beside the body, it says what to click");
 
     const SurfaceSpot side{1, 0.3, 0.3};
     const Outcome done = drafting.handle(session, MeasureAt{side});
     REQUIRE(session.document().measurements().size() == 1);
     const MeasurementId id = session.document().measurements().front();
-    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("round, level") != std::string::npos),
-           "it says how far round");
+    EXPECT((done.notice.contains("measure1") && done.notice.contains("round, level")), "it says how far round");
     EXPECT(drafting.tool == Tool::Measure, "and goes on measuring");
 
     drafting.use(Tool::Select);
@@ -1297,9 +1300,9 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     const auto click = [&](const SurfaceSpot& at, bool more = false) {
         return drafting.handle(session, MeasureAt{at, TapeLie::Along, more});
     };
-    EXPECT(click(first).notice.find("1 spot so far") != std::string::npos, "the first click waits for the last");
+    EXPECT(click(first).notice.contains("1 spot so far"), "the first click waits for the last");
     EXPECT((session.document().measurements().empty() && drafting.spotsSoFar().size() == 1), "it makes nothing yet");
-    EXPECT(click(second, true).notice.find("2 spots so far") != std::string::npos, "Ctrl-click goes on through another");
+    EXPECT(click(second, true).notice.contains("2 spots so far"), "Ctrl-click goes on through another");
     EXPECT((session.document().measurements().empty() && drafting.spotsSoFar().size() == 2), "still nothing");
     drafting.handle(session, CancelDrag{});
     EXPECT((drafting.spotsSoFar().empty() && session.document().measurements().empty()), "Escape gives the spots up");
@@ -1311,8 +1314,7 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     const Measurement& made = session.document().get(id);
     EXPECT((made.lie == TapeLie::Along && made.spots == std::vector<SurfaceSpot>{first, second} && made.length > 0.0),
            "the second click makes it");
-    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("along the skin through 2 spots") != std::string::npos),
-           "and says how far it is");
+    EXPECT((done.notice.contains("measure1") && done.notice.contains("along the skin through 2 spots")), "and says how far it is");
     EXPECT((drafting.spotsSoFar().empty() && drafting.tool == Tool::MeasureAlong), "the tool goes on measuring, from the first spot");
 
     click(first);
@@ -1446,10 +1448,11 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
            "Esc takes them back, with nothing left to redo");
 
     const Outcome curved = drafting.handle(session, PleatEdge{disc, circle.arc()});
-    EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats &&
-            count<Pleats>(session.document(), disc) == 0),
+    EXPECT((curved.refused && curved.notice.contains("straight") && !curved.setPleats && count<Pleats>(session.document(), disc) == 0),
            "a curved edge is refused, with why");
 }
+
+namespace {
 
 // A skirt's front, 33 by 45 cm with four pleats 2 cm deep along its top, and a lining 20 cm square with a line across
 // its middle from side to side.
@@ -1471,6 +1474,8 @@ struct PleatsAndLine {
             LineBetween{.from = square.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = square.bottomLeft(), .toOffset = {20_cm, 10_cm}});
     }
 };
+
+}  // namespace
 
 TEST_CASE(
     "lines inside panels and the folds of pleats are picked as edges are, together with them, and let go as they are; Delete does not remove a line") {
@@ -1603,7 +1608,7 @@ TEST_CASE(
 // What is dragged on the table and in space.
 
 TEST_CASE("on a symmetric panel a mirrored corner moves its original, the mirrored way") {
-    Half half;
+    const Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drag(drafting, session, MoveCorner{half.panel, half.fold.image(half.rect.bottomRight()), {}, DragPhase::Begin}, -4.0, 0.0);
@@ -1618,7 +1623,7 @@ TEST_CASE("on a symmetric panel a mirrored corner moves its original, the mirror
 }
 
 TEST_CASE("a corner on the mirror's axis only slides along it") {
-    Half half;
+    const Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drag(drafting, session, MoveCorner{half.panel, half.rect.topLeft(), {}, DragPhase::Begin}, 5.0, 3.0);
@@ -1665,7 +1670,7 @@ TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm befo
         return OpRef<AdjustPoint>(OpId{});
     }();
     const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(-12_cm)});
-    EXPECT((!typed && typed.error().find("would cross the line") != std::string::npos),
+    EXPECT((!typed && typed.error().contains("would cross the line")),
            "12 cm towards the line typed for it is refused, and says it would cross the line");
 }
 
@@ -1801,7 +1806,7 @@ TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and ad
     Session roundSession(round, Threading::OneStepPerAdvance);
     drafting.handle(roundSession, ScalePanel{circle, 1.0, 1.0, DragPhase::Begin});
     const Outcome oval = drafting.handle(roundSession, ScalePanel{circle, 1.5, 1.0, DragPhase::Continue});
-    EXPECT((oval.refused && oval.notice.find("evenly") != std::string::npos), "a circle is not stretched one way only");
+    EXPECT((oval.refused && oval.notice.contains("evenly")), "a circle is not stretched one way only");
     EXPECT((count<Scale>(roundSession.document(), circle) == 0 && asNumber(roundSession.document().get(disc).radius) == 10.0),
            "and nothing was changed or added");
     drafting.handle(roundSession, ScalePanel{circle, 1.5, 1.5, DragPhase::End});
@@ -1848,7 +1853,7 @@ TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale lay
     driven.add(box, Scale{.x = wide, .y = 1.0});
     Session locked(driven, Threading::OneStepPerAdvance);
     const Outcome refused = drafting.handle(locked, ScalePanel{box, 2.0, 2.0, DragPhase::Begin});
-    EXPECT((refused.refused && refused.notice.find("formula") != std::string::npos), "it says a formula sets it");
+    EXPECT((refused.refused && refused.notice.contains("formula")), "it says a formula sets it");
 
     // A change that would break the outline is refused, and says why.
     Document round;
@@ -1858,7 +1863,7 @@ TEST_CASE("a shape that a formula sets, or an instance, is scaled by a Scale lay
     Session circleSession(round, Threading::OneStepPerAdvance);
     drafting.handle(circleSession, ScalePanel{circle, 1.0, 1.0, DragPhase::Begin});
     const Outcome oval = drafting.handle(circleSession, ScalePanel{circle, 1.5, 1.0, DragPhase::Continue});
-    EXPECT((oval.refused && oval.notice.find("evenly") != std::string::npos), "a whole circle is not stretched one way only");
+    EXPECT((oval.refused && oval.notice.contains("evenly")), "a whole circle is not stretched one way only");
     EXPECT((count<Scale>(circleSession.document(), circle) == 0), "a refused first change leaves no empty Scale layer behind");
     drafting.handle(circleSession, ScalePanel{circle, 1.5, 1.5, DragPhase::End});
     EXPECT((asNumber(last<Scale>(circleSession.document(), circle).x) == 1.5), "but it is scaled evenly");
@@ -1874,7 +1879,7 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
         doc.add(plain, Rect{.width = 20_cm, .height = 10_cm});
         const PanelId driven = doc.add(Panel{.name = "driven", .at = {40, 0}});
         doc.add(driven, Rect{.width = wide, .height = 10_cm});
-        for (PanelId panel : {plain, driven}) {
+        for (const PanelId panel : {plain, driven}) {
             doc.arrange(panel, Arrangement{.placed = true, .at = {5, 100, 20}, .turn = 30, .tilt = 10, .roll = 20, .anchor = anchor});
         }
         Session session(doc, Threading::OneStepPerAdvance);
@@ -1896,7 +1901,7 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
             }
             return Vec3{1e9, 0, 0};
         };
-        for (PanelId panel : {plain, driven}) {
+        for (const PanelId panel : {plain, driven}) {
             const Vec3 before = middleInSpace(panel);
             const Arrangement was = session.document().get(panel).arrangement;
             drafting.handle(session, ScalePanel{panel, 1.0, 1.0, DragPhase::Begin});
@@ -1965,7 +1970,7 @@ TEST_CASE("a handle dragged under a later Scale follows the pointer") {
 }
 
 TEST_CASE("a symmetric panel is scaled before its mirror, and stays symmetric") {
-    Half half;
+    const Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, ScalePanel{half.panel, 1.0, 1.0, DragPhase::Begin});
@@ -2471,8 +2476,7 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
     drafting.handle(session, SelectCorners{{{front, rect.topLeft()}}, Pick::Replace});
     const std::size_t steps = session.editor().version();
     const Outcome refused = drafting.handle(session, DeleteSelection{});
-    EXPECT((refused.refused && refused.notice.find("1. Rectangle") != std::string::npos &&
-            refused.notice.find("Remove or change that layer") != std::string::npos),
+    EXPECT((refused.refused && refused.notice.contains("1. Rectangle") && refused.notice.contains("Remove or change that layer")),
            "a corner of the rectangle says which layer it belongs to");
     EXPECT((refused.openLayer == layers[0]), "and that layer is the one to open");
     EXPECT((session.editor().version() == steps && drafting.selection.corners.size() == 1), "and nothing changes");
@@ -2615,7 +2619,7 @@ TEST_CASE("a group of turned panels is copied with their turns, its middle under
     Drafting drafting;
     const auto box = [&](PanelId first, PanelId second) {
         Bounds all{{1e300, 1e300}, {-1e300, -1e300}};
-        for (PanelId panel : {first, second}) {
+        for (const PanelId panel : {first, second}) {
             const Panel& placed = session.document().get(panel);
             const Bounds own = *bounds(turned(session.editor().shapes()[panel], placed.angle));
             all.min = {std::min(all.min.x, own.min.x + placed.at.x), std::min(all.min.y, own.min.y + placed.at.y)};
@@ -2934,7 +2938,7 @@ TEST_CASE("Sew as source says how many seams it left because the instance's edge
     Drafting drafting;
     drafting.handle(session, SelectPanel{tube});
     const Outcome done = drafting.handle(session, SewAsSource{});
-    EXPECT((done.notice.find("One seam is left out: the instance's edge is sewn to something else already.") != std::string::npos &&
+    EXPECT((done.notice.contains("One seam is left out: the instance's edge is sewn to something else already.") &&
             session.document().seams().size() == 2),
            "the edge sewn by hand is not sewn twice, and the help line says so");
 }
@@ -3036,7 +3040,7 @@ TEST_CASE("Sew as source sews the selected instances for seams made after them, 
     REQUIRE(instances.size() == 2);
     const std::uint64_t made = session.editor().step();
     const Outcome unsewn = drafting.handle(session, SewAsSource{});
-    EXPECT((unsewn.refused && unsewn.notice.find("without seams") != std::string::npos && session.editor().step() == made),
+    EXPECT((unsewn.refused && unsewn.notice.contains("without seams") && session.editor().step() == made),
            "sources without seams: it says so, and adds no undo step");
 
     drafting.handle(session, SewEdges{{row.a, a.right()}, {row.b, b.left()}});

@@ -48,7 +48,7 @@ bool near(Vec3 a,
 Vec3 frontOfRing(const OrbitCamera& camera,
                  Vec3 axis,
                  double pixels) {
-    Vec3 out = camera.toEye() - axis * dot(camera.toEye(), axis);
+    const Vec3 out = camera.toEye() - axis * dot(camera.toEye(), axis);
     return gizmo.centre + normalized(out) * (pixels * cmPerPixel(camera));
 }
 
@@ -146,8 +146,8 @@ TEST_CASE("the rotate gizmo: a ring about each axis, not behind the gizmo, and o
     EXPECT((overlay[0].colour.red > overlay[0].colour.green && overlay[1].colour.green > overlay[1].colour.red &&
             overlay[2].colour.blue > overlay[2].colour.red),
            "x red, y green, z blue");
-    EXPECT((overlay[3].colour.red == 1.0f), "the ring held is amber");
-    EXPECT((overlay[4].colour.alpha < 0.3f), "the ball is a faint disc, drawn last, that the panel shows through");
+    EXPECT((overlay[3].colour.red == 1.0F), "the ring held is amber");
+    EXPECT((overlay[4].colour.alpha < 0.3F), "the ball is a faint disc, drawn last, that the panel shows through");
 }
 
 TEST_CASE("the outer ring and the ball are taken hold of where they are drawn, also near the edge of a wide view") {
@@ -288,7 +288,7 @@ TEST_CASE("the scale gizmo follows the panel's own x and y; the square between t
     addGizmo(overlay, scale, camera.view(size), GizmoHandle::AlongZ);
     REQUIRE(overlay.size() == 5);  // x, y and z, the square, the middle
     const Colour grey = overlay[2].colour;
-    EXPECT((std::abs(grey.red - grey.green) < 0.05f && std::abs(grey.green - grey.blue) < 0.05f && grey.red < 0.7f),
+    EXPECT((std::abs(grey.red - grey.green) < 0.05F && std::abs(grey.green - grey.blue) < 0.05F && grey.red < 0.7F),
            "z is grey, even under the mouse");
     EXPECT((overlay[3].colour.blue > overlay[3].colour.red), "the square between x and y is blue, as the axis it faces");
 }
@@ -394,8 +394,8 @@ TEST_CASE("the handle held is drawn in the selection colour") {
     addGizmo(overlay, gizmo, camera.view(size), GizmoHandle::AlongY);
     REQUIRE(overlay.size() == 6);  // three arrows, the two planes not seen edge on, the middle
     const Colour y = overlay[1].colour, x = overlay[0].colour;
-    EXPECT((y.red == 1.0f && y.green == 0.75f), "the y arrow is amber");
-    EXPECT((x.green != 0.75f), "the x arrow keeps its own colour");
+    EXPECT((y.red == 1.0F && y.green == 0.75F), "the y arrow is amber");
+    EXPECT((x.green != 0.75F), "the x arrow keeps its own colour");
 }
 
 TEST_CASE("the axes in the corner stay in the bottom left, x red, y green, z blue, however the camera turns") {

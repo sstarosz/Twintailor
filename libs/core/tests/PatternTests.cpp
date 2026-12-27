@@ -10,9 +10,9 @@ using namespace twintailor;
 
 TEST_CASE("an outline is looked up by the names of its edges and corners") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
-    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
-    OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<Line> line = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
     const Result result = evaluate(doc);
     const Pattern& shape = result[panel];
 
@@ -25,7 +25,7 @@ TEST_CASE("an outline is looked up by the names of its edges and corners") {
 
 TEST_CASE("asking an outline for something it does not have throws") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "panel"});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
     const Result result = evaluate(doc);
     const Pattern& shape = result[panel];

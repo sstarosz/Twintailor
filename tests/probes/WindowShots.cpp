@@ -137,7 +137,7 @@ struct Shots {
     }
     // One case: what goes wrong in it is said, and the next goes on.
     void scene(const char* name,
-               const std::function<void()>& made) {
+               const std::function<void()>& made) const {
         if (!only.empty() && only != name) {
             return;
         }
@@ -151,7 +151,7 @@ struct Shots {
     void card(QWidget& card,
               const QString& name) {
         save(name);
-        if (ValueField* first = card.findChild<ValueField*>()) {
+        if (auto* first = card.findChild<ValueField*>()) {
             pull(*first, 3000.0);
             save(name + "-pulled-far");
         }

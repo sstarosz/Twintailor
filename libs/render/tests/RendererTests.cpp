@@ -18,6 +18,8 @@ namespace twintailor::tests {
 
 using namespace twintailor::render;
 
+namespace {
+
 // One renderer for all the tests: starting Vulkan takes a moment.
 inline Renderer* renderer() {
     static std::expected<std::unique_ptr<Renderer>, std::string> made = Renderer::create({});
@@ -33,8 +35,8 @@ inline std::string whyNoVulkan() {
 inline Surface square(float size,
                       float z,
                       Colour colour) {
-    const float h = size / 2.0f;
-    return {.points = {{-h, 100.0f - h, z}, {h, 100.0f - h, z}, {h, 100.0f + h, z}, {-h, 100.0f + h, z}},
+    const float h = size / 2.0F;
+    return {.points = {{-h, 100.0F - h, z}, {h, 100.0F - h, z}, {h, 100.0F + h, z}, {-h, 100.0F + h, z}},
             .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
             .triangles = {0, 1, 2, 0, 2, 3},
             .colour = colour};
@@ -62,6 +64,8 @@ inline std::expected<Picture, std::string> draw(const Scene& scene,
     return draw(scene, facing(width, height));
 }
 
+}  // namespace
+
 }  // namespace twintailor::tests
 
 using namespace twintailor;
@@ -82,7 +86,7 @@ void putOn(session::Session& session,
 
 bool near(Colour a,
           Colour b) {
-    return std::abs(a.red - b.red) < 0.02f && std::abs(a.green - b.green) < 0.02f && std::abs(a.blue - b.blue) < 0.02f;
+    return std::abs(a.red - b.red) < 0.02F && std::abs(a.green - b.green) < 0.02F && std::abs(a.blue - b.blue) < 0.02F;
 }
 
 }  // namespace
@@ -91,10 +95,10 @@ TEST_CASE("an empty scene is the background") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    Scene scene;
+    const Scene scene;
     const auto picture = draw(scene, 64, 48);
     REQUIRE(picture);
-    EXPECT((picture->width == 64 && picture->pixels.size() == 64u * 48u * 4u), "a picture of the size asked for");
+    EXPECT((picture->width == 64 && picture->pixels.size() == 64U * 48U * 4U), "a picture of the size asked for");
     EXPECT((near(picture->at(0, 0), scene.background) && near(picture->at(63, 47), scene.background)), "all of it the background");
 }
 
@@ -103,18 +107,18 @@ TEST_CASE("a surface facing the light is drawn in its colour, the nearer in fron
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    scene.surfaces.push_back(square(60.0f, 0.0f, {1.0f, 0.0f, 0.0f}));   // about 29 pixels across, 400 cm away
-    scene.surfaces.push_back(square(20.0f, 20.0f, {0.0f, 1.0f, 0.0f}));  // nearer the camera, drawn second
+    scene.surfaces.push_back(square(60.0F, 0.0F, {1.0F, 0.0F, 0.0F}));   // about 29 pixels across, 400 cm away
+    scene.surfaces.push_back(square(20.0F, 20.0F, {0.0F, 1.0F, 0.0F}));  // nearer the camera, drawn second
     const auto picture = draw(scene, 160, 120);
     REQUIRE(picture);
-    EXPECT((near(picture->at(80, 60), {0.0f, 1.0f, 0.0f})), "the near square covers the middle");
-    EXPECT((near(picture->at(80 + 10, 60), {1.0f, 0.0f, 0.0f})), "the far one shows around it, fully lit");
+    EXPECT((near(picture->at(80, 60), {0.0F, 1.0F, 0.0F})), "the near square covers the middle");
+    EXPECT((near(picture->at(80 + 10, 60), {1.0F, 0.0F, 0.0F})), "the far one shows around it, fully lit");
     EXPECT((near(picture->at(2, 2), scene.background)), "and the corners are empty");
 
     std::swap(scene.surfaces[0], scene.surfaces[1]);
     const auto reordered = draw(scene, 160, 120);
     REQUIRE(reordered);
-    EXPECT((near(reordered->at(80, 60), {0.0f, 1.0f, 0.0f})), "whatever order they are drawn in");
+    EXPECT((near(reordered->at(80, 60), {0.0F, 1.0F, 0.0F})), "whatever order they are drawn in");
 }
 
 TEST_CASE("the back of a surface is lit too, a little darker") {
@@ -122,15 +126,15 @@ TEST_CASE("the back of a surface is lit too, a little darker") {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    Surface back = square(60.0f, 0.0f, {1.0f, 1.0f, 1.0f});
+    Surface back = square(60.0F, 0.0F, {1.0F, 1.0F, 1.0F});
     for (Point& n : back.normals) {
-        n.z = -1.0f;
+        n.z = -1.0F;
     }
     scene.surfaces.push_back(back);
     const auto picture = draw(scene, 80, 60);
     REQUIRE(picture);
     const Colour seen = picture->at(40, 30);
-    EXPECT((seen.red > 0.7f && seen.red < 0.95f), "lit from behind: 0.28 + 0.72 * 0.8");
+    EXPECT((seen.red > 0.7F && seen.red < 0.95F), "lit from behind: 0.28 + 0.72 * 0.8");
 }
 
 TEST_CASE("a surface with a back colour shows it only from behind, the side it is wound clockwise on") {
@@ -138,17 +142,17 @@ TEST_CASE("a surface with a back colour shows it only from behind, the side it i
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    Surface sheet = square(60.0f, 0.0f, {1.0f, 0.0f, 0.0f});
-    sheet.back = Colour{0.0f, 1.0f, 0.0f};
+    Surface sheet = square(60.0F, 0.0F, {1.0F, 0.0F, 0.0F});
+    sheet.back = Colour{0.0F, 1.0F, 0.0F};
     sheet.lit = false;
     scene.surfaces.push_back(sheet);
     const auto front = draw(scene, 160, 120);
     REQUIRE(front);
-    EXPECT((near(front->at(80 + 10, 60), {1.0f, 0.0f, 0.0f})), "counter-clockwise towards the camera: the front colour");
+    EXPECT((near(front->at(80 + 10, 60), {1.0F, 0.0F, 0.0F})), "counter-clockwise towards the camera: the front colour");
     scene.surfaces[0].triangles = {0, 2, 1, 0, 3, 2};  // the same square, wound the other way
     const auto back = draw(scene, 160, 120);
     REQUIRE(back);
-    EXPECT((near(back->at(80 + 10, 60), {0.0f, 1.0f, 0.0f})), "seen from behind: the back colour");
+    EXPECT((near(back->at(80 + 10, 60), {0.0F, 1.0F, 0.0F})), "seen from behind: the back colour");
 }
 
 TEST_CASE("a flat panel looks different from behind than from the front") {
@@ -171,9 +175,9 @@ TEST_CASE("a flat panel looks different from behind than from the front") {
         return picture->at(80 + 5, 60 - 5);
     };
     const Colour front = seen(0.0), back = seen(180.0);
-    EXPECT((front.red > 0.7f), "from +z, where the body faces: the front, in the cloth's grey");
-    EXPECT((back.red < front.red * 0.65f), "from behind: much darker");
-    EXPECT((back.blue / back.red > front.blue / front.red + 0.2f), "and cooler, not only shaded");
+    EXPECT((front.red > 0.7F), "from +z, where the body faces: the front, in the cloth's grey");
+    EXPECT((back.red < front.red * 0.65F), "from behind: much darker");
+    EXPECT((back.blue / back.red > front.blue / front.red + 0.2F), "and cooler, not only shaded");
 }
 
 TEST_CASE("a surface that is not lit keeps its colour flat, in the overlay too, whichever way it faces") {
@@ -181,21 +185,21 @@ TEST_CASE("a surface that is not lit keeps its colour flat, in the overlay too, 
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    Surface flat = square(60.0f, 0.0f, {0.3f, 0.6f, 0.9f});
+    Surface flat = square(60.0F, 0.0F, {0.3F, 0.6F, 0.9F});
     for (Point& n : flat.normals) {
-        n = {1.0f, 0.0f, 0.0f};  // side on to the light: lit, it would be dark
+        n = {1.0F, 0.0F, 0.0F};  // side on to the light: lit, it would be dark
     }
     flat.lit = false;
     scene.surfaces.push_back(flat);
-    Surface gizmo = square(10.0f, -50.0f, {1.0f, 0.2f, 0.2f});  // behind the square, but in the overlay
+    Surface gizmo = square(10.0F, -50.0F, {1.0F, 0.2F, 0.2F});  // behind the square, but in the overlay
     for (Point& n : gizmo.normals) {
-        n = {0.0f, 1.0f, 0.0f};
+        n = {0.0F, 1.0F, 0.0F};
     }
     gizmo.lit = false;
     const auto picture = draw(scene, facing(160, 120), {gizmo});
     REQUIRE(picture);
-    EXPECT((near(picture->at(80 + 10, 60), {0.3f, 0.6f, 0.9f})), "the surface is its colour exactly, without shade");
-    EXPECT((near(picture->at(80, 60), {1.0f, 0.2f, 0.2f})), "and so is the overlay, in front of it");
+    EXPECT((near(picture->at(80 + 10, 60), {0.3F, 0.6F, 0.9F})), "the surface is its colour exactly, without shade");
+    EXPECT((near(picture->at(80, 60), {1.0F, 0.2F, 0.2F})), "and so is the overlay, in front of it");
 }
 
 TEST_CASE("lines are drawn over the background and pictures may change size") {
@@ -203,12 +207,12 @@ TEST_CASE("lines are drawn over the background and pictures may change size") {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    scene.lines.push_back({{{-100.0f, 100.0f, 0.0f}, {100.0f, 100.0f, 0.0f}}, {1.0f, 1.0f, 0.0f}});
+    scene.lines.push_back({{{-100.0F, 100.0F, 0.0F}, {100.0F, 100.0F, 0.0F}}, {1.0F, 1.0F, 0.0F}});
     const auto picture = draw(scene, 101, 75);
     REQUIRE(picture);
     bool found = false;
     for (int y = 34; y <= 40; ++y) {
-        found = found || near(picture->at(50, y), {1.0f, 1.0f, 0.0f});
+        found = found || near(picture->at(50, y), {1.0F, 1.0F, 0.0F});
     }
     EXPECT(found, "a line across the middle");
     const auto bigger = draw(scene, 300, 200);
@@ -219,14 +223,14 @@ TEST_CASE("a lifted line shows on a surface it lies just behind, but not through
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    const Colour yellow{1.0f, 1.0f, 0.0f};
+    const Colour yellow{1.0F, 1.0F, 0.0F};
     // Whether the line across the middle of a grey square shows.
     const auto shows = [&](float depth, float lift) {
         Scene scene;
-        Surface sheet = square(60.0f, 0.0f, {0.5f, 0.5f, 0.5f});
+        Surface sheet = square(60.0F, 0.0F, {0.5F, 0.5F, 0.5F});
         sheet.lit = false;
         scene.surfaces.push_back(sheet);
-        scene.lines.push_back({.points = {{-20.0f, 100.0f, depth}, {20.0f, 100.0f, depth}}, .colour = yellow, .lift = lift});
+        scene.lines.push_back({.points = {{-20.0F, 100.0F, depth}, {20.0F, 100.0F, depth}}, .colour = yellow, .lift = lift});
         const auto picture = draw(scene, 160, 120);
         REQUIRE(picture);
         bool found = false;
@@ -235,9 +239,9 @@ TEST_CASE("a lifted line shows on a surface it lies just behind, but not through
         }
         return found;
     };
-    EXPECT(!shows(-0.2f, 0.0f), "just behind the surface, a line is hidden");
-    EXPECT(shows(-0.2f, 0.5f), "lifted, it shows");
-    EXPECT(!shows(-5.0f, 0.5f), "what is well behind stays hidden");
+    EXPECT(!shows(-0.2F, 0.0F), "just behind the surface, a line is hidden");
+    EXPECT(shows(-0.2F, 0.5F), "lifted, it shows");
+    EXPECT(!shows(-5.0F, 0.5F), "what is well behind stays hidden");
 }
 
 // #332
@@ -245,42 +249,42 @@ TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hid
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    const Colour yellow{1.0f, 1.0f, 0.0f}, grey{0.5f, 0.5f, 0.5f};
+    const Colour yellow{1.0F, 1.0F, 0.0F}, grey{0.5F, 0.5F, 0.5F};
     // The strongest yellow (its red over its blue) across the middle of the picture: 1 for the line whole, 0 for none of it.
-    const auto shows = [&](std::optional<PanelId> panel, float depth, float behind, float alpha = 1.0f) {
+    const auto shows = [&](std::optional<PanelId> panel, float depth, float behind, float alpha = 1.0F) {
         Scene scene;
-        Surface sheet = square(60.0f, 0.0f, {grey.red, grey.green, grey.blue, alpha});
+        Surface sheet = square(60.0F, 0.0F, {grey.red, grey.green, grey.blue, alpha});
         sheet.lit = false;
         sheet.panel = panel;
         scene.surfaces.push_back(sheet);
-        scene.lines.push_back({.points = {{-20.0f, 100.0f, depth}, {20.0f, 100.0f, depth}}, .colour = yellow, .behind = behind});
+        scene.lines.push_back({.points = {{-20.0F, 100.0F, depth}, {20.0F, 100.0F, depth}}, .colour = yellow, .behind = behind});
         const auto picture = draw(scene, 160, 120);
         REQUIRE(picture);
-        float most = 0.0f;
+        float most = 0.0F;
         for (int y = 56; y <= 64; ++y) {
             most = std::max(most, picture->at(86, y).red - picture->at(86, y).blue);
         }
         return most;
     };
     const PanelId panel{1};
-    EXPECT_NEAR(std::round(shows(panel, -5.0f, 0.4f) * 50.0f) / 50.0f, 0.4f, "behind a panel, as much of it as it says");
-    EXPECT(shows(panel, -5.0f, 0.0f) < 0.02f, "none, unless it says so");
-    EXPECT(shows(panel, 5.0f, 0.4f) > 0.98f, "in front of the panel it is whole");
-    EXPECT(shows(std::nullopt, -5.0f, 0.4f) < 0.02f, "the body hides it whole");
-    EXPECT(shows(std::nullopt, 5.0f, 0.4f) > 0.98f, "and shows it whole in front");
+    EXPECT_NEAR(std::round(shows(panel, -5.0F, 0.4F) * 50.0F) / 50.0F, 0.4F, "behind a panel, as much of it as it says");
+    EXPECT(shows(panel, -5.0F, 0.0F) < 0.02F, "none, unless it says so");
+    EXPECT(shows(panel, 5.0F, 0.4F) > 0.98F, "in front of the panel it is whole");
+    EXPECT(shows(std::nullopt, -5.0F, 0.4F) < 0.02F, "the body hides it whole");
+    EXPECT(shows(std::nullopt, 5.0F, 0.4F) > 0.98F, "and shows it whole in front");
 }
 
 TEST_CASE("a wider line covers more of the picture, where the card draws wider lines") {
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    if (renderer()->widestLine() < 5.0f) {
+    if (renderer()->widestLine() < 5.0F) {
         SKIP("This card draws no wider lines.");
     }
-    const Colour yellow{1.0f, 1.0f, 0.0f};
+    const Colour yellow{1.0F, 1.0F, 0.0F};
     const auto rows = [&](float width) {
         Scene scene;
-        scene.lines.push_back({.points = {{-100.0f, 100.0f, 0.0f}, {100.0f, 100.0f, 0.0f}}, .colour = yellow, .width = width});
+        scene.lines.push_back({.points = {{-100.0F, 100.0F, 0.0F}, {100.0F, 100.0F, 0.0F}}, .colour = yellow, .width = width});
         const auto picture = draw(scene, 101, 75);
         REQUIRE(picture);
         int covered = 0;
@@ -289,8 +293,8 @@ TEST_CASE("a wider line covers more of the picture, where the card draws wider l
         }
         return covered;
     };
-    EXPECT(rows(1.0f) <= 2, "one pixel wide as it was");
-    EXPECT(rows(5.0f) >= 4, "five wide");
+    EXPECT(rows(1.0F) <= 2, "one pixel wide as it was");
+    EXPECT(rows(5.0F) >= 4, "five wide");
 }
 
 TEST_CASE("a surface that lets light through shows what is behind it, whatever order they are given in") {
@@ -298,18 +302,18 @@ TEST_CASE("a surface that lets light through shows what is behind it, whatever o
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    Surface glass = square(60.0f, 0.0f, {0.0f, 0.0f, 1.0f, 0.5f});
+    Surface glass = square(60.0F, 0.0F, {0.0F, 0.0F, 1.0F, 0.5F});
     glass.lit = false;
-    Surface behind = square(60.0f, -20.0f, {1.0f, 0.0f, 0.0f});
+    Surface behind = square(60.0F, -20.0F, {1.0F, 0.0F, 0.0F});
     behind.lit = false;
     scene.surfaces = {glass, behind};  // the one in front given first
-    scene.lines.push_back({.points = {{-20.0f, 100.0f, -5.0f}, {20.0f, 100.0f, -5.0f}}, .colour = {0.0f, 1.0f, 0.0f}});
+    scene.lines.push_back({.points = {{-20.0F, 100.0F, -5.0F}, {20.0F, 100.0F, -5.0F}}, .colour = {0.0F, 1.0F, 0.0F}});
     const auto picture = draw(scene, 160, 120);
     REQUIRE(picture);
-    EXPECT((near(picture->at(80, 52), {0.5f, 0.0f, 0.5f})), "half the surface behind, half its own colour");
+    EXPECT((near(picture->at(80, 52), {0.5F, 0.0F, 0.5F})), "half the surface behind, half its own colour");
     bool line = false;
     for (int y = 56; y <= 64; ++y) {
-        line = line || near(picture->at(86, y), {0.0f, 0.5f, 0.5f});
+        line = line || near(picture->at(86, y), {0.0F, 0.5F, 0.5F});
     }
     EXPECT(line, "a line behind it shows through too");
 }
@@ -319,13 +323,13 @@ TEST_CASE("a see-through surface hides nothing behind it, not even another that 
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     Scene scene;
-    Surface inFront = square(60.0f, 0.0f, {0.0f, 0.0f, 1.0f, 0.5f});
-    Surface further = square(60.0f, -20.0f, {1.0f, 0.0f, 0.0f, 0.5f});
+    Surface inFront = square(60.0F, 0.0F, {0.0F, 0.0F, 1.0F, 0.5F});
+    Surface further = square(60.0F, -20.0F, {1.0F, 0.0F, 0.0F, 0.5F});
     inFront.lit = further.lit = false;
     scene.surfaces = {inFront, further};  // the one in front given first
     const auto picture = draw(scene, 160, 120);
     REQUIRE(picture);
-    EXPECT((picture->at(80, 52).red > 0.3f), "the far one is blended in too");
+    EXPECT((picture->at(80, 52).red > 0.3F), "the far one is blended in too");
 }
 
 TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in, whatever order its triangles are in") {
@@ -335,8 +339,8 @@ TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in,
     // A closed shape seen from the front: two squares of one surface, one behind the other.
     const auto picture = [&](bool farFirst) {
         Scene scene;
-        Surface shape = square(60.0f, 0.0f, {0.0f, 0.0f, 1.0f, 0.5f});
-        const Surface behind = square(60.0f, -20.0f, {});
+        Surface shape = square(60.0F, 0.0F, {0.0F, 0.0F, 1.0F, 0.5F});
+        const Surface behind = square(60.0F, -20.0F, {});
         shape.points.insert(farFirst ? shape.points.begin() : shape.points.end(), behind.points.begin(), behind.points.end());
         shape.normals.insert(shape.normals.end(), behind.normals.begin(), behind.normals.end());
         shape.triangles = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
@@ -344,7 +348,7 @@ TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in,
         shape.nearestOnly = true;
         scene.surfaces = {shape};
         // Behind both its layers, a solid square, given after it.
-        Surface cloth = square(60.0f, -40.0f, {1.0f, 0.0f, 0.0f});
+        Surface cloth = square(60.0F, -40.0F, {1.0F, 0.0F, 0.0F});
         cloth.lit = false;
         scene.surfaces.push_back(cloth);
         return draw(scene, 160, 120);
@@ -352,7 +356,7 @@ TEST_CASE("of a see-through surface drawn nearest only, one layer is blended in,
     for (const bool farFirst : {false, true}) {
         const auto drawn = picture(farFirst);
         REQUIRE(drawn);
-        EXPECT((near(drawn->at(80, 52), {0.5f, 0.0f, 0.5f})), "half of what is behind, half of one layer of it");
+        EXPECT((near(drawn->at(80, 52), {0.5F, 0.0F, 0.5F})), "half of what is behind, half of one layer of it");
     }
 }
 
@@ -381,8 +385,8 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     const auto bare = draw(sceneOf(session, {.body = false}), camera.view({160, 120}));
     REQUIRE(bare);
     const Colour cloth = bare->at(80 + 1, 60);
-    EXPECT((cloth.red - solid.red > 0.15f), "the solid body hides the panel");
-    EXPECT((through.red > solid.red + 0.1f && through.red < cloth.red - 0.02f),
+    EXPECT((cloth.red - solid.red > 0.15F), "the solid body hides the panel");
+    EXPECT((through.red > solid.red + 0.1F && through.red < cloth.red - 0.02F),
            "see-through, it is the panel's colour tinted by the body's");
 
     // A deactivated panel (see-through itself) in front of the body: the body still shows through it.
@@ -394,7 +398,7 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     const Colour faded = middle(true);
     const auto without = draw(sceneOf(session, {.body = false, .seeThroughBody = true}), camera.view({160, 120}));
     REQUIRE(without);
-    EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03f), "the body is seen where a deactivated panel is in front of it");
+    EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03F), "the body is seen where a deactivated panel is in front of it");
 }
 
 TEST_CASE("the wire of a surface is drawn along the sides of its triangles") {
@@ -462,8 +466,8 @@ TEST_CASE("a surface with a shared shape is drawn as one with its own points, pi
         shared.shape = std::make_shared<const Shape>(Shape{.points = own.points, .normals = own.normals, .triangles = own.triangles});
         return shared;
     };
-    const Colour red{1.0f, 0.0f, 0.0f}, green{0.0f, 1.0f, 0.0f};
-    const Lines line{{{-40, 100, 40}, {40, 100, 40}}, {0.0f, 0.0f, 1.0f, 1.0f}};
+    const Colour red{1.0F, 0.0F, 0.0F}, green{0.0F, 1.0F, 0.0F};
+    const Lines line{{{-40, 100, 40}, {40, 100, 40}}, {0.0F, 0.0F, 1.0F, 1.0F}};
     const auto pictureOf = [&](std::vector<Surface> surfaces) {
         Scene scene;
         scene.surfaces = std::move(surfaces);
@@ -472,25 +476,25 @@ TEST_CASE("a surface with a shared shape is drawn as one with its own points, pi
         REQUIRE(picture);
         return picture->pixels;
     };
-    const auto plain = pictureOf({square(60.0f, 0.0f, red), square(20.0f, 20.0f, green)});
+    const auto plain = pictureOf({square(60.0F, 0.0F, red), square(20.0F, 20.0F, green)});
     {
         // A shape behind, a surface of its own in front, and a line: each from its own buffer.
-        const Surface behind = shapeOfSquare(60.0f, 0.0f, red);
-        EXPECT(pictureOf({behind, square(20.0f, 20.0f, green)}) == plain, "the same picture");
-        EXPECT(pictureOf({behind, square(20.0f, 20.0f, green)}) == plain, "and again, from the card");
-        const Surface front = shapeOfSquare(20.0f, 20.0f, green);
+        const Surface behind = shapeOfSquare(60.0F, 0.0F, red);
+        EXPECT(pictureOf({behind, square(20.0F, 20.0F, green)}) == plain, "the same picture");
+        EXPECT(pictureOf({behind, square(20.0F, 20.0F, green)}) == plain, "and again, from the card");
+        const Surface front = shapeOfSquare(20.0F, 20.0F, green);
         EXPECT(pictureOf({behind, front}) == plain, "two shapes");
         Surface again = behind;
         again.colour = green;
         again.back = std::nullopt;
-        EXPECT(pictureOf({again}) == pictureOf({square(60.0f, 0.0f, green)}), "a shape takes the colour it is drawn in");
+        EXPECT(pictureOf({again}) == pictureOf({square(60.0F, 0.0F, green)}), "a shape takes the colour it is drawn in");
     }
     // Those are gone; others are made, which may take their places in memory.
-    for (const float size : {40.0f, 10.0f, 50.0f}) {
-        const Surface next = shapeOfSquare(size, 0.0f, red);
-        EXPECT(pictureOf({next}) == pictureOf({square(size, 0.0f, red)}), "the new shape, not what was there before");
+    for (const float size : {40.0F, 10.0F, 50.0F}) {
+        const Surface next = shapeOfSquare(size, 0.0F, red);
+        EXPECT(pictureOf({next}) == pictureOf({square(size, 0.0F, red)}), "the new shape, not what was there before");
     }
-    EXPECT(pictureOf({square(60.0f, 0.0f, red), square(20.0f, 20.0f, green)}) == plain, "and without any, as at first");
+    EXPECT(pictureOf({square(60.0F, 0.0F, red), square(20.0F, 20.0F, green)}) == plain, "and without any, as at first");
 }
 
 TEST_CASE(
@@ -498,11 +502,11 @@ TEST_CASE(
     if (!renderer()) {
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
-    const Colour red{1.0f, 0.0f, 0.0f}, green{0.0f, 1.0f, 0.0f}, blue{0.0f, 0.0f, 1.0f};
+    const Colour red{1.0F, 0.0F, 0.0F}, green{0.0F, 1.0F, 0.0F}, blue{0.0F, 0.0F, 1.0F};
     Scene made;
-    made.surfaces.push_back(square(60.0f, 0.0f, red));
-    made.lines.push_back({.points = {{-40, 100, 40}, {40, 100, 40}}, .colour = blue, .lift = 0.5f});
-    Surface inFront = square(10.0f, 30.0f, green);
+    made.surfaces.push_back(square(60.0F, 0.0F, red));
+    made.lines.push_back({.points = {{-40, 100, 40}, {40, 100, 40}}, .colour = blue, .lift = 0.5F});
+    Surface inFront = square(10.0F, 30.0F, green);
     inFront.lit = false;
     OrbitCamera camera;
     camera.yaw = 30.0;
@@ -581,5 +585,5 @@ TEST_CASE("a renderer not made to draw into windows says so when asked for one")
         SKIP("No Vulkan on this machine: " << whyNoVulkan());
     }
     const auto chain = renderer()->swapchainFor(nullptr);  // refused before the window is looked at
-    EXPECT((!chain && chain.error().find("window") != std::string::npos), "words, not a crash");
+    EXPECT((!chain && chain.error().contains("window")), "words, not a crash");
 }

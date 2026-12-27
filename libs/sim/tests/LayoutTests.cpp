@@ -155,7 +155,7 @@ TEST_CASE("a panel far out on the table wraps round to stand near the body") {
 
 TEST_CASE("panels are arranged in space") {
     Document doc;
-    PanelId panel = doc.add(Panel{.name = "front", .at = {30, 50}});
+    const PanelId panel = doc.add(Panel{.name = "front", .at = {30, 50}});
     doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
     ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 4_cm});
     Placement placed = arranged(doc, cloth);

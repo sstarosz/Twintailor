@@ -71,10 +71,9 @@ are those of MSVC on the owner's PC: on another machine compare a branch with
 for Linux.
 
 **clang-tidy is not part of the normal build**, which it would make several
-times slower. It has two presets, each with a build folder of its own, that
-build only the libraries:
+times slower. It has two presets, each with a build folder of its own:
 
-    cmake --preset x64-win-msvc2026-tidy               # its checks, on every library
+    cmake --preset x64-win-msvc2026-tidy               # its checks, on all the code
     cmake --build --preset x64-win-msvc2026-tidy
 
     cmake --preset x64-win-msvc2026-analyze            # its static analyzer, on what you changed
@@ -87,19 +86,39 @@ changed `.cpp`, and a changed header through one `.cpp` that includes it. The
 list is written when the preset is configured, so configure it again after
 changing other files. `-DTWINTAILOR_CLANG_ANALYZER=ALL` reads every file;
 `-DTWINTAILOR_ANALYZE_SINCE=<commit>` counts changes from another commit. A
-change of `libs/.clang-tidy` reads every file too.
+change of `.clang-tidy` reads every file too. It builds only the libraries.
 
 A finding stops either build as a warning does. The folders are kept between
 runs, so after a change only the files it touched are checked again. Run both
-before pushing a change to a library. CI runs each as a job of its own, beside
-the build and the tests: the checks on every library, the analyzer on the files
+before pushing a change to a library, and the first before any other change. A
+few checks are not asked of the tests, benchmarks and probes
+(`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why). CI runs each as a job of its own, beside
+the build and the tests: the checks on all the code, the analyzer on the files
 a pull request changed, and on all of them for `main`
 ([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
 [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
 `-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=...` turns one on in
-any other build folder (not both together). A change of `libs/.clang-tidy`
+any other build folder (not both together). A change of `.clang-tidy`
 alone builds nothing again: build the tidy folder from clean to check
 everything with it.
+
+### Layout of the code
+
+clang-format lays out every `.cpp` and `.h`, by `.clang-format`, and is run
+through a script that needs Node.js:
+
+    node cmake/format.mjs                              # writes the files anew
+    node cmake/format.mjs --check                      # only names those that are laid out otherwise
+
+It wants clang-format 22, because another version lays out some lines
+otherwise: Visual Studio's, in `VC/Tools/Llvm/x64/bin`, or
+`pipx install clang-format==22.1.3`, on the path or named by the variable
+`CLANG_FORMAT`. CI runs the check with that version.
+
+Do not run clang-format by itself or let an editor format a file on save: with
+each parameter on its own line it also breaks `std::expected<void, std::string>`
+at the comma. The script keeps such a type in one piece
+([decision 0162](decisions/0162-one-code-style.md)).
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in
@@ -130,7 +149,8 @@ To run the same tests locally:
 `.github/workflows/linux.yml` does the same on Ubuntu 26.04, in jobs of its own
 beside the Windows ones: GCC builds everything and runs the tests, half of them on
 each of two runners (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything.
-A release does not wait for it. It tells whether the program works on Linux;
+A job of a minute checks the layout of the code. A release does not wait for
+this workflow. It tells whether the program works on Linux;
 Windows stays the measure. It differs from Windows' run in this:
 
 - The renderer's tests run, drawn by the processor (Mesa's lavapipe).

@@ -100,9 +100,9 @@ TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made o
     EXPECT((editor.shapes()[start.panel].edge(start.rect.bottom()).cubic.has_value()), "it is a curve");
     EXPECT((std::abs(editor.shapes()[start.panel].length(start.rect.bottom()) - 20.0) < 1e-6), "still straight");
     const auto again = editor.run(CurveEdge{start.panel, start.rect.bottom()});
-    EXPECT((!again && again.error().find("already") != std::string::npos), "not twice");
+    EXPECT((!again && again.error().contains("already")), "not twice");
     const auto whole = editor.run(CurveEdge{round, circle.arc()});
-    EXPECT((!whole && whole.error().find("whole circle") != std::string::npos), "a whole circle has no ends to bend between");
+    EXPECT((!whole && whole.error().contains("whole circle")), "a whole circle has no ends to bend between");
 }
 
 TEST_CASE("a curve's handle is moved by as much on the table; the preview of a drag says how far in all") {
@@ -138,7 +138,7 @@ TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over
     EXPECT((plain && editor.document().get(seam) == half.doc.get(seam)), "a corner on an edge that is not sewn leaves the seam as it was");
     const auto sewn = editor.run(AddCorner{half.panel, {half.fold.image(half.rect.right()), 0.25}});
     REQUIRE(sewn.has_value());
-    const AddPoint& point = std::get<AddPoint>(editor.document().get(sewn->corner.op));
+    const auto& point = std::get<AddPoint>(editor.document().get(sewn->corner.op));
     const double side = editor.shapes()[half.panel].length(half.rect.right()) +
                         editor.shapes()[half.panel].length(OpRef<AddPoint>(sewn->corner.op).after(half.rect.right()));
     EXPECT((point.at.edge == half.rect.right() && point.measured == AddPoint::Measured::FromEnd),
@@ -214,7 +214,7 @@ TEST_CASE(
 
 TEST_CASE(
     "a dart added near a corner keeps the room it needs; on a short edge it is narrower; on the image of a mirrored edge it goes on the drawn half, and both halves' legs are sewn") {
-    Half half;  // 10 by 20 cm, mirrored across its left edge
+    const Half half;  // 10 by 20 cm, mirrored across its left edge
     Editor editor(half.doc);
     const auto added = editor.run(AddDart{half.panel, {half.fold.image(half.rect.top()), Expr(0.98)}});
     REQUIRE(added.has_value());
@@ -361,7 +361,7 @@ TEST_CASE(
 }
 
 TEST_CASE("a dart put inside the mirrored half of a panel is a dart of the drawn half; the legs of both are sewn, each from one place") {
-    Half half;  // 10 by 20 cm, mirrored across its left edge
+    const Half half;  // 10 by 20 cm, mirrored across its left edge
     Editor editor(half.doc);
     const std::optional<DartFoot> under = dartFootFor(editor.shapes()[half.panel], {-5.0, 8.0});
     REQUIRE(under.has_value());
@@ -408,6 +408,8 @@ TEST_CASE("a corner on a sewn part of an edge leaves the seam one, its ends wher
     EXPECT_NEAR(editor.shapes()[seam].lengthB, 10.0, "over the same 10 cm");
 }
 
+namespace {
+
 // A front and a back, each 10 by 30 cm, sewn side to side: the front's right to the back's left, 30 cm to 30 cm.
 struct SidesSewn {
     Document doc;
@@ -422,6 +424,8 @@ struct SidesSewn {
         seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     }
 };
+
+}  // namespace
 
 TEST_CASE("a point put on a side sewn to another leaves one seam of 30 cm to 30 cm, also when the point is moved") {
     SidesSewn sewn;
@@ -462,7 +466,7 @@ TEST_CASE("a seam of several stretches stays one when a point is put on it") {
 }
 
 TEST_CASE("a line with both ends on one sewn side leaves the seam one") {
-    SidesSewn sewn;
+    const SidesSewn sewn;
     Editor editor(sewn.doc);
     const auto line = editor.run(AddLine{sewn.front, EdgePoint{sewn.frontRect.right(), 0.2}, EdgePoint{sewn.frontRect.right(), 0.7}});
     REQUIRE(line.has_value());
@@ -474,7 +478,7 @@ TEST_CASE("a line with both ends on one sewn side leaves the seam one") {
 }
 
 TEST_CASE("moving an end of one line leaves another line on the same edge where it is") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto first = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.5}, EdgePoint{start.rect.bottom(), 0.5}});
     REQUIRE(first.has_value());
@@ -497,7 +501,7 @@ TEST_CASE("moving an end of one line leaves another line on the same edge where 
 }
 
 TEST_CASE("a line with both ends on one edge: moving one end leaves the other where it is") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.2}, EdgePoint{start.rect.top(), 0.7}});
     REQUIRE(line.has_value());
@@ -546,7 +550,7 @@ TEST_CASE("an end of a line put on another corner refers to that corner and foll
 
 // #336
 TEST_CASE("an end of a line put on an edge gets a corner there, and what is cut and creased along the line stays so") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.left(), 0.5}, EdgePoint{start.rect.right(), 0.5}});
     REQUIRE(line.has_value());
@@ -570,7 +574,7 @@ TEST_CASE("an end of a line that a formula places, and one put across the mirror
     Editor editor(start.doc);
     const auto locked = editor.run(MoveLineEnd{start.panel, driven.line(), LineBetween::Corner::Start, start.rect.topLeft()});
     REQUIRE(!locked.has_value());
-    EXPECT(locked.error().find("formula") != std::string::npos, "a formula's end is locked");
+    EXPECT(locked.error().contains("formula"), "a formula's end is locked");
 
     Box half;
     const OpRef<LineBetween> drawn =
@@ -582,7 +586,7 @@ TEST_CASE("an end of a line that a formula places, and one put across the mirror
     REQUIRE(symmetric.shapes()[half.panel].contains(image));
     const auto across = symmetric.run(MoveLineEnd{half.panel, drawn.line(), LineBetween::Corner::End, image});
     REQUIRE(!across.has_value());
-    EXPECT(across.error().find("mirror") != std::string::npos, "the other half is across the mirror");
+    EXPECT(across.error().contains("mirror"), "the other half is across the mirror");
 }
 
 // #336
@@ -610,7 +614,7 @@ TEST_CASE("a bend goes where the pointer takes it along the line too, and a form
 }
 
 TEST_CASE("a point beside another on one edge stays where it is when the other is moved") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto first = editor.run(AddCorner{start.panel, {start.rect.top(), 0.5}});
     REQUIRE(first.has_value());
@@ -627,7 +631,7 @@ TEST_CASE("a point beside another on one edge stays where it is when the other i
 
 // #304
 TEST_CASE("folding along a line makes a crease of 180 degrees; folding again turns it the other way, with its angle kept") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
     REQUIRE(line.has_value());
@@ -646,12 +650,12 @@ TEST_CASE("folding along a line makes a crease of 180 degrees; folding again tur
            "each is an undo step");
 
     const auto none = editor.run(FoldLine{start.panel, LineRef{OpId{9999}}});
-    EXPECT((!none && none.error().find("no such line") != std::string::npos), "a line that is not there says so");
+    EXPECT((!none && none.error().contains("no such line")), "a line that is not there says so");
 }
 
 TEST_CASE(
     "folding along a fold of a pleat gives that fold a Crease layer with the numbers it had; a second time is refused, with where its numbers are") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto added = editor.run(AddPleats{start.panel, start.rect.top()});
     REQUIRE(added.has_value());
@@ -670,15 +674,14 @@ TEST_CASE(
            "its angle changed in that layer changes that fold alone");
 
     const auto again = editor.run(FoldLine{start.panel, pleats.innerFold(2)});
-    EXPECT(
-        (!again && again.error().find("in its Crease layer") != std::string::npos && layers<Crease>(editor.document(), start.panel) == 1),
-        "a fold that has a crease of its own is not folded again: its numbers are in its layer");
+    EXPECT((!again && again.error().contains("in its Crease layer") && layers<Crease>(editor.document(), start.panel) == 1),
+           "a fold that has a crease of its own is not folded again: its numbers are in its layer");
     const auto none = editor.run(FoldLine{start.panel, pleats.fold(99)});
-    EXPECT((!none && none.error().find("no such line") != std::string::npos), "a fold of a pleat that is not there says so");
+    EXPECT((!none && none.error().contains("no such line")), "a fold of a pleat that is not there says so");
 }
 
 TEST_CASE("a line is drawn between two points of the outline and the panel cut along it") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
     REQUIRE(line.has_value());
@@ -690,15 +693,15 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     EXPECT((editor.undo() && editor.undo() && !editor.canUndo() && editor.shapes()[start.panel].vertices.size() == 4),
            "the line and its two corners are one undo step");
 
-    Half half;
+    const Half half;
     Editor mirrored(half.doc);
     const auto across =
         mirrored.run(AddLine{half.panel, EdgePoint{half.rect.bottom(), 0.5}, EdgePoint{half.fold.image(half.rect.bottom()), 0.5}});
-    EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
+    EXPECT((!across && across.error().contains("mirror") && !mirrored.canUndo()), "a line may not cross the mirror");
 }
 
 TEST_CASE("a cut that would keep nothing of the panel, or take nothing away, is refused, with why, and adds no layer") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
     REQUIRE(line.has_value());
@@ -706,11 +709,11 @@ TEST_CASE("a cut that would keep nothing of the panel, or take nothing away, is 
     const std::size_t layers = editor.document().operations(start.panel).size();
     // The line is the outline now: keeping its other side keeps nothing.
     const auto again = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Right});
-    EXPECT((!again && again.error().find("nothing of the panel") != std::string::npos), "the cut is refused, with why");
+    EXPECT((!again && again.error().contains("nothing of the panel")), "the cut is refused, with why");
     EXPECT((editor.document().operations(start.panel).size() == layers && editor.shapes().ok()), "and no Cut layer is added");
     // Keeping the same side again takes nothing away: clicked again and again, it adds no layer.
     const auto same = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left});
-    EXPECT((!same && same.error().find("takes nothing away") != std::string::npos),
+    EXPECT((!same && same.error().contains("takes nothing away")),
            "a cut along the line on the edge that keeps the panel as it is is refused, with why");
     EXPECT((editor.document().operations(start.panel).size() == layers), "and adds no Cut layer either");
 }
@@ -789,7 +792,7 @@ TEST_CASE("a seam on a piece of an edge that is gone goes on sewing the whole ed
 }
 
 TEST_CASE("a line may end on corners, on the end of another line, or on a place inside the panel that is an offset") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto diagonal = editor.run(AddLine{start.panel, start.rect.bottomLeft(), start.rect.topRight()});
     REQUIRE(diagonal.has_value());
@@ -813,7 +816,7 @@ TEST_CASE("a line may end on corners, on the end of another line, or on a place 
 }
 
 TEST_CASE("two ends on one edge each get a corner, and the line between them is on both") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto along = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.25}, EdgePoint{start.rect.bottom(), 0.75}});
     REQUIRE(along.has_value());
@@ -836,7 +839,7 @@ TEST_CASE("an end of a line is moved as a corner is, by its offset; a mirrored p
     EXPECT_NEAR((editor.shapes()[start.panel].position(line->line.start()).y - was.y), (2.0), "and up");
     EXPECT((editor.undo() && editor.shapes()[start.panel].position(line->line.start()) == was), "one undo puts it back");
 
-    Half half;
+    const Half half;
     Editor mirrored(half.doc);
     const auto refused = mirrored.run(AddLine{half.panel, Vec2{3.0, 3.0}, half.rect.topRight()});
     EXPECT((!refused && !refused.error().empty() && !mirrored.canUndo()), "a mirrored panel says why it takes no end inside it");
@@ -857,8 +860,7 @@ TEST_CASE("a line is bent through a point, straightened, and refused when a form
 
     // Pulled out of the panel (10 cm tall, the line 5 cm up): refused, and nothing is made.
     const auto out = editor.run(BendLine{start.panel, line->line.line(), Vec2{10.0, -8.0}});
-    EXPECT((!out && out.error().find("leaves the panel") != std::string::npos),
-           "a bend that takes the line out of the panel is refused, with why");
+    EXPECT((!out && out.error().contains("leaves the panel")), "a bend that takes the line out of the panel is refused, with why");
 
     const OpRef<Line> angled = start.doc.add(start.panel, Line{.from = start.rect.bottomLeft(), .angle = 30_deg});
     Editor other(start.doc);
@@ -874,7 +876,7 @@ TEST_CASE("a line is bent through a point, straightened, and refused when a form
                                                                                  .bulge = amount});
     Editor locked(formula.doc);
     const auto no = locked.run(BendLine{formula.panel, driven.line(), Vec2{10.0, 3.0}});
-    EXPECT((!no && no.error().find("formula") != std::string::npos && !locked.canUndo()), "a bulge from a formula is not dragged");
+    EXPECT((!no && no.error().contains("formula") && !locked.canUndo()), "a bulge from a formula is not dragged");
     EXPECT((locked.run(BendLine{formula.panel, driven.line(), std::nullopt}).has_value() == false), "nor given a gentle default bend");
 }
 
@@ -895,7 +897,7 @@ TEST_CASE("a panel is split along a line into itself and a new part; a mirror co
 }
 
 TEST_CASE("a free curve that is switched off counts as absent: its handles are not dragged, and the edge can be made a curve again") {
-    Box start;
+    const Box start;
     Editor editor(start.doc);
     const auto first = editor.run(CurveEdge{start.panel, start.rect.top()});
     REQUIRE(first);
@@ -942,13 +944,13 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
            "a hip line a third of the way down the 45 cm panel, 1.25 times as wide as the 33 cm edge, the pleats shallower there");
 
     const auto curved = editor.run(AddPleats{yoke, band.bottom()});
-    EXPECT((!curved && curved.error().find("straight") != std::string::npos && layers<Pleats>(editor.document(), yoke) == 0),
+    EXPECT((!curved && curved.error().contains("straight") && layers<Pleats>(editor.document(), yoke) == 0),
            "a curved edge is refused, with why");
     const auto across = editor.run(AddPleats{yoke, band.top()});
-    EXPECT((!across && across.error().find("parallel") != std::string::npos && layers<Pleats>(editor.document(), yoke) == 0),
+    EXPECT((!across && across.error().contains("parallel") && layers<Pleats>(editor.document(), yoke) == 0),
            "an edge whose side across is curved is refused, with why");
 
-    Half half;
+    const Half half;
     Editor symmetric(half.doc);
     const auto mirrored = symmetric.run(AddPleats{half.panel, half.fold.image(half.rect.top())});
     REQUIRE(mirrored.has_value());
@@ -971,7 +973,7 @@ TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leave
     EXPECT((waist.arc && waist.arc->sweep < -300.0 && waist.arc->sweep > -350.0), "and the ring stays open");
     EXPECT((asNumber(pleats.hipDown) == 0.0), "pleats that fan out on a ring have no hip line");
     const auto hem = editor.run(AddPleats{panel, ring.outer()});
-    EXPECT((!hem && hem.error().find("curve into its panel") != std::string::npos && layers<Pleats>(editor.document(), panel) == 1),
+    EXPECT((!hem && hem.error().contains("curve into its panel") && layers<Pleats>(editor.document(), panel) == 1),
            "the hem is refused, with why");
 }
 
@@ -1069,7 +1071,7 @@ TEST_CASE(
                         EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
                     }
                 }
-                EXPECT((waiting == (then == 4 || then == 10 ? (mirrored ? 2u : 1u) : 0u)),
+                EXPECT((waiting == (then == 4 || then == 10 ? (mirrored ? 2U : 1U) : 0U)),
                        "only the seams of a dart that is off wait for it, one on each half");
             }
         }

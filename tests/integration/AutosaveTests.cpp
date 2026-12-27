@@ -271,7 +271,7 @@ TEST_CASE("the newest whole copy is read") {
     EXPECT((band.copiedWaist() == 100.0), "an avatar's file with no pattern, as a stop between the two leaves, is passed over");
     std::filesystem::remove(filePath(band.folder + "/avatar-2.twintail"));
     const std::expected<Recovery, std::string> without = readRecovery(band.folder);
-    EXPECT((!without && without.error().find("avatar") != std::string::npos), "a copy without its avatar says so");
+    EXPECT((!without && without.error().contains("avatar")), "a copy without its avatar says so");
     next.write(band.session, "band", "");
     REQUIRE(!next.wait());
     EXPECT((readRecovery(band.folder).has_value()), "and the next copy writes the avatar again");
@@ -320,7 +320,7 @@ TEST_CASE("a copy stays when the program stops, goes when forgotten, and one tha
     Autosave autosave(folder + "/no such folder", 0.0);
     autosave.write(session, "band", "");
     const std::optional<std::string> first = autosave.wait();
-    EXPECT((first && first->find("recovery copy") != std::string::npos), "why there is none");
+    EXPECT((first && first->contains("recovery copy")), "why there is none");
     autosave.write(session, "band", "");
     EXPECT((!autosave.wait()), "said once");
 }

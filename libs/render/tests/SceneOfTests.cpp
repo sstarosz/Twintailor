@@ -107,7 +107,7 @@ TEST_CASE("the scene has the body, every panel and the floor") {
             scene.surfaces[0].shownTriangles().size() == session.bodySurface().triangles.size() * 3),
            "the body first, whole");
     const Surface& front = scene.surfaces[1];
-    EXPECT((scene.surfaces[2].colour.blue > scene.surfaces[2].colour.green + 0.1f), "an instance is violet when instances are marked");
+    EXPECT((scene.surfaces[2].colour.blue > scene.surfaces[2].colour.green + 0.1F), "an instance is violet when instances are marked");
     const Scene unmarked = sceneOf(session, {});
     const Scene one = sceneOf(session, {.selected = start.copy});
     EXPECT((unmarked.surfaces[2].colour.red == unmarked.surfaces[1].colour.red &&
@@ -119,10 +119,10 @@ TEST_CASE("the scene has the body, every panel and the floor") {
     EXPECT((lit(both, unmarked, start.copy) && lit(both, unmarked, start.front)), "a panel selected with it too");
     bool level = true;
     for (std::size_t k = 0; k < front.particles(); ++k) {
-        level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
+        level = level && std::abs(middleOf(front, k).z - 30.0F) < 1e-3F;
     }
     EXPECT(level, "a panel stands where it is arranged");
-    EXPECT((!scene.lines.empty() && scene.lines[0].points.front().y == 0.0f), "the floor is at y = 0");
+    EXPECT((!scene.lines.empty() && scene.lines[0].points.front().y == 0.0F), "the floor is at y = 0");
 
     const Scene bare = sceneOf(session, {.body = false, .mesh = true});
     EXPECT((bare.surfaces.size() == 2 && bare.lines.size() == 3), "without the body, and with the mesh's sides as lines");
@@ -155,7 +155,7 @@ TEST_CASE("the box of what is chosen is around what is lit amber: the selected p
 }
 
 TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is hidden, and is framed") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
@@ -164,7 +164,7 @@ TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is
     for (const bool body : {true, false}) {
         const Scene scene = sceneOf(session, {.body = body});
         REQUIRE(scene.surfaces.size() == 3);
-        EXPECT((scene.surfaces[0].shownPoints().size() == 3 && scene.surfaces[0].shownPoints()[2].y == 400.0f && !scene.surfaces[0].panel),
+        EXPECT((scene.surfaces[0].shownPoints().size() == 3 && scene.surfaces[0].shownPoints()[2].y == 400.0F && !scene.surfaces[0].panel),
                "the one being chosen, whether the avatar's is shown or hidden");
     }
     const auto box = extentOf(session);
@@ -175,7 +175,7 @@ TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is
 }
 
 TEST_CASE("a view that keeps the body's shape has it made once, until the body is another") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     for (int i = 0; i < 500 && !session.bodyReady(); ++i) {
@@ -214,7 +214,7 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
 }
 
 TEST_CASE("the body's triangles are drawn over it when asked, from the shape it is drawn from") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
@@ -226,19 +226,19 @@ TEST_CASE("the body's triangles are drawn over it when asked, from the shape it 
 }
 
 TEST_CASE("a see-through body lets light through, its nearest side alone; the cloth stays solid") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
     const Scene solid = sceneOf(session, {});
     const Scene through = sceneOf(session, {.seeThroughBody = true});
     REQUIRE((solid.surfaces.size() == 3 && through.surfaces.size() == 3));
-    EXPECT((solid.surfaces[0].colour.alpha == 1.0f && !solid.surfaces[0].nearestOnly), "the body is solid unless asked");
+    EXPECT((solid.surfaces[0].colour.alpha == 1.0F && !solid.surfaces[0].nearestOnly), "the body is solid unless asked");
     const Surface& body = through.surfaces[0];
-    EXPECT((body.colour.alpha > 0.2f && body.colour.alpha < 0.5f && body.nearestOnly), "see-through, and one sheet of it");
+    EXPECT((body.colour.alpha > 0.2F && body.colour.alpha < 0.5F && body.nearestOnly), "see-through, and one sheet of it");
     EXPECT((body.colour.red == solid.surfaces[0].colour.red && body.shownTriangles() == solid.surfaces[0].shownTriangles()),
            "the same body otherwise");
-    EXPECT((through.surfaces[1].colour.alpha == 1.0f && through.surfaces[2].colour.alpha == 1.0f), "the panels are not");
+    EXPECT((through.surfaces[1].colour.alpha == 1.0F && through.surfaces[2].colour.alpha == 1.0F), "the panels are not");
 }
 
 TEST_CASE("every panel has a darker, cooler back; the body has none") {
@@ -329,7 +329,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const auto seams = [&](const SceneOptions& options) {
         std::vector<Lines> found;
         for (const Lines& lines : sceneOf(session, options).lines) {
-            if (lines.lift > 0.0f && lines.width >= 2.0f * static_cast<float>(options.pixel)) {
+            if (lines.lift > 0.0F && lines.width >= 2.0F * static_cast<float>(options.pixel)) {
                 found.push_back(lines);
             }
         }
@@ -350,15 +350,14 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
             const auto i = static_cast<std::size_t>(panel - session.shownMesh().panels.data());
             const sim::EdgeParticles* along = panel->along(side.edge);
             segments += along->points.size() - 1;
-            for (std::uint32_t point : along->points) {
+            for (const std::uint32_t point : along->points) {
                 const Vec3 p = session.shownPositions()[i][point];
                 expected.push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)});
             }
         }
         bool all = lines.points.size() == segments * 2;
         for (const Point& e : expected) {
-            all = all && std::any_of(lines.points.begin(), lines.points.end(),
-                                     [&](const Point& p) { return p.x == e.x && p.y == e.y && p.z == e.z; });
+            all = all && std::ranges::any_of(lines.points, [&](const Point& p) { return p.x == e.x && p.y == e.y && p.z == e.z; });
         }
         return all;
     };
@@ -366,14 +365,14 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const std::vector<Lines> flat = seams({});
     REQUIRE(flat.size() == 1);
     EXPECT(alongBothEdges(flat[0]), "along both sewn edges of the arranged panels");
-    EXPECT((flat[0].colour.blue > 0.9f && flat[0].colour.red < 0.5f), "in blue");
-    EXPECT(flat[0].width > 1.0f, "wider than the floor's lines");
+    EXPECT((flat[0].colour.blue > 0.9F && flat[0].colour.red < 0.5F), "in blue");
+    EXPECT(flat[0].width > 1.0F, "wider than the floor's lines");
 
     const std::vector<Lines> chosen = seams({.seams = {seam}});
     REQUIRE(chosen.size() == 1);
-    EXPECT((chosen[0].colour.red == 1.0f && chosen[0].colour.blue < 0.5f), "the selected seam is amber");
+    EXPECT((chosen[0].colour.red == 1.0F && chosen[0].colour.blue < 0.5F), "the selected seam is amber");
     EXPECT(chosen[0].width > flat[0].width, "and wider");
-    EXPECT((seams({.pixel = 2.0})[0].width == flat[0].width * 2.0f), "as wide on a screen with twice the pixels");
+    EXPECT((seams({.pixel = 2.0})[0].width == flat[0].width * 2.0F), "as wide on a screen with twice the pixels");
 
     session.setSeamShown(seam, false);
     EXPECT((seams({}).empty() && seams({.seams = {seam}}).empty()), "a hidden seam has no lines, selected or not");
@@ -390,7 +389,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     EXPECT(alongBothEdges(draped[0]), "selected, it is lined where the draped cloth is");
     bool moved = false;
     for (std::size_t i = 0; i < draped[0].points.size() && i < flat[0].points.size(); ++i) {
-        moved = moved || std::abs(draped[0].points[i].y - flat[0].points[i].y) > 1.0f;
+        moved = moved || std::abs(draped[0].points[i].y - flat[0].points[i].y) > 1.0F;
     }
     EXPECT(moved, "which is not where the flat panels had it");
 
@@ -400,7 +399,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     EXPECT(seams({}).empty(), "a seam switched off has no lines");
     const std::vector<Lines> off = seams({.seams = {seam}});
     REQUIRE(off.size() == 1);
-    EXPECT((off[0].colour.red == 1.0f && off[0].colour.blue < 0.5f && alongBothEdges(off[0])),
+    EXPECT((off[0].colour.red == 1.0F && off[0].colour.blue < 0.5F && alongBothEdges(off[0])),
            "selected, its edges are amber, without threads");
 
     REQUIRE(tests::change(session, [&](Document& d) { d.remove(seam); }));
@@ -430,7 +429,7 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     const auto seamLines = [&](const SceneOptions& options) {
         std::vector<Lines> found;
         for (const Lines& lines : sceneOf(session, options).lines) {
-            if (lines.lift > 0.0f) {
+            if (lines.lift > 0.0F) {
                 found.push_back(lines);
             }
         }
@@ -439,15 +438,15 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     const std::vector<Lines> open = seamLines({});
     REQUIRE(!open.empty());
     for (const Lines& lines : open) {
-        EXPECT((lines.colour.red > 0.8f && lines.colour.green < 0.35f && lines.colour.blue < 0.3f), "its edges and its threads, in red");
+        EXPECT((lines.colour.red > 0.8F && lines.colour.green < 0.35F && lines.colour.blue < 0.3F), "its edges and its threads, in red");
     }
     for (const Lines& lines : seamLines({.seams = {seam}})) {
-        EXPECT((lines.colour.red == 1.0f && lines.colour.green > 0.6f), "selected, in amber as any seam");
+        EXPECT((lines.colour.red == 1.0F && lines.colour.green > 0.6F), "selected, in amber as any seam");
     }
 }
 
 TEST_CASE("while the steps watch something, the cloth is coloured by it from cool to hot; watching nothing, it is cloth again") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     session.setClothWatched(sim::Watched::Tangled);
@@ -501,7 +500,7 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
         }
     }
     EXPECT(without.lines.back().points.size() == sides, "and the mesh's sides of that one alone");
-    EXPECT((session.cloth().time > 0.2 && session.shownMesh().panels.size() == 2u), "the hidden panel is still in the cloth, which runs");
+    EXPECT((session.cloth().time > 0.2 && session.shownMesh().panels.size() == 2U), "the hidden panel is still in the cloth, which runs");
     const auto box = extentOf(session);
     REQUIRE(box);
     EXPECT(box->max.z < 0.0, "framing leaves the hidden panel out");
@@ -510,21 +509,21 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     session.setPanelActive(start.front, false);
     const Scene faded = sceneOf(session, {.body = false});
     REQUIRE(faded.surfaces.size() == 2);
-    EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f),
+    EXPECT((faded.surfaces[0].colour.alpha < 0.5F && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5F),
            "seen through from both sides");
-    EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+    EXPECT(faded.surfaces[1].colour.alpha == 1.0F, "the active one is solid");
 
     const Colour before = faded.surfaces[0].colour;
     session.setPanelFrozen(start.front, true);
     const Scene frozen = sceneOf(session, {.body = false});
-    EXPECT((frozen.surfaces[0].colour.alpha == 1.0f && frozen.surfaces[0].colour.blue > before.blue), "a frozen one is solid, and frosted");
+    EXPECT((frozen.surfaces[0].colour.alpha == 1.0F && frozen.surfaces[0].colour.blue > before.blue), "a frozen one is solid, and frosted");
     const Scene picked = sceneOf(session, {.selected = start.front, .body = false});
     session.setPanelFrozen(start.front, false);
     const Scene plain = sceneOf(session, {.selected = start.front, .body = false});
     EXPECT((lit(picked, frozen, start.front) && lit(plain, sceneOf(session, {.body = false}), start.front)),
            "selected, both have the amber over them");
     const auto blueness = [](const Scene& scene) { return scene.surfaces[0].colour.blue - scene.surfaces[0].colour.red; };
-    EXPECT((blueness(picked) > blueness(plain) + 0.2f), "and it still shows which one is frozen");
+    EXPECT((blueness(picked) > blueness(plain) + 0.2F), "and it still shows which one is frozen");
 }
 
 TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is selected, not orange") {
@@ -549,7 +548,7 @@ TEST_CASE("red cloth is blue when it is frozen, not purple, and amber when it is
 }
 
 TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     EXPECT(sceneOf(session, {.body = false}).markers.empty(), "no spot, no dot");
@@ -557,7 +556,7 @@ TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has
     // A spot halfway between two particles of a triangle of the flat panel.
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::PanelMesh& flat = *mesh.find(start.front);
-    const std::size_t front = static_cast<std::size_t>(&flat - mesh.panels.data());
+    const auto front = static_cast<std::size_t>(&flat - mesh.panels.data());
     const std::array<std::uint32_t, 3> t = flat.triangles.front();
     const session::ClothSpot spot{start.front, (flat.points[t[0]] + flat.points[t[1]]) * 0.5};
     // How far the one dot of a scene is from a place; infinite with no dot or several.
@@ -612,7 +611,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
         bool apart = true;
         for (std::size_t k = 0; k < particles; ++k) {
             apart =
-                apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4f;
+                apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4F;
         }
         EXPECT(apart, "each particle's front and back lie the fabric's thickness apart");
         std::size_t outline = 0;
@@ -987,7 +986,7 @@ TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a 
         session.update();
         std::vector<Lines> threads;
         for (const Lines& lines : sceneOf(session, {}).lines) {
-            if (lines.lift > 0.0f && lines.width < 2.0f) {
+            if (lines.lift > 0.0F && lines.width < 2.0F) {
                 threads.push_back(lines);
             }
         }
@@ -996,9 +995,9 @@ TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a 
         bool across = true, level = true, mirrored = true;
         for (std::size_t i = 0; i + 1 < threads[0].points.size(); i += 2) {
             const Point a = threads[0].points[i], b = threads[0].points[i + 1];
-            across = across && std::abs(a.x + 10.0f) < 0.01f && std::abs(b.x - 10.0f) < 0.01f;
-            level = level && std::abs(a.y - b.y) < 0.01f;
-            mirrored = mirrored && std::abs((a.y - 100.0f) + (b.y - 100.0f)) < 0.01f;
+            across = across && std::abs(a.x + 10.0F) < 0.01F && std::abs(b.x - 10.0F) < 0.01F;
+            level = level && std::abs(a.y - b.y) < 0.01F;
+            mirrored = mirrored && std::abs((a.y - 100.0F) + (b.y - 100.0F)) < 0.01F;
         }
         EXPECT(across, "each from the one edge to the other");
         if (twisted) {
@@ -1022,7 +1021,7 @@ TEST_CASE("a hidden panel's side of a seam has no line") {
     const auto seamPoints = [&](bool wide) {
         std::size_t points = 0;
         for (const Lines& lines : sceneOf(session, {}).lines) {
-            if (lines.lift > 0.0f && (lines.width >= 2.0f) == wide) {
+            if (lines.lift > 0.0F && (lines.width >= 2.0F) == wide) {
                 points += lines.points.size();
             }
         }
@@ -1084,15 +1083,15 @@ std::vector<std::pair<Point, Point>> acrossTheSeams(const session::Session& sess
     };
     std::vector<std::pair<Point, Point>> pairs;
     for (const sim::Stitch& s : session.shownMesh().stitches) {
-        pairs.push_back({at(s.panelA, s.pointA), at(s.panelB, s.pointB)});
+        pairs.emplace_back(at(s.panelA, s.pointA), at(s.panelB, s.pointB));
     }
     return pairs;
 }
 
 bool same(Point a,
           Point b,
-          float sign = 1.0f) {
-    return std::abs(a.x - sign * b.x) < 1e-4f && std::abs(a.y - sign * b.y) < 1e-4f && std::abs(a.z - sign * b.z) < 1e-4f;
+          float sign = 1.0F) {
+    return std::abs(a.x - sign * b.x) < 1e-4F && std::abs(a.y - sign * b.y) < 1e-4F && std::abs(a.z - sign * b.z) < 1e-4F;
 }
 
 }  // namespace
@@ -1105,7 +1104,7 @@ TEST_CASE("both sides of a closed seam are shaded with the same normals") {
     bool shared = true, between = true;
     for (const auto& [a, b] : pairs) {
         shared = shared && same(a, b);
-        between = between && a.z > 0.55f && a.z < 0.99f && a.x > 0.1f;
+        between = between && a.z > 0.55F && a.z < 0.99F && a.x > 0.1F;
     }
     EXPECT(shared, "one normal on both sides");
     EXPECT(between, "between the two panels', which stand 60 degrees apart");
@@ -1118,8 +1117,8 @@ TEST_CASE("across a reversed seam the other side is shaded with the normal turne
     REQUIRE(pairs.size() > 3);
     bool turned = true, between = true;
     for (const auto& [a, b] : pairs) {
-        turned = turned && same(a, b, -1.0f);
-        between = between && a.z > 0.55f && a.z < 0.99f && a.x > 0.1f;
+        turned = turned && same(a, b, -1.0F);
+        between = between && a.z > 0.55F && a.z < 0.99F && a.x > 0.1F;
     }
     EXPECT(turned, "the same line, seen from the other panel's front");
     EXPECT(between, "between the two, and not cancelled out");
@@ -1132,7 +1131,7 @@ TEST_CASE("a seam that has not closed leaves each panel its own normals") {
     REQUIRE(!pairs.empty());
     bool own = true;
     for (const auto& [a, b] : pairs) {
-        own = own && std::abs(a.z - 1.0f) < 1e-4f && std::abs(b.z - 0.5f) < 1e-4f;
+        own = own && std::abs(a.z - 1.0F) < 1e-4F && std::abs(b.z - 0.5F) < 1e-4F;
     }
     EXPECT(own, "60 cm apart, each is shaded as it faces");
 }
@@ -1147,7 +1146,7 @@ TEST_CASE("where seams meet in a corner all its sides share one normal, also wit
         for (const Surface& surface : sceneOf(session, {.body = false}).surfaces) {
             for (std::size_t i = 0; i < surface.particles(); ++i) {
                 if (const Point p = middleOf(surface, i);
-                    std::abs(p.x) < 0.01f && std::abs(p.y - 110.0f) < 0.01f && std::abs(p.z) < 0.01f) {
+                    std::abs(p.x) < 0.01F && std::abs(p.y - 110.0F) < 0.01F && std::abs(p.z) < 0.01F) {
                     found.push_back(surface.normals[i]);
                 }
             }
@@ -1168,13 +1167,13 @@ TEST_CASE("normals point out of the side a surface is wound towards") {
     const std::vector<Point> normals = normalsOf(square, {0, 1, 2, 0, 2, 3});
     bool towardsZ = true;
     for (const Point& n : normals) {
-        towardsZ = towardsZ && std::abs(n.z - 1.0f) < 1e-6f;
+        towardsZ = towardsZ && std::abs(n.z - 1.0F) < 1e-6F;
     }
     EXPECT(towardsZ, "counter-clockwise seen from +z: the normals point at +z");
 }
 
 TEST_CASE("the extent holds the body and the cloth") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     const auto cloth = extentOf(session);
@@ -1191,7 +1190,7 @@ TEST_CASE("the extent holds the body and the cloth") {
 
 // #250
 TEST_CASE("a measurement's tape is drawn round the body when asked for, the one pointed at also alone") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
@@ -1220,19 +1219,19 @@ TEST_CASE("a measurement's tape is drawn round the body when asked for, the one 
 
 // #251
 TEST_CASE("without the floor grid it is not drawn") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     const Scene with = sceneOf(session, {});
     const Scene without = sceneOf(session, {.floorGrid = false});
-    EXPECT((!with.lines.empty() && with.lines[0].points.front().y == 0.0f), "the floor's grid is the first line");
+    EXPECT((!with.lines.empty() && with.lines[0].points.front().y == 0.0F), "the floor's grid is the first line");
     EXPECT(without.lines.size() + 2 == with.lines.size(),
            "the floor's two sets of lines, the tenths of a metre and the metres, are not there");
 }
 
 // #250
 TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots clicked so far are marked and joined once there are two") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
@@ -1263,7 +1262,7 @@ TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots 
 
 // #283
 TEST_CASE("a tape has its length written beside it, white; one along the skin has a dot on each of its spots") {
-    TwoPanels start;
+    const TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();

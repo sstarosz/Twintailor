@@ -68,7 +68,7 @@ TEST_CASE("each corner keeps one adjustment while only other corners are adjuste
         for (const CornerRef& corner : corners) {
             of.push_back({start.panel, corner});
         }
-        REQUIRE(editor.run(MoveCorners{.corners = std::move(of), .by = {0, 1}}));
+        REQUIRE(editor.run(MoveCorners{.corners = of, .by = {0, 1}}));
     };
 
     move({left, right});
@@ -209,7 +209,7 @@ TEST_CASE("a corner that a formula places is not moved, and the command says why
     Editor editor(start.doc);
     // The bottom right corner is where the width parameter puts it.
     const auto locked = editor.run(MoveCorners{.corners = {{start.panel, start.rect.bottomRight()}}, .by = {1, 0}});
-    EXPECT((!locked && locked.error().find("width") != std::string::npos && !editor.canUndo()), "it says which parameter sets it");
+    EXPECT((!locked && locked.error().contains("width") && !editor.canUndo()), "it says which parameter sets it");
 }
 
 TEST_CASE("only a corner added as a point is deleted; a shape's corner says which layer to change") {
@@ -217,7 +217,7 @@ TEST_CASE("only a corner added as a point is deleted; a shape's corner says whic
     const OpRef<AddPoint> point = start.doc.add(start.panel, AddPoint{.at = {start.rect.top(), Expr(0.5)}});
     Editor editor(start.doc);
     const auto shapes = editor.run(DeleteCorners{.corners = {{start.panel, start.rect.topLeft()}}});
-    EXPECT((!shapes && shapes.error().find("1. Rectangle") != std::string::npos && !editor.canUndo()), "a rectangle's corner stays");
+    EXPECT((!shapes && shapes.error().contains("1. Rectangle") && !editor.canUndo()), "a rectangle's corner stays");
     REQUIRE(editor.run(DeleteCorners{.corners = {{start.panel, point.corner()}}}));
     EXPECT((editor.document().operations(start.panel).size() == 1), "the point's layer is gone");
 }
@@ -256,8 +256,7 @@ TEST_CASE("points of several panels are deleted together; an instance's goes wit
     const OpRef<AddPoint> own = start.doc.add(third, AddPoint{.at = {rect.top(), Expr(0.5)}});
     Editor editor(start.doc);
     const auto theirs = editor.run(DeleteCorners{.corners = {{other, point.corner()}, {third, own.corner()}}});
-    EXPECT((!theirs && theirs.error().find("plain") != std::string::npos && !editor.canUndo()),
-           "the instance's alone is its source's to take out");
+    EXPECT((!theirs && theirs.error().contains("plain") && !editor.canUndo()), "the instance's alone is its source's to take out");
     REQUIRE(editor.run(DeleteCorners{.corners = {{start.panel, point.corner()}, {other, point.corner()}, {third, own.corner()}}}));
     EXPECT((editor.document().operations(start.panel).size() == 1 && editor.document().operations(third).size() == 1),
            "both points are gone");

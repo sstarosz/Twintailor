@@ -21,6 +21,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <map>
 #include <string>
@@ -86,10 +87,10 @@ public:
             return 0.0;
         }
         std::vector<double> sorted = m_times;
-        std::sort(sorted.begin(), sorted.end());
+        std::ranges::sort(sorted);
         return sorted[static_cast<std::size_t>(static_cast<double>(sorted.size() - 1) * 0.95)];
     }
-    double worst() const { return m_times.empty() ? 0.0 : *std::max_element(m_times.begin(), m_times.end()); }
+    double worst() const { return m_times.empty() ? 0.0 : *std::ranges::max_element(m_times); }
 
 private:
     std::vector<double> m_times;
@@ -164,11 +165,8 @@ public:
         const bool regressed = ratio > tolerance && milliseconds > 0.05;
         const bool over = milliseconds > scaledLimit;
         const bool failed = m_judged && !m_update && (regressed || over);
-        char ratioText[32] = "      new";
-        if (ratio > 0.0) {
-            std::snprintf(ratioText, sizeof ratioText, "%9.2f", ratio);
-        }
-        std::printf("%-46s %9.3f %9.2f %s  %s\n", name.c_str(), milliseconds, scaledLimit, ratioText,
+        const std::string ratioText = ratio > 0.0 ? std::format("{:9.2f}", ratio) : "      new";
+        std::printf("%-46s %9.3f %9.2f %s  %s\n", name.c_str(), milliseconds, scaledLimit, ratioText.c_str(),
                     failed ? (over ? "FAIL: over its limit" : "FAIL: slower than before") : "ok");
         if (againstBaseline) {
             m_measured.push_back({name, units});

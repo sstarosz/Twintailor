@@ -169,11 +169,11 @@ public:
     void print(const char* title,
                int frames) const {
         std::vector<std::pair<std::string, Seen>> rows(seen.begin(), seen.end());
-        std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) { return a.second.pixels > b.second.pixels; });
+        std::ranges::sort(rows, [](const auto& a, const auto& b) { return a.second.pixels > b.second.pixels; });
         std::printf("paint events per frame while %s:\n", title);
         for (std::size_t i = 0; i < rows.size() && i < 12; ++i) {
-            std::printf("   %-44s %5.1f paints, %9.0f pixels\n", rows[i].first.c_str(), rows[i].second.times / double(frames),
-                        rows[i].second.pixels / double(frames));
+            std::printf("   %-44s %5.1f paints, %9.0f pixels\n", rows[i].first.c_str(), rows[i].second.times / static_cast<double>(frames),
+                        static_cast<double>(rows[i].second.pixels) / static_cast<double>(frames));
         }
     }
 };

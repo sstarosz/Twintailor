@@ -27,13 +27,13 @@ struct Two {
 }  // namespace
 
 TEST_CASE("two edges are sewn once; the seam is changed and removed by commands") {
-    Two start;
+    const Two start;
     Editor editor(start.doc);
     const Seam side = Seam::between({start.front, start.a.right()}, {start.back, start.b.left()});
     const auto sewn = editor.run(AddSeam{side});
     REQUIRE(sewn.has_value());
     const auto again = editor.run(AddSeam{Seam{.a = side.b, .b = side.a}});
-    EXPECT((!again && again.error().find("already sewn") != std::string::npos && editor.document().seams().size() == 1),
+    EXPECT((!again && again.error().contains("already sewn") && editor.document().seams().size() == 1),
            "either side first, they are sewn already");
     Seam twisted = side;
     twisted.b = {twisted.b.front().turned()};
@@ -50,7 +50,7 @@ TEST_CASE("two edges are sewn once; the seam is changed and removed by commands"
 }
 
 TEST_CASE("a panel is sewn when a seam joins it") {
-    Two start;
+    const Two start;
     Document doc = start.doc;
     EXPECT((!sewn(doc, start.front)), "nothing is sewn yet");
     doc.add(Seam::between({start.front, start.a.right()}, {start.back, start.b.left()}));
@@ -65,7 +65,7 @@ TEST_CASE("instances are sewn as their sources are; with nothing to add it says 
     const auto copies = editor.run(DuplicatePanels{.panels = {start.front, start.back}, .how = Follow::Instance});
     REQUIRE(copies.has_value());
     const auto unsewn = editor.run(SewInstances{copies->panels});
-    EXPECT((!unsewn && unsewn.error().find("without seams") != std::string::npos), "the sources have no seams");
+    EXPECT((!unsewn && unsewn.error().contains("without seams")), "the sources have no seams");
 
     REQUIRE(editor.run(AddSeam{Seam::between({start.front, start.a.right()}, {start.back, start.b.left()})}));
     const auto sewn = editor.run(SewInstances{copies->panels});
@@ -87,7 +87,7 @@ TEST_CASE("a seam is switched off and on, each as one undo step; sewing its edge
     REQUIRE(editor.run(SwitchSeam{seam, false}));
     EXPECT((!editor.document().get(seam).on), "off");
     const auto again = editor.run(AddSeam{editor.document().get(seam)});
-    EXPECT((!again && again.error().find("switched off") != std::string::npos && editor.document().seams().size() == 1),
+    EXPECT((!again && again.error().contains("switched off") && editor.document().seams().size() == 1),
            "the same edges are not sewn twice, and the way back is named");
     REQUIRE(editor.run(SwitchSeam{seam, true}));
     EXPECT((editor.document().get(seam).on), "on");
@@ -109,7 +109,7 @@ TEST_CASE("how far a seam folds the cloth is set by a command, kept when the sea
     REQUIRE(editor.run(SetSeam{seam, editor.document().get(seam).turned()}));
     EXPECT((editor.document().get(seam).fold == 180.0), "a seam changed as a whole folds as it did");
     const auto refused = editor.run(FoldSeam{seam, 200.0});
-    EXPECT((!refused && refused.error().find("-180 to 180") != std::string::npos && editor.document().get(seam).fold == 180.0),
+    EXPECT((!refused && refused.error().contains("-180 to 180") && editor.document().get(seam).fold == 180.0),
            "200 degrees is refused, saying what fits");
     REQUIRE(editor.run(FoldSeam{.seam = seam, .opens = 120.0}));
     REQUIRE(editor.run(FoldSeam{.seam = seam, .hold = 0.5}));
@@ -120,7 +120,7 @@ TEST_CASE("how far a seam folds the cloth is set by a command, kept when the sea
     EXPECT((editor.document().get(seam).opens == 120.0 && editor.document().get(seam).hold == 0.5),
            "a seam changed as a whole opens and holds as it did");
     const auto tooFirm = editor.run(FoldSeam{.seam = seam, .hold = 1.5});
-    EXPECT((!tooFirm && tooFirm.error().find("0 to 1") != std::string::npos && editor.document().get(seam).hold == 0.5),
+    EXPECT((!tooFirm && tooFirm.error().contains("0 to 1") && editor.document().get(seam).hold == 0.5),
            "a hold of 1.5 is refused, saying what fits");
     EXPECT((editor.undo() && editor.undo() && editor.undo() && editor.undo() && editor.undo() && editor.document().get(seam).fold == 0.0),
            "and undone");

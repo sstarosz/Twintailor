@@ -22,7 +22,7 @@ TEST_CASE("a body made while someone watches ends at 1; called off, it is nothin
     const BodySurface surface = tests::limb({0, 10, 0}, {0, 150, 0}, 20, 20, 60);
     Progress watched;
     const Body made = bodyFrom(surface, &watched);
-    EXPECT(watched.done == 1.0f, "done");
+    EXPECT(watched.done == 1.0F, "done");
     EXPECT(distanceTo(made, {0, 80, 0}) < -3.0, "and a body");
     bool same = true;
     const Body plain = bodyFrom(surface);
@@ -91,7 +91,7 @@ TEST_CASE("the distance to a finger beside an arm runs on without a jump, from t
     constexpr double step = 0.01;
     double most = 0.0;
     for (int line = 0; line < 400; ++line) {
-        const Vec3 from{-4.0 + 0.4 * (line / 20), 98.0 + 0.2 * (line % 20), 3.0};
+        const Vec3 from{-4.0 + 0.4 * std::floor(line / 20.0), 98.0 + 0.2 * (line % 20), 3.0};
         for (const Vec3 way : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
             // Along the arm and across it, through the gap too.
             const Vec3 start = way.z > 0.0 ? from : from + Vec3{0, 0, 0.09 * (line % 37)};
@@ -193,7 +193,7 @@ TEST_CASE("a large surface that is inside out has a grid too, and one called off
     // From at once until after it is done, however fast the machine is.
     for (int stops = 0; stops < 16; ++stops) {
         Progress progress;
-        std::jthread later([&] { std::this_thread::sleep_for(takes * stops / 12), progress.stop = true; });
+        const std::jthread later([&] { std::this_thread::sleep_for(takes * stops / 12), progress.stop = true; });
         const double said = DistanceField(ball, &progress).contact(middle).distance;
         EXPECT((said > 1e6 || said == whole), "all of it or nothing");
     }

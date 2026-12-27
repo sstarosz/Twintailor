@@ -19,7 +19,7 @@ using namespace twintailor;
 TEST_CASE("what opens of the damaged trousers evaluates and meshes") {
     const auto trousers = session::samples()[6].build();
     const std::string text = toText(trousers);
-    REQUIRE(text.find("Instance") != std::string::npos);  // the trousers, with all they are made of
+    REQUIRE(text.contains("Instance"));  // the trousers, with all they are made of
 
     std::size_t opened = 0, meshed = 0;
     testing::forEachDamaged(

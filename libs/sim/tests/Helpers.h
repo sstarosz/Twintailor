@@ -46,12 +46,7 @@ inline bool watertight(const PanelMesh& mesh) {
             sides.insert(std::minmax(t[i], t[(i + 1) % 3]));
         }
     }
-    for (const auto& side : sides) {
-        if (sides.count(side) > 2) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(sides, [&](const auto& side) { return sides.count(side) <= 2; });
 }
 
 inline double longestSide(const PanelMesh& mesh) {
@@ -108,7 +103,7 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
         return point;
     };
     for (const Stitch& stitch : mesh.stitches) {
-        for (std::size_t by = 0; by < (stitch.under == 0.0 && stitch.lap == 0.0 ? 2 : 1); ++by) {
+        for (std::size_t by = 0; std::cmp_less(by, (stitch.under == 0.0 && stitch.lap == 0.0 ? 2 : 1)); ++by) {
             const Point a = placeOf({stitch.panelA, stitch.pointA}, by), b = placeOf({stitch.panelB, stitch.pointB}, by);
             if (a != b) {
                 joined[by][a] = b;

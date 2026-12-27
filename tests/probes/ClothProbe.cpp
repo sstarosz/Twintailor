@@ -362,7 +362,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
                        .pinned = {plate},
                        .bodyShown = false};
     }
-    if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
+    if (const auto* const strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
         PanelId band;
         Document document = documentOf(*strip, band);
         sim::Body nothing;
@@ -396,7 +396,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
     if (const FileError* error = std::get_if<FileError>(&opened)) {
         return std::unexpected(named + (error->line ? " line " + std::to_string(error->line) : std::string()) + ": " + error->message);
     }
-    SavedScene& scene = std::get<SavedScene>(opened);
+    auto& scene = std::get<SavedScene>(opened);
     std::shared_ptr<const sim::Body> body;
     if (scene.state.bodyHidden) {
         body = std::make_shared<const sim::Body>();
@@ -648,7 +648,7 @@ Ending drape(const Request& request,
     }
     if (particles) {
         for (const PanelId panel : garment.document.panels()) {
-            garment.document.setParticleDistance(panel, *particles);
+            garment.document.setParticleDistance(panel, particles);
         }
         label += ", particles " + std::to_string(*particles).substr(0, 4) + " cm";
     }
