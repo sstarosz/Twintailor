@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   layout:
-    name: Layout of the code, clang-format
+    name: clang-format
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -126,7 +126,7 @@ jobs:
   # Clang builds everything, for its warnings, with clang-tidy's checks on all C++; and apart from them its static
   # analyzer reads the libraries. Both in Debug. What only Windows compiles is not read here (docs/building.md).
   clang-tidy:
-    name: Linux, ${{ matrix.reads }}
+    name: ${{ matrix.reads }}
     strategy:
       fail-fast: false
       matrix:

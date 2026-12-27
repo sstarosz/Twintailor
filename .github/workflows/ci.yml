@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   windows-msvc:
-    name: Windows, MSVC, Release
+    name: Windows MSVC, build and tests
     runs-on: windows-2025
     timeout-minutes: 90
     env:

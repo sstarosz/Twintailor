@@ -13,7 +13,7 @@
 namespace twintailor {
 
 std::string versionLine() {
-    std::chrono::year_month_day day;
+    std::chrono::year_month_day day{};
     std::istringstream(__DATE__) >> std::chrono::parse("%b %d %Y", day);
     return std::format("Twintailor {} ({}), built {:%d-%m-%Y} {}", TWINTAILOR_VERSION, TWINTAILOR_COMMIT, day,
                        std::string_view(__TIME__).substr(0, 5));

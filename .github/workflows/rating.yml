@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   rate:
-    name: Rate the solver
+    name: physics rating
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
@@ -129,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   keep:
-    name: Add it to the history
+    name: physics rating, history
     needs: rate
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -166,7 +166,7 @@ jobs:
           exit 1
 
   tell:
-    name: Tell the pull request
+    name: physics rating, comment
     needs: rate
     # A pull request from a fork may not write: its answer is in the run's summary.
     if: github.ref != 'refs/heads/main' && !github.event.pull_request.head.repo.fork
