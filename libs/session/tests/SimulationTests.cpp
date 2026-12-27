@@ -19,7 +19,9 @@ using namespace twintailor::session;
 
 namespace {
 
-std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30, double particleDistance = 3) {
+std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc,
+                                             double width = 30,
+                                             double particleDistance = 3) {
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = Expr(width), .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
@@ -171,7 +173,8 @@ TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where
 namespace {
 
 // Runs until there has been a step; how many milliseconds that took.
-double untilItMoves(Simulation& simulation, ClothNews& news) {
+double untilItMoves(Simulation& simulation,
+                    ClothNews& news) {
     const auto began = std::chrono::steady_clock::now();
     simulation.run(true);
     while (news.time == 0.0 && std::chrono::steady_clock::now() - began < std::chrono::seconds(60)) {

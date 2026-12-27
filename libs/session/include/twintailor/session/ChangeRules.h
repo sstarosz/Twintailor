@@ -7,7 +7,8 @@ namespace twintailor::session {
 // An edit that was begun (Session::begin): what is run in it is one undo step.
 struct Edit {
     std::uint64_t number = 0;
-    friend bool operator==(const Edit&, const Edit&) = default;
+    friend bool operator==(const Edit&,
+                           const Edit&) = default;
 };
 
 // What a change may do to the document's problems.

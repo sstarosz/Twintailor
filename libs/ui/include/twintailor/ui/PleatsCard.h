@@ -32,7 +32,8 @@ public:
         bool hipLine = true;  // false for pleats on a curved edge, which fan out and have none: its fields are switched off
     };
     // Shows the card for these pleats, the count selected for typing.
-    void open(const session::Outcome::PleatsField& what, const Shown& shown);
+    void open(const session::Outcome::PleatsField& what,
+              const Shown& shown);
     // Marks the kind the pleats have, without saying it was chosen: a choice that was refused goes back.
     void showKind(Pleats::Kind kind) const;
     ValueField* countField() const { return m_count; }

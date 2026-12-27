@@ -5,7 +5,9 @@
 
 namespace twintailor::outline {
 
-Pattern rectangle(OpId op, double width, double height) {
+Pattern rectangle(OpId op,
+                  double width,
+                  double height) {
     const OpRef<Rect> names(op);
     Pattern pattern;
     pattern.vertices = {
@@ -23,7 +25,9 @@ Pattern rectangle(OpId op, double width, double height) {
     return pattern;
 }
 
-Pattern circle(OpId op, double radius, double sweep) {
+Pattern circle(OpId op,
+               double radius,
+               double sweep) {
     const OpRef<Circle> names(op);
     const Vec2 centre{0.0, 0.0};
     Pattern pattern;
@@ -49,7 +53,10 @@ Pattern circle(OpId op, double radius, double sweep) {
     return pattern;
 }
 
-Pattern ringSector(OpId op, double innerLength, double sweep, double depth) {
+Pattern ringSector(OpId op,
+                   double innerLength,
+                   double sweep,
+                   double depth) {
     const double angle = radians(sweep);
     const double inner = innerLength / angle;  // arc length = radius * angle
     const double outer = inner + depth;

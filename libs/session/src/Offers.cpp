@@ -32,7 +32,8 @@ constexpr std::array<Offered, 17> everything{{
 }};
 
 // The panel's latest line that is on, for what is made along one; none, and it is still to be chosen.
-LineRef latestLine(const Document& doc, PanelId panel) {
+LineRef latestLine(const Document& doc,
+                   PanelId panel) {
     LineRef latest{};
     for (const OpId op : doc.operations(panel)) {
         if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) {
@@ -43,7 +44,9 @@ LineRef latestLine(const Document& doc, PanelId panel) {
 }
 
 // What each starts as.
-OpData startOf(const Document& doc, PanelId panel, Offer offer) {
+OpData startOf(const Document& doc,
+               PanelId panel,
+               Offer offer) {
     switch (offer) {
     case Offer::Rectangle: return Rect{.width = 20_cm, .height = 20_cm};
     case Offer::Circle: return Circle{.radius = 20_cm};
@@ -76,7 +79,8 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
 
 }  // namespace
 
-std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
+std::vector<Offered> offersFor(const Document& doc,
+                               PanelId panel) {
     const bool empty = doc.operations(panel).empty();
     std::vector<Offered> offers;
     for (const Offered& offer : everything) {
@@ -87,7 +91,9 @@ std::vector<Offered> offersFor(const Document& doc, PanelId panel) {
     return offers;
 }
 
-Added addOffered(Document& doc, PanelId panel, Offer offer) {
+Added addOffered(Document& doc,
+                 PanelId panel,
+                 Offer offer) {
     const OpId added = std::visit([&](auto operation) { return OpId(doc.add(panel, std::move(operation))); }, startOf(doc, panel, offer));
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;

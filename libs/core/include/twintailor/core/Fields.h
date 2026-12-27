@@ -65,21 +65,25 @@ std::vector<ReferenceField> references(const OpData& operation);
 
 // An operation by its place in its panel and its own name, or its label when it has none: "2. Curve",
 // "3. Neck point".
-std::string layerName(OpId operation, const Document& doc);
+std::string layerName(OpId operation,
+                      const Document& doc);
 
 // What a reference points at, in words: "top edge of 1. Rectangle",
 // "mirrored bottom edge of 1. Rectangle", "line of 3. Line", a panel's name.
 // Says so when nothing is chosen yet or the target has been removed.
-std::string nameOf(const Reference& reference, const Document& doc);
+std::string nameOf(const Reference& reference,
+                   const Document& doc);
 
 // What an edge is called without saying which operation made it: "top edge", "mirrored top edge".
 // Empty when an operation that made it was removed.
-std::string edgeName(const EdgeRef& edge, const Document& doc);
+std::string edgeName(const EdgeRef& edge,
+                     const Document& doc);
 
 // A corner in few words, for a list: "top-left", "mirrored cut start", "added
 // point". Without its operation, so two corners may be called alike. Empty when
 // an operation that made it was removed.
-std::string shortName(const CornerRef& corner, const Document& doc);
+std::string shortName(const CornerRef& corner,
+                      const Document& doc);
 
 // An edge whose length is one of the operation's fields: a rectangle's top
 // edge and its Width. A view uses this to show what drives an edge.
@@ -89,6 +93,7 @@ struct Dimension {
 };
 
 // `id` is the operation's own id, needed to name its edges.
-std::vector<Dimension> dimensions(const OpData& operation, OpId id);
+std::vector<Dimension> dimensions(const OpData& operation,
+                                  OpId id);
 
 }  // namespace twintailor

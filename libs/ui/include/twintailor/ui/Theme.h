@@ -55,6 +55,7 @@ void apply(QApplication& app);
 QString textColour(const QColor& colour);
 // How every button of a card on the table looks, for the card's own style sheet, which the window's cannot
 // reach into: `card` and `apply` are the selectors of the card and of its apply button, "#dartApply".
-QString cardButtons(const QString& card, const QString& apply);
+QString cardButtons(const QString& card,
+                    const QString& apply);
 
 }  // namespace twintailor::ui::theme

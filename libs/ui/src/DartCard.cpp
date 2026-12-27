@@ -68,7 +68,8 @@ DartCard::DartCard(QWidget* parent) : CardFor("dart", "Dart · Enter keeps · Es
     shape->addStretch(1);
 }
 
-void DartCard::open(const session::Outcome::DartField& what, const Shown& shown) {
+void DartCard::open(const session::Outcome::DartField& what,
+                    const Shown& shown) {
     const std::vector<Field> limited = fields(Dart{});  // a pull stops at what the layer takes
     for (const auto& [field, id, text] : {std::tuple{m_width, what.width, shown.width},
                                           {m_height, what.height, shown.height},
@@ -87,7 +88,8 @@ void DartCard::open(const session::Outcome::DartField& what, const Shown& shown)
     openAt(*m_width);
 }
 
-void DartCard::showLegs(Dart::Legs legs, const QString& bow) {
+void DartCard::showLegs(Dart::Legs legs,
+                        const QString& bow) {
     if (m_bow->text() != bow) {
         const QSignalBlocker quiet(m_bow);
         m_bow->setText(bow);

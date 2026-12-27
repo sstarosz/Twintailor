@@ -21,7 +21,9 @@ class ActionLog {
 public:
     // Begins a log in `file` (UTF-8): `heading` is its first line and stays;
     // after it come the latest lines, at least `kept` of them.
-    ActionLog(std::string file, std::string heading, std::size_t kept = 500);
+    ActionLog(std::string file,
+              std::string heading,
+              std::size_t kept = 500);
 
     // Adds a line, with the seconds since the log began; line breaks become
     // spaces. What cannot be written is dropped: a log never stops the program.

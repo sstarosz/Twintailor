@@ -30,11 +30,16 @@ constexpr std::array<Offered, 6> axes{
     {{Axis::Y, "Y"}, {Axis::Z, "Z"}, {Axis::X, "X"}, {Axis::MinusY, "-Y"}, {Axis::MinusZ, "-Z"}, {Axis::MinusX, "-X"}}};
 
 Axis axisAt(const QComboBox* box) { return static_cast<Axis>(box->currentData().toInt()); }
-void choose(QComboBox* box, Axis axis) { box->setCurrentIndex(box->findData(static_cast<int>(axis))); }
+void choose(QComboBox* box,
+            Axis axis) {
+    box->setCurrentIndex(box->findData(static_cast<int>(axis)));
+}
 
 }  // namespace
 
-AvatarDialog::AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* parent)
+AvatarDialog::AvatarDialog(Vec3 fileSize,
+                           const AvatarImport& guess,
+                           QWidget* parent)
     : QDialog(parent), m_fileSize(fileSize), m_choice(guess) {
     setWindowTitle("Avatar");
     auto* rows = new QFormLayout(this);
@@ -95,7 +100,8 @@ AvatarDialog::AvatarDialog(Vec3 fileSize, const AvatarImport& guess, QWidget* pa
 
 double AvatarDialog::fileHeight() const { return sim::along(m_fileSize, m_choice.up); }
 
-void AvatarDialog::take(ValueField* field, const QString& text) {
+void AvatarDialog::take(ValueField* field,
+                        const QString& text) {
     const Document none;  // the numbers here are numbers: there are no parameters
     const std::variant<Expr, TextError> read = parseValue(text.toStdString(), field->unit(), none);
     if (const TextError* problem = std::get_if<TextError>(&read)) {
@@ -105,7 +111,8 @@ void AvatarDialog::take(ValueField* field, const QString& text) {
     use(field, valueOf(std::get<Expr>(read), Result{}).value_or(0.0));
 }
 
-void AvatarDialog::use(ValueField* field, double value) {
+void AvatarDialog::use(ValueField* field,
+                       double value) {
     const bool height = field == m_height;
     if (height && !(fileHeight() > 0.0)) {
         field->refuse("The body is flat this way up. Choose another up axis.");

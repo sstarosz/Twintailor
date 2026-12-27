@@ -19,28 +19,34 @@ struct Pleat;
 // The outline as a closed polygon, in order, with arcs broken into straight
 // pieces no further than `tolerance` from the true curve. The first point is
 // not repeated at the end.
-std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance = 0.01_cm);
+std::vector<Vec2> outlinePoints(const Pattern& pattern,
+                                double tolerance = 0.01_cm);
 
 // One edge as points from its start to its end, both included.
-std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double tolerance = 0.01_cm);
+std::vector<Vec2> edgePoints(const Pattern& pattern,
+                             const Edge& edge,
+                             double tolerance = 0.01_cm);
 
 // An internal line as points from its start to its end, both included: its two ends
 // when it is straight, an arc broken into straight pieces no further than `tolerance`
 // from the true curve when it bulges. A line trued across pressed pleats is where it
 // lies on the flat panel (InternalLine::flat), its arcs in pieces 0.01 cm close.
-std::vector<Vec2> linePoints(const InternalLine& line, double tolerance = 0.01_cm);
+std::vector<Vec2> linePoints(const InternalLine& line,
+                             double tolerance = 0.01_cm);
 
 // The point `t` of the way along an internal line (0 its start, 1 its end), on the line
 // as drawn: on a trued line, that is the line worn, near where it zigzags on the flat
 // panel. A handle there bends the line as drawn.
-Vec2 pointOnLine(const InternalLine& line, double t);
+Vec2 pointOnLine(const InternalLine& line,
+                 double t);
 
 // The place of an internal line that is furthest from the straight way between its ends,
 // where a handle bends it: its middle when it is straight or an arc.
 Vec2 topOfLine(const InternalLine& line);
 
 // The point halfway along an edge, on the edge itself.
-Vec2 midpoint(const Pattern& pattern, const Edge& edge);
+Vec2 midpoint(const Pattern& pattern,
+              const Edge& edge);
 
 // The smallest axis-aligned box around the outline; empty if there is none.
 std::optional<Bounds> bounds(const Pattern& pattern);
@@ -53,24 +59,30 @@ struct OutlinePoint {
     double along = 0.0;
     Vec2 position{};
 };
-std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point);
+std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern,
+                                             Vec2 point);
 
 // How far along one edge the point of it nearest to `point` is, by length: 0
 // at its start, 1 at its end. A view uses it to tell which end of an edge was
 // clicked.
-double fractionAlong(const Pattern& pattern, const Edge& edge, Vec2 point);
+double fractionAlong(const Pattern& pattern,
+                     const Edge& edge,
+                     Vec2 point);
 
 // The pattern turned `degrees` counter-clockwise about its origin: every
 // position moves, names and lengths stay. For placing a panel on the table.
-Pattern turned(const Pattern& pattern, double degrees);
+Pattern turned(const Pattern& pattern,
+               double degrees);
 
 // A free curve that follows an arc edge as closely as one cubic can (exact
 // enough up to about a quarter turn, rough for more). Empty for an edge
 // that is not an arc, or whose arc is a whole turn.
-std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge);
+std::optional<CubicCurve> cubicFromArc(const Pattern& pattern,
+                                       const Edge& edge);
 
 // Whether a point lies inside the outline.
-bool encloses(const Pattern& pattern, Vec2 point);
+bool encloses(const Pattern& pattern,
+              Vec2 point);
 
 // A pleat's three lines across the panel, each from the pleated edge through the
 // hip line to the side across: the visible fold, the inner fold halfway, and the
@@ -110,17 +122,21 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern);
 // degrees, the sign as the fold's: `angle` at its upper end (the left one of a level line), `opens`
 // degrees less at its lower, evenly between, and never more than 180 nor less than 0. Zero for a
 // line with no fold.
-double foldAngleAt(const InternalLine& line, Vec2 point);
+double foldAngleAt(const InternalLine& line,
+                   Vec2 point);
 // The same for a pleat's visible fold (`fold` 0) or its inner fold (1), as Pleat::pressed says:
 // its angle at the pleated edge, `opens` degrees less where the fold ends at the side across,
 // evenly along the fold between.
-double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point);
+double foldAngleAt(const Pleat& pleat,
+                   std::size_t fold,
+                   Vec2 point);
 
 // A stretch of an edge, as fractions of its length: 0 its start, 1 its end.
 struct EdgeSpan {
     double from = 0.0;
     double to = 0.0;
-    friend bool operator==(const EdgeSpan&, const EdgeSpan&) = default;
+    friend bool operator==(const EdgeSpan&,
+                           const EdgeSpan&) = default;
 };
 
 // A crease that folds the cloth right back across an edge: where it meets the edge, as a fraction of its length, and
@@ -131,7 +147,8 @@ struct FoldedBack {
 };
 
 // The creases that fold the cloth of an edge right back (160 degrees or more, held), in the order along it.
-std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge);
+std::vector<FoldedBack> foldedBack(const Pattern& pattern,
+                                   const Edge& edge);
 
 // The stretches of an edge that pleats fold away, so that they do not show when the
 // cloth is worn, in the order along the edge: on the pleated edge, and where the
@@ -139,6 +156,7 @@ std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge);
 // hem between the lines of one pleat is folded away whole. Creases that fold the
 // cloth right back (160 degrees or more, held) across the edge fold away what
 // they lay over itself: a knife pleat of two creases a depth apart, twice the depth.
-std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge);
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern,
+                                 const Edge& edge);
 
 }  // namespace twintailor

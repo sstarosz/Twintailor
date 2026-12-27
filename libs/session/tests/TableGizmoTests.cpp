@@ -13,7 +13,8 @@ namespace {
 // Two pixels to the cm, standing at (10, 20).
 constexpr double cmPerPixel = 0.5;
 constexpr double arrow = tableArrowPixels * cmPerPixel, ring = tableRingPixels * cmPerPixel;
-TableGizmo gizmo(GizmoMode mode, double angle = 0.0) {
+TableGizmo gizmo(GizmoMode mode,
+                 double angle = 0.0) {
     return {.mode = mode, .centre = {10.0, 20.0}, .angle = angle, .cmPerPixel = cmPerPixel};
 }
 

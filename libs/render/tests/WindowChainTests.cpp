@@ -51,7 +51,8 @@ TEST_CASE("a window asked for a size it does not quite have is not made anew wit
     EXPECT((chain.extent == vk::Extent2D(500, 300) && !chain.outgrown({500, 300})), "the window's new size");
 }
 
-TEST_CASE("a window's pictures that could not be made are made afresh the next time", "[breaks-rules]") {
+TEST_CASE("a window's pictures that could not be made are made afresh the next time",
+          "[breaks-rules]") {
     const std::unique_ptr<Card> card = openWindowCard();
     if (!card) {
         SKIP("No Vulkan on this machine.");
@@ -68,6 +69,7 @@ TEST_CASE("a window's pictures that could not be made are made afresh the next t
         chain.make(*card, {400, 300});
         SKIP("This driver makes one all the same.");
     } catch (const vk::SystemError&) {
+        SUCCEED("refused, as asked for");
     }
     // Making the new one retired the old one, which Vulkan takes for no other.
     EXPECT((!*chain.swapchain && chain.outgrown({400, 300})), "nothing is kept of the one before, and the next is made anew");

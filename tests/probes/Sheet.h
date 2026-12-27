@@ -24,14 +24,20 @@ struct Picture {
 // under them three level cuts through it seen from above, its front downwards: near the top, in the middle and
 // near the bottom. A bar in each part is 10 cm long. `start` is the cloth as it was arranged: with the drape
 // it says how much is shown, so that two builds draw the same case nearly as large.
-Picture pictureOf(const sim::ClothMesh& mesh, const sim::Placement& start, const sim::Placement& draped);
+Picture pictureOf(const sim::ClothMesh& mesh,
+                  const sim::Placement& start,
+                  const sim::Placement& draped);
 
 // False if the file cannot be written.
-bool writePng(const std::filesystem::path& file, const Picture& picture);
+bool writePng(const std::filesystem::path& file,
+              const Picture& picture);
 
 // A picture of any colours: rows from the top, four bytes a pixel (red, green, blue, alpha). What is seen
 // through is written as it is: the file has no alpha. False if the file cannot be written.
-bool writePng(const std::filesystem::path& file, int width, int height, std::span<const uint8_t> pixels);
+bool writePng(const std::filesystem::path& file,
+              int width,
+              int height,
+              std::span<const uint8_t> pixels);
 
 // A picture of a case drawn as the program's 3D view draws it (Views.h): what it shows and its file in the run's folder.
 struct SheetView {

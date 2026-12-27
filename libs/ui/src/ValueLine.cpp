@@ -22,7 +22,8 @@ constexpr int namesSaid = 3;
 
 // Between the dots the line gives round numbers, at least ten of them unless they are whole. How many there are to
 // one, and not how large each is: 14 / 10 is 1.4, and 14 * 0.1 is not.
-double stepsToOne(double span, const ValueField& field) {
+double stepsToOne(double span,
+                  const ValueField& field) {
     if (field.limits().whole) {
         return 1.0;
     }
@@ -31,7 +32,9 @@ double stepsToOne(double span, const ValueField& field) {
 
 }  // namespace
 
-ValueLine::ValueLine(ValueField& field, QWidget* parent) : QWidget(parent), m_field(field) {
+ValueLine::ValueLine(ValueField& field,
+                     QWidget* parent)
+    : QWidget(parent), m_field(field) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);

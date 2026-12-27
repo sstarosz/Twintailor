@@ -18,7 +18,8 @@ using namespace twintailor;
 static_assert(!isChosen(Reference{EdgeRef{}}) && !isChosen(Reference{CornerRef{}}) && !isChosen(Reference{LineRef{}}) &&
                   !isChosen(Reference{PanelId{}}),
               "nothing is chosen yet");
-static_assert(isChosen(Reference{LineRef{OpId{1}}}) && isChosen(Reference{PanelId{1}}), "something is");
+static_assert(isChosen(Reference{LineRef{OpId{1}}}) && isChosen(Reference{PanelId{1}}),
+              "something is");
 
 TEST_CASE("operations can be edited without knowing their type") {
     Document doc;

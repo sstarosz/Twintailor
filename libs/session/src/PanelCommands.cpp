@@ -16,20 +16,26 @@ namespace twintailor::session {
 namespace {
 
 // "front copy", or "front copy 2" if that is taken.
-std::string firstFreeName(const Document& doc, const std::string& wanted) {
+std::string firstFreeName(const Document& doc,
+                          const std::string& wanted) {
     const auto taken = [&](const std::string& name) { return panelNamed(doc, name); };
     return taken(wanted) ? firstFreeNumbered(wanted + " ", 2, taken) : wanted;
 }
 
 // The angle on the table of a panel that follows `source`: a copy and an instance are turned as the source is, a
 // mirrored instance the mirrored way, as its outline is the source's flipped about x = 0.
-double angleOfOneLike(const Document& doc, PanelId source, Follow how) {
+double angleOfOneLike(const Document& doc,
+                      PanelId source,
+                      Follow how) {
     const double angle = doc.get(source).angle;
     return how == Follow::MirroredInstance && angle != 0.0 ? -angle : angle;
 }
 
 // The box a panel that follows `source` takes up about its own origin, turned as it is on the table.
-std::optional<Bounds> boxOfOneLike(const Document& doc, const Result& shapes, PanelId source, Follow how) {
+std::optional<Bounds> boxOfOneLike(const Document& doc,
+                                   const Result& shapes,
+                                   PanelId source,
+                                   Follow how) {
     const std::optional<Bounds> box = bounds(turned(shapes[source], doc.get(source).angle));
     if (!box || how != Follow::MirroredInstance) {
         return box;
@@ -39,7 +45,10 @@ std::optional<Bounds> boxOfOneLike(const Document& doc, const Result& shapes, Pa
 
 // Where one panel that follows `source` goes: just right of it, with room to
 // spare. A mirrored panel's own left edge is the source's right one.
-Vec2 besideSource(const Document& doc, const Result& shapes, PanelId source, Follow how) {
+Vec2 besideSource(const Document& doc,
+                  const Result& shapes,
+                  PanelId source,
+                  Follow how) {
     const Panel& from = doc.get(source);
     double x = from.at.x + 30_cm;
     if (const std::optional<Bounds> box = boxOfOneLike(doc, shapes, source, how)) {
@@ -86,7 +95,9 @@ std::vector<Vec2> groupPlaces(const Document& doc,
 // that it stands where the table has it, as any new panel, if the source has no
 // place of its own, or its anchor is less than a quarter of its width, as it
 // is bent, from the middle: its mirror image would start inside it.
-std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result& shapes, PanelId source) {
+std::optional<Arrangement> mirrorImageInSpace(const Document& doc,
+                                              const Result& shapes,
+                                              PanelId source) {
     Arrangement from = doc.get(source).arrangement;
     const Pattern& outline = shapes[source];
     const std::optional<Bounds> box = bounds(outline);
@@ -112,7 +123,10 @@ struct OnSide {
 // Where a place on `panel`'s outline goes when the panel is split at `mirror`: a
 // place on the mirrored half is the same place on `instance`, whose edges are
 // the half's names flipped, as the mirror's images are.
-OnSide splitAt(OnEdge at, PanelId panel, OpId mirror, PanelId instance) {
+OnSide splitAt(OnEdge at,
+               PanelId panel,
+               OpId mirror,
+               PanelId instance) {
     if (at.edge.via.empty() || at.edge.via.back() != mirror) {
         return {panel, std::move(at)};
     }
@@ -122,7 +136,11 @@ OnSide splitAt(OnEdge at, PanelId panel, OpId mirror, PanelId instance) {
 
 // A stretch of `panel` split at `mirror`, in the parts it has on each side, walked
 // along the whole outline it had (`whole`).
-std::vector<SeamStretch> splitAt(const SeamStretch& stretch, const Pattern& whole, PanelId panel, OpId mirror, PanelId instance) {
+std::vector<SeamStretch> splitAt(const SeamStretch& stretch,
+                                 const Pattern& whole,
+                                 PanelId panel,
+                                 OpId mirror,
+                                 PanelId instance) {
     const auto onImage = [&](const EdgeRef& edge) { return !edge.via.empty() && edge.via.back() == mirror; };
     const auto index = [&](const EdgeRef& edge) -> std::optional<std::size_t> {
         const auto found = std::ranges::find(whole.edges, edge, &Edge::name);
@@ -159,7 +177,8 @@ std::vector<SeamStretch> splitAt(const SeamStretch& stretch, const Pattern& whol
 // with the half's outline as it is and the mirror's line `axis` in its coordinates.
 // The instance's outline is the half's flipped about x = 0, so the half's reflection
 // across the line is that flip turned, and moved.
-std::pair<Vec2, double> placeOfImage(const Panel& panel, const SymmetryAxis& axis) {
+std::pair<Vec2, double> placeOfImage(const Panel& panel,
+                                     const SymmetryAxis& axis) {
     const Vec2 along = axis.end - axis.start;
     const double turn = 2.0 * degrees(std::atan2(along.y, along.x)) - 180.0;
     const Vec2 flippedStart{-axis.start.x, axis.start.y};
@@ -175,7 +194,10 @@ std::pair<Vec2, double> placeOfImage(const Panel& panel, const SymmetryAxis& axi
 }
 
 // The source's last mirror switched off, and a mirrored instance in place of the half it made.
-std::expected<PanelId, std::string> splitAtMirror(Document& doc, const Result& before, PanelId source, const std::string& name) {
+std::expected<PanelId, std::string> splitAtMirror(Document& doc,
+                                                  const Result& before,
+                                                  PanelId source,
+                                                  const std::string& name) {
     const std::vector<OpId> mirrors = mirrorsOf(doc, source);
     if (mirrors.empty()) {
         return std::unexpected(doc.get(source).name + " has no mirror to split at: it is not mirrored, or its mirror is not applied last");
@@ -224,7 +246,8 @@ std::expected<PanelId, std::string> splitAtMirror(Document& doc, const Result& b
 
 }  // namespace
 
-std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Document& doc, const Result& before) const {
+std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Document& doc,
+                                                                         const Result& before) const {
     if (panels.empty()) {
         return std::unexpected("there is no panel to make another of");
     }
@@ -279,7 +302,8 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
     return done;
 }
 
-std::expected<Nothing, std::string> DeletePanels::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> DeletePanels::apply(Document& doc,
+                                                        const Result&) const {
     if (panels.empty()) {
         return std::unexpected("there is no panel to delete");
     }

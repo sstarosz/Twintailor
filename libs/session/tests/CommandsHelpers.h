@@ -29,7 +29,11 @@ struct Plain {
     }
 };
 
-inline double heightOf(const Editor& editor, PanelId panel, const CornerRef& corner) { return editor.shapes()[panel].position(corner).y; }
+inline double heightOf(const Editor& editor,
+                       PanelId panel,
+                       const CornerRef& corner) {
+    return editor.shapes()[panel].position(corner).y;
+}
 
 // Two rectangles 20 by 10 cm, side by side on the table: 0 to 20 and 40 to 60.
 struct Two {

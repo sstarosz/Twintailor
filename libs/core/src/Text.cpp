@@ -29,7 +29,9 @@ constexpr int mostParts = 200;
 // Recursive descent. Each level returns nothing after recording an error.
 class Parser {
 public:
-    Parser(std::string_view text, const Document& doc) : m_text(text), m_doc(doc) {}
+    Parser(std::string_view text,
+           const Document& doc)
+        : m_text(text), m_doc(doc) {}
 
     std::variant<Expr, TextError> run() {
         std::optional<Expr> result = sum();
@@ -47,16 +49,17 @@ private:
     // One step of arithmetic, by the sign that stands for it.
     struct Step {
         char sign;
-        Expr (*join)(const Expr&, const Expr&);
+        Expr (*join)(const Expr&,
+                     const Expr&);
     };
 
-    std::optional<Expr> sum() { return chain(&Parser::product, {'+', operator+}, {'-', operator-});
-    }
-    std::optional<Expr> product() { return chain(&Parser::unary, {'*', operator*}, {'/', operator/});
-    }
+    std::optional<Expr> sum() { return chain(&Parser::product, {'+', operator+}, {'-', operator-}); }
+    std::optional<Expr> product() { return chain(&Parser::unary, {'*', operator*}, {'/', operator/}); }
 
     // Parts joined by either of two steps, taken from the left: a - b - c is (a - b) - c.
-    std::optional<Expr> chain(std::optional<Expr> (Parser::*part)(), Step one, Step other) {
+    std::optional<Expr> chain(std::optional<Expr> (Parser::*part)(),
+                              Step one,
+                              Step other) {
         std::optional<Expr> left = (this->*part)();
         while (left) {
             const Step* step = take(one.sign) ? &one : take(other.sign) ? &other : nullptr;
@@ -246,7 +249,8 @@ using Kind = ExprNode::Kind;
 
 // A number to so many decimals, without the zeros that say nothing: 26.00 is
 // 26, and 66.70 is 66.7.
-std::string rounded(double value, int decimals) {
+std::string rounded(double value,
+                    int decimals) {
     std::string out = std::format("{:.{}f}", value, decimals);
     if (out.contains('.')) {
         while (out.back() == '0') {
@@ -284,14 +288,18 @@ int binding(const ExprNode& n) {
     }
 }
 
-std::string written(const ExprNode& n, const Document& doc);
+std::string written(const ExprNode& n,
+                    const Document& doc);
 
-std::string writtenChild(const ExprNode& child, int needed, const Document& doc) {
+std::string writtenChild(const ExprNode& child,
+                         int needed,
+                         const Document& doc) {
     const std::string text = written(child, doc);
     return binding(child) < needed ? std::format("({})", text) : text;
 }
 
-std::string written(const ExprNode& n, const Document& doc) {
+std::string written(const ExprNode& n,
+                    const Document& doc) {
     // Two sides with a sign between them; each is bracketed if it binds looser than `left` or `right`.
     const auto joined = [&](char sign, int left, int right) {
         return std::format("{} {} {}", writtenChild(*n.a, left, doc), sign, writtenChild(*n.b, right, doc));
@@ -324,11 +332,19 @@ bool canBeTypedInFormulas(std::string_view name) {
     return std::ranges::all_of(name, allowed) && !std::ranges::contains(taken, name);
 }
 
-std::variant<Expr, TextError> parseExpr(std::string_view text, const Document& doc) { return Parser(text, doc).run(); }
+std::variant<Expr, TextError> parseExpr(std::string_view text,
+                                        const Document& doc) {
+    return Parser(text, doc).run();
+}
 
-std::string formatExpr(const Expr& expr, const Document& doc) { return written(ExprAccess::node(expr), doc); }
+std::string formatExpr(const Expr& expr,
+                       const Document& doc) {
+    return written(ExprAccess::node(expr), doc);
+}
 
-std::variant<Expr, TextError> parseValue(std::string_view text, Unit unit, const Document& doc) {
+std::variant<Expr, TextError> parseValue(std::string_view text,
+                                         Unit unit,
+                                         const Document& doc) {
     std::size_t start = std::min(text.find_first_not_of(' '), text.size());
     if (text.substr(start).starts_with('=')) {
         ++start;
@@ -345,7 +361,8 @@ std::variant<Expr, TextError> parseValue(std::string_view text, Unit unit, const
     return read;
 }
 
-std::string formatNumber(double value, Unit unit) {
+std::string formatNumber(double value,
+                         Unit unit) {
     switch (unit) {
     case Unit::Length: return rounded(value, 2);
     case Unit::Angle: return rounded(value, 1);
@@ -365,7 +382,8 @@ std::string_view unitSymbol(Unit unit) {
     return "";
 }
 
-std::string formatValue(double value, Unit unit) {
+std::string formatValue(double value,
+                        Unit unit) {
     // A degree sign sits on the number; a word or a per cent sign is a space apart.
     const std::string_view symbol = unitSymbol(unit);
     if (symbol.empty()) {
@@ -374,7 +392,9 @@ std::string formatValue(double value, Unit unit) {
     return formatNumber(value, unit) + (unit == Unit::Angle ? "" : " ") + std::string(symbol);
 }
 
-std::string formatChange(double from, double to, Unit unit) {
+std::string formatChange(double from,
+                         double to,
+                         Unit unit) {
     const double by = to - from;
     return formatValue(from, unit) + (by < 0.0 ? " \u2212 " : " + ") + formatValue(std::abs(by), unit) + " = " + formatValue(to, unit);
 }

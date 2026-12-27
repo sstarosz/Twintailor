@@ -32,7 +32,9 @@ namespace {
 // A measurement's row: it tells when the pointer comes onto it and leaves it.
 class PointedRow : public QWidget {
 public:
-    PointedRow(std::function<void(bool)> pointed, QWidget* parent) : QWidget(parent), m_pointed(std::move(pointed)) {}
+    PointedRow(std::function<void(bool)> pointed,
+               QWidget* parent)
+        : QWidget(parent), m_pointed(std::move(pointed)) {}
 
 protected:
     void enterEvent(QEnterEvent* event) override {
@@ -50,7 +52,10 @@ private:
 
 // A widget of the row that shows `id`; null if none does.
 template <class Row, class Id, class Part>
-Part* partOf(const std::vector<Row>& rows, Id id, Id Row::* key, Part* Row::* part) {
+Part* partOf(const std::vector<Row>& rows,
+             Id id,
+             Id Row::* key,
+             Part* Row::* part) {
     const Row* row = findBy(rows, id, key);
     return row ? row->*part : nullptr;
 }
@@ -182,7 +187,8 @@ QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const {
     return partOf(m_measures, measurement, &MeasureRow::measurement, &MeasureRow::bin);
 }
 
-void ParametersPanel::show(const Document& doc, const Result& shapes) {
+void ParametersPanel::show(const Document& doc,
+                           const Result& shapes) {
     showMeasurements(doc);
     const std::vector<Param> parameters = doc.parameters();
     // The rows are made again only when the list itself changed.

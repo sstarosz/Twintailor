@@ -25,7 +25,8 @@ constexpr const char* noMemory = "There is not enough memory for this change, so
 
 // Panels that have an outline and no place in space yet get one. Pieces only
 // used as a base are never in space.
-void placeNewPanels(Document& doc, const Result& shapes) {
+void placeNewPanels(Document& doc,
+                    const Result& shapes) {
     for (const PanelResult& shape : shapes.panels) {
         if (!doc.contains(shape.panel)) {
             continue;
@@ -44,7 +45,10 @@ void placeNewPanels(Document& doc, const Result& shapes) {
 // Moves each reshaped panel's anchor, and its place on the table, with the
 // sewn edges that kept their length (Grows::AwayFromSeams, and the sewn panels
 // of Grows::InPlaceUnlessSewn).
-void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, Grows grows) {
+void keepSeamsInPlace(Document& doc,
+                      const Result& before,
+                      const Result& after,
+                      Grows grows) {
     for (const PanelResult& now : after.panels) {
         if (!doc.contains(now.panel) || now.pattern.vertices.empty()) {
             continue;
@@ -76,7 +80,8 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
 }
 
 // A problem and where it is, in words.
-std::string inWords(const Error& error, const Document& changed) {
+std::string inWords(const Error& error,
+                    const Document& changed) {
     if (const Param* parameter = std::get_if<Param>(&error.where)) {
         return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
     }
@@ -90,7 +95,10 @@ std::string inWords(const Error& error, const Document& changed) {
 // Whether the place of a problem worked before the change: a parameter without a problem, or a panel
 // with an outline and without one. A panel that had no outline, or a problem already, did not: mending
 // it may bring out what else is wrong with it.
-bool worked(const Error& error, const Document& changed, const Document& from, const Result& before) {
+bool worked(const Error& error,
+            const Document& changed,
+            const Document& from,
+            const Result& before) {
     if (const Param* parameter = std::get_if<Param>(&error.where)) {
         return from.contains(*parameter) && !before.failed(*parameter);
     }
@@ -108,7 +116,10 @@ bool worked(const Error& error, const Document& changed, const Document& from, c
 
 // Why a change is refused, in words; empty if it is not. It is when something that worked has a problem
 // after it, or when there are more problems than before.
-std::optional<std::string> refusal(const Result& after, const Document& changed, const Result& before, const Document& from) {
+std::optional<std::string> refusal(const Result& after,
+                                   const Document& changed,
+                                   const Result& before,
+                                   const Document& from) {
     for (const Error& error : after.errors) {
         if (worked(error, changed, from, before)) {
             return inWords(error, changed);
@@ -129,7 +140,9 @@ std::optional<std::string> refusal(const Result& after, const Document& changed,
 
 // A layer the change adds that does not work itself is not added, whatever else the change may break: a line
 // across a hole, a cut that keeps nothing. What it breaks further on is the honest result of adding it.
-std::optional<std::string> newLayerFails(const Result& after, const Document& changed, const Document& from) {
+std::optional<std::string> newLayerFails(const Result& after,
+                                         const Document& changed,
+                                         const Document& from) {
     for (const Error& error : after.errors) {
         if (const OpId* layer = std::get_if<OpId>(&error.where); layer && changed.contains(*layer) && !from.contains(*layer)) {
             return inWords(error, changed);
@@ -139,7 +152,8 @@ std::optional<std::string> newLayerFails(const Result& after, const Document& ch
 }
 
 // Why a change is refused that gives an exact copy a layer of its own: it is changed only in its source.
-std::optional<std::string> exactCopyGrows(const Document& changed, const Document& from) {
+std::optional<std::string> exactCopyGrows(const Document& changed,
+                                          const Document& from) {
     for (const PanelId panel : changed.panels()) {
         if (!from.contains(panel)) {
             continue;
@@ -171,7 +185,8 @@ std::shared_ptr<const Result> outlinesOf(const Document& doc) {
 }
 
 // A measurement that a formula used is gone from `next`, or is another length.
-bool usedMeasurementChanged(const Result& before, const Document& next) {
+bool usedMeasurementChanged(const Result& before,
+                            const Document& next) {
     return std::ranges::any_of(before.measurements, [&](const MeasurementValue& was) {
         return was.used && (!next.contains(was.measurement) || next.get(was.measurement).eased() != was.length);
     });
@@ -270,12 +285,15 @@ auto whole(const std::function<void(Document&)>& verb) {
 
 }  // namespace
 
-std::expected<void, std::string> Editor::alone(const Verb& verb, ChangeRules rules) {
+std::expected<void, std::string> Editor::alone(const Verb& verb,
+                                               ChangeRules rules) {
     m_open.reset();
     return make(m_document, m_shapes, verb, rules, true);
 }
 
-std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, ChangeRules rules) {
+std::expected<void, std::string> Editor::added(Edit edit,
+                                               const Verb& verb,
+                                               ChangeRules rules) {
     Open* const open = openOf(edit);
     if (!open) {
         return std::unexpected(editIsOver);
@@ -289,7 +307,9 @@ std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, Chan
     return made;
 }
 
-std::expected<void, std::string> Editor::shown(Edit edit, const Verb& verb, ChangeRules rules) {
+std::expected<void, std::string> Editor::shown(Edit edit,
+                                               const Verb& verb,
+                                               ChangeRules rules) {
     Open* const open = openOf(edit);
     if (!open) {
         return std::unexpected(editIsOver);
@@ -305,11 +325,14 @@ std::expected<void, std::string> Editor::shown(Edit edit, const Verb& verb, Chan
     return made;
 }
 
-std::expected<void, std::string> Editor::change(const std::function<void(Document&)>& verb, ChangeRules rules) {
+std::expected<void, std::string> Editor::change(const std::function<void(Document&)>& verb,
+                                                ChangeRules rules) {
     return alone(whole(verb), rules);
 }
 
-std::expected<void, std::string> Editor::change(Edit edit, const std::function<void(Document&)>& verb, ChangeRules rules) {
+std::expected<void, std::string> Editor::change(Edit edit,
+                                                const std::function<void(Document&)>& verb,
+                                                ChangeRules rules) {
     return added(edit, whole(verb), rules);
 }
 
@@ -359,7 +382,8 @@ bool Editor::undo() { return goTo(m_undo, m_redo); }
 
 bool Editor::redo() { return goTo(m_redo, m_undo); }
 
-bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
+bool Editor::goTo(std::vector<Kept>& from,
+                  std::vector<Kept>& to) {
     m_open.reset();
     if (from.empty()) {
         return false;

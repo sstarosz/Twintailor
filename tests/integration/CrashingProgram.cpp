@@ -31,7 +31,8 @@ int deeper(int depth) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     if (argc != 3) {
         return 2;
     }

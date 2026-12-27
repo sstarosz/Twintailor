@@ -26,6 +26,8 @@
             "inherits": "x64-win-msvc2026",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "cacheVariables": {
+                "TWINTAILOR_BUILD_TESTS": "ON",
+                "TWINTAILOR_WINDOW": "ON",
                 "TWINTAILOR_CLANG_TIDY": "CHANGED",
                 "TWINTAILOR_ANALYZE_SINCE": "origin/main"
             }

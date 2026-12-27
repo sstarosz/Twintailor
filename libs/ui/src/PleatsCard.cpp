@@ -74,7 +74,8 @@ PleatsCard::PleatsCard(QWidget* parent) : CardFor("pleats", "Pleats · Enter kee
     folds->addStretch(1);
 }
 
-void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& shown) {
+void PleatsCard::open(const session::Outcome::PleatsField& what,
+                      const Shown& shown) {
     const std::vector<Field> limited = fields(Pleats{});  // a pull stops at what the layer takes, and a count is whole
     for (const auto& [field, id, text] : {std::tuple{m_count, what.count, shown.count},
                                           {m_depth, what.depth, shown.depth},

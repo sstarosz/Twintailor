@@ -20,13 +20,16 @@ namespace {
 
 constexpr double smoothing = 2.0;  // cm: the surface's direction at a spot is taken from this far around
 
-bool there(const BodySurface& body, std::uint32_t triangle) {
+bool there(const BodySurface& body,
+           std::uint32_t triangle) {
     return triangle < body.triangles.size() &&
            std::ranges::all_of(body.triangles[triangle], [&](std::uint32_t i) { return i < body.points.size(); });
 }
 
 // Which way the surface faces around a place: the faces near it, weighted by their area.
-Vec3 outwardAt(const BodySurface& body, Vec3 at, Vec3 face) {
+Vec3 outwardAt(const BodySurface& body,
+               Vec3 at,
+               Vec3 face) {
     Vec3 sum = face;
     for (const auto& [a, b, c] : body.triangles) {
         const Vec3 p = body.points[a];
@@ -44,7 +47,8 @@ Vec3 outwardAt(const BodySurface& body, Vec3 at, Vec3 face) {
 // A crossing of the cutting plane, to know it again from the triangle beside it.
 struct Place {
     long long x, y, z;
-    friend bool operator==(const Place&, const Place&) = default;
+    friend bool operator==(const Place&,
+                           const Place&) = default;
 };
 struct PlaceHash {
     std::size_t operator()(const Place& p) const {
@@ -55,7 +59,9 @@ struct PlaceHash {
 
 // The loop the surface makes where the plane through `at` that faces along `across` cuts it: the one
 // that passes `at`, drawn tight round its outside.
-Tape cutThrough(const BodySurface& body, Vec3 at, Vec3 across) {
+Tape cutThrough(const BodySurface& body,
+                Vec3 at,
+                Vec3 across) {
     std::vector<double> side(body.points.size());
     std::ranges::transform(body.points, side.begin(), [&](Vec3 p) { return dot(p - at, across); });
 
@@ -157,7 +163,8 @@ Tape cutThrough(const BodySurface& body, Vec3 at, Vec3 across) {
 
 }  // namespace
 
-std::optional<Vec3> placeOf(const BodySurface& body, const SurfaceSpot& spot) {
+std::optional<Vec3> placeOf(const BodySurface& body,
+                            const SurfaceSpot& spot) {
     if (!there(body, spot.triangle)) {
         return std::nullopt;
     }
@@ -166,7 +173,9 @@ std::optional<Vec3> placeOf(const BodySurface& body, const SurfaceSpot& spot) {
     return first + (body.points[b] - first) * spot.u + (body.points[c] - first) * spot.v;
 }
 
-std::optional<Tape> tapeRound(const BodySurface& body, const SurfaceSpot& spot, TapeLie lie) {
+std::optional<Tape> tapeRound(const BodySurface& body,
+                              const SurfaceSpot& spot,
+                              TapeLie lie) {
     const std::optional<Vec3> at = placeOf(body, spot);
     if (!at) {
         return std::nullopt;
@@ -207,7 +216,9 @@ std::optional<Tape> tapeRound(const BodySurface& body, const SurfaceSpot& spot, 
     return best;
 }
 
-std::optional<Tape> tapeThrough(const BodySurface& body, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
+std::optional<Tape> tapeThrough(const BodySurface& body,
+                                const std::vector<SurfaceSpot>& spots,
+                                TapeLie lie) {
     if (lie == TapeLie::Along) {
         return tapeAlong(body, spots);
     }
@@ -234,7 +245,10 @@ constexpr int mostSweeps = 400;               // times every point is slid along
 constexpr double settled = 1e-7;              // cm: sliding has stopped when no point moves more than this
 constexpr std::uint32_t nowhere = 0xFFFFFFFFU;
 
-double apart(Vec3 a, Vec3 b) { return length(a - b); }
+double apart(Vec3 a,
+             Vec3 b) {
+    return length(a - b);
+}
 
 // The triangles that meet at each point of the body.
 class Around {
@@ -269,7 +283,9 @@ public:
     }
     // The triangles that have both points: the one or two beside an edge.
     template <class Each>
-    void beside(std::uint32_t a, std::uint32_t b, const Each& each) const {
+    void beside(std::uint32_t a,
+                std::uint32_t b,
+                const Each& each) const {
         for (const std::uint32_t t : of(a)) {
             if (std::ranges::contains(m_body.triangles[t], b)) {
                 each(t);
@@ -286,7 +302,8 @@ private:
 struct Key {
     std::uint32_t a = 0, b = 0;
     std::uint8_t k = 0;
-    friend bool operator==(const Key&, const Key&) = default;
+    friend bool operator==(const Key&,
+                           const Key&) = default;
     bool corner() const { return a == b; }
 };
 struct KeyHash {
@@ -297,17 +314,23 @@ struct KeyHash {
 };
 
 // How many pieces the edge between two points is cut into.
-int partsOf(const BodySurface& body, std::uint32_t a, std::uint32_t b) {
+int partsOf(const BodySurface& body,
+            std::uint32_t a,
+            std::uint32_t b) {
     return std::clamp(static_cast<int>(std::ceil(apart(body.points[a], body.points[b]) / longestPiece)), fewestParts, mostParts);
 }
 
 Key cornerOf(std::uint32_t point) { return {point, point, 0}; }
-Key cutOf(const BodySurface& body, std::uint32_t one, std::uint32_t other, int k) {
+Key cutOf(const BodySurface& body,
+          std::uint32_t one,
+          std::uint32_t other,
+          int k) {
     return one < other ? Key{one, other, static_cast<std::uint8_t>(k)}
                        : Key{other, one, static_cast<std::uint8_t>(partsOf(body, one, other) - k)};
 }
 
-Vec3 placeOfKey(const BodySurface& body, const Key& key) {
+Vec3 placeOfKey(const BodySurface& body,
+                const Key& key) {
     if (key.corner()) {
         return body.points[key.a];
     }
@@ -316,7 +339,9 @@ Vec3 placeOfKey(const BodySurface& body, const Key& key) {
 
 // Every point of the search on a triangle's outline.
 template <class Each>
-void outlineOf(const BodySurface& body, const std::array<std::uint32_t, 3>& triangle, const Each& each) {
+void outlineOf(const BodySurface& body,
+               const std::array<std::uint32_t, 3>& triangle,
+               const Each& each) {
     for (std::size_t i = 0; i < 3; ++i) {
         each(cornerOf(triangle[i]));
         const std::uint32_t one = triangle[i], other = triangle[(i + 1) % 3];
@@ -327,7 +352,8 @@ void outlineOf(const BodySurface& body, const std::array<std::uint32_t, 3>& tria
     }
 }
 
-bool onOutline(const Key& key, const std::array<std::uint32_t, 3>& triangle) {
+bool onOutline(const Key& key,
+               const std::array<std::uint32_t, 3>& triangle) {
     const auto has = [&](std::uint32_t point) { return std::ranges::contains(triangle, point); };
     return has(key.a) && has(key.b);
 }
@@ -467,7 +493,8 @@ std::optional<std::vector<Vec3>> shortestWay(const BodySurface& body,
 
 }  // namespace
 
-std::optional<Tape> tapeAlong(const BodySurface& body, const std::vector<SurfaceSpot>& spots) {
+std::optional<Tape> tapeAlong(const BodySurface& body,
+                              const std::vector<SurfaceSpot>& spots) {
     if (spots.size() < 2) {
         return std::nullopt;
     }

@@ -8,8 +8,10 @@ AccessModifierOffset: -4
 PointerAlignment: Left
 QualifierAlignment: Left
 ReferenceAlignment: Pointer
-# Where the parameters of a function do not fit on one line, each has its own, under the first.
-BinPackParameters: OnePerLine
+# Each parameter of a function on its own line, under the first. Needs clang-format 23.
+PackParameters:
+  BinPack: UseBreakAfter
+  BreakAfter: 1
 AlignAfterOpenBracket: Align
 AllowAllParametersOfDeclarationOnNextLine: false
 PenaltyReturnTypeOnItsOwnLine: 1000

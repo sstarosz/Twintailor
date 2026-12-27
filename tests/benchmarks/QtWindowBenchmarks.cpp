@@ -73,7 +73,10 @@ void frame(MainWindow& window) {
     QApplication::processEvents();
 }
 
-void mouse(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButtons held) {
+void mouse(QWidget* widget,
+           QEvent::Type type,
+           QPointF at,
+           Qt::MouseButtons held) {
     QMouseEvent event(type, at, widget->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, held, Qt::NoModifier);
     QApplication::sendEvent(widget, &event);
 }
@@ -101,7 +104,8 @@ std::shared_ptr<const Avatar> detailedAvatar() {
 
 // The cloth playing on such a body: every frame has new cloth to draw and the
 // same body, which must cost little however detailed it is.
-void onADetailedAvatar(MainWindow& window, perf::Report& report) {
+void onADetailedAvatar(MainWindow& window,
+                       perf::Report& report) {
     Document doc = skirt();
     doc.setAvatar(detailedAvatar());
     window.open(std::move(doc), "detailed");
@@ -124,7 +128,8 @@ void onADetailedAvatar(MainWindow& window, perf::Report& report) {
 // nothing, so each kind is timed by itself: how many there are of each depends
 // on how long a sleep of Windows lasts (4 ms or 15.6 ms), which other programs
 // decide.
-void clothOnItsOwnThread(MainWindow& window, perf::Report& report) {
+void clothOnItsOwnThread(MainWindow& window,
+                         perf::Report& report) {
     perf::Frames fresh, same;
     const auto timed = [&] {
         const double before = window.session().cloth().time;
@@ -151,7 +156,8 @@ public:
         long long pixels = 0;
     };
     std::map<std::string, Seen> seen;
-    bool eventFilter(QObject* object, QEvent* event) override {
+    bool eventFilter(QObject* object,
+                     QEvent* event) override {
         if (event->type() == QEvent::Paint && object->isWidgetType()) {
             const QRect area = static_cast<QPaintEvent*>(event)->region().boundingRect();
             Seen& one = seen[std::string(object->metaObject()->className()) + "#" + object->objectName().toStdString()];
@@ -160,7 +166,8 @@ public:
         }
         return false;
     }
-    void print(const char* title, int frames) const {
+    void print(const char* title,
+               int frames) const {
         std::vector<std::pair<std::string, Seen>> rows(seen.begin(), seen.end());
         std::ranges::sort(rows, [](const auto& a, const auto& b) { return a.second.pixels > b.second.pixels; });
         std::printf("paint events per frame while %s:\n", title);
@@ -181,7 +188,10 @@ struct Halves {
     perf::Frames change, tick, paint;
 };
 template <class Move>
-perf::Frames dragged(MainWindow& window, int frames, Move move, Halves* split = nullptr) {
+perf::Frames dragged(MainWindow& window,
+                     int frames,
+                     Move move,
+                     Halves* split = nullptr) {
     perf::Frames spent;
     for (int i = 0; i < frames + 3; ++i) {
         double moving = 0.0, ticking = 0.0, painting = 0.0;
@@ -213,7 +223,8 @@ struct Run {
     Halves halves;
 };
 template <class Once>
-Run bestOf(int runs, Once once) {
+Run bestOf(int runs,
+           Once once) {
     Run best = once();
     for (int i = 1; i < runs; ++i) {
         if (Run now = once(); now.frames.mean() < best.frames.mean()) {
@@ -226,7 +237,10 @@ Run bestOf(int runs, Once once) {
 // The halves of a drag as rows of their own. The move (the change and showing
 // it in every dock) is what the docks' work shows in, so it is held to the
 // baseline; the other two only to a limit.
-void reportHalves(perf::Report& report, const std::string& of, const Halves& halves, double moveLimit) {
+void reportHalves(perf::Report& report,
+                  const std::string& of,
+                  const Halves& halves,
+                  double moveLimit) {
     report.record(of + ": the move, the change shown in every dock", moveLimit, halves.change.mean());
     report.record(of + ": the frame's tick, the session catches up", 16.0, halves.tick.mean(), false);
     report.record(of + ": the frame's painting", 16.0, halves.paint.mean(), false);
@@ -234,7 +248,10 @@ void reportHalves(perf::Report& report, const std::string& of, const Halves& hal
 
 // A corner of the front panel, dragged on the table. Its frames; the document
 // must have changed on most of them, or the drag missed the corner.
-perf::Frames cornerDragged(MainWindow& window, perf::Report& report, const std::string& what, Halves* split = nullptr) {
+perf::Frames cornerDragged(MainWindow& window,
+                           perf::Report& report,
+                           const std::string& what,
+                           Halves* split = nullptr) {
     TableView* table = window.table();
     const PanelId front = window.session().document().panels().front();
     window.select(front);
@@ -257,7 +274,9 @@ perf::Frames cornerDragged(MainWindow& window, perf::Report& report, const std::
 }
 
 // A panel dragged on the table.
-perf::Frames panelDragged(MainWindow& window, perf::Report& report, const std::string& what) {
+perf::Frames panelDragged(MainWindow& window,
+                          perf::Report& report,
+                          const std::string& what) {
     TableView* table = window.table();
     const PanelId front = window.session().document().panels().front();
     window.select(front);
@@ -279,7 +298,9 @@ perf::Frames panelDragged(MainWindow& window, perf::Report& report, const std::s
 // shows it again in each dock, the table and the 3D view; each is timed here
 // as the window calls it, so that the dearest can be found. They are not
 // added up: some are not made again when nothing they show has changed.
-void phases(MainWindow& window, perf::Report& report, const std::string& of) {
+void phases(MainWindow& window,
+            perf::Report& report,
+            const std::string& of) {
     std::printf("-- where the time of one change goes: %s, 1600 x 900 --\n", of.c_str());
     window.resize(1600, 900);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
@@ -329,7 +350,8 @@ void phases(MainWindow& window, perf::Report& report, const std::string& of) {
 
 // Whether the cloth and its meshes have a thread of their own is chosen as a window is made. So another window takes the
 // place of `window`, with the same document, size and layout. Not one beside it: two windows slow each other's drawing.
-void makeAgain(std::optional<MainWindow>& window, session::Threading threading) {
+void makeAgain(std::optional<MainWindow>& window,
+               session::Threading threading) {
     Document document = window->session().document();
     const QSize size = window->size();
     ViewLayout shown = ViewLayout::SideBySide;
@@ -353,7 +375,8 @@ void makeAgain(std::optional<MainWindow>& window, session::Threading threading) 
 // The same things on a 4K picture (3840 x 2160 pixels: the owner's display).
 // The off-screen platform has a device pixel ratio of 1, so the size is set in
 // pixels, which costs the picture the same.
-void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
+void atFourK(std::optional<MainWindow>& made,
+             perf::Report& report) {
     MainWindow& window = *made;
     std::printf("-- 4K (3840 x 2160) --\n");
     window.resize(3840, 2160);
@@ -459,7 +482,8 @@ void atFourK(std::optional<MainWindow>& made, perf::Report& report) {
 
 // The trousers (the sample), the largest one: four panels, two of them
 // instances, and eight seams. Where one change's time goes there.
-void trousers(MainWindow& window, perf::Report& report) {
+void trousers(MainWindow& window,
+              perf::Report& report) {
     window.open(session::samples()[6].build(), "trousers");
     for (int i = 0; i < 400 && (window.session().mesh()->panels.empty() || !window.session().bodyReady()); ++i) {
         frame(window);
@@ -470,7 +494,8 @@ void trousers(MainWindow& window, perf::Report& report) {
 
 // A T-shirt body (the sample) as the owner works on it: a panel carried in 3D
 // with the move gizmo, and a parameter dragged.
-void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
+void tshirt(std::optional<MainWindow>& made,
+            perf::Report& report) {
     MainWindow& window = *made;
     std::printf("-- a T-shirt, as it is worked on --\n");
     Document shirt = session::samples()[5].build();
@@ -571,7 +596,8 @@ void tshirt(std::optional<MainWindow>& made, perf::Report& report) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     perf::Report report(argc, argv);
     if (!report.worthRunning()) {
         return 0;

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,7 +21,8 @@ namespace twintailor::session::testing {
 namespace {
 
 template <class T>
-std::size_t count(const Document& doc, PanelId panel) {
+std::size_t count(const Document& doc,
+                  PanelId panel) {
     std::size_t n = 0;
     for (const OpId op : doc.operations(panel)) {
         n += std::holds_alternative<T>(doc.get(op));
@@ -29,7 +31,8 @@ std::size_t count(const Document& doc, PanelId panel) {
 }
 
 template <class T>
-const T& last(const Document& doc, PanelId panel) {
+const T& last(const Document& doc,
+              PanelId panel) {
     const T* found = nullptr;
     for (const OpId op : doc.operations(panel)) {
         if (const T* t = std::get_if<T>(&doc.get(op))) {
@@ -41,7 +44,11 @@ const T& last(const Document& doc, PanelId panel) {
 }
 
 // A drag as a window reports it: begun, moved once, ended.
-inline void drag(Drafting& drafting, Session& session, auto gesture, double dx, double dy) {
+inline void drag(Drafting& drafting,
+                 Session& session,
+                 auto gesture,
+                 double dx,
+                 double dy) {
     gesture.by = {}, gesture.phase = DragPhase::Begin;
     drafting.handle(session, gesture);
     gesture.by = {dx, dy}, gesture.phase = DragPhase::Continue;
@@ -1544,8 +1551,7 @@ TEST_CASE(
                 return pleat;
             }
         }
-        FAIL("the second pleat is there");
-        return Pleat{};
+        throw std::runtime_error("the second pleat is there");
     };
 
     Outcome opened = drafting.handle(session, EditCrease{skirt.front, skirt.pleats.fold(2)});

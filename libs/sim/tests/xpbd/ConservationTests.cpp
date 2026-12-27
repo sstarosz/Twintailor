@@ -43,7 +43,8 @@ constexpr double stepsASecond = 60.0;
 uint32_t alongSide(double particles) { return static_cast<uint32_t>(std::lround(side / particles)); }
 
 // A square sheet with a particle every `particles` cm.
-PanelMesh sheet(double particles, double weight = 200.0) {
+PanelMesh sheet(double particles,
+                double weight = 200.0) {
     PanelMesh panel;
     panel.particleDistance = particles;
     panel.weight = weight;
@@ -67,7 +68,8 @@ PanelMesh sheet(double particles, double weight = 200.0) {
 }
 
 // The same sheet with a crease down its middle.
-PanelMesh creased(double particles, double angle) {
+PanelMesh creased(double particles,
+                  double angle) {
     PanelMesh panel = sheet(particles);
     const uint32_t n = alongSide(particles), row = n + 1;
     panel.creases.emplace_back();
@@ -143,7 +145,8 @@ Body noBody() {
 }
 
 // The cloth is sewn already, so that it is not held up to be sewn.
-Solver loose(const ClothMesh& mesh, Drape drape) {
+Solver loose(const ClothMesh& mesh,
+             Drape drape) {
     for (uint32_t panel = 0; panel < mesh.panels.size(); ++panel) {
         drape.draped.push_back(panel);
     }
@@ -158,7 +161,8 @@ struct Fallen {
     double mostEnergy = 0.0;  // after any step
 };
 
-Fallen fall(Solver& solver, int steps) {
+Fallen fall(Solver& solver,
+            int steps) {
     const Body body = noBody();
     Fallen fallen;
     fallen.before = whole(solver);
@@ -180,12 +184,14 @@ double shaken(uint32_t of) {
     return static_cast<double>((of ^ (of >> 16U)) % 10007U) / 10007.0 - 0.5;
 }
 
-Vec3 anyWay(uint32_t particle, double fast) {
+Vec3 anyWay(uint32_t particle,
+            double fast) {
     return Vec3{shaken(3 * particle), shaken(3 * particle + 1), shaken(3 * particle + 2)} * fast;
 }
 
 // How many pairs of triangles without a common particle go through each other, counted one by one.
-std::size_t crossings(const ClothMesh& mesh, const Solver& solver) {
+std::size_t crossings(const ClothMesh& mesh,
+                      const Solver& solver) {
     const std::vector<Vec3>& at = SolverParts::cloth(solver).at;
     std::vector<std::array<uint32_t, 3>> faces;
     uint32_t first = 0;
@@ -373,7 +379,8 @@ TEST_CASE("a sheet thrown at a held one does not go through it") {
 }
 
 // Known not to hold (docs/known-limits.md): in 3 of the 12 starts of the wide crease. The tag is to go when it is cured.
-TEST_CASE("a crease that shuts on a loose sheet leaves no cloth through cloth", "[!mayfail]") {
+TEST_CASE("a crease that shuts on a loose sheet leaves no cloth through cloth",
+          "[!mayfail]") {
     const double angle = GENERATE(120.0, 175.0);
     int through = 0;
     constexpr int starts = 12;

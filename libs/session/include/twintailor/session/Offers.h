@@ -39,7 +39,8 @@ struct Offered {
 };
 
 // What the list offers for this panel now: shapes when it has no operation yet, else changes.
-std::vector<Offered> offersFor(const Document& doc, PanelId panel);
+std::vector<Offered> offersFor(const Document& doc,
+                               PanelId panel);
 
 struct Added {
     OpId operation;

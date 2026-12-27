@@ -20,8 +20,14 @@ using PicturePoint = Vec2;
 // A 4 by 4 matrix, column after column, as the shaders read it.
 struct Matrix {
     std::array<float, 16> values{};
-    constexpr float& at(int row, int column) { return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)]; }
-    constexpr float at(int row, int column) const { return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)]; }
+    constexpr float& at(int row,
+                        int column) {
+        return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)];
+    }
+    constexpr float at(int row,
+                       int column) const {
+        return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)];
+    }
 };
 
 struct Ray {
@@ -50,15 +56,19 @@ public:
     double distance = 400.0;       // cm from the target
     double fieldOfView = 35.0;     // degrees, top to bottom
 
-    void orbit(double dxPixels, double dyPixels);
+    void orbit(double dxPixels,
+               double dyPixels);
     // Moves the target with the mouse, so that what is under it stays under it.
-    void pan(double dxPixels, double dyPixels, double viewHeightPixels);
+    void pan(double dxPixels,
+             double dyPixels,
+             double viewHeightPixels);
     // Nearer (factor below 1) or farther (above 1).
     void dolly(double factor);
     // Everything in the box in view of a picture of this size, seen from where
     // the camera looks now: by its height, or from farther off when the picture
     // is too narrow for its sides.
-    void frame(const Bounds3& box, ViewSize size);
+    void frame(const Bounds3& box,
+               ViewSize size);
 
     Vec3 eye() const;
     Vec3 toEye() const;  // the unit direction from the target to the eye
@@ -67,8 +77,10 @@ public:
 };
 
 // The ray from the eye through a place in the picture.
-Ray rayThrough(const View& view, PicturePoint at);
+Ray rayThrough(const View& view,
+               PicturePoint at);
 // Where a point in space is drawn; empty when it is behind the camera.
-std::optional<PicturePoint> pictureOf(const View& view, Vec3 point);
+std::optional<PicturePoint> pictureOf(const View& view,
+                                      Vec3 point);
 
 }  // namespace twintailor::render

@@ -61,7 +61,9 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
     return own;
 }
 
-std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
+std::optional<OpRef<Bezier>> curveOf(const Document& doc,
+                                     PanelId panel,
+                                     const EdgeRef& edge) {
     std::optional<OpRef<Bezier>> found;
     for (const OpId op : doc.operations(panel)) {
         if (const Bezier* bezier = std::get_if<Bezier>(&doc.get(op))) {
@@ -73,7 +75,9 @@ std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const E
     return found;
 }
 
-std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
+std::optional<OpRef<Curve>> arcOf(const Document& doc,
+                                  PanelId panel,
+                                  const EdgeRef& edge) {
     std::optional<OpRef<Curve>> found;
     for (const OpId op : doc.operations(panel)) {
         if (!doc.enabled(op)) {
@@ -89,7 +93,8 @@ std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const Edge
     return found;
 }
 
-std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape, const Edge& edge) {
+std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape,
+                                                                  const Edge& edge) {
     const Vec2 start = shape.vertices[edge.start].position, end = shape.vertices[edge.end].position;
     const auto tenth = [](double v) { return std::round(v * 10.0) / 10.0; };
     if (edge.arc) {

@@ -19,7 +19,8 @@ constexpr std::size_t tShirtBody = 5;  // its place in session::samples()
 
 }  // namespace
 
-int run(int argc, char** argv) {
+int run(int argc,
+        char** argv) {
     Application app(argc, argv);
     // A crash writes a dump, once the window has said where (keepRecoveryIn).
     session::catchCrashes();

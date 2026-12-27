@@ -24,7 +24,11 @@ struct OnePanel {
     }
 };
 
-double width(const Editor& editor, PanelId panel, OpRef<Rect> rect) { return editor.shapes()[panel].length(rect.bottom()); }
+double width(const Editor& editor,
+             PanelId panel,
+             OpRef<Rect> rect) {
+    return editor.shapes()[panel].length(rect.bottom());
+}
 
 }  // namespace
 

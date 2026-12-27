@@ -20,7 +20,8 @@ namespace twintailor::outline {
 namespace {
 
 // The place on the outline nearest to `point`, if the point is on the outline.
-std::optional<Place> locate(const Pattern& p, Vec2 point) {
+std::optional<Place> locate(const Pattern& p,
+                            Vec2 point) {
     const std::optional<Place> found = nearest(p, point);
     if (!found || length(point - pointAt(p, p.edges[found->edge], found->along)) >= 1e-5) {
         return std::nullopt;
@@ -30,7 +31,9 @@ std::optional<Place> locate(const Pattern& p, Vec2 point) {
 
 // Makes sure there is a vertex at `where` and returns its index. Splitting
 // an edge gives both halves the original name; a cut keeps only one of them.
-uint32_t splitAt(Pattern& p, Place where, const CornerRef& name) {
+uint32_t splitAt(Pattern& p,
+                 Place where,
+                 const CornerRef& name) {
     const Edge whole = p.edges[where.edge];
     const Vec2 point = pointAt(p, whole, where.along);
     if (length(point - startOf(p, whole)) < tolerance) {
@@ -51,7 +54,9 @@ uint32_t splitAt(Pattern& p, Place where, const CornerRef& name) {
 }
 
 // The edges walked from vertex `begin` forward around the outline to `finish`.
-std::vector<Edge> chain(const Pattern& p, uint32_t begin, uint32_t finish) {
+std::vector<Edge> chain(const Pattern& p,
+                        uint32_t begin,
+                        uint32_t finish) {
     std::vector<Edge> edges;
     const std::size_t count = p.edges.size();
     const auto i = static_cast<std::size_t>(std::ranges::find(p.edges, begin, &Edge::start) - p.edges.begin());
@@ -84,13 +89,18 @@ void compact(Pattern& p) {
     p.vertices = std::move(kept);
 }
 
-Vec2 reflect(Vec2 point, Vec2 a, Vec2 unitAlong) {
+Vec2 reflect(Vec2 point,
+             Vec2 a,
+             Vec2 unitAlong) {
     const Vec2 v = point - a;
     return a + unitAlong * (2.0 * dot(v, unitAlong)) - v;
 }
 
 // Whether a straight edge runs on along the line through `a`, the way `unitAlong` points.
-bool runsAlong(const Pattern& p, const Edge& e, Vec2 a, Vec2 unitAlong) {
+bool runsAlong(const Pattern& p,
+               const Edge& e,
+               Vec2 a,
+               Vec2 unitAlong) {
     if (e.arc || e.cubic) {
         return false;
     }
@@ -101,7 +111,9 @@ bool runsAlong(const Pattern& p, const Edge& e, Vec2 a, Vec2 unitAlong) {
 
 // An axis that a new mirror reflects onto its own line, as one crossing the new
 // axis at a right angle is, goes on into the image.
-void reachIntoImage(SymmetryAxis& axis, Vec2 a, Vec2 unitAlong) {
+void reachIntoImage(SymmetryAxis& axis,
+                    Vec2 a,
+                    Vec2 unitAlong) {
     const Vec2 start = axis.start;
     const Vec2 own = normalized(axis.end - start);
     const std::array<Vec2, 4> ends{start, axis.end, reflect(start, a, unitAlong), reflect(axis.end, a, unitAlong)};
@@ -115,7 +127,8 @@ void reachIntoImage(SymmetryAxis& axis, Vec2 a, Vec2 unitAlong) {
 
 }  // namespace
 
-Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves) {
+Problem moveCorners(Pattern& pattern,
+                    const std::vector<CornerMove>& moves) {
     const auto moved = [&](uint32_t vertex) { return std::ranges::contains(moves, vertex, &CornerMove::vertex); };
     for (const Edge& e : pattern.edges) {
         if (wholeTurn(e) && (moved(e.start) || moved(e.end))) {
@@ -161,7 +174,10 @@ namespace {
 // curve is `wanted` long. Its length has no closed form, so the slide is found by halving. Moving the two ends
 // apart makes the curve longer and longer, while bringing them together makes it shorter only down to a least
 // length, about as long as its handles reach: the slide that is found is the one nearest to where the ends are.
-Problem setCurveLength(Pattern& pattern, std::size_t index, double wanted, double startShare) {
+Problem setCurveLength(Pattern& pattern,
+                       std::size_t index,
+                       double wanted,
+                       double startShare) {
     const Edge edge = pattern.edges[index];
     const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
     const double now = length(end - start);
@@ -231,7 +247,10 @@ Problem setCurveLength(Pattern& pattern, std::size_t index, double wanted, doubl
 
 }  // namespace
 
-Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength::Keeping keeping) {
+Problem setLength(Pattern& pattern,
+                  std::size_t index,
+                  double wanted,
+                  SetLength::Keeping keeping) {
     const Edge& edge = pattern.edges[index];
     if (edge.seam) {
         return "this edge is the closing slit of a whole ring, which is not an edge of the cloth and has no length";
@@ -258,7 +277,10 @@ Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength:
                                 });
 }
 
-Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetLength::Keeping keeping) {
+Problem setLineLength(Pattern& pattern,
+                      const LineRef& line,
+                      double wanted,
+                      SetLength::Keeping keeping) {
     if (!pattern.contains(line)) {
         return "the line to give a length is not there: an earlier layer may have removed it, or it was made after this layer";
     }
@@ -303,7 +325,9 @@ double riseOf(const InternalLine& line) { return -cross(normalized(line.end - li
 
 }  // namespace
 
-Problem scale(Pattern& pattern, double x, double y) {
+Problem scale(Pattern& pattern,
+              double x,
+              double y) {
     const bool evenly = std::abs(x - y) < 1e-12;
     if (!evenly && std::ranges::any_of(pattern.edges, [](const Edge& e) { return wholeTurn(e); })) {
         return "a whole circle can only be scaled evenly: give x and y the same scale, or change its radius instead";
@@ -351,7 +375,11 @@ Problem scale(Pattern& pattern, double x, double y) {
     return std::nullopt;
 }
 
-Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const CornerRef& corner, const EdgeRef& after) {
+Problem addPoint(Pattern& pattern,
+                 const EdgeRef& edge,
+                 double along,
+                 const CornerRef& corner,
+                 const EdgeRef& after) {
     const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
     if (found == pattern.edges.end()) {
         return "the edge to add a point to does not exist; an earlier operation may have removed it";
@@ -366,7 +394,13 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
     return std::nullopt;
 }
 
-Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, double depth, double bulge, const DartNames& names) {
+Problem dart(Pattern& pattern,
+             const EdgeRef& edge,
+             double from,
+             double to,
+             double depth,
+             double bulge,
+             const DartNames& names) {
     const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
     if (found == pattern.edges.end()) {
         return "the edge to put a dart in does not exist; an earlier operation may have removed it";
@@ -488,7 +522,10 @@ void followCorners(Pattern& pattern) {
 namespace {
 
 // Where the segments a-b and c-d cross, as how far along a-b: nothing when they are parallel or do not meet.
-std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
+std::optional<double> crossing(Vec2 a,
+                               Vec2 b,
+                               Vec2 c,
+                               Vec2 d) {
     const Vec2 r = b - a, s = d - c;
     const double denominator = r.x * s.y - r.y * s.x;
     if (std::abs(denominator) < 1e-12) {
@@ -550,7 +587,9 @@ namespace {}  // namespace
 namespace {
 
 // Whether a point is inside the outline `loop` of the pattern, or on it.
-bool insideOrOn(const Pattern& pattern, const std::vector<Vec2>& loop, Vec2 p) {
+bool insideOrOn(const Pattern& pattern,
+                const std::vector<Vec2>& loop,
+                Vec2 p) {
     for (std::size_t i = 0; i < loop.size(); ++i) {
         if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) {
             return true;
@@ -564,7 +603,9 @@ bool insideOrOn(const Pattern& pattern, const std::vector<Vec2>& loop, Vec2 p) {
 namespace {
 
 // Whether a place is in the opening of one of these darts: inside the smallest convex shape round its corners.
-bool inADart(const Pattern& pattern, std::span<const OpId> darts, Vec2 p) {
+bool inADart(const Pattern& pattern,
+             std::span<const OpId> darts,
+             Vec2 p) {
     for (const OpId id : darts) {
         const OpRef<Dart> dart(id);
         std::vector<Vec2> corners;
@@ -601,7 +642,9 @@ bool inADart(const Pattern& pattern, std::span<const OpId> darts, Vec2 p) {
 
 }  // namespace
 
-bool lineStaysInside(const Pattern& pattern, const InternalLine& line, std::span<const OpId> darts) {
+bool lineStaysInside(const Pattern& pattern,
+                     const InternalLine& line,
+                     std::span<const OpId> darts) {
     const std::vector<Vec2> loop = outlinePoints(pattern);
     if (loop.size() < 3) {
         return false;
@@ -740,7 +783,8 @@ PleatWays waysOf(const Pleat& pleat) {
 // Where a point lies with the pressed pleats folded shut, moved along their edge: each pleat's cloth goes
 // back under the face before its visible fold and out again, and what lies past a pleat moves back by its
 // width. Empty for a point above a pressed pleat's hip line, where its lines slant.
-std::optional<Vec2> pressedAt(const Pattern& pattern, Vec2 point) {
+std::optional<Vec2> pressedAt(const Pattern& pattern,
+                              Vec2 point) {
     for (const Pleat& pleat : pattern.pleats | std::views::reverse) {
         const PleatWays ways = waysOf(pleat);
         if (!ways.pressed) {
@@ -773,7 +817,9 @@ struct Trued {
 // The shape, given as points from its start to its end and drawn straight or as an arc rising `bulge`
 // between them, trued. Empty when it is left as it is: it crosses no pressed pleat's line below its hip line,
 // it crosses one above it, an end or a crossing lies where the pleats cannot be folded, or it is so already.
-std::optional<Trued> trued(const Pattern& pattern, const std::vector<Vec2>& shape, std::optional<double> bulge) {
+std::optional<Trued> trued(const Pattern& pattern,
+                           const std::vector<Vec2>& shape,
+                           std::optional<double> bulge) {
     constexpr double reach = 1e4;  // cm: further than any panel is wide
     struct Crossing {
         double at = 0.0;  // how far along the shape, 0 to 1
@@ -946,7 +992,8 @@ namespace {
 
 // The way a pleat's line runs from its top on the pleated edge: square to the edge, or along the radius for a
 // pleat that fans out. Into the panel for pleats as they were made; a mirror's image has it the other way.
-Vec2 downFrom(const Pleat& pleat, Vec2 top) {
+Vec2 downFrom(const Pleat& pleat,
+              Vec2 top) {
     return pleat.centre ? normalized(top - *pleat.centre) : leftOf(normalized(pleat.end - pleat.start));
 }
 
@@ -1010,7 +1057,8 @@ namespace {
 constexpr double leastArea = 0.01;  // square cm: less is a line, not cloth
 
 // The area a loop of edges closes, its curves followed; above 0 counter-clockwise.
-double areaInside(const Pattern& pattern, const std::vector<Edge>& loop) {
+double areaInside(const Pattern& pattern,
+                  const std::vector<Edge>& loop) {
     double twice = 0.0;
     for (const Edge& edge : loop) {
         const std::vector<Vec2> along = edgePoints(pattern, edge);
@@ -1131,7 +1179,8 @@ struct Side {
     std::size_t first = 0;
     std::size_t pieces = 1;
 };
-Side sideOf(const Pattern& pattern, std::size_t index) {
+Side sideOf(const Pattern& pattern,
+            std::size_t index) {
     const std::size_t count = pattern.edges.size();
     const Edge& named = pattern.edges[index];
     const Vec2 unitAlong = normalized(endOf(pattern, named) - startOf(pattern, named));
@@ -1148,7 +1197,8 @@ Side sideOf(const Pattern& pattern, std::size_t index) {
 
 }  // namespace
 
-std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge) {
+std::vector<std::size_t> cornersOfSide(const Pattern& pattern,
+                                       const EdgeRef& edge) {
     const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
     if (found == pattern.edges.end() || found->arc || found->cubic ||
         length(endOf(pattern, *found) - startOf(pattern, *found)) < tolerance) {
@@ -1162,7 +1212,9 @@ std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& ed
     return corners;
 }
 
-Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
+Problem mirror(Pattern& pattern,
+               const EdgeRef& axis,
+               OpId mirrorOp) {
     const std::size_t count = pattern.edges.size();
     const auto found = std::ranges::find(pattern.edges, axis, &Edge::name);
     if (found == pattern.edges.end()) {

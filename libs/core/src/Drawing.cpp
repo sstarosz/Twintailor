@@ -11,7 +11,8 @@ namespace twintailor {
 namespace {
 
 // How many straight pieces stand in for an edge.
-int piecesFor(const Edge& e, double tolerance) {
+int piecesFor(const Edge& e,
+              double tolerance) {
     if (e.cubic) {
         return 48;
     }
@@ -30,7 +31,9 @@ constexpr double acrossAtMost = 0.2;      // of a straight edge's way along a cr
 
 }  // namespace
 
-std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double tolerance) {
+std::vector<Vec2> edgePoints(const Pattern& pattern,
+                             const Edge& edge,
+                             double tolerance) {
     const int pieces = piecesFor(edge, tolerance);
     std::vector<Vec2> points;
     for (int i = 0; i <= pieces; ++i) {
@@ -39,7 +42,8 @@ std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double to
     return points;
 }
 
-std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
+std::vector<Vec2> outlinePoints(const Pattern& pattern,
+                                double tolerance) {
     std::vector<Vec2> points;
     for (const Edge& e : pattern.edges) {
         const int pieces = piecesFor(e, tolerance);
@@ -50,7 +54,8 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
     return points;
 }
 
-Vec2 pointOnLine(const InternalLine& line, double t) {
+Vec2 pointOnLine(const InternalLine& line,
+                 double t) {
     if (t <= 0.0) {
         return line.start;
     }
@@ -86,7 +91,8 @@ Vec2 topOfLine(const InternalLine& line) {
     return pointOnLine(line, 0.5);
 }
 
-std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
+std::vector<Vec2> linePoints(const InternalLine& line,
+                             double tolerance) {
     if (!line.flat.empty()) {
         return line.flat;
     }
@@ -104,11 +110,15 @@ std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
     return points;
 }
 
-Vec2 midpoint(const Pattern& pattern, const Edge& edge) { return outline::pointAt(pattern, edge, 0.5); }
+Vec2 midpoint(const Pattern& pattern,
+              const Edge& edge) {
+    return outline::pointAt(pattern, edge, 0.5);
+}
 
 std::optional<Bounds> bounds(const Pattern& pattern) { return bounds(outlinePoints(pattern)); }
 
-std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point) {
+std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern,
+                                             Vec2 point) {
     const std::optional<outline::Place> found = outline::nearest(pattern, point);
     if (!found) {
         return std::nullopt;
@@ -117,7 +127,9 @@ std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point)
     return OutlinePoint{edge.name, found->along, outline::pointAt(pattern, edge, found->along)};
 }
 
-double fractionAlong(const Pattern& pattern, const Edge& edge, Vec2 point) {
+double fractionAlong(const Pattern& pattern,
+                     const Edge& edge,
+                     Vec2 point) {
     const std::vector<Vec2> points = edgePoints(pattern, edge);
     double whole = 0.0, before = 0.0, nearest = -1.0;
     for (std::size_t i = 1; i < points.size(); ++i) {
@@ -133,7 +145,8 @@ double fractionAlong(const Pattern& pattern, const Edge& edge, Vec2 point) {
     return whole > 0.0 ? before / whole : 0.0;
 }
 
-bool encloses(const Pattern& pattern, Vec2 point) {
+bool encloses(const Pattern& pattern,
+              Vec2 point) {
     const std::vector<Vec2> polygon = outlinePoints(pattern);
     bool inside = false;
     for (std::size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
@@ -145,7 +158,8 @@ bool encloses(const Pattern& pattern, Vec2 point) {
     return inside;
 }
 
-std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge) {
+std::optional<CubicCurve> cubicFromArc(const Pattern& pattern,
+                                       const Edge& edge) {
     if (!edge.arc || outline::wholeTurn(edge)) {
         return std::nullopt;
     }
@@ -159,7 +173,8 @@ std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge)
     return CubicCurve{start + heading(start) * reach, end - heading(end) * reach};
 }
 
-Pattern turned(const Pattern& pattern, double degrees) {
+Pattern turned(const Pattern& pattern,
+               double degrees) {
     if (degrees == 0.0) {
         return pattern;
     }
@@ -267,7 +282,8 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
     return lines;
 }
 
-double foldAngleAt(const InternalLine& line, Vec2 point) {
+double foldAngleAt(const InternalLine& line,
+                   Vec2 point) {
     if (!line.fold) {
         return 0.0;
     }
@@ -278,7 +294,9 @@ double foldAngleAt(const InternalLine& line, Vec2 point) {
     return std::copysign(std::clamp(std::abs(line.fold->angle) - line.fold->opens * share, 0.0, 180.0), line.fold->angle);
 }
 
-double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
+double foldAngleAt(const Pleat& pleat,
+                   std::size_t fold,
+                   Vec2 point) {
     const PleatLines lines = linesOf(pleat);
     const std::array<Vec2, 3>& line = fold == 0 ? lines.fold : lines.inner;
     // How far along the fold, from the pleated edge through the hip line: on the stretch the point is nearest to.
@@ -299,7 +317,9 @@ double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
 namespace {
 
 // Whether a point lies on an edge, its ends included, whatever its shape.
-bool liesOn(const Pattern& pattern, const Edge& edge, Vec2 p) {
+bool liesOn(const Pattern& pattern,
+            const Edge& edge,
+            Vec2 p) {
     if (length(p - pattern.vertices[edge.start].position) < 1e-5 || length(p - pattern.vertices[edge.end].position) < 1e-5) {
         return true;
     }
@@ -309,7 +329,8 @@ bool liesOn(const Pattern& pattern, const Edge& edge, Vec2 p) {
 
 }  // namespace
 
-std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge) {
+std::vector<FoldedBack> foldedBack(const Pattern& pattern,
+                                   const Edge& edge) {
     if (edge.seam) {
         return {};
     }
@@ -340,7 +361,8 @@ std::vector<FoldedBack> foldedBack(const Pattern& pattern, const Edge& edge) {
     return folds;
 }
 
-std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern,
+                                 const Edge& edge) {
     if (edge.seam) {
         return {};
     }

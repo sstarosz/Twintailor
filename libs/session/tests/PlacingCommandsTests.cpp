@@ -16,7 +16,10 @@ using namespace twintailor::session::testing;
 
 namespace {
 
-bool close(double a, double b) { return std::abs(a - b) < 1e-9; }
+bool close(double a,
+           double b) {
+    return std::abs(a - b) < 1e-9;
+}
 
 }  // namespace
 

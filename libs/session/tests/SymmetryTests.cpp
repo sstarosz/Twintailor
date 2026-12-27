@@ -27,7 +27,10 @@ struct Quarter {
     }
 };
 
-bool near(Vec2 a, Vec2 b) { return length(a - b) < 1e-9; }
+bool near(Vec2 a,
+          Vec2 b) {
+    return length(a - b) < 1e-9;
+}
 
 }  // namespace
 

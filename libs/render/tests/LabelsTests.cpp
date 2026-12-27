@@ -18,7 +18,8 @@ namespace {
 Point pointOf(Vec3 v) { return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; }
 
 // A label of this text at the middle of the camera's view.
-Label saying(std::string text, Beside beside = Beside::Below) {
+Label saying(std::string text,
+             Beside beside = Beside::Below) {
     return Label{.places = {{0.0F, 100.0F, 0.0F}}, .facing = {}, .text = std::move(text), .colour = {1.0F, 1.0F, 1.0F}, .beside = beside};
 }
 
@@ -36,7 +37,8 @@ struct Box {
     double width() const { return right - left; }
     double height() const { return bottom - top; }
 };
-Box drawnBox(const Surface& surface, const View& view) {
+Box drawnBox(const Surface& surface,
+             const View& view) {
     Box box;
     for (const Point& p : surface.points) {
         const std::optional<PicturePoint> at = pictureOf(view, {p.x, p.y, p.z});

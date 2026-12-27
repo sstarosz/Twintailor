@@ -21,7 +21,9 @@ CornerCard::CornerCard(QWidget* parent) : CardFor("corner", "Corner on the table
     addApplyAndCancel(bar);
 }
 
-void CornerCard::open(const session::Outcome::CornerField& what, const QString& x, const QString& y) {
+void CornerCard::open(const session::Outcome::CornerField& what,
+                      const QString& x,
+                      const QString& y) {
     put(m_x, {}, Limits::any(), x);
     put(m_y, {}, Limits::any(), y);
     m_what = what;

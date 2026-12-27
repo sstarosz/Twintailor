@@ -34,7 +34,8 @@ std::string emptyFolder(const char* name) {
 }
 
 // Runs the program that crashes; what it ended with.
-int crash(const std::string& dump, const char* how) {
+int crash(const std::string& dump,
+          const char* how) {
     const std::string command = std::string("\"\"") + TWINTAILOR_CRASHING_PROGRAM + "\" \"" + dump + "\" " + how + "\"";
     return std::system(command.c_str());
 }
@@ -73,7 +74,7 @@ std::optional<Read> read(const std::string& file) {
         if (at < module.BaseOfImage || at >= module.BaseOfImage + module.SizeOfImage) {
             continue;
         }
-        const HANDLE session = reinterpret_cast<HANDLE>(1);  // any number that names this look at symbols
+        auto* const session = reinterpret_cast<HANDLE>(1);  // any number that names this look at symbols
         SymSetOptions(SYMOPT_LOAD_LINES);
         if (!SymInitializeW(session, program.parent_path().c_str(), FALSE)) {
             break;

@@ -48,6 +48,9 @@ struct Obj {
 
 // `positions` run parallel to the mesh's panels. A panel the document no longer
 // has, or one the positions do not fit, is not written and not counted.
-Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options = {});
+Obj objOf(const Document& doc,
+          const ClothMesh& mesh,
+          const Placement& positions,
+          const ObjOptions& options = {});
 
 }  // namespace twintailor::sim

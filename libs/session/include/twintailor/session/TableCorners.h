@@ -19,17 +19,24 @@ struct TableCorner {
     PanelId panel;
     CornerRef corner;
     Vec2 at;
-    friend bool operator==(const TableCorner&, const TableCorner&) = default;
+    friend bool operator==(const TableCorner&,
+                           const TableCorner&) = default;
 };
 
 // Every corner, panel by panel.
-std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes);
+std::vector<TableCorner> tableCorners(const Document& doc,
+                                      const Result& shapes);
 
 // The corner a click at `at` takes: the nearest within `reach` cm. Of corners at
 // one place, as where panels touch, the one of the `chosen` panel.
-std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners, Vec2 at, double reach, std::optional<PanelId> chosen = {});
+std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners,
+                                    Vec2 at,
+                                    double reach,
+                                    std::optional<PanelId> chosen = {});
 
 // The corners a box between two opposite corners takes: those inside it, of whichever panels.
-std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners, Vec2 corner, Vec2 opposite);
+std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners,
+                                   Vec2 corner,
+                                   Vec2 opposite);
 
 }  // namespace twintailor::session

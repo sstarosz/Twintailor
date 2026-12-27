@@ -17,7 +17,10 @@
 
 namespace twintailor::ui {
 
-Card::Card(const QString& name, const QString& caption, QWidget* parent) : QFrame(parent), m_name(name) {
+Card::Card(const QString& name,
+           const QString& caption,
+           QWidget* parent)
+    : QFrame(parent), m_name(name) {
     setObjectName(name + "Card");
     setFrameShape(QFrame::NoFrame);
     setAttribute(Qt::WA_StyledBackground, true);
@@ -53,7 +56,9 @@ Card::Card(const QString& name, const QString& caption, QWidget* parent) : QFram
     hide();
 }
 
-QHBoxLayout* Card::addRow(const QString& word, const QString& name, const QString& tip) {
+QHBoxLayout* Card::addRow(const QString& word,
+                          const QString& name,
+                          const QString& tip) {
     auto* row = new QHBoxLayout;
     row->setSpacing(6);
     if (!word.isEmpty()) {
@@ -66,7 +71,8 @@ QHBoxLayout* Card::addRow(const QString& word, const QString& name, const QStrin
     return row;
 }
 
-QFrame* Card::addFrame(QHBoxLayout* row, const QString& word) {
+QFrame* Card::addFrame(QHBoxLayout* row,
+                       const QString& word) {
     auto* frame = new QFrame(this);
     frame->setObjectName(m_name + "Number");
     auto* inside = new QHBoxLayout(frame);
@@ -79,7 +85,10 @@ QFrame* Card::addFrame(QHBoxLayout* row, const QString& word) {
     return frame;
 }
 
-ValueField* Card::addField(QFrame* frame, Unit unit, const QString& name, const QString& tip) {
+ValueField* Card::addField(QFrame* frame,
+                           Unit unit,
+                           const QString& name,
+                           const QString& tip) {
     auto* field = new ValueField(unit, frame);
     field->setObjectName(name);
     field->setDragWhileTyping(true);
@@ -101,11 +110,18 @@ ValueField* Card::addField(QFrame* frame, Unit unit, const QString& name, const 
     return field;
 }
 
-ValueField* Card::addNumber(QHBoxLayout* row, Unit unit, const QString& word, const QString& name, const QString& tip) {
+ValueField* Card::addNumber(QHBoxLayout* row,
+                            Unit unit,
+                            const QString& word,
+                            const QString& name,
+                            const QString& tip) {
     return addField(addFrame(row, word), unit, name, tip);
 }
 
-QToolButton* Card::addButton(QHBoxLayout* row, const QString& name, const QString& text, const QString& tip) {
+QToolButton* Card::addButton(QHBoxLayout* row,
+                             const QString& name,
+                             const QString& text,
+                             const QString& tip) {
     auto* button = new QToolButton(this);
     button->setObjectName(name);
     button->setText(text);
@@ -115,21 +131,28 @@ QToolButton* Card::addButton(QHBoxLayout* row, const QString& name, const QStrin
     return button;
 }
 
-QToolButton* Card::addChoice(QHBoxLayout* row, const QString& name, const QString& text, const QString& tip) {
+QToolButton* Card::addChoice(QHBoxLayout* row,
+                             const QString& name,
+                             const QString& text,
+                             const QString& tip) {
     QToolButton* button = addButton(row, name, text, tip);
     button->setCheckable(true);
     button->setAutoExclusive(true);
     return button;
 }
 
-void Card::addApplyAndCancel(QHBoxLayout* row, const QString& cancelTip) {
+void Card::addApplyAndCancel(QHBoxLayout* row,
+                             const QString& cancelTip) {
     m_apply = addButton(row, m_name + "Apply", "✓", "Keep · Enter");
     m_cancel = addButton(row, m_name + "Cancel", "✕", cancelTip);
     connect(m_apply, &QToolButton::clicked, this, &Card::keep);
     connect(m_cancel, &QToolButton::clicked, this, &Card::cancel);
 }
 
-void Card::put(ValueField* field, FieldId id, const Limits& limits, const QString& text) {
+void Card::put(ValueField* field,
+               FieldId id,
+               const Limits& limits,
+               const QString& text) {
     std::ranges::find(m_entries, field, &Entry::field)->id = id;
     field->setLimits(limits);
     if (field->text() == text) {
@@ -201,7 +224,8 @@ void Card::remove(OpId layer) {
 
 void Card::wheelEvent(QWheelEvent* event) { event->accept(); }
 
-bool Card::eventFilter(QObject* watched, QEvent* event) {
+bool Card::eventFilter(QObject* watched,
+                       QEvent* event) {
     if (std::ranges::none_of(m_entries, [&](const Entry& entry) { return entry.field == watched; })) {
         return QFrame::eventFilter(watched, event);
     }

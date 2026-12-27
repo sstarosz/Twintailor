@@ -42,7 +42,8 @@ using namespace twintailor::sim::testing;
 
 namespace {
 
-void frames(session::Session& session, int count) {
+void frames(session::Session& session,
+            int count) {
     for (int i = 0; i < count; ++i) {
         session.update();
     }
@@ -116,7 +117,8 @@ TEST_CASE("a sewn tube stays on the hips") {
     EXPECT((length(again.positions()[0][7] - cloth.positions()[0][7]) == 0.0), "the same input gives exactly the same motion");
 }
 
-TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a body", "[slow]") {
+TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a body",
+          "[slow]") {
     // The waistband-and-skirt of the owner's picture: the band's own seam and the
     // skirt's seam meet at one corner. Body friction used to hold that corner
     // 3 cm open while the seams pulled in; now nothing rubs until they are closed.
@@ -159,7 +161,8 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
     }
 }
 
-TEST_CASE("a T-shirt body shaped with added points sews shut on a body", "[slow]") {
+TEST_CASE("a T-shirt body shaped with added points sews shut on a body",
+          "[slow]") {
     // As the T-shirt body sample: halves with a neck point and an
     // underarm point, shoulders sloped, mirrored; sewn at sides and shoulders,
     // each a drawn edge to a mirrored one, which runs the other way. The
@@ -334,7 +337,8 @@ void expectTrousersToHang(const Document& doc) {
 
 }  // namespace
 
-TEST_CASE("the trousers sample sews shut on the avatar and hangs from the waist", "[slow]") {
+TEST_CASE("the trousers sample sews shut on the avatar and hangs from the waist",
+          "[slow]") {
     // The sample as the window opens it: a front and
     // a back for each leg, the left leg a mirrored instance of the right one.
     expectTrousersToHang(session::samples()[6].build());
@@ -344,7 +348,8 @@ namespace {
 
 // A shirt worn over the sample's trousers, sewn on the avatar. The shirt's front and back are the first two
 // panels; `trousers` is the index of the trousers' first: their four panels, then their two waistbands.
-void expectTheShirtOverTheTrousers(const Document& doc, std::size_t trousers) {
+void expectTheShirtOverTheTrousers(const Document& doc,
+                                   std::size_t trousers) {
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
@@ -397,11 +402,13 @@ void expectTheShirtOverTheTrousers(const Document& doc, std::size_t trousers) {
 
 }  // namespace
 
-TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt over the trousers", "[slow]") {
+TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt over the trousers",
+          "[slow]") {
     expectTheShirtOverTheTrousers(session::samples()[7].build(), 2);
 }
 
-TEST_CASE("the fitted shirt and trousers sample sews shut on the avatar, the shirt over the trousers", "[slow]") {
+TEST_CASE("the fitted shirt and trousers sample sews shut on the avatar, the shirt over the trousers",
+          "[slow]") {
     expectTheShirtOverTheTrousers(session::samples()[13].build(), 8);  // after the shirt's sleeves, cuffs and collar
 }
 
@@ -456,7 +463,8 @@ TEST_CASE(
     EXPECT((waist > project::avatarWaist - 10.0), "the skirt hangs from the waist");
 }
 
-TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up", "[slow]") {
+TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up",
+          "[slow]") {
     const Document doc = session::samples()[9].build();
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
@@ -671,7 +679,8 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm", "[slow]") {
+TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm",
+          "[slow]") {
     const Document doc = session::samples()[8].build();
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
@@ -857,7 +866,8 @@ TEST_CASE(
     EXPECT((searched < 10), "nothing moves within the steps either: what is near what is not looked for anew in each");
 }
 
-TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well", "[slow]") {
+TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well",
+          "[slow]") {
     // The sample without its left leg and its left waistband, which are then
     // made as in the window: nothing of them is placed or sewn by hand but the
     // centre seams, in front and behind each the crotch curve and the straight
@@ -892,7 +902,8 @@ TEST_CASE("trousers with only the right leg arranged, the left made as mirrored 
     expectTrousersToHang(table.document());
 }
 
-TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem", "[slow]") {
+TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
+          "[slow]") {
     // A band closed round the waist, and a skirt hanging from it.
     Document doc;
     const Param length = doc.add(Parameter{.name = "length", .value = 50});
@@ -1425,7 +1436,8 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
     }
 }
 
-TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist", "[slow]") {
+TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist",
+          "[slow]") {
     // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,
     // so 216 cm of cloth, closed at the back and sewn to a waistband closed at the back too.
     Document doc;
@@ -1601,7 +1613,8 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
 }
 
 // #307
-TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, with nothing in the body", "[slow]") {
+TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, with nothing in the body",
+          "[slow]") {
     Document doc = session::samples()[10].build();
     doc.set(FabricId{}, Fabric{.thickness = 0.5, .stiffnessWarp = 125.0, .stiffnessWeft = 125.0});
     const Result shapes = evaluate(doc);

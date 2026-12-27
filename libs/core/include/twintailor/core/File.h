@@ -26,7 +26,8 @@ struct FileError {
 };
 
 // Panels and seams that `state` names must be in the document.
-std::string toText(const Document& doc, const SceneState& state = {});
+std::string toText(const Document& doc,
+                   const SceneState& state = {});
 std::variant<SavedScene, FileError> fromText(std::string_view text);
 
 // Writes `text` to a file. Returns why it could not, or nothing. The file is
@@ -34,10 +35,13 @@ std::variant<SavedScene, FileError> fromText(std::string_view text);
 // a write which fails, or a power cut, leaves the old file or the new one.
 // Where another program holds the old file, that is tried again for about half a
 // second before it fails.
-std::string writeFile(const std::string& path, std::string_view text);
+std::string writeFile(const std::string& path,
+                      std::string_view text);
 
 // Saves a document and its scene, as writeFile writes.
-std::string save(const Document& doc, const std::string& path, const SceneState& state = {});
+std::string save(const Document& doc,
+                 const std::string& path,
+                 const SceneState& state = {});
 std::variant<SavedScene, FileError> open(const std::string& path);
 
 // A UTF-8 path as the system's file functions take it.

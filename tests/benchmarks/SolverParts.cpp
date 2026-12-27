@@ -51,8 +51,13 @@ void* operator new(std::size_t size) {
     }
     throw std::bad_alloc();
 }
+// NOLINTBEGIN(readability-inconsistent-declaration-parameter-name): what is freed is named _Block by Windows
 void operator delete(void* at) noexcept { giveBack(at); }
-void operator delete(void* at, std::size_t) noexcept { giveBack(at); }
+void operator delete(void* at,
+                     std::size_t) noexcept {
+    giveBack(at);
+}
+// NOLINTEND(readability-inconsistent-declaration-parameter-name)
 
 namespace twintailor::sim::xpbd {
 
@@ -197,7 +202,8 @@ struct SolverParts {
         };
     }
 
-    static std::vector<double> resultOf(const Solver& s, Changes changes) {
+    static std::vector<double> resultOf(const Solver& s,
+                                        Changes changes) {
         if (changes == Changes::Nothing) {
             return {};
         }
@@ -220,7 +226,11 @@ struct SolverParts {
         std::vector<double> result{};
     };
 
-    static void time(Measured& here, const Solver& moment, const Now& now, const Work& work, int runs) {
+    static void time(Measured& here,
+                     const Solver& moment,
+                     const Now& now,
+                     const Work& work,
+                     int runs) {
         Solver scratch = moment;
         const CoresAwake awake;  // as in a step
         double least = 1e300;
@@ -236,7 +246,8 @@ struct SolverParts {
     }
 
     // How often a whole step asks for memory, once the cloth runs.
-    static long asksOf(Solver solver, const Body& body) {
+    static long asksOf(Solver solver,
+                       const Body& body) {
         for (int step = 0; step < 5; ++step) {
             solver.step(body);
         }
@@ -247,7 +258,10 @@ struct SolverParts {
 
     // Goes through a step part by part, and times each where it comes halfway through the sub-steps, or the first time
     // after that (a search), or, if it comes only before, at the start. Empty if the parts are not what a step does.
-    static std::optional<std::vector<Measured>> measure(Solver solver, const Body& body, std::string_view only, int runs) {
+    static std::optional<std::vector<Measured>> measure(Solver solver,
+                                                        const Body& body,
+                                                        std::string_view only,
+                                                        int runs) {
         Solver whole = solver;
         whole.step(body);
         const std::vector<Part> parts = all();
@@ -284,7 +298,8 @@ struct SolverParts {
     }
 
     // A moment of a drape: what a solver made anew does not know.
-    static void write(std::ofstream& out, const Solver& s) {
+    static void write(std::ofstream& out,
+                      const Solver& s) {
         const auto put = [&](const auto& value) { out.write(reinterpret_cast<const char*>(&value), sizeof value); };
         for (std::size_t i = 0; i < s.m_cloth.at.size(); ++i) {
             put(s.m_cloth.at[i]), put(s.m_cloth.speed[i]), put(s.m_cloth.draped[i]);
@@ -304,7 +319,8 @@ struct SolverParts {
             put(way);
         }
     }
-    static bool read(std::ifstream& in, Solver& s) {
+    static bool read(std::ifstream& in,
+                     Solver& s) {
         const auto get = [&](auto& value) { in.read(reinterpret_cast<char*>(&value), sizeof value); };
         for (std::size_t i = 0; i < s.m_cloth.at.size(); ++i) {
             get(s.m_cloth.at[i]), get(s.m_cloth.speed[i]), get(s.m_cloth.draped[i]);
@@ -344,7 +360,8 @@ using sim::xpbd::Solver;
 using sim::xpbd::SolverParts;
 using Measured = SolverParts::Measured;
 
-void save(const std::filesystem::path& path, const std::vector<Measured>& parts) {
+void save(const std::filesystem::path& path,
+          const std::vector<Measured>& parts) {
     std::ofstream out(path, std::ios::binary);
     for (const Measured& part : parts) {
         out << part.name << '\n' << std::format("{} {} {}\n", part.once, part.times, part.result.size());
@@ -371,7 +388,8 @@ std::vector<Measured> load(const std::filesystem::path& path) {
     return parts;
 }
 
-void print(const std::vector<Measured>& parts, const std::vector<Measured>& before) {
+void print(const std::vector<Measured>& parts,
+           const std::vector<Measured>& before) {
     std::printf("  %-24s %9s %6s %7s %10s %10s %7s  %s\n", "part", "once, us", "times", "memory", "ms a step", "before", "", "what it did");
     double all = 0.0, allBefore = 0.0, search = 0.0, searchBefore = 0.0;
     long asks = 0;
@@ -413,7 +431,8 @@ void print(const std::vector<Measured>& parts, const std::vector<Measured>& befo
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     std::filesystem::path folder;
     std::vector<int> samples;
     std::string only;

@@ -19,7 +19,9 @@ constexpr double nearestToTheMirrorLine = 0.1;
 
 // Takes off a name the mirrors it passed through last, and says which they were.
 template <class Name>
-std::vector<OpId> backThrough(const Document& doc, PanelId panel, Name& name) {
+std::vector<OpId> backThrough(const Document& doc,
+                              PanelId panel,
+                              Name& name) {
     std::vector<OpId> through;
     for (const OpId mirror : mirrorsOf(doc, panel) | std::views::reverse) {
         if (!name.via.empty() && name.via.back() == mirror) {
@@ -32,7 +34,8 @@ std::vector<OpId> backThrough(const Document& doc, PanelId panel, Name& name) {
 
 }  // namespace
 
-std::vector<OpId> mirrorsOf(const Document& doc, PanelId panel) {
+std::vector<OpId> mirrorsOf(const Document& doc,
+                            PanelId panel) {
     std::vector<OpId> mirrors;
     for (const OpId op : doc.operations(panel)) {
         if (const Mirror* mirror = std::get_if<Mirror>(&doc.get(op)); mirror && mirror->appliedLast && doc.enabled(op)) {
@@ -42,13 +45,17 @@ std::vector<OpId> mirrorsOf(const Document& doc, PanelId panel) {
     return mirrors;
 }
 
-DrawnCorner drawnSide(const Document& doc, PanelId panel, const CornerRef& corner) {
+DrawnCorner drawnSide(const Document& doc,
+                      PanelId panel,
+                      const CornerRef& corner) {
     DrawnCorner drawn{.corner = corner, .through = {}};
     drawn.through = backThrough(doc, panel, drawn.corner);
     return drawn;
 }
 
-DrawnEdge drawnSide(const Document& doc, PanelId panel, const EdgeRef& edge) {
+DrawnEdge drawnSide(const Document& doc,
+                    PanelId panel,
+                    const EdgeRef& edge) {
     DrawnEdge drawn{.edge = edge, .through = {}};
     drawn.through = backThrough(doc, panel, drawn.edge);
     return drawn;

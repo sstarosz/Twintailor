@@ -49,13 +49,16 @@ struct Gizmo {
 // The gizmo of a panel: where its arrangement places it (on its cloth, when
 // there is some), turned as it is arranged. Its mode and pixel are the
 // caller's to set. Empty when the panel has no cloth mesh to show.
-std::optional<Gizmo> gizmoOf(const session::Session& session, PanelId panel);
+std::optional<Gizmo> gizmoOf(const session::Session& session,
+                             PanelId panel);
 
 // The handle drawn at a place in the picture, if any: the middle first, then
 // a plane's square, then the nearest arrow, ring or handle. One pointing
 // almost at the eye, or a plane seen within about 20° of edge on, is too thin
 // to be shown or taken.
-std::optional<GizmoHandle> handleAt(const Gizmo& gizmo, const View& view, PicturePoint at);
+std::optional<GizmoHandle> handleAt(const Gizmo& gizmo,
+                                    const View& view,
+                                    PicturePoint at);
 
 // How far the panel moves when a Move handle, taken hold of at `pressed`, is
 // dragged to `now`: along the arrow's axis only (the point of the axis
@@ -63,7 +66,12 @@ std::optional<GizmoHandle> handleAt(const Gizmo& gizmo, const View& view, Pictur
 // plane through the centre that faces the camera. Rounded to `step` cm.
 // Empty when it cannot be worked out (the axis points straight along the
 // mouse's ray) or for a handle of another mode.
-std::optional<Vec3> moveBy(const Gizmo& gizmo, GizmoHandle handle, const View& view, PicturePoint pressed, PicturePoint now, double step);
+std::optional<Vec3> moveBy(const Gizmo& gizmo,
+                           GizmoHandle handle,
+                           const View& view,
+                           PicturePoint pressed,
+                           PicturePoint now,
+                           double step);
 
 // How far a Rotate ring turns the panel: about which axis in space, by how
 // many degrees (counter-clockwise looking down the axis at its tip), rounded
@@ -75,7 +83,12 @@ struct Turn {
     Vec3 axis;
     double degrees = 0.0;
 };
-std::optional<Turn> turnBy(const Gizmo& gizmo, GizmoHandle handle, const View& view, PicturePoint pressed, PicturePoint now, double step);
+std::optional<Turn> turnBy(const Gizmo& gizmo,
+                           GizmoHandle handle,
+                           const View& view,
+                           PicturePoint pressed,
+                           PicturePoint now,
+                           double step);
 
 // How many times as big a Scale handle makes the panel along its own x and y:
 // a handle by how much farther along it the mouse is from the middle (the
@@ -91,10 +104,15 @@ std::optional<session::Factors> scaleBy(const Gizmo& gizmo,
 
 // Adds the gizmo to what is drawn in front of the scene (Renderer::draw);
 // `lit` is drawn in the selection colour.
-void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& view, std::optional<GizmoHandle> lit);
+void addGizmo(std::vector<Surface>& overlay,
+              const Gizmo& gizmo,
+              const View& view,
+              std::optional<GizmoHandle> lit);
 
 // Which way x, y and z point, as small arrows near the bottom left corner of
 // the picture (x red, y green, z blue), whatever the camera does.
-void addCornerAxes(std::vector<Surface>& overlay, const View& view, double pixel);
+void addCornerAxes(std::vector<Surface>& overlay,
+                   const View& view,
+                   double pixel);
 
 }  // namespace twintailor::render

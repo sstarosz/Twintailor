@@ -17,7 +17,9 @@
 
 namespace twintailor::session {
 
-ActionLog::ActionLog(std::string file, std::string heading, std::size_t kept)
+ActionLog::ActionLog(std::string file,
+                     std::string heading,
+                     std::size_t kept)
     : m_file(std::move(file)), m_heading(std::move(heading)), m_kept(kept) {
     startAgain();
 }
@@ -63,7 +65,10 @@ void ActionLog::note(std::string_view what) {
 
 std::string actionLogIn(const std::string& run) { return run + "/actions.log"; }
 
-std::optional<std::string> keepCrashReport(const std::string& run, const std::string& reports, const std::string& name, std::size_t kept) {
+std::optional<std::string> keepCrashReport(const std::string& run,
+                                           const std::string& reports,
+                                           const std::string& name,
+                                           std::size_t kept) {
     std::error_code problem;
     // What a run leaves that did not end as it should, in whichever folder it is.
     const auto leftIn = [](const std::string& folder) { return std::array{filePath(actionLogIn(folder)), filePath(crashDumpIn(folder))}; };

@@ -59,7 +59,8 @@ struct Copied {
     Band start;
     Session session;
     Autosave autosave{folder};
-    explicit Copied(const char* name, Band band = {})
+    explicit Copied(const char* name,
+                    Band band = {})
         : folder(emptyFolder(name)), start(std::move(band)), session(start.doc, Threading::OneStepPerAdvance) {}
     // A frame of the program, and the copy it began written.
     void frame(double now = 0.0) {

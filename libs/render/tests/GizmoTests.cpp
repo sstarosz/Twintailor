@@ -33,12 +33,21 @@ double cmPerPixel(const OrbitCamera& camera) {
     return 2.0 * camera.distance * std::tan(camera.fieldOfView * std::numbers::pi / 360.0) / size.height;
 }
 
-PicturePoint drawnAt(const OrbitCamera& camera, Vec3 point) { return *pictureOf(camera.view(size), point); }
+PicturePoint drawnAt(const OrbitCamera& camera,
+                     Vec3 point) {
+    return *pictureOf(camera.view(size), point);
+}
 
-bool near(Vec3 a, Vec3 b, double within) { return length(a - b) < within; }
+bool near(Vec3 a,
+          Vec3 b,
+          double within) {
+    return length(a - b) < within;
+}
 
 // The point of a ring about `axis` (of the given screen radius) nearest the eye: on its front half.
-Vec3 frontOfRing(const OrbitCamera& camera, Vec3 axis, double pixels) {
+Vec3 frontOfRing(const OrbitCamera& camera,
+                 Vec3 axis,
+                 double pixels) {
     const Vec3 out = camera.toEye() - axis * dot(camera.toEye(), axis);
     return gizmo.centre + normalized(out) * (pixels * cmPerPixel(camera));
 }

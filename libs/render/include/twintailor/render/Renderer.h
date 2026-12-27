@@ -27,7 +27,8 @@ struct View;
 struct Picture {
     int width = 0, height = 0;
     std::vector<std::uint8_t> pixels;
-    Colour at(int x, int y) const;
+    Colour at(int x,
+              int y) const;
 };
 
 class Swapchain;
@@ -83,7 +84,8 @@ public:
 
 private:
     friend class Renderer;
-    explicit Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface);
+    explicit Swapchain(Renderer& renderer,
+                       VkSurfaceKHR_T* surface);
     struct Inside;
     std::unique_ptr<Inside> m_inside;
 };

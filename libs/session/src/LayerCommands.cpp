@@ -16,12 +16,14 @@
 
 namespace twintailor::session {
 
-std::expected<Added, std::string> AddLayer::apply(Document& doc, const Result&) const {
+std::expected<Added, std::string> AddLayer::apply(Document& doc,
+                                                  const Result&) const {
     static_cast<void>(doc.get(panel));  // it is there
     return addOffered(doc, panel, offer);
 }
 
-std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc,
+                                                       const Result& before) const {
     const bool dart = std::holds_alternative<Dart>(doc.get(layer));
     doc.remove(layer);
     if (dart) {
@@ -30,7 +32,8 @@ std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> RenameLayer::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> RenameLayer::apply(Document& doc,
+                                                       const Result&) const {
     constexpr std::string_view spaces = " \t";
     const std::size_t first = name.find_first_not_of(spaces);
     std::string trimmed = first == std::string::npos ? std::string{} : name.substr(first, name.find_last_not_of(spaces) - first + 1);
@@ -42,7 +45,8 @@ std::expected<Nothing, std::string> RenameLayer::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Result& before) const {
+std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc,
+                                                       const Result& before) const {
     const bool changes = doc.enabled(layer) != on;
     doc.setEnabled(layer, on);
     // A dart's seams are switched with it: off, the seam of its legs sews nothing and the seams over its edge
@@ -57,7 +61,8 @@ std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> MoveLayer::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> MoveLayer::apply(Document& doc,
+                                                     const Result&) const {
     const std::vector<OpId> layers = doc.operations(doc.panelOf(layer));
     const auto from = static_cast<std::size_t>(std::ranges::find(layers, layer) - layers.begin());
     if (from == 0 || to == 0) {
@@ -73,7 +78,8 @@ std::expected<Nothing, std::string> MoveLayer::apply(Document& doc, const Result
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetReference::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetReference::apply(Document& doc,
+                                                        const Result&) const {
     // A Set length from the list has no edge yet. The first one chosen starts at its own length, so that
     // choosing it leaves the outline as it was; a length typed before is kept.
     const SetLength* set = std::get_if<SetLength>(&doc.get(layer));
@@ -106,12 +112,14 @@ std::expected<Nothing, std::string> SetReference::apply(Document& doc, const Res
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetCutSide::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetCutSide::apply(Document& doc,
+                                                      const Result&) const {
     doc.set(layer, &Cut::keep, keep);
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetPointMeasure::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetPointMeasure::apply(Document& doc,
+                                                           const Result&) const {
     const AddPoint point = doc.get(layer);
     if (point.measured == measured) {
         return Nothing{};
@@ -144,12 +152,14 @@ std::expected<Nothing, std::string> SetPointMeasure::apply(Document& doc, const 
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc,
+                                                        const Result&) const {
     doc.set(layer, &Pleats::kind, kind);
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc,
+                                                       const Result&) const {
     doc.set(layer, &Dart::legs, legs);
     const Dart& dart = doc.get(layer);
     const std::optional<double> width = asNumber(dart.width), height = asNumber(dart.height), depth = asNumber(dart.depth),
@@ -168,18 +178,21 @@ std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc,
+                                                         const Result&) const {
     doc.set(layer, &Mirror::appliedLast, last);
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetInstance::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetInstance::apply(Document& doc,
+                                                       const Result&) const {
     doc.set(layer, &Instance::mirrored, mirrored);
     doc.set(layer, &Instance::exact, exact);
     return Nothing{};
 }
 
-std::expected<BakePanel::Done, std::string> BakePanel::apply(Document& doc, const Result&) const {
+std::expected<BakePanel::Done, std::string> BakePanel::apply(Document& doc,
+                                                             const Result&) const {
     static_cast<void>(doc.get(panel));  // it is there
     const std::size_t replaced = bake(doc, panel);
     if (replaced == 0) {

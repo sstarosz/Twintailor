@@ -17,8 +17,10 @@ struct Named {
 
 constexpr std::array<Named, 3> three{{{1, 10}, {2, 20}, {2, 30}}};
 
-static_assert(findBy(three, 2, &Named::name)->value == 20, "the first of them");
-static_assert(findBy(three, 3, &Named::name) == nullptr, "none");
+static_assert(findBy(three, 2, &Named::name)->value == 20,
+              "the first of them");
+static_assert(findBy(three, 3, &Named::name) == nullptr,
+              "none");
 
 }  // namespace
 

@@ -30,7 +30,9 @@ namespace {
 
 // Restyling is not free and show() runs on every change of the document, so
 // a mark that is already right is left alone. An unset mark styles as false.
-void mark(QLineEdit& field, const char* property, bool on) {
+void mark(QLineEdit& field,
+          const char* property,
+          bool on) {
     if (field.property(property).toBool() == on) {
         return;
     }
@@ -43,7 +45,8 @@ void mark(QLineEdit& field, const char* property, bool on) {
 constexpr double dragSlack = 3.0;
 
 // Change per pixel of a drag: small numbers move in finer steps.
-double stepFor(Unit unit, double value) {
+double stepFor(Unit unit,
+               double value) {
     if (unit == Unit::Fraction) {
         return 0.001;
     }
@@ -58,16 +61,22 @@ constexpr int unitGap = 6;
 
 }  // namespace
 
-QString fieldText(double value, Unit unit) { return QString::fromStdString(formatNumber(value, unit)); }
+QString fieldText(double value,
+                  Unit unit) {
+    return QString::fromStdString(formatNumber(value, unit));
+}
 
-QString fieldText(const Expr& value, Unit unit, const Document& doc) {
+QString fieldText(const Expr& value,
+                  Unit unit,
+                  const Document& doc) {
     const std::optional<double> number = asNumber(value);
     return number ? fieldText(*number, unit) : QString::fromStdString("= " + formatExpr(value, doc));
 }
 
 // A dragged number goes no further than the field's limits: to a limit it may be, or a grain short of one it may
 // not be. A count is the nearest whole number inside them.
-double ValueField::heldToLimits(double value, double grain) const {
+double ValueField::heldToLimits(double value,
+                                double grain) const {
     if (std::isfinite(m_limits.low)) {
         value = std::max(value, m_limits.lowIncluded ? m_limits.low : m_limits.low + grain);
     }
@@ -82,7 +91,9 @@ double ValueField::heldToLimits(double value, double grain) const {
     return value;
 }
 
-ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), m_unit(unit) {
+ValueField::ValueField(Unit unit,
+                       QWidget* parent)
+    : QLineEdit(parent), m_unit(unit) {
     // A click must not give focus by itself: Qt gives it before the press
     // reaches the field, and a focused field types instead of dragging. The
     // field takes focus itself, on a click without a drag or on a formula.
@@ -110,7 +121,9 @@ QSize ValueField::sizeHint() const {
     return hint;
 }
 
-void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
+void ValueField::show(const Expr& value,
+                      const Document& doc,
+                      const Result& shapes) {
     if (hasFocus() && isModified()) {
         return;  // the user is typing
     }
@@ -152,7 +165,8 @@ void ValueField::show(double value) {
     mark(*this, "mixed", false);
 }
 
-void ValueField::showRange(double low, double high) {
+void ValueField::showRange(double low,
+                           double high) {
     if (hasFocus() && isModified()) {
         return;  // the user is typing
     }
@@ -164,7 +178,10 @@ void ValueField::showRange(double low, double high) {
     mark(*this, "mixed", true);
 }
 
-void ValueField::showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip) {
+void ValueField::showText(const QString& text,
+                          std::optional<double> number,
+                          std::optional<double> worked,
+                          const QString& tip) {
     m_number = number;
     m_worked = worked;
     m_shown = text;
@@ -559,7 +576,8 @@ void ValueField::refuse(const QString& why) {
     setToolTip(why);
 }
 
-void refuseWhatIsPulled(QWidget& card, const QString& why) {
+void refuseWhatIsPulled(QWidget& card,
+                        const QString& why) {
     if (why.isEmpty()) {
         return;
     }

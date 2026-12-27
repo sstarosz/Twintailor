@@ -16,7 +16,10 @@
 
 namespace twintailor::sim {
 
-Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour, const std::atomic<bool>* stop)
+Cloth::Cloth(const ClothMesh& mesh,
+             const Placement& start,
+             Behaviour behaviour,
+             const std::atomic<bool>* stop)
     : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, behaviour, stop)) {}
 
 Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver)) {}
@@ -32,14 +35,26 @@ Cloth::Cloth(Cloth&&) noexcept = default;
 Cloth& Cloth::operator=(Cloth&&) noexcept = default;
 Cloth::~Cloth() = default;
 
-void Cloth::pin(uint32_t panel, uint32_t point) { m_solver->pin(panel, point); }
-void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) { m_solver->hold(panel, point, to); }
+void Cloth::pin(uint32_t panel,
+                uint32_t point) {
+    m_solver->pin(panel, point);
+}
+void Cloth::hold(uint32_t panel,
+                 uint32_t point,
+                 Vec3 to) {
+    m_solver->hold(panel, point, to);
+}
 void Cloth::letGo() { m_solver->letGo(); }
 bool Cloth::holding() const { return m_solver->holding(); }
-void Cloth::leaveOut(const std::vector<uint32_t>& panels, const std::vector<uint32_t>& frozen, const std::atomic<bool>* stop) {
+void Cloth::leaveOut(const std::vector<uint32_t>& panels,
+                     const std::vector<uint32_t>& frozen,
+                     const std::atomic<bool>* stop) {
     m_solver->leaveOut(panels, frozen, stop);
 }
-void Cloth::step(const Body& body, const std::atomic<bool>* stop) { m_solver->step(body, stop); }
+void Cloth::step(const Body& body,
+                 const std::atomic<bool>* stop) {
+    m_solver->step(body, stop);
+}
 
 const Placement& Cloth::positions() const { return m_solver->positions(); }
 double Cloth::time() const { return m_solver->time(); }
@@ -64,7 +79,11 @@ void Cloth::going(Going& into) const {
 const StepTimes& Cloth::lastStep() const { return m_solver->lastStep(); }
 std::vector<std::vector<float>> Cloth::watched(Watched what) const { return m_solver->watched(what); }
 
-Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const Going& going) {
+Cloth Cloth::resumed(const ClothMesh& mesh,
+                     const Placement& positions,
+                     double time,
+                     bool sewn,
+                     const Going& going) {
     std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
     std::ranges::iota(draped, uint32_t{0});
     return resumed(mesh, positions, time, sewn, draped, going);
@@ -96,7 +115,8 @@ Cloth Cloth::resumed(const ClothMesh& mesh,
     return cloth;
 }
 
-Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const {
+Cloth Cloth::carried(const ClothMesh& mesh,
+                     const std::vector<Moved>& moved) const {
     Cloth cloth = *this;
     cloth.letGo();  // a hand holds it again where the simulation says
     for (const Moved& m : moved) {

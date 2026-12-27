@@ -60,17 +60,23 @@ using namespace twintailor::ui;
 
 namespace {
 
-void send(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
+void send(QWidget* widget,
+          QEvent::Type type,
+          QPointF at,
+          Qt::MouseButton button,
+          Qt::MouseButtons held) {
     QMouseEvent event(type, at, widget->mapToGlobal(at), button, held, Qt::NoModifier);
     QApplication::sendEvent(widget, &event);
 }
 
-void click(QWidget* widget, QPointF at) {
+void click(QWidget* widget,
+           QPointF at) {
     send(widget, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton);
     send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
 }
 
-void doubleClick(QWidget* widget, QPointF at) {
+void doubleClick(QWidget* widget,
+                 QPointF at) {
     click(widget, at);
     send(widget, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton);
     send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
@@ -78,7 +84,8 @@ void doubleClick(QWidget* widget, QPointF at) {
 
 // The mouse moved sideways in steps while its button is held on a field: the
 // pointer goes with it, unless the field hides it and holds it still.
-void pull(QWidget& field, double pixels) {
+void pull(QWidget& field,
+          double pixels) {
     QPoint pointer = field.mapToGlobal(QPoint(10, field.height() / 2));
     QCursor::setPos(field.screen(), pointer);
     const auto at = [&](QEvent::Type type, QPoint global, Qt::MouseButton button, Qt::MouseButtons held) {
@@ -129,7 +136,8 @@ struct Shots {
         settle();
     }
     // One case: what goes wrong in it is said, and the next goes on.
-    void scene(const char* name, const std::function<void()>& made) const {
+    void scene(const char* name,
+               const std::function<void()>& made) const {
         if (!only.empty() && only != name) {
             return;
         }
@@ -140,7 +148,8 @@ struct Shots {
         }
     }
     // The card as it opened, then with its first number pulled far to the right.
-    void card(QWidget& card, const QString& name) {
+    void card(QWidget& card,
+              const QString& name) {
         save(name);
         if (auto* first = card.findChild<ValueField*>()) {
             pull(*first, 3000.0);
@@ -151,7 +160,8 @@ struct Shots {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc,
+         char** argv) {
     if (argc < 2) {
         std::fprintf(stderr, "Give the folder to save the pictures in: twintailor_window_shots <folder>\n");
         return 2;

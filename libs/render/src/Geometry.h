@@ -26,7 +26,9 @@ inline Axes axesAlong(Vec3 forward) {
 
 // Where a ray meets the plane through `through` facing `normal`; empty when it
 // runs (almost) along the plane, or would meet it behind where it starts.
-inline std::optional<Vec3> onPlane(const Ray& ray, Vec3 through, Vec3 normal) {
+inline std::optional<Vec3> onPlane(const Ray& ray,
+                                   Vec3 through,
+                                   Vec3 normal) {
     const double facing = dot(ray.direction, normal);
     if (std::abs(facing) < 1e-3) {
         return std::nullopt;
@@ -39,7 +41,8 @@ inline std::optional<Vec3> onPlane(const Ray& ray, Vec3 through, Vec3 normal) {
 }
 
 // Whether a place is inside a convex shape of the picture, its corners in order.
-constexpr bool insideConvex(PicturePoint at, std::span<const PicturePoint> corners) {
+constexpr bool insideConvex(PicturePoint at,
+                            std::span<const PicturePoint> corners) {
     bool positive = false, negative = false;
     for (std::size_t i = 0; i < corners.size(); ++i) {
         const PicturePoint a = corners[i], b = corners[(i + 1) % corners.size()];

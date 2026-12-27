@@ -27,7 +27,8 @@ struct UvSquare {
 };
 
 // Around every panel with cloth, those left out too: the others' UVs stay where they are.
-UvSquare squareOf(const Document& doc, const ClothMesh& mesh) {
+UvSquare squareOf(const Document& doc,
+                  const ClothMesh& mesh) {
     std::vector<Vec2> there;
     for (const PanelMesh& panel : mesh.panels) {
         if (panel.triangles.empty() || !doc.contains(panel.panel)) {
@@ -44,7 +45,8 @@ UvSquare squareOf(const Document& doc, const ClothMesh& mesh) {
 
 // A panel's name as a group name: one word, with nothing an OBJ reader takes
 // for a comment or a line that goes on, and no other group's.
-std::string groupName(const std::string& name, std::set<std::string>& taken) {
+std::string groupName(const std::string& name,
+                      std::set<std::string>& taken) {
     std::string word = name.empty() ? "panel" : name;
     for (char& c : word) {
         const auto byte = static_cast<unsigned char>(c);
@@ -119,7 +121,10 @@ std::vector<std::size_t> weldedTo(const ClothMesh& mesh,
 
 }  // namespace
 
-Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
+Obj objOf(const Document& doc,
+          const ClothMesh& mesh,
+          const Placement& positions,
+          const ObjOptions& options) {
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {

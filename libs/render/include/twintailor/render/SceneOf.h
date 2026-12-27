@@ -39,7 +39,8 @@ struct SceneOptions {
     std::optional<MeasurementId> litMeasurement{};  // one drawn so that it stands out, also without the others
     std::optional<Seam> sewing{};  // a seam being sewn on the table: its sides in blue and green, and threads where they will meet
     std::optional<session::ClothSpot> clothSpot{};  // the spot of the cloth pressed last (Drafting::clothSpot): a blue dot on it
-    friend bool operator==(const SceneOptions&, const SceneOptions&) = default;
+    friend bool operator==(const SceneOptions&,
+                           const SceneOptions&) = default;
 };
 
 // The body as the latest scene showed it, with what it was made from.
@@ -68,12 +69,16 @@ FabricColour backOf(const Fabric& fabric);
 
 // With `body`, what it holds is used if it is of the body shown now, and is
 // made again, into it, if not.
-Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body = nullptr);
+Scene sceneOf(const session::Session& session,
+              const SceneOptions& options,
+              BodyShape* body = nullptr);
 
 // The box around the body and the panels shown, to frame; empty when there is nothing.
-std::optional<Bounds3> extentOf(const session::Session& session, const BodyShape* body = nullptr);
+std::optional<Bounds3> extentOf(const session::Session& session,
+                                const BodyShape* body = nullptr);
 
 // Normals at the points of a surface: the faces around each, weighted by their area.
-std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector<std::uint32_t>& triangles);
+std::vector<Point> normalsOf(const std::vector<Point>& points,
+                             const std::vector<std::uint32_t>& triangles);
 
 }  // namespace twintailor::render

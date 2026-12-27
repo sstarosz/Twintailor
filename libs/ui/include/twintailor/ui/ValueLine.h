@@ -14,9 +14,11 @@ public:
     struct Value {
         double value = 0.0;
         QString of;
-        friend bool operator==(const Value&, const Value&) = default;
+        friend bool operator==(const Value&,
+                               const Value&) = default;
     };
-    ValueLine(ValueField& field, QWidget* parent);
+    ValueLine(ValueField& field,
+              QWidget* parent);
 
     void showValues(std::vector<Value> values);
     QPointF at(double value) const;

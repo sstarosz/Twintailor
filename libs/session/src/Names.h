@@ -13,7 +13,8 @@
 namespace twintailor::session {
 
 // Whether the document has a panel of this name.
-inline bool panelNamed(const Document& doc, std::string_view name) {
+inline bool panelNamed(const Document& doc,
+                       std::string_view name) {
     return std::ranges::any_of(doc.panels(), [&](PanelId panel) { return doc.get(panel).name == name; });
 }
 
@@ -45,7 +46,9 @@ inline std::string nameProblem(const Document& doc,
 
 // `base` with the first number from `first` on that gives a name that is not `taken`.
 template <std::predicate<const std::string&> Taken>
-std::string firstFreeNumbered(std::string_view base, int first, const Taken& taken) {
+std::string firstFreeNumbered(std::string_view base,
+                              int first,
+                              const Taken& taken) {
     for (int number = first;; ++number) {
         if (std::string name = std::format("{}{}", base, number); !taken(name)) {
             return name;

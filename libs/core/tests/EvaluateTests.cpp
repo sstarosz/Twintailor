@@ -1374,7 +1374,8 @@ TEST_CASE("a seam over an edge that points divide follows it across a split as o
 namespace {
 
 // Whether the parts are these: the same edges, places and ways, and lengths to a hundredth of a millimetre.
-bool sameParts(const std::vector<SewnPart>& parts, const std::vector<SewnPart>& expected) {
+bool sameParts(const std::vector<SewnPart>& parts,
+               const std::vector<SewnPart>& expected) {
     return std::ranges::equal(parts, expected, [](const SewnPart& p, const SewnPart& q) {
         return p.edge == q.edge && p.from == q.from && p.to == q.to && std::abs(p.length - q.length) < 1e-3;
     });
@@ -2944,7 +2945,8 @@ TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps tho
 namespace {
 
 // Whether an edge is `hem`, or a piece truing made of it.
-bool pieceOf(const EdgeRef& edge, const EdgeRef& hem) {
+bool pieceOf(const EdgeRef& edge,
+             const EdgeRef& hem) {
     if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) {
         return false;
     }
@@ -2957,7 +2959,9 @@ bool pieceOf(const EdgeRef& edge, const EdgeRef& hem) {
 }
 
 // Whether the place on the outline nearest a point is on `hem` and folded away by the pleats.
-bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point) {
+bool foldedAwayAt(const Pattern& pattern,
+                  const EdgeRef& hem,
+                  Vec2 point) {
     const std::optional<OutlinePoint> on = nearestOnOutline(pattern, point);
     if (!on || !pieceOf(on->edge, hem)) {
         return false;
@@ -2969,7 +2973,8 @@ bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point) {
 
 // Whether every line of a pattern's pleats runs inside it, square to the top below the hip line,
 // and ends on `hem` (or a piece of it), which folds away the stretch between each pleat's lines.
-bool pleatLinesEndOn(const Pattern& pattern, const EdgeRef& hem) {
+bool pleatLinesEndOn(const Pattern& pattern,
+                     const EdgeRef& hem) {
     if (pattern.pleats.empty()) {
         return false;
     }
@@ -3171,7 +3176,8 @@ TEST_CASE("a layer after the pleats that moves their edge is refused, and says t
 namespace {
 
 // The pleats one layer made, in order along its edge.
-std::vector<Pleat> pleatsOf(const Pattern& pattern, OpId layer) {
+std::vector<Pleat> pleatsOf(const Pattern& pattern,
+                            OpId layer) {
     std::vector<Pleat> made;
     for (const Pleat& pleat : pattern.pleats) {
         if (pleat.layer == layer) {
@@ -3181,10 +3187,14 @@ std::vector<Pleat> pleatsOf(const Pattern& pattern, OpId layer) {
     return made;
 }
 
-bool near(Vec2 a, Vec2 b) { return length(a - b) < 1e-6; }
+bool near(Vec2 a,
+          Vec2 b) {
+    return length(a - b) < 1e-6;
+}
 
 // How much of an edge shows with its pleats folded, in cm.
-double showing(const Pattern& pattern, const EdgeRef& name) {
+double showing(const Pattern& pattern,
+               const EdgeRef& name) {
     double hidden = 0.0;
     for (const EdgeSpan& span : foldedAway(pattern, pattern.edge(name))) {
         hidden += span.to - span.from;

@@ -39,8 +39,10 @@ public:
     static int tickMilliseconds(double hertz);
 
     // A view showed a new picture at `atMilliseconds`, on any steady clock.
-    void shown(View view, double atMilliseconds);
-    void took(Work work, double milliseconds);
+    void shown(View view,
+               double atMilliseconds);
+    void took(Work work,
+              double milliseconds);
 
     struct Times {
         double mean = 0.0;
@@ -53,7 +55,9 @@ public:
     // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`, of the cloth
     // numbered `cloth` (ClothNews::cloth). A count already told of is passed by: the window looks at the
     // news more often than the cloth steps. A count of 0 is news before any step, and is passed by too.
-    void stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth);
+    void stepped(std::uint64_t count,
+                 const sim::StepTimes& step,
+                 std::uint64_t cloth);
     Times of(sim::StepPart part) const;
     Times of(const sim::StepGroup& group) const;  // all its parts together
     Times ofSteps() const;                        // whole steps

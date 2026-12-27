@@ -17,7 +17,8 @@ namespace {
 struct Drawn {
     double x = 0.0, y = 0.0, depth = 0.0, w = 0.0;
 };
-Drawn byTheCard(const View& view, Vec3 p) {
+Drawn byTheCard(const View& view,
+                Vec3 p) {
     std::array<double, 4> out{};
     for (int row = 0; row < 4; ++row) {
         out[row] = view.matrix.at(row, 0) * p.x + view.matrix.at(row, 1) * p.y + view.matrix.at(row, 2) * p.z + view.matrix.at(row, 3);
@@ -29,7 +30,9 @@ Drawn byTheCard(const View& view, Vec3 p) {
 }
 
 // Whether every corner of a box is in a picture of this size.
-bool inView(const OrbitCamera& camera, ViewSize size, const Bounds3& box) {
+bool inView(const OrbitCamera& camera,
+            ViewSize size,
+            const Bounds3& box) {
     const View view = camera.view(size);
     bool inside = true;
     for (int corner = 0; corner < 8; ++corner) {

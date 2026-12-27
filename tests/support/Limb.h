@@ -15,7 +15,11 @@ namespace twintailor::tests {
 
 // Closed, its triangles counter-clockwise seen from outside, with `around`
 // points round it (6 at least).
-inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, int around = 14) {
+inline BodySurface limb(Vec3 from,
+                        Vec3 to,
+                        double fromRadius,
+                        double toRadius,
+                        int around = 14) {
     around = std::max(around, 6);
     constexpr int rings = 4;  // from an end's pole to its widest ring
     BodySurface surface;

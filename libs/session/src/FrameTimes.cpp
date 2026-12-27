@@ -54,7 +54,8 @@ int FrameTimes::tickMilliseconds(double hertz) {
     return std::clamp(static_cast<int>(std::floor(1000.0 / hertz)), 2, 16);
 }
 
-void FrameTimes::shown(View view, double atMilliseconds) {
+void FrameTimes::shown(View view,
+                       double atMilliseconds) {
     std::optional<double>& last = m_lastShown[indexOf(view)];
     if (last && atMilliseconds - *last <= pause && atMilliseconds >= *last) {
         m_frames[indexOf(view)].add(atMilliseconds - *last);
@@ -62,12 +63,17 @@ void FrameTimes::shown(View view, double atMilliseconds) {
     last = atMilliseconds;
 }
 
-void FrameTimes::took(Work work, double milliseconds) { m_work[indexOf(work)].add(milliseconds); }
+void FrameTimes::took(Work work,
+                      double milliseconds) {
+    m_work[indexOf(work)].add(milliseconds);
+}
 
 FrameTimes::Times FrameTimes::of(View view) const { return m_frames[indexOf(view)].times(); }
 FrameTimes::Times FrameTimes::of(Work work) const { return m_work[indexOf(work)].times(); }
 
-void FrameTimes::stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth) {
+void FrameTimes::stepped(std::uint64_t count,
+                         const sim::StepTimes& step,
+                         std::uint64_t cloth) {
     if (count == 0 || m_steppedCount == count) {
         return;  // no step yet, or one already told of
     }

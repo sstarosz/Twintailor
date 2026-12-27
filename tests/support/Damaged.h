@@ -9,7 +9,9 @@
 namespace twintailor::testing {
 
 template <class Each>
-void forEachDamaged(std::string_view text, const Each& onDamaged, std::size_t every = 1) {
+void forEachDamaged(std::string_view text,
+                    const Each& onDamaged,
+                    std::size_t every = 1) {
     std::size_t made = 0;
     const auto each = [&](const auto& damaged) {
         if (made++ % every == 0) {

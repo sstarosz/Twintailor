@@ -96,14 +96,18 @@ struct Renderer::Inside {
     };
     std::optional<Offscreen> offscreen;
 
-    const Pass& passFor(vk::Format format, vk::ImageLayout finalLayout);
+    const Pass& passFor(vk::Format format,
+                        vk::ImageLayout finalLayout);
     // Where a shape is on the card, putting it there the first time.
     const OnTheCard& onTheCard(const std::shared_ptr<const Shape>& shape);
     // Writes geometry into buffers on the card.
-    void fill(Sent& into, std::span<const Surface> surfaces, std::span<const Lines> lines);
+    void fill(Sent& into,
+              std::span<const Surface> surfaces,
+              std::span<const Lines> lines);
     // Has the card hold what is to be drawn: the scene unless it holds it
     // already, and what is in front of it. Called with the card idle.
-    void send(const std::shared_ptr<const Scene>& shown, std::span<const Surface> front);
+    void send(const std::shared_ptr<const Scene>& shown,
+              std::span<const Surface> front);
     void record(const vk::raii::CommandBuffer& commands,
                 const View& view,
                 Colour background,
@@ -128,7 +132,8 @@ constexpr vk::ColorComponentFlags everyColour =
 
 }  // namespace
 
-Colour Picture::at(int x, int y) const {
+Colour Picture::at(int x,
+                   int y) const {
     const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
     const auto part = [&](std::size_t of) { return static_cast<float>(pixels[i + of]) / 255.0F; };
     return {part(0), part(1), part(2), part(3)};
@@ -165,7 +170,8 @@ std::expected<std::unique_ptr<Renderer>, std::string> Renderer::create(Options o
     return std::unexpected(std::format("Vulkan could not start: {}. Update the graphics driver.", problem.what()));
 }
 
-const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLayout) {
+const Pass& Renderer::Inside::passFor(vk::Format format,
+                                      vk::ImageLayout finalLayout) {
     for (const Pass& pass : passes) {
         if (pass.format == format && pass.finalLayout == finalLayout) {
             return pass;
@@ -394,7 +400,9 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
 namespace {
 
 // Writes points as the card reads them, each with its normal; one that has none faces +z.
-void writeVertices(Vertex* into, std::span<const Point> points, std::span<const Point> normals) {
+void writeVertices(Vertex* into,
+                   std::span<const Point> points,
+                   std::span<const Point> normals) {
     for (std::size_t i = 0; i < points.size(); ++i) {
         into[i] = {points[i], i < normals.size() ? normals[i] : Point{0, 0, 1}};
     }
@@ -432,7 +440,9 @@ const OnTheCard& Renderer::Inside::onTheCard(const std::shared_ptr<const Shape>&
     return *shapes.back();
 }
 
-void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::span<const Lines> lines) {
+void Renderer::Inside::fill(Sent& into,
+                            std::span<const Surface> surfaces,
+                            std::span<const Lines> lines) {
     into.surfaces.clear();
     into.lines.clear();
     std::size_t vertexCount = 0, indexCount = 0;
@@ -476,7 +486,8 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
     }
 }
 
-void Renderer::Inside::send(const std::shared_ptr<const Scene>& shown, std::span<const Surface> front) {
+void Renderer::Inside::send(const std::shared_ptr<const Scene>& shown,
+                            std::span<const Surface> front) {
     // A shape nothing holds is in no scene that will be drawn from here on.
     std::erase_if(shapes, [](const std::unique_ptr<OnTheCard>& one) { return one->of.expired(); });
     if (sceneSent.lock() != shown) {
@@ -506,7 +517,9 @@ constexpr std::pair<vk::Result, std::uint32_t> resultAndValue(const Given& given
 }  // namespace
 
 struct Swapchain::Inside {
-    Inside(Renderer::Inside& drawing, vk::SurfaceKHR window) : renderer(drawing), chain{.surface = window} {}
+    Inside(Renderer::Inside& drawing,
+           vk::SurfaceKHR window)
+        : renderer(drawing), chain{.surface = window} {}
     Renderer::Inside& renderer;
     WindowChain chain;
     // What draws into the chain's pictures; it goes before the chain does.
@@ -519,7 +532,8 @@ struct Swapchain::Inside {
     void remake(vk::Extent2D wanted);
 };
 
-Swapchain::Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface)
+Swapchain::Swapchain(Renderer& renderer,
+                     VkSurfaceKHR_T* surface)
     : m_inside(std::make_unique<Inside>(*renderer.m_inside, vk::SurfaceKHR(surface))) {}
 
 Swapchain::~Swapchain() {

@@ -45,18 +45,26 @@ public:
     // `folder`, in UTF-8, is there already and used by no one else.
     // `waitSeconds`: how long until a copy that could not be written is tried
     // again, and until what an unfinished edit has changed is copied all the same.
-    explicit Autosave(std::string folder, double waitSeconds = 30.0);
+    explicit Autosave(std::string folder,
+                      double waitSeconds = 30.0);
 
     // Writes a copy if the unsaved work has changed since the last one and none
     // is being written. Work that is saved (or undone back to what is) takes the
     // copy away. `now` is in seconds, from any start. Returns why a copy could
     // not be written, the first time.
-    std::optional<std::string> update(const Session& session, double now, const std::string& title, const std::string& path);
+    std::optional<std::string> update(const Session& session,
+                                      double now,
+                                      const std::string& title,
+                                      const std::string& path);
     // A copy of the work as it is now.
-    void write(const Session& session, const std::string& title, const std::string& path);
+    void write(const Session& session,
+               const std::string& title,
+               const std::string& path);
     // The same, on disk before this returns; or why it could not be written,
     // every time. For when there is no later: the program is about to end.
-    std::expected<void, std::string> writeNow(const Session& session, const std::string& title, const std::string& path);
+    std::expected<void, std::string> writeNow(const Session& session,
+                                              const std::string& title,
+                                              const std::string& path);
     // No copy: the work is saved, or thrown away.
     void forget();
     // Until no copy is being written. Returns why it could not be, if so.

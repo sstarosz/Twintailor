@@ -14,7 +14,10 @@ namespace {
 struct Pen {
     QPainter& p;
     QColor colour;
-    void line(QPointF a, QPointF b) { p.drawLine(a, b); }
+    void line(QPointF a,
+              QPointF b) {
+        p.drawLine(a, b);
+    }
     void lines(std::initializer_list<QPointF> points) {
         QPainterPath path;
         bool first = true;
@@ -28,7 +31,8 @@ struct Pen {
         }
         p.drawPath(path);
     }
-    void dashed(QPointF a, QPointF b) {
+    void dashed(QPointF a,
+                QPointF b) {
         QPen pen = p.pen();
         pen.setDashPattern({1.5, 1.5});
         p.save();
@@ -36,7 +40,8 @@ struct Pen {
         p.drawLine(a, b);
         p.restore();
     }
-    void dot(QPointF at, double radius) {
+    void dot(QPointF at,
+             double radius) {
         p.save();
         p.setBrush(colour);
         p.drawEllipse(at, radius, radius);
@@ -52,7 +57,8 @@ struct Pen {
     }
 };
 
-void draw(Icon which, Pen& d) {
+void draw(Icon which,
+          Pen& d) {
     QPainter& p = d.p;
     switch (which) {
     case Icon::Select: d.lines({{5, 3}, {11, 20}, {13, 13}, {20, 11}, {5, 3}}); break;
@@ -422,7 +428,9 @@ void draw(Icon which, Pen& d) {
 
 namespace {
 
-QPixmap picture(Icon which, int size, QColor colour) {
+QPixmap picture(Icon which,
+                int size,
+                QColor colour) {
     QPixmap pixmap(size, size);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
@@ -438,7 +446,8 @@ QPixmap picture(Icon which, int size, QColor colour) {
 
 }  // namespace
 
-QIcon icon(Icon which, QColor colour) {
+QIcon icon(Icon which,
+           QColor colour) {
     QIcon made;
     // Drawn at the sizes the window asks for, so it is sharp on a 4K screen too.
     for (const int size : {16, 24, 32, 48, 64}) {
@@ -468,7 +477,10 @@ QIcon swatch(QColor colour) {
     return picture;
 }
 
-QToolButton* smallButton(Icon which, QColor colour, const QString& tip, QWidget* parent) {
+QToolButton* smallButton(Icon which,
+                         QColor colour,
+                         const QString& tip,
+                         QWidget* parent) {
     auto* button = new QToolButton(parent);
     button->setIcon(icon(which, colour));
     button->setToolTip(tip);

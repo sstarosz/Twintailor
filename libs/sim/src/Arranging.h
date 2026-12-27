@@ -17,11 +17,13 @@ namespace twintailor::sim {
 
 // Where the table has a point of a panel: turned about the panel's origin,
 // then moved there.
-Vec2 onTable(const Panel& panel, Vec2 own);
+Vec2 onTable(const Panel& panel,
+             Vec2 own);
 
 // A position for each of the mesh's points: the panel flat about its anchor, folded along the creases
 // that run across it, bent by the wrap, rolled, tilted, turned and put at the arrangement's place.
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given);
+std::vector<Vec3> arrangedPanel(const Arrangement& in,
+                                const PanelMesh& given);
 
 // Creases that fan out: the lines a panel is laid folded along all run through one point outside the
 // cloth, the `apex`, as the folds of pleats on a ring run through its centre. `middle` is the angle about
@@ -42,7 +44,11 @@ std::optional<Fan> fanOf(const PanelMesh& flat);
 // fold, so that the layers lie apart. A point on a crease lies on its fold. `at.z` is out of the panel's
 // front. A panel with no crease that runs across it is as it is flat. With a `fan`, a crease lies between
 // the root and the point when it does going round the apex.
-Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap, const std::optional<Fan>& fan = std::nullopt);
+Vec3 laidAlongCreases(std::span<const CreaseLine> creases,
+                      Vec2 root,
+                      Vec2 flat,
+                      double gap,
+                      const std::optional<Fan>& fan = std::nullopt);
 
 // All of a panel's points laid with these creases folded: where they lie, and how high above the back. With
 // `flatOnItself`, for creases turned right back, above the cloth under each.
@@ -50,6 +56,9 @@ struct Folded {
     std::vector<Vec2> at;
     std::vector<double> height;
 };
-Folded foldedAlong(const PanelMesh& flat, std::span<const CreaseLine> creases, const std::optional<Fan>& fan, bool flatOnItself);
+Folded foldedAlong(const PanelMesh& flat,
+                   std::span<const CreaseLine> creases,
+                   const std::optional<Fan>& fan,
+                   bool flatOnItself);
 
 }  // namespace twintailor::sim

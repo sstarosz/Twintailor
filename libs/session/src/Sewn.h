@@ -9,6 +9,7 @@ class Document;
 namespace twintailor::session {
 
 // Whether a seam of the document sews the panel.
-bool sewn(const Document& doc, PanelId panel);
+bool sewn(const Document& doc,
+          PanelId panel);
 
 }  // namespace twintailor::session

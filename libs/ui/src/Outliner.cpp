@@ -21,7 +21,11 @@ namespace twintailor::ui {
 namespace {
 
 // A switch that is on is drawn bright, one that is off dim, so that the two are told apart at a glance.
-QIcon switchIcon(bool on, Icon whenOn, Icon whenOff) { return on ? icon(whenOn, theme::text) : icon(whenOff, theme::switchedOff); }
+QIcon switchIcon(bool on,
+                 Icon whenOn,
+                 Icon whenOff) {
+    return on ? icon(whenOn, theme::text) : icon(whenOff, theme::switchedOff);
+}
 
 constexpr int panelRole = Qt::UserRole + 1;
 constexpr int baseOnlyRole = Qt::UserRole + 2;  // a panel kept as a base for instances, not cut from cloth
@@ -32,7 +36,9 @@ constexpr int fabricRole = Qt::UserRole + 7;
 constexpr int failedRole = Qt::UserRole + 5;  // a panel with a problem in one of its steps
 
 // What a panel is, for its icon: an instance follows another; a mirror makes two halves.
-Icon iconOf(const Document& doc, PanelId panel, QColor& colour) {
+Icon iconOf(const Document& doc,
+            PanelId panel,
+            QColor& colour) {
     if (doc.instanceOf(panel)) {
         colour = theme::instance;
         return Icon::Instance;
@@ -44,7 +50,8 @@ Icon iconOf(const Document& doc, PanelId panel, QColor& colour) {
 
 // The panel, seam, fabric or measurement a row is of, kept under `role`; none: the row is of something else.
 template <class Id>
-std::optional<Id> idOf(const QTreeWidgetItem* item, int role) {
+std::optional<Id> idOf(const QTreeWidgetItem* item,
+                       int role) {
     if (!item || !item->data(0, role).isValid()) {
         return std::nullopt;
     }
@@ -52,7 +59,8 @@ std::optional<Id> idOf(const QTreeWidgetItem* item, int role) {
 }
 
 template <class Id>
-std::vector<Id> idsUnder(const QTreeWidgetItem* group, int role) {
+std::vector<Id> idsUnder(const QTreeWidgetItem* group,
+                         int role) {
     std::vector<Id> ids;
     ids.reserve(static_cast<std::size_t>(group->childCount()));
     for (int i = 0; i < group->childCount(); ++i) {
@@ -64,7 +72,9 @@ std::vector<Id> idsUnder(const QTreeWidgetItem* group, int role) {
 }
 
 template <class Id>
-QTreeWidgetItem* rowUnder(const QTreeWidgetItem* group, int role, Id id) {
+QTreeWidgetItem* rowUnder(const QTreeWidgetItem* group,
+                          int role,
+                          Id id) {
     for (int i = 0; i < group->childCount(); ++i) {
         if (idOf<Id>(group->child(i), role) == id) {
             return group->child(i);
@@ -74,7 +84,10 @@ QTreeWidgetItem* rowUnder(const QTreeWidgetItem* group, int role, Id id) {
 }
 
 template <class Report>
-QAction* addSwitch(QMenu& menu, const QString& text, bool on, Report report) {
+QAction* addSwitch(QMenu& menu,
+                   const QString& text,
+                   bool on,
+                   Report report) {
     QAction* action = menu.addAction(text, report);
     action->setCheckable(true);
     action->setChecked(on);
@@ -84,7 +97,9 @@ QAction* addSwitch(QMenu& menu, const QString& text, bool on, Report report) {
 // The eye on a group: hides every row's, or shows them all when all are hidden. Which
 // ones is settled first, because each report changes what is hidden.
 template <class Id, class Report>
-void switchAll(std::vector<Id> ids, const std::vector<Id>& hidden, Report report) {
+void switchAll(std::vector<Id> ids,
+               const std::vector<Id>& hidden,
+               Report report) {
     const bool show = std::ranges::all_of(ids, [&](Id id) { return std::ranges::contains(hidden, id); });
     std::erase_if(ids, [&](Id id) { return std::ranges::contains(hidden, id) != show; });
     for (const Id id : ids) {
@@ -419,7 +434,9 @@ bool Outliner::viewportEvent(QEvent* event) {
     return QTreeWidget::viewportEvent(event);
 }
 
-void Outliner::drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+void Outliner::drawRow(QPainter* painter,
+                       const QStyleOptionViewItem& option,
+                       const QModelIndex& index) const {
     QTreeWidget::drawRow(painter, option, index);
     const QModelIndex button = m_pointer ? buttonAt(*m_pointer) : QModelIndex();
     if (!button.isValid() || button.siblingAtColumn(0) != index.siblingAtColumn(0)) {
@@ -514,7 +531,8 @@ void Outliner::showMeasurementStates(const std::vector<MeasurementId>& hidden) {
     showMeasurementRows();
 }
 
-void Outliner::rename(PanelId panel, const QString& name) {
+void Outliner::rename(PanelId panel,
+                      const QString& name) {
     if (QTreeWidgetItem* row = rowUnder(m_panels, panelRole, panel)) {
         row->setText(0, name);
     }
@@ -525,7 +543,8 @@ QString Outliner::rowName(FabricId fabric) const {
     return row ? row->text(0) : QString();
 }
 
-void Outliner::rename(FabricId fabric, const QString& name) {
+void Outliner::rename(FabricId fabric,
+                      const QString& name) {
     if (QTreeWidgetItem* row = rowOf(fabric)) {
         row->setText(0, name);
     }

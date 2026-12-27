@@ -34,7 +34,8 @@ inline constexpr std::array<FileUnit, 4> fileUnits = {{{"mm", 0.1}, {"cm", 1.0},
 // count, here and in standing().
 Vec3 sizeOf(const BodySurface& file);
 // The size along an axis: of a box that size, how tall with that axis up.
-double along(Vec3 size, Axis axis);
+double along(Vec3 size,
+             Axis axis);
 // The way a body with `up` is most likely to face: +z with y up, as most
 // programs have it, and -y with z up, as Blender does.
 Axis usualFacing(Axis up);
@@ -49,20 +50,26 @@ AvatarImport guessImport(const BodySurface& file);
 
 // `how` with `moved` set so that the surface stands on the floor (y = 0) in
 // the middle of x and z. `how`'s up and facing must not lie along one line.
-AvatarImport standing(const BodySurface& file, AvatarImport how);
+AvatarImport standing(const BodySurface& file,
+                      AvatarImport how);
 
 // The file's surface in the document's terms: turned, scaled and moved as `how`
 // says. Which side of a triangle faces out stays as it was.
-BodySurface imported(const BodySurface& file, const AvatarImport& how);
+BodySurface imported(const BodySurface& file,
+                     const AvatarImport& how);
 
 // A file's surface as the avatar a document holds (Document::setAvatar), under
 // a name for people to read, turned, scaled and moved as `readAs` says
 // (sim::imported) and keeping that.
-Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs = {});
+Avatar avatarOf(const BodySurface& file,
+                std::string name,
+                const AvatarImport& readAs = {});
 
 // The other way round: a point of the document, and a direction in it (not
 // scaled or moved), as the file has them.
-Vec3 inFile(const AvatarImport& how, Vec3 point);
-Vec3 directionInFile(const AvatarImport& how, Vec3 direction);
+Vec3 inFile(const AvatarImport& how,
+            Vec3 point);
+Vec3 directionInFile(const AvatarImport& how,
+                     Vec3 direction);
 
 }  // namespace twintailor::sim

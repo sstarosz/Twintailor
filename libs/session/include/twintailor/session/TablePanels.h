@@ -10,6 +10,8 @@ namespace twintailor::session {
 
 // Whether a box between two opposite corners touches a panel whose outline is
 // where the table has it: the box holds or crosses the outline, or lies inside it.
-bool boxTouches(const Pattern& placed, Vec2 corner, Vec2 opposite);
+bool boxTouches(const Pattern& placed,
+                Vec2 corner,
+                Vec2 opposite);
 
 }  // namespace twintailor::session

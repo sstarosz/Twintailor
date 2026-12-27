@@ -19,7 +19,8 @@ using Problem = std::optional<std::string>;  // empty: it worked
 // its arcs, the handles of its free curves, its lines and its axes. A position
 // added to Pattern belongs here, so that it moves with the rest.
 template <class Visit>
-void forEachPoint(Pattern& pattern, const Visit& visit) {
+void forEachPoint(Pattern& pattern,
+                  const Visit& visit) {
     for (Vertex& v : pattern.vertices) {
         visit(v.position);
     }
@@ -75,7 +76,9 @@ void followCorners(Pattern& pattern);
 // Whether a line, with its curve, is on the cloth all along: inside the outline or on it, and never over a
 // hole such as a ring's middle. The opening of a dart counts as cloth (a line may cross a dart, as a waist
 // line does): `darts` are the panel's Dart layers.
-bool lineStaysInside(const Pattern& pattern, const InternalLine& line, std::span<const OpId> darts);
+bool lineStaysInside(const Pattern& pattern,
+                     const InternalLine& line,
+                     std::span<const OpId> darts);
 
 // Keeps each internal line, and the points at its ends, only where they are inside the
 // outline: a line wholly outside is dropped, one that crosses the outline is cut
@@ -107,19 +110,28 @@ struct CornerMove {
 // curve's handle travels with its corner, an arc turns through the same angle
 // between its moved ends. Fails for a corner of a whole turn of a circle, and
 // where a curved edge would be left with no length.
-Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves);
+Problem moveCorners(Pattern& pattern,
+                    const std::vector<CornerMove>& moves);
 
 // Gives an edge (its index in pattern.edges) the length `wanted`, by moving its
 // corners along the straight line between them, as `keeping` says.
-Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength::Keeping keeping);
+Problem setLength(Pattern& pattern,
+                  std::size_t index,
+                  double wanted,
+                  SetLength::Keeping keeping);
 
 // The same for an internal line whose two ends are corners of the outline: the corners slide along
 // the line until the distance between them is `wanted`.
-Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetLength::Keeping keeping);
+Problem setLineLength(Pattern& pattern,
+                      const LineRef& line,
+                      double wanted,
+                      SetLength::Keeping keeping);
 
 // Makes the outline x times as wide and y times as high, about the middle of
 // its box. A whole turn of a circle can only be scaled evenly.
-Problem scale(Pattern& pattern, double x, double y);
+Problem scale(Pattern& pattern,
+              double x,
+              double y);
 
 // Cuts along a line whose ends are both on the outline, and keeps the part on the
 // left of the way from its start to its end, or on the right. The cut edge is the line's shape. Each
@@ -134,7 +146,11 @@ Problem cut(Pattern& pattern,
 
 // Adds a corner `along` the way along an edge (0 its start, 1 its end),
 // splitting it: the first part keeps the edge's name, the second is `after`.
-Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const CornerRef& corner, const EdgeRef& after);
+Problem addPoint(Pattern& pattern,
+                 const EdgeRef& edge,
+                 double along,
+                 const CornerRef& corner,
+                 const EdgeRef& after);
 
 // The corners (indices in pattern.vertices) on the whole straight side that an edge is part of: the
 // line a mirror across the edge folds along. Empty if the edge is absent, curved or has no length.
@@ -147,7 +163,13 @@ struct DartNames {
     CornerRef start, tip, end;
     EdgeRef firstLeg, secondLeg, after;
 };
-Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, double depth, double bulge, const DartNames& names);
+Problem dart(Pattern& pattern,
+             const EdgeRef& edge,
+             double from,
+             double to,
+             double depth,
+             double bulge,
+             const DartNames& names);
 
 // A dart inside the panel, measured from the place `at` along an edge (as addPoint's), its foot: its
 // widest place is `fromEdge` in from there, square to the edge, `width` wide; one tip is `depth`
@@ -170,11 +192,14 @@ Problem dartInside(Pattern& pattern,
                    double bulge,
                    const InnerDartNames& names);
 
-std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge);
+std::vector<std::size_t> cornersOfSide(const Pattern& pattern,
+                                       const EdgeRef& edge);
 
 // Reflects the outline across the straight side that one of its edges is part
 // of, and joins the halves.
-Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);
+Problem mirror(Pattern& pattern,
+               const EdgeRef& axis,
+               OpId mirrorOp);
 
 // Flips the whole pattern left-to-right about the vertical axis.
 void flip(Pattern& pattern);
@@ -187,6 +212,13 @@ void flip(Pattern& pattern);
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
 // They are marked as made by `layer`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
+Problem pleat(Pattern& pattern,
+              std::size_t index,
+              int count,
+              double depth,
+              double hipDown,
+              double hipWidth,
+              Pleats::Kind kind,
+              OpId layer);
 
 }  // namespace twintailor::outline

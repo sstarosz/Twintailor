@@ -4,7 +4,8 @@
 
 namespace twintailor::render {
 
-void WindowChain::make(const Card& card, vk::Extent2D wanted) {
+void WindowChain::make(const Card& card,
+                       vk::Extent2D wanted) {
     card.device.waitIdle();
     stale = true;
     images.clear();

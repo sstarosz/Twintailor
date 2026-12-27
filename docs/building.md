@@ -112,9 +112,10 @@ clang-format lays out every `.cpp` and `.h`, by `.clang-format`:
 
     git ls-files '*.cpp' '*.h' | xargs clang-format -i
 
-An editor that formats a file on save does the same. CI checks it with version
-22.1.3 (`pipx install clang-format==22.1.3`; Visual Studio has its own in
-`VC/Tools/Llvm/x64/bin`).
+It has to be version 23: `pip install clang-format==23.1.8`, the version CI checks
+with. An older one, such as Visual Studio's own, does not know the setting for the
+parameters. For format on save in Visual Studio, name the new one in its options
+(Languages > C/C++ > Code Style > Formatting > General, a custom clang-format.exe).
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

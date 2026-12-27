@@ -98,7 +98,9 @@ struct Hanging {
         static const SceneState hung = Hanging(Shaping{}).session.state();
         open(hung);
     }
-    Hanging(Shaping shaping, double seconds) : skirt(shaping) {
+    Hanging(Shaping shaping,
+            double seconds)
+        : skirt(shaping) {
         open({});
         play(seconds);
         draped = shapeOf(session);
@@ -124,7 +126,8 @@ private:
 
 // How far any spot of the cloth has gone, in cm: a spot is the same as before when it is as far from the panel's
 // anchor, or else at the same place of the pattern.
-double furthest(const Shape& was, const Shape& is) {
+double furthest(const Shape& was,
+                const Shape& is) {
     const auto by = [&](bool fromAnchor) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.mesh->panels.size(); ++p) {
@@ -150,13 +153,17 @@ double furthest(const Shape& was, const Shape& is) {
 
 // Runs a command that must succeed, and gives what it made.
 template <class Command>
-auto done(Session& session, const Command& command) {
+auto done(Session& session,
+          const Command& command) {
     auto made = session.run(command);
     INFO((made ? std::string() : made.error()));
     REQUIRE(made.has_value());
     return *made;
 }
-void setNumber(Session& session, OpId operation, std::string_view label, double value) {
+void setNumber(Session& session,
+               OpId operation,
+               std::string_view label,
+               double value) {
     for (const Field& field : fields(session.document().get(operation))) {
         if (field.label == label) {
             done(session, SetField{.field = OperationField{operation, field.id}, .value = Expr(value)});
@@ -171,7 +178,8 @@ LineRef lineLow(Hanging& in) {
                AddLine{.panel = in.skirt.back, .from = EdgePoint{in.skirt.whole.left(), 0.8}, .to = EdgePoint{in.skirt.whole.right(), 0.2}})
         .line.line();
 }
-void creaseLow(Hanging& in, double degrees) {
+void creaseLow(Hanging& in,
+               double degrees) {
     setNumber(in.session, done(in.session, FoldLine{in.skirt.back, lineLow(in)}).crease, "Angle", degrees);
 }
 
@@ -302,7 +310,8 @@ TEST_CASE("an operation on the pattern of a garment that hangs leaves the cloth 
     }
 }
 
-TEST_CASE("cloth goes on hanging after an operation on its pattern, and not through itself", "[slow]") {
+TEST_CASE("cloth goes on hanging after an operation on its pattern, and not through itself",
+          "[slow]") {
     for (const Operation& operation : operations()) {
         INFO(operation.name);
         Hanging in;
@@ -320,7 +329,8 @@ TEST_CASE("cloth goes on hanging after an operation on its pattern, and not thro
 // The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
 // ones (they slip without their speed, and when near cloth is searched for anew) and loose ones that go through themselves (they jump when that is pushed out at
 // full strength again).
-TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo", "[slow]") {
+TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo",
+          "[slow]") {
     double opened = 0.0, redone = 0.0;
     int still = 0;
     for (const double fullness : {1.0, 1.2, 2.2}) {
@@ -357,7 +367,8 @@ TEST_CASE("a garment that hangs still does so when its project is opened again, 
 // and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
 // They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
 // They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
-TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one", "[slow]") {
+TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one",
+          "[slow]") {
     std::size_t through = 0, skirts = 0;
     for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0}) {
         for (const bool atTheHem : {false, true}) {

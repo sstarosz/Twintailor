@@ -23,7 +23,8 @@ public:
     QString problem() const;
     bool isOpen() const { return m_open; }
     QLineEdit* field() const { return m_field; }
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    bool eventFilter(QObject* watched,
+                     QEvent* event) override;
 
 signals:
     void chosen(const QString& name);  // Enter, with a name that is not the one it has

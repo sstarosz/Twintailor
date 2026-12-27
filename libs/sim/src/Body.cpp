@@ -17,7 +17,10 @@
 
 namespace twintailor::sim {
 
-double distanceTo(const Body& body, Vec3 point) { return body.field ? body.field->contact(point).distance : Contact{}.distance; }
+double distanceTo(const Body& body,
+                  Vec3 point) {
+    return body.field ? body.field->contact(point).distance : Contact{}.distance;
+}
 
 namespace {
 
@@ -28,7 +31,10 @@ constexpr std::uint32_t none = 0xFFFFFFFFU;  // as a triangle: there is none
 constexpr double largestBody = 1.0e7;        // cm: 100 km. No grid is laid round anything larger.
 
 // The point of triangle abc nearest to p.
-constexpr Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
+constexpr Vec3 nearestOn(Vec3 p,
+                         Vec3 a,
+                         Vec3 b,
+                         Vec3 c) {
     const Vec3 ab = b - a, ac = c - a, ap = p - a;
     const double d1 = dot(ab, ap), d2 = dot(ac, ap);
     if (d1 <= 0.0 && d2 <= 0.0) {
@@ -62,7 +68,10 @@ constexpr Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
 
 // Between eight places of known distance, by how far along each way: k counts them, x first, then y, then z.
 template <class DistanceAt>
-Contact between(const DistanceAt& at, double fx, double fy, double fz) {
+Contact between(const DistanceAt& at,
+                double fx,
+                double fy,
+                double fz) {
     const double c000 = at(0), c100 = at(1), c010 = at(2), c110 = at(3), c001 = at(4), c101 = at(5), c011 = at(6), c111 = at(7);
     Contact contact;
     const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
@@ -80,7 +89,9 @@ Contact between(const DistanceAt& at, double fx, double fy, double fz) {
 
 }  // namespace
 
-DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : m_cell(finestCell), m_band(usualBand) {
+DistanceField::DistanceField(const BodySurface& surface,
+                             Progress* progress)
+    : m_cell(finestCell), m_band(usualBand) {
     if (surface.points.empty() || surface.triangles.empty()) {
         return;
     }
@@ -186,7 +197,9 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : m
 // The nearest point of the band is found row by row, first along x, then of those along y, then along z (Felzenszwalb and
 // Huttenlocher, Distance Transforms of Sampled Functions, 2012), so the work is the same for each point however deep it is.
 // Each point is worked out from what is not being changed, so the field is the same however many threads there are.
-bool DistanceField::measureDeep(const BodySurface& surface, std::span<const uint32_t> nearest, Progress* progress) {
+bool DistanceField::measureDeep(const BodySurface& surface,
+                                std::span<const uint32_t> nearest,
+                                Progress* progress) {
     const auto width = static_cast<std::size_t>(m_nx), height = static_cast<std::size_t>(m_ny), depth = static_cast<std::size_t>(m_nz),
                layer = width * height;
     const auto calledOff = [&] { return progress && progress->stop; };
@@ -400,7 +413,9 @@ void DistanceField::findRounds(const BodySurface& surface) {
 // nearest one. The grid is cut into slabs along y, which threads take one at a
 // time: each point is worked out by one thread, from the triangles in the
 // order the surface has them, so the field is the same however many there are.
-bool DistanceField::measure(const BodySurface& surface, std::vector<uint32_t>& nearest, Progress* progress) {
+bool DistanceField::measure(const BodySurface& surface,
+                            std::vector<uint32_t>& nearest,
+                            Progress* progress) {
     // How squarely each grid point faces its nearest triangle so far: between
     // two triangles equally near (across their shared edge), the one faced
     // more squarely tells the side correctly.
@@ -514,7 +529,8 @@ bool DistanceField::measure(const BodySurface& surface, std::vector<uint32_t>& n
 // Where two parts of the skin face each other across less than about a cell, an arm beside the side, the grid's points on
 // either side of the gap lie under one of the two, and between them it says that all of the gap is inside. Such a cell gets
 // the distances to each of the two by itself, at its corners: either skin is smooth there, and only the nearer one is not.
-void DistanceField::measureGaps(const BodySurface& surface, std::span<const uint32_t> nearest) {
+void DistanceField::measureGaps(const BodySurface& surface,
+                                std::span<const uint32_t> nearest) {
     struct Found {
         Vec3 across{}, middle{};              // from the one skin to the other, and a place between them
         std::array<uint32_t, 2> triangles{};  // one of each
@@ -749,7 +765,8 @@ Contact DistanceField::contactOnRounds(Vec3 point) const {
 }
 
 template <class DistanceOf>
-Contact DistanceField::contactBy(Vec3 point, const DistanceOf& distanceOf) const {
+Contact DistanceField::contactBy(Vec3 point,
+                                 const DistanceOf& distanceOf) const {
     Contact contact;
     if (m_distance.empty()) {
         return contact;
@@ -778,7 +795,8 @@ Contact DistanceField::contactBy(Vec3 point, const DistanceOf& distanceOf) const
     return between([&](int k) { return distanceOf(corner + (k & 1) + ((k >> 1) & 1) * row + (k >> 2) * layer); }, fx, fy, fz);
 }
 
-Body bodyFrom(const BodySurface& surface, Progress* progress) {
+Body bodyFrom(const BodySurface& surface,
+              Progress* progress) {
     Body body;
     body.field = std::make_shared<const DistanceField>(surface, progress);
     return body;

@@ -5,7 +5,9 @@
 
 namespace twintailor::ui {
 
-Section::Section(const QString& title, QWidget* parent) : QWidget(parent), m_title(title) {
+Section::Section(const QString& title,
+                 QWidget* parent)
+    : QWidget(parent), m_title(title) {
     m_header = new QPushButton(title, this);
     m_header->setObjectName("sectionHeader");
     m_header->setCheckable(true);

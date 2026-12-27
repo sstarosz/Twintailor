@@ -36,7 +36,7 @@ void print(const std::string& line) {
     if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
         return;  // started from nothing that could show it
     }
-    const HANDLE console = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    auto* const console = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     // The console did not wait for the program: its prompt is on this line already.
     write(console, "\r\n" + line + "\r\n");
     if (console != INVALID_HANDLE_VALUE) {
@@ -49,7 +49,9 @@ void print(const std::string& line) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+// NOLINTNEXTLINE(bugprone-exception-escape): what gets out of here ends the program, as it should
+int main(int argc,
+         char** argv) {
     // Before Qt: no window, and nothing that needs a screen.
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
         print(twintailor::ui::versionLine().toStdString());

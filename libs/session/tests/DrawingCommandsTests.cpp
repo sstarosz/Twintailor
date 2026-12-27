@@ -17,7 +17,8 @@ using namespace twintailor::session;
 namespace {
 
 template <class T>
-std::size_t layers(const Document& doc, PanelId panel) {
+std::size_t layers(const Document& doc,
+                   PanelId panel) {
     std::size_t n = 0;
     for (const OpId op : doc.operations(panel)) {
         n += std::holds_alternative<T>(doc.get(op));
