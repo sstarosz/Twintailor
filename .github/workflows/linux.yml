@@ -5,8 +5,8 @@
 #
 # With GCC the tests are run, in two halves on two runners: on one they would
 # take longer than the Windows job. With Clang everything is only built, for
-# its warnings. How the code is laid out is checked here too, as that needs no
-# Windows and is known in a minute.
+# its warnings. How the code is laid out is checked here too, and clang-tidy reads
+# it, as neither needs Windows.
 #
 # The renderer's tests run here: Mesa's lavapipe draws with the processor. On
 # Windows' runner, which has no graphics card, they skip themselves.
@@ -158,3 +158,54 @@ jobs:
 
       - name: Show what sccache kept and what it compiled
         run: ${SCCACHE_PATH} --show-stats
+
+  # clang-tidy's checks on all C++, and apart from them its static analyzer on the libraries, both in Debug. A pull
+  # request has the files it changed read: the checkout is its merge into the base, whose first parent is the base.
+  # Anything else has all of them read. What only Windows compiles is not read here (docs/building.md).
+  clang-tidy:
+    name: Linux, ${{ matrix.reads }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - reads: clang-tidy
+            ask: -DTWINTAILOR_CLANG_TIDY
+          - reads: clang-analyzer
+            ask: -DTWINTAILOR_BUILD_TESTS=OFF -DTWINTAILOR_WINDOW=OFF -DTWINTAILOR_CLANG_ANALYZER
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
+      SCCACHE_GHA_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      - name: Restore vcpkg's built libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      # clang-tidy 22, as Visual Studio has, so that both find the same.
+      - name: Install Qt, Vulkan and clang-tidy
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qt6-base-dev libvulkan-dev glslang-tools
+          pipx install clang-tidy==22.1.8
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - name: Configure
+        run: >
+          VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-clang -DCMAKE_CXX_COMPILER=clang++-21
+          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          "-DTWINTAILOR_CLANG_TIDY_PROGRAM=$(pipx environment --value PIPX_BIN_DIR)/clang-tidy"
+          "-DTWINTAILOR_ANALYZE_SINCE=HEAD^1"
+          ${{ matrix.ask }}=${{ github.event_name == 'pull_request' && 'CHANGED' || 'ALL' }}
+
+      - name: Read the code
+        run: cmake --build out/build/x64-linux-clang --config Debug -- -k 0  # all findings, not only the first file's
