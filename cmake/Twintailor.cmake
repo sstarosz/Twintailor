@@ -16,8 +16,7 @@ function(twintailor_warnings target)
     endif()
 endfunction()
 
-# clang-tidy, which looks for mistakes the compiler does not. The one that comes
-# with Visual Studio is taken first, so that it is the compiler's own age.
+# The clang-tidy that comes with Visual Studio is taken first: it is the compiler's own age.
 function(twintailor_find_clang_tidy)
     find_program(TWINTAILOR_CLANG_TIDY_PROGRAM clang-tidy HINTS "$ENV{VCINSTALLDIR}/Tools/Llvm/x64/bin")
     if(NOT TWINTAILOR_CLANG_TIDY_PROGRAM)
@@ -26,10 +25,7 @@ function(twintailor_find_clang_tidy)
     endif()
 endfunction()
 
-# Which library sources the static analyzer reads (TWINTAILOR_CLANG_ANALYZER):
-# sets TWINTAILOR_ANALYZED_SOURCES to ALL, or to their full paths. CHANGED asks
-# git what changed since where this branch left TWINTAILOR_ANALYZE_SINCE, what
-# is not committed yet and files git does not know yet included.
+# Sets TWINTAILOR_ANALYZED_SOURCES to ALL, or to the full paths of the library files to read.
 include(${CMAKE_CURRENT_LIST_DIR}/AnalyzedSources.cmake)
 function(twintailor_choose_analyzed_sources)
     if(TWINTAILOR_CLANG_ANALYZER STREQUAL "ALL")
@@ -68,13 +64,7 @@ function(twintailor_choose_analyzed_sources)
     set(TWINTAILOR_ANALYZED_SOURCES "${full}" PARENT_SCOPE)
 endfunction()
 
-# Checks a target's sources with clang-tidy as they are compiled. The checks are
-# in libs/.clang-tidy, whose HeaderFilterRegex names the libraries whose
-# headers are checked: a library that asks for this is named there. The static
-# analyzer is run apart from the other checks, in a build of its own, and for
-# the sources TWINTAILOR_ANALYZED_SOURCES names: the others are not linted.
-#
-#   twintailor_clang_tidy(twintailor_core)
+# The checks are in libs/.clang-tidy, whose HeaderFilterRegex must name each library that asks for this.
 function(twintailor_clang_tidy target)
     if(NOT TWINTAILOR_CLANG_TIDY AND NOT TWINTAILOR_CLANG_ANALYZER)
         return()
@@ -108,12 +98,7 @@ function(twintailor_clang_tidy target)
     set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${command}")
 endfunction()
 
-# A library of the project: sources in src/, public headers in
-# include/twintailor/<name>/, private headers in src/.
-#
-#   twintailor_library(core SOURCES src/Document.cpp ... DEPENDS ...)
-#
-# makes the target twintailor_<name> and its alias twintailor::<name>.
+# twintailor_library(core SOURCES ... DEPENDS ...) makes twintailor_core and twintailor::core.
 function(twintailor_library name)
     cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS;PRIVATE_DEPENDS" ${ARGN})
     add_library(twintailor_${name} STATIC ${ARG_SOURCES})
@@ -126,11 +111,7 @@ function(twintailor_library name)
     twintailor_warnings(twintailor_${name})
 endfunction()
 
-# The unit tests of a library: one test file per header, all in one
-# program, each test case its own CTest test, labelled "unit". HAS_SLOW: some are tagged "[slow]"
-# and labelled "unit-slow" (see twintailor_discover_slow_and_other_tests).
-#
-#   twintailor_unit_tests(core SOURCES ExprTests.cpp ...)
+# HAS_SLOW: some tests are tagged "[slow]" and labelled "unit-slow".
 function(twintailor_unit_tests name)
     cmake_parse_arguments(ARG "HAS_SLOW" "" "SOURCES;DEPENDS" ${ARGN})
     add_executable(twintailor_${name}_tests ${ARG_SOURCES})
@@ -145,21 +126,15 @@ function(twintailor_unit_tests name)
     endif()
 endfunction()
 
-# Each test case of a program is a CTest test with this label; those tagged
-# "[slow]" get "<label>-slow", so that a run can leave them out. A label is
-# asked for as a pattern: "unit" also finds "unit-slow". The program needs
-# tests of both kinds: for a kind it has none of, Catch2 adds a test that fails.
-#
-#   twintailor_discover_slow_and_other_tests(twintailor_avatar_tests LABEL integration TEST_PREFIX "avatar: ")
+# Tests tagged "[slow]" are labelled "<label>-slow". The program needs tests of both kinds: for a kind
+# it has none of, Catch2 adds a test that fails.
 function(twintailor_discover_slow_and_other_tests target)
     cmake_parse_arguments(ARG "" "LABEL" "PROPERTIES" ${ARGN})
     catch_discover_tests(${target} ${ARG_UNPARSED_ARGUMENTS} TEST_SPEC "~[slow]" PROPERTIES LABELS ${ARG_LABEL} ${ARG_PROPERTIES})
     catch_discover_tests(${target} ${ARG_UNPARSED_ARGUMENTS} TEST_SPEC "[slow]" PROPERTIES LABELS ${ARG_LABEL}-slow ${ARG_PROPERTIES})
 endfunction()
 
-# The samples are draped on the avatars in assets/; the window looks for them
-# in an assets/ folder beside the program, so that a build folder or an
-# installed package works wherever it is. Only the OBJ files are needed.
+# The window looks for the avatars in assets/ beside the program.
 function(twintailor_avatars_beside target)
     file(GLOB avatars CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/*.obj")
     add_custom_command(TARGET ${target} POST_BUILD
