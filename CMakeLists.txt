@@ -17,17 +17,17 @@ option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
 # Warnings are defects: a warning stops the build. Off only to try something
 # out with a compiler that warns about things the project's compilers do not.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-# All the code is checked by clang-tidy as it is built; its findings count
-# as warnings. Off by default, as it makes a build two to three times slower:
-# the preset x64-win-msvc2026-tidy turns it on, in a build folder of its own,
-# and CI runs that preset as a job of its own (decision 0049). Its static
-# analyzer is left out of these checks: it is most of the time, and is run by
-# itself (decision 0051).
-option(TWINTAILOR_CLANG_TIDY "Check the code with clang-tidy, without its static analyzer" OFF)
+# The code is checked by clang-tidy as it is built, and its findings count as
+# warnings: ALL of it, or CHANGED, what a change touched since
+# TWINTAILOR_ANALYZE_SINCE (the files of a pull request; also what is not
+# committed yet). Empty: not run, as it makes a build two to three times slower.
+# The preset x64-win-msvc2026-tidy asks for CHANGED, in a build folder of its
+# own (decision 0049). Its static analyzer is left out of these checks: it is
+# most of the time, and is run by itself (decision 0051).
+set(TWINTAILOR_CLANG_TIDY "" CACHE STRING "Check the code with clang-tidy, without its static analyzer: ALL, CHANGED, or empty for none")
+set_property(CACHE TWINTAILOR_CLANG_TIDY PROPERTY STRINGS "" ALL CHANGED)
 # clang-tidy's static analyzer alone, on the libraries: ALL of their sources, or
-# CHANGED, those a change touched since TWINTAILOR_ANALYZE_SINCE (the files of
-# a pull request; also what is not committed yet). Empty: not run. The preset
-# x64-win-msvc2026-analyze asks for CHANGED, in a build folder of its own.
+# CHANGED. The preset x64-win-msvc2026-analyze asks for CHANGED.
 set(TWINTAILOR_CLANG_ANALYZER "" CACHE STRING "Run clang-tidy's static analyzer on the libraries: ALL, CHANGED, or empty for none")
 set_property(CACHE TWINTAILOR_CLANG_ANALYZER PROPERTY STRINGS "" ALL CHANGED)
 set(TWINTAILOR_ANALYZE_SINCE "origin/main" CACHE STRING "For CHANGED: the commit or branch to count changes from")
@@ -56,8 +56,6 @@ if(TWINTAILOR_CLANG_TIDY AND TWINTAILOR_CLANG_ANALYZER)
 endif()
 if(TWINTAILOR_CLANG_TIDY OR TWINTAILOR_CLANG_ANALYZER)
     twintailor_find_clang_tidy()
-endif()
-if(TWINTAILOR_CLANG_ANALYZER)
     twintailor_choose_analyzed_sources()
 endif()
 

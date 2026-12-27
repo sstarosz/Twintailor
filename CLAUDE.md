@@ -143,9 +143,9 @@ These are goals. Where the program falls short of them is in
   "core:"`, which leaves the slow tests out). The whole build and all the tests
   are for the end; run the slow ones of what you changed before that.
 - Before the pull request build the two clang-tidy presets:
-  `x64-win-msvc2026-tidy` (its checks, on all code) and
-  `x64-win-msvc2026-analyze` (its static analyzer, on the library files you
-  changed),
+  `x64-win-msvc2026-tidy` (its checks, on the files you changed) and
+  `x64-win-msvc2026-analyze` (its static analyzer, on the library files among
+  them),
   each as `cmake --preset <name>` and `cmake --build --preset <name>`. The
   normal build does not run clang-tidy, and CI does
   ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md),

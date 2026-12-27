@@ -73,34 +73,38 @@ for Linux.
 **clang-tidy is not part of the normal build**, which it would make several
 times slower. It has two presets, each with a build folder of its own:
 
-    cmake --preset x64-win-msvc2026-tidy               # its checks, on all the code
+    cmake --preset x64-win-msvc2026-tidy               # its checks, on what you changed
     cmake --build --preset x64-win-msvc2026-tidy
 
     cmake --preset x64-win-msvc2026-analyze            # its static analyzer, on what you changed
     cmake --build --preset x64-win-msvc2026-analyze
 
 The static analyzer follows every path through a function, and is most of
-clang-tidy's time, so it is apart from the other checks and reads only the
-library files changed since `origin/main` (and what is not committed yet): a
-changed `.cpp`, and a changed header through one `.cpp` that includes it. The
-list is written when the preset is configured, so configure it again after
-changing other files. `-DTWINTAILOR_CLANG_ANALYZER=ALL` reads every file;
-`-DTWINTAILOR_ANALYZE_SINCE=<commit>` counts changes from another commit. A
-change of `.clang-tidy` reads every file too. It builds only the libraries.
+clang-tidy's time, so it is apart from the other checks and builds only the
+libraries.
+
+Both read only the files changed since `origin/main` (and what is not committed
+yet): a changed `.cpp`, and a changed header through one `.cpp` that includes it.
+What the change of a header makes wrong in the other files that include it is
+found on `main`, where all is read. The list is written when the preset is
+configured, so configure it again after changing other files.
+`-DTWINTAILOR_CLANG_TIDY=ALL` and `-DTWINTAILOR_CLANG_ANALYZER=ALL` read every
+file; `-DTWINTAILOR_ANALYZE_SINCE=<commit>` counts changes from another commit. A
+change of `.clang-tidy` has every file read too.
 
 A finding stops either build as a warning does. The folders are kept between
 runs, so after a change only the files it touched are checked again. Run both
 before pushing a change to a library, and the first before any other change. A
 few checks are not asked of the tests, benchmarks and probes
-(`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why). CI runs each as a job of its own, beside
-the build and the tests: the checks on all the code, the analyzer on the files
-a pull request changed, and on all of them for `main`
+(`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why). CI
+runs each as a job of its own, beside the build and the tests, on the files a pull
+request changed, and on all of them for `main`
 ([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
 [0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
-`-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=...` turns one on in
+`-DTWINTAILOR_CLANG_TIDY=...` or `-DTWINTAILOR_CLANG_ANALYZER=...` turns one on in
 any other build folder (not both together). A change of `.clang-tidy`
 alone builds nothing again: build the tidy folder from clean to check
-everything with it.
+with it.
 
 ### Layout of the code
 
