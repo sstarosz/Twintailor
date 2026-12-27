@@ -1,9 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 project(Twintailor VERSION 0.2.0 LANGUAGES CXX)
 
-# Dependencies come from vcpkg (see vcpkg.json and CMakePresets.json). What
-# each folder holds and may use: docs/architecture.md.
-
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,33 +8,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(TWINTAILOR_BUILD_TESTS "Unit tests, integration tests and benchmarks" ON)
 option(TWINTAILOR_BUILD_QT_APP "The window, when Qt 6 and the Vulkan SDK are found" ON)
-# Off: build the window's code and its tests, but not the program that opens
-# a window. For machines without a display, such as a build server.
+# Off for machines without a display: the window's code and tests are built, the program is not.
 option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
-# Warnings are defects: a warning stops the build. Off only to try something
-# out with a compiler that warns about things the project's compilers do not.
+# Off only to try a compiler the project does not use.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-# The libraries are checked by clang-tidy as they are built; its findings count
-# as warnings. Off by default, as it makes a build two to three times slower:
-# the preset x64-win-msvc2026-tidy turns it on, in a build folder of its own,
-# and CI runs that preset as a job of its own (decision 0049). Its static
-# analyzer is left out of these checks: it is most of the time, and is run by
-# itself (decision 0051).
+# Makes a build two to three times slower, so it has a preset and a build folder of its own.
 option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy, without its static analyzer" OFF)
-# clang-tidy's static analyzer alone, on the libraries: ALL of their sources, or
-# CHANGED, those a change touched since TWINTAILOR_ANALYZE_SINCE (the files of
-# a pull request; also what is not committed yet). Empty: not run. The preset
-# x64-win-msvc2026-analyze asks for CHANGED, in a build folder of its own.
+# CHANGED reads the library files changed since TWINTAILOR_ANALYZE_SINCE, what is not committed included.
 set(TWINTAILOR_CLANG_ANALYZER "" CACHE STRING "Run clang-tidy's static analyzer on the libraries: ALL, CHANGED, or empty for none")
 set_property(CACHE TWINTAILOR_CLANG_ANALYZER PROPERTY STRINGS "" ALL CHANGED)
 set(TWINTAILOR_ANALYZE_SINCE "origin/main" CACHE STRING "For CHANGED: the commit or branch to count changes from")
 
-# Debug symbols for a release too, in .pdb files that are not part of the
-# package: a crash dump is read with them. They leave the code as fast. The
-# compiler writes them into each object file (/Z7) and the linker makes the
-# .pdb: unlike /Zi, that lets a compile cache keep an object (CI's sccache,
-# decision 0050) and lets files compile side by side without waiting for one
-# shared .pdb.
+# A release has .pdb files too, kept out of the package, to read crash dumps with. /Z7 (in the object
+# files) rather than /Zi lets a compile cache keep objects and files compile side by side.
 if(MSVC)
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo>:Embedded>")
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
@@ -66,9 +49,8 @@ add_subdirectory(libs/sim)
 add_subdirectory(libs/session)
 add_subdirectory(libs/render)
 if(TWINTAILOR_BUILD_QT_APP)
-    # The Windows package is flat: whoever unpacks the zip finds twintailor.exe
-    # at its top, not in bin. Set before Qt is first looked for: its deploy
-    # script takes the program's folder from here.
+    # The Windows package is flat: twintailor.exe is at its top. Set before Qt is first looked for, as Qt's
+    # deploy script takes the program's folder from here.
     if(WIN32)
         set(CMAKE_INSTALL_BINDIR ".")
     endif()
