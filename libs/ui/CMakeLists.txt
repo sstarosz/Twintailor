@@ -41,7 +41,6 @@ twintailor_library(ui
         src/Theme.cpp
         src/ValueField.cpp
         src/ValueLine.cpp
-        src/Version.cpp
         # Headers with Q_OBJECT: moc does not look for them in include/ by itself.
         include/twintailor/ui/AttributeEditor.h
         include/twintailor/ui/AvatarDialog.h
@@ -70,21 +69,3 @@ if(NOT WIN32)
     qt_add_resources(twintailor_ui twintailor_icon PREFIX /icon BASE ${PROJECT_SOURCE_DIR}/assets/icon
         FILES ${PROJECT_SOURCE_DIR}/assets/icon/twintailor-256.png)
 endif()
-
-# The version and the commit, for this library only (Help > About, --version).
-set(commit unknown)
-find_package(Git QUIET)
-if(Git_FOUND)
-    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
-        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
-        RESULT_VARIABLE result OUTPUT_VARIABLE head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(result EQUAL 0)
-        set(commit ${head})
-    endif()
-endif()
-# Configured again after a commit or a checkout, so that it names what is built.
-if(EXISTS "${PROJECT_SOURCE_DIR}/.git/logs/HEAD")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/.git/logs/HEAD")
-endif()
-set_source_files_properties(src/Version.cpp PROPERTIES
-    COMPILE_DEFINITIONS "TWINTAILOR_VERSION=\"${PROJECT_VERSION}\";TWINTAILOR_COMMIT=\"${commit}\"")

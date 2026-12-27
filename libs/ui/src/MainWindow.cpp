@@ -44,6 +44,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Version.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
@@ -63,7 +64,6 @@
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
-#include "twintailor/ui/Version.h"
 #include "Section.h"
 
 namespace twintailor::ui {
@@ -1887,7 +1887,10 @@ void MainWindow::buildMenus() {
 
     QMenu* help = menuBar()->addMenu("Help");
     item(help, "About Twintailor", {}, this, [this] {
-        auto* about = new QMessageBox(QMessageBox::NoIcon, "About Twintailor", aboutText(), QMessageBox::Ok, this);
+        auto* about = new QMessageBox(QMessageBox::NoIcon, "About Twintailor",
+                                      QString::fromStdString(versionLine()) +
+                                          "\n\nMIT licence.\nQt is used under the LGPL 3. See THIRD-PARTY.md beside the program.",
+                                      QMessageBox::Ok, this);
         about->setObjectName("about");
         about->setAttribute(Qt::WA_DeleteOnClose);
         about->setTextInteractionFlags(Qt::TextSelectableByMouse);  // so that a report can copy the version
@@ -2644,7 +2647,7 @@ void MainWindow::keepRecoveryIn(const QString& folder,
     }
     m_recoveryFolder = own;
     m_recoveryLock = std::move(lock);
-    m_session.keepLog(session::actionLogIn(own.toStdString()), versionLine().toStdString());
+    m_session.keepLog(session::actionLogIn(own.toStdString()), versionLine());
     session::writeCrashDumpTo(session::crashDumpIn(own.toStdString()));
     m_autosave = std::make_unique<session::Autosave>(own.toStdString(), waitSeconds);
     offerRecovery(folder);

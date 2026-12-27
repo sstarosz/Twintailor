@@ -147,6 +147,10 @@ foreach(tag "v99.0.0" "${PROJECT_VERSION}" "v${PROJECT_VERSION}-beta")
     set_tests_properties("release: the tag ${tag} is refused" PROPERTIES LABELS integration WILL_FAIL TRUE)
 endforeach()
 
+add_test(NAME "release: twintailor-cli --version prints the version and ends" COMMAND twintailor-cli --version)
+set_tests_properties("release: twintailor-cli --version prints the version and ends" PROPERTIES
+    LABELS integration TIMEOUT 60
+    PASS_REGULAR_EXPRESSION "Twintailor ${version_pattern} \\(([0-9a-f]+|unknown)\\)")
 if(TARGET twintailor)
     add_test(NAME "release: twintailor --version prints the version and ends" COMMAND twintailor --version)
     set_tests_properties("release: twintailor --version prints the version and ends" PROPERTIES
