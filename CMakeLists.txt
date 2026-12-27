@@ -46,12 +46,6 @@ endif()
 # What Windows' header leaves out, wherever it is included: its macros min and max, and what is seldom used.
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 
-# Each product and each sum is rounded by itself, as MSVC does it. GCC and Clang may round both at once for processors
-# that can, as Ubuntu's GCC does on GitHub, and meshes and drapes then differ from Windows' by more than they need to.
-if(NOT MSVC)
-    add_compile_options(-ffp-contract=off)
-endif()
-
 include(cmake/Twintailor.cmake)
 if(TWINTAILOR_CLANG_TIDY AND TWINTAILOR_CLANG_ANALYZER)
     message(FATAL_ERROR "Choose one: TWINTAILOR_CLANG_TIDY (the checks) or TWINTAILOR_CLANG_ANALYZER (the static "

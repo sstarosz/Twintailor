@@ -1870,7 +1870,7 @@ TEST_CASE("cloth that goes through cloth moves on from a file exactly as it woul
         session.update();
         left = session.state();
         REQUIRE((left.drape && left.drape->panels.size() == 2));
-        found = look > 17 && isStopped() && goTogether();
+        found = isStopped() && goTogether();
         if (!found) {
             session.simulate(true);
         }

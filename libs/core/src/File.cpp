@@ -1028,6 +1028,7 @@ private:
         if (!m_panel) {
             throw Problem{"an operation comes before any panel"};
         }
+        const PanelId panel = *m_panel;
         const OpId id{fresh(words.id())};
         const std::string type = words.word();
         const std::optional<std::size_t> kind = placeOf(typeNames, type);
@@ -1086,7 +1087,7 @@ private:
             throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
         }
         std::string name = words.done() ? std::string{} : words.word();
-        DocumentAccess::restore(m_doc, *m_panel, id, std::move(data), enabled, std::move(name));
+        DocumentAccess::restore(m_doc, panel, id, std::move(data), enabled, std::move(name));
     }
 
     void readSeam(Words& words) {

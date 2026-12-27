@@ -2,6 +2,8 @@
 
 *Its static analyzer is taken out of this build, and read on the files a change touched, by [0051](0051-the-static-analyzer-reads-what-a-change-touched.md).*
 
+*In CI both run on Linux since 27 December 2026 ([building](../building.md#continuous-integration)): it takes about half the time.*
+
 **Date:** 1 December 2026, with the owner
 **Issues/PRs:** none
 

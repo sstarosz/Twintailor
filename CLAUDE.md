@@ -98,6 +98,8 @@ These are goals. Where the program falls short of them is in
 - clang-tidy (`.clang-tidy`) reads all C++: the libraries, the program, the tests
   and the probes. A finding is mended, not switched off; where it is wrong, a
   `NOLINTNEXTLINE(check)` with the reason stands above that one line.
+- No compiler flag that changes how numbers are rounded, and no code or test that
+  needs one rounding: what fails for that is mended itself.
 - `_WIN32` only where standard C++ and Qt have no way to do it: GitHub's
   clang-tidy does not read what is under it.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never

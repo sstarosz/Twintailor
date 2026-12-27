@@ -156,6 +156,8 @@ Windows stays the measure. It differs from Windows' run in this:
 - The window's tests see one font, Liberation Sans, which is as wide as Arial. With
   the wider DejaVu Sans or Noto Sans, tests of the window that measure words fail
   ([#559](https://github.com/sstarosz/Twintailor/issues/559)), and CI does not show it.
+- The compiler may round a product and a sum at once, which MSVC does not, so meshes and drapes can differ
+  a little from Windows'.
 - clang-tidy and its static analyzer run here, and not on Windows. What only
   Windows compiles they do not read: the code under `_WIN32` (saving a file, the
   crash dump, `--version` in a console) and the tests of the crash dump and of
