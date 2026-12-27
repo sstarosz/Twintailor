@@ -1050,14 +1050,24 @@ void Solver::readySlowing(double seconds) {
         // Cut across into parts. Of each bend over a cut, the particles beyond it go between the parts: they come last.
         const double tall = std::max(right - left, top - bottom), across = std::max(std::min(right - left, top - bottom), 1e-9);
         const auto alongIt = static_cast<std::size_t>(std::sqrt(count * tall / across));  // particles, one behind the other
-        const auto cuts = static_cast<uint32_t>(std::max<std::size_t>(std::min(count / particlesOfAPart, alongIt / longOfAPart), 1));
-        std::vector<uint32_t> cut(count);
-        for (uint32_t n = 0; n < count; ++n) cut[particles[n] - first] = static_cast<uint32_t>(std::size_t{n} * cuts / count);
-        std::vector<uint32_t> partOf = cut;
+        auto cuts = static_cast<uint32_t>(std::max<std::size_t>(std::min(count / particlesOfAPart, alongIt / longOfAPart), 1));
         const auto firstOf = [&](const Bend& bend, const std::vector<uint32_t>& of) { return std::ranges::min(bend.particles | std::views::transform([&](uint32_t i) { return of[i - first]; })); };
-        for (const Bend& bend : bends)
-            for (const uint32_t i : bend.particles)
-                if (cut[i - first] != firstOf(bend, cut)) partOf[i - first] = cuts;
+        std::vector<uint32_t> cut(count), partOf;
+        for (;; cuts /= 2) {
+            for (uint32_t n = 0; n < count; ++n) cut[particles[n] - first] = static_cast<uint32_t>(std::size_t{n} * cuts / count);
+            partOf = cut;
+            for (const Bend& bend : bends)
+                for (const uint32_t i : bend.particles)
+                    if (cut[i - first] != firstOf(bend, cut)) partOf[i - first] = cuts;
+            // A part's rows are its own and some of those between, and are named by 16 bits. Fewer cuts leave fewer between.
+            const auto between = static_cast<std::size_t>(std::ranges::count(partOf, cuts));
+            if (count / cuts + 1 + between <= std::size_t{std::numeric_limits<uint16_t>::max()} + 1) break;
+            if (cuts == 1) {  // far more particles than meshOf() gives a panel: it is not slowed
+                slowing.slowness = 0.0;
+                break;
+            }
+        }
+        if (slowing.slowness <= 0.0) continue;
         std::ranges::stable_sort(particles, {}, [&](uint32_t i) { return partOf[i - first]; });
         std::vector<uint32_t> rowOf(count);
         for (uint32_t row = 0; row < count; ++row) rowOf[particles[row] - first] = row;
