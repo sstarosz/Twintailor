@@ -5607,7 +5607,7 @@ bool openForAMoment(QFileDialog* files) {
         seen = files;
         since.start();
     }
-    return since.elapsed() > 50;
+    return since.elapsed() > 150;
 }
 
 // Answers the window's questions as they come, as a person would: clicks `with`
