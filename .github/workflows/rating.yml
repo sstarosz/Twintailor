@@ -31,47 +31,39 @@ permissions:
 jobs:
   rate:
     name: physics rating
-    runs-on: windows-2025
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: write  # the branch "ratings"
       pull-requests: write  # the comment
       actions: read  # to take the run of main
     env:
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
       SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0  # to find which rated main this is built on
 
-      # The same libraries, compiler and compile cache as ci.yml, so that little is built twice.
+      # The same libraries, compiler and compile cache as linux.yml, so that little is built twice.
       - name: Restore vcpkg's built libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ${{ github.workspace }}\vcpkg-cache
+          path: ${{ github.workspace }}/vcpkg-cache
           key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
-      - name: Open the MSVC developer environment
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
-        with:
-          arch: x64
-
       - name: Build the rating, without the window
-        shell: pwsh
         run: |
-          cmake --preset x64-win-msvc2026 -DTWINTAILOR_BUILD_QT_APP=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
+          VCPKG_ROOT="$VCPKG_INSTALLATION_ROOT" cmake --preset x64-linux-gcc -DTWINTAILOR_BUILD_QT_APP=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          cmake --build --preset x64-linux-gcc-release --target twintailor_cloth_physics
 
       # The newest rated commit of main that this one has in it. A run keeps its film for 90 days; with none left, there
       # is nothing to compare with until main is rated again.
       - name: Take the run of main
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,7 +75,6 @@ jobs:
           [ -f main-run/run.json ] || echo "::notice::No rated main to compare with. Run this workflow on main first."
 
       - name: Rate
-        shell: bash
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -93,9 +84,9 @@ jobs:
           [ "$GITHUB_REF" != refs/heads/main ] || name="main at ${HEAD_SHA:0:7}"
           beside=()
           [ ! -f main-run/run.json ] || beside=(--beside main-run)
-          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
+          out/build/x64-linux-gcc/tests/probes/Release/twintailor_cloth_physics --name "$name" --out rated --at-once "$(nproc)" "${beside[@]}"
           # The set-ups that end by chance at one size, at 16 sizes: their averages are compared.
-          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --chance --sizes 1.9,1.913,1.927,1.94,1.953,1.967,1.98,1.993,2.007,2.02,2.033,2.047,2.06,2.073,2.087,2.1 --out sizes --at-once "$NUMBER_OF_PROCESSORS"
+          out/build/x64-linux-gcc/tests/probes/Release/twintailor_cloth_physics --chance --sizes 1.9,1.913,1.927,1.94,1.953,1.967,1.98,1.993,2.007,2.02,2.033,2.047,2.06,2.073,2.087,2.1 --out sizes --at-once "$(nproc)"
           node tests/probes/rating.mjs answers sizes/run.json > rated/sizes.json
           node tests/probes/rating.mjs page $([ ! -f main-run/run.json ] || echo main-run/run.json) rated/run.json > cloth-physics.html
 
@@ -108,7 +99,6 @@ jobs:
           archive: false
 
       - name: Say what changed
-        shell: bash
         env:
           PAGE: ${{ steps.page.outputs.artifact-url }}
         run: |
@@ -131,11 +121,9 @@ jobs:
       # Two merges close together may both add theirs: the one that comes second begins again from what the first has pushed.
       - name: Add the run to the branch "ratings"
         if: github.ref == 'refs/heads/main'
-        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config core.autocrlf false
           for attempt in 1 2 3 4 5; do
             git worktree remove --force history 2>/dev/null || true
             if git ls-remote --exit-code origin refs/heads/ratings; then
@@ -156,7 +144,6 @@ jobs:
       # A pull request from a fork may not write: its answer is in the run's summary.
       - name: Write the comment, or write it anew
         if: github.ref != 'refs/heads/main' && !github.event.pull_request.head.repo.fork
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
