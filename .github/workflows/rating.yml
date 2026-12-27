@@ -34,7 +34,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
-      contents: read
+      contents: write  # the branch "ratings"
+      pull-requests: write  # the comment
       actions: read  # to take the run of main
     env:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
@@ -125,29 +126,16 @@ jobs:
           path: |
             rated/run.json
             rated/sizes.json
-            rated/said.md
           if-no-files-found: error
-
-  keep:
-    name: physics rating, history
-    needs: rate
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write  # the branch "ratings"
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Two merges close together may both add theirs: the one that comes second begins again from what the first has pushed.
       - name: Add the run to the branch "ratings"
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: github.ref == 'refs/heads/main'
+        shell: bash
         run: |
-          gh run download "$GITHUB_RUN_ID" --name physics-run --dir rated
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config core.autocrlf false
           for attempt in 1 2 3 4 5; do
             git worktree remove --force history 2>/dev/null || true
             if git ls-remote --exit-code origin refs/heads/ratings; then
@@ -165,24 +153,15 @@ jobs:
           done
           exit 1
 
-  tell:
-    name: physics rating, comment
-    needs: rate
-    # A pull request from a fork may not write: its answer is in the run's summary.
-    if: github.ref != 'refs/heads/main' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      pull-requests: write
-    steps:
+      # A pull request from a fork may not write: its answer is in the run's summary.
       - name: Write the comment, or write it anew
+        if: github.ref != 'refs/heads/main' && !github.event.pull_request.head.repo.fork
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --name physics-run --dir rated
           # Asked for by hand on a branch: its open pull request, if it has one.
           [ -n "$PULL_REQUEST" ] || PULL_REQUEST=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
           if [ -z "$PULL_REQUEST" ]; then echo "No pull request: the answer is in the run's summary."; exit 0; fi
