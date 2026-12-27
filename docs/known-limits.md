@@ -147,6 +147,11 @@ label on GitHub.
 - A fold of 180 degrees stops 7 to 13 degrees short of the full turn, more with finer particles, so that its two
   layers lie as far apart as cloth keeps from cloth with the crease between them. Any other angle is turned as
   asked ([decision 0118](decisions/0118-a-fold-turns-as-far-as-it-is-asked.md)).
+- A hem turned up round a tube is squashed or crumpled where the cloth is thick: its layers lie a thickness and half a
+  millimetre apart, so in cloth of 1 mm a hem outside the tube has to be 9 mm longer round than the tube, and it is cut
+  as long. Cut that much longer it hangs nearly round. Cloth of 0.25 mm with particles 1 cm apart hangs round as it is.
+- In cloth thinner than about 1 mm such a hem can still go through the tube where the crease meets a side seam: with
+  particles 1.4 to 1.8 cm apart at about two of three starts. At 1 cm it did not.
 - Pleats folded 180 degrees lie flat and hardly show, and a step of the Pleated skirt takes about three times as long with
   them. The pleated samples fold theirs 140 and 145 degrees.
 
