@@ -19,7 +19,6 @@ namespace twintailor::session {
 class Editor;
 
 struct Drape {
-    std::shared_ptr<const sim::ClothMesh> mesh;
     sim::State state;
     std::vector<PanelId> inactive;  // the panels that took no part in it
     std::vector<PanelId> frozen{};  // and those that stood still in it

@@ -4751,8 +4751,8 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     w.window.tick();
     REQUIRE(session.clothShown());
     // One stitched point pulled under the floor and held there, where the one sewn to it cannot follow.
-    const sim::Stitch stitch = session.cloth().mesh->stitches.front();
-    emit w.window.space()->clothPulled(session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0},
+    const sim::Stitch stitch = session.cloth().state.mesh->stitches.front();
+    emit w.window.space()->clothPulled(session.cloth().state.mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0},
                                        session::DragPhase::Begin);
     for (int i = 0; i < 600; ++i) {
         w.window.tick();
@@ -6409,7 +6409,7 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
         w.window.tick();
     }
     std::size_t frozen = 0;
-    while (!(session.cloth().mesh->panels[frozen].panel == back)) {
+    while (!(session.cloth().state.mesh->panels[frozen].panel == back)) {
         ++frozen;
     }
     double most = 0.0;
@@ -9533,13 +9533,13 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     w.window.tick();
     REQUIRE(session.clothShown());
     const auto indexOf = [&](PanelId panel) {
-        return static_cast<std::size_t>(std::ranges::find(session.cloth().mesh->panels, panel, &sim::PanelMesh::panel) -
-                                        session.cloth().mesh->panels.begin());
+        return static_cast<std::size_t>(std::ranges::find(session.cloth().state.mesh->panels, panel, &sim::PanelMesh::panel) -
+                                        session.cloth().state.mesh->panels.begin());
     };
     const std::size_t front = indexOf(w.panel("front"));
     const std::size_t back = indexOf(w.panel("back"));
     const sim::Placement hung = session.cloth().state.positions;
-    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
+    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().state.mesh);
 
     resetSelected->trigger();
     w.window.tick();

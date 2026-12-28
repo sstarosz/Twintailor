@@ -534,7 +534,7 @@ void MainWindow::showDeveloper() {
     std::optional<session::FrameTimes::Cloth> cloth;
     if (m_session.clothShown()) {
         std::size_t particles = 0;
-        for (const sim::PanelMesh& panel : m_session.cloth().mesh->panels) {
+        for (const sim::PanelMesh& panel : m_session.cloth().state.mesh->panels) {
             particles += panel.points.size();
         }
         cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.cloth().step.whole(),

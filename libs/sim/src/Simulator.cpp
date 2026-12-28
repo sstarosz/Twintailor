@@ -16,28 +16,12 @@
 
 namespace twintailor::sim {
 
-Simulator::Simulator(const ClothMesh& mesh,
-                     const Placement& start,
-                     const std::atomic<bool>* stop)
-    : Simulator(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, stop)) {}
-
-Simulator::Simulator(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver)) {}
-
 Simulator::Simulator() = default;
-Simulator::Simulator(const Simulator& other)
-    : m_solver(other.m_solver ? std::make_unique<xpbd::Solver>(*other.m_solver) : nullptr), m_waiting(other.m_waiting) {}
-Simulator& Simulator::operator=(const Simulator& other) {
-    if (this != &other) {
-        *this = Simulator(other);
-    }
-    return *this;
-}
-Simulator::Simulator(Simulator&&) noexcept = default;
-Simulator& Simulator::operator=(Simulator&&) noexcept = default;
 Simulator::~Simulator() = default;
 
 void Simulator::clear() {
     m_solver.reset();
+    m_mesh.reset();
     m_waiting.clear();
 }
 
@@ -119,8 +103,12 @@ void copyMemory(const xpbd::Solver& solver,
 
 }  // namespace
 
-void Simulator::setState(const ClothMesh& mesh,
-                         const State& state) {
+void Simulator::setState(const State& state) {
+    if (!state.mesh) {
+        clear();
+        return;
+    }
+    const ClothMesh& mesh = *state.mesh;
     const Drape start{.at = state.positions,
                       .speed = state.speeds,
                       .put = std::vector<Put>(mesh.panels.size(), Put::Carried),
@@ -137,6 +125,7 @@ void Simulator::setState(const ClothMesh& mesh,
         }
     }
     m_solver = std::move(solver);
+    m_mesh = state.mesh;
     m_waiting.clear();
 }
 
@@ -145,6 +134,7 @@ void Simulator::copyState(State& into) const {
         into = {};
         return;
     }
+    into.mesh = m_mesh;
     into.positions = m_solver->positions();
     into.speeds.resize(into.positions.size());
     for (std::size_t p = 0; p < into.speeds.size(); ++p) {
@@ -156,44 +146,50 @@ void Simulator::copyState(State& into) const {
     copyMemory(*m_solver, into.memory);
 }
 
-Simulator Simulator::carried(const ClothMesh& mesh,
-                             const std::vector<Moved>& moved) const {
-    Simulator cloth = *this;
-    cloth.letGo();  // a hand holds it again where the simulation says
+void Simulator::setModel(std::shared_ptr<const ClothMesh> mesh,
+                         const Placement& arranged,
+                         const std::vector<Moved>& moved) {
+    // The same mesh, its panels only carried through space and none bent by a new wrap: what holds the cloth
+    // together is as it was, so only the carried panels' particles move, as a whole, drape and all. Making it
+    // all again would take as long as starting the cloth, on every step of a drag.
+    const bool onlyCarried = mesh == m_mesh && positions().size() == mesh->panels.size() &&
+                             std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
+    if (!m_solver) {
+        m_solver = std::make_unique<xpbd::Solver>(*mesh, Drape{.at = arranged});
+    } else if (onlyCarried) {
+        carry(moved);
+    } else {
+        carryOver(*mesh, arranged, moved);
+    }
+    m_mesh = std::move(mesh);
+}
+
+void Simulator::carry(const std::vector<Moved>& moved) {
+    const double closed = m_solver->closedAfterAChange();
+    m_solver->letGo();  // a hand holds it again where the simulation says
     for (const Moved& m : moved) {
-        const auto found = std::ranges::find(mesh.panels, m.panel, &PanelMesh::panel);
-        if (found == mesh.panels.end()) {
+        const auto found = std::ranges::find(m_mesh->panels, m.panel, &PanelMesh::panel);
+        if (found == m_mesh->panels.end()) {
             continue;
         }
-        for (Waiting& kept : cloth.m_waiting) {
+        for (Waiting& kept : m_waiting) {
             if (kept.mesh.panel == m.panel) {
                 for (Vec3& at : kept.at) {
                     at = m.motion(at);
                 }
             }
         }
-        cloth.m_solver->carry(static_cast<std::size_t>(found - mesh.panels.begin()), m.motion);
+        m_solver->carry(static_cast<std::size_t>(found - m_mesh->panels.begin()), m.motion);
     }
-    cloth.m_solver->drawSeamsInAgain(m_solver->closedAfterAChange());
-    return cloth;
+    m_solver->drawSeamsInAgain(closed);
 }
 
-Simulator Simulator::continued(const ClothMesh& mesh,
-                               const Placement& arrangedNow,
-                               const Simulator& before,
-                               const ClothMesh& beforeMesh,
-                               const std::vector<Moved>& moved) {
-    // The same mesh, its panels only carried through space and none bent by a new wrap: what holds the cloth
-    // together is as it was, so only the carried panels' particles move, as a whole, drape and all. Making it
-    // all again would take as long as starting the cloth, on every step of a drag.
-    const bool onlyCarried = &mesh == &beforeMesh && before.positions().size() == mesh.panels.size() &&
-                             std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
-    if (onlyCarried) {
-        return before.carried(mesh, moved);
-    }
-
+void Simulator::carryOver(const ClothMesh& mesh,
+                          const Placement& arrangedNow,
+                          const std::vector<Moved>& moved) {
+    const ClothMesh& beforeMesh = *m_mesh;
     // Where every particle starts, and how fast it is moving.
-    Drape start{.at = arrangedNow, .time = before.time()};
+    Drape start{.at = arrangedNow, .time = time()};
     start.at.resize(mesh.panels.size());
     start.speed.resize(mesh.panels.size());
     start.put.assign(mesh.panels.size(), Put::Arranged);
@@ -208,7 +204,7 @@ Simulator Simulator::continued(const ClothMesh& mesh,
         sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     }
     const auto hasCloth = [&](std::size_t panel) {
-        return panel < beforeMesh.panels.size() && panel < before.positions().size() && !before.positions()[panel].empty();
+        return panel < beforeMesh.panels.size() && panel < positions().size() && !positions()[panel].empty();
     };
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
@@ -225,14 +221,14 @@ Simulator Simulator::continued(const ClothMesh& mesh,
         const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
         if (hasCloth(old)) {
             was = &*earlier;
-            wasAt = before.positions()[old].data();
-            wasSpeed = before.m_solver->speeds(old).data();
-            wasDraped = before.m_solver->isDraped(old);
+            wasAt = positions()[old].data();
+            wasSpeed = m_solver->speeds(old).data();
+            wasDraped = m_solver->isDraped(old);
             wasJustNow = true;
-            start.put[p] = motion == moved.end() ? before.m_solver->put(old) : Put::Carried;
+            start.put[p] = motion == moved.end() ? m_solver->put(old) : Put::Carried;
         } else {
-            const auto kept = std::ranges::find(before.m_waiting, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
-            if (kept != before.m_waiting.end()) {
+            const auto kept = std::ranges::find(m_waiting, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
+            if (kept != m_waiting.end()) {
                 was = &kept->mesh;
                 wasAt = kept->at.data();
                 wasDraped = kept->draped;
@@ -256,7 +252,7 @@ Simulator Simulator::continued(const ClothMesh& mesh,
                 if (other.panel == panel.panel || other.whole != panel.whole || !hasCloth(q)) {
                     continue;
                 }
-                pieces.push_back({&other, before.positions()[q].data(), before.m_solver->speeds(q).data(), before.m_solver->isDraped(q)});
+                pieces.push_back({&other, positions()[q].data(), m_solver->speeds(q).data(), m_solver->isDraped(q)});
             }
         }
         if (!was && pieces.empty()) {
@@ -360,38 +356,38 @@ Simulator Simulator::continued(const ClothMesh& mesh,
             start.speed[p][i] = motion->motion.turned(start.speed[p][i]);
         }
     }
-    Simulator cloth(std::make_unique<xpbd::Solver>(mesh, start));
-    cloth.m_waiting = std::move(waiting);
+    auto solver = std::make_unique<xpbd::Solver>(mesh, start);
     // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
     std::vector<uint32_t> out;
     std::vector<uint32_t> frozen;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) -
                                                   beforeMesh.panels.begin());
-        if (old >= before.positions().size()) {
+        if (old >= positions().size()) {
             continue;
         }
-        if (before.m_solver->isLeftOut(old)) {
+        if (m_solver->isLeftOut(old)) {
             out.push_back(static_cast<uint32_t>(p));
-        } else if (before.m_solver->isFrozen(old)) {
+        } else if (m_solver->isFrozen(old)) {
             frozen.push_back(static_cast<uint32_t>(p));
         } else {
             continue;
         }
         if (!std::ranges::contains(start.draped, static_cast<uint32_t>(p))) {
-            cloth.m_solver->neverHung(static_cast<uint32_t>(p));
+            solver->neverHung(static_cast<uint32_t>(p));
         }
     }
-    cloth.m_solver->leaveOut(out, frozen);
-    cloth.m_solver->keepClosedSeams(before.m_solver->closedAfterAChange());
+    solver->leaveOut(out, frozen);
+    solver->keepClosedSeams(m_solver->closedAfterAChange());
     // Made anew the same, as after undo: what could not be pushed out before is not tried at full strength again, and
     // what is near what is as it was found.
     if (mesh == beforeMesh) {
         SolverMemory memory;
-        copyMemory(*before.m_solver, memory);
-        remember(*cloth.m_solver, memory);
+        copyMemory(*m_solver, memory);
+        remember(*solver, memory);
     }
-    return cloth;
+    m_solver = std::move(solver);
+    m_waiting = std::move(waiting);
 }
 
 }  // namespace twintailor::sim

@@ -81,7 +81,7 @@ Arrangement mirrored(const Arrangement& arrangement);
 // A whole draped panel carried through space, as when its arrangement is
 // changed while it hangs: turned about where its anchor stood, then taken to
 // where the anchor stands now. Its drape is kept. A motion cannot bend, so a
-// new wrap is not part of it: Simulator::continued sees to that.
+// new wrap is not part of it: Simulator::setModel sees to that.
 //
 //   const sim::Motion motion{.before = was, .after = now};
 //   Vec3 there = motion(here);

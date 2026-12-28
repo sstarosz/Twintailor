@@ -853,8 +853,8 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     REQUIRE(!session.cloth().state.sewing);
     frames(session, 180);
     const auto waistAndHem = [&] {
-        const sim::PanelMesh& panel = *session.cloth().mesh->find(skirt);
-        const auto& at = session.cloth().state.positions[static_cast<std::size_t>(&panel - session.cloth().mesh->panels.data())];
+        const sim::PanelMesh& panel = *session.cloth().state.mesh->find(skirt);
+        const auto& at = session.cloth().state.positions[static_cast<std::size_t>(&panel - session.cloth().state.mesh->panels.data())];
         double waist = 0.0;
         double hem = 0.0;
         for (const uint32_t i : panel.along(rect.top())->points) {
@@ -1504,7 +1504,7 @@ TEST_CASE(
     frames(session, 120);
     // Where each spot of a flat panel is in space.
     const auto shownOf = [&](PanelId panel) {
-        const sim::ClothMesh& mesh = *session.cloth().mesh;
+        const sim::ClothMesh& mesh = *session.cloth().state.mesh;
         std::vector<std::pair<Vec2, Vec3>> spots;
         const sim::PanelMesh* flat = mesh.find(panel);
         if (!flat) {
@@ -1603,7 +1603,7 @@ struct Shape {
     std::shared_ptr<const sim::ClothMesh> mesh;
     sim::Placement at;
 };
-Shape shapeOf(const Session& session) { return {session.cloth().mesh, session.cloth().state.positions}; }
+Shape shapeOf(const Session& session) { return {session.cloth().state.mesh, session.cloth().state.positions}; }
 
 // The garment as it hangs, and a session with it.
 struct Hanging {

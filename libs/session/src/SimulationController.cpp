@@ -30,44 +30,36 @@ SimulationController::~SimulationController() {
 // ---- Simulation lifecycle ------------------------------------------------------------------------------------------
 
 // TODO: Play begins late on a fine mesh. The cloth and its first step were made ready while the artist was still
-// drawing; that is switched off until the simulator is given its model and its state apart.
-void SimulationController::start(std::shared_ptr<const sim::ClothMesh> mesh,
-                                 sim::Placement arranged,
-                                 sim::Environment environment) {
-    m_exists = true;
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), arranged = std::move(arranged), environment = std::move(environment)]() mutable {
-        m_made = asked;
-        m_environment = std::move(environment);
-        m_simulator = sim::Simulator(*mesh, arranged);
-        goOnWith(std::move(mesh));
-    });
-}
-
-void SimulationController::setState(std::shared_ptr<const sim::ClothMesh> mesh,
-                                    sim::State state) {
-    m_exists = true;
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), state = std::move(state)]() mutable {
-        m_made = asked;
-        m_simulator.setState(*mesh, state);
-        goOnWith(std::move(mesh));
-    });
-}
-
-void SimulationController::follow(std::shared_ptr<const sim::ClothMesh> mesh,
-                                  sim::Placement arranged,
-                                  std::vector<sim::Moved> moved) {
-    const Kind kind = moved.empty() ? Kind::Follow : Kind::FollowMoving;
+// drawing; that is switched off until simulator and renderer share a buffer.
+void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
+                                    sim::Placement arranged,
+                                    std::vector<sim::Moved> moved) {
+    if (!m_exists) {
+        m_exists = true;
+        ++m_asked;
+    }
+    const Kind kind = moved.empty() ? Kind::Model : Kind::ModelMoving;
     hand(
-        [this, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
-            if (m_simulator.empty()) {
-                return;
+        [this, asked = m_asked, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
+            if (m_failed) {
+                return;  // the interface has yet to hear of it, and stops the cloth then
             }
+            m_made = asked;
             // The same mesh, its panels only carried: the same particle can be held still.
-            const std::optional<Held> held = mesh == m_mesh ? m_held : std::nullopt;
-            m_simulator = sim::Simulator::continued(*mesh, arranged, m_simulator, *m_mesh, moved);
-            goOnWith(std::move(mesh), held);
+            const std::optional<Held> held = mesh == m_simulator.mesh() ? m_held : std::nullopt;
+            m_simulator.setModel(std::move(mesh), arranged, moved);
+            goOn(held);
         },
         kind);
+}
+
+void SimulationController::setState(sim::State state) {
+    m_exists = true;
+    hand([this, asked = ++m_asked, state = std::move(state)] {
+        m_made = asked;
+        m_simulator.setState(state);
+        goOn();
+    });
 }
 
 void SimulationController::stop() {
@@ -81,9 +73,7 @@ void SimulationController::stop() {
     });
 }
 
-void SimulationController::goOnWith(std::shared_ptr<const sim::ClothMesh> mesh,
-                                    std::optional<Held> held) {
-    m_mesh = std::move(mesh);
+void SimulationController::goOn(std::optional<Held> held) {
     m_held = held;
     if (m_held) {
         m_simulator.hold(m_held->panel, m_held->point, m_held->to);
@@ -96,7 +86,6 @@ void SimulationController::goOnWith(std::shared_ptr<const sim::ClothMesh> mesh,
 
 void SimulationController::forget() {
     m_simulator.clear();
-    m_mesh.reset();
     m_held.reset();
 }
 
@@ -257,7 +246,7 @@ void SimulationController::work() {
         }
         for (std::size_t i = 0; i < changes.size(); ++i) {
             const Kind after = i + 1 < changes.size() ? changes[i + 1].kind : Kind::Other;
-            if (changes[i].kind == Kind::Follow && (after == Kind::Follow || after == Kind::FollowMoving)) {
+            if (changes[i].kind == Kind::Model && (after == Kind::Model || after == Kind::ModelMoving)) {
                 continue;  // it carries the cloth on from here
             }
             carryOut(changes[i].work);
@@ -316,9 +305,6 @@ void SimulationController::leaveOut(std::vector<PanelId> panels,
     hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
         m_leftOut = std::move(panels);
         m_frozen = std::move(frozen);
-        if (m_simulator.empty()) {
-            return;
-        }
         leaveThemOut();
         if (!m_simulator.holding()) {
             m_held.reset();
@@ -329,7 +315,10 @@ void SimulationController::leaveOut(std::vector<PanelId> panels,
 
 // Tells the simulator which of the mesh's panels take no part, and which are frozen.
 void SimulationController::leaveThemOut() {
-    const auto inMesh = [&mesh = *m_mesh](const std::vector<PanelId>& panels) {
+    if (m_simulator.empty()) {
+        return;
+    }
+    const auto inMesh = [&mesh = *m_simulator.mesh()](const std::vector<PanelId>& panels) {
         std::vector<std::uint32_t> found;
         for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
             if (std::ranges::contains(panels, mesh.panels[i].panel)) {
@@ -379,7 +368,6 @@ void SimulationController::publish() {
     if (m_simulator.empty()) {
         m_latest = {};
     } else {
-        m_latest.mesh = m_mesh;
         tell(m_latest);
     }
     m_latest.failed = m_failed;

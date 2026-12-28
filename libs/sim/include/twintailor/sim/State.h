@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -11,6 +12,8 @@
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor::sim {
+
+struct ClothMesh;
 
 // What the solver worked out in earlier steps and goes on with. Without it cloth that is put back slips.
 struct SolverMemory {
@@ -38,6 +41,7 @@ struct SolverMemory {
 
 // The cloth at one moment. Its lists run parallel to ClothMesh::panels.
 struct State {
+    std::shared_ptr<const ClothMesh> mesh{};  // what the positions are positions of; none: there is no cloth
     Placement positions;
     // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
     // too: what pulls and what holds it push a particle to and fro between sub-steps.

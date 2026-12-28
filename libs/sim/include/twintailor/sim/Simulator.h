@@ -2,8 +2,9 @@
 // Cloth in motion: the meshes' particles fall under gravity, hold their
 // shape, are pulled together along seams and rest on the body and the floor.
 //
-//   sim::ClothMesh mesh = sim::meshOf(doc, shapes);
-//   sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
+//   const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, shapes));
+//   sim::Simulator cloth;
+//   cloth.setModel(mesh, sim::arranged(doc, *mesh));
 //   cloth.step(environment);          // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
@@ -38,51 +39,34 @@ class Simulator {
 public:
     // With no cloth: a step does nothing, and there is nothing to tell.
     Simulator();
-    // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
-    // Panels whose list is missing or the wrong length are left out.
-    // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
-    Simulator(const ClothMesh& mesh,
-              const Placement& start,
-              const std::atomic<bool>* stop = nullptr);
-    Simulator(const Simulator& other);
-    Simulator& operator=(const Simulator& other);
-    Simulator(Simulator&&) noexcept;
-    Simulator& operator=(Simulator&&) noexcept;
     ~Simulator();
 
     bool empty() const { return m_solver == nullptr; }
     void clear();
 
-    // The cloth as it was at another moment (undo, a file). Seams that were closed then stay closed. A panel that had
-    // not hung then is sewn when it first takes part.
-    // TODO: takes no mesh once the simulator is given its model apart.
-    void setState(const ClothMesh& mesh,
-                  const State& state);
-    void copyState(State& into) const;  // `into` keeps its memory from one step to the next
-
-    // The cloth carried over to a pattern that has changed, so that it stays
-    // draped instead of starting again; seams closed there stay closed.
-    // `mesh` and `arrangedNow` describe the pattern as it is now; `before` is
-    // the cloth so far and `beforeMesh` the mesh it was made from. Each particle takes the place the same spot of
-    // its panel had before (panels are matched by id, spots by the panel's own
-    // flat coordinates measured from its anchor). A sewn edge or a crease that the change moved in the panel
-    // keeps its place in the drape, and the cloth between shares the new width. Cloth beyond a free edge
-    // goes on from the nearest cloth there was, and a new panel starts where it is arranged. Panels listed in `moved` were carried through space: their
-    // cloth goes with them, drape and all. One whose wrap changed is bent too:
-    // each particle goes where `arrangedNow` puts its spot, as far from it (and
-    // turned with it) as it hung from the old arrangement. A seam whose two
-    // sides are apart is drawn closed from wherever they are. Pins and a hold
-    // are not carried over.
+    // The pattern as it is now. With no cloth yet, it starts where `arranged` puts it (parallel to mesh->panels, as
+    // sim::arranged() gives it). Else the cloth is carried over, so that it stays draped; seams closed there stay closed.
     //
-    // A panel that has no cloth just now (PanelMesh::problem: its outline
-    // crosses itself, or it is too large) keeps what it last had, through any
-    // number of changes, moved along if the panel is, and takes it back, at
-    // rest, when it has a mesh again.
-    static Simulator continued(const ClothMesh& mesh,
-                               const Placement& arrangedNow,
-                               const Simulator& before,
-                               const ClothMesh& beforeMesh,
-                               const std::vector<Moved>& moved = {});
+    // Each particle takes the place the same spot of its panel had before (panels are matched by id, spots by the
+    // panel's own flat coordinates measured from its anchor). A sewn edge or a crease that the change moved in the panel
+    // keeps its place in the drape, and the cloth between shares the new width. Cloth beyond a free edge goes on from
+    // the nearest cloth there was, and a new panel starts where it is arranged. Panels listed in `moved` were carried
+    // through space: their cloth goes with them, drape and all. One whose wrap changed is bent too: each particle goes
+    // where `arranged` puts its spot, as far from it (and turned with it) as it hung from the old arrangement. A seam
+    // whose two sides are apart is drawn closed from wherever they are. Pins and a hold are not carried over.
+    //
+    // A panel that has no cloth just now (PanelMesh::problem: its outline crosses itself, or it is too large) keeps what
+    // it last had, through any number of changes, moved along if the panel is, and takes it back, at rest, when it has a
+    // mesh again.
+    void setModel(std::shared_ptr<const ClothMesh> mesh,
+                  const Placement& arranged,
+                  const std::vector<Moved>& moved = {});
+    const std::shared_ptr<const ClothMesh>& mesh() const { return m_mesh; }  // none while there is no cloth
+
+    // The cloth as it was at another moment (undo, a file), on the mesh it had then. Seams that were closed then stay
+    // closed. A panel that had not hung then is sewn when it first takes part. A state with no mesh leaves no cloth.
+    void setState(const State& state);
+    void copyState(State& into) const;  // `into` keeps its memory from one step to the next
 
     // Holds a particle where it is now, for good; a hand that has hold of it
     // lets go. `panel` indexes the mesh's panels.
@@ -137,13 +121,13 @@ public:
     bool sewing() const;
     // The panels, by their index in the mesh, whose cloth is draped: it took
     // part when a sewing ended. Draped cloth keeps its weight and friction,
-    // also while a new seam is drawn closed; continued() carries it over.
+    // also while a new seam is drawn closed; setModel() carries it over.
     std::vector<uint32_t> draped() const;
     bool isDraped(uint32_t panel) const;  // whether it is one of them
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.
-    // Seams are drawn in, and listed, anew by continued() and when a panel is
+    // Seams are drawn in, and listed, anew by setModel() and when a panel is
     // taken back into the cloth.
     const std::vector<OpenSeam>& openSeams() const;
     // False if any position has stopped being a number.
@@ -159,18 +143,20 @@ public:
 
 private:
     // A panel with no cloth just now, with the mesh and the places it had when
-    // it last had some: continued() carries it over from these.
+    // it last had some: setModel() carries it over from these.
     struct Waiting {
         PanelMesh mesh;
         std::vector<Vec3> at;
         bool draped = false;
     };
 
-    explicit Simulator(std::unique_ptr<xpbd::Solver> solver);
-    // continued() for the mesh this cloth was made of, its panels only carried through space.
-    Simulator carried(const ClothMesh& mesh,
-                      const std::vector<Moved>& moved) const;
+    // setModel() where only panels were carried through space, and where the mesh is another.
+    void carry(const std::vector<Moved>& moved);
+    void carryOver(const ClothMesh& mesh,
+                   const Placement& arrangedNow,
+                   const std::vector<Moved>& moved);
 
+    std::shared_ptr<const ClothMesh> m_mesh;
     std::unique_ptr<xpbd::Solver> m_solver;  // none while there is no cloth
     std::vector<Waiting> m_waiting;
 };

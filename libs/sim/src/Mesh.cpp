@@ -1111,7 +1111,7 @@ private:
 // inside, `keptOff` from the lines and no particle is as close as `keptApart` (a Poisson disc sampling).
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
-// over to a changed pattern keeps its particles there exactly (Simulator::continued).
+// over to a changed pattern keeps its particles there exactly (Simulator::setModel).
 std::size_t spreadInside(std::vector<Vec2>& points,
                          const Lines& lines,
                          double distance,

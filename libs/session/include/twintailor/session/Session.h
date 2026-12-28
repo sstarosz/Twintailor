@@ -267,8 +267,7 @@ private:
     void dropCloth();                                      // stops the cloth and forgets it: no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
-    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh,
-                    sim::State state);
+    void holdAsTold(sim::State state);
     bool clothAsSaved() const;
     void forgetTheGone();
     void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither
