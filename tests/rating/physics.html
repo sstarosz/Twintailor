@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage{flex:1;min-height:0;display:grid;position:relative}
 /* the pictures */
 .shots{overflow:auto;padding:0 22px 26px}
-.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin button{position:relative}.kin em{position:absolute;top:5px;right:7px;font-size:15px;line-height:1.1}.fate{font-style:normal;margin-left:2px}.down{color:var(--no)}.up{color:#5fd39b}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.kin .bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
+.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin button{position:relative}.kin em{position:absolute;top:5px;right:8px;font-size:14px;font-weight:600;font-style:normal;line-height:1.2}.down{color:var(--no)}.up{color:#5fd39b}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
 .part{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px}.part h2{font-size:20px;font-weight:650}.part small{font-size:15px}
 .moved{display:flex;flex-wrap:wrap;gap:0 34px}.moved section{flex:0 1 calc(var(--cards)*400px + (var(--cards) - 1)*16px);min-width:min(100%,330px)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:26px}.grid.few{grid-template-columns:repeat(auto-fill,minmax(290px,400px))}
@@ -26,7 +26,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .shot .wrong{padding:0 13px 7px;font-size:14px;line-height:1.3;color:var(--no)}
 .cells{display:grid;grid-template-columns:58px repeat(var(--kinds),minmax(0,64px));gap:4px;padding:0 13px;align-items:center;font-size:14px;color:var(--soft)}.cells>span{white-space:nowrap}
 .dots{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:radial-gradient(circle,var(--soft) 1.1px,transparent 1.5px) 0 0/var(--apart) var(--apart)}
-.cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:none;box-shadow:inset 0 0 0 1.5px var(--half)}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
+.cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:var(--half);color:#14171c}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
 .home svg{width:24px;height:24px}#status .home{margin-right:-6px}.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 /* one question */
 .film.wrong{box-shadow:0 0 0 2px var(--no)}.matrix tr.wrong th button{color:var(--no);font-weight:600}
@@ -361,7 +361,6 @@ const cell = (e, k, s, more = "") => {
 const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
 const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
 
-const fates = {0: '<i class="fate down" title="A test in it became worse">▼</i>', 2: '<i class="fate up" title="A test in it became better">▲</i>'};
 const own = entryList.filter(e => e.group !== nextMilestone);
 // Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
 const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
@@ -408,18 +407,23 @@ function status() {
 
 const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
 function shots() {
-    const groupScore = g => {
-        const points = shared(mine, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
+    const groupScore = (run, g) => {
+        const points = shared(run, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
-    const pick = (id, picture, title, says, points, entries) => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${id === "all" ? "" : `<em>${[0, 2].filter(f => entries.some(e => fate(e) === f || f === 2 && e.kinds.some(k => k.turn > 0))).map(f => fates[f]).join("")}</em>`}${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
+    // Beside another run each score says by how many whole points it went up or down.
+    const pick = (id, picture, title, says, scoreIn, entries) => {
+        const points = scoreIn(mine), before = was ? scoreIn(was) : points, by = points - before || 0;
+        const went = by ? `<em class="${by > 0 ? "up" : "down"}" title="${before} in ${esc(shortName(was))}">${by > 0 ? "▲" : "▼"} ${Math.abs(by)}</em>` : "";
+        return `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${went}${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
+    };
     const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span>${wrongIn(e) ? `<span class="wrong">${sign(0)}${esc(wrongIn(e))}</span>` : ""}${tags(e.kinds)}</button>
         <div class="cells" style="--kinds:${e.kinds.length}">${few.map(s => `<span title="Particles ${s} cm apart">${dots(s)}</span>${e.kinds.map(k => cell(e, k, s, state.only && grade(score(k)) !== state.only ? 'data-dim=""' : "")).join("")}`).join("")}</div></div>`;
     const list = shown(), of = f => list.filter(e => fate(e) === f), group = shownGroups.find(g => g.id === state.group);
     const part = (title, says, entries) => entries.length ? `<section style="--cards:${entries.length}"><div class="part"><h2>${title}</h2><small>${says}</small></div><div class="grid${entries.length < 5 ? " few" : ""}">${entries.map(card).join("")}</div></section>` : "";
     const says = group ? group.says : `The lowest scores first. Each column of numbers is a test, run with particles ${few.join(" and ")} cm apart. Point at one for its name.`;
     return `<div class="shots">
-        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's", Math.round(whole(mine)), own)}${shownGroups.map(g => pick(g.id, icon(g.id), g.title, g.says, groupScore(g.id), entryList.filter(e => e.group === g.id))).join("")}</div>
+        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's", run => Math.round(whole(run)), own)}${shownGroups.map(g => pick(g.id, icon(g.id), g.title, g.says, run => groupScore(run, g.id), entryList.filter(e => e.group === g.id))).join("")}</div>
         <div class="moved">${part("▼ Worse", `By 5 points or more, against ${was && esc(shortName(was))}`, of(0))}
         ${part("New", `Not in ${was && esc(shortName(was))}`, of(1))}
         ${part("▲ Better", `By 5 points or more, against ${was && esc(shortName(was))}`, of(2))}</div>
