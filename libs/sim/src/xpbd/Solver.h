@@ -51,13 +51,12 @@
 #include "Touching.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/SceneState.h"
-#include "twintailor/sim/Body.h"
+#include "twintailor/sim/Environment.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Step.h"
 
 namespace twintailor::sim {
-struct Body;
 class DistanceField;
 }  // namespace twintailor::sim
 
@@ -577,7 +576,7 @@ public:
            Behaviour behaviour,
            const std::atomic<bool>* stop = nullptr);
 
-    void step(const Body& body,
+    void step(const Environment& around,
               const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel,
              uint32_t point);
@@ -748,7 +747,7 @@ private:
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
     };
-    Now startStep(const Body& body);
+    Now startStep(const Environment& around);
     bool isHeldUp(uint32_t panel) const;
     bool isAnySlowed() const;  // whether slowBending() has anything to do
     void findCovered();

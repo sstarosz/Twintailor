@@ -696,8 +696,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   middle of the arm, leg or trunk is inside it.
 - A body with a second skin inside it, as a bone or a mouth, counts as open there: cloth that starts that deep can still come out
   crumpled.
-- With the ground off, cloth stops at 10 m below the floor, not at once, and
-  nothing is lifted to stand above y = 0.
+- With the ground off, cloth stops at 10 m below y = 0, not at once, and
+  nothing is lifted to stand above the ground.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
   is shaded round like any other fold.
 - Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up

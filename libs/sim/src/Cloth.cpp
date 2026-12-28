@@ -51,9 +51,9 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels,
                      const std::atomic<bool>* stop) {
     m_solver->leaveOut(panels, frozen, stop);
 }
-void Cloth::step(const Body& body,
+void Cloth::step(const Environment& around,
                  const std::atomic<bool>* stop) {
-    m_solver->step(body, stop);
+    m_solver->step(around, stop);
 }
 
 const Placement& Cloth::positions() const { return m_solver->positions(); }

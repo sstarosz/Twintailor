@@ -4,7 +4,7 @@
 //
 //   sim::ClothMesh mesh = sim::meshOf(doc, shapes);
 //   sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
-//   cloth.step(body);            // one sixtieth of a second later
+//   cloth.step(around);          // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
 //   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
@@ -29,7 +29,7 @@
 
 namespace twintailor::sim {
 
-struct Body;
+struct Environment;
 namespace xpbd {
 class Solver;
 }
@@ -155,7 +155,7 @@ public:
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
     // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
-    void step(const Body& body,
+    void step(const Environment& around,
               const std::atomic<bool>* stop = nullptr);
 
     // Where the cloth is, and what it goes on with. resumed() takes both back.

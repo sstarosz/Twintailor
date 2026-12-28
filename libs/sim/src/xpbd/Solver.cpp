@@ -24,7 +24,7 @@
 #include "Locator.h"
 #include "Spread.h"
 #include "Touching.h"
-#include "twintailor/sim/Body.h"
+#include "twintailor/sim/Environment.h"
 
 namespace twintailor::sim::xpbd {
 
@@ -6092,14 +6092,15 @@ double Solver::offSkinAt(const DistanceField& field,
     return std::max(0.0, (fromBody() + there.distance) / 2.0);
 }
 
-Solver::Now Solver::startStep(const Body& body) {
+Solver::Now Solver::startStep(const Environment& around) {
+    const Body& body = around.body;
     m_lastStep = StepTimes{.particles = m_cloth.at.size(), .substeps = m_substeps};
     m_offCloth.assign(m_cloth.at.size(), 0.0F);
     m_outOfBody.assign(m_cloth.at.size(), 0.0F);
     m_lapFrom = std::chrono::steady_clock::now();
     const double h = stepSeconds / m_substeps;
-    const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
-    liftPlacedPanels(body.floor);
+    const double standing = around.ground.stopsAt() + fromBody();  // how high a particle is that rests on the floor
+    liftPlacedPanels(around.ground.stopsAt());
 
     // What each particle could reach during this step: only that is looked at
     // in the sub-steps. How far a particle can get follows from how fast the
@@ -6676,10 +6677,10 @@ void Solver::gainNoSpeedNearThrough(const Now& now) {
     }
 }
 
-void Solver::step(const Body& body,
+void Solver::step(const Environment& around,
                   const std::atomic<bool>* stop) {
     const CoresAwake awake;  // through all the parts of the step
-    const Now now = startStep(body);
+    const Now now = startStep(around);
     // A watch of its own for each panel's part of the work.
     struct Laps {
         PartTimes& times;

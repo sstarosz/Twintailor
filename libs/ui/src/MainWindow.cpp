@@ -340,8 +340,8 @@ void MainWindow::showBodySeeThrough(bool seeThrough) {
     tick();
 }
 
-void MainWindow::setGround(bool on) {
-    m_session.setGroundPresent(on);
+void MainWindow::setGround(const Ground& ground) {
+    m_session.setGround(ground);
     refresh();
     tick();
 }
@@ -661,7 +661,7 @@ void MainWindow::refresh() {
     }
     std::optional<AttributeEditor::Settings> settings;
     if (m_settingChosen && std::holds_alternative<Outliner::Simulation>(*m_settingChosen)) {
-        settings = AttributeEditor::SimulationNow{.ground = m_session.groundPresent()};
+        settings = AttributeEditor::SimulationNow{.ground = m_session.ground()};
     }
     if (const std::optional<FabricId> fabric = chosenFabric()) {
         settings = doc.get(*fabric);
@@ -1051,6 +1051,22 @@ void MainWindow::connectParts() {
     connect(m_shelf, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
     connect(m_outliner, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(m_attributes, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
+    connect(m_attributes, &AttributeEditor::groundHeightTyped, this, [this](const QString& text) {
+        onceShown([this, text] {
+            ValueField* field = m_attributes->groundHeight();
+            const std::optional<Expr> value = read(text, field->unit(), field);
+            if (!value) {
+                return;
+            }
+            Ground ground = m_session.ground();
+            ground.height = *asNumber(*value);
+            if (!field->limits().allows(ground.height)) {
+                field->refuse("The ground's height " + QString::fromStdString(field->limits().rule()));
+                return;
+            }
+            setGround(ground);
+        });
+    });
     connect(m_attributes, &AttributeEditor::fabricTyped, this, [this](FabricNumber::Of number, const QString& text) {
         onceShown([this, number, text, fabric = chosenFabric()] {
             ValueField* field = m_attributes->fabricField(number);

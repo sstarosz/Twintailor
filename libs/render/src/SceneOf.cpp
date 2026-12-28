@@ -560,8 +560,9 @@ void addTapes(Scene& scene,
     }
 }
 
-// The floor: a line every 10 cm for two metres around the middle, stronger every metre.
-void addFloor(Scene& scene) {
+// The ground: a line every 10 cm for two metres around the middle, stronger every metre.
+void addFloor(Scene& scene,
+              float height) {
     Lines fine{{}, {1.0F, 1.0F, 1.0F, 0.06F}};
     Lines metres{{}, {1.0F, 1.0F, 1.0F, 0.18F}};
     constexpr int reach = 200;
@@ -569,7 +570,7 @@ void addFloor(Scene& scene) {
         Lines& into = at % 100 == 0 ? metres : fine;
         const auto a = static_cast<float>(at);
         constexpr auto r = static_cast<float>(reach);
-        into.points.insert(into.points.end(), {{a, 0.0F, -r}, {a, 0.0F, r}, {-r, 0.0F, a}, {r, 0.0F, a}});
+        into.points.insert(into.points.end(), {{a, height, -r}, {a, height, r}, {-r, height, a}, {r, height, a}});
     }
     scene.lines.push_back(std::move(fine));
     scene.lines.push_back(std::move(metres));
@@ -1144,7 +1145,7 @@ Scene sceneOf(const session::Session& session,
         }
     }
     if (options.floorGrid) {
-        addFloor(scene);
+        addFloor(scene, static_cast<float>(session.ground().height));
     }
     if (!wire.points.empty()) {
         scene.lines.push_back(std::move(wire));

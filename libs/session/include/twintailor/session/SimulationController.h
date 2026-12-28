@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "twintailor/session/Threading.h"
-#include "twintailor/sim/Body.h"
+#include "twintailor/sim/Environment.h"
 #include "twintailor/sim/Cloth.h"
 
 namespace twintailor::session {
@@ -55,14 +55,14 @@ public:
     // A new cloth, starting where it is arranged.
     void start(std::shared_ptr<const sim::ClothMesh> mesh,
                sim::Placement arranged,
-               sim::Body body);
+               sim::Environment around);
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
     void resume(std::shared_ptr<const sim::ClothMesh> mesh,
                 sim::Placement positions,
                 double time,
                 bool sewing,
-                sim::Body body,
+                sim::Environment around,
                 std::optional<std::vector<std::uint32_t>> draped = std::nullopt,
                 sim::Going going = {});
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
@@ -113,7 +113,7 @@ public:
     // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels,
                   std::vector<PanelId> frozen = {});
-    void setBody(sim::Body body);
+    void setEnvironment(sim::Environment around);
 
     // ---- Performance optimization ----
 
@@ -121,7 +121,7 @@ public:
     // that it moves at once. Nothing with Threading::OneStepPerAdvance, and nothing while there is a cloth.
     void prepare(std::shared_ptr<const sim::ClothMesh> mesh,
                  sim::Placement arranged,
-                 sim::Body body);
+                 sim::Environment around);
     // start() will be told something else: what is made ready is thrown away, and left if it is not done, so that nothing waits for it.
     void callOff();
 
@@ -154,7 +154,7 @@ private:
     };
     struct Ready {  // prepare()'s
         std::shared_ptr<const sim::ClothMesh> mesh;
-        sim::Body body;
+        sim::Environment around;
         sim::Cloth cloth;
         Ahead ahead;
     };
@@ -208,7 +208,7 @@ private:
     std::optional<Ahead> m_ahead;  // of m_cloth, until its first step or until something else is to happen to it first
     std::optional<Ready> m_ready;
     std::shared_ptr<const sim::ClothMesh> m_mesh;
-    sim::Body m_body;
+    sim::Environment m_environment;
     sim::Watched m_watched = sim::Watched::Nothing;
     std::vector<PanelId> m_leftOut, m_frozen;
     std::optional<Held> m_held;

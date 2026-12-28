@@ -80,6 +80,6 @@ Older code has more comments. They are brought in line when the code around them
 
 - Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
-- In space y is up, the floor is y = 0 (`Body::floor`, or `sim::noGround`) and the body faces +z.
+- In space y is up, the avatar stands on y = 0 and faces +z.
 - Colours with [a meaning](requirements.md#the-window-and-the-table) are in `Theme.h` and `libs/render`.
 - The 3D view works in picture pixels (`SpaceView::pixelScale`); Qt scales the widgets.

@@ -757,12 +757,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   Cloth that has gone into the body, or is behind it, shows through, and can be
   clicked and dragged through it. The body is still in the simulation.
 - **Simulation**: the first row of the Outliner. Choose it and the Attribute
-  Editor shows how the cloth behaves: **Ground**. The ground is
-  on by default: the avatar stands on the floor (y = 0) and the cloth rests on
-  it. Switched off, the cloth goes through y = 0, as for a sock that goes under
-  a foot; it still stops on a floor 10 m below, so that it cannot fall for
+  Editor shows how the cloth behaves: **Ground** and **Ground height**. The ground is
+  on by default, at 0 cm, where the avatar stands, and the cloth rests on
+  it. Switched off, the cloth goes through it, as for a sock that goes under
+  a foot; it still stops 10 m below, so that it cannot fall for
   ever. Like the body's looks it is saved with the file, is no undo step, and
-  pauses the cloth when it is switched. Choosing a panel or a seam shows that
+  pauses the cloth when it is changed. Choosing a panel or a seam shows that
   instead.
 - **Cloth keeps off cloth**: two layers lie as far apart as those two are thick, half a
   millimetre more, whatever the particles' distance. Cloth that is not through

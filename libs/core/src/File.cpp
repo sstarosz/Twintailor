@@ -332,8 +332,8 @@ void write(std::string& out,
     if (state.bodySeeThrough) {
         out += "body seethrough\n";
     }
-    if (state.groundOff) {
-        out += "ground off\n";
+    if (state.ground != Ground{}) {
+        add(out, "ground {} {}\n", state.ground.on ? "on" : "off", state.ground.height);
     }
     if (!state.drape) {
         return;
@@ -1318,10 +1318,17 @@ private:
 
     void readGround(Words& words) {
         const std::string how = words.word();
-        if (how != "off") {
+        if (how != "on" && how != "off") {
             throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
         }
-        m_state.groundOff = true;
+        m_state.ground.on = how == "on";
+        if (words.done()) {
+            return;  // a file of 0.2 says no height
+        }
+        m_state.ground.height = words.real();
+        if (m_state.ground.height < Ground::lowest || m_state.ground.height > Ground::highest) {
+            throw Problem{std::format("the ground's height must be between {:g} and {:g} cm", Ground::lowest, Ground::highest)};
+        }
     }
 
     void readDrape(Words& words) {

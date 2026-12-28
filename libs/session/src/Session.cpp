@@ -38,15 +38,6 @@ std::size_t eraseGone(std::vector<Id>& list,
     return std::erase_if(list, [&](Id id) { return !doc.contains(id); });
 }
 
-// The body the cloth meets, for telling whether it has been told of another.
-struct BodyInUse {
-    bool present = true;
-    bool ground = true;
-    const sim::DistanceField* field = nullptr;
-    friend bool operator==(const BodyInUse&,
-                           const BodyInUse&) = default;
-};
-
 }  // namespace
 
 struct Session::State {
@@ -73,7 +64,7 @@ struct Session::State {
     bool prepared = false;       // the simulation was told to make the cloth ready that Play would start
     struct Starting {            // what that cloth depends on, beside where its mesh is arranged
         std::uint64_t mesh = 0;  // ClothMesher::made
-        BodyInUse body;
+        sim::Environment around;
         std::vector<PanelId> inactive{}, frozen{};
         sim::Watched watched = sim::Watched::Nothing;
         friend bool operator==(const Starting&,
@@ -84,7 +75,7 @@ struct Session::State {
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;        // where each panel stood the last time the cloth was told
-    BodyInUse bodyInUse;
+    sim::Environment environmentInUse;      // what the cloth was last told
     sim::Watched clothWatched = sim::Watched::Nothing;
     struct Held {
         std::uint32_t panel, point;  // panel indexes cloth.mesh's panels
@@ -102,15 +93,8 @@ struct Session::State {
     Saved saved;
     bool clothMoved = false;  // the cloth differs from the saved one: worked out when news of it comes
 
-    BodyInUse bodyNow() const { return {!scene.bodyHidden, !scene.groundOff, body.prepared().field.get()}; }
-    // The body to hand the cloth: none while it is hidden, and with the floor far below when the ground is off.
-    sim::Body bodyForCloth() const {
-        sim::Body made = scene.bodyHidden ? sim::Body{} : body.prepared();
-        if (scene.groundOff) {
-            made.floor = sim::noGround;
-        }
-        return made;
-    }
+    // What the cloth meets: a hidden body is out of it.
+    sim::Environment environment() const { return {.body = scene.bodyHidden ? sim::Body{} : body.prepared(), .ground = scene.ground}; }
 };
 
 Session::Session(Document document,
@@ -553,9 +537,9 @@ void Session::followShapes(bool now) {
         if (simulation.exists()) {
             simulation.restore(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, drapeBack->draped, drapeBack->going);
         } else {  // a Reset or another body ended the cloth
-            simulation.resume(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, m_state->bodyForCloth(), drapeBack->draped,
+            simulation.resume(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, m_state->environment(), drapeBack->draped,
                               drapeBack->going);
-            m_state->bodyInUse = m_state->bodyNow();
+            m_state->environmentInUse = m_state->environment();
         }
         m_state->clothPlaced = placed;  // placed as it was then
         holdAsTold(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, sewing, std::move(drapeBack->draped),
@@ -581,24 +565,23 @@ void Session::followShapes(bool now) {
             m_state->clothPlaced = placed;
         }
     }
-    // The body the cloth meets: none while it is hidden.
-    const BodyInUse bodyNow = m_state->bodyNow();
-    if (simulation.exists() && !(bodyNow == m_state->bodyInUse)) {
-        simulation.setBody(m_state->bodyForCloth());
-        m_state->bodyInUse = bodyNow;
+    const sim::Environment environment = m_state->environment();
+    if (simulation.exists() && environment != m_state->environmentInUse) {
+        simulation.setEnvironment(environment);
+        m_state->environmentInUse = environment;
     }
     // Not on a mesh that another is about to replace: the drape would hang on how fast the computer makes that one.
     const bool meshed = !mesher.behind(m_editor.meshVersion()) && !mesher.keepsMoreThan(kept);
-    State::Starting starting{mesher.made(), bodyNow, m_state->scene.inactive, m_state->scene.frozen, m_state->clothWatched};
+    State::Starting starting{mesher.made(), environment, m_state->scene.inactive, m_state->scene.frozen, m_state->clothWatched};
     const bool another = rearranged || !meshed || !bodyReady() || starting != m_state->starting;
     if (another) {
         simulation.callOff();
         m_state->starting = std::move(starting);
     }
     if (simulating() && bodyReady() && !simulation.exists() && meshed) {
-        simulation.start(mesher.mesh(), mesher.arranged(), m_state->bodyForCloth());
+        simulation.start(mesher.mesh(), mesher.arranged(), environment);
         m_state->clothPlaced = placed;
-        m_state->bodyInUse = bodyNow;
+        m_state->environmentInUse = environment;
     }
     // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
     constexpr std::chrono::milliseconds aWhile{500};
@@ -606,7 +589,7 @@ void Session::followShapes(bool now) {
         m_state->prepared = false;
         m_state->changedAt = std::chrono::steady_clock::now();
     } else if (!m_state->prepared && std::chrono::steady_clock::now() - m_state->changedAt >= aWhile) {
-        simulation.prepare(mesher.mesh(), mesher.arranged(), m_state->bodyForCloth());
+        simulation.prepare(mesher.mesh(), mesher.arranged(), environment);
         m_state->prepared = true;
     }
 }
@@ -777,15 +760,15 @@ void Session::setBodySeeThrough(bool seeThrough) {
     ++m_state->sceneVersion;
 }
 
-bool Session::groundPresent() const { return !m_state->scene.groundOff; }
+const Ground& Session::ground() const { return m_state->scene.ground; }
 
-void Session::setGroundPresent(bool present) {
-    if (groundPresent() == present) {
+void Session::setGround(const Ground& ground) {
+    if (this->ground() == ground) {
         return;
     }
-    note(present ? "Show the ground" : "Hide the ground");
-    pauseForChange();  // the cloth meets another floor
-    m_state->scene.groundOff = !present;
+    note(std::format("Set the ground {}, at {:g} cm", ground.on ? "on" : "off", ground.height));
+    pauseForChange();  // the cloth meets another ground
+    m_state->scene.ground = ground;
     ++m_state->sceneVersion;
 }
 
@@ -1001,8 +984,8 @@ void Session::hang(const SavedDrape& drape) {
         }
     }
 
-    m_state->simulation->resume(mesh, positions, drape.time, drape.sewing, m_state->bodyForCloth(), draped, going);
-    m_state->bodyInUse = m_state->bodyNow();
+    m_state->simulation->resume(mesh, positions, drape.time, drape.sewing, m_state->environment(), draped, going);
+    m_state->environmentInUse = m_state->environment();
     m_state->clothPlaced = mesher.places();
     holdAsTold(mesh, std::move(positions), drape.time, drape.sewing, std::move(draped), std::move(going));
 }
@@ -1030,7 +1013,7 @@ bool Session::unsaved() const {
     const SceneState& now = m_state->scene;
     const SceneState& saved = m_state->saved.scene;
     return m_editor.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough ||
-           now.groundOff != saved.groundOff || !same(now.inactive, saved.inactive) || !same(now.frozen, saved.frozen) ||
+           now.ground != saved.ground || !same(now.inactive, saved.inactive) || !same(now.frozen, saved.frozen) ||
            !same(now.hidden, saved.hidden) || !same(now.hiddenSeams, saved.hiddenSeams) ||
            !same(now.hiddenMeasurements, saved.hiddenMeasurements) || clothShown() != m_state->saved.cloth || m_state->clothMoved;
 }

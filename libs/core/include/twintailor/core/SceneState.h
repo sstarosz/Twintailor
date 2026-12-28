@@ -11,6 +11,18 @@
 
 namespace twintailor {
 
+// The ground the cloth falls on.
+struct Ground {
+    bool on = true;
+    double height = 0.0;  // cm
+
+    static constexpr double lowest = -500.0, highest = 500.0;  // cm: what the height may be
+    // Where falling cloth stops. With the ground off that is far below, so that it does not fall for ever.
+    double stopsAt() const { return on ? height : -1000.0; }
+    friend bool operator==(const Ground&,
+                           const Ground&) = default;
+};
+
 // Where a particle was when near cloth was last searched for, and how many cm further than round slow cloth: for what moves fast.
 struct SearchedFrom {
     Vec3 at{};
@@ -86,7 +98,7 @@ struct SceneState {
     std::vector<MeasurementId> hiddenMeasurements{};  // whose tapes are not drawn on the body
     bool bodyHidden = false;                          // and so out of the simulation
     bool bodySeeThrough = false;
-    bool groundOff = false;           // no floor: the cloth may go below y = 0
+    Ground ground;
     std::optional<SavedDrape> drape;  // none: the panels stand as they are arranged
     friend bool operator==(const SceneState&,
                            const SceneState&) = default;

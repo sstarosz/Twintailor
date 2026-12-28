@@ -286,13 +286,29 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     m_simulationSection = new Section("Simulation", m_page);
     QGridLayout* simulation = gridIn(*m_simulationSection);
     simulation->addWidget(quietLabel("Ground", m_simulationSection->content()), 0, 0);
-    m_ground = new QCheckBox(m_simulationSection->content());
-    m_ground->setObjectName("groundOn");
-    m_ground->setToolTip(
-        "The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
-    simulation->addWidget(m_ground, 0, 1);
+    m_groundOn = new QCheckBox(m_simulationSection->content());
+    m_groundOn->setObjectName("groundOn");
+    m_groundOn->setToolTip(
+        "The cloth rests on the ground. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
+    simulation->addWidget(m_groundOn, 0, 1);
+    connect(m_groundOn, &QCheckBox::clicked, this, [this](bool on) {
+        m_ground.on = on;
+        emit groundChosen(m_ground);
+    });
+    QLabel* height = quietLabel("Ground height", m_simulationSection->content());
+    height->setToolTip("How high the ground is: 0 is under the avatar's feet.");
+    simulation->addWidget(height, 1, 0);
+    m_groundHeight = new ValueField(Unit::Length, m_simulationSection->content());
+    m_groundHeight->setObjectName("groundHeight");
+    m_groundHeight->setDragStep(0.1);
+    m_groundHeight->setLimits(Limits::between(Ground::lowest, Ground::highest));
+    simulation->addWidget(m_groundHeight, 1, 1);
     simulation->setColumnStretch(1, 1);
-    connect(m_ground, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
+    connect(m_groundHeight, &ValueField::typed, this, &AttributeEditor::groundHeightTyped);
+    connect(m_groundHeight, &ValueField::dragged, this, [this](double value, session::DragPhase) {
+        m_ground.height = value;
+        emit groundChosen(m_ground);
+    });
     m_simulationSection->setVisible(false);
     column->addWidget(m_simulationSection);
 
@@ -465,8 +481,11 @@ void AttributeEditor::show(const Document& doc,
     m_lookSection->setVisible(fabric != nullptr);
     m_physicsSection->setVisible(fabric != nullptr);
     if (simulation) {
-        const QSignalBlocker quiet(m_ground);
-        m_ground->setChecked(simulation->ground);
+        m_ground = simulation->ground;
+        const QSignalBlocker quiet(m_groundOn);
+        m_groundOn->setChecked(m_ground.on);
+        m_groundHeight->show(m_ground.height);
+        m_groundHeight->setEnabled(m_ground.on);
     }
     if (fabric) {
         for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {

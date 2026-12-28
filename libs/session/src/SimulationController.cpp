@@ -1,5 +1,5 @@
 #include "twintailor/session/SimulationController.h"
-#include "twintailor/sim/Body.h"
+#include "twintailor/sim/Environment.h"
 
 #include <algorithm>
 #include <chrono>
@@ -34,13 +34,13 @@ SimulationController::~SimulationController() {
 
 void SimulationController::start(std::shared_ptr<const sim::ClothMesh> mesh,
                                  sim::Placement arranged,
-                                 sim::Body body) {
+                                 sim::Environment around) {
     m_exists = true;
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
+    hand([this, asked = ++m_asked, mesh = std::move(mesh), arranged = std::move(arranged), around = std::move(around)]() mutable {
         m_made = asked;
-        m_body = std::move(body);
+        m_environment = std::move(around);
         std::optional<Ready> ready = std::exchange(m_ready, std::nullopt);
-        if (ready && ready->mesh == mesh && ready->ahead.arranged == arranged && ready->body == m_body) {
+        if (ready && ready->mesh == mesh && ready->ahead.arranged == arranged && ready->around == m_environment) {
             take(std::move(ready->cloth), std::move(mesh), std::nullopt, std::move(ready->ahead));
             return;
         }
@@ -54,15 +54,15 @@ void SimulationController::resume(std::shared_ptr<const sim::ClothMesh> mesh,
                                   sim::Placement positions,
                                   double time,
                                   bool sewing,
-                                  sim::Body body,
+                                  sim::Environment around,
                                   std::optional<std::vector<std::uint32_t>> draped,
                                   sim::Going going) {
     m_exists = true;
     callOff();
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body),
+    hand([this, asked = ++m_asked, mesh = std::move(mesh), positions = std::move(positions), time, sewing, around = std::move(around),
           draped = std::move(draped), going = std::move(going)]() mutable {
         m_made = asked;
-        m_body = std::move(body);
+        m_environment = std::move(around);
         sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped, going)
                                   : sim::Cloth::resumed(*mesh, positions, time, !sewing, going);
         take(std::move(cloth), std::move(mesh));
@@ -271,7 +271,7 @@ bool SimulationController::stepOnce() {
         if (m_ahead) {
             m_ahead.reset();  // it has taken it already
         } else {
-            m_cloth->step(m_body);
+            m_cloth->step(m_environment);
         }
         ++m_steps;
         if (!m_cloth->sound()) {
@@ -399,10 +399,10 @@ void SimulationController::leaveThemOut(sim::Cloth& cloth,
     cloth.leaveOut(inMesh(m_leftOut), inMesh(m_frozen), stop);
 }
 
-void SimulationController::setBody(sim::Body body) {
-    hand([this, body = std::move(body)]() mutable {
+void SimulationController::setEnvironment(sim::Environment around) {
+    hand([this, around = std::move(around)]() mutable {
         stepBack();
-        m_body = std::move(body);
+        m_environment = std::move(around);
     });
 }
 
@@ -410,13 +410,13 @@ void SimulationController::setBody(sim::Body body) {
 
 void SimulationController::prepare(std::shared_ptr<const sim::ClothMesh> mesh,
                                    sim::Placement arranged,
-                                   sim::Body body) {
+                                   sim::Environment around) {
     if (m_threading == Threading::OneStepPerAdvance) {
         return;
     }
     callOff();
     m_calledOff = std::make_shared<std::atomic<bool>>(false);
-    hand([this, off = m_calledOff, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
+    hand([this, off = m_calledOff, mesh = std::move(mesh), arranged = std::move(arranged), around = std::move(around)]() mutable {
         if (m_cloth || *off) {
             return;
         }
@@ -432,9 +432,9 @@ void SimulationController::prepare(std::shared_ptr<const sim::ClothMesh> mesh,
             Ahead ahead{std::move(arranged), {}};
             tell(ahead.told, cloth);
             ahead.told.mesh = mesh;
-            cloth.step(body, off.get());
+            cloth.step(around, off.get());
             if (!*off) {
-                m_ready.emplace(std::move(mesh), std::move(body), std::move(cloth), std::move(ahead));
+                m_ready.emplace(std::move(mesh), std::move(around), std::move(cloth), std::move(ahead));
             }
         } catch (const std::exception&) {
             return;  // start() or the first step tells of it, if it comes to that

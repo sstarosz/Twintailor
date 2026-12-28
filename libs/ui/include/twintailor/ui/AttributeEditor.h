@@ -47,7 +47,7 @@ public:
     ~AttributeEditor() override;
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
-        bool ground = true;
+        Ground ground;
         friend bool operator==(const SimulationNow&,
                                const SimulationNow&) = default;
     };
@@ -63,7 +63,8 @@ public:
               const std::vector<SeamId>& seams = {},
               const std::optional<Settings>& settings = std::nullopt,
               const std::vector<PanelId>& others = {});
-    QCheckBox* groundBox() const { return m_ground; }        // for tests; hidden unless the simulation's settings are shown
+    QCheckBox* groundBox() const { return m_groundOn; }  // for tests; hidden unless the simulation's settings are shown
+    ValueField* groundHeight() const { return m_groundHeight; }
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
     QPushButton* frontColour() const { return m_front; }     // hidden as a fabric's numbers are
     QPushButton* backColour() const { return m_back; }
@@ -103,8 +104,9 @@ public:
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
-    // The simulation's ground switched on or off.
-    void groundChosen(bool on);
+    // The ground switched on or off, and its height typed or pulled.
+    void groundChosen(twintailor::Ground ground);
+    void groundHeightTyped(const QString& text);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel,
                            std::optional<twintailor::FabricId> fabric);
@@ -272,8 +274,10 @@ private:
     QPushButton* m_front;
     QPushButton* m_back;
     QToolButton* m_backAsFront;
-    Fabric m_look;  // the one whose colours are shown
-    QCheckBox* m_ground;
+    Fabric m_look;    // the one whose colours are shown
+    Ground m_ground;  // as shown
+    QCheckBox* m_groundOn;
+    ValueField* m_groundHeight;
     std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
     ValueField* m_wearOrder;
     ValueLine* m_wearOrderLine = nullptr;

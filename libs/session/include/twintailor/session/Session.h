@@ -161,10 +161,9 @@ public:
     // Drawn so that cloth inside it shows; the simulation is the same.
     void setBodySeeThrough(bool seeThrough);
     bool bodySeeThrough() const;
-    // Whether the cloth meets the floor, y = 0, and the grid is drawn. Without
-    // it the cloth still stops far below (sim::noGround). Saved with the scene.
-    void setGroundPresent(bool present);
-    bool groundPresent() const;
+    // Saved with the scene, and no undo step.
+    void setGround(const Ground& ground);
+    const Ground& ground() const;
     // What the cloth's steps tell of each particle (sim::Watched), for the 3D view to colour the cloth by:
     // View > Developer. The program's for as long as it runs: not saved, and not undone.
     void setClothWatched(sim::Watched watched);

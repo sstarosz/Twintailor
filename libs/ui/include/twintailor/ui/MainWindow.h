@@ -104,8 +104,8 @@ public:
     std::optional<OpId> viewedStep() const { return m_viewUntil; }
     // The body shown in 3D or hidden; hidden, it is also out of the simulation.
     void showBody(bool shown);
-    void showBodySeeThrough(bool seeThrough);       // the body drawn so that cloth inside it shows
-    void setGround(bool on);                        // the simulation's ground: without it the cloth goes below y = 0
+    void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
+    void setGround(const Ground& ground);
     void chooseSetting(Outliner::Setting setting);  // as a click on its row in the Outliner
     void markInstances(bool on);                    // instances drawn violet in 3D; remembered by the program
 
