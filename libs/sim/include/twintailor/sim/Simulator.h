@@ -44,7 +44,7 @@ public:
     bool empty() const { return m_solver == nullptr; }
     void clear();
 
-    // The pattern as it is now. With no cloth yet, it starts where `arranged` puts it (parallel to mesh->panels, as
+    // The pattern as it is now. Cloth that has taken no step yet starts where `arranged` puts it (parallel to mesh->panels, as
     // sim::arranged() gives it). Else the cloth is carried over, so that it stays draped; seams closed there stay closed.
     //
     // Each particle takes the place the same spot of its panel had before (panels are matched by id, spots by the

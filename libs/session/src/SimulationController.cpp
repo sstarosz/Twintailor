@@ -30,22 +30,16 @@ SimulationController::~SimulationController() {
 
 // ---- Simulation lifecycle ------------------------------------------------------------------------------------------
 
-// TODO: Play begins late on a fine mesh. The cloth and its first step were made ready while the artist was still
-// drawing; that is switched off until simulator and renderer share a buffer.
+// TODO: a cloth being made cannot be called off: Play, another pattern and closing the program wait for it.
 void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
                                     sim::Placement arranged,
                                     std::vector<sim::Moved> moved) {
-    if (!m_exists) {
-        m_exists = true;
-        ++m_asked;
-    }
     const Kind kind = moved.empty() ? Kind::Model : Kind::ModelMoving;
     hand(
-        [this, asked = m_asked, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
+        [this, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
             if (m_failed) {
-                return;  // the interface has yet to hear of it, and stops the cloth then
+                return;  // the interface has yet to hear of it, and clears it then
             }
-            m_made = asked;
             // The same mesh, its panels only carried: the same particle can be held still.
             const std::optional<Held> held = mesh == m_simulator.mesh() ? m_held : std::nullopt;
             m_simulator.setModel(std::move(mesh), arranged, moved);
@@ -55,7 +49,6 @@ void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
 }
 
 void SimulationController::setState(std::shared_ptr<const sim::State> state) {
-    m_exists = true;
     hand([this, asked = ++m_asked, state = std::move(state)] {
         m_made = asked;
         m_simulator.setState(*state);
@@ -63,16 +56,7 @@ void SimulationController::setState(std::shared_ptr<const sim::State> state) {
     });
 }
 
-void SimulationController::stop() {
-    m_exists = false;
-    hand([this, asked = ++m_asked] {
-        m_made = asked;
-        forget();
-        m_failed = false;  // said, if it had: this is news of there being no cloth
-        m_problem.clear();
-        publish();
-    });
-}
+void SimulationController::clear() { setState(sim::noState); }
 
 void SimulationController::goOn(std::optional<Held> held) {
     m_held = held;
@@ -82,24 +66,20 @@ void SimulationController::goOn(std::optional<Held> held) {
     leaveThemOut();
     m_failed = false;
     m_problem.clear();
-    publish();
-}
-
-void SimulationController::forget() {
-    m_simulator.clear();
-    m_held.reset();
+    publish(newState());
 }
 
 // It must not fail: it is how a failure on the cloth's thread is told.
-void SimulationController::drop(const char* why) {
-    forget();
+void SimulationController::fail(const char* why) {
+    m_simulator.clear();
+    m_held.reset();
     m_failed = true;
     try {
         m_problem = why;
-        publish();  // with no cloth, nothing large is copied
+        publish(newState());  // with no cloth, nothing large is copied
     } catch (const std::exception&) {
         m_problem = "out of memory";  // short enough for a string to hold without asking for any
-        publish();
+        publish(newState());
     }
 }
 
@@ -151,7 +131,7 @@ void SimulationController::carryOut(const Work& work) {
     try {
         work();
     } catch (const std::exception& problem) {
-        drop(problem.what());
+        fail(problem.what());
     }
 }
 
@@ -176,31 +156,24 @@ void SimulationController::hand(std::function<void()> work,
 
 void SimulationController::wake() {
     m_resting = false;
-    m_knowsSecondAgo = false;
+    m_secondAgo.reset();
     m_stepsOfSecond = 0;
 }
 
 // After a step: the cloth rests when a second of steps ends with none of it further than stillWithin from
 // where it began. Where it is in between does not count: a hem that twitches and comes back is still.
-void SimulationController::restIfStill() {
-    if (m_simulator.sewing() || m_held) {
+void SimulationController::restIfStill(const std::shared_ptr<const sim::State>& now) {
+    if (now->sewing || m_held) {
         wake();
         return;
     }
-    if (++m_stepsOfSecond < 60 && m_knowsSecondAgo) {
+    if (++m_stepsOfSecond < 60 && m_secondAgo) {
         return;
     }
-    const sim::Placement& now = m_simulator.positions();
-    bool still = m_knowsSecondAgo && m_stepsOfSecond >= 60 && m_secondAgo.size() == now.size();
-    for (std::size_t panel = 0; still && panel < now.size(); ++panel) {
-        still = m_secondAgo[panel].size() == now[panel].size();
-        for (std::size_t i = 0; still && i < now[panel].size(); ++i) {
-            still = length(now[panel][i] - m_secondAgo[panel][i]) <= stillWithin;
-        }
-    }
-    m_resting = still;
+    const auto near = [](Vec3 a, Vec3 b) { return length(a - b) <= stillWithin; };
+    m_resting = m_secondAgo && std::ranges::equal(now->positions, m_secondAgo->positions,
+                                                  [&](const auto& a, const auto& b) { return std::ranges::equal(a, b, near); });
     m_secondAgo = now;
-    m_knowsSecondAgo = true;
     m_stepsOfSecond = 0;
 }
 
@@ -216,11 +189,12 @@ bool SimulationController::stepOnce() {
         m_simulator.step(m_environment);
         ++m_steps;
         if (!m_simulator.sound()) {
-            drop("");  // failed, with no error's words
+            fail("");
             return;
         }
-        restIfStill();
-        publish();
+        const std::shared_ptr<const sim::State> now = newState();
+        restIfStill(now);
+        publish(now);
     });
     return true;
 }
@@ -310,7 +284,7 @@ void SimulationController::leaveOut(std::vector<PanelId> panels,
         if (!m_simulator.holding()) {
             m_held.reset();
         }
-        publish();
+        publish(newState());
     });
 }
 
@@ -349,41 +323,39 @@ bool SimulationController::fetch(ClothNews& into) {
 void SimulationController::setWatched(sim::Watched watched) {
     hand([this, watched] {
         m_watched = watched;
-        publish();  // of the latest step: the cloth may be paused
+        publish(newState());  // of the latest step: the cloth may be paused
     });
 }
 
-// One of the states that nobody else holds, to be written.
-std::shared_ptr<sim::State> SimulationController::freeState() {
+// The cloth as it is now, written into one of the states that nobody else holds.
+std::shared_ptr<const sim::State> SimulationController::newState() {
+    if (m_simulator.empty()) {
+        return sim::noState;
+    }
     for (const std::shared_ptr<sim::State>& state : m_states) {
         if (state.use_count() == 1) {
             std::atomic_thread_fence(std::memory_order_acquire);  // whoever held it has read it by now
+            m_simulator.copyState(*state);
             return state;
         }
     }
-    std::shared_ptr<sim::State>& replaced = m_states[m_nextState];
+    const auto state = std::make_shared<sim::State>();
+    m_simulator.copyState(*state);
+    m_states[m_nextState] = state;
     m_nextState = (m_nextState + 1) % m_states.size();
-    replaced = std::make_shared<sim::State>();
-    return replaced;
+    return state;
 }
 
 // Tells the interface where everything is now.
-void SimulationController::publish() {
-    ClothNews news;
+void SimulationController::publish(std::shared_ptr<const sim::State> state) {
+    ClothNews news{.cloth = m_made, .state = std::move(state), .failed = m_failed, .problem = m_problem, .steps = m_steps};
     if (!m_simulator.empty()) {
-        const std::shared_ptr<sim::State> state = freeState();
-        m_simulator.copyState(*state);
-        news.state = state;
         news.step = m_simulator.lastStep();
         news.watching = m_watched;
         news.watched = m_simulator.watched(m_watched);
         news.open = m_simulator.openSeams();
         news.resting = m_resting;
     }
-    news.failed = m_failed;
-    news.problem = m_problem;
-    news.steps = m_steps;
-    news.cloth = m_made;
     const std::scoped_lock hold(m_lock);
     news.version = m_latest.version + 1;
     m_latest = std::move(news);

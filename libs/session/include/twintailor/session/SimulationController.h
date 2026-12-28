@@ -25,10 +25,10 @@ namespace twintailor::session {
 // What is told of the cloth (SimulationController::fetch).
 struct ClothNews {
     std::uint64_t version = 0;                               // goes up with every piece of news
-    std::uint64_t cloth = 0;                                 // goes up with every new cloth: the first setModel(), setState() and stop()
+    std::uint64_t cloth = 0;                                 // goes up with every setState() and clear()
     std::shared_ptr<const sim::State> state = sim::noState;  // never null, and never changed while it is held
     std::vector<sim::OpenSeam> open;                         // the seams that could not close (sim::Simulator::openSeams)
-    bool failed = false;      // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
+    bool failed = false;      // the cloth was cleared: it stopped being numbers (should never happen), or an error stopped it
     std::string problem;      // that error's words, if it was one (out of memory)
     sim::StepTimes step;      // how long the latest step took to work out, part by part
     std::uint64_t steps = 0;  // goes up with every step, of any cloth
@@ -49,8 +49,8 @@ public:
 
     // ---- Simulation lifecycle ----
 
-    // The pattern as it is now, and where it is arranged (sim::Simulator::setModel): the first one starts the cloth, a
-    // later one carries it over, and the panels in `moved` go where they were carried, drape and all. One with nothing in
+    // The pattern as it is now, and where it is arranged (sim::Simulator::setModel): before the first step the
+    // cloth starts there, later it is carried over, and the panels in `moved` go where they were carried, drape and all. One with nothing in
     // `moved` that the cloth has not taken yet when the next comes is left out: the next one carries the cloth over from
     // where it is, so a drag does not leave the cloth working through every pattern it passed.
     void setModel(std::shared_ptr<const sim::ClothMesh> mesh,
@@ -58,9 +58,8 @@ public:
                   std::vector<sim::Moved> moved = {});
     // The cloth as it was at another moment (undo, redo, a file just opened), also where there is none now.
     void setState(std::shared_ptr<const sim::State> state);
-    // Forgets the cloth.
-    void stop();
-    bool exists() const { return m_exists; }
+    // No cloth any more: the next setModel() starts a new one where it is arranged.
+    void clear();
 
     // ---- Execution control ----
 
@@ -95,7 +94,7 @@ public:
 
     // Copies the latest news into `into` if it is newer than what `into`
     // holds; returns whether it did. News of a cloth from before the latest
-    // setState() or stop(), still on its way, is never handed out.
+    // setState() or clear(), still on its way, is never handed out.
     bool fetch(ClothNews& into);
     // What the news tells of each particle from now on (sim::Watched), of this cloth and every later one. At once, of
     // the latest step, also while the cloth is paused.
@@ -118,19 +117,18 @@ private:
 
     // The simulator was given other cloth: holds on to `held`, and tells of it.
     void goOn(std::optional<Held> held = std::nullopt);
-    void forget();  // no cloth, nothing held
-    void drop(const char* why);
+    void fail(const char* why);  // no cloth any more, and the news says why
 
     // ---- Execution control ----
 
     void hand(std::function<void()> work,
               Kind kind = Kind::Other);  // runs it at once, or on the cloth's thread before its next step
     // Runs what touches the cloth. An error in it must not leave the cloth's
-    // thread, which would end the program: the cloth is dropped and the news says why.
+    // thread, which would end the program: the cloth is cleared and the news says why.
     template <class Work>
     void carryOut(const Work& work);
     bool stepOnce();
-    void restIfStill();
+    void restIfStill(const std::shared_ptr<const sim::State>& now);
     void wake();
     void work();
 
@@ -140,11 +138,10 @@ private:
 
     // ---- Results and diagnostics ----
 
-    void publish();
-    std::shared_ptr<sim::State> freeState();
+    std::shared_ptr<const sim::State> newState();
+    void publish(std::shared_ptr<const sim::State> state);
 
     const Threading m_threading;
-    bool m_exists = false;
     std::uint64_t m_asked = 0;  // which cloth was asked for last: as ClothNews::cloth
 
     // The cloth's own things: touched only by whoever runs the cloth.
@@ -155,14 +152,14 @@ private:
     std::optional<Held> m_held;
     bool m_failed = false;
     bool m_resting = false;
-    int m_stepsOfSecond = 0;        // steps since m_secondAgo
-    std::string m_problem;          // the error that failed it
-    std::uint64_t m_steps = 0;      // ClothNews::steps
-    sim::Placement m_secondAgo;     // where the cloth was when the second being looked through began
-    bool m_knowsSecondAgo = false;  // whether one has: m_secondAgo keeps its memory where not
-    std::uint64_t m_made = 0;       // which of the asked cloths this is
-    // Written in turn: one is the latest news, one is being looked at, and one is free. One that undo keeps is replaced.
-    std::array<std::shared_ptr<sim::State>, 3> m_states;
+    int m_stepsOfSecond = 0;                        // steps since m_secondAgo
+    std::string m_problem;                          // the error that failed it
+    std::uint64_t m_steps = 0;                      // ClothNews::steps
+    std::shared_ptr<const sim::State> m_secondAgo;  // the cloth when the second being looked through began; none: none has
+    std::uint64_t m_made = 0;                       // which of the asked cloths this is
+    // Written in turn: one is the latest news, one is being looked at, one is m_secondAgo, and one is free. One that undo keeps
+    // is replaced.
+    std::array<std::shared_ptr<sim::State>, 4> m_states;
     std::size_t m_nextState = 0;
 
     // Shared between the two threads, under the lock.

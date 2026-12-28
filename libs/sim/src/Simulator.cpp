@@ -154,7 +154,7 @@ void Simulator::setModel(std::shared_ptr<const ClothMesh> mesh,
     // all again would take as long as starting the cloth, on every step of a drag.
     const bool onlyCarried = mesh == m_mesh && positions().size() == mesh->panels.size() &&
                              std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
-    if (!m_solver) {
+    if (time() == 0.0) {
         m_solver = std::make_unique<xpbd::Solver>(*mesh, Drape{.at = arranged});
     } else if (onlyCarried) {
         carry(moved);

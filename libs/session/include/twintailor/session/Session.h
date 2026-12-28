@@ -264,10 +264,10 @@ private:
     void followAvatar();
     void keepDrape();                                      // the cloth as it hangs, for the state of the history it is of
     void keepForPlay();                                    // the undo step Play makes
-    void dropCloth();                                      // stops the cloth and forgets it: no undo step
+    void clearCloth();                                     // no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
-    void holdAsTold(std::shared_ptr<const sim::State> state);
+    void putCloth(std::shared_ptr<const sim::State> state);
     bool clothAsSaved() const;
     void forgetTheGone();
     void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither
