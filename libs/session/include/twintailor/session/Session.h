@@ -256,16 +256,16 @@ private:
     Editor m_editor;
 
     std::optional<ActionLog> m_log;
-    std::optional<std::pair<std::uint64_t, std::string_view>> m_previewed;  // the preview last noted: its edit and command
+    std::optional<std::pair<std::uint64_t, std::string_view>> m_lastLoggedPreview;  // its edit and command
 
     Drapes m_drapes;
-    std::uint64_t m_shownStep = 0;        // the state of the history that the cloth is of
-    std::optional<std::string> m_toTell;  // a problem update() has still to hand out
+    std::uint64_t m_undoStepOfCloth = 0;
+    std::optional<std::string> m_problemForUser;  // until update() hands it out
     // What is hidden, and the body's looks. Its cloth stays empty: it is below.
     SceneState m_scene;
     std::uint64_t m_sceneVersion = 1;
-    // What the 3D view draws of the document beside the mesh, and the document's version when it was looked at.
-    struct Drawn {
+    // What the 3D view draws of the document beside the mesh.
+    struct DocumentInView {
         struct Panel {
             PanelId panel;
             SimulationMode mode;
@@ -278,30 +278,29 @@ private:
         std::vector<Panel> panels;
         Ground ground;
         bool bodyHidden = false;
-        friend bool operator==(const Drawn&,
-                               const Drawn&) = default;
+        friend bool operator==(const DocumentInView&,
+                               const DocumentInView&) = default;
     };
-    Drawn m_drawn;
-    std::uint64_t m_drawnAt = 0;
+    DocumentInView m_documentInView;
+    std::uint64_t m_documentInViewVersion = 0;
 
-    std::shared_ptr<const BodySurface> m_bodyInstead;  // drawn in place of the avatar's (previewBody)
+    std::shared_ptr<const BodySurface> m_previewedBody;  // in place of the avatar's
 
     // The cloth in motion.
     SimulationController m_simulationController;
     ClothNews m_cloth;
     std::shared_ptr<const ClothSnapshot> m_arranged = m_simulationController.arranged();  // as last seen
-    std::optional<std::uint64_t> m_playedAt;                                              // the state of the history that Play last made
+    std::optional<std::uint64_t> m_undoStepOfPlay;
     sim::Watched m_clothWatched = sim::Watched::Nothing;
     std::optional<Edit> m_pullEdit;  // a pull is one undo step
 
-    // The scene as it was last saved, to tell whether it has changed since.
-    struct Saved {
+    struct LastSaved {
         SceneState scene;
         bool cloth = false;  // whether there was cloth
         std::shared_ptr<const ClothSnapshot> snapshot = noCloth;
     };
-    Saved m_saved;
-    bool m_clothMoved = false;  // the cloth differs from the saved one: worked out when news of it comes
+    LastSaved m_lastSaved;
+    bool m_clothDiffersFromSaved = false;  // worked out when news of it comes
 };
 
 }  // namespace twintailor::session

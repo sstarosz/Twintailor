@@ -61,7 +61,7 @@ void SimulationController::makeMesh(const Editor& editor,
 bool SimulationController::setAvatar(const std::shared_ptr<const Avatar>& avatar) {
     const bool another = m_body.follow(avatar);
     if (std::optional<std::string> failed = m_body.takeIfReady()) {
-        m_toTell = std::move(failed);
+        m_problemForUser = std::move(failed);
     }
     return another;
 }
@@ -76,7 +76,7 @@ void SimulationController::remesh(const Editor& editor,
                                   const KeptPanels& kept) {
     const bool remeshed = m_mesher.remesh(editor, when, kept);
     if (std::optional<std::string> failed = m_mesher.takeProblem()) {
-        m_toTell = std::move(failed);
+        m_problemForUser = std::move(failed);
     }
     m_mesher.arrange(editor.document(), remeshed);
 }
@@ -354,7 +354,7 @@ bool SimulationController::fetch(ClothNews& into) {
 
 bool SimulationController::meshFailed(const Editor& editor) const { return m_mesher.failed(editor.meshVersion()); }
 
-std::optional<std::string> SimulationController::takeProblem() { return std::exchange(m_toTell, std::nullopt); }
+std::optional<std::string> SimulationController::takeProblem() { return std::exchange(m_problemForUser, std::nullopt); }
 
 void SimulationController::setWatched(sim::Watched watched) {
     hand([this, watched] {

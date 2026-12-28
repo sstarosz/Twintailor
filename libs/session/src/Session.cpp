@@ -73,10 +73,10 @@ void Session::noteCommand(std::string_view name) { note(name); }
 void Session::notePreview(Edit edit,
                           std::string_view name) {
     const std::pair shown{edit.number, name};
-    if (!m_log || m_previewed == shown) {
+    if (!m_log || m_lastLoggedPreview == shown) {
         return;
     }
-    m_previewed = shown;
+    m_lastLoggedPreview = shown;
     note(std::format("{}, previewed", name));
 }
 
@@ -141,13 +141,13 @@ std::optional<std::string> Session::update(bool meshWanted) {
     } else {
         m_simulationController.suspend();
         // An undo or redo brings its drape back all the same: a file holds the cloth there is.
-        if (m_editor.step() != m_shownStep) {
+        if (m_editor.step() != m_undoStepOfCloth) {
             followShapes();
         }
         news = takeNews();
     }
     if (!news) {
-        news = std::exchange(m_toTell, std::nullopt);  // anything else is told next time
+        news = std::exchange(m_problemForUser, std::nullopt);  // anything else is told next time
     }
     if (news) {
         note("A problem to tell:");  // two lines: nothing is put together while memory may be short
@@ -159,7 +159,7 @@ std::optional<std::string> Session::update(bool meshWanted) {
 void Session::followBody() {
     followAvatar();
     if (std::optional<std::string> failed = m_simulationController.takeProblem()) {
-        m_toTell = std::move(failed);
+        m_problemForUser = std::move(failed);
     }
     forgetTheGone();
 }
@@ -174,7 +174,7 @@ void Session::showCloth(std::shared_ptr<const ClothSnapshot> snapshot) {
     cloth.snapshot = std::move(snapshot);
     cloth.open.clear();
     cloth.failed = false;
-    m_clothMoved = m_saved.cloth && !clothAsSaved();
+    m_clothDiffersFromSaved = m_lastSaved.cloth && !clothAsSaved();
     ++m_sceneVersion;
 }
 
@@ -202,20 +202,20 @@ void Session::pause() {
 // the cloth back so. In the middle of a change (a drag) it is not: that change is the step. Played again with
 // nothing done since the last Play, it goes on in that step: paused and played again, it is one run of the cloth.
 void Session::keepForPlay() {
-    if (m_playedAt == m_editor.step()) {
+    if (m_undoStepOfPlay == m_editor.step()) {
         return;
     }
     catchUp();  // the cloth kept is that of the state being left
     if (clothShown()) {
         keepDrape();
     } else {
-        m_drapes.keep(m_editor, m_shownStep, std::nullopt);
+        m_drapes.keep(m_editor, m_undoStepOfCloth, std::nullopt);
     }
     const Edit play = begin();
     m_editor.addStep(play);
     m_editor.commit(play);  // not commit(): the log has the Play already
-    m_shownStep = m_editor.step();
-    m_playedAt = m_editor.step();
+    m_undoStepOfCloth = m_editor.step();
+    m_undoStepOfPlay = m_editor.step();
 }
 
 bool Session::simulating() const { return m_simulationController.playing(); }
@@ -247,8 +247,8 @@ bool Session::run(const ResetCloth& command) {
         const Edit reset = begin();
         m_editor.addStep(reset);
         m_editor.commit(reset);  // not commit(): the log has the Reset already
-        m_shownStep = m_editor.step();
-        m_drapes.keep(m_editor, m_shownStep, std::nullopt);
+        m_undoStepOfCloth = m_editor.step();
+        m_drapes.keep(m_editor, m_undoStepOfCloth, std::nullopt);
     }
     clearCloth();
     return there;
@@ -268,8 +268,8 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     const Edit step = begin();
     m_editor.addStep(step);
     m_editor.commit(step);  // not commit(): the log has the Reset already
-    m_shownStep = m_editor.step();
-    m_drapes.keep(m_editor, m_shownStep, Drape{snapshot});
+    m_undoStepOfCloth = m_editor.step();
+    m_drapes.keep(m_editor, m_undoStepOfCloth, Drape{snapshot});
 
     m_pullEdit.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
@@ -283,7 +283,7 @@ void Session::clearCloth() {
     m_simulationController.clear();
     m_cloth.snapshot = noCloth;  // a cloth started next must not be taken for this one
     m_cloth.open.clear();
-    m_clothMoved = false;
+    m_clothDiffersFromSaved = false;
     ++m_sceneVersion;
 }
 
@@ -300,7 +300,7 @@ bool Session::preview(Edit edit,
         return true;
     }
     // An undo or redo that no frame has shown yet may bring another drape, or none.
-    if (m_editor.step() != m_shownStep) {
+    if (m_editor.step() != m_undoStepOfCloth) {
         catchUp();
     }
     // While a body is being worked out there is nothing under the cloth yet: pulled, it would fall through.
@@ -317,7 +317,7 @@ bool Session::preview(Edit edit,
     // The pull is an undo step: the drape as it is now is kept for the state before it.
     keepDrape();
     m_editor.addStep(edit);
-    m_shownStep = m_editor.step();
+    m_undoStepOfCloth = m_editor.step();
     m_pullEdit = edit;
     m_simulationController.pullParticle({.panel = pull.panel, .point = pull.point, .to = pull.to});
     return true;
@@ -325,7 +325,7 @@ bool Session::preview(Edit edit,
 
 void Session::catchUp() {
     followBody();
-    if (m_editor.step() != m_shownStep) {
+    if (m_editor.step() != m_undoStepOfCloth) {
         followShapes();
     }
     // With no cloth there is only one being made ready, which is not waited for.
@@ -333,7 +333,7 @@ void Session::catchUp() {
         m_simulationController.waitForChanges();
     }
     if (std::optional<std::string> problem = takeNews()) {
-        m_toTell = std::move(problem);
+        m_problemForUser = std::move(problem);
     }
 }
 
@@ -350,7 +350,7 @@ void Session::keepDrape() {
         return;
     }
     const ClothNews& cloth = m_cloth;
-    m_drapes.keep(m_editor, m_shownStep, Drape{cloth.snapshot});
+    m_drapes.keep(m_editor, m_undoStepOfCloth, Drape{cloth.snapshot});
 }
 
 void Session::followShapes() {
@@ -359,7 +359,7 @@ void Session::followShapes() {
     // state a Reset left with no cloth comes back with none; one that nothing is
     // kept for keeps the cloth there is.
     std::optional<Drape> drapeBack;
-    if (m_editor.step() != m_shownStep) {
+    if (m_editor.step() != m_undoStepOfCloth) {
         keepDrape();
         if (const std::optional<Drape>* kept = m_drapes.of(m_editor.step())) {
             if (*kept) {
@@ -368,20 +368,20 @@ void Session::followShapes() {
                 clearCloth();
             }
         }
-        m_shownStep = m_editor.step();
+        m_undoStepOfCloth = m_editor.step();
     }
-    if (m_editor.version() != m_drawnAt) {
-        m_drawnAt = m_editor.version();
-        Drawn drawn{.ground = document().ground(), .bodyHidden = document().bodyHidden()};
+    if (m_editor.version() != m_documentInViewVersion) {
+        m_documentInViewVersion = m_editor.version();
+        DocumentInView now{.ground = document().ground(), .bodyHidden = document().bodyHidden()};
         for (const MeasurementId id : document().measurements()) {
-            drawn.measurements.push_back(document().get(id));
+            now.measurements.push_back(document().get(id));
         }
         for (const PanelId panel : document().panels()) {
             const Fabric& fabric = document().get(document().fabricOf(panel));
-            drawn.panels.push_back({panel, document().get(panel).simulationMode, fabric.front, fabric.back});
+            now.panels.push_back({panel, document().get(panel).simulationMode, fabric.front, fabric.back});
         }
-        if (drawn != m_drawn) {
-            m_drawn = std::move(drawn);
+        if (now != m_documentInView) {
+            m_documentInView = std::move(now);
             ++m_sceneVersion;
         }
     }
@@ -396,7 +396,7 @@ void Session::followShapes() {
 
 void Session::followArranged() {
     if (std::optional<std::string> failed = m_simulationController.takeProblem()) {
-        m_toTell = std::move(failed);
+        m_problemForUser = std::move(failed);
     }
     const std::shared_ptr<const ClothSnapshot>& arranged = m_simulationController.arranged();
     if (arranged == m_arranged) {
@@ -411,7 +411,7 @@ std::optional<std::string> Session::takeNews() {
         return std::nullopt;
     }
     ++m_sceneVersion;
-    m_clothMoved = m_saved.cloth && !clothAsSaved();
+    m_clothDiffersFromSaved = m_lastSaved.cloth && !clothAsSaved();
     if (!m_cloth.failed) {
         return std::nullopt;
     }
@@ -504,9 +504,9 @@ const std::optional<std::string>& Session::bodyProblem() const { return m_simula
 std::optional<double> Session::bodyProgress() const { return m_simulationController.body().progress(); }
 const BodySurface& Session::bodySurface() const { return *m_simulationController.body().surface(); }
 bool Session::bodySeeThrough() const { return m_scene.bodySeeThrough; }
-bool Session::previewingBody() const { return m_bodyInstead != nullptr; }
+bool Session::previewingBody() const { return m_previewedBody != nullptr; }
 const std::shared_ptr<const BodySurface>& Session::sharedBody() const {
-    return m_bodyInstead ? m_bodyInstead : m_simulationController.body().surface();
+    return m_previewedBody ? m_previewedBody : m_simulationController.body().surface();
 }
 
 void Session::setBodySeeThrough(bool seeThrough) {
@@ -529,8 +529,8 @@ void Session::setClothWatched(sim::Watched watched) {
 }
 
 void Session::previewBody(std::shared_ptr<const BodySurface> body) {
-    if (m_bodyInstead != body) {
-        m_bodyInstead = std::move(body);
+    if (m_previewedBody != body) {
+        m_previewedBody = std::move(body);
         ++m_sceneVersion;
     }
 }
@@ -557,15 +557,15 @@ bool Session::open(Document document,
         return false;
     }
     clearCloth();
-    m_playedAt.reset();
+    m_undoStepOfPlay.reset();
     m_simulationController.forget();
     m_drapes.clear();
-    m_bodyInstead.reset();
+    m_previewedBody.reset();
     const std::shared_ptr<const ClothSnapshot> cloth = std::exchange(state.cloth, nullptr);
     m_scene = std::move(state);
     forgetTheGone();
     followAvatar();
-    m_shownStep = m_editor.step();
+    m_undoStepOfCloth = m_editor.step();
     // The mesh is of this document before any frame: the views and Play have no other to start from.
     if (cloth) {
         m_simulationController.makeMesh(m_editor, cloth->mesh);
@@ -594,7 +594,7 @@ SceneState Session::state() const {
 }
 
 bool Session::clothAsSaved() const {
-    const Saved& saved = m_saved;
+    const LastSaved& saved = m_lastSaved;
     const ClothNews& cloth = m_cloth;
     if (!clothShown() || !saved.cloth) {
         return clothShown() == saved.cloth;
@@ -615,16 +615,16 @@ bool Session::clothAsSaved() const {
 bool Session::unsaved() const {
     const auto same = [](const auto& a, const auto& b) { return std::ranges::is_permutation(a, b); };
     const SceneState& now = m_scene;
-    const SceneState& saved = m_saved.scene;
+    const SceneState& saved = m_lastSaved.scene;
     return m_editor.unsaved() || now.bodySeeThrough != saved.bodySeeThrough || !same(now.hidden, saved.hidden) ||
            !same(now.hiddenSeams, saved.hiddenSeams) || !same(now.hiddenMeasurements, saved.hiddenMeasurements) ||
-           clothShown() != m_saved.cloth || m_clothMoved;
+           clothShown() != m_lastSaved.cloth || m_clothDiffersFromSaved;
 }
 
 void Session::markSaved() {
     m_editor.markSaved();
-    m_saved = {.scene = m_scene, .cloth = clothShown(), .snapshot = m_cloth.snapshot};
-    m_clothMoved = false;
+    m_lastSaved = {.scene = m_scene, .cloth = clothShown(), .snapshot = m_cloth.snapshot};
+    m_clothDiffersFromSaved = false;
 }
 
 // ---- Export --------------------------------------------------------------------------
@@ -644,7 +644,7 @@ std::expected<sim::Obj, std::string> Session::obj() {
     m_simulationController.setDocumentNow(m_editor);
     followArranged();
     if (m_simulationController.meshFailed(m_editor)) {
-        m_toTell.reset();  // said here
+        m_problemForUser.reset();  // said here
         return std::unexpected(
             "The cloth mesh could not be made, so there is nothing to export of the pattern as it is. Undo the last change and export again.");
     }

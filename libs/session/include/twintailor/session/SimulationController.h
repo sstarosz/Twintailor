@@ -154,7 +154,7 @@ private:
     bool m_playing = false;
     bool m_started = false;
     std::shared_ptr<const ClothMesh> m_clothFailedOn;  // no cloth could be made of it: not tried again before Play
-    std::optional<std::string> m_toTell;
+    std::optional<std::string> m_problemForUser;
     std::uint64_t m_asked = 0;  // which cloth was asked for last: as ClothNews::cloth
 
     // The cloth's own things: touched only by whoever runs the cloth.
