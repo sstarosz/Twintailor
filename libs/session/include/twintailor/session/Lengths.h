@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 class Document;
@@ -14,7 +15,7 @@ namespace twintailor::session {
 
 struct EdgeLength {
     EdgeRef edge;
-    double length = 0.0;  // cm
+    double length = 0.0_cm;
     std::string formula;  // empty: not set by a formula
     std::string named{};  // the parameter the length is, when the formula is nothing but its name; else empty
     friend bool operator==(const EdgeLength&,
@@ -29,7 +30,7 @@ std::vector<EdgeLength> lengthsOf(const Document& doc,
 // The distance between the two ends of an internal line, with the formula that sets it, if one does.
 struct LineLength {
     LineRef line;
-    double length = 0.0;  // cm
+    double length = 0.0_cm;
     std::string formula;  // empty: not set by a formula
     std::string named{};  // the parameter the distance is, when the formula is nothing but its name; else empty
     friend bool operator==(const LineLength&,

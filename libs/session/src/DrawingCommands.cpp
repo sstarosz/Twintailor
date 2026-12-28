@@ -9,6 +9,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/Locks.h"
 #include "Drags.h"
 #include "Names.h"
@@ -201,7 +202,7 @@ std::optional<WalkedSide> walked(const Result& now,
     return walk;
 }
 
-constexpr double nearly = 1e-6;  // cm
+constexpr double nearly = 1e-6_cm;
 
 // Where on a side the share of its length is, or nothing at its very start or end.
 std::optional<Spot> spotAt(const WalkedSide& side,

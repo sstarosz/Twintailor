@@ -28,7 +28,7 @@ constexpr double finestCell = 1.0_cm;  // between the points of a distance field
 constexpr double usualBand = 4.0_cm;   // how far from the surface its distances are exact
 constexpr double mostGridPoints = 6.0e7;
 constexpr std::uint32_t none = 0xFFFFFFFFU;  // as a triangle: there is none
-constexpr double largestBody = 1.0e7;        // cm: 100 km. No grid is laid round anything larger.
+constexpr double largestBody = 1.0e7_cm;     // 100 km. No grid is laid round anything larger.
 
 // The point of triangle abc nearest to p.
 constexpr Vec3 nearestOn(Vec3 p,

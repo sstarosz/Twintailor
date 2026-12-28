@@ -1,4 +1,5 @@
 #include "twintailor/sim/AvatarImport.h"
+#include "twintailor/core/Units.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +12,7 @@ namespace twintailor::sim {
 
 namespace {
 
-constexpr double shortestPerson = 120.0, tallestPerson = 230.0;  // cm
+constexpr double shortestPerson = 120.0_cm, tallestPerson = 230.0_cm;
 constexpr double usualPerson = 170.0;
 constexpr double barelyLonger = 0.9;  // a side this much of the longest counts as long as it
 

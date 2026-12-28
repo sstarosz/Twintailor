@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "twintailor/core/Units.h"
+
 namespace twintailor {
 
 // A spot on a body's surface: one of its triangles, and where in it, as the
@@ -33,7 +35,7 @@ struct Measurement {
     // one along the skin. None: the body has become one of another shape, and the
     // measurement is to be placed on it again.
     std::vector<SurfaceSpot> spots{};
-    double length = 0.0;  // cm, as measured last
+    double length = 0.0_cm;  // as measured last
     // Room left, or taken away, for a garment: formulas that use the measurement get `eased()`, not
     // `length`. A number of cm to add (negative: to take away), or, with easeInPercent, a share of the
     // length: -3 is three per cent less.

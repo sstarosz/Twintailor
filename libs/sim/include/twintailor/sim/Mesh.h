@@ -23,6 +23,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Pattern.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 struct Result;
@@ -94,7 +95,7 @@ struct Hinge {
 };
 
 constexpr double keptClear =
-    0.05;  // cm: cloth keeps this much further from cloth than it is thick, so that a body does not push one layer through the next
+    0.05_cm;  // cloth keeps this much further from cloth than it is thick, so that a body does not push one layer through the next
 // cm: how far apart the middles of two layers lie that touch, each one's thickness given.
 constexpr double apartWhenTouching(double one,
                                    double other) {
@@ -129,7 +130,7 @@ struct PanelMesh {
     double friction = Fabric{}.friction;
     double stretchWarp = Fabric{}.stretchWarp, stretchWeft = Fabric{}.stretchWeft, stretchBias = Fabric{}.stretchBias;
     double damping = Fabric{}.damping;
-    double grain = 0.0;  // degrees, the way its warp runs (Document::grainOf)
+    double grain = 0.0_deg;  // the way its warp runs (Document::grainOf)
 
     // How many thicknesses of its cloth the radius is that a fold held by nothing would turn with.
     static constexpr double roundestFold = 5.0;

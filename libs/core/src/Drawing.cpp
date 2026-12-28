@@ -1,4 +1,5 @@
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Units.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,8 +27,8 @@ int piecesFor(const Edge& e,
     return 1;
 }
 
-constexpr double foldedBackFrom = 160.0;  // degrees: a crease turned this far lays the cloth over itself
-constexpr double acrossAtMost = 0.2;      // of a straight edge's way along a crease's: a fold this near across it keeps the edge in line
+constexpr double foldedBackFrom = 160.0_deg;  // a crease turned this far lays the cloth over itself
+constexpr double acrossAtMost = 0.2;  // of a straight edge's way along a crease's: a fold this near across it keeps the edge in line
 
 }  // namespace
 
@@ -212,7 +213,7 @@ std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
     if ((!lines.inPanel[0] && !lines.inPanel[2]) || pleat.stitchedDown <= 0.0 || length(edge) < outline::tolerance) {
         return stitches;
     }
-    constexpr double least = 0.05;  // cm: a shorter stretch is none, and one that ends nearer a line's end goes to it
+    constexpr double least = 0.05_cm;  // a shorter stretch is none, and one that ends nearer a line's end goes to it
     // A share of the way to the hip line, and a length under it. Under the hip line the lines run square
     // to the pleated edge, so a length down is a length along.
     const double toTheHip = std::abs(cross(edge, lines.fold[1] - lines.fold[0])) / length(edge);

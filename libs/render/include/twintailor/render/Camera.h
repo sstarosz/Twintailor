@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::render {
 
@@ -41,7 +42,7 @@ struct View {
     Vec3 eye;
     Vec3 forward, right, up;      // the picture's own directions in space, each of unit length
     double focal = 1.0;           // how many pixels one cm sideways spans, one cm ahead
-    double distance = 1.0;        // cm from the eye to what the camera turns about
+    double distance = 1.0_cm;     // from the eye to what the camera turns about
     Vec3 toLight{0.0, 0.0, 1.0};  // the direction the light comes from, of unit length
     // From space (cm) to the picture the graphics card draws: x and y from -1
     // to 1 (y down), depth from 0 (near) to 1 (far), behind the eye where w <= 0.
@@ -50,11 +51,11 @@ struct View {
 
 class OrbitCamera {
 public:
-    Vec3 target{0.0, 100.0, 0.0};  // what it turns about
-    double yaw = 0.0;              // degrees about the up axis; 0 looks at the front (from +z)
-    double pitch = 10.0;           // degrees up from level; positive looks down on the target
-    double distance = 400.0;       // cm from the target
-    double fieldOfView = 35.0;     // degrees, top to bottom
+    Vec3 target{0.0, 100.0, 0.0};   // what it turns about
+    double yaw = 0.0_deg;           // about the up axis; 0 looks at the front (from +z)
+    double pitch = 10.0_deg;        // up from level; positive looks down on the target
+    double distance = 400.0_cm;     // from the target
+    double fieldOfView = 35.0_deg;  // top to bottom
 
     void orbit(double dxPixels,
                double dyPixels);

@@ -26,6 +26,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/Lengths.h"
@@ -1002,7 +1003,7 @@ void TableView::keyPressEvent(QKeyEvent* event) {
     } else if (event->key() == Qt::Key_F) {  // as in Maya
         if (std::optional<Bounds> chosen = chosenBounds()) {
             // A single corner or a short edge keeps what is round it in view.
-            constexpr Vec2 around{5.0, 5.0};  // cm
+            constexpr Vec2 around{5.0_cm, 5.0_cm};
             const Vec2 middle = chosen->middle();
             chosen->include(middle - around);
             chosen->include(middle + around);

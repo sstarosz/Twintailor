@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 struct BodySurface;
@@ -23,7 +24,7 @@ enum class TapeLie : uint8_t;
 namespace twintailor::sim {
 
 struct Tape {
-    double length = 0.0;      // cm
+    double length = 0.0_cm;
     std::vector<Vec3> round;  // the corners of the loop in order; the last joins the first
     bool closed = true;       // false: a path from the first spot to the last, which are not joined
 };

@@ -51,6 +51,7 @@
 #include "Touching.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/SceneState.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/Environment.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -494,7 +495,7 @@ private:
     std::vector<Vec3> m_ahead;                        // how far each particle goes, and which way, before room is found again
     std::vector<double> m_farAhead;                   // how far that is
     std::vector<double> m_further;                    // how much further round each the search looked
-    double m_goodFor = 0.0;                           // cm each may go until the search is made again, beside that
+    double m_goodFor = 0.0_cm;                        // how far each may go until the search is made again, beside that
     std::vector<double> m_room;                       // how far from that way each particle may be
     // A wall between the two of a pair that may meet, where room was found: `way` points from the second to the first,
     // which are `apart` along it. Each moves towards the other only as far as its share of `apart`, shared as far as each
@@ -858,7 +859,7 @@ private:
     struct Garment {
         Vec3 middle{}, moving{};
         double heavy = 0.0, turn = 0.0, spread = 0.0;
-        double round = 0.0;  // radians a second round the upright axis, taken away
+        double round = 0.0_rad_per_s;  // round the upright axis, taken away
         bool draped = false;
     };
     std::vector<uint32_t> m_garmentOf;  // of each panel
@@ -968,11 +969,11 @@ private:
         std::array<uint32_t, 3> who{};
         double goodFor =
             -1.0;  // how far its corners may go from m_skinFoundAt before its planes are found again; less than 0: they are not found yet
-        uint32_t places = 1;   // each of its sides is cut into so many parts, to look at the places between
-        uint32_t planes = 0;   // how many of m_nearSkin are its, after those of the triangles before it
-        double longest = 0.0;  // cm: its longest side in the flat pattern
-        bool through = false;  // it goes right through the body
-        bool letGo = false;    // it was caught there, pulled long, and is not out yet
+        uint32_t places = 1;      // each of its sides is cut into so many parts, to look at the places between
+        uint32_t planes = 0;      // how many of m_nearSkin are its, after those of the triangles before it
+        double longest = 0.0_cm;  // its longest side in the flat pattern
+        bool through = false;     // it goes right through the body
+        bool letGo = false;       // it was caught there, pulled long, and is not out yet
     };
     std::vector<std::vector<OverSkin>> m_overSkin;  // of each piece: its triangles
     // Of each particle: where it was when the planes under its triangles were found, and nothing but that decides them. So it is
@@ -1073,7 +1074,7 @@ private:
     std::vector<uint32_t> m_joinedWith;    // of each particle, as they are put together: another of its point, or itself
     std::vector<std::pair<uint32_t, uint32_t>> m_joinedPairs;  // the first of each point, and each of its particles
     std::vector<Vec3> m_joinedAt;                              // where each point was before cloth was pushed off cloth
-    double m_fastest = 0.0;  // cm per second: the furthest a particle went over the last step, by that step's time
+    double m_fastest = 0.0_cm_per_s;                           // the furthest a particle went over the last step, by that step's time
 
     double m_thickness = 0.0;  // how thick the cloth is (PanelMesh::thickness): its thickest panel's
 
@@ -1081,13 +1082,13 @@ private:
     std::vector<uint8_t> m_nearlyShut;  // of each panel: each stitch of its garment has been, at one moment, within 2 cm
     std::vector<double> m_drawnInAt;    // of each panel: when its garment's last thread was drawn in; below zero while some still are
     struct SeamsOf {
-        bool any = false;     // it has some
-        bool drawnIn = true;  // all its threads
-        double widest = 0.0;  // cm: its most open stitch
+        bool any = false;        // it has some
+        bool drawnIn = true;     // all its threads
+        double widest = 0.0_cm;  // its most open stitch
     };
     std::vector<SeamsOf> m_seamsOf;  // of each garment (m_garmentOf), as checkTheSeams found them last
     bool m_orderKnown = false;       // whether this cloth has been asked which garment is worn over which
-    double m_pulledFor = 0.0;        // seconds the seams have been pulled since sewing began, or began again
+    double m_pulledFor = 0.0_s;      // how long the seams have been pulled since sewing began, or began again
     void findShutGarments();
     std::vector<char> m_garmentShut;  // of each garment: all its threads were drawn in and its stitches, at one moment, within 2 cm
     std::vector<char> m_shutNow;      // and of each garment whether it is so just now

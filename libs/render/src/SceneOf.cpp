@@ -15,6 +15,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/Measure.h"
@@ -799,7 +800,7 @@ void addSheets(Surface& surface,
         Nose& nose = noses[k];
         nose.into = {acrossTheLine(left[k].into), acrossTheLine(right[k].into)};
         const double turn = std::min(std::numbers::pi - std::acos(std::clamp(dot(nose.into[0], nose.into[1]), -1.0, 1.0)), mostRoundTurn);
-        constexpr double flat = 0.05;  // radians: less is not a fold to round
+        constexpr double flat = 0.05_rad;  // less is not a fold to round
         if (turn < flat || length(nose.into[0]) <= 0.0 || length(nose.into[1]) <= 0.0) {
             continue;
         }

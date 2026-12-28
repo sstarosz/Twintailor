@@ -10,6 +10,7 @@
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Pattern.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 
@@ -34,7 +35,7 @@ struct ParameterValue {
 // as they are.
 struct MeasurementValue {
     MeasurementId measurement;
-    double length = 0.0;  // cm
+    double length = 0.0_cm;
     bool used = false;
 };
 
@@ -50,7 +51,7 @@ struct SewnPart {
     PanelEdge edge;
     double from = 0.0;
     double to = 1.0;
-    double length = 0.0;      // cm
+    double length = 0.0_cm;
     std::size_t stretch = 0;  // which of its side's stretches it is a piece of, counted from 0
     bool backwards() const { return to < from; }
     friend bool operator==(const SewnPart&,

@@ -79,7 +79,7 @@ struct DrapedPanel {
 };
 
 struct SavedDrape {
-    double time = 0.0;                    // seconds of cloth time
+    double time = 0.0_s;                  // cloth time
     bool sewing = false;                  // its seams were still closing
     double eagerness = 1.0;               // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
     PushedOut pushedOut{};                // and what came of that

@@ -6,6 +6,7 @@
 
 #include "twintailor/render/Gizmo.h"
 #include "twintailor/render/Scene.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::render {
 
@@ -25,7 +26,7 @@ inline constexpr std::array aboutHandles{GizmoHandle::AboutX, GizmoHandle::About
 struct Seen {
     PicturePoint centre{};
     double perPixel = 1.0;  // cm per pixel of the screen's own scale, at the centre
-    double arrow = 0.0;     // cm: how long an arrow is
+    double arrow = 0.0_cm;  // how long an arrow is
     Vec3 toEye;             // from the centre to the eye, of unit length
 };
 std::optional<Seen> seenFrom(const Gizmo& gizmo,

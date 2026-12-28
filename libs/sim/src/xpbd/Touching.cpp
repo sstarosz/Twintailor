@@ -12,6 +12,8 @@
 
 #include "Spread.h"
 
+#include "twintailor/core/Units.h"
+
 namespace twintailor::sim::xpbd {
 
 namespace {
@@ -109,7 +111,7 @@ std::array<double, 2> nearestOnSides(Vec3 p1,
 
 // Whether the two are surely `far` apart or more: they are along the way from the middle of one to the middle of the other.
 // Most of what the boxes let through is, and nearestOf() costs several times as much.
-constexpr double rounding = 1e-6;  // cm
+constexpr double rounding = 1e-6_cm;
 
 bool surelyApart(const Touch& touch,
                  std::span<const Vec3> at,

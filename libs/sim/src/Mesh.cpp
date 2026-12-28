@@ -18,6 +18,7 @@
 #include <CDT.h>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Units.h"
 #include "Arranging.h"
 #include "Spread.h"
 
@@ -202,7 +203,7 @@ std::vector<KeptEdge> keptEdges(const Pattern& pattern,
     std::ranges::sort(onOutline);
     onOutline.erase(std::ranges::unique(onOutline).begin(), onOutline.end());
 
-    constexpr double same = 1e-6;  // cm
+    constexpr double same = 1e-6_cm;
     std::vector<KeptEdge> kept;
     std::size_t pieces = 0;
     for (const OutlineEdge& side : outline.edges) {
@@ -1963,7 +1964,7 @@ ClothMesh meshOfCreased(const Document& doc,
     // waistband: the layers of a pleat, each as thick as the cloth, cannot all end at one line, and edge to
     // edge the ones pushed off it leave holes in the seam. Where a seam is sewn through pleats, the pleated
     // side's edge lies `lapsUnder` in from the other side's edge, a layer under it.
-    constexpr double lapsUnder = 0.3;  // cm
+    constexpr double lapsUnder = 0.3_cm;
     struct Shows {
         SeamId seam;
         uint32_t panel, point;

@@ -17,6 +17,7 @@
 #include "Arranging.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/Normals.h"
 
 namespace twintailor::sim {
@@ -75,9 +76,9 @@ struct Row {
     double middle = 0.0, width = 0.0;
 };
 
-constexpr double rowEvery = 0.5;  // cm between the heights a panel is measured at
-constexpr double gentle = 1.0;    // cm of width for each cm of height: the most a panel that tapers gently changes by
-constexpr double forgiven = 1.0;  // cm of width by which a short stretch may change faster, as at a notch
+constexpr double rowEvery = 0.5_cm;  // between the heights a panel is measured at
+constexpr double gentle = 1.0;       // cm of width for each cm of height: the most a panel that tapers gently changes by
+constexpr double forgiven = 1.0_cm;  // a short stretch may change its width by this much faster, as at a notch
 
 // How wide a panel that tapers gently is, from its lowest point to its highest,
 // for bending each height about a radius of its own. A panel whose width changes
@@ -270,7 +271,7 @@ std::optional<Fan> fanAbout(const PanelMesh& flat,
 // a few hundredths of a centimetre, so the centre is taken where two sides meet, which is exact, and found from
 // an arc only when there are no two.
 std::optional<Fan> ringOf(const PanelMesh& flat) {
-    constexpr double near = 0.05;  // cm
+    constexpr double near = 0.05_cm;
     const auto at = [&](uint32_t i) { return flat.points[i]; };
     std::vector<std::pair<Vec2, Vec2>> sides;
     std::vector<const EdgeParticles*> arcs;
@@ -690,7 +691,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in,
         fan = fanOf(flat);
     }
     if (creased) {
-        constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
+        constexpr double pressedFrom = 160.0_deg;  // a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) {
             return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom;
         });

@@ -7,6 +7,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::session {
 
@@ -38,7 +39,7 @@ std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners,
                                     Vec2 at,
                                     double reach,
                                     std::optional<PanelId> chosen) {
-    constexpr double onePlace = 1e-6;  // cm
+    constexpr double onePlace = 1e-6_cm;
     std::optional<TableCorner> nearest;
     double off = reach;
     for (const TableCorner& corner : corners) {

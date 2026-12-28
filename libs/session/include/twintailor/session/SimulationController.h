@@ -17,6 +17,7 @@
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/Environment.h"
 #include "twintailor/sim/Cloth.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::session {
 
@@ -26,8 +27,8 @@ struct ClothNews {
     std::uint64_t cloth = 0;                     // goes up with every start(), resume(), restore() and stop()
     std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
     sim::Placement positions;
-    sim::Going going;   // what it goes on with (sim::Cloth::going)
-    double time = 0.0;  // seconds of cloth time so far
+    sim::Going going;     // what it goes on with (sim::Cloth::going)
+    double time = 0.0_s;  // cloth time so far
     bool sewing = false;
     std::vector<std::uint32_t> draped;  // the mesh's panels whose cloth is draped (sim::Cloth::draped)
     std::vector<sim::OpenSeam> open;    // the seams that could not close (sim::Cloth::openSeams)

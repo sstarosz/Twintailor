@@ -80,7 +80,8 @@ Older code has more comments. They are brought in line when the code around them
 
 ## Units, axes and colours
 
-- Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
+- Lengths in cm, angles in degrees, with the literals of `Units.h` (`0.3_cm`, `20_deg`, `0.1_s`): a number's unit is in the
+  code, not in a comment.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
 - In space y is up, the avatar stands on y = 0 and faces +z.
 - Colours with [a meaning](requirements.md#the-window-and-the-table) are in `Theme.h` and `libs/render`.

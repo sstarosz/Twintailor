@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::sim {
 
@@ -16,7 +17,7 @@ struct PanelMesh;
 // of `now`.
 struct Spot {
     Vec2 at;
-    double above = 0.0;  // cm in front of the cloth there
+    double above = 0.0_cm;  // in front of the cloth there
 };
 std::vector<Spot> spotsBefore(const PanelMesh& now,
                               const std::vector<bool>& sewn,

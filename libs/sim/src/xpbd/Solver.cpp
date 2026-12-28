@@ -25,6 +25,7 @@
 #include "Spread.h"
 #include "Touching.h"
 #include "twintailor/sim/Environment.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::sim::xpbd {
 
@@ -40,10 +41,10 @@ constexpr int mostSubSteps = 960;
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double unstretchedLengthCompliance = 1e-7;
 constexpr double sharpFoldCompliance = 5e-3;  // of the default fabric; a stiffer one has less (Solver::bendsBetween)
-constexpr double closedWithin = 0.2;          // cm: a stitch this short is closed
+constexpr double closedWithin = 0.2_cm;       // a stitch this short is closed
 constexpr double nearlyShutWithin =
-    2.0;  // cm: with every stitch this short, no cloth is on its way through other cloth or round the body any more
-constexpr double skinPlaces = 0.7;      // cm: a triangle is kept off the skin at places no further apart than this
+    2.0_cm;  // with every stitch this short, no cloth is on its way through other cloth or round the body any more
+constexpr double skinPlaces = 0.7_cm;   // a triangle is kept off the skin at places no further apart than this
 constexpr uint32_t mostSkinPlaces = 6;  // but at no more than this along a side
 
 // Whether each of a point's numbers is one.
@@ -62,8 +63,8 @@ struct RoundFold {
     const CreaseLine* line = nullptr;
     Vec2 along{};  // the way the line runs on the flat panel
     double length = 0.0;
-    double sharp = 0.0;   // cm: the radius of a fold pressed sharp, its two layers a layer apart
-    double radius = 0.0;  // cm: its radius where nothing presses it
+    double sharp = 0.0_cm;   // the radius of a fold pressed sharp, its two layers a layer apart
+    double radius = 0.0_cm;  // its radius where nothing presses it
     bool sewnAtStart = false, sewnAtEnd = false;
 
     // Its radius `far` cm along the line.
@@ -78,8 +79,8 @@ struct RoundFold {
         return sharp + (radius - sharp) * std::clamp(grown, 0.0, 1.0);
     }
     struct Turned {
-        double turn = 0.0;  // radians, as a hinge's
-        double off = 0.0;   // cm from the line to the middle of the side
+        double turn = 0.0_rad;  // as a hinge's
+        double off = 0.0_cm;    // from the line to the middle of the side
     };
     // How far the side from `flat[0]` to `flat[1]` is turned, with the far corner `flat[2]` on its left and
     // `flat[3]` on its right; nothing where the fold does not reach it.
@@ -715,7 +716,7 @@ Solver::Solver(const ClothMesh& mesh,
         around[m_cloth.panelOf[side[0]]] += length(m_cloth.flat[side[1]] - m_cloth.flat[side[0]]);
     }
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
-        constexpr double isNarrow = 8.0;  // cm: the width of a long strip with as much cloth for the length of its outline
+        constexpr double isNarrow = 8.0_cm;  // the width of a long strip with as much cloth for the length of its outline
         const std::vector<Vec2>& flat = mesh.panels[p].points;
         double twice = 0.0;
         for (const std::array<uint32_t, 3>& t : mesh.panels[p].triangles) {
@@ -877,7 +878,7 @@ void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesO
     if (!any) {
         return;
     }
-    constexpr double sideAcross = 2.0;  // cm: a side that goes through the middle of a triangle is that near its sides
+    constexpr double sideAcross = 2.0_cm;  // a side that goes through the middle of a triangle is that near its sides
     constexpr int rounds = 8;
     constexpr int sharedFor = 16;  // times that each takes the mean of the ways round it: so many triangles further it is still felt
     const auto takeWays = [&] {
@@ -1102,7 +1103,7 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels,
 
 namespace {
 
-constexpr double underTheHand = 4.0;  // cm along the cloth: this much round the held particle is led through other cloth
+constexpr double underTheHand = 4.0_cm;  // along the cloth: this much round the held particle is led through other cloth
 
 }  // namespace
 
@@ -1301,32 +1302,31 @@ bool Solver::sound() const { return std::ranges::all_of(m_cloth.at, somewhere); 
 namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
-constexpr double seamPull = 1000.0;     // cm per second squared: how fast a garment's seam that is furthest open gathers speed
-constexpr double leadSpeed = 300.0;     // cm per second: how fast a held particle follows the hand
-constexpr double topSpeed = 600.0;      // cm per second: nothing moves faster than this
-constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
+constexpr double seamPull = 1000.0_cm_per_s2;                           // how fast a garment's seam that is furthest open gathers speed
+constexpr double leadSpeed = 300.0_cm_per_s;                            // how fast a held particle follows the hand
+constexpr double topSpeed = 600.0_cm_per_s;                             // nothing moves faster than this
+constexpr double restingWithin = 0.05_cm;             // resting cloth comes no further than this inside its distance from the body
 constexpr double partOfDistanceFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
-constexpr double planeGoodFor = 0.2;                  // cm: how far a triangle moves before the planes under it are found again
-constexpr double planeGoodForAtMost = 2.0;  // cm: and at most; far from the body its distance is not known, only that it is some cm
-constexpr double facesAlike = 1.5;          // of 3: how far the way out at a place agrees with those at its triangle's corners
-constexpr double pulledLong = 1.5;          // times its length in the pattern: a side this long goes through the body, not round it
+constexpr double planeGoodFor = 0.2_cm;               // how far a triangle moves before the planes under it are found again
+constexpr double planeGoodForAtMost = 2.0_cm;  // the most it is; far from the body its distance is not known, only that it is some cm
+constexpr double facesAlike = 1.5;             // of 3: how far the way out at a place agrees with those at its triangle's corners
+constexpr double pulledLong = 1.5;             // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double ledWhenPulled =
     1.2;  // times as long as in the pattern: a side this long through the body leads one of its ends through it
 constexpr double deepInside =
-    1.0;  // cm: what lies this deep in the body is caught there, however short its sides are: in a thin arm no side is pulled long
-constexpr double ledAtATime = 0.05;  // cm, in each pass
+    1.0_cm;  // what lies this deep in the body is caught there, however short its sides are: in a thin arm no side is pulled long
+constexpr double ledAtATime = 0.05_cm;  // in each pass
 constexpr double comesOutBy =
-    0.006;  // cm, in each pass of 30 sub-steps: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
-constexpr double nearlyBeside = 1.0;  // cm: what is led is there once it is no further than this behind what leads it
+    0.006_cm;  // in each pass of 30 sub-steps: cloth put inside the body comes out of it, at some 20 cm a second. Twice as fast it leaps
+constexpr double nearlyBeside = 1.0_cm;  // what is led is there once it is no further than this behind what leads it
 constexpr int ledAtOnce =
     100;  // times that planes are looked for: led longer than this, it is led by the wrong one, and by another next time
 constexpr int ledForAtMost =
     900;  // times in all, 1.5 seconds: what is not through then stays, as a cuff on a thumb does, and comes to rest
-constexpr double roundEnough = 0.05;  // cm: a place that could come no nearer than this to its plane has none
-constexpr double tooDeep = 0.6;       // cm: the way out from deeper inside the body is not known
-constexpr int mostWaysOut = 32;       // tries to bring a particle from deep inside the body out of it
-constexpr double mostTurnPerPass =
-    0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
+constexpr double roundEnough = 0.05_cm;      // a place that could come no nearer than this to its plane has none
+constexpr double tooDeep = 0.6_cm;           // the way out from deeper inside the body is not known
+constexpr int mostWaysOut = 32;              // tries to bring a particle from deep inside the body out of it
+constexpr double mostTurnPerPass = 0.1_rad;  // how far a crease turns its two sides in one correction, so that a fold closes over a few
 // Cloth curved along its warp is bent at sides that run every way, most at those across it. So that it then has its warp's
 // stiffness, a Bend leans to the warp's or the weft's `leansMore` times as far as the two are apart, and as far as that
 // from 30 degrees off either on: only those between are in between.
@@ -1436,7 +1436,7 @@ void Solver::findSlowed(double h) {
     constexpr std::size_t places = 8;
     // The hands that hold a piece up for sewing let it bend, but not flap: jerked along by their seams alone, a waistband and the
     // loose shirt under it tipped the band over, which was then caught folded under the skirt it is sewn to.
-    constexpr double inHands = 1.0;  // seconds
+    constexpr double inHands = 1.0_s;
     m_slowed.resize(m_pieces.size());
     for (std::size_t piece = 0; piece < m_pieces.size(); ++piece) {
         const double slowness = std::max(m_slowness[m_pieces[piece].panel], isHeldStill(m_pieces[piece].panel) ? inHands : 0.0);
@@ -1879,18 +1879,18 @@ void Solver::liftPlacedPanels(const Ground& ground) {
 
 namespace {
 
-constexpr int roomEvery = 3;             // sub-steps between two measurings of how near the cloth is
-constexpr double facesOneWay = 0.05;     // two pieces of cloth that face the same way at least so much can lie over each other
-constexpr double nearlyTouching = 0.25;  // cm: pairs this much further apart than touching may touch before the next measuring
+constexpr int roomEvery = 3;                // sub-steps between two measurings of how near the cloth is
+constexpr double facesOneWay = 0.05;        // two pieces of cloth that face the same way at least so much can lie over each other
+constexpr double nearlyTouching = 0.25_cm;  // pairs this much further apart than touching may touch before the next measuring
 constexpr std::size_t givesUp =
     346;  // times in a row that some cloth was still through cloth, up to a second: then it forgets which goes over cloth that stands still
-constexpr double lookedBeyond = 0.55;    // cm: how much further than touching the search for cloth nearby looks, at least
-constexpr double apartWhileSewn = 0.05;  // cm: how much further apart cloth keeps while seams are drawn shut, and it is fast
-constexpr double asNearAsFlat = 0.8;     // of how far apart two parts of a panel are in its pattern: they may come that near
-constexpr double movesLittle = 0.07;     // cm: the search lists what matters to cloth that moves no more than this until the next one
+constexpr double lookedBeyond = 0.55_cm;    // how much further than touching the search for cloth nearby looks, at least
+constexpr double apartWhileSewn = 0.05_cm;  // how much further apart cloth keeps while seams are drawn shut, and it is fast
+constexpr double asNearAsFlat = 0.8;        // of how far apart two parts of a panel are in its pattern: they may come that near
+constexpr double movesLittle = 0.07_cm;     // the search lists what matters to cloth that moves no more than this until the next one
 constexpr double nextDoor = 1.2;  // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
 constexpr double oneSeamFrom =
-    10.0;  // cm: how far a seam joins two panels to a third for it to draw them together as a lining and its skirt, and not where they only meet, at a side seam or in a pleat
+    10.0_cm;  // how far a seam joins two panels to a third for it to draw them together as a lining and its skirt, and not where they only meet, at a side seam or in a pleat
 constexpr double wedgeEnds =
     2.2;  // of a typical side: from the far corner of a crease's triangle to that of the other, laid flat, where they are large
 constexpr uint32_t patient =
@@ -2014,7 +2014,7 @@ Vec3 between(const std::vector<Vec3>& at,
 // cloth through cloth. How far each particle is pushed is kept, to be taken out of its speed (Solver::step).
 
 constexpr double leastMoved =
-    1e-4;  // cm: moved out less than this, cloth is left as it is; else what stays through cloth is looked through at every step for good
+    1e-4_cm;  // moved out less than this, cloth is left as it is; else what stays through cloth is looked through at every step for good
 constexpr double knownPart = 3.0;    // times: how much further cloth is moved out where it is known which part goes back
 constexpr double lessEach = 0.99;    // how much less a part is moved, from one time to the next, while there is not less of it than ever
 constexpr double moreAgain = 1.002;  // and how much more again while none is on the wrong side
@@ -3696,7 +3696,7 @@ void SelfContact::measureRoom(const Particles& cloth,
                               double touching) {
     const std::size_t count = cloth.at.size();
     const double mayTouch = touching + nearlyTouching;
-    constexpr double still = 1e-6;  // cm in a sub-step: what is left of the way to the hand's place is the last digits
+    constexpr double still = 1e-6_cm;  // in a sub-step: what is left of the way to the hand's place is the last digits
     const bool handRests = cloth.held && dot(cloth.held->each, cloth.held->each) < still * still;
     const std::span<const Touch> near = pairs();
     const std::span<const Touch> far =
@@ -5173,7 +5173,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     // A pair in its order is looked at through the step only if it could get out of order during it: it is
     // within `sure` of that, or as much nearer as the two come towards each other in two steps at the speed
     // they have. The others, most of them in cloth at rest, cost one look a step.
-    constexpr double sure = 0.03;  // cm
+    constexpr double sure = 0.03_cm;
     constexpr double twoSteps = 2.0 * stepSeconds;
     m_putInOrder.clear();
     if (m_layered.empty() && m_layeredSides.empty()) {
@@ -5194,9 +5194,9 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     const auto within = [](double in) { return std::min(1.0, 4.0 * in); };
     constexpr double partBack = 0.75;  // of the way back into order at a time: all of it at once, the cloth does not rest
     constexpr double apartAtLeast =
-        0.05;  // cm: two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
+        0.05_cm;  // two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
     const auto apartOf = [&](const Thread& thread) { return std::min(std::abs(thread.under) / 2.0, apartAtLeast); };
-    constexpr double nearly = 0.3;  // cm, and of a side: this near to lying over each other out of order, a pair is looked at every time
+    constexpr double nearly = 0.3_cm;  // and of a side: this near to lying over each other out of order, a pair is looked at every time
     const auto setApart = [&](const std::array<uint32_t, 4>& who, const std::array<double, 4>& share, Vec3 way, double push) {
         double all = 0.0;
         for (std::size_t k = 0; k < 4; ++k) {
@@ -5478,20 +5478,20 @@ void Solver::keepFromTurning() {
 
 namespace {
 
-constexpr double looksThrough = 4.0;  // cm: how deep on the wrong side of other cloth a particle is still found
+constexpr double looksThrough = 4.0_cm;  // how deep on the wrong side of other cloth a particle is still found
 constexpr double looksInside =
-    3.9;  // cm: how near the cloth of an inner garment it is asked whether a particle is inside it; less than looksThrough
+    3.9_cm;  // how near the cloth of an inner garment it is asked whether a particle is inside it; less than looksThrough
 constexpr double isInside = 0.6;  // of all round: what the cloth round a point inside it fills; at the edge of an opening it is a half
-constexpr double looksForOrder = 12.0;  // cm: how far apart two garments may be laid for one to be over the other
-constexpr double surelyBehind = 1.5;    // cm: less deep, cloth that faces more to the side is looked at too
-constexpr double facesAsMuch = 0.5;     // two pieces of cloth that face the same way as much as this lie over each other
-constexpr double sureOfOrder = 0.8;     // of what lies over each other of two garments: so much says which is over
+constexpr double looksForOrder = 12.0_cm;  // how far apart two garments may be laid for one to be over the other
+constexpr double surelyBehind = 1.5_cm;    // where it is less deep, cloth that faces more to the side is looked at too
+constexpr double facesAsMuch = 0.5;        // two pieces of cloth that face the same way as much as this lie over each other
+constexpr double sureOfOrder = 0.8;        // of what lies over each other of two garments: so much says which is over
 constexpr double besideFrom =
     0.4;  // of as many as lie over each other: with more that face each other, two garments lie beside each other, and none is worn over the other
 constexpr double enoughForOrder =
-    0.05;                             // of the particles of the smaller of two garments: with fewer over each other, none is over the other
-constexpr double besideStill = 0.2;   // of a triangle: a particle that slid no further beside it is still brought back over it
-constexpr double backAtATime = 0.15;  // cm, in roomEvery of 30 sub-steps
+    0.05;                            // of the particles of the smaller of two garments: with fewer over each other, none is over the other
+constexpr double besideStill = 0.2;  // of a triangle: a particle that slid no further beside it is still brought back over it
+constexpr double backAtATime = 0.15_cm;  // in roomEvery of 30 sub-steps
 
 uint64_t placeOf(long long x,
                  long long y,
@@ -5772,7 +5772,7 @@ void Solver::findWhatIsWornOver() {
     findWaysOut();
     // Patches so small that most are nearly flat: a particle lies over a triangle of one only where it lies over the patch, or
     // beside it by as much as its triangles lean from each other.
-    constexpr double smallPatch = 2.0;  // cm
+    constexpr double smallPatch = 2.0_cm;
     sortFaces(smallPatch);
     struct Lean {
         Vec3 out;
@@ -6330,7 +6330,7 @@ void Solver::moveFreely(std::size_t piece,
                         const Now& now) {
     const double falls = isHeldUp(m_pieces[piece].panel) ? 0.0 : now.gravity * now.h;
     // Nor does it fly on by itself: a waistband drawn down to its skirt went past the edge, which turned it over.
-    constexpr double stillAfter = 0.1;  // seconds
+    constexpr double stillAfter = 0.1_s;
     const double keeps = isHeldStill(m_pieces[piece].panel) ? std::exp(-now.h / stillAfter) : 1.0;
     for (const uint32_t i : m_pieces[piece].particles) {
         m_cloth.pushedApart[i] = {};
@@ -6936,7 +6936,7 @@ void Solver::lapTogether() {
 
 namespace {
 
-constexpr double givingUpAfter = 3.0;  // seconds after the last thread is drawn in, a stitch that will not close is left as it is
+constexpr double givingUpAfter = 3.0_s;  // this long after the last thread is drawn in, a stitch that will not close is left as it is
 
 }  // namespace
 
