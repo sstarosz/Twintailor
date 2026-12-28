@@ -1306,7 +1306,6 @@ bool Solver::sound() const { return std::ranges::all_of(m_cloth.at, somewhere); 
 namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
-constexpr double gravity = 981.0;                                       // cm per second squared
 constexpr double seamPull = 1000.0;           // cm per second squared: how fast a garment's seam that is furthest open gathers speed
 constexpr double leadSpeed = 300.0;           // cm per second: how fast a held particle follows the hand
 constexpr double topSpeed = 600.0;            // cm per second: nothing moves faster than this
@@ -6112,7 +6111,7 @@ Solver::Now Solver::startStep(const Environment& around) {
         fastestNow = std::max(fastestNow, dot(v, v));
     }
     fastestNow = std::sqrt(fastestNow);
-    const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + (gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
+    const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + (around.gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
     // A body that was not there at the step before can have cloth inside it, as cloth that was put there. One that takes
     // another's place has moved, and pushes.
     const bool isShown = !m_clearance.empty() && !m_skin && body.field;
@@ -6197,7 +6196,9 @@ Solver::Now Solver::startStep(const Environment& around) {
                   .nearing = nearing,
                   .standing = standing,
                   .touching = touching,
-                  .reach = touching + lookedBeyond};
+                  .reach = touching + lookedBeyond,
+                  .gravity = around.gravity,
+                  .airDrag = around.airDrag};
     const bool sewingBegins = sewing() && m_pulledFor == 0.0;
     if (sewingBegins) {
         m_garmentShut.assign(m_garmentOf.size(), 0);
@@ -6325,7 +6326,7 @@ bool Solver::isAnySlowed() const {
 
 void Solver::moveFreely(std::size_t piece,
                         const Now& now) {
-    const double falls = isHeldUp(m_pieces[piece].panel) ? 0.0 : gravity * now.h;
+    const double falls = isHeldUp(m_pieces[piece].panel) ? 0.0 : now.gravity * now.h;
     // Nor does it fly on by itself: a waistband drawn down to its skirt went past the edge, which turned it over.
     constexpr double stillAfter = 0.1;  // seconds
     const double keeps = isHeldStill(m_pieces[piece].panel) ? std::exp(-now.h / stillAfter) : 1.0;
@@ -6558,7 +6559,7 @@ void Solver::joinSpeeds() { makeOne(m_joined, m_joinedEnds, m_cloth.lightness, m
 
 void Solver::takeSpeed(std::size_t piece,
                        const Now& now) {
-    const double keep = std::max(0.0, 1.0 - m_behaviour.airDrag * now.h);
+    const double keep = std::max(0.0, 1.0 - now.airDrag * now.h);
     for (const uint32_t i : m_pieces[piece].particles) {
         if (m_cloth.lightness[i] == 0.0) {
             // The hand's speed is its own, and the cloth has it when it is let go.
@@ -6663,7 +6664,7 @@ void Solver::gainNoSpeedNearThrough(const Now& now) {
         const Vec3 together = m_speedOfAll[m_nearWith[i]].push;
         const Vec3 own = m_cloth.speed[i] - together;
         const double fast = length(own);
-        const double most = m_speedNearThrough[n] + gravity * now.h;
+        const double most = m_speedNearThrough[n] + now.gravity * now.h;
         if (fast <= most) {
             continue;
         }
@@ -6826,7 +6827,7 @@ void Solver::step(const Environment& around,
         takeSpeedOfOrder(now.h);
         if (m_behaviour.collidesWithItself) {
             m_contact.takeBounce(m_cloth, now.h), m_contact.moveTanglesAsOne(m_cloth),
-                m_contact.keepGoing(m_cloth, std::max(0.0, 1.0 - m_behaviour.airDrag * now.h));
+                m_contact.keepGoing(m_cloth, std::max(0.0, 1.0 - now.airDrag * now.h));
         }
         lap(StepPart::Speed);
         if (isAnySlowed()) {

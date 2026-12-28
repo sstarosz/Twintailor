@@ -16,7 +16,6 @@ struct Behaviour {
     double stretch = 1e-7;  // how easily cloth stretches that is being sewn, or whose fabric does not: 0 not at all
     double bend = 5e-3;     // how easily a new document's fabric folds: smaller is stiffer, like card; a stiffer fabric folds less easily
     double fromBody = 0.3_cm;        // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
-    double airDrag = 1.5;            // how quickly motion dies away, per second
     bool collidesWithItself = true;  // whether cloth is kept from passing through cloth
 };
 

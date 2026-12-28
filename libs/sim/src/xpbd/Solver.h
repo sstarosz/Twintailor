@@ -746,6 +746,8 @@ private:
         double standing = 0.0;                 // how high a particle is that rests on the floor
         double touching = 0.0;                 // how near cloth comes to cloth
         double reach = 0.0;                    // how far the search for cloth near cloth looks
+        double gravity = 0.0;                  // as Environment's
+        double airDrag = 0.0;                  // as Environment's
     };
     Now startStep(const Environment& around);
     bool isHeldUp(uint32_t panel) const;
