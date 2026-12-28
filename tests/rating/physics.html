@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage{flex:1;min-height:0;display:grid;position:relative}
 /* the pictures */
 .shots{overflow:auto;padding:0 22px 26px}
-.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.kin .bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
+.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin button{position:relative}.kin em{position:absolute;top:5px;right:7px;font-size:15px;line-height:1.1}.fate{font-style:normal;margin-left:2px}.down{color:var(--no)}.up{color:#5fd39b}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.kin .bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
 .part{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px}.part h2{font-size:20px;font-weight:650}.part small{font-size:15px}
 .moved{display:flex;flex-wrap:wrap;gap:0 34px}.moved section{flex:0 1 calc(var(--cards)*400px + (var(--cards) - 1)*16px);min-width:min(100%,330px)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:26px}.grid.few{grid-template-columns:repeat(auto-fill,minmax(290px,400px))}
@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .cells{display:grid;grid-template-columns:58px repeat(var(--kinds),minmax(0,64px));gap:4px;padding:0 13px;align-items:center;font-size:14px;color:var(--soft)}.cells>span{white-space:nowrap}
 .dots{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:radial-gradient(circle,var(--soft) 1.1px,transparent 1.5px) 0 0/var(--apart) var(--apart)}
 .cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:none;box-shadow:inset 0 0 0 1.5px var(--half)}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
+.home svg{width:24px;height:24px}#status .home{margin-right:-6px}.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 /* one question */
 .film.wrong{box-shadow:0 0 0 2px var(--no)}.matrix tr.wrong th button{color:var(--no);font-weight:600}
 .one{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;min-height:0;padding:12px 20px;gap:10px;background:var(--ground)}
@@ -130,6 +131,8 @@ function openRim(rim,same){const times=new Map(),key=([a,b])=>Math.min(same[a],s
 function rimOf(triangles){const sides=new Map();for(let i=0;i<triangles.length;i++){const t=i/3|0,a=triangles[i],b=triangles[3*t+(i+1)%3],back=b+" "+a;sides.has(back)?sides.delete(back):sides.set(a+" "+b,[a,b,t])}return[...sides.values()]}
 </script>
 <script>
+// A cloth of one, two or more panels, panel by panel.
+const clothColours=[[244,190,79],[108,170,240],[198,140,230]];
 // Where two triangles go through each other: the points at which a side of one passes through the other, two of them
 // for a whole crossing. None, and they do not cross.
 function cut(f,one,other){const of=t=>t.map(v=>[f[3*v],f[3*v+1],f[3*v+2]]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],found=[];
@@ -183,7 +186,7 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
   // Between two kept frames the cloth is drawn on its way from one to the other: of their crossings those that are there.
   const corners=t=>[c.triangles[3*t],c.triangles[3*t+1],c.triangles[3*t+2]],red=new Set(),cuts=[],seen=new Set();let count=0;
   for(const pairs of part?[c.crossing[i],c.crossing[i+1]]:[c.crossing[i]])for(let n=0;n<pairs.length;n+=2){const key=pairs[n]+" "+pairs[n+1];if(seen.has(key))continue;seen.add(key);const x=cut(f,corners(pairs[n]),corners(pairs[n+1]));if(!part||x.length){if(x.length)cuts.push(x);count++;red.add(pairs[n]);red.add(pairs[n+1])}}
-  const colours=[[244,190,79],[108,170,240],[198,140,230]],data=[];
+  const colours=clothColours,data=[];
   // `side` is the face of a slab that is drawn, 1 or -1: of each triangle only where it is seen from outside.
   const add=(pts,tris,colour,edge,side=0)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
     if(edge){const [s,t]=[[a,b],[b,q],[q,a]].reduce((x,y)=>Math.hypot(y[1][0]-y[0][0],y[1][1]-y[0][1])>Math.hypot(x[1][0]-x[0][0],x[1][1]-x[0][1])?y:x),wide=Math.hypot(t[0]-s[0],t[1]-s[1]);
@@ -358,6 +361,7 @@ const cell = (e, k, s, more = "") => {
 const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
 const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
 
+const fates = {0: '<i class="fate down" title="A test in it became worse">▼</i>', 2: '<i class="fate up" title="A test in it became better">▲</i>'};
 const own = entryList.filter(e => e.group !== nextMilestone);
 // Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
 const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
@@ -380,6 +384,12 @@ const whole = run => overall(shared(run, c => !later(c)));
 const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
 const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
+const homeIcon = `<svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+function home() {
+    Object.assign(state, {entry: null, group: "all", only: null});
+    render();
+    document.querySelector(".shots").scrollTop = 0;
+}
 function status() {
     const kinds = own.flatMap(e => e.kinds.map(k => ({e, k}))), those = takes => kinds.filter(({k}) => takes(k)), named = list => esc(list.map(({e, k}) => e.title + (k.label ? ", " + k.label : "")).join("\n"));
     const lost = those(k => k.fell || k.worse), fell = those(k => k.fell), better = those(k => k.turn > 0), added = those(k => !k.before.size);
@@ -389,7 +399,7 @@ function status() {
         [chance, `🎲 ${chance.length} differ by chance only`, "In these a hair of difference decides which way the cloth falls. Their points say nothing about this change:"], [added, `${added.length} new`, "Not in the other run:"]]
         .filter(([list]) => list.length).map(([list, text, why]) => `<span title="${why}\n${named(list)}">${text}</span>`);
     if (gone.size) said.push(`<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`);
-    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
+    $("status").innerHTML = `<button class="icon home" title="Back to all tests (Home)">${homeIcon}</button><div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
         (was ? `<h1>${fell.length ? `Investigate ${fell.length}` : lost.length ? `Have a look at ${lost.length}` : "Safe"}<small>${said.join(" &ensp;") || "nothing changed"}</small></h1>` : "") +
         `<div class="share">${bar(own)}<div class="says"><button data-only="" aria-pressed="${!state.only}"><b>${kinds.length}</b> tests</button>${Object.entries(word).map(([g, t]) =>
             `<button data-only="${g}" aria-pressed="${state.only === g}" title="Show only these: their score is ${span[g]}"><i class="sign ${g}"></i><b>${countOf(own, g)}</b> ${t} <small>${span[g]}</small></button>`).join("")}</div></div>` +
@@ -402,7 +412,7 @@ function shots() {
         const points = shared(mine, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
-    const pick = (id, picture, title, says, points, entries) => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
+    const pick = (id, picture, title, says, points, entries) => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${id === "all" ? "" : `<em>${[0, 2].filter(f => entries.some(e => fate(e) === f || f === 2 && e.kinds.some(k => k.turn > 0))).map(f => fates[f]).join("")}</em>`}${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
     const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span>${wrongIn(e) ? `<span class="wrong">${sign(0)}${esc(wrongIn(e))}</span>` : ""}${tags(e.kinds)}</button>
         <div class="cells" style="--kinds:${e.kinds.length}">${few.map(s => `<span title="Particles ${s} cm apart">${dots(s)}</span>${e.kinds.map(k => cell(e, k, s, state.only && grade(score(k)) !== state.only ? 'data-dim=""' : "")).join("")}`).join("")}</div></div>`;
     const list = shown(), of = f => list.filter(e => fate(e) === f), group = shownGroups.find(g => g.id === state.group);
@@ -428,6 +438,7 @@ function render() {
     document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { state.group = b.dataset.g; render(); });
     document.querySelectorAll("[data-only]").forEach(b => b.onclick = () => { state.only = b.dataset.only || null; render(); });
     stage.querySelectorAll(".open").forEach(b => visible.observe(b));
+    document.querySelectorAll(".home").forEach(b => b.onclick = home);
     if (e) openOne();
     keepAddress();
 }
@@ -458,7 +469,7 @@ function go(e, kind = "all", size) {
     state.size = size === "all" ? "all" : +size || (e.kinds.length > 1 && state.kind === "all" || few.length === 1 ? worstSize(e) : "all");
     render();
 }
-const one = e => `<section class="one"><div class="top"><h2>${esc(e.title)}</h2>${tags(e.kinds)}<button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
+const one = e => `<section class="one"><div class="top"><button class="icon home" title="Back to all tests (Home)">${homeIcon}</button><h2>${esc(e.title)}</h2>${tags(e.kinds)}<button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
     <div class="work"><div class="seen"><div class="films" id="films"></div>
         <div class="time"><button id="play" title="Play or stop (space). Time runs slower while the cloth moves fast.">▶</button><div class="track"><div id="through" title="Red: cloth goes through cloth"></div><input type="range" id="slider" min="0" step="any" aria-label="Time"></div><span id="clock"></span></div></div>
         <div class="deep"><table class="matrix" id="matrix"></table><div id="answers"></div><div id="fabric"></div></div></div></section>`;
@@ -529,12 +540,18 @@ function answers() {
         ${k.c.added ? `<p>Added ${esc(k.c.added)}</p>` : ""}`;
 }
 
-// The numbers of each cloth that the solver works with. Those the test is about stand out, and those not as in a new document.
+// The numbers of each cloth that the solver works with, in the colours its panels have in the film. Those the test is about stand out, and those not as in a new document.
 const about = {friction: ["friction"], stiffness: ["stiffness"], damping: ["damping"], stretch: ["stretch"], "weight and air": ["weight"], "cloth on cloth": ["thickness"], "cloth on itself": ["thickness"]};
 function fabric() {
     const kinds = seenKinds(), matter = propertiesOf(kinds).flatMap(p => about[p] ?? []);
-    const cloths = [...new Map(kinds.flatMap(k => k.c.fabrics ?? []).map(f => [JSON.stringify(f), f])).values()];
-    $("fabric").innerHTML = cloths.length ? `<h3>The cloth, as the solver gets it</h3><table class="cloths"><tr><th></th>${cloths.map(f => `<th>${esc(f.name)}</th>`).join("")}</tr>${cloths[0].numbers.map(([name, , unit], i) =>
+    const cloths = [];
+    for (const f of kinds.flatMap(k => k.c.fabrics ?? [])) {
+        const same = JSON.stringify([f.name, f.numbers]);
+        let cloth = cloths.find(c => c.same === same);
+        if (!cloth) cloths.push(cloth = {...f, same, colours: new Set()});
+        for (const p of f.panels ?? []) cloth.colours.add(clothColours[Math.min(p, 2)].join());
+    }
+    $("fabric").innerHTML = cloths.length ? `<h3>Cloth properties</h3><table class="cloths"><tr><th></th>${cloths.map(f => `<th>${[...f.colours].map(c => `<i class="swatch" style="background:rgb(${c})"></i>`).join("")}${esc(f.name)}</th>`).join("")}</tr>${cloths[0].numbers.map(([name, , unit], i) =>
         `<tr${matter.some(m => name.includes(m)) ? ' class="matters"' : ""}><td>${esc(name.replace(" along the ", ", "))}</td>${cloths.map(({numbers}) => `<td>${numbers[i][3] ? `<b>${numbers[i][1]}</b>` : numbers[i][1]} ${esc(unit)}</td>`).join("")}</tr>`).join("")}</table>
         <p>${matter.length ? "Marked: what this test is about. " : ""}Bold: not as in a new document.</p>` : "";
 }
@@ -566,7 +583,7 @@ const filmed = c => c.unfolded ??= (async () => {
 })();
 
 // One camera for all films: each turns about the middle of what it shows. One version has one scale, whatever its particles or run.
-const scene = {yaw: 0.5, pitch: 0.35, zoom: 1, pan: [0, 0, 0], pos: 0, times: [0], frame: "action", playing: 0};
+const scene = {yaw: 0.5, pitch: 0.35, zoom: 1, pan: [0, 0, 0], pos: 0, times: [0], frame: "action", playing: 0, paused: false};
 let views = [], opened = 0;
 
 // From where a set-up is seen, and the points that the picture is to hold.
@@ -652,12 +669,14 @@ async function films() {
     }).join("") + `<svg id="gizmo" viewBox="-46 -46 92 92"${n > 1 ? ' class="small"' : ""}></svg><div class="near"><button data-f="action" title="Closer, where it happens (F)">Close up</button><button data-f="whole" title="All of the test (A)">Whole</button></div>`;
     box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => frame(b.dataset.f));
     views = order.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
-    $("slider").oninput = () => { stopFilm(); scene.pos = +$("slider").value; draw(); };
-    $("play").onclick = () => scene.playing ? stopFilm() : play();
-    scene.times = [0];
+    $("slider").oninput = () => { pause(); scene.pos = +$("slider").value; draw(); };
+    $("play").onclick = playOrPause;
+    // Paused stays paused, at the same moment.
+    const time = scene.paused ? timeAt(scene.pos) : 0;
+    scene.times = [time];
     scene.pos = 0;
     frame(scene.frame, true);
-    play();
+    if (!scene.paused) play();
 }
 
 function viewOf(film, c) {
@@ -709,8 +728,14 @@ function stopFilm() {
     scene.playing = 0;
     if ($("play")) $("play").textContent = "▶";
 }
+function pause() {
+    stopFilm();
+    scene.paused = true;
+}
+const playOrPause = () => scene.playing ? pause() : play();
 function play() {
     stopFilm();
+    scene.paused = false;
     $("play").textContent = "❚❚";
     const end = scene.times.length - 1, takes = Math.min(9000, Math.max(3000, end * 70));
     if (scene.pos >= end) scene.pos = 0;
@@ -726,8 +751,10 @@ function play() {
 }
 
 onkeydown = e => {
-    if (!state.entry || e.ctrlKey || e.metaKey || e.altKey) return;
-    const keys = {Escape: close, ArrowDown: () => step(1), ArrowUp: () => step(-1), " ": () => scene.playing ? stopFilm() : play(),
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Home") return e.preventDefault(), home();
+    if (!state.entry) return;
+    const keys = {Escape: close, ArrowDown: () => step(1), ArrowUp: () => step(-1), " ": playOrPause,
         f: () => frame("action"), a: () => frame("whole"), 1: () => lookFrom(...sides.front), 2: () => lookFrom(...sides.side), 3: () => lookFrom(...sides.top)};
     if (!keys[e.key]) return;
     e.preventDefault();
