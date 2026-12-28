@@ -85,16 +85,12 @@ void Simulator::lookIfResting() {
         return;
     }
     const auto near = [](Vec3 a, Vec3 b) { return length(a - b) <= stillWithin; };
-    since.resting = since.secondAgo && std::ranges::equal(positions(), *since.secondAgo,
-                                                          [&](const auto& a, const auto& b) { return std::ranges::equal(a, b, near); });
-    since.secondAgo = positions();
+    const std::span<const Vec3> now = m_solver->positions();
+    since.resting = since.secondAgo && std::ranges::equal(now, *since.secondAgo, near);
+    since.secondAgo.emplace(now.begin(), now.end());
     since.stepsOfSecond = 0;
 }
 
-const Placement& Simulator::positions() const {
-    static const Placement none;
-    return m_solver ? m_solver->positions() : none;
-}
 double Simulator::time() const { return m_solver ? m_solver->time() : 0.0; }
 double Simulator::fastest() const { return m_solver ? m_solver->fastest() : 0.0; }
 bool Simulator::sewing() const { return m_solver && m_solver->sewing(); }
@@ -170,9 +166,10 @@ void Simulator::copySnapshot(ClothSnapshot& into) const {
         return;
     }
     into.mesh = m_mesh;
-    into.positions = m_solver->positions();
-    into.speeds.resize(into.positions.size());
-    for (std::size_t p = 0; p < into.speeds.size(); ++p) {
+    into.positions.resize(m_mesh->panels.size());
+    into.speeds.resize(m_mesh->panels.size());
+    for (std::size_t p = 0; p < m_mesh->panels.size(); ++p) {
+        into.positions[p].assign_range(m_solver->positions(p));
         into.speeds[p].assign_range(m_solver->speeds(p));
     }
     into.time = m_solver->time();
@@ -196,8 +193,8 @@ void Simulator::setModel(std::shared_ptr<const ClothMesh> mesh,
     // The same mesh, its panels only carried through space and none bent by a new wrap: what holds the cloth
     // together is as it was, so only the carried panels' particles move, as a whole, drape and all. Making it
     // all again would take as long as starting the cloth, on every step of a drag.
-    const bool onlyCarried = mesh == m_mesh && positions().size() == mesh->panels.size() &&
-                             std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
+    const bool onlyCarried =
+        mesh == m_mesh && std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
     if (time() == 0.0) {
         m_solver = std::make_unique<xpbd::Solver>(*mesh, Drape{.at = arranged});
     } else if (onlyCarried) {
@@ -248,9 +245,7 @@ void Simulator::carryOver(const ClothMesh& mesh,
     for (const Stitch& stitch : mesh.stitches) {
         sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     }
-    const auto hasCloth = [&](std::size_t panel) {
-        return panel < beforeMesh.panels.size() && panel < positions().size() && !positions()[panel].empty();
-    };
+    const auto hasCloth = [&](std::size_t panel) { return panel < beforeMesh.panels.size() && !m_solver->positions(panel).empty(); };
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         start.speed[p].assign(panel.points.size(), Vec3{});
@@ -266,7 +261,7 @@ void Simulator::carryOver(const ClothMesh& mesh,
         const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
         if (hasCloth(old)) {
             was = &*earlier;
-            wasAt = positions()[old].data();
+            wasAt = m_solver->positions(old).data();
             wasSpeed = m_solver->speeds(old).data();
             wasDraped = m_solver->isDraped(old);
             wasJustNow = true;
@@ -297,7 +292,7 @@ void Simulator::carryOver(const ClothMesh& mesh,
                 if (other.panel == panel.panel || other.whole != panel.whole || !hasCloth(q)) {
                     continue;
                 }
-                pieces.push_back({&other, positions()[q].data(), m_solver->speeds(q).data(), m_solver->isDraped(q)});
+                pieces.push_back({&other, m_solver->positions(q).data(), m_solver->speeds(q).data(), m_solver->isDraped(q)});
             }
         }
         if (!was && pieces.empty()) {
@@ -408,7 +403,7 @@ void Simulator::carryOver(const ClothMesh& mesh,
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto old = static_cast<std::size_t>(std::ranges::find(beforeMesh.panels, mesh.panels[p].panel, &PanelMesh::panel) -
                                                   beforeMesh.panels.begin());
-        if (old >= positions().size()) {
+        if (old >= beforeMesh.panels.size()) {
             continue;
         }
         if (m_solver->isLeftOut(old)) {

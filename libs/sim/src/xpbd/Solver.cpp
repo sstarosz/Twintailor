@@ -236,7 +236,7 @@ Solver::Solver(const ClothMesh& mesh,
     : m_time(given.time) {
     const Placement& start = given.at;
     m_firstOf.assign(mesh.panels.size(), none);
-    m_positions.resize(mesh.panels.size());
+    m_countOf.assign(mesh.panels.size(), 0);
     std::vector<std::array<uint32_t, 3>> faces;  // every triangle, by its particles
     for (const PanelMesh& panel : mesh.panels) {
         const double grain = panel.grain * std::numbers::pi / 180.0;
@@ -290,7 +290,7 @@ Solver::Solver(const ClothMesh& mesh,
         m_cloth.friction.insert(m_cloth.friction.end(), panel.points.size(), panel.friction);
         m_cloth.thickness.insert(m_cloth.thickness.end(), panel.points.size(), panel.thickness);
         m_cloth.flat.insert(m_cloth.flat.end(), panel.points.begin(), panel.points.end());
-        m_positions[p] = start[p];
+        m_countOf[p] = static_cast<uint32_t>(start[p].size());
 
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
@@ -505,12 +505,11 @@ Solver::Solver(const ClothMesh& mesh,
     if (stop && *stop) {
         return;
     }
-    show();
     m_cloth.before = m_cloth.at;
     m_cloth.speed.assign(m_cloth.at.size(), Vec3{});
     for (std::size_t p = 0; p < mesh.panels.size() && p < given.speed.size(); ++p) {
-        if (m_firstOf[p] != none && given.speed[p].size() == m_positions[p].size()) {
-            std::ranges::copy(given.speed[p], m_cloth.speed.begin() + m_firstOf[p]);
+        if (given.speed[p].size() == m_countOf[p]) {
+            std::ranges::copy(given.speed[p], ofPanel(std::span(m_cloth.speed), p).begin());
         }
     }
     m_cloth.own = m_cloth.lightness;
@@ -928,7 +927,6 @@ void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesO
         }
     }
     readyContact();
-    show();
 }
 
 // Two panels arranged in one place, as a sleeve and its mirror image may be, lie in each other, and no crossing shows it: whichever
@@ -948,8 +946,7 @@ void Solver::layApart(std::span<const char> atEdge) {
     std::vector<Bounds3> around;
     bool mayBe = false;
     for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
-        const std::optional<Bounds3> its =
-            m_firstOf[p] == none ? std::nullopt : bounds(std::span<const Vec3>(m_cloth.at).subspan(m_firstOf[p], m_positions[p].size()));
+        const std::optional<Bounds3> its = m_firstOf[p] == none ? std::nullopt : bounds(positions(p));
         if (!its) {
             continue;
         }
@@ -1006,7 +1003,7 @@ void Solver::layApart(std::span<const char> atEdge) {
             if (further[p] <= 0.0) {
                 continue;
             }
-            const std::span<Vec3> at = std::span(m_cloth.at).subspan(m_firstOf[p], m_positions[p].size());
+            const std::span<Vec3> at = ofPanel(std::span(m_cloth.at), p);
             const Vec3* const way = facing.data() + m_firstOf[p];
             double outward = 0.0;
             for (std::size_t i = 0; i < at.size(); ++i) {
@@ -1018,15 +1015,6 @@ void Solver::layApart(std::span<const char> atEdge) {
         }
     }
     readyContact();
-    show();
-}
-
-void Solver::show() {
-    for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
-        if (m_firstOf[p] != none) {
-            std::copy_n(m_cloth.at.begin() + m_firstOf[p], m_positions[p].size(), m_positions[p].begin());
-        }
-    }
 }
 
 void Solver::leaveOut(const std::vector<uint32_t>& panels,
@@ -1109,7 +1097,7 @@ constexpr double underTheHand = 4.0_cm;  // along the cloth: this much round the
 
 std::optional<uint32_t> Solver::particleAt(uint32_t panel,
                                            uint32_t point) const {
-    if (panel >= m_firstOf.size() || m_firstOf[panel] == none || point >= m_positions[panel].size()) {
+    if (panel >= m_firstOf.size() || point >= m_countOf[panel]) {
         return std::nullopt;
     }
     return m_firstOf[panel] + point;
@@ -1196,13 +1184,6 @@ std::vector<uint32_t> Solver::draped() const {
 
 bool Solver::isDraped(std::size_t panel) const { return m_firstOf[panel] != none && m_cloth.draped[m_firstOf[panel]] != 0; }
 
-std::span<const Vec3> Solver::speeds(std::size_t panel) const {
-    if (m_firstOf[panel] == none) {
-        return {};
-    }
-    return std::span(m_cloth.speed).subspan(m_firstOf[panel], m_positions[panel].size());
-}
-
 void Solver::searched(std::vector<std::vector<SearchedFrom>>& at,
                       double& within) const {
     const bool ahead = !m_searchFirstAt.empty();  // of the next step's
@@ -1213,9 +1194,9 @@ void Solver::searched(std::vector<std::vector<SearchedFrom>>& at,
         at.clear();
         return;
     }
-    at.resize(m_positions.size());
+    at.resize(m_firstOf.size());
     for (std::size_t p = 0; p < at.size(); ++p) {
-        at[p].resize(m_firstOf[p] == none ? 0 : m_positions[p].size());
+        at[p].resize(m_countOf[p]);
         for (std::size_t i = 0; i < at[p].size(); ++i) {
             at[p][i] = {.at = all[m_firstOf[p] + i], .further = further[m_firstOf[p] + i]};
         }
@@ -1225,11 +1206,11 @@ void Solver::searched(std::vector<std::vector<SearchedFrom>>& at,
 void Solver::searchFirst(const std::vector<std::vector<SearchedFrom>>& at,
                          double within) {
     m_searchFirstAt.clear();
-    if (at.size() != m_positions.size() || within <= 0.0) {
+    if (at.size() != m_firstOf.size() || within <= 0.0) {
         return;
     }
     for (std::size_t p = 0; p < at.size(); ++p) {
-        if (m_firstOf[p] != none && at[p].size() != m_positions[p].size()) {
+        if (m_firstOf[p] != none && at[p].size() != m_countOf[p]) {
             return;
         }
     }
@@ -1245,8 +1226,8 @@ void Solver::searchFirst(const std::vector<std::vector<SearchedFrom>>& at,
 
 void Solver::wentOn(std::vector<std::vector<StoppedParticle>>& stopped,
                     std::vector<std::optional<uint32_t>>& goesWith) const {
-    stopped.resize(m_positions.size()), goesWith.resize(m_positions.size());
-    for (std::size_t p = 0; p < m_positions.size(); ++p) {
+    stopped.resize(m_firstOf.size()), goesWith.resize(m_firstOf.size());
+    for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
         stopped[p].clear(), goesWith[p] = m_contact.goesWith(p);
     }
     m_contact.eachStopped(
@@ -1255,13 +1236,13 @@ void Solver::wentOn(std::vector<std::vector<StoppedParticle>>& stopped,
 
 void Solver::goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped,
                           const std::vector<std::optional<uint32_t>>& goesWith) {
-    if (stopped.size() != m_positions.size() || goesWith.size() != m_positions.size()) {
+    if (stopped.size() != m_firstOf.size() || goesWith.size() != m_firstOf.size()) {
         return;
     }
     std::vector<StoppedParticle> all;
     for (std::size_t p = 0; p < stopped.size(); ++p) {
         for (const auto& [i, asked] : stopped[p]) {
-            if (m_firstOf[p] != none && i < m_positions[p].size()) {
+            if (i < m_countOf[p]) {
                 all.push_back({m_firstOf[p] + i, asked});
             }
         }
@@ -1270,18 +1251,18 @@ void Solver::goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopp
 }
 
 void Solver::skinFound(std::vector<std::vector<Vec3>>& at) const {
-    at.resize(m_positions.size());
-    for (std::size_t p = 0; p < m_positions.size(); ++p) {
+    at.resize(m_firstOf.size());
+    for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
         at[p].clear();
         if (m_skinIsFound[p] != 0) {
-            at[p].assign(m_skinFoundAt.begin() + m_firstOf[p], m_skinFoundAt.begin() + m_firstOf[p] + std::ssize(m_positions[p]));
+            at[p].assign(m_skinFoundAt.begin() + m_firstOf[p], m_skinFoundAt.begin() + m_firstOf[p] + m_countOf[p]);
         }
     }
 }
 
 void Solver::findSkinFirst(const std::vector<std::vector<Vec3>>& at) {
-    for (std::size_t p = 0; p < at.size() && p < m_positions.size(); ++p) {
-        if (m_firstOf[p] != none && !at[p].empty() && at[p].size() == m_positions[p].size()) {
+    for (std::size_t p = 0; p < at.size() && p < m_firstOf.size(); ++p) {
+        if (m_firstOf[p] != none && !at[p].empty() && at[p].size() == m_countOf[p]) {
             std::ranges::copy(at[p], m_skinFoundAt.begin() + m_firstOf[p]), m_skinIsFound[p] = 1;
         }
     }
@@ -1289,7 +1270,7 @@ void Solver::findSkinFirst(const std::vector<std::vector<Vec3>>& at) {
 
 void Solver::drape(uint32_t panel) {
     if (panel < m_firstOf.size() && m_firstOf[panel] != none) {
-        std::ranges::fill_n(m_cloth.draped.begin() + m_firstOf[panel], std::ssize(m_positions[panel]), std::uint8_t{1});
+        std::ranges::fill_n(m_cloth.draped.begin() + m_firstOf[panel], m_countOf[panel], std::uint8_t{1});
     }
 }
 
@@ -1839,7 +1820,7 @@ void Solver::liftPlacedPanels(const Ground& ground) {
             continue;
         }
         const std::size_t first = m_firstOf[p];
-        const std::size_t end = first + m_positions[p].size();
+        const std::size_t end = first + m_countOf[p];
         double lowest = std::numeric_limits<double>::infinity();
         bool free = true;  // none of it is pinned or held
         for (std::size_t i = first; i < end; ++i) {
@@ -5064,7 +5045,7 @@ void Solver::findPlanes(const Now& now) {
             }
         }
         if (m_out[panel] == 0 && m_skinIsFound[panel] == 0 && areSeamsNearlyShut(static_cast<uint32_t>(panel))) {
-            for (std::size_t i = m_firstOf[panel]; i < m_firstOf[panel] + m_positions[panel].size(); ++i) {
+            for (std::size_t i = m_firstOf[panel]; i < m_firstOf[panel] + m_countOf[panel]; ++i) {
                 m_skinFoundAt[i] = near(m_cloth.at[i]), m_skinAt[i].isKnown = false;
             }
             m_skinIsFound[panel] = 1;
@@ -6853,7 +6834,6 @@ void Solver::step(const Environment& environment,
     m_fastest = std::sqrt(furthest) / stepSeconds;
     measureOpenSeams();
     checkTheSeams(closedWithin);
-    show();
     lap(StepPart::Seams);
     m_lastStep.pairsLookedAt = m_contact.pairs().size();
     for (std::size_t i = 0; i < m_cloth.at.size(); ++i) {
@@ -6895,11 +6875,11 @@ std::vector<std::vector<float>> Solver::watched(Watched what) const {
     case Watched::PushedOutOfBody: std::ranges::copy(m_outOfBody, values.begin()); break;
     case Watched::Nothing: break;
     }
-    std::vector<std::vector<float>> ofPanels(m_positions.size());
-    for (std::size_t p = 0; p < m_positions.size(); ++p) {
-        ofPanels[p].assign(m_positions[p].size(), 0.0F);
+    std::vector<std::vector<float>> ofPanels(m_firstOf.size());
+    for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
+        ofPanels[p].assign(m_countOf[p], 0.0F);
         if (m_firstOf[p] != none) {
-            std::copy_n(values.begin() + m_firstOf[p], m_positions[p].size(), ofPanels[p].begin());
+            std::copy_n(values.begin() + m_firstOf[p], m_countOf[p], ofPanels[p].begin());
         }
     }
     return ofPanels;
@@ -7063,7 +7043,7 @@ void Solver::countAsSewn() {
 
 void Solver::neverHung(uint32_t panel) {
     if (m_firstOf[panel] != none) {
-        std::ranges::fill_n(m_cloth.draped.begin() + m_firstOf[panel], std::ssize(m_positions[panel]), std::uint8_t{0});
+        std::ranges::fill_n(m_cloth.draped.begin() + m_firstOf[panel], m_countOf[panel], std::uint8_t{0});
     }
 }
 
@@ -7073,7 +7053,7 @@ void Solver::carry(std::size_t panel,
     if (m_firstOf[panel] == none) {
         return;
     }
-    for (std::size_t i = m_firstOf[panel]; i < m_firstOf[panel] + m_positions[panel].size(); ++i) {
+    for (std::size_t i = m_firstOf[panel]; i < m_firstOf[panel] + m_countOf[panel]; ++i) {
         m_cloth.at[i] = motion(m_cloth.at[i]);
         m_cloth.before[i] = motion(m_cloth.before[i]);
         m_cloth.speed[i] = motion.turned(m_cloth.speed[i]);
@@ -7084,7 +7064,6 @@ void Solver::carry(std::size_t panel,
 }
 
 void Solver::drawSeamsInAgain(double within) {
-    show();
     for (Thread& thread : m_threads) {
         thread.left = gapOf(thread);
     }

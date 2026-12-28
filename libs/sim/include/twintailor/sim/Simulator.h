@@ -6,7 +6,7 @@
 //   sim::Simulator cloth;
 //   cloth.setModel(mesh, sim::arranged(doc, *mesh));
 //   cloth.step({});          // one sixtieth of a second later
-//   cloth.positions()            // where every particle is now
+//   cloth.copySnapshot(snapshot);  // where every particle is now, and how fast it goes
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
 //   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
 //
@@ -83,7 +83,6 @@ public:
     // Whether it made a step: cloth that rests is not stepped until the input is another.
     bool step(const StepInput& input);
 
-    const Placement& positions() const;
     double time() const;
     // How fast the fastest particle went over the last step, in cm per second, from where it was to where
     // it is: near zero once the cloth has come to rest.
@@ -117,7 +116,7 @@ public:
     int substeps() const;
     // How long the latest step took, part by part, on the clock. All zero before the first.
     const StepTimes& lastStep() const;
-    // What the latest step tells of each panel's particles, as positions() has them; empty for Nothing.
+    // What the latest step tells of each particle, panel by panel; empty for Nothing.
     std::vector<std::vector<float>> watched(Watched what) const;
 
 private:
@@ -139,7 +138,7 @@ private:
     struct Unchanged {
         StepInput input;
         bool resting = false;
-        std::optional<Placement> secondAgo{};  // the cloth when the second being looked through began
+        std::optional<std::vector<Vec3>> secondAgo{};  // the cloth when the second being looked through began
         int stepsOfSecond = 0;
     };
 

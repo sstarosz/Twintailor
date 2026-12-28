@@ -589,7 +589,10 @@ public:
                   const std::vector<uint32_t>& frozen,
                   const std::atomic<bool>* stop = nullptr);
 
-    const Placement& positions() const { return m_positions; }
+    std::span<const Vec3> positions() const { return m_cloth.at; }  // of all particles, panel after panel
+    std::span<const Vec3> positions(std::size_t panel) const {
+        return ofPanel(std::span(m_cloth.at), panel);
+    }  // none where it has no cloth
     double time() const { return m_time; }
     double fastest() const { return m_fastest; }
     bool sewing() const {
@@ -605,7 +608,7 @@ public:
     std::vector<std::vector<float>> watched(Watched what) const;
 
     // For a cloth that goes on from this one. A panel is its index in the mesh.
-    std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
+    std::span<const Vec3> speeds(std::size_t panel) const { return ofPanel(std::span(m_cloth.speed), panel); }
     bool isDraped(std::size_t panel) const;
     void triedSoFar(double& eagerness,
                     PushedOut& pushed) const {
@@ -732,6 +735,12 @@ private:
         std::array<uint32_t, 2> under{}, over{};
         uint32_t thread = 0;
     };
+    // The panel's part of a list that has one of each particle; empty if it has no cloth.
+    template <class One>
+    std::span<One> ofPanel(std::span<One> all,
+                           std::size_t panel) const {
+        return m_countOf[panel] == 0 ? std::span<One>{} : all.subspan(m_firstOf[panel], m_countOf[panel]);
+    }
     // The particle at a point of a panel; empty if the cloth has none there.
     std::optional<uint32_t> particleAt(uint32_t panel,
                                        uint32_t point) const;
@@ -834,7 +843,6 @@ private:
                           nullptr);  // which particles of the cloth are looked at for cloth near cloth: made, or some panels left out
     void layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom);  // see Drape
     void layApart(std::span<const char> atEdge);  // `atEdge`: of each particle, whether it lies on the outline of its panel
-    void show();                                  // m_positions from m_at
 
     // The seams.
     Vec3 sewnTo(const Thread& thread) const;   // the place on the cloth its second particle is sewn to
@@ -953,10 +961,10 @@ private:
 
     // Per panel.
     std::vector<uint32_t> m_firstOf;  // its first particle, or none
+    std::vector<uint32_t> m_countOf;  // how many it has
     std::vector<char> m_out;          // whether it is left out
     std::vector<char> m_frozen;       // whether it stands still, with other cloth resting on it
     std::vector<Put> m_put;           // how it came to be where it is
-    Placement m_positions;            // m_at, panel by panel, as it is handed out
 
     // A plane between the skin and a place on a triangle that is near it: the place stays `least` along `out`.
     struct Plane {
