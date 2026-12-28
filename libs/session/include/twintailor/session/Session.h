@@ -259,7 +259,6 @@ private:
     std::optional<std::pair<std::uint64_t, std::string_view>> m_lastLoggedPreview;  // its edit and command
 
     ClothHistory m_clothHistory;
-    std::uint64_t m_undoStepOfCloth = 0;
     std::optional<std::string> m_problemForUser;  // until update() hands it out
     // What is hidden, and the body's looks. Its cloth stays empty: it is below.
     SceneState m_scene;

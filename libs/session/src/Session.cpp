@@ -140,7 +140,7 @@ std::optional<std::string> Session::update(bool meshWanted) {
     } else {
         m_simulationController.suspend();
         // An undo or redo brings its drape back all the same: a file holds the cloth there is.
-        if (m_editor.step() != m_undoStepOfCloth) {
+        if (m_clothHistory.isBehind(m_editor)) {
             followShapes();
         }
         news = takeNews();
@@ -205,11 +205,11 @@ void Session::keepForPlay() {
         return;
     }
     catchUp();  // the cloth kept is that of the state being left
-    m_clothHistory.keep(m_editor, m_undoStepOfCloth, clothShown() ? m_cloth.snapshot : noCloth);
+    m_clothHistory.keep(m_editor, clothShown() ? m_cloth.snapshot : noCloth);
     const Edit play = begin();
     m_editor.addStep(play);
     m_editor.commit(play);  // not commit(): the log has the Play already
-    m_undoStepOfCloth = m_editor.step();
+    m_clothHistory.goToStepOf(m_editor);
     m_undoStepOfPlay = m_editor.step();
 }
 
@@ -242,8 +242,8 @@ bool Session::run(const ResetCloth& command) {
         const Edit reset = begin();
         m_editor.addStep(reset);
         m_editor.commit(reset);  // not commit(): the log has the Reset already
-        m_undoStepOfCloth = m_editor.step();
-        m_clothHistory.keep(m_editor, m_undoStepOfCloth, noCloth);
+        m_clothHistory.goToStepOf(m_editor);
+        m_clothHistory.keep(m_editor, noCloth);
     }
     clearCloth();
     return there;
@@ -263,8 +263,8 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     const Edit step = begin();
     m_editor.addStep(step);
     m_editor.commit(step);  // not commit(): the log has the Reset already
-    m_undoStepOfCloth = m_editor.step();
-    m_clothHistory.keep(m_editor, m_undoStepOfCloth, snapshot);
+    m_clothHistory.goToStepOf(m_editor);
+    m_clothHistory.keep(m_editor, snapshot);
 
     m_pullEdit.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
@@ -295,7 +295,7 @@ bool Session::preview(Edit edit,
         return true;
     }
     // An undo or redo that no frame has shown yet may bring another drape, or none.
-    if (m_editor.step() != m_undoStepOfCloth) {
+    if (m_clothHistory.isBehind(m_editor)) {
         catchUp();
     }
     // While a body is being worked out there is nothing under the cloth yet: pulled, it would fall through.
@@ -312,7 +312,7 @@ bool Session::preview(Edit edit,
     // The pull is an undo step: the drape as it is now is kept for the state before it.
     keepClothForUndo();
     m_editor.addStep(edit);
-    m_undoStepOfCloth = m_editor.step();
+    m_clothHistory.goToStepOf(m_editor);
     m_pullEdit = edit;
     m_simulationController.pullParticle({.panel = pull.panel, .point = pull.point, .to = pull.to});
     return true;
@@ -320,7 +320,7 @@ bool Session::preview(Edit edit,
 
 void Session::catchUp() {
     followBody();
-    if (m_editor.step() != m_undoStepOfCloth) {
+    if (m_clothHistory.isBehind(m_editor)) {
         followShapes();
     }
     // With no cloth there is only one being made ready, which is not waited for.
@@ -342,7 +342,7 @@ void Session::endPullWithItsEdit() {
 
 void Session::keepClothForUndo() {
     if (clothShown()) {
-        m_clothHistory.keep(m_editor, m_undoStepOfCloth, m_cloth.snapshot);
+        m_clothHistory.keep(m_editor, m_cloth.snapshot);
     }
 }
 
@@ -350,14 +350,14 @@ void Session::followShapes() {
     // Undo and redo bring the cloth back as it was when that step was left, or none. Where nothing was kept, the cloth there is
     // stays.
     std::shared_ptr<const ClothSnapshot> clothBack;
-    if (m_editor.step() != m_undoStepOfCloth) {
+    if (m_clothHistory.isBehind(m_editor)) {
         keepClothForUndo();
-        clothBack = m_clothHistory.at(m_editor.step());
+        m_clothHistory.goToStepOf(m_editor);
+        clothBack = m_clothHistory.cloth();
         if (clothBack == noCloth) {
             clearCloth();
             clothBack.reset();
         }
-        m_undoStepOfCloth = m_editor.step();
     }
     if (m_editor.version() != m_documentInViewVersion) {
         m_documentInViewVersion = m_editor.version();
@@ -554,7 +554,7 @@ bool Session::open(Document document,
     m_scene = std::move(state);
     forgetTheGone();
     followAvatar();
-    m_undoStepOfCloth = m_editor.step();
+    m_clothHistory.goToStepOf(m_editor);
     // The mesh is of this document before any frame: the views and Play have no other to start from.
     if (cloth) {
         m_simulationController.makeMesh(m_editor, cloth->mesh);

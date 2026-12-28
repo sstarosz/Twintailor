@@ -9,20 +9,20 @@ using namespace twintailor::session;
 
 namespace {
 
-// One more undo step.
-void step(Editor& editor) {
+// One more undo step, that the history goes to as well.
+void step(Editor& editor,
+          ClothHistory& history) {
     const Edit edit = editor.begin();
     editor.addStep(edit);
     editor.commit(edit);
+    history.goToStepOf(editor);
 }
 
 std::shared_ptr<const ClothSnapshot> clothAt(double time) { return std::make_shared<const ClothSnapshot>(ClothSnapshot{.time = time}); }
 
 bool has(const ClothHistory& history,
-         std::uint64_t undoStep,
          double time) {
-    const std::shared_ptr<const ClothSnapshot> kept = history.at(undoStep);
-    return kept && kept->time == time;
+    return history.cloth() && history.cloth()->time == time;
 }
 
 }  // namespace
@@ -30,39 +30,51 @@ bool has(const ClothHistory& history,
 TEST_CASE("an undo step keeps its cloth, or that it has none; one that nothing was kept for has neither") {
     Editor editor;
     ClothHistory history;
-    const std::uint64_t first = editor.step();
-    history.keep(editor, first, clothAt(1.0));
-    step(editor);
-    history.keep(editor, editor.step(), noCloth);
-    EXPECT((has(history, first, 1.0)), "the first step's cloth");
-    EXPECT((history.at(editor.step()) == noCloth), "the second has no cloth");
-    step(editor);
-    EXPECT((!history.at(editor.step())), "nothing is kept for the third");
+    history.goToStepOf(editor);
+    history.keep(editor, clothAt(1.0));
+    step(editor, history);
+    history.keep(editor, noCloth);
+    EXPECT((history.cloth() == noCloth), "the second has no cloth");
+    step(editor, history);
+    EXPECT((!history.cloth()), "nothing is kept for the third");
+    REQUIRE((editor.undo() && editor.undo()));
+    EXPECT((history.isBehind(editor) && !history.cloth()), "undone, the cloth is still that of the third");
+    history.goToStepOf(editor);
+    EXPECT((!history.isBehind(editor) && has(history, 1.0)), "the first step's cloth");
     history.clear();
-    EXPECT((!history.at(first)), "forgotten");
+    EXPECT((!history.cloth()), "forgotten");
 }
 
 TEST_CASE("only steps that undo and redo can come to keep their cloth, and of those the newest") {
     Editor editor;
     ClothHistory history;
-    const std::uint64_t first = editor.step();
-    history.keep(editor, first, clothAt(0.0));
-    step(editor);
-    const std::uint64_t undone = editor.step();
-    history.keep(editor, undone, clothAt(1.0));
+    history.goToStepOf(editor);
+    history.keep(editor, clothAt(0.0));
+    step(editor, history);
+    history.keep(editor, clothAt(1.0));
     REQUIRE(editor.undo());
-    history.keep(editor, first, clothAt(0.0));
-    EXPECT((has(history, undone, 1.0)), "redo can come to it");
-    step(editor);
-    history.keep(editor, editor.step(), clothAt(2.0));
-    EXPECT((!history.at(undone)), "nothing can come to it now");
+    history.goToStepOf(editor);
+    history.keep(editor, clothAt(0.0));
+    REQUIRE(editor.redo());
+    history.goToStepOf(editor);
+    EXPECT((has(history, 1.0)), "redo can come to it");
+    REQUIRE(editor.undo());
+    step(editor, history);  // nothing can come to it now: it does not count below
+    history.keep(editor, clothAt(2.0));
 
     for (std::size_t i = 2; i < ClothHistory::kept; ++i) {
-        step(editor);
-        history.keep(editor, editor.step(), clothAt(2.0));
+        step(editor, history);
+        history.keep(editor, clothAt(2.0));
     }
-    EXPECT((has(history, first, 0.0)), "as many as are kept");
-    step(editor);
-    history.keep(editor, editor.step(), clothAt(3.0));
-    EXPECT((!history.at(first) && has(history, editor.step(), 3.0)), "one more, and the oldest goes");
+    const auto first = [&](ClothHistory seen) {
+        Editor back = editor;
+        while (back.undo()) {
+        }
+        seen.goToStepOf(back);
+        return seen.cloth();
+    };
+    EXPECT((first(history) && first(history)->time == 0.0), "as many as are kept");
+    step(editor, history);
+    history.keep(editor, clothAt(3.0));
+    EXPECT((!first(history) && has(history, 3.0)), "one more, and the oldest goes");
 }
