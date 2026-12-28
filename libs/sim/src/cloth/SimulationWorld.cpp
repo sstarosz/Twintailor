@@ -6,7 +6,11 @@
 #include <optional>
 #include <utility>
 
+#include "../Arranging.h"
+#include "../Locator.h"
+#include "../SpotsBefore.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Normals.h"
 
 namespace twintailor::cloth {
 
@@ -49,33 +53,145 @@ ClothState arranged(const ClothModel& model) {
     return state;
 }
 
+namespace {
+
+// A panel's cloth as it was, to take a spot of the flat panel from.
+struct ClothBefore {
+    const Panel* panel = nullptr;
+    const PanelState* state = nullptr;
+    std::optional<sim::Locator> locator{};  // made when first asked
+
+    const sim::Locator& located() {
+        if (!locator) {
+            locator.emplace(*panel->mesh);
+        }
+        return *locator;
+    }
+};
+
+// The panel's cloth on other particles: each one goes where its spot of the flat panel hung, and moves as that did.
+// A spot the panel did not have is taken from another piece of the same whole (a cut switched off or on), or carried
+// on beyond the outline.
+PanelState carriedOver(const Panel& panel,
+                       const std::vector<bool>& sewn,
+                       std::optional<ClothBefore> was,
+                       std::vector<ClothBefore>& pieces) {
+    const PanelMesh& mesh = *panel.mesh;
+    PanelState next{
+        .id = panel.id, .positions = std::vector<Vec3>(mesh.points.size()), .velocities = std::vector<Vec3>(mesh.points.size())};
+    std::vector<sim::Spot> spots;
+    if (was) {
+        spots = sim::spotsBefore(mesh, sewn, *was->panel->mesh);
+    } else {
+        for (const Vec2 point : mesh.points) {
+            spots.push_back({point});
+        }
+    }
+    const bool moved = was && was->panel->arrangement != panel.arrangement;
+    const sim::Motion motion = moved ? sim::Motion{.before = was->panel->arrangement, .after = panel.arrangement} : sim::Motion{};
+    // A new wrap bends the panel itself, which no motion through space does: each particle goes where the new
+    // arrangement puts its spot, plus how far it hung from where the old arrangement put it.
+    std::vector<Vec3> arrangedBefore, arrangedNow;
+    if (moved && motion.before.wrap != motion.after.wrap) {
+        arrangedBefore = sim::arrangedPanel(motion.before, *was->panel->mesh);
+        arrangedNow = sim::arrangedPanel(motion.after, mesh);
+    }
+    std::vector<Vec3> front;  // which way the cloth before faces, worked out when first asked
+    for (std::size_t i = 0; i < mesh.points.size(); ++i) {
+        const Vec2 spot = spots[i].at;
+        sim::Locator::Found found;
+        ClothBefore* from = was ? &*was : nullptr;
+        if (from) {
+            found = from->located().find(spot);
+        }
+        if (!from || !found.inside) {
+            // In the piece that has it; with no cloth of its own, beyond the last piece's if none has it.
+            for (std::size_t k = 0; k < pieces.size(); ++k) {
+                const sim::Locator::Found of = pieces[k].located().find(spot);
+                if (!of.inside && (was || k + 1 < pieces.size())) {
+                    continue;
+                }
+                found = of;
+                from = &pieces[k];
+                break;
+            }
+        }
+        const std::optional<sim::Locator::Beyond> beyond = found.inside ? std::nullopt : std::optional(from->located().beyond(found, spot));
+        const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
+        Vec3 position = there(from->state->positions.data());
+        if (spots[i].above != 0.0 && was && from == &*was) {
+            if (front.empty()) {
+                const PanelMesh* const before = was->panel->mesh.get();
+                front = sim::clothNormals({&before, 1}, {}, {std::span<const Vec3>(was->state->positions)}).front();
+            }
+            position = position + normalized(found.blend(front.data())) * spots[i].above;
+        }
+        Vec3 velocity = there(from->state->velocities.data());
+        if (moved && arrangedBefore.empty()) {
+            position = motion(position);
+            velocity = motion.turned(velocity);
+        } else if (moved) {
+            position = arrangedNow[i] + motion.turned(position - there(arrangedBefore.data()));
+            velocity = motion.turned(velocity);
+        }
+        next.positions[i] = position;
+        next.velocities[i] = velocity;
+    }
+    return next;
+}
+
+}  // namespace
+
 ClothState transferState(const ClothModel& before,
                          const ClothState& state,
                          const ClothModel& after) {
     if (!state.draped()) {
         return arranged(after);
     }
+    const auto clothOf = [&](const Panel& panel) -> std::optional<ClothBefore> {
+        const auto had = std::ranges::find(state.panels, panel.id, &PanelState::id);
+        if (had == state.panels.end() || had->positions.empty()) {
+            return std::nullopt;
+        }
+        return ClothBefore{.panel = &panel, .state = &*had};
+    };
+    std::vector<std::vector<bool>> sewn;
+    for (const Panel& panel : after.panels) {
+        sewn.emplace_back(panel.mesh->points.size());
+    }
+    for (const Stitch& stitch : after.stitches) {
+        sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
+    }
     ClothState next{.seconds = state.seconds};
     std::optional<ClothState> flat;  // worked out only for a panel that needs it
     for (std::size_t i = 0; i < after.panels.size(); ++i) {
         const Panel& panel = after.panels[i];
-        const Panel* const was = before.find(panel.id);
-        const auto had = std::ranges::find(state.panels, panel.id, &PanelState::id);
-        // TODO(refactor/solver): a panel that is meshed anew keeps its drape.
-        if (!was || had == state.panels.end() || !sameParticles(*was->mesh, *panel.mesh)) {
+        const Panel* const same = before.find(panel.id);
+        std::optional<ClothBefore> was = same ? clothOf(*same) : std::nullopt;
+        if (was && was->panel->arrangement == panel.arrangement && sameParticles(*was->panel->mesh, *panel.mesh)) {
+            next.panels.push_back(*was->state);
+            continue;
+        }
+        // The other pieces of its whole. A panel that was moved is carried by itself.
+        std::vector<ClothBefore> pieces;
+        if (!was || was->panel->arrangement == panel.arrangement) {
+            for (const Panel& other : before.panels) {
+                if (other.id != panel.id && other.mesh->whole == panel.mesh->whole) {
+                    if (std::optional<ClothBefore> piece = clothOf(other)) {
+                        pieces.push_back(std::move(*piece));
+                    }
+                }
+            }
+        }
+        // TODO(refactor/solver): a panel that has no cloth for now keeps what it had until it has some again.
+        if ((!was && pieces.empty()) || panel.mesh->triangles.empty()) {
             if (!flat) {
                 flat = arranged(after);
             }
-            next.panels.push_back(std::move(flat->panels[i]));
+            next.panels.push_back(std::move(flat->panels[i]));  // new cloth, where it is arranged
             continue;
         }
-        next.panels.push_back(*had);
-        if (was->arrangement != panel.arrangement) {
-            const sim::Motion motion{.before = was->arrangement, .after = panel.arrangement};
-            std::ranges::transform(next.panels[i].positions, next.panels[i].positions.begin(), motion);
-            std::ranges::transform(next.panels[i].velocities, next.panels[i].velocities.begin(),
-                                   [&](Vec3 velocity) { return motion.turned(velocity); });
-        }
+        next.panels.push_back(carriedOver(panel, sewn[i], std::move(was), pieces));
     }
     return next;
 }
