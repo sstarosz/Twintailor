@@ -113,10 +113,17 @@ void SimulationController::giveToCloth(const Editor& editor,
             moved.push_back({panel.panel, sim::Motion{.before = was->arrangement, .after = panel.arrangement}});
         }
     }
+    if (mesh != m_given.mesh) {
+        stopPulling();  // the particles are numbered anew
+    }
     if (mesh != m_given.mesh || !moved.empty()) {
         setModel(mesh, arranged()->positions, std::move(moved));
     }
-    m_given = {mesh, m_mesher.places(), std::move(environment), std::move(deactivated), std::move(frozen)};
+    m_given.mesh = mesh;
+    m_given.places = m_mesher.places();
+    m_given.environment = std::move(environment);
+    m_given.deactivated = std::move(deactivated);
+    m_given.frozen = std::move(frozen);
 
     if (m_playing && meshed && m_body.ready()) {
         m_started = true;
@@ -133,10 +140,6 @@ void SimulationController::setModel(std::shared_ptr<const ClothMesh> mesh,
             if (m_failed) {
                 return;  // the interface has yet to hear of it, and clears it then
             }
-            // The same mesh, its panels only carried: the same particle can be held still.
-            if (mesh != m_simulator.mesh()) {
-                m_input.hold.reset();
-            }
             m_simulator.setModel(std::move(mesh), arranged, moved);
             publish();
         },
@@ -144,13 +147,13 @@ void SimulationController::setModel(std::shared_ptr<const ClothMesh> mesh,
 }
 
 void SimulationController::setSnapshot(std::shared_ptr<const ClothSnapshot> snapshot) {
+    stopPulling();
     m_started = true;
     m_given.mesh = snapshot->mesh;
     m_given.places.clear();  // the cloth hangs where its panels are placed now
     hand([this, asked = ++m_asked, snapshot = std::move(snapshot)] {
         m_made = asked;
         m_simulator.setSnapshot(*snapshot);
-        m_input.hold.reset();
         m_failed = false;
         m_problem.clear();
         publish();
@@ -171,7 +174,7 @@ void SimulationController::forget() {
 // It must not fail: it is how a failure on the cloth's thread is told.
 void SimulationController::fail(const char* why) {
     m_simulator.clear();
-    m_input.hold.reset();
+    m_input.pulledParticle.reset();
     m_failed = true;
     try {
         m_problem = why;
@@ -204,8 +207,8 @@ void SimulationController::advance() {
     }
     if (m_threading == Threading::OwnThread) {
         m_news.notify_all();
-    } else if (running || m_input.hold) {
-        stepOnce();  // a held cloth runs, told to or not
+    } else if (running || m_input.pulledParticle) {
+        stepOnce();  // pulled cloth runs, told to or not
     }
 }
 
@@ -263,8 +266,8 @@ bool SimulationController::stepOnce() {
 
 // The cloth's thread: take what the interface handed over, then a step, at
 // most sixty of them a second so that the cloth's time keeps pace with the
-// clock. A held cloth runs, told to or not, so that a paused cloth moves as
-// soon as it is taken hold of. What is handed over between two steps is taken
+// clock. Pulled cloth runs, told to or not, so that a paused cloth moves as
+// soon as it is pulled. What is handed over between two steps is taken
 // at once, but the next step still waits its turn: a hand that moves every
 // few milliseconds must not make the cloth run ahead of the clock (#107).
 void SimulationController::work() {
@@ -274,7 +277,7 @@ void SimulationController::work() {
         bool running = false;
         {
             std::unique_lock<std::mutex> hold(m_lock);
-            m_news.wait(hold, [&] { return m_quit || !m_changes.empty() || m_running || m_input.hold; });
+            m_news.wait(hold, [&] { return m_quit || !m_changes.empty() || m_running || m_input.pulledParticle; });
             if (m_quit) {
                 return;
             }
@@ -288,7 +291,7 @@ void SimulationController::work() {
             }
             carryOut(changes[i].work);
         }
-        running = running || m_input.hold;
+        running = running || m_input.pulledParticle;
         if (!running) {
             next = std::chrono::steady_clock::now();  // started again, the first step comes at once
             continue;
@@ -318,16 +321,21 @@ void SimulationController::work() {
 
 // ---- Scene interaction ---------------------------------------------------------------------------------------------
 
-void SimulationController::hold(const sim::Hold& hold) {
-    hand([this, hold] {
+void SimulationController::pullParticle(const sim::PulledParticle& pulled) {
+    m_given.pulledParticle = pulled;
+    hand([this, pulled] {
         if (!m_simulator.empty()) {
-            m_input.hold = hold;
+            m_input.pulledParticle = pulled;
         }
     });
 }
 
-void SimulationController::letGo() {
-    hand([this] { m_input.hold.reset(); });
+void SimulationController::stopPulling() {
+    if (!pulling()) {
+        return;  // work for nothing between two setModel() would have the cloth take both
+    }
+    m_given.pulledParticle.reset();
+    hand([this] { m_input.pulledParticle.reset(); });
 }
 
 // ---- Results and diagnostics ---------------------------------------------------------------------------------------

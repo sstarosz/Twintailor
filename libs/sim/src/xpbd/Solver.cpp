@@ -1042,8 +1042,8 @@ void Solver::leaveOut(const std::vector<uint32_t>& panels,
     }
     m_out = std::move(out);
     m_frozen = std::move(frozen);
-    if (m_cloth.held && standsStill(m_cloth.panelOf[m_cloth.held->particle])) {
-        letGo();
+    if (m_cloth.pulledParticle && standsStill(m_cloth.panelOf[m_cloth.pulledParticle->particle])) {
+        stopPulling();
     }
     m_cloth.still.resize(m_out.size());
     for (uint32_t panel = 0; panel < m_cloth.still.size(); ++panel) {
@@ -1103,19 +1103,19 @@ std::optional<uint32_t> Solver::particleAt(uint32_t panel,
     return m_firstOf[panel] + point;
 }
 
-void Solver::hold(uint32_t panel,
-                  uint32_t point,
-                  Vec3 to) {
+void Solver::pullParticle(uint32_t panel,
+                          uint32_t point,
+                          Vec3 to) {
     const std::optional<uint32_t> particle = particleAt(panel, point);
     if (!particle || standsStill(panel) || !somewhere(to)) {
         return;
     }
-    if (m_cloth.held && m_cloth.held->particle == *particle) {
-        m_cloth.held->to = to;
+    if (m_cloth.pulledParticle && m_cloth.pulledParticle->particle == *particle) {
+        m_cloth.pulledParticle->to = to;
         return;
     }
-    letGo();
-    m_cloth.held = Particles::Held{*particle, m_cloth.lightness[*particle], to};
+    stopPulling();
+    m_cloth.pulledParticle = Particles::PulledParticle{*particle, m_cloth.lightness[*particle], to};
     m_cloth.worn.clear();  // a hand may lead cloth to either side of other cloth
     m_orderKnown = true;
     m_cloth.lightness[*particle] = 0.0;  // the hand moves it; the cloth does not
@@ -1150,12 +1150,12 @@ void Solver::hold(uint32_t panel,
     }
 }
 
-void Solver::letGo() {
-    if (!m_cloth.held) {
+void Solver::stopPulling() {
+    if (!m_cloth.pulledParticle) {
         return;
     }
-    m_cloth.lightness[m_cloth.held->particle] = m_cloth.held->lightness;
-    m_cloth.held.reset();
+    m_cloth.lightness[m_cloth.pulledParticle->particle] = m_cloth.pulledParticle->lightness;
+    m_cloth.pulledParticle.reset();
     m_cloth.led.clear();
     m_contact.tryAgain();  // what the hand left through other cloth is moved out at full strength
 }
@@ -1166,8 +1166,8 @@ void Solver::pin(uint32_t panel,
     if (!particle) {
         return;
     }
-    if (m_cloth.held && m_cloth.held->particle == *particle) {
-        letGo();
+    if (m_cloth.pulledParticle && m_cloth.pulledParticle->particle == *particle) {
+        stopPulling();
     }
     m_cloth.own[*particle] = m_cloth.lightness[*particle] = 0.0;
 }
@@ -3336,7 +3336,7 @@ void SelfContact::moveOut(Particles& cloth,
         if (guessed[static_cast<std::size_t>(two)] < of.fewest) {
             of.fewest = guessed[static_cast<std::size_t>(two)], of.inVain = 0;
         } else if (guessed[static_cast<std::size_t>(two)] > 0 && ++of.inVain > (!two ? 0 : ofOneGarment ? patientIfSewn : patient)) {
-            of.eagerness *= cloth.held ? eagerInHand : lessEager;
+            of.eagerness *= cloth.pulledParticle ? eagerInHand : lessEager;
         }
     }
     m_fromAnother.assign(cloth.at.size(), 0);
@@ -3678,7 +3678,7 @@ void SelfContact::measureRoom(const Particles& cloth,
     const std::size_t count = cloth.at.size();
     const double mayTouch = touching + nearlyTouching;
     constexpr double still = 1e-6_cm;  // in a sub-step: what is left of the way to the hand's place is the last digits
-    const bool handRests = cloth.held && dot(cloth.held->each, cloth.held->each) < still * still;
+    const bool handRests = cloth.pulledParticle && dot(cloth.pulledParticle->each, cloth.pulledParticle->each) < still * still;
     const std::span<const Touch> near = pairs();
     const std::span<const Touch> far =
         m_nearby ? m_nearby->farPairs(m_searchedAt, m_moved, m_farAhead, mayTouch) : std::span<const Touch>{};
@@ -4175,7 +4175,7 @@ void SelfContact::measureWholes(const Particles& cloth) {
         m_wholes[m_wholeOf[cloth.panelOf[one.particle]]].tangled = true;
     }
     const auto holds = [&](uint32_t i) {
-        return cloth.lightness[i] == 0.0 ? !cloth.held || cloth.held->particle != i : cloth.pressed[i] > 0.0;
+        return cloth.lightness[i] == 0.0 ? !cloth.pulledParticle || cloth.pulledParticle->particle != i : cloth.pressed[i] > 0.0;
     };
     // What held one the last time mostly still does, and is asked first.
     m_heldBy.resize(m_wholes.size(), 0);
@@ -6161,14 +6161,14 @@ Solver::Now Solver::startStep(const Environment& environment) {
         }
     }
     m_cloth.from = m_cloth.at;
-    if (m_cloth.held) {
+    if (m_cloth.pulledParticle) {
         // Evenly through the step: there in its first few sub-steps, and waiting for the rest, it would jerk the cloth along
         // at its top speed sixty times a second, however slowly the hand goes.
-        const Vec3 left = m_cloth.held->to - m_cloth.at[m_cloth.held->particle];
+        const Vec3 left = m_cloth.pulledParticle->to - m_cloth.at[m_cloth.pulledParticle->particle];
         const double far = length(left);
         const double most = leadSpeed * stepSeconds;
-        m_cloth.held->each = left * ((far > most ? most / far : 1.0) / m_substeps);
-        m_cloth.speed[m_cloth.held->particle] = m_cloth.held->each * (1.0 / h);
+        m_cloth.pulledParticle->each = left * ((far > most ? most / far : 1.0) / m_substeps);
+        m_cloth.speed[m_cloth.pulledParticle->particle] = m_cloth.pulledParticle->each * (1.0 / h);
     }
     const double touching = apartWhenTouching(m_thickness, m_thickness);
     const double untilNext = roomEvery * h;
@@ -6319,8 +6319,8 @@ void Solver::moveFreely(std::size_t piece,
         m_cloth.pressed[i] = 0.0;
         m_cloth.before[i] = m_cloth.at[i];
         // The hand: the held particle goes to where it is led.
-        if (m_cloth.held && m_cloth.held->particle == i) {
-            m_cloth.at[i] = m_cloth.at[i] + m_cloth.held->each;
+        if (m_cloth.pulledParticle && m_cloth.pulledParticle->particle == i) {
+            m_cloth.at[i] = m_cloth.at[i] + m_cloth.pulledParticle->each;
         }
         if (m_cloth.lightness[i] == 0.0) {
             continue;
@@ -6546,7 +6546,8 @@ void Solver::takeSpeed(std::size_t piece,
     for (const uint32_t i : m_pieces[piece].particles) {
         if (m_cloth.lightness[i] == 0.0) {
             // The hand's speed is its own, and the cloth has it when it is let go.
-            m_cloth.speed[i] = m_cloth.held && m_cloth.held->particle == i ? m_cloth.held->each * (1.0 / now.h) : Vec3{};
+            m_cloth.speed[i] =
+                m_cloth.pulledParticle && m_cloth.pulledParticle->particle == i ? m_cloth.pulledParticle->each * (1.0 / now.h) : Vec3{};
             continue;
         }
         m_cloth.speed[i] = (m_cloth.at[i] - m_cloth.before[i]) * (keep / now.h);

@@ -39,7 +39,7 @@ bool Simulator::step(const StepInput& input) {
     }
     if (!m_unchanged || m_unchanged->input != input) {
         leaveOut(input.deactivated, input.frozen);
-        hold(input.hold);
+        pullParticle(input.pulledParticle);
         m_unchanged = Unchanged{.input = input};
     }
     if (m_unchanged->resting) {
@@ -64,20 +64,20 @@ void Simulator::leaveOut(const std::vector<PanelId>& panels,
     m_solver->leaveOut(inMesh(panels), inMesh(frozen));
 }
 
-void Simulator::hold(const std::optional<Hold>& hold) {
-    const auto panel = hold ? std::ranges::find(m_mesh->panels, hold->panel, &PanelMesh::panel) : m_mesh->panels.end();
+void Simulator::pullParticle(const std::optional<PulledParticle>& pulled) {
+    const auto panel = pulled ? std::ranges::find(m_mesh->panels, pulled->panel, &PanelMesh::panel) : m_mesh->panels.end();
     if (panel == m_mesh->panels.end()) {
-        m_solver->letGo();
+        m_solver->stopPulling();
         return;
     }
-    m_solver->hold(static_cast<uint32_t>(panel - m_mesh->panels.begin()), hold->point, hold->to);
+    m_solver->pullParticle(static_cast<uint32_t>(panel - m_mesh->panels.begin()), pulled->point, pulled->to);
 }
 
 // Where the cloth is in between does not count: a hem that twitches and comes back is still.
 void Simulator::lookIfResting() {
     constexpr int steps = 60;
     Unchanged& since = *m_unchanged;
-    if (m_solver->sewing() || m_solver->holding()) {
+    if (m_solver->sewing() || m_solver->pulling()) {
         since.secondAgo.reset();
         return;
     }
@@ -208,7 +208,7 @@ void Simulator::setModel(std::shared_ptr<const ClothMesh> mesh,
 
 void Simulator::carry(const std::vector<Moved>& moved) {
     const double closed = m_solver->closedAfterAChange();
-    m_solver->letGo();  // a hand holds it again where the simulation says
+    m_solver->stopPulling();  // the next step pulls it again where its input says
     for (const Moved& m : moved) {
         const auto found = std::ranges::find(m_mesh->panels, m.panel, &PanelMesh::panel);
         if (found == m_mesh->panels.end()) {

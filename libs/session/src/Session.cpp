@@ -84,7 +84,7 @@ void Session::notePreview(Edit edit,
 
 Edit Session::begin() {
     const Edit edit = m_editor.begin();
-    letGoAfterThePull();
+    endPullWithItsEdit();
     return edit;
 }
 
@@ -93,7 +93,7 @@ void Session::commit(Edit edit) {
         note("Commit");
     }
     m_editor.commit(edit);
-    letGoAfterThePull();
+    endPullWithItsEdit();
 }
 
 bool Session::cancel(Edit edit) {
@@ -101,7 +101,7 @@ bool Session::cancel(Edit edit) {
         note("Cancel");
     }
     const bool taken = m_editor.cancel(edit);  // the drape of the state before comes back at the next update
-    letGoAfterThePull();
+    endPullWithItsEdit();
     return taken;
 }
 
@@ -113,7 +113,7 @@ bool Session::undo() {
     if (moved) {
         pauseForChange();
     }
-    letGoAfterThePull();
+    endPullWithItsEdit();
     return moved;
 }
 
@@ -125,7 +125,7 @@ bool Session::redo() {
     if (moved) {
         pauseForChange();
     }
-    letGoAfterThePull();
+    endPullWithItsEdit();
     return moved;
 }
 
@@ -194,8 +194,8 @@ void Session::pause() {
         return;
     }
     note("Pause");
-    release();                       // in the middle of a pull, the cloth stands still
-    m_simulationController.pause();  // now: its thread must not step a cloth that a change is handed to
+    m_simulationController.stopPulling();  // in the middle of a pull, the cloth stands still
+    m_simulationController.pause();        // now: its thread must not step a cloth that a change is handed to
 }
 
 // Playing is an undo step: the drape as it hangs now, or none, is kept for the state before it, and undo puts
@@ -226,7 +226,6 @@ void Session::pauseForChange() {
         pause();
     }
 }
-bool Session::pulling() const { return m_held.has_value(); }
 bool Session::clothShown() const { return m_simulationController.started() && m_cloth.snapshot->mesh != nullptr; }
 const ClothNews& Session::cloth() const { return m_cloth; }
 const std::shared_ptr<const ClothMesh>& Session::mesh() const { return m_simulationController.arranged()->mesh; }
@@ -272,8 +271,7 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     m_shownStep = m_editor.step();
     m_drapes.keep(m_editor, m_shownStep, Drape{snapshot});
 
-    m_held.reset();
-    m_pull.reset();
+    m_pullEdit.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
     m_simulationController.setSnapshot(snapshot);
     showCloth(snapshot);
@@ -281,8 +279,7 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
 }
 
 void Session::clearCloth() {
-    m_held.reset();
-    m_pull.reset();
+    m_pullEdit.reset();
     m_simulationController.clear();
     m_cloth.snapshot = noCloth;  // a cloth started next must not be taken for this one
     m_cloth.open.clear();
@@ -295,11 +292,12 @@ bool Session::preview(Edit edit,
     if (!m_editor.editing(edit)) {
         return false;
     }
-    if (m_pull == edit) {
-        if (m_held) {
-            m_simulationController.hold({.panel = m_held->panel, .point = m_held->point, .to = pull.to});
+    if (m_pullEdit == edit) {
+        if (!pulling()) {
+            return false;
         }
-        return pulling();
+        m_simulationController.pullParticle({.panel = pull.panel, .point = pull.point, .to = pull.to});
+        return true;
     }
     // An undo or redo that no frame has shown yet may bring another drape, or none.
     if (m_editor.step() != m_shownStep) {
@@ -320,9 +318,8 @@ bool Session::preview(Edit edit,
     keepDrape();
     m_editor.addStep(edit);
     m_shownStep = m_editor.step();
-    m_pull = edit;
-    m_held = Held{pull.panel, pull.point};
-    m_simulationController.hold({.panel = m_held->panel, .point = m_held->point, .to = pull.to});
+    m_pullEdit = edit;
+    m_simulationController.pullParticle({.panel = pull.panel, .point = pull.point, .to = pull.to});
     return true;
 }
 
@@ -340,20 +337,12 @@ void Session::catchUp() {
     }
 }
 
-void Session::release() {
-    if (!m_held) {
+void Session::endPullWithItsEdit() {
+    if (!m_pullEdit || m_editor.editing(*m_pullEdit)) {
         return;
     }
-    m_held.reset();
-    m_simulationController.letGo();
-}
-
-void Session::letGoAfterThePull() {
-    if (!m_pull || m_editor.editing(*m_pull)) {
-        return;
-    }
-    m_pull.reset();
-    release();
+    m_pullEdit.reset();
+    m_simulationController.stopPulling();
 }
 
 void Session::keepDrape() {
@@ -397,7 +386,6 @@ void Session::followShapes() {
         }
     }
     if (drapeBack) {
-        m_held.reset();
         m_simulationController.setDocument(m_editor, drapeBack->snapshot);
         showCloth(drapeBack->snapshot);
     } else {
@@ -413,9 +401,6 @@ void Session::followArranged() {
     const std::shared_ptr<const ClothSnapshot>& arranged = m_simulationController.arranged();
     if (arranged == m_arranged) {
         return;
-    }
-    if (arranged->mesh != m_arranged->mesh) {
-        m_held.reset();  // the controller lets go too: the particles are numbered anew
     }
     m_arranged = arranged;
     ++m_sceneVersion;

@@ -144,7 +144,7 @@ private:
 
     void leaveOut(const std::vector<PanelId>& panels,
                   const std::vector<PanelId>& frozen);
-    void hold(const std::optional<Hold>& hold);
+    void pullParticle(const std::optional<PulledParticle>& pulled);
     void lookIfResting();  // after a step
 
     std::shared_ptr<const ClothMesh> m_mesh;

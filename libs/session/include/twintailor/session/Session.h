@@ -53,7 +53,7 @@ public:
         if (done) {
             pauseForChange();
         }
-        letGoAfterThePull();
+        endPullWithItsEdit();
         return done;
     }
     Edit begin();
@@ -77,11 +77,8 @@ public:
         }
         return done;
     }
-    // Takes hold of a particle of the cloth shown, or leads the one held, as a
-    // hand would; `command.panel` and `.point` matter only as it takes hold.
-    // While it is held the cloth runs, even when it is not being simulated.
-    // False: there is nothing to take hold of, the hold is over (a new mesh, a
-    // reset), or the edit is.
+    // Pulls the cloth shown by one particle, the same through the whole edit. Meanwhile the cloth runs, even when it is
+    // not being simulated. False: there is no such particle, the pull has ended (a new mesh, a reset), or the edit has.
     bool preview(Edit edit,
                  const PullCloth& pull);
     // Takes the cloth off and stops it, or of the panels it names only (the
@@ -93,7 +90,7 @@ public:
     // anything to take back.
     bool cancel(Edit edit);
     bool editing(Edit edit) const { return m_editor.editing(edit); }
-    bool pulling() const;
+    bool pulling() const { return m_simulationController.pulling(); }
     // One step back or forth in the history, as the editor's: an open edit ends
     // first, and the drape comes back at the next update(). False: there was no step.
     bool undo();
@@ -237,9 +234,8 @@ private:
     void noteCommand(std::string_view name);
     void notePreview(Edit edit,
                      std::string_view name);  // once for each command an edit previews
-    void letGoAfterThePull();                 // lets go of the held particle once its edit is over
-    void pauseForChange();                    // a change pauses the cloth, at once
-    void release();                           // lets go of it
+    void endPullWithItsEdit();
+    void pauseForChange();  // a change pauses the cloth, at once
     void followAvatar();
     void keepDrape();                                      // the cloth as it hangs, for the state of the history it is of
     void keepForPlay();                                    // the undo step Play makes
@@ -296,12 +292,7 @@ private:
     std::shared_ptr<const ClothSnapshot> m_arranged = m_simulationController.arranged();  // as last seen
     std::optional<std::uint64_t> m_playedAt;                                              // the state of the history that Play last made
     sim::Watched m_clothWatched = sim::Watched::Nothing;
-    struct Held {
-        PanelId panel;
-        std::uint32_t point;  // of its mesh
-    };
-    std::optional<Held> m_held;
-    std::optional<Edit> m_pull;  // the edit the cloth is being pulled in
+    std::optional<Edit> m_pullEdit;  // a pull is one undo step
 
     // The scene as it was last saved, to tell whether it has changed since.
     struct Saved {

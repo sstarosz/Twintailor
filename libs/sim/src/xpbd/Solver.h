@@ -82,15 +82,17 @@ struct Particles {
     std::vector<Vec3> pushedApart;  // how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut;    // and how far the body and the floor pushed it out
     std::vector<double> pressed;    // and how far in all, whichever way
-    struct Held {
+    struct PulledParticle {
         uint32_t particle;
         double lightness;  // what it had before it was taken hold of
         Vec3 to;
         Vec3 each{};  // how far the hand takes it in each sub-step of this step
     };
-    std::optional<Held> held;
+    std::optional<PulledParticle> pulledParticle;
     // What it has when no hand holds it: a hand moves cloth, a pin does not.
-    double lightnessOf(std::size_t particle) const { return held && held->particle == particle ? held->lightness : lightness[particle]; }
+    double lightnessOf(std::size_t particle) const {
+        return pulledParticle && pulledParticle->particle == particle ? pulledParticle->lightness : lightness[particle];
+    }
     // Garments worn over each other: of each two panels, 1 when the first is worn over the second, -1 when under it, 0 when
     // that is not known or they are one garment. None: no garment is worn over another.
     std::vector<signed char> worn;
@@ -580,11 +582,11 @@ public:
               const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel,
              uint32_t point);
-    void hold(uint32_t panel,
-              uint32_t point,
-              Vec3 to);
-    void letGo();
-    bool holding() const { return m_cloth.held.has_value(); }
+    void pullParticle(uint32_t panel,
+                      uint32_t point,
+                      Vec3 to);
+    void stopPulling();
+    bool pulling() const { return m_cloth.pulledParticle.has_value(); }
     void leaveOut(const std::vector<uint32_t>& panels,
                   const std::vector<uint32_t>& frozen,
                   const std::atomic<bool>* stop = nullptr);

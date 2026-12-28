@@ -61,7 +61,7 @@ public:
 
     // The cloth runs from the next advance() on, or once its body and its mesh are ready.
     void play();
-    // The cloth stands still at once, unless a particle is held.
+    // The cloth stands still at once, unless a particle is pulled.
     void pause();
     bool playing() const { return m_playing; }
     // Once a frame, while the cloth is looked at. With Threading::OneStepPerAdvance it takes one step.
@@ -74,9 +74,10 @@ public:
 
     // ---- Scene interaction ----
 
-    // See sim::Hold. Another mesh ends the hold. While a particle is held the cloth runs, also while paused.
-    void hold(const sim::Hold& hold);
-    void letGo();
+    // The cloth runs while a particle of it is pulled, also when paused. Another mesh, or another cloth, ends the pull.
+    void pullParticle(const sim::PulledParticle& pulled);
+    void stopPulling();
+    bool pulling() const { return m_given.pulledParticle.has_value(); }
 
     // ---- Results and diagnostics ----
 
@@ -143,6 +144,7 @@ private:
         std::vector<Placed> places;
         sim::Environment environment;
         std::vector<PanelId> deactivated, frozen;
+        std::optional<sim::PulledParticle> pulledParticle;
     };
 
     const Threading m_threading;
