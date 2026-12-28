@@ -10,7 +10,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #status{display:flex;align-items:center;gap:26px;padding:16px 22px;flex-wrap:wrap}
 #status .big{font-size:52px;line-height:1;font-weight:700;letter-spacing:-.02em}#status .big small{font-size:24px;font-weight:500;letter-spacing:0}
 #status h1{font-size:24px;font-weight:650;line-height:1.2}#status h1 span{cursor:help}#status h1 small{display:block;font-weight:500;font-size:16px;margin-top:3px}
-.share{flex:1 1 420px;max-width:860px}.bar{display:flex;gap:2px;height:14px}.bar i{border-radius:3px}.says{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px;font-size:15px}.says button{padding:3px 11px;border-radius:15px;border:1px solid transparent;color:var(--soft)}.says button:hover{background:var(--lit)}.says button[aria-pressed=true]{border-color:var(--soft);color:var(--text)}.says b{color:var(--text)}.says small{font-size:13px;margin-left:3px}
+.bar{display:flex;gap:2px;height:14px}.bar i{border-radius:3px}.choice{flex:1 1 420px;max-width:900px;display:flex;align-items:center;gap:14px}.choice>div{flex:1;display:flex;gap:3px}
+.choice>div button{flex:1 1 0;min-width:116px;height:32px;line-height:32px;border-radius:7px;padding:0 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;overflow:hidden;font-size:15px;color:#14171c;white-space:nowrap}.choice .yes{color:var(--text)}.choice .half{background:var(--half);box-shadow:none}.choice .no{background:var(--no)}.choice>div small{color:inherit;opacity:.75;font-size:13px}
+.choice>div button:hover{filter:brightness(1.15)}.choice [data-dim]{opacity:.35}.choice>div button[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}.choice>small{font-size:15px;white-space:nowrap}.choice i{font-style:normal}
+.chosen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:20px}.chosen h2{font-size:20px;font-weight:650}.chosen>small{flex-basis:100%;font-size:15px}
 .sign{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-1px;margin-right:6px;flex:none}
 .yes{background:var(--yes)}.half{background:linear-gradient(to top,var(--half) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--half)}.no{background:var(--no) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="%2314171c" stroke-width="1.6"/></svg>') center/contain no-repeat}
 .turn{font-size:11px;margin-left:4px}
@@ -27,7 +30,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .cells{display:grid;grid-template-columns:58px repeat(var(--kinds),minmax(0,64px));gap:4px;padding:0 13px;align-items:center;font-size:14px;color:var(--soft)}.cells>span{white-space:nowrap}
 .dots{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:radial-gradient(circle,var(--soft) 1.1px,transparent 1.5px) 0 0/var(--apart) var(--apart)}
 .cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:var(--half);color:#14171c}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
-.home svg{width:24px;height:24px}#status .home{margin-right:-6px}.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.home svg{width:24px;height:24px}.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 /* one question */
 .film.wrong{box-shadow:0 0 0 2px var(--no)}.matrix tr.wrong th button{color:var(--no);font-weight:600}
 .one{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;min-height:0;padding:12px 20px;gap:10px;background:var(--ground)}
@@ -40,7 +43,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .deep{overflow:auto;font-size:15px;display:flex;flex-direction:column;gap:20px}.deep h3{font-size:17px;line-height:1.3;margin-bottom:6px}.deep p{color:var(--soft);margin:0 0 10px}.deep table+p,.deep .cloths+p{margin:9px 0 0;font-size:14px}.deep td small{display:block;font-size:14px}.deep .aside{color:var(--soft)}.deep td:has(>.sign){white-space:nowrap}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 9px 5px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}
 .matrix th,.matrix td{border:0;padding:3px 6px 3px 0;white-space:nowrap}.matrix th button{padding:5px 9px;border-radius:7px;color:var(--soft);white-space:normal}.matrix tr+tr th button{color:var(--text)}.matrix th button:hover{background:var(--lit)}.matrix td small{display:inline;font-variant-numeric:tabular-nums}.matrix .cell{width:62px;height:32px}.matrix .cell[aria-pressed=false]{opacity:.4}.matrix .cell[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
 .cloths td{padding:3px 9px 3px 8px;color:var(--soft)}.cloths th{padding-left:8px}.cloths b{color:var(--text)}.cloths .matters td{color:var(--text)}.cloths .matters td:first-child{box-shadow:inset 3px 0 var(--right)}
-@media(max-width:900px){#status{gap:14px;padding:12px 16px}#status .big{font-size:40px}.shots{padding-inline:16px}.kin{grid-template-columns:repeat(5,1fr)}.grid,.grid.few{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.one .tags{display:none}.one h2{flex:1}.one{padding:10px 14px;overflow:auto}.work{display:flex;flex-direction:column;flex:none}.films{flex:none;height:56vh}.deep{overflow:visible}}
+@media(max-width:900px){.choice>div button{min-width:44px}#status{gap:14px;padding:12px 16px}#status .big{font-size:40px}.shots{padding-inline:16px}.kin{grid-template-columns:repeat(5,1fr)}.grid,.grid.few{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.one .tags{display:none}.one h2{flex:1}.one{padding:10px 14px;overflow:auto}.work{display:flex;flex-direction:column;flex:none}.films{flex:none;height:56vh}.deep{overflow:visible}}
 </style></head><body>
 <div id="status"></div><div id="stage"></div>
 <script id="score">
@@ -383,6 +386,15 @@ const whole = run => overall(shared(run, c => !later(c)));
 const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
 const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
+// The same to click on, with its numbers: only the tests that are right, partly right or wrong, of all groups or of one.
+function choice(id, entries) {
+    const only = id === state.group ? state.only : null, all = entries.flatMap(e => e.kinds).length;
+    const pieces = Object.keys(word).map(g => ({g, count: countOf(entries, g)})).filter(({count}) => count);
+    return `<div class="choice"><div>${pieces.map(({g, count}) => `<button class="${g}" style="flex-grow:${count}" data-only="${g}" data-of="${id}" aria-pressed="${only === g}" ${only && only !== g ? 'data-dim=""' : ""}
+        title="${only === g ? "Show all again" : "Show only these"}: ${word[g]} is a score of ${span[g]}"><b>${count}</b><span>${word[g]}</span><small>${span[g]}</small>${only === g ? "<i>✕</i>" : ""}</button>`).join("")}</div>
+        <small>${all} tests</small></div>`;
+}
+
 const homeIcon = `<svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 function home() {
     Object.assign(state, {entry: null, group: "all", only: null});
@@ -398,10 +410,9 @@ function status() {
         [chance, `🎲 ${chance.length} differ by chance only`, "In these a hair of difference decides which way the cloth falls. Their points say nothing about this change:"], [added, `${added.length} new`, "Not in the other run:"]]
         .filter(([list]) => list.length).map(([list, text, why]) => `<span title="${why}\n${named(list)}">${text}</span>`);
     if (gone.size) said.push(`<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`);
-    $("status").innerHTML = `<button class="icon home" title="Back to all tests (Home)">${homeIcon}</button><div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
+    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
         (was ? `<h1>${fell.length ? `Investigate ${fell.length}` : lost.length ? `Have a look at ${lost.length}` : "Safe"}<small>${said.join(" &ensp;") || "nothing changed"}</small></h1>` : "") +
-        `<div class="share">${bar(own)}<div class="says"><button data-only="" aria-pressed="${!state.only}"><b>${kinds.length}</b> tests</button>${Object.entries(word).map(([g, t]) =>
-            `<button data-only="${g}" aria-pressed="${state.only === g}" title="Show only these: their score is ${span[g]}"><i class="sign ${g}"></i><b>${countOf(own, g)}</b> ${t} <small>${span[g]}</small></button>`).join("")}</div></div>` +
+        choice("all", own) +
         `<small>${esc(runs.map(r => r.name).join(", beside "))}</small>`;
 }
 
@@ -412,23 +423,25 @@ function shots() {
         return points.length ? Math.round(mean(points)) : "-";
     };
     // Beside another run each score says by how many whole points it went up or down.
-    const pick = (id, picture, title, says, scoreIn, entries) => {
-        const points = scoreIn(mine), before = was ? scoreIn(was) : points, by = points - before || 0;
+    // Those of all tests stand at the top.
+    const pick = (id, picture, title, says, more = "") => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${picture}<span>${esc(title)}</span>${more}</button>`;
+    const pickGroup = ({id, title, says}) => {
+        const points = groupScore(mine, id), before = was ? groupScore(was, id) : points, by = points - before || 0;
         const went = by ? `<em class="${by > 0 ? "up" : "down"}" title="${before} in ${esc(shortName(was))}">${by > 0 ? "▲" : "▼"} ${Math.abs(by)}</em>` : "";
-        return `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${went}${picture}<span>${esc(title)}</span><b>${points}</b>${bar(entries)}</button>`;
+        return pick(id, icon(id), title, says, `<b>${points}</b>${bar(entryList.filter(e => e.group === id))}${went}`);
     };
     const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span>${wrongIn(e) ? `<span class="wrong">${sign(0)}${esc(wrongIn(e))}</span>` : ""}${tags(e.kinds)}</button>
         <div class="cells" style="--kinds:${e.kinds.length}">${few.map(s => `<span title="Particles ${s} cm apart">${dots(s)}</span>${e.kinds.map(k => cell(e, k, s, state.only && grade(score(k)) !== state.only ? 'data-dim=""' : "")).join("")}`).join("")}</div></div>`;
     const list = shown(), of = f => list.filter(e => fate(e) === f), group = shownGroups.find(g => g.id === state.group);
-    const part = (title, says, entries) => entries.length ? `<section style="--cards:${entries.length}"><div class="part"><h2>${title}</h2><small>${says}</small></div><div class="grid${entries.length < 5 ? " few" : ""}">${entries.map(card).join("")}</div></section>` : "";
-    const says = group ? group.says : `The lowest scores first. Each column of numbers is a test, run with particles ${few.join(" and ")} cm apart. Point at one for its name.`;
+    const part = (title, says, entries) => entries.length ? `<section style="--cards:${entries.length}">${title ? `<div class="part"><h2>${title}</h2><small>${says}</small></div>` : ""}<div class="grid${entries.length < 5 ? " few" : ""}">${entries.map(card).join("")}</div></section>` : "";
+    const says = `The lowest scores first. Each column of numbers is a test, run with particles ${few.join(" and ")} cm apart. Point at one for its name.`;
     return `<div class="shots">
-        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's", run => Math.round(whole(run)), own)}${shownGroups.map(g => pick(g.id, icon(g.id), g.title, g.says, run => groupScore(run, g.id), entryList.filter(e => e.group === g.id))).join("")}</div>
+        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's")}${shownGroups.map(pickGroup).join("")}</div>
+        ${group ? `<div class="chosen"><h2>${esc(group.title)}</h2>${choice(group.id, entryList.filter(e => e.group === group.id))}<small>${esc(group.says)}</small></div>` : ""}
         <div class="moved">${part("▼ Worse", `By 5 points or more, against ${was && esc(shortName(was))}`, of(0))}
         ${part("New", `Not in ${was && esc(shortName(was))}`, of(1))}
         ${part("▲ Better", `By 5 points or more, against ${was && esc(shortName(was))}`, of(2))}</div>
-        ${part((group ? group.title : "All tests") + (was ? ", as before" : "") + (state.only ? ", " + word[state.only] : ""), says, of(3))}
-        ${list.length ? "" : `<div class="part"><h2>None is ${word[state.only]}</h2></div>`}</div>`;
+        ${part(!group ? "All tests" + (was ? ", as before" : "") : was ? "As before" : "", group ? "" : says, of(3))}</div>`;
 }
 
 function render() {
@@ -439,8 +452,8 @@ function render() {
     stage.innerHTML = shots() + (e ? one(e) : "");
     stage.querySelector(".shots").scrollTop = scrolled;
     document.querySelectorAll(".shots [data-e]").forEach(b => b.onclick = () => go(entryList[b.dataset.e], b.dataset.kind, b.dataset.size));
-    document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { state.group = b.dataset.g; render(); });
-    document.querySelectorAll("[data-only]").forEach(b => b.onclick = () => { state.only = b.dataset.only || null; render(); });
+    document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { Object.assign(state, {group: b.dataset.g, only: null}); render(); });
+    document.querySelectorAll("[data-only]").forEach(b => b.onclick = () => { Object.assign(state, {group: b.dataset.of, only: b.ariaPressed === "true" ? null : b.dataset.only}); render(); });
     stage.querySelectorAll(".open").forEach(b => visible.observe(b));
     document.querySelectorAll(".home").forEach(b => b.onclick = home);
     if (e) openOne();
