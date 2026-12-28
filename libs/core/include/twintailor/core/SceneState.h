@@ -8,17 +8,19 @@
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 
 // The ground the cloth falls on.
 struct Ground {
     bool on = true;
-    double height = 0.0;  // cm
+    double height = 0.0_cm;
+    double leastClothDistance = 0.3_cm;  // not saved
 
-    static constexpr double lowest = -500.0, highest = 500.0;  // cm: what the height may be
+    static constexpr double lowestHeight = -500.0_cm, highestHeight = 500.0_cm;
     // Where falling cloth stops. With the ground off that is far below, so that it does not fall for ever.
-    double stopsAt() const { return on ? height : -1000.0; }
+    double stopsAt() const { return on ? height : -1000.0_cm; }
     friend bool operator==(const Ground&,
                            const Ground&) = default;
 };

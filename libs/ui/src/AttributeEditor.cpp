@@ -301,7 +301,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     m_groundHeight = new ValueField(Unit::Length, m_simulationSection->content());
     m_groundHeight->setObjectName("groundHeight");
     m_groundHeight->setDragStep(0.1);
-    m_groundHeight->setLimits(Limits::between(Ground::lowest, Ground::highest));
+    m_groundHeight->setLimits(Limits::between(Ground::lowestHeight, Ground::highestHeight));
     simulation->addWidget(m_groundHeight, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(m_groundHeight, &ValueField::typed, this, &AttributeEditor::groundHeightTyped);

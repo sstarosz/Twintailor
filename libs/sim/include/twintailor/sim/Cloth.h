@@ -4,7 +4,7 @@
 //
 //   sim::ClothMesh mesh = sim::meshOf(doc, shapes);
 //   sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
-//   cloth.step(around);          // one sixtieth of a second later
+//   cloth.step(environment);          // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
 //   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
@@ -68,7 +68,6 @@ public:
     // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
     Cloth(const ClothMesh& mesh,
           const Placement& start,
-          Behaviour behaviour = {},
           const std::atomic<bool>* stop = nullptr);
     Cloth(const Cloth& other);
     Cloth& operator=(const Cloth& other);
@@ -155,7 +154,7 @@ public:
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
     // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
-    void step(const Environment& around,
+    void step(const Environment& environment,
               const std::atomic<bool>* stop = nullptr);
 
     // Where the cloth is, and what it goes on with. resumed() takes both back.

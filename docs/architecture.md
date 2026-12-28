@@ -134,8 +134,8 @@ folder of its own in `libs/sim/src/`, with its own code and memory. The one
 there is now is `xpbd::Solver`.
 
 - A solver is given the `ClothMesh`, a `Drape` (where each panel starts, how fast,
-  and whether it is draped already), the `Behaviour` and, at each step, the
-  `Body`. It gives back where the cloth is and what `Step.h` names: the times of a
+  and whether it is draped already) and, at each step, the
+  `Environment`. It gives back where the cloth is and what `Step.h` names: the times of a
   step and what can be watched.
 - A solver never includes another solver's files, nor `Cloth.h`. What it may use
   of `libs/sim/src/` is what knows no solver: `Drape`, `Locator`, `Spread`.

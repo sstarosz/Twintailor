@@ -55,14 +55,14 @@ public:
     // A new cloth, starting where it is arranged.
     void start(std::shared_ptr<const sim::ClothMesh> mesh,
                sim::Placement arranged,
-               sim::Environment around);
+               sim::Environment environment);
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
     void resume(std::shared_ptr<const sim::ClothMesh> mesh,
                 sim::Placement positions,
                 double time,
                 bool sewing,
-                sim::Environment around,
+                sim::Environment environment,
                 std::optional<std::vector<std::uint32_t>> draped = std::nullopt,
                 sim::Going going = {});
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
@@ -113,7 +113,7 @@ public:
     // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels,
                   std::vector<PanelId> frozen = {});
-    void setEnvironment(sim::Environment around);
+    void setEnvironment(sim::Environment environment);
 
     // ---- Performance optimization ----
 
@@ -121,7 +121,7 @@ public:
     // that it moves at once. Nothing with Threading::OneStepPerAdvance, and nothing while there is a cloth.
     void prepare(std::shared_ptr<const sim::ClothMesh> mesh,
                  sim::Placement arranged,
-                 sim::Environment around);
+                 sim::Environment environment);
     // start() will be told something else: what is made ready is thrown away, and left if it is not done, so that nothing waits for it.
     void callOff();
 
@@ -154,7 +154,7 @@ private:
     };
     struct Ready {  // prepare()'s
         std::shared_ptr<const sim::ClothMesh> mesh;
-        sim::Environment around;
+        sim::Environment environment;
         sim::Cloth cloth;
         Ahead ahead;
     };

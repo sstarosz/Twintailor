@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 struct BodySurface;
@@ -30,6 +31,7 @@ class DistanceField;
 // With no field, no body.
 struct Body {
     std::shared_ptr<const DistanceField> field{};  // how far the points around its surface are from it
+    double leastClothDistance = 0.3_cm;
     friend bool operator==(const Body&,
                            const Body&) = default;
 };

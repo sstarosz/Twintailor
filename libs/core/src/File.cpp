@@ -1326,8 +1326,8 @@ private:
             return;  // a file of 0.2 says no height
         }
         m_state.ground.height = words.real();
-        if (m_state.ground.height < Ground::lowest || m_state.ground.height > Ground::highest) {
-            throw Problem{std::format("the ground's height must be between {:g} and {:g} cm", Ground::lowest, Ground::highest)};
+        if (m_state.ground.height < Ground::lowestHeight || m_state.ground.height > Ground::highestHeight) {
+            throw Problem{std::format("the ground's height must be between {:g} and {:g} cm", Ground::lowestHeight, Ground::highestHeight)};
         }
     }
 

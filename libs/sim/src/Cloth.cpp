@@ -18,9 +18,8 @@ namespace twintailor::sim {
 
 Cloth::Cloth(const ClothMesh& mesh,
              const Placement& start,
-             Behaviour behaviour,
              const std::atomic<bool>* stop)
-    : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, behaviour, stop)) {}
+    : Cloth(std::make_unique<xpbd::Solver>(mesh, Drape{.at = start}, stop)) {}
 
 Cloth::Cloth(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver)) {}
 
@@ -51,9 +50,9 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels,
                      const std::atomic<bool>* stop) {
     m_solver->leaveOut(panels, frozen, stop);
 }
-void Cloth::step(const Environment& around,
+void Cloth::step(const Environment& environment,
                  const std::atomic<bool>* stop) {
-    m_solver->step(around, stop);
+    m_solver->step(environment, stop);
 }
 
 const Placement& Cloth::positions() const { return m_solver->positions(); }
@@ -97,7 +96,7 @@ Cloth Cloth::resumed(const ClothMesh& mesh,
                      const Going& going) {
     const Drape start{
         .at = positions, .speed = going.speeds, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
-    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, Behaviour{}));
+    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start));
     cloth.m_solver->goOnTrying(going.eagerness, going.pushedOut);
     cloth.m_solver->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
     cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
@@ -319,7 +318,7 @@ Cloth Cloth::continued(const ClothMesh& mesh,
             start.speed[p][i] = motion->motion.turned(start.speed[p][i]);
         }
     }
-    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start, before.m_solver->behaviour()));
+    Cloth cloth(std::make_unique<xpbd::Solver>(mesh, start));
     cloth.m_waiting = std::move(waiting);
     // Told first who takes no part: a panel that never hung is not draped by the others' seams being shut.
     std::vector<uint32_t> out;

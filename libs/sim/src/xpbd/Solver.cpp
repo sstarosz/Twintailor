@@ -38,7 +38,9 @@ constexpr int mostSubSteps = 960;
 // g/s2 for each % a fabric stretches (Fabric::stretchWarp): the pull it is measured with, over the part longer it
 // gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
 constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
-constexpr double closedWithin = 0.2;  // cm: a stitch this short is closed
+constexpr double unstretchedLengthCompliance = 1e-7;
+constexpr double sharpFoldCompliance = 5e-3;  // of the default fabric; a stiffer one has less (Solver::bendsBetween)
+constexpr double closedWithin = 0.2;          // cm: a stitch this short is closed
 constexpr double nearlyShutWithin =
     2.0;  // cm: with every stitch this short, no cloth is on its way through other cloth or round the body any more
 constexpr double skinPlaces = 0.7;      // cm: a triangle is kept off the skin at places no further apart than this
@@ -229,9 +231,8 @@ std::optional<Vec2> alongTheSeam(const ClothMesh& mesh,
 
 Solver::Solver(const ClothMesh& mesh,
                const Drape& given,
-               Behaviour behaviour,
                const std::atomic<bool>* stop)
-    : m_behaviour(behaviour), m_time(given.time) {
+    : m_time(given.time) {
     const Placement& start = given.at;
     m_firstOf.assign(mesh.panels.size(), none);
     m_positions.resize(mesh.panels.size());
@@ -837,9 +838,6 @@ Solver::Solver(const ClothMesh& mesh,
 }
 
 void Solver::readyContact(const std::atomic<bool>* stop) {
-    if (!m_behaviour.collidesWithItself) {
-        return;
-    }
     std::vector<char> passedBy(m_cloth.at.size(), 0);
     std::vector<char> frozen(m_cloth.at.size(), 0);
     for (std::size_t i = 0; i < passedBy.size(); ++i) {
@@ -857,9 +855,6 @@ void Solver::readyContact(const std::atomic<bool>* stop) {
 // New cloth past a hem goes on as the drape does there. Of two layers that hang against each other, as beside a seam, one can so
 // start through the other, where they lie closer at the hem than above it. There both go on the same way: as far apart as at the hem.
 void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesOnFrom) {
-    if (!m_behaviour.collidesWithItself) {
-        return;
-    }
     struct New {
         Vec3 from, way;  // where the drape ends, and which way it goes on from there
         double far = 0.0;
@@ -938,7 +933,7 @@ void Solver::layClear(const std::vector<std::vector<std::optional<Vec3>>>& goesO
 // Two panels arranged in one place, as a sleeve and its mirror image may be, lie in each other, and no crossing shows it: whichever
 // way they bend then, they go through each other. The later of the two starts a layer further out from the body.
 void Solver::layApart(std::span<const char> atEdge) {
-    if (!m_behaviour.collidesWithItself || std::ranges::count(m_put, Put::Arranged) == 0) {
+    if (std::ranges::count(m_put, Put::Arranged) == 0) {
         return;
     }
     constexpr double inOnePlace = 0.25;  // of how far apart two layers rest
@@ -1306,15 +1301,15 @@ bool Solver::sound() const { return std::ranges::all_of(m_cloth.at, somewhere); 
 namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
-constexpr double seamPull = 1000.0;           // cm per second squared: how fast a garment's seam that is furthest open gathers speed
-constexpr double leadSpeed = 300.0;           // cm per second: how fast a held particle follows the hand
-constexpr double topSpeed = 600.0;            // cm per second: nothing moves faster than this
-constexpr double restingWithin = 0.05;        // cm: resting cloth comes no further than this inside its distance from the body
-constexpr double partOfFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
-constexpr double planeGoodFor = 0.2;          // cm: how far a triangle moves before the planes under it are found again
-constexpr double planeGoodForAtMost = 2.0;    // cm: and at most; far from the body its distance is not known, only that it is some cm
-constexpr double facesAlike = 1.5;            // of 3: how far the way out at a place agrees with those at its triangle's corners
-constexpr double pulledLong = 1.5;            // times its length in the pattern: a side this long goes through the body, not round it
+constexpr double seamPull = 1000.0;     // cm per second squared: how fast a garment's seam that is furthest open gathers speed
+constexpr double leadSpeed = 300.0;     // cm per second: how fast a held particle follows the hand
+constexpr double topSpeed = 600.0;      // cm per second: nothing moves faster than this
+constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
+constexpr double partOfDistanceFromBody = 1.0 / 3.0;  // of how far particles keep from the skin: so near the cloth between them may come
+constexpr double planeGoodFor = 0.2;                  // cm: how far a triangle moves before the planes under it are found again
+constexpr double planeGoodForAtMost = 2.0;  // cm: and at most; far from the body its distance is not known, only that it is some cm
+constexpr double facesAlike = 1.5;          // of 3: how far the way out at a place agrees with those at its triangle's corners
+constexpr double pulledLong = 1.5;          // times its length in the pattern: a side this long goes through the body, not round it
 constexpr double ledWhenPulled =
     1.2;  // times as long as in the pattern: a side this long through the body leads one of its ends through it
 constexpr double deepInside =
@@ -1374,15 +1369,19 @@ double Solver::stiffnessBetween(uint32_t a,
     return std::max(one.middle + leansMore * one.lean * turned, (one.middle - std::abs(one.lean)) / 4.0);
 }
 
+double Solver::bendsBetween(uint32_t a,
+                            uint32_t b) const {
+    return sharpFoldCompliance / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffnessWarp));
+}
+
 // How a correction to a link is shared between its two ends: by their
 // lightness, less a little for a compliant link, which gives instead. Worked
 // out once per step, so that the many solves in it need no division.
-// `bending`: the link gives as the cloth folds, else as it stretches.
 void Solver::share(std::vector<Link>& links,
                    double stepSquared,
-                   bool bending) const {
+                   const auto& complianceOf) const {
     for (Link& link : links) {
-        const double compliance = bending ? bendsBetween(link.a, link.b) : m_behaviour.stretch;
+        const double compliance = complianceOf(link);
         const double wa = m_cloth.lightness[link.a];
         const double wb = m_cloth.lightness[link.b];
         const double whole = wa + wb + compliance / stepSquared;
@@ -1832,7 +1831,8 @@ void Solver::solve(std::span<const Hinge> hinges) {
 
 // A panel put under the floor goes up, as a whole and at rest, to stand on it.
 // Seams it was lifted away from are drawn closed again.
-void Solver::liftPlacedPanels(double floor) {
+void Solver::liftPlacedPanels(const Ground& ground) {
+    const double floor = ground.stopsAt();
     bool lifted = false;
     for (std::size_t p = 0; p < m_firstOf.size(); ++p) {
         if (m_put[p] == Put::No || m_firstOf[p] == none || standsStill(static_cast<uint32_t>(p))) {
@@ -1849,7 +1849,7 @@ void Solver::liftPlacedPanels(double floor) {
         if (!free || lowest >= floor) {
             continue;
         }
-        const double up = floor + fromBody() - lowest;
+        const double up = floor + clothDistanceFrom(ground) - lowest;
         for (std::size_t i = first; i < end; ++i) {
             m_cloth.at[i].y += up;
             m_cloth.speed[i] = {};
@@ -4723,7 +4723,7 @@ void Solver::restOnBody(std::span<const uint32_t> of,
                 m_contact.takeAlong(i, outward * depth);
             }
             // Cloth inside the body is not resting on it: it is pushed out, and not held, so that it can get out.
-            if (depth > fromBody()) {
+            if (depth > m_distanceFromBody) {
                 return;
             }
             m_cloth.pushedOut[i] = m_cloth.pushedOut[i] + outward * depth;
@@ -4763,7 +4763,7 @@ void Solver::restOnBody(std::span<const uint32_t> of,
 void Solver::findSkin(std::size_t piece,
                       const DistanceField& field) {
     std::vector<OverSkin>& all = m_overSkin[piece];
-    const double least = fromBody() * partOfFromBody;
+    const double least = m_distanceFromBody * partOfDistanceFromBody;
     if (std::ranges::none_of(all, [&](const OverSkin& one) { return isFoundAgain(one); })) {
         return;
     }
@@ -4816,7 +4816,7 @@ void Solver::findSkin(std::size_t piece,
                         // them can the cloth there come too near.
                         const double rounder =
                             share[0] * cornersAt[0] + share[1] * cornersAt[1] + share[2] * cornersAt[2] - contact.distance;
-                        if (elsewhere || (fromBody() - rounder > least + roundEnough)) {
+                        if (elsewhere || (m_distanceFromBody - rounder > least + roundEnough)) {
                             continue;
                         }
                         planes.push_back(
@@ -4953,8 +4953,8 @@ void Solver::findCaught() {
         }
         m_ledNow.push_back(i);
         m_caught[i] = std::max(m_caught[i], std::uint8_t{1});
-        const bool there =
-            m_skin->contact(m_cloth.at[i]).distance > fromBody() / 2.0 && dot(m_cloth.at[i] - m_cloth.at[one.by], one.out) > -nearlyBeside;
+        const bool there = m_skin->contact(m_cloth.at[i]).distance > m_distanceFromBody / 2.0 &&
+                           dot(m_cloth.at[i] - m_cloth.at[one.by], one.out) > -nearlyBeside;
         ++one.times;
         if (there || ++one.now > ledAtOnce || one.times > ledForAtMost) {
             one.by = none, one.now = 0;
@@ -4983,11 +4983,9 @@ void Solver::findCaught() {
     // Cloth that is pulled long has to get past the middle of an arm at once, or the skin puts it back: held to its room, it
     // stayed on the far side, twice as long as it was cut. Beside another layer it is held all the same, and so is cloth that
     // is only led or brought out: let go, a rolled sheet went through its own turns, and a cuff to and fro through a sleeve.
-    if (m_behaviour.collidesWithItself) {
-        for (std::size_t i = 0; i < m_caught.size(); ++i) {
-            if (m_caught[i] >= pulled) {
-                m_contact.letGoOf(i, m_caught[i] == pulledByItsSeam);
-            }
+    for (std::size_t i = 0; i < m_caught.size(); ++i) {
+        if (m_caught[i] >= pulled) {
+            m_contact.letGoOf(i, m_caught[i] == pulledByItsSeam);
         }
     }
     // A point of a seam is let go as a whole: held by its other side, it would stay caught.
@@ -6079,27 +6077,29 @@ void Solver::putOnRightSides() {
     }
 }
 
-// How far a particle there, nearer to the skin than fromBody(), keeps off it: in a gap between two parts of the body too
+// How far a particle there, nearer to the skin than m_distanceFromBody, keeps off it: in a gap between two parts of the body too
 // narrow for that on both sides, half of the gap. Asked for more, one would push it to the other and back for ever.
 double Solver::offSkinAt(const DistanceField& field,
                          Vec3 at) const {
     const Contact here = field.contact(at);
-    const Contact there = field.contact(at + here.outward * (fromBody() - here.distance));
-    if (there.distance >= fromBody() || dot(there.outward, here.outward) >= 0.0) {
-        return fromBody();
+    const Contact there = field.contact(at + here.outward * (m_distanceFromBody - here.distance));
+    if (there.distance >= m_distanceFromBody || dot(there.outward, here.outward) >= 0.0) {
+        return m_distanceFromBody;
     }
-    return std::max(0.0, (fromBody() + there.distance) / 2.0);
+    return std::max(0.0, (m_distanceFromBody + there.distance) / 2.0);
 }
 
-Solver::Now Solver::startStep(const Environment& around) {
-    const Body& body = around.body;
+Solver::Now Solver::startStep(const Environment& environment) {
+    const Body& body = environment.body;
+    m_distanceFromBody = clothDistanceFrom(body);
     m_lastStep = StepTimes{.particles = m_cloth.at.size(), .substeps = m_substeps};
     m_offCloth.assign(m_cloth.at.size(), 0.0F);
     m_outOfBody.assign(m_cloth.at.size(), 0.0F);
     m_lapFrom = std::chrono::steady_clock::now();
     const double h = stepSeconds / m_substeps;
-    const double standing = around.ground.stopsAt() + fromBody();  // how high a particle is that rests on the floor
-    liftPlacedPanels(around.ground.stopsAt());
+    const double standing =
+        environment.ground.stopsAt() + clothDistanceFrom(environment.ground);  // how high a particle is that rests on the floor
+    liftPlacedPanels(environment.ground);
 
     // What each particle could reach during this step: only that is looked at
     // in the sub-steps. How far a particle can get follows from how fast the
@@ -6111,12 +6111,13 @@ Solver::Now Solver::startStep(const Environment& around) {
         fastestNow = std::max(fastestNow, dot(v, v));
     }
     fastestNow = std::sqrt(fastestNow);
-    const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + (around.gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
+    const double reach =
+        m_distanceFromBody + 0.2 + 1.5 * stepSeconds * (fastestNow + (environment.gravity + (sewing() ? seamPull : 0.0)) * stepSeconds);
     // A body that was not there at the step before can have cloth inside it, as cloth that was put there. One that takes
     // another's place has moved, and pushes.
     const bool isShown = !m_clearance.empty() && !m_skin && body.field;
     m_clearance.assign(m_cloth.at.size(), outOfReach);
-    m_offSkin.assign(m_cloth.at.size(), fromBody());
+    m_offSkin.assign(m_cloth.at.size(), m_distanceFromBody);
     if (m_skin != body.field) {
         if (m_skin) {
             std::ranges::fill(m_skinIsFound, std::uint8_t{0});  // cloth made anew keeps where it was found: it goes on on the same body
@@ -6146,7 +6147,7 @@ Solver::Now Solver::startStep(const Environment& around) {
     // moves: what the grid of its distances allows.
     const DistanceField* const field = body.field.get();
     const double nearing = field ? std::max(1.0, std::numbers::sqrt3 * field->steepest()) : 1.0;
-    share(m_edges, h * h, false);
+    share(m_edges, h * h, [](const Link&) { return unstretchedLengthCompliance; });
     share(m_weaves, h * h);
     // What was carried into the body, or is under the floor, was put there. It
     // is put outside now, before speed is measured, so that it gains none.
@@ -6157,17 +6158,17 @@ Solver::Now Solver::startStep(const Environment& around) {
         if (field) {
             const Put put = m_put[m_cloth.panelOf[i]];
             double away = field->contact(m_cloth.at[i]).distance;
-            if (away < fromBody() - restingWithin && put == Put::Carried) {
-                putOutside(*field, m_cloth.at[i], fromBody());
+            if (away < m_distanceFromBody - restingWithin && put == Put::Carried) {
+                putOutside(*field, m_cloth.at[i], m_distanceFromBody);
                 away = field->contact(m_cloth.at[i]).distance;
             }
             if (away < reach) {
                 m_clearance[i] = away;
             }
             if (put != Put::No || isShown) {
-                m_comesOut[i] = away < fromBody() - restingWithin ? 1 : 0, m_led[i] = {};
+                m_comesOut[i] = away < m_distanceFromBody - restingWithin ? 1 : 0, m_led[i] = {};
             }
-            m_offSkin[i] = away < fromBody() ? offSkinAt(*field, m_cloth.at[i]) : fromBody();
+            m_offSkin[i] = away < m_distanceFromBody ? offSkinAt(*field, m_cloth.at[i]) : m_distanceFromBody;
         }
         if (m_cloth.at[i].y < standing - restingWithin) {
             m_cloth.at[i].y = standing;
@@ -6197,8 +6198,8 @@ Solver::Now Solver::startStep(const Environment& around) {
                   .standing = standing,
                   .touching = touching,
                   .reach = touching + lookedBeyond,
-                  .gravity = around.gravity,
-                  .airDrag = around.airDrag};
+                  .gravity = environment.gravity,
+                  .airDrag = environment.airDrag};
     const bool sewingBegins = sewing() && m_pulledFor == 0.0;
     if (sewingBegins) {
         m_garmentShut.assign(m_garmentOf.size(), 0);
@@ -6210,8 +6211,9 @@ Solver::Now Solver::startStep(const Environment& around) {
             }
         }
     }
-    share(m_folds, h * h, true);
-    share(m_seamFolds, h * h, true);
+    const auto foldCompliance = [&](const Link& fold) { return bendsBetween(fold.a, fold.b); };
+    share(m_folds, h * h, foldCompliance);
+    share(m_seamFolds, h * h, foldCompliance);
     share(m_bends, h * h);
     share(m_seamBends, h * h);
     for (Hinge& hinge : m_hinges) {
@@ -6225,7 +6227,7 @@ Solver::Now Solver::startStep(const Environment& around) {
     m_cloth.pressed.resize(m_cloth.at.size());
     listWhatTurns();
     // Cloth that goes on from a drape need not be sewn again: which of its garments is worn over which is told by the drape.
-    if (m_behaviour.collidesWithItself && (sewingBegins || !m_orderKnown)) {
+    if (sewingBegins || !m_orderKnown) {
         findWhatIsWornOver();
     }
     m_orderKnown = true;
@@ -6678,10 +6680,10 @@ void Solver::gainNoSpeedNearThrough(const Now& now) {
     }
 }
 
-void Solver::step(const Environment& around,
+void Solver::step(const Environment& environment,
                   const std::atomic<bool>* stop) {
     const CoresAwake awake;  // through all the parts of the step
-    const Now now = startStep(around);
+    const Now now = startStep(environment);
     // A watch of its own for each panel's part of the work.
     struct Laps {
         PartTimes& times;
@@ -6707,7 +6709,7 @@ void Solver::step(const Environment& around,
         if (stop && *stop) {
             return;
         }
-        if (m_behaviour.collidesWithItself && sub % roomEvery == 0) {
+        if (sub % roomEvery == 0) {
             markWrongSides();
             for (uint32_t panel = 0; panel < m_cloth.heldUp.size(); ++panel) {
                 m_cloth.heldUp[panel] = isHeldUp(panel) ? 1 : 0;
@@ -6734,7 +6736,7 @@ void Solver::step(const Environment& around,
             }
             m_contact.findCrossings(m_cloth);
             lap(StepPart::Crossings);
-            m_contact.moveOut(m_cloth, now.field, fromBody());
+            m_contact.moveOut(m_cloth, now.field, m_distanceFromBody);
             findNearThrough(sub == 0);
             lap(StepPart::MoveOut);
             m_contact.measureRoom(m_cloth, now.touching);
@@ -6770,29 +6772,25 @@ void Solver::step(const Environment& around,
             lap(StepPart::Layers);
             // What the lengths, folds and stitches asked for is not followed through cloth, and then cloth is
             // pushed off cloth, which is never the way through.
-            if (m_behaviour.collidesWithItself) {
-                joinPlaces();
-                m_contact.keepInRoom(m_cloth, m_joined, m_joinedEnds);
-                lap(StepPart::StayInRoom);
-                const bool lifted = looksForSkin && liftOffSkin();
-                lap(StepPart::Body);
-                pushApart();
-                putOnRightSides();
-                lap(StepPart::PushApart);
-                if (lifted) {
-                    putBack();
-                }
+            joinPlaces();
+            m_contact.keepInRoom(m_cloth, m_joined, m_joinedEnds);
+            lap(StepPart::StayInRoom);
+            const bool lifted = looksForSkin && liftOffSkin();
+            lap(StepPart::Body);
+            pushApart();
+            putOnRightSides();
+            lap(StepPart::PushApart);
+            if (lifted) {
+                putBack();
             }
             // After cloth is kept from cloth, so that it cannot put cloth back under the skin.
             if (looksForSkin) {
                 keepToPlanes();
             }
             lap(StepPart::Body);
-            if (m_behaviour.collidesWithItself) {
-                // That opens a seam pulled hard over other cloth, and one where several layers meet, as at a collar.
-                pullStitches(Pull::HoldWhatMet, now);
-                lap(StepPart::Stitches);
-            }
+            // That opens a seam pulled hard over other cloth, and one where several layers meet, as at a collar.
+            pullStitches(Pull::HoldWhatMet, now);
+            lap(StepPart::Stitches);
             if (pass == 1) {
                 break;  // the body and the floor come with what ends the sub-step
             }
@@ -6825,10 +6823,8 @@ void Solver::step(const Environment& around,
             laps.lap(StepPart::Speed);
         });
         takeSpeedOfOrder(now.h);
-        if (m_behaviour.collidesWithItself) {
-            m_contact.takeBounce(m_cloth, now.h), m_contact.moveTanglesAsOne(m_cloth),
-                m_contact.keepGoing(m_cloth, std::max(0.0, 1.0 - now.airDrag * now.h));
-        }
+        m_contact.takeBounce(m_cloth, now.h), m_contact.moveTanglesAsOne(m_cloth),
+            m_contact.keepGoing(m_cloth, std::max(0.0, 1.0 - now.airDrag * now.h));
         lap(StepPart::Speed);
         if (isAnySlowed()) {
             for (const std::vector<uint32_t>* some : {&m_strips, &m_borders}) {

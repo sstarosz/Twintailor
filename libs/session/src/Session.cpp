@@ -64,7 +64,7 @@ struct Session::State {
     bool prepared = false;       // the simulation was told to make the cloth ready that Play would start
     struct Starting {            // what that cloth depends on, beside where its mesh is arranged
         std::uint64_t mesh = 0;  // ClothMesher::made
-        sim::Environment around;
+        sim::Environment environment;
         std::vector<PanelId> inactive{}, frozen{};
         sim::Watched watched = sim::Watched::Nothing;
         friend bool operator==(const Starting&,

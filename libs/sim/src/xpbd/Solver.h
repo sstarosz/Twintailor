@@ -16,7 +16,7 @@
 // of that as its fabric is stiff (Fabric::stiffnessWarp): a box pleat's
 // face stands flat, and a flap held at one end sags as a beam of that
 // stiffness does. That push is weak where the cloth is folded right back, so
-// the far corners of two triangles are kept apart too (Behaviour::bend), which
+// the far corners of two triangles are kept apart too (sharpFoldCompliance), which
 // is strong on a sharp fold and nothing near flat.
 //
 // A crease held all the way is pressed sharp: the cloth turns along its line.
@@ -573,10 +573,9 @@ class Solver {
 public:
     Solver(const ClothMesh& mesh,
            const Drape& given,
-           Behaviour behaviour,
            const std::atomic<bool>* stop = nullptr);
 
-    void step(const Environment& around,
+    void step(const Environment& environment,
               const std::atomic<bool>* stop = nullptr);
     void pin(uint32_t panel,
              uint32_t point);
@@ -605,7 +604,6 @@ public:
     std::vector<std::vector<float>> watched(Watched what) const;
 
     // For a cloth that goes on from this one. A panel is its index in the mesh.
-    const Behaviour& behaviour() const { return m_behaviour; }
     std::span<const Vec3> speeds(std::size_t panel) const;  // of its particles; none where it has no cloth
     bool isDraped(std::size_t panel) const;
     void triedSoFar(double& eagerness,
@@ -749,7 +747,7 @@ private:
         double gravity = 0.0;                  // as Environment's
         double airDrag = 0.0;                  // as Environment's
     };
-    Now startStep(const Environment& around);
+    Now startStep(const Environment& environment);
     bool isHeldUp(uint32_t panel) const;
     bool isAnySlowed() const;  // whether slowBending() has anything to do
     void findCovered();
@@ -774,9 +772,9 @@ private:
     void takeSpeed(std::size_t piece,
                    const Now& now);  // from how far its particles have moved
 
-    // How far the cloth keeps from the floor and from the body:
-    // Behaviour::fromBody, or half its thickness if that is more.
-    double fromBody() const { return std::max(m_behaviour.fromBody, m_thickness / 2.0); }
+    // Particles are in the middle of the cloth, so thick cloth keeps them further away.
+    double clothDistanceFrom(const Body& body) const { return std::max(body.leastClothDistance, m_thickness / 2.0); }
+    double clothDistanceFrom(const Ground& ground) const { return std::max(ground.leastClothDistance, m_thickness / 2.0); }
     void bringOut(uint32_t i,
                   Vec3 outward,
                   double by);
@@ -786,16 +784,14 @@ private:
     // panel's fabric's along that way, and across a seam what two fabrics in a row are together.
     double stiffnessBetween(uint32_t a,
                             uint32_t b) const;
-    // How easily it folds there: Behaviour::bend, for its stiffness.
+    // How easily it folds there, for its stiffness.
     double bendsBetween(uint32_t a,
-                        uint32_t b) const {
-        return m_behaviour.bend / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffnessWarp));
-    }
+                        uint32_t b) const;
     static constexpr double stiffnessOf(double microNewtonMetres) { return microNewtonMetres * 10.0; }
-    void liftPlacedPanels(double floor);  // those put under the floor since the last step
+    void liftPlacedPanels(const Ground& ground);  // those put under the floor since the last step
     void share(std::vector<Link>& links,
                double stepSquared,
-               bool bending) const;
+               const auto& complianceOf) const;
     void share(std::vector<Weave>& weaves,
                double stepSquared) const;
     void solve(std::span<const Weave> weaves);
@@ -945,7 +941,7 @@ private:
     std::vector<float> m_offCloth, m_outOfBody;  // cm, of each particle over the latest step, for watched()
     std::chrono::steady_clock::time_point m_lapFrom;
 
-    Behaviour m_behaviour;
+    double m_distanceFromBody = 0.0;  // clothDistanceFrom() this step's body
     Particles m_cloth;
     SelfContact m_contact;
     std::vector<Vec3> m_searchFirstAt;  // searchFirst(), until the next step
