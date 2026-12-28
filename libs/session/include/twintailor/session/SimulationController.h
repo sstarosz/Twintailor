@@ -23,18 +23,14 @@ namespace twintailor::session {
 // What is told of the cloth (SimulationController::fetch).
 struct ClothNews {
     std::uint64_t version = 0;                   // goes up with every piece of news
-    std::uint64_t cloth = 0;                     // goes up with every start(), resume(), restore() and stop()
+    std::uint64_t cloth = 0;                     // goes up with every start(), setState() and stop()
     std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
-    sim::Placement positions;
-    sim::Going going;     // what it goes on with (sim::Simulator::going)
-    double time = 0.0_s;  // cloth time so far
-    bool sewing = false;
-    std::vector<std::uint32_t> draped;  // the mesh's panels whose cloth is draped (sim::Simulator::draped)
-    std::vector<sim::OpenSeam> open;    // the seams that could not close (sim::Simulator::openSeams)
-    bool failed = false;                // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
-    std::string problem;                // that error's words, if it was one (out of memory)
-    sim::StepTimes step;                // how long the latest step took to work out, part by part
-    std::uint64_t steps = 0;            // goes up with every step, of any cloth
+    sim::State state;
+    std::vector<sim::OpenSeam> open;  // the seams that could not close (sim::Simulator::openSeams)
+    bool failed = false;              // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
+    std::string problem;              // that error's words, if it was one (out of memory)
+    sim::StepTimes step;              // how long the latest step took to work out, part by part
+    std::uint64_t steps = 0;          // goes up with every step, of any cloth
     sim::Watched watching = sim::Watched::Nothing;  // as set by SimulationController::setWatched
     std::vector<std::vector<float>> watched;        // and what the latest step tells of it (sim::Simulator::watched); empty when nothing
     // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
@@ -56,23 +52,9 @@ public:
     void start(std::shared_ptr<const sim::ClothMesh> mesh,
                sim::Placement arranged,
                sim::Environment environment);
-    // A new cloth that is one draped before, as restore() puts it back: where
-    // there is no cloth to put it back into.
-    void resume(std::shared_ptr<const sim::ClothMesh> mesh,
-                sim::Placement positions,
-                double time,
-                bool sewing,
-                sim::Environment environment,
-                std::optional<std::vector<std::uint32_t>> draped = std::nullopt,
-                sim::Going going = {});
-    // The cloth as it was before (undo and redo): `positions` on `mesh`,
-    // `time` seconds on; `sewing`, `draped` and `going` (ClothNews) as they were then.
-    void restore(std::shared_ptr<const sim::ClothMesh> mesh,
-                 sim::Placement positions,
-                 double time,
-                 bool sewing,
-                 std::optional<std::vector<std::uint32_t>> draped = std::nullopt,
-                 sim::Going going = {});
+    // The cloth as it was at another moment (undo, redo, a file just opened), also where there is none now.
+    void setState(std::shared_ptr<const sim::ClothMesh> mesh,
+                  sim::State state);
     // The pattern changed, or panels were carried through space: the cloth is
     // carried over to the new mesh and stays draped; the panels in `moved` go
     // where they were carried, drape and all. One with nothing in `moved` that
@@ -119,7 +101,7 @@ public:
 
     // Copies the latest news into `into` if it is newer than what `into`
     // holds; returns whether it did. News of a cloth from before the latest
-    // start(), resume(), restore() or stop(), still on its way, is never handed out.
+    // start(), setState() or stop(), still on its way, is never handed out.
     bool fetch(ClothNews& into);
     // What the news tells of each particle from now on (sim::Watched), of this cloth and every later one. At once, of
     // the latest step, also while the cloth is paused.
@@ -140,10 +122,9 @@ private:
 
     // ---- Simulation lifecycle ----
 
-    // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
-    void take(sim::Simulator cloth,
-              std::shared_ptr<const sim::ClothMesh> mesh,
-              std::optional<Held> held = std::nullopt);
+    // The simulator was given the cloth of `mesh`: holds on to `held`, and tells of it.
+    void goOnWith(std::shared_ptr<const sim::ClothMesh> mesh,
+                  std::optional<Held> held = std::nullopt);
     void forget();  // no cloth, no mesh, nothing held
     void drop(const char* why);
 
@@ -171,7 +152,7 @@ private:
 
     const Threading m_threading;
     bool m_exists = false;
-    std::uint64_t m_asked = 0;  // which cloth was asked for last: counted by start(), resume(), restore() and stop()
+    std::uint64_t m_asked = 0;  // which cloth was asked for last: counted by start(), setState() and stop()
 
     // The cloth's own things: touched only by whoever runs the cloth.
     sim::Simulator m_simulator;

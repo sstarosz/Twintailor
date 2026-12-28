@@ -135,9 +135,9 @@ void clothOnItsOwnThread(MainWindow& window,
     perf::Frames fresh;
     perf::Frames same;
     const auto timed = [&] {
-        const double before = window.session().cloth().time;
+        const double before = window.session().cloth().state.time;
         const double one = perf::bestMilliseconds([&] { frame(window); }, 1);
-        (window.session().cloth().time > before ? fresh : same).add(one);
+        (window.session().cloth().state.time > before ? fresh : same).add(one);
     };
     const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (fresh.count() < 40 && std::chrono::steady_clock::now() < limit) {
@@ -781,7 +781,7 @@ int main(int argc,
             frame(window);
         }
         report.record("frame with a cloth step in it, 3D shown", 40.0, best(40));
-        report.expect(window.session().clothShown() && window.session().cloth().time > 1.0, "the cloth's time moves on");
+        report.expect(window.session().clothShown() && window.session().cloth().state.time > 1.0, "the cloth's time moves on");
         window.shelf()->simulate()->setChecked(false);
 
         // ---- The cloth on its own thread: the frame only picks up the news ----

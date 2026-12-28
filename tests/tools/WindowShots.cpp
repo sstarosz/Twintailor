@@ -346,7 +346,7 @@ int main(int argc,
             window.tick();
         }
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().time < 8.0; ++i) {
+        for (int i = 0; i < 2000 && window.session().cloth().state.time < 8.0; ++i) {
             window.tick();
         }
         window.shelf()->simulate()->setChecked(false);
@@ -373,7 +373,7 @@ int main(int argc,
             window.tick();
         }
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().time < 6.0; ++i) {
+        for (int i = 0; i < 2000 && window.session().cloth().state.time < 6.0; ++i) {
             window.tick();
         }
         window.shelf()->simulate()->setChecked(false);
@@ -425,7 +425,7 @@ int main(int argc,
         }
         const auto playUntil = [&](double time) {
             window.shelf()->simulate()->setChecked(true);
-            for (int i = 0; i < 2000 && window.session().cloth().time < time; ++i) {
+            for (int i = 0; i < 2000 && window.session().cloth().state.time < time; ++i) {
                 window.tick();
             }
             window.shelf()->simulate()->setChecked(false);

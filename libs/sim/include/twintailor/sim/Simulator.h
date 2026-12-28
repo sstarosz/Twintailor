@@ -14,7 +14,6 @@
 //
 // Lengths are cm, time is seconds, weight is grams.
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -25,6 +24,7 @@
 #include "twintailor/core/SceneState.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/sim/State.h"
 #include "twintailor/sim/Step.h"
 
 namespace twintailor::sim {
@@ -33,33 +33,6 @@ struct Environment;
 namespace xpbd {
 class Solver;
 }
-
-// What cloth has beside its places, without which it would slip as it is played on.
-struct Going {
-    // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
-    // too: what pulls and what holds it push a particle to and fro between sub-steps.
-    std::vector<std::vector<Vec3>> speeds;
-    // How much of its way out cloth that goes through cloth is moved, 1 at first: less and less while it does not come out.
-    double eagerness = 1.0;  // of a panel through itself; the rest of what came of it:
-    PushedOut pushedOut{};
-    // The same, panel by panel, of a part of it that is known to be on the wrong side; none: 1.
-    std::vector<double> eagernessOfParts{};
-    // Panel by panel, the least of it that was ever found on the wrong side, in square cm; infinite: none was. And how many
-    // times such a part was looked for in vain, was passed by since, and is still not looked for by several lines together.
-    std::vector<double> leastOfParts{};
-    std::array<int, 3> lookedForParts{};
-    // Where each particle was when near cloth was last searched for, and how many cm round all of them: how far a particle may go in
-    // a sub-step is known from that, and a tight seam goes as far as it may. None: it is searched for anew.
-    std::vector<std::vector<SearchedFrom>> searchedAt{};
-    double searchedWithin = 0.0;
-    // Panel by panel, the particles that their room beside other cloth stopped last: they go on as fast as the cloth beside them.
-    std::vector<std::vector<StoppedParticle>> stopped{};
-    // Of each panel, the one that names those it goes on with, as they go through each other; none: it goes on alone.
-    std::vector<std::optional<uint32_t>> goesWith{};
-    // Panel by panel, where each particle was when the skin under the cloth was last looked for. Cloth rests on what was found
-    // there: a tight skirt that finds it anew a little further on slips. None: it is looked for where the cloth is.
-    std::vector<std::vector<Vec3>> skinFoundAt{};
-};
 
 class Simulator {
 public:
@@ -80,23 +53,12 @@ public:
     bool empty() const { return m_solver == nullptr; }
     void clear();
 
-    // A cloth draped before, back as it was (undo brings a drape back): its
-    // particles where `positions` puts them, going on as `going` says, `time` seconds on. With
-    // `sewn` its seams count as closed already; else they are drawn in again,
-    // and the panels in `draped` (see draped()) keep their weight and friction
-    // meanwhile. Sewn, and with no list given, all of it counts as draped; one
-    // that a list leaves out never hung, and is sewn when it first takes part.
-    static Simulator resumed(const ClothMesh& mesh,
-                             const Placement& positions,
-                             double time,
-                             bool sewn,
-                             const std::vector<uint32_t>& draped,
-                             const Going& going = {});
-    static Simulator resumed(const ClothMesh& mesh,
-                             const Placement& positions,
-                             double time,
-                             bool sewn,
-                             const Going& going = {});
+    // The cloth as it was at another moment (undo, a file). Seams that were closed then stay closed. A panel that had
+    // not hung then is sewn when it first takes part.
+    // TODO: takes no mesh once the simulator is given its model apart.
+    void setState(const ClothMesh& mesh,
+                  const State& state);
+    void copyState(State& into) const;  // `into` keeps its memory from one step to the next
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.
@@ -162,9 +124,7 @@ public:
     void step(const Environment& environment,
               const std::atomic<bool>* stop = nullptr);
 
-    // Where the cloth is, and what it goes on with. resumed() takes both back.
     const Placement& positions() const;
-    void going(Going& into) const;
     double time() const;
     // How fast the fastest particle went over the last step, in cm per second, from where it was to where
     // it is: near zero once the cloth has come to rest.

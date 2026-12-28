@@ -388,7 +388,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     for (int i = 0; i < 240; ++i) {
         session.update();
     }
-    REQUIRE(!session.cloth().sewing);
+    REQUIRE(!session.cloth().state.sewing);
     EXPECT(seams({}).empty(), "closed, the seam is left undrawn");
     const std::vector<Lines> draped = seams({.seams = {seam}});
     REQUIRE(draped.size() == 1);
@@ -506,7 +506,8 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
         }
     }
     EXPECT(without.lines.back().points.size() == sides, "and the mesh's sides of that one alone");
-    EXPECT((session.cloth().time > 0.2 && session.shownMesh().panels.size() == 2U), "the hidden panel is still in the cloth, which runs");
+    EXPECT((session.cloth().state.time > 0.2 && session.shownMesh().panels.size() == 2U),
+           "the hidden panel is still in the cloth, which runs");
     const auto box = extentOf(session);
     REQUIRE(box);
     EXPECT(box->max.z < 0.0, "framing leaves the hidden panel out");

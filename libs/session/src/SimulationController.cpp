@@ -38,45 +38,18 @@ void SimulationController::start(std::shared_ptr<const sim::ClothMesh> mesh,
     hand([this, asked = ++m_asked, mesh = std::move(mesh), arranged = std::move(arranged), environment = std::move(environment)]() mutable {
         m_made = asked;
         m_environment = std::move(environment);
-        sim::Simulator cloth(*mesh, arranged);
-        take(std::move(cloth), std::move(mesh));
+        m_simulator = sim::Simulator(*mesh, arranged);
+        goOnWith(std::move(mesh));
     });
 }
 
-void SimulationController::resume(std::shared_ptr<const sim::ClothMesh> mesh,
-                                  sim::Placement positions,
-                                  double time,
-                                  bool sewing,
-                                  sim::Environment environment,
-                                  std::optional<std::vector<std::uint32_t>> draped,
-                                  sim::Going going) {
+void SimulationController::setState(std::shared_ptr<const sim::ClothMesh> mesh,
+                                    sim::State state) {
     m_exists = true;
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), positions = std::move(positions), time, sewing,
-          environment = std::move(environment), draped = std::move(draped), going = std::move(going)]() mutable {
+    hand([this, asked = ++m_asked, mesh = std::move(mesh), state = std::move(state)]() mutable {
         m_made = asked;
-        m_environment = std::move(environment);
-        sim::Simulator cloth = draped ? sim::Simulator::resumed(*mesh, positions, time, !sewing, *draped, going)
-                                      : sim::Simulator::resumed(*mesh, positions, time, !sewing, going);
-        take(std::move(cloth), std::move(mesh));
-    });
-}
-
-void SimulationController::restore(std::shared_ptr<const sim::ClothMesh> mesh,
-                                   sim::Placement positions,
-                                   double time,
-                                   bool sewing,
-                                   std::optional<std::vector<std::uint32_t>> draped,
-                                   sim::Going going) {
-    hand([this, asked = ++m_asked, mesh = std::move(mesh), positions = std::move(positions), time, sewing, draped = std::move(draped),
-          going = std::move(going)]() mutable {
-        m_made = asked;
-        if (m_simulator.empty()) {
-            publish();  // it failed before this was taken: told of under the new number, or never heard
-            return;
-        }
-        sim::Simulator cloth = draped ? sim::Simulator::resumed(*mesh, positions, time, !sewing, *draped, going)
-                                      : sim::Simulator::resumed(*mesh, positions, time, !sewing, going);
-        take(std::move(cloth), std::move(mesh));
+        m_simulator.setState(*mesh, state);
+        goOnWith(std::move(mesh));
     });
 }
 
@@ -91,8 +64,8 @@ void SimulationController::follow(std::shared_ptr<const sim::ClothMesh> mesh,
             }
             // The same mesh, its panels only carried: the same particle can be held still.
             const std::optional<Held> held = mesh == m_mesh ? m_held : std::nullopt;
-            sim::Simulator cloth = sim::Simulator::continued(*mesh, arranged, m_simulator, *m_mesh, moved);
-            take(std::move(cloth), std::move(mesh), held);
+            m_simulator = sim::Simulator::continued(*mesh, arranged, m_simulator, *m_mesh, moved);
+            goOnWith(std::move(mesh), held);
         },
         kind);
 }
@@ -108,10 +81,8 @@ void SimulationController::stop() {
     });
 }
 
-void SimulationController::take(sim::Simulator cloth,
-                                std::shared_ptr<const sim::ClothMesh> mesh,
-                                std::optional<Held> held) {
-    m_simulator = std::move(cloth);
+void SimulationController::goOnWith(std::shared_ptr<const sim::ClothMesh> mesh,
+                                    std::optional<Held> held) {
     m_mesh = std::move(mesh);
     m_held = held;
     if (m_held) {
@@ -393,16 +364,7 @@ void SimulationController::setWatched(sim::Watched watched) {
 }
 
 void SimulationController::tell(ClothNews& into) const {
-    into.positions = m_simulator.positions();
-    m_simulator.going(into.going);
-    into.time = m_simulator.time();
-    into.sewing = m_simulator.sewing();
-    into.draped.clear();
-    for (uint32_t panel = 0; panel < into.positions.size(); ++panel) {
-        if (m_simulator.isDraped(panel)) {
-            into.draped.push_back(panel);
-        }
-    }
+    m_simulator.copyState(into.state);
     into.step = m_simulator.lastStep();
     into.watching = m_watched;
     into.watched = m_simulator.watched(m_watched);

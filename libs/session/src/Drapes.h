@@ -8,8 +8,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
-#include "twintailor/sim/Simulator.h"
-#include "twintailor/sim/Layout.h"
+#include "twintailor/sim/State.h"
 
 namespace twintailor::sim {
 struct ClothMesh;
@@ -21,13 +20,9 @@ class Editor;
 
 struct Drape {
     std::shared_ptr<const sim::ClothMesh> mesh;
-    sim::Placement positions;
-    sim::Going going{};
-    double time = 0.0;
-    bool sewing = false;
-    std::vector<std::uint32_t> draped{};  // the mesh's panels whose cloth was draped
-    std::vector<PanelId> inactive;        // the panels that took no part in it
-    std::vector<PanelId> frozen{};        // and those that stood still in it
+    sim::State state;
+    std::vector<PanelId> inactive;  // the panels that took no part in it
+    std::vector<PanelId> frozen{};  // and those that stood still in it
 };
 
 class Drapes {

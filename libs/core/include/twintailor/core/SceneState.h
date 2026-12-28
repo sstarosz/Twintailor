@@ -67,13 +67,13 @@ struct DrapedPanel {
     // seams are closing. One that has not, as it was deactivated, is sewn when it
     // is activated. Files of version 0.2 say it only while seams were closing.
     bool draped = false;
-    double eagernessOfParts = 1.0;           // sim::Going::eagernessOfParts
-    std::optional<double> leastOfParts{};    // sim::Going::leastOfParts; none: infinite
+    double eagernessOfParts = 1.0;           // sim::SolverMemory::eagernessOfParts
+    std::optional<double> leastOfParts{};    // sim::SolverMemory::leastOfParts; none: infinite
     std::vector<Vec3> speed{};               // per particle, in cm per second; none: at rest
-    std::vector<SearchedFrom> searchedAt{};  // per particle, sim::Going::searchedAt; none: not known
-    std::vector<StoppedParticle> stopped{};  // sim::Going::stopped
-    std::optional<PanelId> goesWith{};       // sim::Going::goesWith
-    std::vector<Vec3> skinFoundAt{};         // per particle, sim::Going::skinFoundAt; none: not known
+    std::vector<SearchedFrom> searchedAt{};  // per particle, sim::SolverMemory::searchedAt; none: not known
+    std::vector<StoppedParticle> stopped{};  // sim::SolverMemory::stopped
+    std::optional<PanelId> goesWith{};       // sim::SolverMemory::goesWith
+    std::vector<Vec3> skinFoundAt{};         // per particle, sim::SolverMemory::skinFoundAt; none: not known
     friend bool operator==(const DrapedPanel&,
                            const DrapedPanel&) = default;
 };
@@ -81,10 +81,10 @@ struct DrapedPanel {
 struct SavedDrape {
     double time = 0.0_s;                  // cloth time
     bool sewing = false;                  // its seams were still closing
-    double eagerness = 1.0;               // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::Going)
+    double eagerness = 1.0;               // how hard cloth that goes through cloth was still pushed out, 0 to 1 (sim::SolverMemory)
     PushedOut pushedOut{};                // and what came of that
-    double searchedWithin = 0.0;          // sim::Going::searchedWithin
-    std::array<int, 3> lookedForParts{};  // sim::Going::lookedForParts
+    double searchedWithin = 0.0;          // sim::SolverMemory::searchedWithin
+    std::array<int, 3> lookedForParts{};  // sim::SolverMemory::lookedForParts
     std::vector<DrapedPanel> panels;
     friend bool operator==(const SavedDrape&,
                            const SavedDrape&) = default;

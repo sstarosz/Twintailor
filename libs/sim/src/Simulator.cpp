@@ -89,21 +89,6 @@ const std::vector<OpenSeam>& Simulator::openSeams() const {
 }
 bool Simulator::sound() const { return !m_solver || m_solver->sound(); }
 int Simulator::substeps() const { return m_solver ? m_solver->substeps() : 0; }
-void Simulator::going(Going& into) const {
-    if (!m_solver) {
-        into = {};
-        return;
-    }
-    into.speeds.resize(positions().size());
-    for (std::size_t p = 0; p < into.speeds.size(); ++p) {
-        into.speeds[p].assign_range(m_solver->speeds(p));
-    }
-    m_solver->triedSoFar(into.eagerness, into.pushedOut);
-    m_solver->parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
-    m_solver->searched(into.searchedAt, into.searchedWithin);
-    m_solver->wentOn(into.stopped, into.goesWith);
-    m_solver->skinFound(into.skinFoundAt);
-}
 const StepTimes& Simulator::lastStep() const {
     static const StepTimes none;
     return m_solver ? m_solver->lastStep() : none;
@@ -112,40 +97,63 @@ std::vector<std::vector<float>> Simulator::watched(Watched what) const {
     return m_solver ? m_solver->watched(what) : std::vector<std::vector<float>>{};
 }
 
-Simulator Simulator::resumed(const ClothMesh& mesh,
-                             const Placement& positions,
-                             double time,
-                             bool sewn,
-                             const Going& going) {
-    std::vector<uint32_t> draped(sewn ? mesh.panels.size() : 0);
-    std::ranges::iota(draped, uint32_t{0});
-    return resumed(mesh, positions, time, sewn, draped, going);
+namespace {
+
+void remember(xpbd::Solver& solver,
+              const SolverMemory& memory) {
+    solver.goOnTrying(memory.eagerness, memory.pushedOut);
+    solver.parts().remember(memory.eagernessOfParts, memory.leastOfParts, memory.lookedForParts);
+    solver.searchFirst(memory.searchedAt, memory.searchedWithin);
+    solver.goOnAsItWent(memory.stopped, memory.goesWith);
+    solver.findSkinFirst(memory.skinFoundAt);
 }
 
-Simulator Simulator::resumed(const ClothMesh& mesh,
-                             const Placement& positions,
-                             double time,
-                             bool sewn,
-                             const std::vector<uint32_t>& draped,
-                             const Going& going) {
-    const Drape start{
-        .at = positions, .speed = going.speeds, .put = std::vector<Put>(mesh.panels.size(), Put::Carried), .draped = draped, .time = time};
-    Simulator cloth(std::make_unique<xpbd::Solver>(mesh, start));
-    cloth.m_solver->goOnTrying(going.eagerness, going.pushedOut);
-    cloth.m_solver->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
-    cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
-    cloth.m_solver->goOnAsItWent(going.stopped, going.goesWith);
-    cloth.m_solver->findSkinFirst(going.skinFoundAt);
-    if (!sewn) {
-        return cloth;
-    }
-    cloth.m_solver->countAsSewn();
-    for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
-        if (!std::ranges::contains(draped, p)) {
-            cloth.m_solver->neverHung(p);
+void copyMemory(const xpbd::Solver& solver,
+                SolverMemory& into) {
+    solver.triedSoFar(into.eagerness, into.pushedOut);
+    solver.parts().remembered(into.eagernessOfParts, into.leastOfParts, into.lookedForParts);
+    solver.searched(into.searchedAt, into.searchedWithin);
+    solver.wentOn(into.stopped, into.goesWith);
+    solver.skinFound(into.skinFoundAt);
+}
+
+}  // namespace
+
+void Simulator::setState(const ClothMesh& mesh,
+                         const State& state) {
+    const Drape start{.at = state.positions,
+                      .speed = state.speeds,
+                      .put = std::vector<Put>(mesh.panels.size(), Put::Carried),
+                      .draped = state.draped,
+                      .time = state.time};
+    auto solver = std::make_unique<xpbd::Solver>(mesh, start);
+    remember(*solver, state.memory);
+    if (!state.sewing) {
+        solver->countAsSewn();
+        for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
+            if (!std::ranges::contains(state.draped, p)) {
+                solver->neverHung(p);
+            }
         }
     }
-    return cloth;
+    m_solver = std::move(solver);
+    m_waiting.clear();
+}
+
+void Simulator::copyState(State& into) const {
+    if (!m_solver) {
+        into = {};
+        return;
+    }
+    into.positions = m_solver->positions();
+    into.speeds.resize(into.positions.size());
+    for (std::size_t p = 0; p < into.speeds.size(); ++p) {
+        into.speeds[p].assign_range(m_solver->speeds(p));
+    }
+    into.time = m_solver->time();
+    into.sewing = m_solver->sewing();
+    into.draped = m_solver->draped();
+    copyMemory(*m_solver, into.memory);
 }
 
 Simulator Simulator::carried(const ClothMesh& mesh,
@@ -379,13 +387,9 @@ Simulator Simulator::continued(const ClothMesh& mesh,
     // Made anew the same, as after undo: what could not be pushed out before is not tried at full strength again, and
     // what is near what is as it was found.
     if (mesh == beforeMesh) {
-        Going going;
-        before.going(going);
-        cloth.m_solver->goOnTrying(going.eagerness, going.pushedOut);
-        cloth.m_solver->parts().remember(going.eagernessOfParts, going.leastOfParts, going.lookedForParts);
-        cloth.m_solver->searchFirst(going.searchedAt, going.searchedWithin);
-        cloth.m_solver->goOnAsItWent(going.stopped, going.goesWith);
-        cloth.m_solver->findSkinFirst(going.skinFoundAt);
+        SolverMemory memory;
+        copyMemory(*before.m_solver, memory);
+        remember(*cloth.m_solver, memory);
     }
     return cloth;
 }

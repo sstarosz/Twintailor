@@ -884,14 +884,14 @@ void askSewnOver(Case& made,
                  Bench& bench,
                  double gap,
                  int steps) {
-    const double from = bench.cloth().time();
+    const double from = bench.cloth().state.time();
     double shutAt = steps / 60.0;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) {
             shutAt = steps / 60.0;
         } else if (shutAt == steps / 60.0) {
-            shutAt = bench.cloth().time() - from;
+            shutAt = bench.cloth().state.time() - from;
         }
     }
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
@@ -1277,7 +1277,7 @@ Case lifting(double gap,
         if (bench.widestStitch() > 0.2) {
             shutAt = 3.0;
         } else if (shutAt == 3.0) {
-            shutAt = bench.cloth().time();
+            shutAt = bench.cloth().state.time();
         }
     }
     made.asked.push_back({"seconds until it is shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
@@ -1706,7 +1706,7 @@ Case fourApart(double gap,
         if (bench.widestStitch() > 0.2) {
             shutAt = 3.0;
         } else if (shutAt == 3.0) {
-            shutAt = bench.cloth().time();
+            shutAt = bench.cloth().state.time();
         }
     }
     double hole = 0.0;
@@ -1749,7 +1749,7 @@ void sewnTogether(const Setup& setup,
         if (bench.widestStitch() > 0.2) {
             shutAt = steps / 60.0;
         } else if (shutAt == steps / 60.0) {
-            shutAt = bench.cloth().time();
+            shutAt = bench.cloth().state.time();
         }
     }
     made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
@@ -1973,13 +1973,13 @@ Case band(double narrowing,
         bench.step();
         const double now = bench.middleOf(0).y;
         if (shutAt == 0.0) {
-            dashed = std::max(dashed, level - now - wayOf(gravity, bench.cloth().time()));
+            dashed = std::max(dashed, level - now - wayOf(gravity, bench.cloth().state.time()));
         }
         if (shutAt == 0.0 && bench.widestStitch() < 0.2) {
-            shutAt = bench.cloth().time(), from = now;
+            shutAt = bench.cloth().state.time(), from = now;
         }
         if (shutAt > 0.0 && went == seconds && from - now >= shows) {
-            went = bench.cloth().time() - shutAt;
+            went = bench.cloth().state.time() - shutAt;
         }
     }
     const bool holds = size < 1.0 && std::tan(steep) <= Fabric{}.friction;
@@ -2505,7 +2505,7 @@ Case atRest(Elsewhere what,
     Bench bench(setup, made, 480);
     if (what == Elsewhere::SeamsGivenUp) {
         // Till the solver says so, which is 3 s and more: the sheet lies still long before.
-        for (int i = 0; i < 600 && bench.cloth().sewing(); ++i) {
+        for (int i = 0; i < 600 && bench.cloth().state.sewing(); ++i) {
             bench.step();
         }
     } else {
@@ -3338,7 +3338,7 @@ void askCameOut(Case& made,
     for (int i = 0; i < steps; ++i) {
         bench.step();
         deepest = 0.0;
-        for (const std::vector<Vec3>& panel : bench.cloth().positions()) {
+        for (const std::vector<Vec3>& panel : bench.cloth().state.positions()) {
             for (const Vec3& each : panel) {
                 deepest = std::max(deepest, -sim::distanceTo(bench.body(), each));
             }
@@ -3346,7 +3346,7 @@ void askCameOut(Case& made,
         if (deepest > 0.1) {
             outAt = steps / 60.0;
         } else if (outAt == steps / 60.0) {
-            outAt = bench.cloth().time();
+            outAt = bench.cloth().state.time();
         }
     }
     made.asked.push_back({"deepest under the skin at the end", 0, deepest * 10.0, 1, "mm"});
@@ -3832,7 +3832,7 @@ public:
                 m_all += 3.0 * third;
             }
         }
-        m_before = bench.cloth().positions();
+        m_before = bench.cloth().state.positions();
     }
     // In cm, over the step that was just taken. All panels are of one fabric.
     double now() {
@@ -3844,7 +3844,7 @@ public:
                 sum += m_area[p][i] * ((at.y + m_before[p][i].y) / 2.0 + dot(went, went) / (2.0 * gravity));
             }
         }
-        m_before = m_bench.cloth().positions();
+        m_before = m_bench.cloth().state.positions();
         return sum / m_all;
     }
 

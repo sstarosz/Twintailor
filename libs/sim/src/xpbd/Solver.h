@@ -147,7 +147,7 @@ public:
     bool inVain() const { return m_inVain >= longInVain; }  // for a tenth of a second nothing was found to go back
     void nothingIsThrough();
     void tryAgain();
-    // What it knows from before, for cloth that is made again: Going's last three.
+    // What it knows from before, for cloth that is made again: SolverMemory's last three.
     void remembered(std::vector<double>& eager,
                     std::vector<double>& least,
                     std::array<int, 3>& looked) const {
@@ -610,20 +610,20 @@ public:
     void triedSoFar(double& eagerness,
                     PushedOut& pushed) const {
         m_contact.triedSoFar(eagerness, pushed);
-    }  // Going::eagerness, pushedOut
+    }  // SolverMemory::eagerness, pushedOut
     void goOnTrying(double eagerness,
                     const PushedOut& pushed) {
         m_contact.goOnTrying(eagerness, pushed);
     }
     void searched(std::vector<std::vector<SearchedFrom>>& at,
-                  double& within) const;  // Going::searchedAt
+                  double& within) const;  // SolverMemory::searchedAt
     void searchFirst(const std::vector<std::vector<SearchedFrom>>& at,
                      double within);  // in the next step, as it was searched then
     void wentOn(std::vector<std::vector<StoppedParticle>>& stopped,
-                std::vector<std::optional<uint32_t>>& goesWith) const;  // Going::stopped, goesWith
+                std::vector<std::optional<uint32_t>>& goesWith) const;  // SolverMemory::stopped, goesWith
     void goOnAsItWent(const std::vector<std::vector<StoppedParticle>>& stopped,
                       const std::vector<std::optional<uint32_t>>& goesWith);
-    void skinFound(std::vector<std::vector<Vec3>>& at) const;  // Going::skinFoundAt
+    void skinFound(std::vector<std::vector<Vec3>>& at) const;  // SolverMemory::skinFoundAt
     void findSkinFirst(const std::vector<std::vector<Vec3>>& at);
     const WrongParts& parts() const { return m_contact.parts(); }
     WrongParts& parts() { return m_contact.parts(); }
