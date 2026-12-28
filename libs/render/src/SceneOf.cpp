@@ -17,7 +17,8 @@
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Units.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
+#include "twintailor/sim/ClothSnapshot.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"
@@ -95,8 +96,8 @@ struct AlongEdge {
 };
 AlongEdge alongEdge(const session::Session& session,
                     const PanelEdge& edge) {
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const sim::ClothMesh& mesh = *session.shownCloth().mesh;
+    const sim::Placement& positions = session.shownCloth().positions;
     const sim::PanelMesh* panel = mesh.find(edge.panel);
     if (!panel || !session.panelShown(edge.panel)) {
         return {};
@@ -232,8 +233,8 @@ void addSeams(Scene& scene,
               const session::Session& session,
               const SceneOptions& options) {
     const Document& doc = session.document();
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const sim::ClothMesh& mesh = *session.shownCloth().mesh;
+    const sim::Placement& positions = session.shownCloth().positions;
     const auto pixel = static_cast<float>(options.pixel);
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() &&
@@ -320,8 +321,8 @@ void addPanelLines(Scene& scene,
     if (!options.selected || !session.panelShown(*options.selected)) {
         return;
     }
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const sim::ClothMesh& mesh = *session.shownCloth().mesh;
+    const sim::Placement& positions = session.shownCloth().positions;
     const sim::PanelMesh* panel = mesh.find(*options.selected);
     const PanelResult* shape = findBy(session.editor().shapes().panels, *options.selected, &PanelResult::panel);
     if (!panel || !shape) {
@@ -435,8 +436,8 @@ void addClothSpot(Scene& scene,
     if (!session.panelShown(spot.panel)) {
         return;
     }
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const sim::ClothMesh& mesh = *session.shownCloth().mesh;
+    const sim::Placement& positions = session.shownCloth().positions;
     const sim::PanelMesh* panel = mesh.find(spot.panel);
     if (!panel || panel->points.empty()) {
         return;
@@ -1063,8 +1064,8 @@ Scene sceneOf(const session::Session& session,
     }
 
     const Document& doc = session.document();
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const sim::ClothMesh& mesh = *session.shownCloth().mesh;
+    const sim::Placement& positions = session.shownCloth().positions;
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     // What the steps watch, if it is of the cloth shown now.
@@ -1109,11 +1110,12 @@ Scene sceneOf(const session::Session& session,
         const bool marked = instance && options.markInstances;
         surface.colour = marked ? instanceColour : colourOf(fabric.front);
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.
-        if (!session.panelActive(panel.panel)) {
+        const SimulationMode simulationMode = doc.contains(panel.panel) ? doc.get(panel.panel).simulationMode : SimulationMode::Active;
+        if (simulationMode == SimulationMode::Deactivated) {
             surface.colour.alpha = inactiveAlpha;
             surface.nearestOnly = true;
         }
-        const bool frozen = session.panelFrozen(panel.panel);
+        const bool frozen = simulationMode == SimulationMode::Frozen;
         if (frozen || selected) {
             const float alpha = surface.colour.alpha;
             surface.colour = !selected ? frozenColour : frozen ? selectedFrozenColour : selectedPanelColour;
@@ -1146,7 +1148,7 @@ Scene sceneOf(const session::Session& session,
         }
     }
     if (options.floorGrid) {
-        addFloor(scene, static_cast<float>(session.ground().height));
+        addFloor(scene, static_cast<float>(session.document().ground().height));
     }
     if (!wire.points.empty()) {
         scene.lines.push_back(std::move(wire));
@@ -1170,8 +1172,8 @@ std::optional<Bounds3> extentOf(const session::Session& session,
                                 const BodyShape* body) {
     std::optional<Bounds3> box =
         body && body->of == session.sharedBody() ? body->box : bounds(std::span<const Vec3>(session.shownBody().points));
-    const std::vector<sim::PanelMesh>& panels = session.shownMesh().panels;
-    const sim::Placement& positions = session.shownPositions();
+    const std::vector<sim::PanelMesh>& panels = session.shownCloth().mesh->panels;
+    const sim::Placement& positions = session.shownCloth().positions;
     for (std::size_t i = 0; i < positions.size() && i < panels.size(); ++i) {
         if (session.panelShown(panels[i].panel)) {
             for (const Vec3& p : positions[i]) {

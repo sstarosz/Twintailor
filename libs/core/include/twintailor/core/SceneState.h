@@ -12,19 +12,6 @@
 
 namespace twintailor {
 
-// The ground the cloth falls on.
-struct Ground {
-    bool on = true;
-    double height = 0.0_cm;
-    double leastClothDistance = 0.3_cm;  // not saved
-
-    static constexpr double lowestHeight = -500.0_cm, highestHeight = 500.0_cm;
-    // Where falling cloth stops. With the ground off that is far below, so that it does not fall for ever.
-    double stopsAt() const { return on ? height : -1000.0_cm; }
-    friend bool operator==(const Ground&,
-                           const Ground&) = default;
-};
-
 // Where a particle was when near cloth was last searched for, and how many cm further than round slow cloth: for what moves fast.
 struct SearchedFrom {
     Vec3 at{};
@@ -93,14 +80,10 @@ struct SavedDrape {
 // How the scene was left. Saved in the file beside the pattern, but no part of
 // the document: changing it is no undo step.
 struct SceneState {
-    std::vector<PanelId> inactive;  // panels deactivated: they take no part in the cloth
-    std::vector<PanelId> frozen{};  // panels that stand still, with other cloth resting on them; none of them is inactive
-    std::vector<PanelId> hidden;    // panels not drawn in space
+    std::vector<PanelId> hidden;  // panels not drawn in space
     std::vector<SeamId> hiddenSeams;
     std::vector<MeasurementId> hiddenMeasurements{};  // whose tapes are not drawn on the body
-    bool bodyHidden = false;                          // and so out of the simulation
     bool bodySeeThrough = false;
-    Ground ground;
     std::optional<SavedDrape> drape;  // none: the panels stand as they are arranged
     friend bool operator==(const SceneState&,
                            const SceneState&) = default;

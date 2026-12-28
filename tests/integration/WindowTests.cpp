@@ -74,7 +74,7 @@
 #include "twintailor/render/Renderer.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"

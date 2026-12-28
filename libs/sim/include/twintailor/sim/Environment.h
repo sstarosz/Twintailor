@@ -1,6 +1,6 @@
 #pragma once
 
-#include "twintailor/core/SceneState.h"
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Units.h"
 #include "twintailor/sim/Body.h"
 

@@ -21,7 +21,7 @@ struct BodySurface;
 
 namespace twintailor::sim {
 struct ClothMesh;
-struct State;
+struct ClothSnapshot;
 struct Obj;
 enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
@@ -108,7 +108,7 @@ public:
     // ---- The log of what is done (CrashReport.h) ----
     // From now on what is done here is noted in `file` before it is done:
     // commands (one that is previewed, once in its edit), undo and redo, the
-    // cloth, what is hidden, deactivated and frozen, and what update() has to tell.
+    // cloth, what is hidden, and what update() has to tell.
     // `heading` is the log's first line.
     void keepLog(std::string file,
                  std::string heading);
@@ -118,7 +118,7 @@ public:
     void endLog();
 
     // ---- Saving ----
-    // How the scene is now, for a file: what is hidden, deactivated and frozen, the body's
+    // How the scene is now, for a file: what is hidden, the body's
     // looks and the cloth as it hangs. None of it is an undo step.
     SceneState state() const;
     // Whether the document or that scene differs from what was last saved:
@@ -155,15 +155,9 @@ public:
     // again: nothing waits for a body that is no longer wanted.
     std::optional<double> bodyProgress() const;
     const BodySurface& bodySurface() const;
-    // Whether the cloth meets the body. A hidden body is out of the simulation.
-    void setBodyPresent(bool present);
-    bool bodyPresent() const;
     // Drawn so that cloth inside it shows; the simulation is the same.
     void setBodySeeThrough(bool seeThrough);
     bool bodySeeThrough() const;
-    // Saved with the scene, and no undo step.
-    void setGround(const Ground& ground);
-    const Ground& ground() const;
     // What the cloth's steps tell of each particle (sim::Watched), for the 3D view to colour the cloth by:
     // View > Developer. The program's for as long as it runs: not saved, and not undone.
     void setClothWatched(sim::Watched watched);
@@ -178,7 +172,7 @@ public:
     const std::shared_ptr<const BodySurface>& sharedBody() const;
     const BodySurface& shownBody() const { return *sharedBody(); }
 
-    // ---- Panels hidden, deactivated and frozen, seams and measurements hidden ----
+    // ---- Panels, seams and measurements hidden ----
     // None of this changes the document, is an undo step or starts a drape
     // again; it is saved with the file (state()). It is forgotten for a panel,
     // seam or measurement that is gone.
@@ -187,18 +181,6 @@ public:
                        bool shown);
     bool panelShown(PanelId panel) const;
     const std::vector<PanelId>& hiddenPanels() const;
-    // A deactivated panel takes no part in the cloth: it stays where it is,
-    // nothing touches it and its seams hold nothing (see sim::Simulator::leaveOut).
-    void setPanelActive(PanelId panel,
-                        bool active);
-    bool panelActive(PanelId panel) const;
-    const std::vector<PanelId>& inactivePanels() const;
-    // A frozen panel stands where it is, and other cloth rests on it (see sim::Simulator::leaveOut). It is one or the
-    // other: freezing a deactivated panel activates it, and deactivating a frozen one ends its freeze.
-    void setPanelFrozen(PanelId panel,
-                        bool frozen);
-    bool panelFrozen(PanelId panel) const;
-    const std::vector<PanelId>& frozenPanels() const;
     // A hidden seam has no lines in 3D; it sews as before.
     void setSeamShown(SeamId seam,
                       bool shown);
@@ -226,9 +208,8 @@ public:
     const ClothNews& cloth() const;
 
     // What to draw in space: the cloth when there is some, else the panels
-    // where they are arranged. The positions belong to that mesh.
-    const sim::ClothMesh& shownMesh() const;
-    const sim::Placement& shownPositions() const;
+    // where they are arranged, as cloth that has not moved yet. It always has a mesh.
+    const sim::ClothSnapshot& shownCloth() const;
     // Goes up whenever anything a 3D view draws has changed.
     std::uint64_t sceneVersion() const;
 
@@ -267,16 +248,16 @@ private:
     void clearCloth();                                     // no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
-    void putCloth(std::shared_ptr<const sim::State> state);
+    void showCloth(std::shared_ptr<const sim::ClothSnapshot> snapshot);
     bool clothAsSaved() const;
     void forgetTheGone();
-    void tellWhatTakesPart(PanelId changed);  // the cloth, that a panel was deactivated, frozen or neither
     // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.
     void catchUp();
     // The parts of update(): the body and what is gone; the mesh, the
-    // arrangement and the cloth, waiting for the mesh if `now`; the news.
+    // arrangement and the cloth; the news.
     void followBody();
-    void followShapes(bool now);
+    void followShapes();
+    void followArranged();  // another mesh or arrangement: what is shown has changed
     [[nodiscard]] std::optional<std::string> takeNews();
 
     Editor m_editor;

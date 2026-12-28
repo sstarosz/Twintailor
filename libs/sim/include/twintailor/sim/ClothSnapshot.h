@@ -40,8 +40,8 @@ struct SolverMemory {
     std::vector<std::vector<Vec3>> skinFoundAt{};
 };
 
-// The cloth at one moment. Its lists run parallel to ClothMesh::panels.
-struct State {
+// Its lists run parallel to ClothMesh::panels.
+struct ClothSnapshot {
     std::shared_ptr<const ClothMesh> mesh{};  // what the positions are positions of; none: there is no cloth
     Placement positions;
     // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
@@ -50,12 +50,18 @@ struct State {
     double time = 0.0_s;
     bool sewing = false;                  // whether seams are still being drawn closed
     std::vector<std::uint32_t> draped{};  // the panels that have hung: they keep their weight and friction while seams close
-    std::vector<PanelId> leftOut{};       // as they were in its last step (StepInput)
+    std::vector<PanelId> deactivated{};   // as they were in its last step (StepInput)
     std::vector<PanelId> frozen{};
     SolverMemory memory{};
 };
 
+// The cloth with these panels back where `arranged` has them, to be sewn to the others anew. The others keep their
+// drape, and all of it is at rest.
+ClothSnapshot resetPanels(const ClothSnapshot& cloth,
+                          const std::vector<PanelId>& panels,
+                          const Placement& arranged);
+
 // Of no cloth.
-inline const std::shared_ptr<const State> noState = std::make_shared<const State>();
+inline const std::shared_ptr<const ClothSnapshot> noCloth = std::make_shared<const ClothSnapshot>();
 
 }  // namespace twintailor::sim

@@ -69,9 +69,9 @@ std::vector<Placed> placesOf(const Document& doc,
 // while a corner is dragged: the last one made is shown until the next is done,
 // and the next is always made from the newest outlines.
 bool ClothMesher::remesh(const Editor& editor,
-                         bool now,
+                         Meshing when,
                          const KeptPanels& kept) {
-    const bool wait = now || m_threading == Threading::OneStepPerAdvance;
+    const bool wait = when == Meshing::Now || m_threading == Threading::OneStepPerAdvance;
     const Document& doc = editor.document();
     bool changed = takeIfMade(doc, wait);
     // A panel taken away must leave the mesh at once: everything that shows
@@ -180,7 +180,7 @@ bool ClothMesher::arrange(const Document& doc,
     if (!remeshed && places == m_places) {
         return false;
     }
-    m_arranged = sim::arranged(doc, *m_mesh);
+    m_arranged = std::make_shared<const sim::ClothSnapshot>(sim::ClothSnapshot{.mesh = m_mesh, .positions = sim::arranged(doc, *m_mesh)});
     m_places = std::move(places);
     return true;
 }
@@ -192,7 +192,7 @@ void ClothMesher::forget() {
     m_making = {};
     m_mesh = std::make_shared<const sim::ClothMesh>();
     m_meshed = {};
-    m_arranged.clear();
+    m_arranged = std::make_shared<const sim::ClothSnapshot>(sim::ClothSnapshot{.mesh = m_mesh, .positions = {}});
     m_places.clear();
     m_failed.reset();
     m_problem.reset();

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "twintailor/session/Threading.h"
+#include "twintailor/sim/ClothSnapshot.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
@@ -32,6 +33,8 @@ struct Placed {
                            const Placed&) = default;
 };
 
+enum class Meshing : std::uint8_t { InBackground, Now };
+
 // The panels that keep their particles in the next mesh (sim::MeshSettings::kept).
 struct KeptPanels {
     std::vector<PanelId> panels{};
@@ -42,10 +45,10 @@ class ClothMesher {
 public:
     explicit ClothMesher(Threading threading) : m_threading(threading) {}
 
-    // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
+    // Follows the outlines. Whether the mesh changed.
     // Made again too when a panel need not keep its particles any more.
     bool remesh(const Editor& editor,
-                bool now,
+                Meshing when,
                 const KeptPanels& kept = {});
     // The mesh of the outlines as they are, made at once. Throws if it cannot be.
     void make(const Editor& editor,
@@ -68,7 +71,8 @@ public:
 
     const std::shared_ptr<const sim::ClothMesh>& mesh() const { return m_mesh; }
     std::uint64_t made() const { return m_made; }  // how many meshes have been made
-    const sim::Placement& arranged() const { return m_arranged; }
+    // Never null; its mesh is mesh(), once arrange() has been called.
+    const std::shared_ptr<const sim::ClothSnapshot>& arranged() const { return m_arranged; }
     const std::vector<Placed>& places() const { return m_places; }  // where the panels stood as it was arranged
 
 private:
@@ -89,7 +93,8 @@ private:
     std::shared_ptr<const sim::ClothMesh> m_mesh = std::make_shared<const sim::ClothMesh>();
     Of m_meshed;
     std::uint64_t m_made = 0;
-    sim::Placement m_arranged;
+    std::shared_ptr<const sim::ClothSnapshot> m_arranged =
+        std::make_shared<const sim::ClothSnapshot>(sim::ClothSnapshot{.mesh = m_mesh, .positions = {}});
     std::vector<Placed> m_places;
     // A mesh being made in the background, and what it is made from.
     struct Making {

@@ -11,7 +11,7 @@
 #include "Expect.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Operations.h"
-#include "twintailor/session/SimulationController.h"
+#include "SimulationController.h"
 #include "twintailor/sim/Body.h"
 
 using namespace twintailor;

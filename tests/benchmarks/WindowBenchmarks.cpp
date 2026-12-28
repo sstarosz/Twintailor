@@ -35,7 +35,7 @@
 #include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/session/TableEdges.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"

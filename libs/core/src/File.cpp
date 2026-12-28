@@ -297,8 +297,7 @@ void write(std::string& out,
     }
 }
 
-// How the scene was left: a line for each thing deactivated ("frozen", the word
-// files have had for it), frozen ("still") or hidden, then the
+// How the scene was left: a line for each thing hidden, then the
 // drape: how many panels' cloth follows, "eager" and SavedDrape::eagerness if
 // that is not 1, "pushed" and SavedDrape::pushedOut once cloth was pushed out, "searched" and SavedDrape::searchedWithin if that is known,
 // "parts" and SavedDrape::lookedForParts if one is not 0,
@@ -311,12 +310,6 @@ void write(std::string& out,
 // when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
 void write(std::string& out,
            const SceneState& state) {
-    for (PanelId panel : state.inactive) {
-        add(out, "frozen {}\n", panel.value);
-    }
-    for (PanelId panel : state.frozen) {
-        add(out, "still {}\n", panel.value);
-    }
     for (PanelId panel : state.hidden) {
         add(out, "hidden {}\n", panel.value);
     }
@@ -326,14 +319,8 @@ void write(std::string& out,
     for (MeasurementId measurement : state.hiddenMeasurements) {
         add(out, "hiddenmeasure {}\n", measurement.value);
     }
-    if (state.bodyHidden) {
-        out += "body hidden\n";
-    }
     if (state.bodySeeThrough) {
         out += "body seethrough\n";
-    }
-    if (state.ground != Ground{}) {
-        add(out, "ground {} {}\n", state.ground.on ? "on" : "off", state.ground.height);
     }
     if (!state.drape) {
         return;
@@ -429,6 +416,12 @@ std::string toText(const Document& doc,
             out += '\n';
         }
     }
+    if (doc.bodyHidden()) {
+        out += "body hidden\n";
+    }
+    if (const Ground& ground = doc.ground(); ground != Ground{}) {
+        add(out, "ground {} {}\n", ground.on ? "on" : "off", ground.height);
+    }
     for (PanelId id : doc.panels()) {
         const Panel& panel = doc.get(id);
         add(out, "panel {} {} {:d} {} {} {}", id.value, quoted(panel.name), panel.construction, panel.at.x, panel.at.y, panel.angle);
@@ -446,6 +439,11 @@ std::string toText(const Document& doc,
         // Next to the body says nothing: it is what a panel is unless told.
         if (panel.wearOrder != 0) {
             add(out, "worn {}\n", panel.wearOrder);
+        }
+        if (panel.simulationMode == SimulationMode::Deactivated) {
+            add(out, "frozen {}\n", id.value);  // the word files have had for it
+        } else if (panel.simulationMode == SimulationMode::Frozen) {
+            add(out, "still {}\n", id.value);
         }
         if (panel.fabric) {
             add(out, "panelfabric {}\n", panel.fabric->value);
@@ -886,7 +884,7 @@ private:
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
             {"fabric", &Reader::readFabric},
-            {"frozen", &Reader::readInactive},
+            {"frozen", &Reader::readDeactivated},
             {"still", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
@@ -1276,17 +1274,11 @@ private:
         m_doc.setGrain(*m_panel, words.real());
     }
 
+    void readDeactivated(Words& words) { m_doc.setSimulationMode(knownPanel(words), SimulationMode::Deactivated); }
+    void readFrozen(Words& words) { m_doc.setSimulationMode(knownPanel(words), SimulationMode::Frozen); }
+
     // ---- How the scene was left ----
 
-    void readInactive(Words& words) {
-        m_state.inactive.push_back(knownPanel(words));
-        std::erase(m_state.frozen, m_state.inactive.back());
-    }
-    void readFrozen(Words& words) {
-        if (const PanelId panel = knownPanel(words); !std::ranges::contains(m_state.inactive, panel)) {
-            m_state.frozen.push_back(panel);
-        }
-    }
     void readHidden(Words& words) { m_state.hidden.push_back(knownPanel(words)); }
 
     void readHiddenSeam(Words& words) {
@@ -1308,7 +1300,7 @@ private:
     void readBody(Words& words) {
         const std::string how = words.word();
         if (how == "hidden") {
-            m_state.bodyHidden = true;
+            m_doc.hideBody();
         } else if (how == "seethrough") {
             m_state.bodySeeThrough = true;
         } else {
@@ -1321,14 +1313,14 @@ private:
         if (how != "on" && how != "off") {
             throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
         }
-        m_state.ground.on = how == "on";
-        if (words.done()) {
-            return;  // a file of 0.2 says no height
+        Ground ground{.on = how == "on"};
+        if (!words.done()) {  // a file of 0.2 says no height
+            ground.height = words.real();
         }
-        m_state.ground.height = words.real();
-        if (m_state.ground.height < Ground::lowestHeight || m_state.ground.height > Ground::highestHeight) {
+        if (ground.height < Ground::lowestHeight || ground.height > Ground::highestHeight) {
             throw Problem{std::format("the ground's height must be between {:g} and {:g} cm", Ground::lowestHeight, Ground::highestHeight)};
         }
+        m_doc.setGround(ground);
     }
 
     void readDrape(Words& words) {

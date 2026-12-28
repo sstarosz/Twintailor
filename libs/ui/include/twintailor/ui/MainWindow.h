@@ -202,6 +202,14 @@ private:
     ChoosingAvatar holdTheRest();
     void endChoosing();   // the preview goes, and the rest is as it was
     void stopChoosing();  // as Cancel, if an avatar is being chosen
+    void setSimulationMode(const std::vector<PanelId>& panels,
+                           SimulationMode simulationMode);
+    // Those of the panels that are frozen, or left out, move again.
+    void freeFrom(SimulationMode from,
+                  std::vector<PanelId> panels);
+    // All of them, or move again if all of them are so already.
+    void switchSimulationMode(const std::vector<PanelId>& panels,
+                              SimulationMode to);
     // Shows what came of a command or a change: the new state, or why not, in the
     // help line and on `field`. With `since`, how long it took, for View > Developer.
     bool answer(const std::expected<void, std::string>& done,

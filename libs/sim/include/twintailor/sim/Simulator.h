@@ -26,7 +26,7 @@
 #include "twintailor/core/Units.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
-#include "twintailor/sim/State.h"
+#include "twintailor/sim/ClothSnapshot.h"
 #include "twintailor/sim/Step.h"
 #include "twintailor/sim/StepInput.h"
 
@@ -65,9 +65,9 @@ public:
     const std::shared_ptr<const ClothMesh>& mesh() const { return m_mesh; }  // none while there is no cloth
 
     // The cloth as it was at another moment (undo, a file), on the mesh it had then. Seams that were closed then stay
-    // closed. A panel that had not hung then is sewn when it first takes part. A state with no mesh leaves no cloth.
-    void setState(const State& state);
-    void copyState(State& into) const;  // `into` keeps its memory from one step to the next
+    // closed. A panel that had not hung then is sewn when it first takes part. One with no mesh leaves no cloth.
+    void setSnapshot(const ClothSnapshot& snapshot);
+    void copySnapshot(ClothSnapshot& into) const;  // `into` keeps its memory from one step to the next
 
     // Holds a particle where it is now, for good; a hand that has hold of it
     // lets go. `panel` indexes the mesh's panels.

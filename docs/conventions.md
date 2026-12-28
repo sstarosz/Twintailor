@@ -26,7 +26,7 @@ with the reason stands above that one line.
 
 ## Names
 
-- Names are plain words for what a thing is (`shownMesh`, `clothSpot`, `sewingNow`), not abbreviations or pattern names.
+- Names are plain words for what a thing is (`shownCloth`, `clothSpot`, `sewingNow`), not abbreviations or pattern names.
 - A field that needs a comment to say what it is has the wrong name. One concept has one name everywhere: `leastClothDistance`, not `gap` here and
   `fromBody` there.
 

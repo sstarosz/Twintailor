@@ -305,9 +305,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     simulation->addWidget(m_groundHeight, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(m_groundHeight, &ValueField::typed, this, &AttributeEditor::groundHeightTyped);
-    connect(m_groundHeight, &ValueField::dragged, this, [this](double value, session::DragPhase) {
+    connect(m_groundHeight, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
         m_ground.height = value;
-        emit groundChosen(m_ground);
+        emit groundDragged(m_ground, phase);
     });
     m_simulationSection->setVisible(false);
     column->addWidget(m_simulationSection);

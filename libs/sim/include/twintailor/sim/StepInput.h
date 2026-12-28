@@ -27,7 +27,7 @@ struct StepInput {
     std::optional<Hold> hold;
     // These stay exactly where they are: nothing touches them and their seams hold nothing. Taken back, a panel carries
     // on from there, and its seams are drawn closed again where they are open.
-    std::vector<PanelId> leftOut;
+    std::vector<PanelId> deactivated;
     std::vector<PanelId> frozen;  // these stand still too, but other cloth rests on them and hangs from their seams
     friend bool operator==(const StepInput&,
                            const StepInput&) = default;

@@ -818,8 +818,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   with the file, and after an undo or redo to a state where the panel has no
   cloth it starts flat when mended. A wrap changed while the panel has no cloth
   is not bent into the waiting drape.
-- Hiding, deactivating or freezing is not an undo step; a panel or seam deleted and
-  brought back by undo is shown and active.
+- Hiding is not an undo step; a panel or seam deleted and brought back by undo is shown.
   A panel activated again where cloth has moved into it is pushed apart from it
   at once, which can jolt.
 

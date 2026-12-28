@@ -71,12 +71,4 @@ std::optional<double> AvatarBody::progress() const {
     return static_cast<double>(m_progress->done.load());
 }
 
-bool AvatarBody::showInstead(std::shared_ptr<const BodySurface> other) {
-    if (m_instead == other) {
-        return false;
-    }
-    m_instead = std::move(other);
-    return true;
-}
-
 }  // namespace twintailor::session

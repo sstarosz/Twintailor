@@ -50,7 +50,7 @@ public:
     explicit TableView(QWidget* parent = nullptr);
     // What to show, and with which tool: another tool than before drops what was half done.
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it. `inactive` are the
-    // deactivated panels (Session::inactivePanels), drawn faded; `frozen` the frozen ones, drawn frosted.
+    // deactivated panels (SimulationMode::Deactivated), drawn faded; `frozen` the frozen ones, drawn frosted.
     void show(const Document& doc,
               const Result& shapes,
               std::optional<PanelId> selected,

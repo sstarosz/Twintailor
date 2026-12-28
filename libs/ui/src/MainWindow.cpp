@@ -49,7 +49,8 @@
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
+#include "twintailor/sim/ClothSnapshot.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Mesh.h"
@@ -326,8 +327,11 @@ MainWindow::MainWindow(session::Threading threading,
 }
 
 void MainWindow::showBody(bool shown) {
-    m_session.setBodyPresent(shown);
-    m_outliner->showBody(bodyNow());
+    if (shown) {
+        answer(m_session.run(session::ShowBody{}));
+    } else {
+        answer(m_session.run(session::HideBody{}));
+    }
     tick();
 }
 
@@ -341,9 +345,10 @@ void MainWindow::showBodySeeThrough(bool seeThrough) {
 }
 
 void MainWindow::setGround(const Ground& ground) {
-    m_session.setGround(ground);
-    refresh();
-    tick();
+    if (ground != m_session.document().ground()) {
+        answer(m_session.run(session::SetGround{ground}));
+        tick();
+    }
 }
 
 void MainWindow::chooseSetting(Outliner::Setting setting) {
@@ -376,7 +381,7 @@ void MainWindow::showSpace() {
     m_space->show(m_session, choosing ? Tool::Select : m_drafting.tool(),
                   {.selected = choosing ? std::nullopt : m_drafting.selection().panel,
                    .others = choosing ? std::vector<PanelId>{} : m_drafting.selection().others,
-                   .body = m_session.bodyPresent(),
+                   .body = !m_session.document().bodyHidden(),
                    .floorGrid = m_floorGridAction->isChecked(),
                    .mesh = m_shelf->mesh()->isChecked(),
                    .seams = choosing ? std::vector<SeamId>{} : m_drafting.selection().seams,
@@ -393,7 +398,7 @@ void MainWindow::showSpace() {
 Outliner::Body MainWindow::bodyNow() const {
     const std::shared_ptr<const Avatar>& avatar = m_session.document().avatar();
     return {.name = avatar ? QString::fromStdString(avatar->name) : QString(),
-            .shown = m_session.bodyPresent(),
+            .shown = !m_session.document().bodyHidden(),
             .ready = m_session.bodyReady(),
             .seeThrough = m_session.bodySeeThrough()};
 }
@@ -483,11 +488,12 @@ void MainWindow::tick() {
         refresh();
     }
     showSpace();
-    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().state->time) : std::nullopt,
-                      m_session.clothShown() && m_session.cloth().state->sewing);
+    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().snapshot->time) : std::nullopt,
+                      m_session.clothShown() && m_session.cloth().snapshot->sewing);
     showPreparing(m_session.bodyProgress());
     m_outliner->showBody(bodyNow());
-    m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.inactivePanels(), m_session.frozenPanels());
+    m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.document().panels(SimulationMode::Deactivated),
+                                m_session.document().panels(SimulationMode::Frozen));
     m_outliner->showSeamStates(m_session.hiddenSeams());
     m_outliner->showMeasurementStates(m_session.hiddenMeasurements());
     // The menu's item is the eye on "Measurements": ticked while any is shown.
@@ -534,13 +540,13 @@ void MainWindow::showDeveloper() {
     std::optional<session::FrameTimes::Cloth> cloth;
     if (m_session.clothShown()) {
         std::size_t particles = 0;
-        for (const sim::PanelMesh& panel : m_session.cloth().state->mesh->panels) {
+        for (const sim::PanelMesh& panel : m_session.cloth().snapshot->mesh->panels) {
             particles += panel.points.size();
         }
         cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.cloth().step.whole(),
                                            .particles = particles,
                                            .running = m_session.simulating(),
-                                           .sewing = m_session.cloth().state->sewing};
+                                           .sewing = m_session.cloth().snapshot->sewing};
     }
     m_developer->showTimes(m_frameTimes, cloth);
     const session::ClothNews& news = m_session.cloth();
@@ -572,6 +578,27 @@ void MainWindow::showMeshCounts() {
             static_cast<std::size_t>(chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel));
     }
     m_attributes->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
+}
+
+void MainWindow::setSimulationMode(const std::vector<PanelId>& panels,
+                                   SimulationMode simulationMode) {
+    answer(m_session.run(session::SetSimulationMode{panels, simulationMode}));
+    tick();
+}
+
+void MainWindow::freeFrom(SimulationMode from,
+                          std::vector<PanelId> panels) {
+    std::erase_if(panels, [&](PanelId panel) { return m_session.document().get(panel).simulationMode != from; });
+    setSimulationMode(panels, SimulationMode::Active);
+}
+
+void MainWindow::switchSimulationMode(const std::vector<PanelId>& panels,
+                                      SimulationMode to) {
+    if (std::ranges::all_of(panels, [&](PanelId panel) { return m_session.document().get(panel).simulationMode == to; })) {
+        setSimulationMode(panels, SimulationMode::Active);
+    } else {
+        setSimulationMode(panels, to);
+    }
 }
 
 bool MainWindow::answer(const std::expected<void, std::string>& done,
@@ -661,7 +688,7 @@ void MainWindow::refresh() {
     }
     std::optional<AttributeEditor::Settings> settings;
     if (m_settingChosen && std::holds_alternative<Outliner::Simulation>(*m_settingChosen)) {
-        settings = AttributeEditor::SimulationNow{.ground = m_session.ground()};
+        settings = AttributeEditor::SimulationNow{.ground = m_session.document().ground()};
     }
     if (const std::optional<FabricId> fabric = chosenFabric()) {
         settings = doc.get(*fabric);
@@ -669,7 +696,7 @@ void MainWindow::refresh() {
     m_attributes->show(doc, shapes, selected, m_viewUntil, seams, settings, m_drafting.selection().others);
     m_table->show(doc, m_viewUntil ? m_past : shapes, selected, m_drafting.selection().corners, m_drafting.tool(),
                   m_drafting.selection().others, seams, m_drafting.mode(), m_drafting.selection().edges, m_drafting.selection().lines,
-                  m_session.inactivePanels(), m_session.frozenPanels());
+                  doc.panels(SimulationMode::Deactivated), doc.panels(SimulationMode::Frozen));
     lightPointedLayer();
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
@@ -1051,6 +1078,8 @@ void MainWindow::connectParts() {
     connect(m_shelf, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
     connect(m_outliner, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(m_attributes, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
+    connect(m_attributes, &AttributeEditor::groundDragged, this,
+            [this](const Ground& ground, session::DragPhase phase) { dragField(phase, session::SetGround{ground}); });
     connect(m_attributes, &AttributeEditor::groundHeightTyped, this, [this](const QString& text) {
         onceShown([this, text] {
             ValueField* field = m_attributes->groundHeight();
@@ -1058,7 +1087,7 @@ void MainWindow::connectParts() {
             if (!value) {
                 return;
             }
-            Ground ground = m_session.ground();
+            Ground ground = m_session.document().ground();
             ground.height = *asNumber(*value);
             if (!field->limits().allows(ground.height)) {
                 field->refuse("The ground's height " + QString::fromStdString(field->limits().rule()));
@@ -1213,7 +1242,7 @@ void MainWindow::connectParts() {
         if (m_choosing) {
             return;
         }
-        if (const std::optional<Vec2> flat = render::flatOf(m_session.shownMesh(), hit)) {
+        if (const std::optional<Vec2> flat = render::flatOf(*m_session.shownCloth().mesh, hit)) {
             m_drafting.setClothSpot(session::ClothSpot{hit.panel, *flat});
         }
     });
@@ -1694,18 +1723,18 @@ void MainWindow::connectParts() {
         tick();
     });
     connect(m_outliner, &Outliner::panelActiveChanged, this, [this, withIt](PanelId panel, bool active) {
-        for (const PanelId each : withIt(panel)) {
-            m_session.setPanelActive(each, active);
+        if (active) {
+            freeFrom(SimulationMode::Deactivated, withIt(panel));
+        } else {
+            setSimulationMode(withIt(panel), SimulationMode::Deactivated);
         }
-        refresh();  // the table draws a deactivated panel faded
-        tick();
     });
     connect(m_outliner, &Outliner::panelFrozenChanged, this, [this, withIt](PanelId panel, bool frozen) {
-        for (const PanelId each : withIt(panel)) {
-            m_session.setPanelFrozen(each, frozen);
+        if (frozen) {
+            setSimulationMode(withIt(panel), SimulationMode::Frozen);
+        } else {
+            freeFrom(SimulationMode::Frozen, withIt(panel));
         }
-        refresh();  // the table draws a frozen panel frosted
-        tick();
     });
     connect(m_outliner, &Outliner::seamShownChanged, this, [this](SeamId seam, bool shown) {
         m_session.setSeamShown(seam, shown);
@@ -1840,12 +1869,7 @@ void MainWindow::buildMenus() {
             say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
             return;
         }
-        const bool active = std::ranges::none_of(panels, [this](PanelId panel) { return m_session.panelActive(panel); });
-        for (const PanelId panel : panels) {
-            m_session.setPanelActive(panel, active);
-        }
-        refresh();  // the table draws a deactivated panel faded
-        tick();
+        switchSimulationMode(panels, SimulationMode::Deactivated);
     })->setObjectName("deactivatePanels");
     item(view, "Freeze or unfreeze the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_F), this, [this] {
         const std::vector<PanelId> panels = m_drafting.selection().panels();
@@ -1853,12 +1877,7 @@ void MainWindow::buildMenus() {
             QToolTip::showText(QCursor::pos(), "Select a panel first, then freeze it.", this);
             return;
         }
-        const bool freeze = !std::ranges::all_of(panels, [this](PanelId panel) { return m_session.panelFrozen(panel); });
-        for (const PanelId panel : panels) {
-            m_session.setPanelFrozen(panel, freeze);
-        }
-        refresh();  // the table draws a frozen panel frosted
-        tick();
+        switchSimulationMode(panels, SimulationMode::Frozen);
     })->setObjectName("freezePanels");
     view->addSeparator();
     m_seeThroughAction = switchItem(view, "See-through body", "seeThroughBody", m_session.bodySeeThrough(), {}, this,

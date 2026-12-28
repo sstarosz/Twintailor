@@ -38,7 +38,7 @@ bool Simulator::step(const StepInput& input) {
         return false;
     }
     if (!m_unchanged || m_unchanged->input != input) {
-        leaveOut(input.leftOut, input.frozen);
+        leaveOut(input.deactivated, input.frozen);
         hold(input.hold);
         m_unchanged = Unchanged{.input = input};
     }
@@ -136,35 +136,35 @@ void copyMemory(const xpbd::Solver& solver,
 
 }  // namespace
 
-void Simulator::setState(const State& state) {
-    if (!state.mesh) {
+void Simulator::setSnapshot(const ClothSnapshot& snapshot) {
+    if (!snapshot.mesh) {
         clear();
         return;
     }
-    const ClothMesh& mesh = *state.mesh;
-    const Drape start{.at = state.positions,
-                      .speed = state.speeds,
+    const ClothMesh& mesh = *snapshot.mesh;
+    const Drape start{.at = snapshot.positions,
+                      .speed = snapshot.speeds,
                       .put = std::vector<Put>(mesh.panels.size(), Put::Carried),
-                      .draped = state.draped,
-                      .time = state.time};
+                      .draped = snapshot.draped,
+                      .time = snapshot.time};
     auto solver = std::make_unique<xpbd::Solver>(mesh, start);
-    remember(*solver, state.memory);
-    if (!state.sewing) {
+    remember(*solver, snapshot.memory);
+    if (!snapshot.sewing) {
         solver->countAsSewn();
         for (uint32_t p = 0; p < mesh.panels.size(); ++p) {
-            if (!std::ranges::contains(state.draped, p)) {
+            if (!std::ranges::contains(snapshot.draped, p)) {
                 solver->neverHung(p);
             }
         }
     }
     m_solver = std::move(solver);
-    m_mesh = state.mesh;
+    m_mesh = snapshot.mesh;
     m_waiting.clear();
     m_unchanged.reset();
-    leaveOut(state.leftOut, state.frozen);
+    leaveOut(snapshot.deactivated, snapshot.frozen);
 }
 
-void Simulator::copyState(State& into) const {
+void Simulator::copySnapshot(ClothSnapshot& into) const {
     if (!m_solver) {
         into = {};
         return;
@@ -178,11 +178,11 @@ void Simulator::copyState(State& into) const {
     into.time = m_solver->time();
     into.sewing = m_solver->sewing();
     into.draped = m_solver->draped();
-    into.leftOut.clear();
+    into.deactivated.clear();
     into.frozen.clear();
     for (std::size_t p = 0; p < m_mesh->panels.size(); ++p) {
         if (m_solver->isLeftOut(p)) {
-            into.leftOut.push_back(m_mesh->panels[p].panel);
+            into.deactivated.push_back(m_mesh->panels[p].panel);
         } else if (m_solver->isFrozen(p)) {
             into.frozen.push_back(m_mesh->panels[p].panel);
         }

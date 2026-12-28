@@ -184,6 +184,17 @@ void Document::setWearOrder(PanelId panel,
     entry(panel).panel.wearOrder = order;
 }
 
+void Document::setSimulationMode(PanelId panel,
+                                 SimulationMode simulationMode) {
+    entry(panel).panel.simulationMode = simulationMode;
+}
+
+std::vector<PanelId> Document::panels(SimulationMode that) const {
+    std::vector<PanelId> found = panels();
+    std::erase_if(found, [&](PanelId panel) { return get(panel).simulationMode != that; });
+    return found;
+}
+
 void Document::remove(PanelId panel) {
     if (drop(m_panels, panel) == 0) {
         unknown("panel");

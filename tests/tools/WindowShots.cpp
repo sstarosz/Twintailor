@@ -37,7 +37,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/Application.h"
 #include "twintailor/ui/AttributeEditor.h"

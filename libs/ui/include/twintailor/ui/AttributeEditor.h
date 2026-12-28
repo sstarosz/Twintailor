@@ -104,8 +104,10 @@ public:
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
-    // The ground switched on or off, and its height typed or pulled.
+    // The ground switched on or off, and its height pulled or typed.
     void groundChosen(twintailor::Ground ground);
+    void groundDragged(twintailor::Ground ground,
+                       twintailor::session::DragPhase phase);
     void groundHeightTyped(const QString& text);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel,

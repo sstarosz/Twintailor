@@ -733,7 +733,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   which hides it in the 3D view only (it is still simulated), and a button that
   deactivates it: it stays where it is, seen through,
   nothing touches it and its seams hold nothing, until it is activated again.
-  Neither changes the pattern or is an undo step; both are saved with the file,
+  Both are saved with the file; deactivating is an undo step, hiding is not,
   so a part of a garment simulated and then deactivated stays as it was.
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
@@ -747,7 +747,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   drape the shirt, freeze it, then sew the skirt over it. Changing what is sewn to
   it leaves it exactly as it is. The same button or key
   unfreezes it, and it moves again from where it is. A frozen panel is drawn
-  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is not
+  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is
   an undo step and is saved with the file. A panel is either frozen or
   deactivated: freezing a deactivated one activates it. For cloth that other
   cloth lies on, freeze it: deactivated, even for a moment, it lets that cloth
@@ -1014,7 +1014,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   file differs from what you see, and closing the window, New, Open and a
   sample ask first (Save, Don't Save, Cancel). Whatever the file holds counts,
   the cloth too: playing or pulling it shows "*". Undone, or put back, counts
-  as saved. Hiding, deactivating, freezing and the body's looks are not undo steps. Not
+  as saved. Hiding a panel and seeing through the body are not undo steps; hiding the body is. Not
   in the file, so no "*": the selection, the tool, the cameras and which views
   are shown. Save first takes what is typed in a field, as a click anywhere
   else does, and writes the new file beside the old one and puts it on the disk

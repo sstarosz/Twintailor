@@ -1,4 +1,5 @@
-#include "twintailor/session/SimulationController.h"
+#include "SimulationController.h"
+#include "twintailor/session/Editor.h"
 #include "twintailor/sim/Environment.h"
 
 #include <algorithm>
@@ -10,7 +11,7 @@
 
 namespace twintailor::session {
 
-SimulationController::SimulationController(Threading threading) : m_threading(threading) {
+SimulationController::SimulationController(Threading threading) : m_threading(threading), m_mesher(threading) {
     if (m_threading == Threading::OwnThread) {
         m_thread = std::thread([this] { work(); });
     }
@@ -29,6 +30,98 @@ SimulationController::~SimulationController() {
 }
 
 // ---- Simulation lifecycle ------------------------------------------------------------------------------------------
+
+void SimulationController::setDocument(const Editor& editor) {
+    const KeptPanels kept = keptPanels(editor);
+    remesh(editor, Meshing::InBackground, kept);
+    giveToCloth(editor, kept);
+}
+
+void SimulationController::setDocumentNow(const Editor& editor) {
+    const KeptPanels kept = keptPanels(editor);
+    remesh(editor, Meshing::Now, kept);
+    giveToCloth(editor, kept);
+}
+
+void SimulationController::setDocument(const Editor& editor,
+                                       std::shared_ptr<const sim::ClothSnapshot> snapshot) {
+    // It is put on a mesh of the same outlines: made now, not in the background.
+    const KeptPanels kept{.panels = editor.document().panels(SimulationMode::Frozen), .before = snapshot->mesh};
+    remesh(editor, Meshing::Now, kept);
+    setSnapshot(std::move(snapshot));
+    giveToCloth(editor, kept);
+}
+
+void SimulationController::makeMesh(const Editor& editor,
+                                    std::shared_ptr<const sim::ClothMesh> before) {
+    m_mesher.make(editor, {.panels = editor.document().panels(SimulationMode::Frozen), .before = std::move(before)});
+    m_mesher.arrange(editor.document(), true);
+}
+
+bool SimulationController::setAvatar(const std::shared_ptr<const Avatar>& avatar) {
+    const bool another = m_body.follow(avatar);
+    if (std::optional<std::string> failed = m_body.takeIfReady()) {
+        m_toTell = std::move(failed);
+    }
+    return another;
+}
+
+// A frozen panel keeps the particles that its cloth is made of.
+KeptPanels SimulationController::keptPanels(const Editor& editor) const {
+    return m_started ? KeptPanels{.panels = editor.document().panels(SimulationMode::Frozen)} : KeptPanels{};
+}
+
+void SimulationController::remesh(const Editor& editor,
+                                  Meshing when,
+                                  const KeptPanels& kept) {
+    const bool remeshed = m_mesher.remesh(editor, when, kept);
+    if (std::optional<std::string> failed = m_mesher.takeProblem()) {
+        m_toTell = std::move(failed);
+    }
+    m_mesher.arrange(editor.document(), remeshed);
+}
+
+void SimulationController::giveToCloth(const Editor& editor,
+                                       const KeptPanels& kept) {
+    // Cloth is not started on a mesh that another is about to replace: the drape would hang on how fast the computer
+    // makes that one.
+    const bool meshed = !m_mesher.behind(editor.meshVersion()) && !m_mesher.keepsMoreThan(kept);
+    // Before Play the cloth is made once the document stands still, not for every place a drag passes: it is there then
+    // when it begins.
+    const bool still = !editor.unfinished() && m_mesher.mesh() != m_clothFailedOn;
+    if (!m_started && !(meshed && (m_playing || still))) {
+        return;
+    }
+
+    const Document& document = editor.document();
+    sim::Environment environment{.body = document.bodyHidden() ? sim::Body{} : m_body.prepared(), .ground = document.ground()};
+    std::vector<PanelId> deactivated = document.panels(SimulationMode::Deactivated);
+    std::vector<PanelId> frozen = document.panels(SimulationMode::Frozen);
+    if (environment != m_given.environment || deactivated != m_given.deactivated || frozen != m_given.frozen) {
+        hand([this, environment, deactivated, frozen] {
+            m_input.environment = environment;
+            m_input.deactivated = deactivated;
+            m_input.frozen = frozen;
+        });
+    }
+
+    const std::shared_ptr<const sim::ClothMesh>& mesh = m_mesher.mesh();
+    std::vector<sim::Moved> moved;
+    for (const Placed& panel : m_mesher.places()) {
+        const auto was = std::ranges::find(m_given.places, panel.panel, &Placed::panel);
+        if (was != m_given.places.end() && *was != panel) {
+            moved.push_back({panel.panel, sim::Motion{.before = was->arrangement, .after = panel.arrangement}});
+        }
+    }
+    if (mesh != m_given.mesh || !moved.empty()) {
+        setModel(mesh, arranged()->positions, std::move(moved));
+    }
+    m_given = {mesh, m_mesher.places(), std::move(environment), std::move(deactivated), std::move(frozen)};
+
+    if (m_playing && meshed && m_body.ready()) {
+        m_started = true;
+    }
+}
 
 // TODO: a cloth being made cannot be called off: Play, another pattern and closing the program wait for it.
 void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
@@ -50,10 +143,13 @@ void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
         kind);
 }
 
-void SimulationController::setState(std::shared_ptr<const sim::State> state) {
-    hand([this, asked = ++m_asked, state = std::move(state)] {
+void SimulationController::setSnapshot(std::shared_ptr<const sim::ClothSnapshot> snapshot) {
+    m_started = true;
+    m_given.mesh = snapshot->mesh;
+    m_given.places.clear();  // the cloth hangs where its panels are placed now
+    hand([this, asked = ++m_asked, snapshot = std::move(snapshot)] {
         m_made = asked;
-        m_simulator.setState(*state);
+        m_simulator.setSnapshot(*snapshot);
         m_input.hold.reset();
         m_failed = false;
         m_problem.clear();
@@ -61,7 +157,16 @@ void SimulationController::setState(std::shared_ptr<const sim::State> state) {
     });
 }
 
-void SimulationController::clear() { setState(sim::noState); }
+void SimulationController::clear() {
+    setSnapshot(sim::noCloth);
+    m_started = false;
+    m_playing = false;
+}
+
+void SimulationController::forget() {
+    clear();
+    m_mesher.forget();
+}
 
 // It must not fail: it is how a failure on the cloth's thread is told.
 void SimulationController::fail(const char* why) {
@@ -79,32 +184,27 @@ void SimulationController::fail(const char* why) {
 
 // ---- Execution control ---------------------------------------------------------------------------------------------
 
-void SimulationController::play() {
-    {
-        const std::scoped_lock hold(m_lock);
-        if (m_running) {
-            return;
-        }
-        m_running = true;
-    }
-    m_news.notify_all();
-}
+void SimulationController::play() { m_playing = true; }
 
 void SimulationController::pause() {
+    m_playing = false;
+    suspend();
+}
+
+void SimulationController::suspend() {
     const std::scoped_lock hold(m_lock);
     m_running = false;
 }
 
 void SimulationController::advance() {
-    if (m_threading == Threading::OwnThread) {
-        return;
-    }
-    bool running = false;
+    const bool running = m_playing && m_started && m_body.ready();
     {
         const std::scoped_lock hold(m_lock);
-        running = m_running;
+        m_running = running;
     }
-    if (running || m_input.hold) {
+    if (m_threading == Threading::OwnThread) {
+        m_news.notify_all();
+    } else if (running || m_input.hold) {
         stepOnce();  // a held cloth runs, told to or not
     }
 }
@@ -230,18 +330,6 @@ void SimulationController::letGo() {
     hand([this] { m_input.hold.reset(); });
 }
 
-void SimulationController::leaveOut(std::vector<PanelId> panels,
-                                    std::vector<PanelId> frozen) {
-    hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
-        m_input.leftOut = std::move(panels);
-        m_input.frozen = std::move(frozen);
-    });
-}
-
-void SimulationController::setEnvironment(sim::Environment environment) {
-    hand([this, environment = std::move(environment)]() mutable { m_input.environment = std::move(environment); });
-}
-
 // ---- Results and diagnostics ---------------------------------------------------------------------------------------
 
 bool SimulationController::fetch(ClothNews& into) {
@@ -250,8 +338,15 @@ bool SimulationController::fetch(ClothNews& into) {
         return false;
     }
     into = m_latest;
+    if (into.failed) {
+        m_clothFailedOn = m_mesher.mesh();
+    }
     return true;
 }
+
+bool SimulationController::meshFailed(const Editor& editor) const { return m_mesher.failed(editor.meshVersion()); }
+
+std::optional<std::string> SimulationController::takeProblem() { return std::exchange(m_toTell, std::nullopt); }
 
 void SimulationController::setWatched(sim::Watched watched) {
     hand([this, watched] {
@@ -261,27 +356,27 @@ void SimulationController::setWatched(sim::Watched watched) {
 }
 
 // The cloth as it is now, written into one of the states that nobody else holds.
-std::shared_ptr<const sim::State> SimulationController::newState() {
+std::shared_ptr<const sim::ClothSnapshot> SimulationController::newSnapshot() {
     if (m_simulator.empty()) {
-        return sim::noState;
+        return sim::noCloth;
     }
-    for (const std::shared_ptr<sim::State>& state : m_states) {
-        if (state.use_count() == 1) {
+    for (const std::shared_ptr<sim::ClothSnapshot>& snapshot : m_snapshots) {
+        if (snapshot.use_count() == 1) {
             std::atomic_thread_fence(std::memory_order_acquire);  // whoever held it has read it by now
-            m_simulator.copyState(*state);
-            return state;
+            m_simulator.copySnapshot(*snapshot);
+            return snapshot;
         }
     }
-    const auto state = std::make_shared<sim::State>();
-    m_simulator.copyState(*state);
-    m_states[m_nextState] = state;
-    m_nextState = (m_nextState + 1) % m_states.size();
-    return state;
+    const auto snapshot = std::make_shared<sim::ClothSnapshot>();
+    m_simulator.copySnapshot(*snapshot);
+    m_snapshots[m_nextSnapshot] = snapshot;
+    m_nextSnapshot = (m_nextSnapshot + 1) % m_snapshots.size();
+    return snapshot;
 }
 
 // Tells the interface where everything is now.
 void SimulationController::publish() {
-    ClothNews news{.cloth = m_made, .state = newState(), .failed = m_failed, .problem = m_problem, .steps = m_steps};
+    ClothNews news{.cloth = m_made, .snapshot = newSnapshot(), .failed = m_failed, .problem = m_problem, .steps = m_steps};
     if (!m_simulator.empty()) {
         news.step = m_simulator.lastStep();
         news.watching = m_watched;

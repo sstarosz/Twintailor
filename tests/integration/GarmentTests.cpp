@@ -33,7 +33,7 @@
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/SimulationController.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Simulator.h"

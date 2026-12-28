@@ -25,7 +25,8 @@ public:
     [[nodiscard]] std::optional<std::string> takeIfReady();
 
     // Whether this avatar can be collided with now (none always can).
-    bool readyFor(const std::shared_ptr<const Avatar>& avatar) const { return !m_preparing.valid() && !m_problem && m_of == avatar; }
+    bool readyFor(const std::shared_ptr<const Avatar>& avatar) const { return ready() && m_of == avatar; }
+    bool ready() const { return !m_preparing.valid() && !m_problem; }  // for the one followed
     // Why there will be no body to collide with.
     const std::optional<std::string>& problem() const { return m_problem; }
     // How far the work has got, from 0 to 1; empty while none is under way.
@@ -33,12 +34,7 @@ public:
     // What the cloth collides with: nothing until it is ready.
     const sim::Body& prepared() const { return m_prepared; }
     // The avatar's surface, there from the moment it is followed.
-    const BodySurface& surface() const { return *m_surface; }
-
-    // A body shown in place of the avatar's; null: the avatar's own. Whether that is another one to show.
-    bool showInstead(std::shared_ptr<const BodySurface> other);
-    bool showingInstead() const { return m_instead != nullptr; }
-    const std::shared_ptr<const BodySurface>& shown() const { return m_instead ? m_instead : m_surface; }
+    const std::shared_ptr<const BodySurface>& surface() const { return m_surface; }
 
 private:
     void giveUp();
@@ -46,7 +42,6 @@ private:
     std::shared_ptr<const Avatar> m_of;  // the avatar the body is of
     sim::Body m_prepared;
     std::shared_ptr<const BodySurface> m_surface = std::make_shared<const BodySurface>();
-    std::shared_ptr<const BodySurface> m_instead;
     std::future<sim::Body> m_preparing;
     std::shared_ptr<sim::Progress> m_progress;  // of the body being worked out; the work holds it too
     std::optional<std::string> m_problem;       // why that work failed
