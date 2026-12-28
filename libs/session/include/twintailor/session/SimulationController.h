@@ -16,8 +16,8 @@
 #include <vector>
 
 #include "twintailor/session/Threading.h"
-#include "twintailor/sim/Environment.h"
 #include "twintailor/sim/Simulator.h"
+#include "twintailor/sim/StepInput.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor::session {
@@ -34,9 +34,7 @@ struct ClothNews {
     std::uint64_t steps = 0;  // goes up with every step, of any cloth
     sim::Watched watching = sim::Watched::Nothing;  // as set by SimulationController::setWatched
     std::vector<std::vector<float>> watched;        // and what the latest step tells of it (sim::Simulator::watched); empty when nothing
-    // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
-    // second none of it ended further than SimulationController::stillWithin from where it was. Never while seams are
-    // drawn shut or the cloth is held.
+    // The cloth hangs still (sim::Simulator::resting), and no step is worked out for it until what acts on it is changed.
     bool resting = false;
 };
 
@@ -67,8 +65,6 @@ public:
     void play();
     // The cloth stands still, unless a particle is held.
     void pause();
-    // cm: cloth that ends a second no further than this from where it began it rests (ClothNews::resting).
-    static constexpr double stillWithin = 0.05;
     // With Threading::OneStepPerAdvance: one step, if playing. Otherwise nothing.
     void advance();
     // Waits until the cloth has taken everything handed to it, so that fetch()
@@ -77,15 +73,9 @@ public:
 
     // ---- Scene interaction ----
 
-    // Takes hold of a particle and leads it to `to` (see sim::Simulator::hold);
-    // called again, leads it somewhere else. A new mesh ends the hold. While
-    // it is held the cloth runs, also while paused.
-    void hold(std::uint32_t panel,
-              std::uint32_t point,
-              Vec3 to);
+    // See sim::StepInput. Another mesh ends the hold. While a particle is held the cloth runs, also while paused.
+    void hold(const sim::Hold& hold);
     void letGo();
-    // The panels that take no part and those that are frozen (see sim::Simulator::leaveOut); the others move.
-    // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels,
                   std::vector<PanelId> frozen = {});
     void setEnvironment(sim::Environment environment);
@@ -108,15 +98,8 @@ private:
         std::function<void()> work;
         Kind kind = Kind::Other;
     };
-    struct Held {
-        std::uint32_t panel, point;
-        Vec3 to;
-    };
-
     // ---- Simulation lifecycle ----
 
-    // The simulator was given other cloth: holds on to `held`, and tells of it.
-    void goOn(std::optional<Held> held = std::nullopt);
     void fail(const char* why);  // no cloth any more, and the news says why
 
     // ---- Execution control ----
@@ -128,38 +111,26 @@ private:
     template <class Work>
     void carryOut(const Work& work);
     bool stepOnce();
-    void restIfStill(const std::shared_ptr<const sim::State>& now);
-    void wake();
     void work();
-
-    // ---- Scene interaction ----
-
-    void leaveThemOut();
 
     // ---- Results and diagnostics ----
 
     std::shared_ptr<const sim::State> newState();
-    void publish(std::shared_ptr<const sim::State> state);
+    void publish();
 
     const Threading m_threading;
     std::uint64_t m_asked = 0;  // which cloth was asked for last: as ClothNews::cloth
 
     // The cloth's own things: touched only by whoever runs the cloth.
     sim::Simulator m_simulator;
-    sim::Environment m_environment;
+    sim::StepInput m_input;
     sim::Watched m_watched = sim::Watched::Nothing;
-    std::vector<PanelId> m_leftOut, m_frozen;
-    std::optional<Held> m_held;
     bool m_failed = false;
-    bool m_resting = false;
-    int m_stepsOfSecond = 0;                        // steps since m_secondAgo
-    std::string m_problem;                          // the error that failed it
-    std::uint64_t m_steps = 0;                      // ClothNews::steps
-    std::shared_ptr<const sim::State> m_secondAgo;  // the cloth when the second being looked through began; none: none has
-    std::uint64_t m_made = 0;                       // which of the asked cloths this is
-    // Written in turn: one is the latest news, one is being looked at, one is m_secondAgo, and one is free. One that undo keeps
-    // is replaced.
-    std::array<std::shared_ptr<sim::State>, 4> m_states;
+    std::string m_problem;      // the error that failed it
+    std::uint64_t m_steps = 0;  // ClothNews::steps
+    std::uint64_t m_made = 0;   // which of the asked cloths this is
+    // Written in turn: one is the latest news, one is being looked at, and one is free. One that undo keeps is replaced.
+    std::array<std::shared_ptr<sim::State>, 3> m_states;
     std::size_t m_nextState = 0;
 
     // Shared between the two threads, under the lock.

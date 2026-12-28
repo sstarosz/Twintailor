@@ -23,6 +23,7 @@ void Simulator::clear() {
     m_solver.reset();
     m_mesh.reset();
     m_waiting.clear();
+    m_unchanged.reset();
 }
 
 void Simulator::pin(uint32_t panel,
@@ -31,31 +32,63 @@ void Simulator::pin(uint32_t panel,
         m_solver->pin(panel, point);
     }
 }
-void Simulator::hold(uint32_t panel,
-                     uint32_t point,
-                     Vec3 to) {
-    if (m_solver) {
-        m_solver->hold(panel, point, to);
+
+bool Simulator::step(const StepInput& input) {
+    if (!m_solver) {
+        return false;
     }
+    if (!m_unchanged || m_unchanged->input != input) {
+        leaveOut(input.leftOut, input.frozen);
+        hold(input.hold);
+        m_unchanged = Unchanged{.input = input};
+    }
+    if (m_unchanged->resting) {
+        return false;
+    }
+    m_solver->step(input.environment);
+    lookIfResting();
+    return true;
 }
-void Simulator::letGo() {
-    if (m_solver) {
+
+void Simulator::leaveOut(const std::vector<PanelId>& panels,
+                         const std::vector<PanelId>& frozen) {
+    const auto inMesh = [&](const std::vector<PanelId>& wanted) {
+        std::vector<uint32_t> found;
+        for (std::size_t p = 0; p < m_mesh->panels.size(); ++p) {
+            if (std::ranges::contains(wanted, m_mesh->panels[p].panel)) {
+                found.push_back(static_cast<uint32_t>(p));
+            }
+        }
+        return found;
+    };
+    m_solver->leaveOut(inMesh(panels), inMesh(frozen));
+}
+
+void Simulator::hold(const std::optional<Hold>& hold) {
+    const auto panel = hold ? std::ranges::find(m_mesh->panels, hold->panel, &PanelMesh::panel) : m_mesh->panels.end();
+    if (panel == m_mesh->panels.end()) {
         m_solver->letGo();
+        return;
     }
+    m_solver->hold(static_cast<uint32_t>(panel - m_mesh->panels.begin()), hold->point, hold->to);
 }
-bool Simulator::holding() const { return m_solver && m_solver->holding(); }
-void Simulator::leaveOut(const std::vector<uint32_t>& panels,
-                         const std::vector<uint32_t>& frozen,
-                         const std::atomic<bool>* stop) {
-    if (m_solver) {
-        m_solver->leaveOut(panels, frozen, stop);
+
+// Where the cloth is in between does not count: a hem that twitches and comes back is still.
+void Simulator::lookIfResting() {
+    constexpr int steps = 60;
+    Unchanged& since = *m_unchanged;
+    if (m_solver->sewing() || m_solver->holding()) {
+        since.secondAgo.reset();
+        return;
     }
-}
-void Simulator::step(const Environment& environment,
-                     const std::atomic<bool>* stop) {
-    if (m_solver) {
-        m_solver->step(environment, stop);
+    if (since.secondAgo && ++since.stepsOfSecond < steps) {
+        return;
     }
+    const auto near = [](Vec3 a, Vec3 b) { return length(a - b) <= stillWithin; };
+    since.resting = since.secondAgo && std::ranges::equal(positions(), *since.secondAgo,
+                                                          [&](const auto& a, const auto& b) { return std::ranges::equal(a, b, near); });
+    since.secondAgo = positions();
+    since.stepsOfSecond = 0;
 }
 
 const Placement& Simulator::positions() const {
@@ -127,6 +160,8 @@ void Simulator::setState(const State& state) {
     m_solver = std::move(solver);
     m_mesh = state.mesh;
     m_waiting.clear();
+    m_unchanged.reset();
+    leaveOut(state.leftOut, state.frozen);
 }
 
 void Simulator::copyState(State& into) const {
@@ -143,6 +178,15 @@ void Simulator::copyState(State& into) const {
     into.time = m_solver->time();
     into.sewing = m_solver->sewing();
     into.draped = m_solver->draped();
+    into.leftOut.clear();
+    into.frozen.clear();
+    for (std::size_t p = 0; p < m_mesh->panels.size(); ++p) {
+        if (m_solver->isLeftOut(p)) {
+            into.leftOut.push_back(m_mesh->panels[p].panel);
+        } else if (m_solver->isFrozen(p)) {
+            into.frozen.push_back(m_mesh->panels[p].panel);
+        }
+    }
     copyMemory(*m_solver, into.memory);
 }
 
@@ -162,6 +206,7 @@ void Simulator::setModel(std::shared_ptr<const ClothMesh> mesh,
         carryOver(*mesh, arranged, moved);
     }
     m_mesh = std::move(mesh);
+    m_unchanged.reset();
 }
 
 void Simulator::carry(const std::vector<Moved>& moved) {

@@ -41,9 +41,11 @@ void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
                 return;  // the interface has yet to hear of it, and clears it then
             }
             // The same mesh, its panels only carried: the same particle can be held still.
-            const std::optional<Held> held = mesh == m_simulator.mesh() ? m_held : std::nullopt;
+            if (mesh != m_simulator.mesh()) {
+                m_input.hold.reset();
+            }
             m_simulator.setModel(std::move(mesh), arranged, moved);
-            goOn(held);
+            publish();
         },
         kind);
 }
@@ -52,34 +54,26 @@ void SimulationController::setState(std::shared_ptr<const sim::State> state) {
     hand([this, asked = ++m_asked, state = std::move(state)] {
         m_made = asked;
         m_simulator.setState(*state);
-        goOn();
+        m_input.hold.reset();
+        m_failed = false;
+        m_problem.clear();
+        publish();
     });
 }
 
 void SimulationController::clear() { setState(sim::noState); }
 
-void SimulationController::goOn(std::optional<Held> held) {
-    m_held = held;
-    if (m_held) {
-        m_simulator.hold(m_held->panel, m_held->point, m_held->to);
-    }
-    leaveThemOut();
-    m_failed = false;
-    m_problem.clear();
-    publish(newState());
-}
-
 // It must not fail: it is how a failure on the cloth's thread is told.
 void SimulationController::fail(const char* why) {
     m_simulator.clear();
-    m_held.reset();
+    m_input.hold.reset();
     m_failed = true;
     try {
         m_problem = why;
-        publish(newState());  // with no cloth, nothing large is copied
+        publish();  // with no cloth, nothing large is copied
     } catch (const std::exception&) {
         m_problem = "out of memory";  // short enough for a string to hold without asking for any
-        publish(newState());
+        publish();
     }
 }
 
@@ -93,7 +87,7 @@ void SimulationController::play() {
         }
         m_running = true;
     }
-    hand([] {});  // wakes a cloth that rests
+    m_news.notify_all();
 }
 
 void SimulationController::pause() {
@@ -110,7 +104,7 @@ void SimulationController::advance() {
         const std::scoped_lock hold(m_lock);
         running = m_running;
     }
-    if (running || m_held) {
+    if (running || m_input.hold) {
         stepOnce();  // a held cloth runs, told to or not
     }
 }
@@ -135,66 +129,34 @@ void SimulationController::carryOut(const Work& work) {
     }
 }
 
-// Whatever is handed to the cloth may set it moving: it is stepped again.
 void SimulationController::hand(std::function<void()> work,
                                 Kind kind) {
     if (m_threading == Threading::OneStepPerAdvance) {
-        wake();
         carryOut(work);
         return;
     }
     {
         const std::scoped_lock hold(m_lock);
-        m_changes.push_back({[this, work = std::move(work)] {
-                                 wake();
-                                 work();
-                             },
-                             kind});
+        m_changes.push_back({std::move(work), kind});
     }
     m_news.notify_all();
 }
 
-void SimulationController::wake() {
-    m_resting = false;
-    m_secondAgo.reset();
-    m_stepsOfSecond = 0;
-}
-
-// After a step: the cloth rests when a second of steps ends with none of it further than stillWithin from
-// where it began. Where it is in between does not count: a hem that twitches and comes back is still.
-void SimulationController::restIfStill(const std::shared_ptr<const sim::State>& now) {
-    if (now->sewing || m_held) {
-        wake();
-        return;
-    }
-    if (++m_stepsOfSecond < 60 && m_secondAgo) {
-        return;
-    }
-    const auto near = [](Vec3 a, Vec3 b) { return length(a - b) <= stillWithin; };
-    m_resting = m_secondAgo && std::ranges::equal(now->positions, m_secondAgo->positions,
-                                                  [&](const auto& a, const auto& b) { return std::ranges::equal(a, b, near); });
-    m_secondAgo = now;
-    m_stepsOfSecond = 0;
-}
-
-// A cloth that rests is not stepped: nothing is worked out and nothing told until it is woken.
+// Whether there is cloth.
 bool SimulationController::stepOnce() {
     if (m_simulator.empty()) {
         return false;
     }
-    if (m_resting) {
-        return true;
-    }
     carryOut([this] {
-        m_simulator.step(m_environment);
+        if (!m_simulator.step(m_input)) {
+            return;  // it rests: there is nothing to tell
+        }
         ++m_steps;
         if (!m_simulator.sound()) {
             fail("");
             return;
         }
-        const std::shared_ptr<const sim::State> now = newState();
-        restIfStill(now);
-        publish(now);
+        publish();
     });
     return true;
 }
@@ -212,7 +174,7 @@ void SimulationController::work() {
         bool running = false;
         {
             std::unique_lock<std::mutex> hold(m_lock);
-            m_news.wait(hold, [&] { return m_quit || !m_changes.empty() || m_running || m_held; });
+            m_news.wait(hold, [&] { return m_quit || !m_changes.empty() || m_running || m_input.hold; });
             if (m_quit) {
                 return;
             }
@@ -226,7 +188,7 @@ void SimulationController::work() {
             }
             carryOut(changes[i].work);
         }
-        running = running || m_held;
+        running = running || m_input.hold;
         if (!running) {
             next = std::chrono::steady_clock::now();  // started again, the first step comes at once
             continue;
@@ -256,57 +218,28 @@ void SimulationController::work() {
 
 // ---- Scene interaction ---------------------------------------------------------------------------------------------
 
-void SimulationController::hold(std::uint32_t panel,
-                                std::uint32_t point,
-                                Vec3 to) {
-    hand([this, panel, point, to] {
-        if (m_simulator.empty()) {
-            return;
+void SimulationController::hold(const sim::Hold& hold) {
+    hand([this, hold] {
+        if (!m_simulator.empty()) {
+            m_input.hold = hold;
         }
-        m_held = Held{panel, point, to};
-        m_simulator.hold(panel, point, to);
     });
 }
 
 void SimulationController::letGo() {
-    hand([this] {
-        m_held.reset();
-        m_simulator.letGo();
-    });
+    hand([this] { m_input.hold.reset(); });
 }
 
 void SimulationController::leaveOut(std::vector<PanelId> panels,
                                     std::vector<PanelId> frozen) {
     hand([this, panels = std::move(panels), frozen = std::move(frozen)]() mutable {
-        m_leftOut = std::move(panels);
-        m_frozen = std::move(frozen);
-        leaveThemOut();
-        if (!m_simulator.holding()) {
-            m_held.reset();
-        }
-        publish(newState());
+        m_input.leftOut = std::move(panels);
+        m_input.frozen = std::move(frozen);
     });
 }
 
-// Tells the simulator which of the mesh's panels take no part, and which are frozen.
-void SimulationController::leaveThemOut() {
-    if (m_simulator.empty()) {
-        return;
-    }
-    const auto inMesh = [&mesh = *m_simulator.mesh()](const std::vector<PanelId>& panels) {
-        std::vector<std::uint32_t> found;
-        for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
-            if (std::ranges::contains(panels, mesh.panels[i].panel)) {
-                found.push_back(static_cast<std::uint32_t>(i));
-            }
-        }
-        return found;
-    };
-    m_simulator.leaveOut(inMesh(m_leftOut), inMesh(m_frozen));
-}
-
 void SimulationController::setEnvironment(sim::Environment environment) {
-    hand([this, environment = std::move(environment)]() mutable { m_environment = std::move(environment); });
+    hand([this, environment = std::move(environment)]() mutable { m_input.environment = std::move(environment); });
 }
 
 // ---- Results and diagnostics ---------------------------------------------------------------------------------------
@@ -323,7 +256,7 @@ bool SimulationController::fetch(ClothNews& into) {
 void SimulationController::setWatched(sim::Watched watched) {
     hand([this, watched] {
         m_watched = watched;
-        publish(newState());  // of the latest step: the cloth may be paused
+        publish();  // of the latest step: the cloth may be paused
     });
 }
 
@@ -347,14 +280,14 @@ std::shared_ptr<const sim::State> SimulationController::newState() {
 }
 
 // Tells the interface where everything is now.
-void SimulationController::publish(std::shared_ptr<const sim::State> state) {
-    ClothNews news{.cloth = m_made, .state = std::move(state), .failed = m_failed, .problem = m_problem, .steps = m_steps};
+void SimulationController::publish() {
+    ClothNews news{.cloth = m_made, .state = newState(), .failed = m_failed, .problem = m_problem, .steps = m_steps};
     if (!m_simulator.empty()) {
         news.step = m_simulator.lastStep();
         news.watching = m_watched;
         news.watched = m_simulator.watched(m_watched);
         news.open = m_simulator.openSeams();
-        news.resting = m_resting;
+        news.resting = m_simulator.resting();
     }
     const std::scoped_lock hold(m_lock);
     news.version = m_latest.version + 1;

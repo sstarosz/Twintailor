@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/SceneState.h"
 #include "twintailor/core/Units.h"
@@ -49,6 +50,8 @@ struct State {
     double time = 0.0_s;
     bool sewing = false;                  // whether seams are still being drawn closed
     std::vector<std::uint32_t> draped{};  // the panels that have hung: they keep their weight and friction while seams close
+    std::vector<PanelId> leftOut{};       // as they were in its last step (StepInput)
+    std::vector<PanelId> frozen{};
     SolverMemory memory{};
 };
 

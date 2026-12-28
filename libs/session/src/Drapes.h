@@ -7,7 +7,6 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/core/Ids.h"
 #include "twintailor/sim/State.h"
 
 namespace twintailor::sim {
@@ -20,8 +19,6 @@ class Editor;
 
 struct Drape {
     std::shared_ptr<const sim::State> state;
-    std::vector<PanelId> inactive;  // the panels that took no part in it
-    std::vector<PanelId> frozen{};  // and those that stood still in it
 };
 
 class Drapes {

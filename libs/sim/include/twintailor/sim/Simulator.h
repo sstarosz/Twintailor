@@ -5,7 +5,7 @@
 //   const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, shapes));
 //   sim::Simulator cloth;
 //   cloth.setModel(mesh, sim::arranged(doc, *mesh));
-//   cloth.step(environment);          // one sixtieth of a second later
+//   cloth.step({});          // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
 //   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
@@ -15,22 +15,23 @@
 //
 // Lengths are cm, time is seconds, weight is grams.
 
-#include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
 #include "twintailor/core/SceneState.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/State.h"
 #include "twintailor/sim/Step.h"
+#include "twintailor/sim/StepInput.h"
 
 namespace twintailor::sim {
 
-struct Environment;
 namespace xpbd {
 class Solver;
 }
@@ -73,40 +74,14 @@ public:
     void pin(uint32_t panel,
              uint32_t point);
 
-    // Takes hold of a particle and leads it to `to`, as a hand pulling the
-    // cloth: it goes there at no more than 3 m a second, and the cloth follows.
-    // The cloth under the hand, a few centimetres round the particle, is led
-    // through other cloth while it is held: so cloth that lies on the wrong
-    // side of other cloth is brought back. Let go, it keeps clear of cloth.
-    // One particle at a time; holding another lets go of the first. `panel`
-    // indexes the mesh's panels; a particle that is not there is ignored, and
-    // so is a place that is no number.
-    void hold(uint32_t panel,
-              uint32_t point,
-              Vec3 to);
-    void letGo();
-    bool holding() const;
-
-    // Which panels take no part, by their index in the mesh, and which are frozen; all the others
-    // move. A panel left out stays exactly where it is: it does not move,
-    // nothing touches it and its seams hold nothing. Taken back, it carries on
-    // from there, and its seams are drawn closed again where they are open. A new cloth leaves
-    // none out. A hold on a panel that is left out ends.
-    // A frozen panel stands still in the same way, but other cloth rests on it and hangs from its seams.
-    // `stop` is as for step().
-    void leaveOut(const std::vector<uint32_t>& panels,
-                  const std::vector<uint32_t>& frozen = {},
-                  const std::atomic<bool>* stop = nullptr);
-
     // Moves time on by a sixtieth of a second. A panel that was put under the
     // floor (arranged, carried or brought back there) is first lifted as a
     // whole, at rest, to stand on it, unless some of it is pinned or held.
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    // Any thread may set `stop`: the step is soon over then, half done, and the cloth good for nothing but to be thrown away.
-    void step(const Environment& environment,
-              const std::atomic<bool>* stop = nullptr);
+    // Whether it made a step: cloth that rests is not stepped until the input is another.
+    bool step(const StepInput& input);
 
     const Placement& positions() const;
     double time() const;
@@ -130,6 +105,10 @@ public:
     // Seams are drawn in, and listed, anew by setModel() and when a panel is
     // taken back into the cloth.
     const std::vector<OpenSeam>& openSeams() const;
+    // Whether the cloth hangs still: through a second of steps with the same input none of it ended further than
+    // stillWithin from where it was. Never while it is sewn or held.
+    bool resting() const { return m_unchanged && m_unchanged->resting; }
+    static constexpr double stillWithin = 0.05_cm;
     // False if any position has stopped being a number.
     bool sound() const;
     // How many sub-steps the next step is cut into: 30 for cloth at 2 cm (defaultParticleDistance), and more for
@@ -156,9 +135,23 @@ private:
                    const Placement& arrangedNow,
                    const std::vector<Moved>& moved);
 
+    // The steps since the cloth or the input was changed.
+    struct Unchanged {
+        StepInput input;
+        bool resting = false;
+        std::optional<Placement> secondAgo{};  // the cloth when the second being looked through began
+        int stepsOfSecond = 0;
+    };
+
+    void leaveOut(const std::vector<PanelId>& panels,
+                  const std::vector<PanelId>& frozen);
+    void hold(const std::optional<Hold>& hold);
+    void lookIfResting();  // after a step
+
     std::shared_ptr<const ClothMesh> m_mesh;
     std::unique_ptr<xpbd::Solver> m_solver;  // none while there is no cloth
     std::vector<Waiting> m_waiting;
+    std::optional<Unchanged> m_unchanged;  // none: the cloth was changed since the last step
 };
 
 }  // namespace twintailor::sim
