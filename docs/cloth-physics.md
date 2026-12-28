@@ -2,7 +2,7 @@
 
 `twintailor_cloth_physics` asks the solver questions with a known right answer, each on the smallest set-up that asks
 it. No garment is in it: a collar that stands or a sleeve that tangles only shows that one of these is wrong.
-[Garments](cloth-sheet.md) are looked at afterwards.
+Garments are looked at by the [smoke test](conventions.md#tests).
 
 What each set-up asks, and what its right answer is, stands under its title on the page the program writes, with the properties of
 the solver it tests. Each runs with 2 cm and with 1 cm between particles, as the answer must not change with them. All take about
@@ -117,7 +117,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A panel laid past the middle of an arm, on the side of its back | it comes out on the side it belongs to; today on the nearest one, so a sleeve of two halves does not go round the arm | cloth against the body, 23 December 2026 |
 | A round tube that starts squeezed into 1.6 times less width than its cloth has, as a gathered skirt given more cloth while it is draped | it springs out in folds, and none of it goes through itself; today a skirt does so in about 200 places | a panel changed while draped, 23 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
-| A pleated piece sewn under a flat band with room behind it, and with a body close behind it | the pleats' tops lie behind the band and nowhere come through it; `crossings` does not count that, `lapped` in the cloth probe does, and no set-up has such a seam today | the exported mesh, 24 December 2026 |
+| A pleated piece sewn under a flat band with room behind it, and with a body close behind it | the pleats' tops lie behind the band and nowhere come through it; `crossings` does not count that, "through the layer sewn over it" of the smoke test does, and no set-up has such a seam today | the exported mesh, 24 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
 | A tight waistband sewn over a loose shirt, and a hand that then pulls the shirt out of it | the shirt hangs over the band and nothing pushes it back under | cloth of one garment through another, 23 December 2026 |
 | A hand that draws a sheet over cloth at 300 cm/s stops at once, holds it for half a second and lets go, with 16 particle distances from 1.6 to 2.35 cm | the sheet swings on and lies on the other; today some end with a corner of what is under the hand through it | the hand, 23 December 2026 |

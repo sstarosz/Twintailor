@@ -66,9 +66,11 @@ Older code has more comments. They are brought in line when the code around them
   | `window` | anything the window uses | the window driven through its widgets, without a screen |
   | `release` | the version, the notes, the package | |
   | `rating` | `sim` | the [physics rating](cloth-physics.md), which rates and does not pass or fail |
-  | `tools` | `sim` | programs to look at the cloth and to time it, each run once |
+  | `smoke` | `core`, `sim`, `session` | three samples from many starts: a fault seen at a glance, more often than on `main`, fails. It writes a page of pictures |
+  | `tools` | the window | the program that takes the [pictures of a pull request](../CLAUDE.md#working-with-the-owner) |
   | `benchmarks` | `sim`, `session`, the drawing | times [against baselines](benchmarks.md) |
 
+- Before a pull request `unit`, `smoke` and the new or changed tests run on the own computer. CI runs all of them.
 - A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.
 

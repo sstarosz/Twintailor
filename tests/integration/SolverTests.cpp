@@ -23,6 +23,7 @@
 #include "Limb.h"
 #include "Lines.h"
 #include "Locator.h"
+#include "Spread.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -34,6 +35,63 @@
 using namespace twintailor::sim::testing;
 using namespace twintailor::sim;
 using namespace twintailor;
+
+// ---- Work shared out over the cores ----
+
+namespace {
+thread_local bool lastPieceFirst = false;  // what this thread shares out it does alone, from the last piece to the first
+}
+
+namespace twintailor::sim {
+
+void spreadOverTheLibrarysWorkers(std::size_t count,
+                                  void (*call)(const void*, std::size_t),
+                                  const void* work,
+                                  WhenBusy whenBusy);
+
+void spreadOverWorkers(std::size_t count,
+                       void (*call)(const void*, std::size_t),
+                       const void* work,
+                       WhenBusy whenBusy) {
+    if (!lastPieceFirst) {
+        spreadOverTheLibrarysWorkers(count, call, work, whenBusy);
+        return;
+    }
+    for (std::size_t i = count; i-- > 0;) {
+        call(work, i);
+    }
+}
+
+}  // namespace twintailor::sim
+
+TEST_CASE("cloth goes the same way whoever does the work, and in whatever order",
+          "[slow]") {
+    // Two pieces of work that look at the same particle would give another cloth in the other order.
+    Document doc;
+    std::vector<PanelEdge> sides;
+    for (int k = 0; k < 4; ++k) {
+        const PanelId sheet = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(sheet, Rect{.width = 50_cm, .height = 50_cm});
+        doc.arrange(sheet, Arrangement{.placed = true, .at = {2.0 * k, 66.0 + 0.8 * k, 0}, .turn = 10.0 * k, .tilt = 90});
+        sides.push_back({sheet, rect.right()});
+    }
+    doc.add(Seam::between(sides[0], sides[1]));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    const Body ball = bodyFrom(tests::limb({0, 50, 0}, {0, 50, 0}, 15, 15, 48));
+    const auto after = [&](bool backwards) {
+        Cloth cloth(mesh, arranged(doc, mesh));
+        lastPieceFirst = backwards;
+        run(cloth, ball, 0.3);
+        lastPieceFirst = false;
+        return cloth.positions();
+    };
+    const Placement shared = after(false);
+    const Placement alone = after(true);
+    for (std::size_t p = 0; p < shared.size(); ++p) {
+        EXPECT(std::ranges::equal(shared[p], alone[p], [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }),
+               "every particle at the same place, to the last digit");
+    }
+}
 
 // ---- Cloth and the body ----
 

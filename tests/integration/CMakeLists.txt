@@ -7,8 +7,11 @@ function(twintailor_tests group)
         LABEL integration-${group} TEST_PREFIX "${group}: " ${ARG_DISCOVERY})
 endfunction()
 
-twintailor_tests(solver SOURCES SolverTests.cpp DEPENDS twintailor::sim)
+# Spread.cpp is compiled in once more, its function under another name, so that a test can put its own in that one's place.
+twintailor_tests(solver SOURCES SolverTests.cpp ${PROJECT_SOURCE_DIR}/libs/sim/src/Spread.cpp DEPENDS twintailor::sim)
 target_include_directories(twintailor_solver_tests PRIVATE ${PROJECT_SOURCE_DIR}/libs/sim/src)
+set_source_files_properties(${PROJECT_SOURCE_DIR}/libs/sim/src/Spread.cpp
+    PROPERTIES COMPILE_DEFINITIONS spreadOverWorkers=spreadOverTheLibrarysWorkers)
 
 twintailor_tests(garments SOURCES GarmentTests.cpp DEPENDS twintailor::session)
 target_include_directories(twintailor_garments_tests PRIVATE ${PROJECT_SOURCE_DIR}/libs/sim/src)

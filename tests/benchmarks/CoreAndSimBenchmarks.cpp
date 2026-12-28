@@ -220,5 +220,31 @@ int main(int argc,
         }
         report.record("cloth step, the trousers on the avatar", 16.0, perf::bestMilliseconds([&] { cloth.step(avatar); }, 40));
     }
+    // ---- What a step costs in each kind of garment, and in which part ----
+    for (const auto& [sample, limit] : {std::pair{7, 20.0}, std::pair{9, 20.0}, std::pair{10, 20.0}, std::pair{15, 150.0}}) {
+        const session::Sample& garment = session::samples()[static_cast<std::size_t>(sample - 1)];
+        const Document worn = garment.build();
+        const ClothMesh cut = meshOf(worn, evaluate(worn));
+        Cloth cloth(cut, arranged(worn, cut));
+        int steps = 0;
+        for (const auto& [moment, until] : {std::pair{"being sewn", 30}, std::pair{"worn", 240}}) {
+            for (; steps < until; ++steps) {
+                cloth.step(project::avatar());
+            }
+            StepTimes least;
+            const double took = perf::bestMilliseconds(
+                [&, now = Cloth(cloth)]() mutable {
+                    now.step(project::avatar());
+                    if (least.particles == 0 || now.lastStep().whole() < least.whole()) {
+                        least = now.lastStep();
+                    }
+                },
+                20);
+            report.record(std::format("a step, {} {}", garment.name, moment), limit, took);
+            for (const StepGroup& group : stepGroups) {
+                std::printf("    %-42s %9.3f\n", std::string(group.name).c_str(), least.of(group));
+            }
+        }
+    }
     return report.finish();
 }

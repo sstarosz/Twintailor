@@ -42,6 +42,7 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 
 - It is true cloth physics, not a cure for one garment. Every rule in it holds for any cloth.
 - The same start gives the same drape, every time.
+- A start moved by a hair, or particles a little nearer together, give nearly the same drape.
 - How fast the computer is never changes the drape. A slow one shows slow motion and skips no step. Two computers end about 98 %
   alike.
 - The size of the particles changes how fine the drape is, not how the cloth behaves.

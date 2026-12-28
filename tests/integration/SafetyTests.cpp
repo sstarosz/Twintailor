@@ -18,6 +18,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "Avatar.h"
 #include "Change.h"
 #include "Damaged.h"
 #include "EmptyFolder.h"
@@ -41,6 +42,7 @@
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Export.h"
+#include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 
@@ -1223,4 +1225,23 @@ TEST_CASE("what opens of the damaged trousers evaluates and meshes",
         },
         5);  // meshing them all takes minutes; 5 goes round all the 22 words a word may turn into
     EXPECT((opened > 100 && meshed > 100), "much of it opens and is cloth still");
+}
+
+TEST_CASE("cloth that is worn asks for no memory from step to step",
+          "[slow]") {
+    for (const int sample : {11, 15}) {  // pleats, and garments over each other
+        const Document doc = samples()[static_cast<std::size_t>(sample - 1)].build();
+        const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
+        sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+        for (int step = 0; step < 120; ++step) {
+            cloth.step(project::avatar());
+        }
+        const long before = askedByAll;
+        for (int step = 0; step < 20; ++step) {
+            cloth.step(project::avatar());
+        }
+        const long asks = askedByAll - before;
+        INFO(samples()[static_cast<std::size_t>(sample - 1)].name);
+        EXPECT(asks == 0, "twenty steps ask for none");
+    }
 }

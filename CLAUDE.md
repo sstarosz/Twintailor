@@ -45,8 +45,9 @@ physics would not give.
 - **A failing test is answered by fixing the code.** A test is changed only when it is wrong itself, and the report says so
   and why. It never stops looking at a fault that is still there. A failure that comes back is noted as recurring, and its
   cause is looked for.
-- While you work, build and test only what you changed, in one configuration. The whole build and all the tests, the slow
-  ones too, are for the end ([building](docs/building.md)).
+- While you work, build and test only what you changed, in one configuration. Before the pull request run the labels `unit` and
+  `smoke` and the new or changed tests; CI runs everything ([what to run when](docs/conventions.md#tests)).
+- A tool or script that no workflow and no step of the work uses is deleted.
 - CI runs clang-tidy on Linux. When you changed code that only Windows compiles, build the presets `x64-win-msvc2026-tidy` and
   `x64-win-msvc2026-analyze` before the pull request.
 - An old comment in the code is not evidence. Measure, or look.
@@ -61,8 +62,8 @@ physics would not give.
 - Measure before changing it, at several particle sizes, and look at the pictures. One sample proves little.
 - A change comes with its [physics rating](docs/cloth-physics.md) beside `main`, which GitHub comments on the pull request.
   Explain or fix each set-up that ends worse. It blocks nothing; the owner weighs it.
-- Before handing it over, run `node tests/tools/beforeHandOver.mjs` on Linux, look at each picture and report what it showed
-  ([how](docs/cloth-sheet.md#before-a-changed-solver-is-handed-over)).
+- Before handing it over, run the smoke test beside `main`, look at each picture and report what it showed
+  ([how](docs/benchmarks.md#comparing-two-versions-of-the-solver)).
 - A change made for speed may move the drape by a few
   percent more than chance does, and says how much; more than that is a change of the physics, and is proposed as one.
 - The time of a step is measured on the owner's PC while it is free, not on CI or in the cloud.

@@ -26,6 +26,7 @@ function(twintailor_check name)
     endif()
 endfunction()
 
+add_subdirectory(smoke)
 add_subdirectory(integration)
 add_subdirectory(release)
 add_subdirectory(rating)

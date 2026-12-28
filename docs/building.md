@@ -7,8 +7,7 @@ Installer, "C++ Clang tools for Windows") and vcpkg. The window also needs Qt 6
 Test, which comes with Qt) and the Vulkan SDK (its headers, with Vulkan-Hpp,
 and `glslangValidator` for the shaders); CMake finds the SDK through the
 `VULKAN_SDK` variable its installer sets. `-DTWINTAILOR_BUILD_UI=OFF` builds
-without them, and without the 3D view, the window, the program and the cloth
-probe. The program is `twintailor`; on Windows Qt's libraries are
+without them, and without the 3D view, the window and the program. The program is `twintailor`; on Windows Qt's libraries are
 copied next to it when it is built, and the avatars (the OBJ files in
 `assets/`) go in an `assets/` folder beside it, where the window looks for
 them.
