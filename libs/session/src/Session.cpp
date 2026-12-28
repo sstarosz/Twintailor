@@ -1,7 +1,6 @@
 #include "twintailor/session/Session.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -61,17 +60,6 @@ struct Session::State {
     // The cloth in motion.
     SimulationController simulation;
     ClothNews cloth;
-    bool prepared = false;       // the simulation was told to make the cloth ready that Play would start
-    struct Starting {            // what that cloth depends on, beside where its mesh is arranged
-        std::uint64_t mesh = 0;  // ClothMesher::made
-        sim::Environment environment;
-        std::vector<PanelId> inactive{}, frozen{};
-        sim::Watched watched = sim::Watched::Nothing;
-        friend bool operator==(const Starting&,
-                               const Starting&) = default;
-    };
-    Starting starting;
-    std::chrono::steady_clock::time_point changedAt;  // when it last became another
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;        // where each panel stood the last time the cloth was told
@@ -572,25 +560,10 @@ void Session::followShapes(bool now) {
     }
     // Not on a mesh that another is about to replace: the drape would hang on how fast the computer makes that one.
     const bool meshed = !mesher.behind(m_editor.meshVersion()) && !mesher.keepsMoreThan(kept);
-    State::Starting starting{mesher.made(), environment, m_state->scene.inactive, m_state->scene.frozen, m_state->clothWatched};
-    const bool another = rearranged || !meshed || !bodyReady() || starting != m_state->starting;
-    if (another) {
-        simulation.callOff();
-        m_state->starting = std::move(starting);
-    }
     if (simulating() && bodyReady() && !simulation.exists() && meshed) {
         simulation.start(mesher.mesh(), mesher.arranged(), environment);
         m_state->clothPlaced = placed;
         m_state->environmentInUse = environment;
-    }
-    // Made ready for Play once nothing has changed for a while: not for every place a drag passes.
-    constexpr std::chrono::milliseconds aWhile{500};
-    if (another || simulation.exists()) {
-        m_state->prepared = false;
-        m_state->changedAt = std::chrono::steady_clock::now();
-    } else if (!m_state->prepared && std::chrono::steady_clock::now() - m_state->changedAt >= aWhile) {
-        simulation.prepare(mesher.mesh(), mesher.arranged(), environment);
-        m_state->prepared = true;
     }
 }
 
@@ -810,7 +783,6 @@ bool Session::open(Document document,
         return false;
     }
     dropCloth();
-    m_state->simulation.callOff();  // now: making the mesh below wants the cores
     m_state->playedAt.reset();
     m_state->mesher.forget();
     m_state->drapes.clear();

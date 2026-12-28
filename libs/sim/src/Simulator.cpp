@@ -23,7 +23,9 @@ Simulator::Simulator(const ClothMesh& mesh,
 
 Simulator::Simulator(std::unique_ptr<xpbd::Solver> solver) : m_solver(std::move(solver)) {}
 
-Simulator::Simulator(const Simulator& other) : m_solver(std::make_unique<xpbd::Solver>(*other.m_solver)), m_waiting(other.m_waiting) {}
+Simulator::Simulator() = default;
+Simulator::Simulator(const Simulator& other)
+    : m_solver(other.m_solver ? std::make_unique<xpbd::Solver>(*other.m_solver) : nullptr), m_waiting(other.m_waiting) {}
 Simulator& Simulator::operator=(const Simulator& other) {
     if (this != &other) {
         *this = Simulator(other);
@@ -34,37 +36,64 @@ Simulator::Simulator(Simulator&&) noexcept = default;
 Simulator& Simulator::operator=(Simulator&&) noexcept = default;
 Simulator::~Simulator() = default;
 
+void Simulator::clear() {
+    m_solver.reset();
+    m_waiting.clear();
+}
+
 void Simulator::pin(uint32_t panel,
                     uint32_t point) {
-    m_solver->pin(panel, point);
+    if (m_solver) {
+        m_solver->pin(panel, point);
+    }
 }
 void Simulator::hold(uint32_t panel,
                      uint32_t point,
                      Vec3 to) {
-    m_solver->hold(panel, point, to);
+    if (m_solver) {
+        m_solver->hold(panel, point, to);
+    }
 }
-void Simulator::letGo() { m_solver->letGo(); }
-bool Simulator::holding() const { return m_solver->holding(); }
+void Simulator::letGo() {
+    if (m_solver) {
+        m_solver->letGo();
+    }
+}
+bool Simulator::holding() const { return m_solver && m_solver->holding(); }
 void Simulator::leaveOut(const std::vector<uint32_t>& panels,
                          const std::vector<uint32_t>& frozen,
                          const std::atomic<bool>* stop) {
-    m_solver->leaveOut(panels, frozen, stop);
+    if (m_solver) {
+        m_solver->leaveOut(panels, frozen, stop);
+    }
 }
 void Simulator::step(const Environment& environment,
                      const std::atomic<bool>* stop) {
-    m_solver->step(environment, stop);
+    if (m_solver) {
+        m_solver->step(environment, stop);
+    }
 }
 
-const Placement& Simulator::positions() const { return m_solver->positions(); }
-double Simulator::time() const { return m_solver->time(); }
-double Simulator::fastest() const { return m_solver->fastest(); }
-bool Simulator::sewing() const { return m_solver->sewing(); }
-std::vector<uint32_t> Simulator::draped() const { return m_solver->draped(); }
-bool Simulator::isDraped(uint32_t panel) const { return m_solver->isDraped(panel); }
-const std::vector<OpenSeam>& Simulator::openSeams() const { return m_solver->openSeams(); }
-bool Simulator::sound() const { return m_solver->sound(); }
-int Simulator::substeps() const { return m_solver->substeps(); }
+const Placement& Simulator::positions() const {
+    static const Placement none;
+    return m_solver ? m_solver->positions() : none;
+}
+double Simulator::time() const { return m_solver ? m_solver->time() : 0.0; }
+double Simulator::fastest() const { return m_solver ? m_solver->fastest() : 0.0; }
+bool Simulator::sewing() const { return m_solver && m_solver->sewing(); }
+std::vector<uint32_t> Simulator::draped() const { return m_solver ? m_solver->draped() : std::vector<uint32_t>{}; }
+bool Simulator::isDraped(uint32_t panel) const { return m_solver && m_solver->isDraped(panel); }
+const std::vector<OpenSeam>& Simulator::openSeams() const {
+    static const std::vector<OpenSeam> none;
+    return m_solver ? m_solver->openSeams() : none;
+}
+bool Simulator::sound() const { return !m_solver || m_solver->sound(); }
+int Simulator::substeps() const { return m_solver ? m_solver->substeps() : 0; }
 void Simulator::going(Going& into) const {
+    if (!m_solver) {
+        into = {};
+        return;
+    }
     into.speeds.resize(positions().size());
     for (std::size_t p = 0; p < into.speeds.size(); ++p) {
         into.speeds[p].assign_range(m_solver->speeds(p));
@@ -75,8 +104,13 @@ void Simulator::going(Going& into) const {
     m_solver->wentOn(into.stopped, into.goesWith);
     m_solver->skinFound(into.skinFoundAt);
 }
-const StepTimes& Simulator::lastStep() const { return m_solver->lastStep(); }
-std::vector<std::vector<float>> Simulator::watched(Watched what) const { return m_solver->watched(what); }
+const StepTimes& Simulator::lastStep() const {
+    static const StepTimes none;
+    return m_solver ? m_solver->lastStep() : none;
+}
+std::vector<std::vector<float>> Simulator::watched(Watched what) const {
+    return m_solver ? m_solver->watched(what) : std::vector<std::vector<float>>{};
+}
 
 Simulator Simulator::resumed(const ClothMesh& mesh,
                              const Placement& positions,

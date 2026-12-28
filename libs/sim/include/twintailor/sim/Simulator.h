@@ -63,6 +63,8 @@ struct Going {
 
 class Simulator {
 public:
+    // With no cloth: a step does nothing, and there is nothing to tell.
+    Simulator();
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
     // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
@@ -74,6 +76,9 @@ public:
     Simulator(Simulator&&) noexcept;
     Simulator& operator=(Simulator&&) noexcept;
     ~Simulator();
+
+    bool empty() const { return m_solver == nullptr; }
+    void clear();
 
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, going on as `going` says, `time` seconds on. With
@@ -206,7 +211,7 @@ private:
     Simulator carried(const ClothMesh& mesh,
                       const std::vector<Moved>& moved) const;
 
-    std::unique_ptr<xpbd::Solver> m_solver;  // never none, but in a cloth that was moved from
+    std::unique_ptr<xpbd::Solver> m_solver;  // none while there is no cloth
     std::vector<Waiting> m_waiting;
 };
 
