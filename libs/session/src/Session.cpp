@@ -20,7 +20,7 @@
 #include "twintailor/core/File.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/session/CrashReport.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Export.h"
 #include "AvatarBody.h"
@@ -50,7 +50,7 @@ struct BodyInUse {
 }  // namespace
 
 struct Session::State {
-    explicit State(Threading threading) : mesher(threading), simulation(std::make_unique<Simulation>(threading)) {}
+    explicit State(Threading threading) : mesher(threading), simulation(std::make_unique<SimulationController>(threading)) {}
 
     std::optional<ActionLog> log;
     std::optional<std::pair<std::uint64_t, std::string_view>> previewed;  // the preview last noted: its edit and command
@@ -68,7 +68,7 @@ struct Session::State {
     std::uint64_t measuredAt = 0;                                                // the document's version when they were looked at
 
     // The cloth in motion.
-    std::unique_ptr<Simulation> simulation;
+    std::unique_ptr<SimulationController> simulation;
     ClothNews cloth;
     bool prepared = false;       // the simulation was told to make the cloth ready that Play would start
     struct Starting {            // what that cloth depends on, beside where its mesh is arranged
@@ -212,11 +212,15 @@ std::optional<std::string> Session::update(bool meshWanted) {
     std::optional<std::string> news;
     if (meshWanted) {
         followShapes(false);
-        m_state->simulation->run(simulating() && bodyReady());  // and while the cloth is held: the simulation sees to that
+        if (simulating() && bodyReady()) {
+            m_state->simulation->play();
+        } else {
+            m_state->simulation->pause();
+        }
         m_state->simulation->advance();
         news = takeNews();
     } else {
-        m_state->simulation->run(false);
+        m_state->simulation->pause();
         // An undo or redo brings its drape back all the same: a file holds the cloth there is.
         if (m_editor.step() != m_state->shownStep) {
             followShapes(false);
@@ -306,7 +310,7 @@ void Session::pauseForChange() {
         return;
     }
     simulate(false);
-    m_state->simulation->run(false);  // now: its thread must not step a cloth the change is handed to
+    m_state->simulation->pause();  // now: its thread must not step a cloth the change is handed to
 }
 bool Session::pulling() const { return m_state->held.has_value(); }
 bool Session::clothShown() const { return m_state->simulation->exists() && m_state->cloth.mesh != nullptr; }
@@ -532,7 +536,7 @@ void Session::followShapes(bool now) {
         ++m_state->sceneVersion;
     }
     const std::vector<Placed>& placed = mesher.places();
-    Simulation& simulation = *m_state->simulation;
+    SimulationController& simulation = *m_state->simulation;
 
     if (drapeBack) {
         m_state->held.reset();

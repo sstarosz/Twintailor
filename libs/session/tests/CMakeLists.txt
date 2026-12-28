@@ -24,7 +24,7 @@ twintailor_unit_tests(session HAS_SLOW SOURCES
     SamplesTests.cpp
     SessionTests.cpp
     SettingCommandsTests.cpp
-    SimulationTests.cpp
+    SimulationControllerTests.cpp
     SymmetryTests.cpp
     TableGizmoTests.cpp
     TableCornersTests.cpp

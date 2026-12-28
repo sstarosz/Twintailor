@@ -18,7 +18,7 @@
 #include "twintailor/core/File.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Layout.h"

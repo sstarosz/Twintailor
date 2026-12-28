@@ -15,7 +15,7 @@
 
 #include "RecoveryFiles.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 
 namespace twintailor::session {
 

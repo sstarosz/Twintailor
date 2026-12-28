@@ -18,7 +18,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/render/SceneOf.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
 

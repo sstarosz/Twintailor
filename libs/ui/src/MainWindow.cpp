@@ -49,7 +49,7 @@
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Mesh.h"

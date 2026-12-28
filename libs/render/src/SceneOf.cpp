@@ -16,7 +16,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"

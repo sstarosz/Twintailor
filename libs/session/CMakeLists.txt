@@ -26,7 +26,7 @@ twintailor_library(session
         src/SeamCommands.cpp
         src/Session.cpp
         src/SettingCommands.cpp
-        src/Simulation.cpp
+        src/SimulationController.cpp
         src/Symmetry.cpp
         src/TableGizmo.cpp
         src/TableCorners.cpp

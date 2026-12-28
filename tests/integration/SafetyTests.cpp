@@ -37,7 +37,7 @@
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/SettingCommands.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Cloth.h"
@@ -358,7 +358,7 @@ TEST_CASE("a cloth that failed before a restore reached it is still told of") {
     const Square start;
     const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
     const sim::Placement at = sim::arranged(start.doc, *mesh);
-    Simulation simulation(Threading::OwnThread);
+    SimulationController simulation(Threading::OwnThread);
     ClothNews news;
     {
         const NoMemoryElsewhere failing;
