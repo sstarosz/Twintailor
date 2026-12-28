@@ -98,8 +98,10 @@ jobs:
       - name: Build
         run: cmake --build --preset x64-win-msvc2026-release
 
+      # On a pull request the slow cloth tests, half of all the time, are left to Linux. In one -LE: ctest leaves out
+      # only what matches every one it is given, a preset's too.
       - name: Test
-        run: ctest --preset x64-win-msvc2026-ci
+        run: ctest --preset x64-win-msvc2026-release -LE "benchmark${{ github.event_name == 'pull_request' && '|solver-slow|garments-slow' || '' }}"
 
       - name: Install into a folder, start it and zip it
         if: inputs.package != ''

@@ -70,7 +70,8 @@ Older code has more comments. They are brought in line when the code around them
   | `tools` | the window | the program that takes the [pictures of a pull request](../CLAUDE.md#working-with-the-owner) |
   | `benchmarks` | `sim`, `session`, the drawing | times [against baselines](benchmarks.md) |
 
-- Before a pull request `unit`, `smoke` and the new or changed tests run on the own computer. CI runs all of them.
+- Before a pull request `unit`, `smoke` and the new or changed tests run on the own computer. CI runs all of them, the slow cloth tests
+  on Linux alone until the pull request is merged.
 - A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.
 

@@ -121,7 +121,8 @@ physics rating's page (`tests/rating/physics.html`) alone: look at the page
 yourself, as CI only checks that a run can be written into it. `CHANGELOG.md` and
 `THIRD-PARTY.md` are built all the same, because the tests and the package read
 them.
-To run the same tests locally:
+On a pull request it leaves the slow tests of `solver` and `garments` to Linux; on `main` and for a release it runs them too.
+To run all of them locally:
 
     ctest --preset x64-win-msvc2026-ci
 

@@ -36,10 +36,10 @@ jobs:
       fail-fast: false
       matrix:
         include:  # two halves, about as long as each other; a new label goes into one of them
-          - tests: unit, smoke, solver, rating
-            labels: unit|smoke|solver|rating
-          - tests: garments, safety, window, release, tools
-            labels: garments|safety|window|release|tools
+          - tests: unit, smoke, slow solver, rating
+            labels: unit|smoke|solver-slow|rating
+          - tests: solver, garments, safety, window, release, tools
+            labels: solver$|garments|safety|window|release|tools
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
