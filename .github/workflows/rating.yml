@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md]
   pull_request:
-    paths: ['libs/sim/src/**', 'libs/sim/include/**', tests/probes/ClothPhysics.cpp, .github/workflows/rating.yml]
+    paths: ['libs/sim/src/**', 'libs/sim/include/**', tests/rating/ClothPhysics.cpp, .github/workflows/rating.yml]
   workflow_dispatch:
 
 # Each merge to main keeps its own run.
@@ -81,11 +81,11 @@ jobs:
           [ "$GITHUB_REF" != refs/heads/main ] || name="main at ${HEAD_SHA:0:7}"
           beside=()
           [ ! -f main-run/run.json ] || beside=(--beside main-run)
-          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
+          out/build/x64-win-msvc2026/tests/rating/Release/twintailor_cloth_physics.exe --name "$name" --out rated --at-once "$NUMBER_OF_PROCESSORS" "${beside[@]}"
           # The set-ups that end by chance at one size, at 16 sizes: their averages are compared.
-          out/build/x64-win-msvc2026/tests/probes/Release/twintailor_cloth_physics.exe --chance --sizes 1.9,1.913,1.927,1.94,1.953,1.967,1.98,1.993,2.007,2.02,2.033,2.047,2.06,2.073,2.087,2.1 --out sizes --at-once "$NUMBER_OF_PROCESSORS"
-          node tests/probes/rating.mjs answers sizes/run.json > rated/sizes.json
-          node tests/probes/rating.mjs page $([ ! -f main-run/run.json ] || echo main-run/run.json) rated/run.json > cloth-physics.html
+          out/build/x64-win-msvc2026/tests/rating/Release/twintailor_cloth_physics.exe --chance --sizes 1.9,1.913,1.927,1.94,1.953,1.967,1.98,1.993,2.007,2.02,2.033,2.047,2.06,2.073,2.087,2.1 --out sizes --at-once "$NUMBER_OF_PROCESSORS"
+          node tests/rating/rating.mjs answers sizes/run.json > rated/sizes.json
+          node tests/rating/rating.mjs page $([ ! -f main-run/run.json ] || echo main-run/run.json) rated/run.json > cloth-physics.html
 
       # Not zipped, so that the link opens the page in the browser.
       - name: Keep the page
@@ -101,7 +101,7 @@ jobs:
           PAGE: ${{ steps.page.outputs.artifact-url }}
         run: |
           if [ -f main-run/run.json ]; then
-            node tests/probes/rating.mjs compare main-run/run.json rated/run.json "$PAGE" $([ -f main-run/sizes.json ] && echo main-run/sizes.json || echo none) rated/sizes.json > rated/said.md
+            node tests/rating/rating.mjs compare main-run/run.json rated/run.json "$PAGE" $([ -f main-run/sizes.json ] && echo main-run/sizes.json || echo none) rated/sizes.json > rated/said.md
           else
             printf '### Cloth physics: rated, with nothing to compare\n\nMain has no rating yet: run the workflow "Cloth physics" on main first. [Open the page](%s)\n' "$PAGE" > rated/said.md
           fi
@@ -133,7 +133,7 @@ jobs:
               git worktree add --detach --no-checkout history
               git -C history switch --orphan "ratings-$attempt"
             fi
-            node tests/probes/rating.mjs keep rated/run.json history --commit "$GITHUB_SHA" --date "$(git log -1 --format=%cI)" --title "$(git log -1 --format=%s)"
+            node tests/rating/rating.mjs keep rated/run.json history --commit "$GITHUB_SHA" --date "$(git log -1 --format=%cI)" --title "$(git log -1 --format=%s)"
             git -C history add --all
             if git -C history diff --cached --quiet; then exit 0; fi
             git -C history commit --quiet -m "Rating of ${GITHUB_SHA:0:7}"

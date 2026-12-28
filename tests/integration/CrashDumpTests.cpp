@@ -14,22 +14,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "EmptyFolder.h"
 #include "Expect.h"
 #include "twintailor/core/File.h"
 #include "twintailor/session/CrashDump.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
+using tests::emptyFolder;
 
 namespace {
-
-std::string emptyFolder(const char* name) {
-    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER) / name;
-    std::filesystem::remove_all(folder);
-    std::filesystem::create_directories(folder);
-    const std::u8string utf8 = folder.generic_u8string();
-    return {utf8.begin(), utf8.end()};
-}
 
 // Runs the program that crashes; what it ended with.
 int crash(const std::string& dump,

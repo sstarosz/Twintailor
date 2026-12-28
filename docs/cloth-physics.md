@@ -2,18 +2,18 @@
 
 `twintailor_cloth_physics` asks the solver questions with a known right answer, each on the smallest set-up that asks
 it. No garment is in it: a collar that stands or a sleeve that tangles only shows that one of these is wrong.
-[Garments](cloth-sheet.md) are looked at afterwards.
+Garments are looked at by the [smoke test](conventions.md#tests).
 
 What each set-up asks, and what its right answer is, stands under its title on the page the program writes, with the properties of
 the solver it tests. Each runs with 2 cm and with 1 cm between particles, as the answer must not change with them. All take about
 9 minutes.
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
+    out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
 After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast`, `tangled` or `rest` runs one test):
 
-    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
+    out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
 `--twice` does every set-up two times and asks that both are the same to the last digit, which takes twice as long. Cloth that is lost in either run is not the same. Two of
 the set-ups are always done twice.
@@ -28,27 +28,30 @@ before it is trusted, and gets a `true` in the list at the end of `ClothPhysics.
 `--at-once 4` runs four set-ups at a time, a long one beside short ones, and gives the same answers sooner. They then
 slow each other, so the time of a step is not rated: leave it out to measure speed.
 
-Open `index.html` in the folder. Summary says at once what to do, whichever score is shown:
+Open `index.html` in the folder. On top are the score, how many tests are right (80 points or more), partly right and wrong (under
+45), which are buttons that show only those, and an icon for each group. Below is a picture for each question, the lowest score
+first. Its numbers are the points: a column for each version of the test, a row for each distance between particles. The versions
+that are wrong are named in red. A picture opens all versions side by side, a number that one alone with all that was asked. The
+table on the right chooses what plays. Under it are the numbers of the cloth that the solver gets, marked where the test is about
+them. The right answer is drawn dashed, and a hand is a ring; the line above the time is red where cloth goes through cloth.
+`results.csv` has every number.
+
+Beside an earlier run it also says what to do, and opens with what became worse and what became better:
 
 | It says | When |
 | --- | --- |
-| Investigate | a set-up ends at least 10 points lower, over all its answers and without the time, and lower than chance alone takes it (see `chance` above) |
-| Have a look | a set-up ends a little worse, an answer lost at least 5 points, or ends by chance and fell no lower than chance takes it |
-| Right, but slower | none ends worse, but one in twenty takes a quarter longer, or most take over 1.15 times as long |
-| Safe | none of these |
-
-Below it are the set-ups to open, those that became worse first; each plays beside the earlier run, with the right answer drawn
-dashed and a ring where a hand holds the cloth. The buttons on the page say their keys. `results.csv` has every number.
+| Investigate | a set-up ends at least 10 points lower over all its answers, and lower than chance alone takes it (see `chance` above) |
+| Have a look | a set-up's answer lost at least 5 points |
+| Safe | none of these. Set-ups that differ by chance alone are counted beside it |
 
 Cloth is drawn as thick as its fabric is, so the gap seen between two layers is the gap there is. A rim along a seam means that it
 is open.
 
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
-cloth, and bars under the time show how many there are at each moment.
+cloth, and the line where they cross is drawn over all.
 
 An answer's points are 100 / (1 + how far off / what earns half). Score 3.0 is the geometric mean of what a set-up really asks: the
-checks that nearly any cloth passes count only when one is failed. All groups weigh the same. The page can work out the earlier
-scores too; compare a score only with one of the same kind. Where a place of the cloth stops being a number, the cloth is lost and the
+checks that nearly any cloth passes count only when one is failed. All groups weigh the same. Where a place of the cloth stops being a number, the cloth is lost and the
 set-up has 0 points. Only how a set-up ends counts: crossings while pieces are being sewn are listed and do not lower it.
 
 ### Adding a set-up
@@ -57,6 +60,7 @@ set-up has 0 points. Only how a set-up ends counts: crossings while pieces are b
   of their own and count in no other.
 - The list `groups` there says which question of the cloth a set-up belongs to. A set-up is renamed only when its shape changes, as
   its history goes by its name.
+- The list `entries` there puts it beside those that ask the same question. One that is not in it has a picture of its own.
 - `added` has the day and time, the same for all of one pull request.
 
 ## On GitHub
@@ -113,7 +117,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A panel laid past the middle of an arm, on the side of its back | it comes out on the side it belongs to; today on the nearest one, so a sleeve of two halves does not go round the arm | cloth against the body, 23 December 2026 |
 | A round tube that starts squeezed into 1.6 times less width than its cloth has, as a gathered skirt given more cloth while it is draped | it springs out in folds, and none of it goes through itself; today a skirt does so in about 200 places | a panel changed while draped, 23 December 2026 |
 | The hem of a stiff jacket rests over a pleated skirt | the hem lies on the pleats, neither goes through the other, and the pleats keep their folds | the owner's outfit, 22 December 2026 |
-| A pleated piece sewn under a flat band with room behind it, and with a body close behind it | the pleats' tops lie behind the band and nowhere come through it; `crossings` does not count that, `lapped` in the cloth probe does, and no set-up has such a seam today | the exported mesh, 24 December 2026 |
+| A pleated piece sewn under a flat band with room behind it, and with a body close behind it | the pleats' tops lie behind the band and nowhere come through it; `crossings` does not count that, "through the layer sewn over it" of the smoke test does, and no set-up has such a seam today | the exported mesh, 24 December 2026 |
 | A jacket's sleeve sewn over a shirt's that is much wider than it (50 cm round under 40) | the shirt lies folded inside, with no cloth through cloth; today it goes inside, but crumples through itself there | cloth of one garment through another, 23 December 2026 |
 | A tight waistband sewn over a loose shirt, and a hand that then pulls the shirt out of it | the shirt hangs over the band and nothing pushes it back under | cloth of one garment through another, 23 December 2026 |
 | A hand that draws a sheet over cloth at 300 cm/s stops at once, holds it for half a second and lets go, with 16 particle distances from 1.6 to 2.35 cm | the sheet swings on and lies on the other; today some end with a corner of what is under the hand through it | the hand, 23 December 2026 |
@@ -131,6 +135,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A flat panel sewn into a closed end, as the toe of a sock or a mitten | it goes round the end; not to be asked before a panel can start bent two ways | common garments, 24 December 2026 |
 | A sleeve put on over a draped one and laid partly through it, so that contact between the two decides | the outer sleeve lies on the inner. A set-up laid 1.5 cm off the arm was taken out: it had 100 points with contact between cloth switched off too, and with a narrower jacket nearly the same points with and without | faults put in on purpose, 24 December 2026 |
 | A sheet of 20 cm held along its top, a corner led 28 to 100 cm away in a second and let go | it falls back and hangs at its own length; today it stays drawn out, still, at particles of 0.9 to 2 cm | the changelog of 0.3, 24 December 2026 |
+| A tube sewn round an arm and a side that meet at a sharp angle, its lower corner drawn into the angle by its seams | no edge longer by more than 15 % once it rests; on the avatar's armpits up to 30 % | a test of a T-shirt that is gone, 27 December 2026 |
+| A strip with creases of 180 degrees at its upper edge that open to 0 towards its lower one, sewn to a band held still | its folds lie shut at the band and fan out evenly below, and it hangs still | a test of a skirt that is gone, 27 December 2026 |
 
 ## What it does not say
 

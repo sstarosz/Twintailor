@@ -1,17 +1,18 @@
-// Integration tests on the project's avatar (assets/avatarV1.obj): it is
-// read from its file, and garments are draped on it by the solver and in a
-// session. The unit tests beside each library use bodies made in memory;
-// these are the tests that read the project's files.
+// The samples, the scenes and a plain garment, draped as a session drapes them. The samples hang on the project's avatar.
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
-#include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -21,9 +22,14 @@
 #include "Change.h"
 #include "Expect.h"
 #include "Helpers.h"
+#include "Limb.h"
+#include "Locator.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
+#include "twintailor/core/File.h"
+#include "twintailor/session/Commands.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
@@ -36,9 +42,12 @@
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 
-using namespace twintailor;
-using namespace twintailor::sim;
+using namespace twintailor::session;
 using namespace twintailor::sim::testing;
+using namespace twintailor::sim;
+using namespace twintailor;
+
+// ---- On the avatar ----
 
 namespace {
 
@@ -118,140 +127,6 @@ TEST_CASE("a sewn tube stays on the hips") {
     Cloth again(mesh, arranged(doc, mesh));
     run(again, body, 5.0);
     EXPECT((length(again.positions()[0][7] - cloth.positions()[0][7]) == 0.0), "the same input gives exactly the same motion");
-}
-
-TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a body",
-          "[slow]") {
-    // The waistband-and-skirt of the owner's picture: the band's own seam and the
-    // skirt's seam meet at one corner. Body friction used to hold that corner
-    // 3 cm open while the seams pulled in; now nothing rubs until they are closed.
-    for (const double skirtWidth : {100.0, 105.0}) {  // no narrower than the avatar's hips, which it must pass
-        Document doc;
-        const PanelId band = doc.add(Panel{.name = "band"});
-        const OpRef<Rect> b = doc.add(band, Rect{.width = 72_cm, .height = 6_cm});
-        const PanelId skirt = doc.add(Panel{.name = "skirt"});
-        const OpRef<Rect> s = doc.add(skirt, Rect{.width = Expr(skirtWidth), .height = 50_cm});
-        doc.add(Seam::between({band, b.left()}, {band, b.right()}));
-        // Start to end: the two edges run opposite ways. Sewn start to start, the band's left is sewn to the skirt's
-        // right, and round a body that seam closes only through it.
-        doc.add(Seam::between({band, b.bottom()}, {skirt, s.top()}));
-        doc.arrange(band, Arrangement{.placed = true, .at = {0, 108, 72.0 / (2 * pi)}, .wrap = 350});
-        doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, skirtWidth / (2 * pi) + 3}, .wrap = 340});
-        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-        Cloth cloth(mesh, arranged(doc, mesh));
-        run(cloth, project::avatar(), 1.0);
-        double deepest = 0.0;
-        for (const std::vector<Vec3>& panel : cloth.positions()) {
-            for (const Vec3& at : panel) {
-                deepest = std::min(deepest, distanceTo(project::avatar(), at));
-            }
-        }
-        EXPECT((deepest > -0.5), "no cloth is drawn into the body while its seams close");
-        run(cloth, project::avatar(), 5.0);
-        double widest = 0.0;
-        for (const Stitch& stitch : mesh.stitches) {
-            widest =
-                std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
-        }
-        std::printf("      skirt %.0f cm wide: widest stitch %.2f cm\n", skirtWidth, widest);
-        INFO("skirt " << skirtWidth << " cm wide");
-        EXPECT((cloth.sound()), "every position is still a number");
-        EXPECT((!cloth.sewing()), "the sewing is over");
-        // Where the band's own seam meets the skirt, four particles are sewn
-        // into one point and pull against each other: that corner stays up to
-        // about 0.8 cm open (docs/known-limits.md). Every other stitch closes.
-        EXPECT((widest < 1.0), "no stitch is left open, but for a little at the corner where three seams meet");
-    }
-}
-
-TEST_CASE("a T-shirt body shaped with added points sews shut on a body",
-          "[slow]") {
-    // As the T-shirt body sample: halves with a neck point and an
-    // underarm point, shoulders sloped, mirrored; sewn at sides and shoulders,
-    // each a drawn edge to a mirrored one, which runs the other way. The
-    // sample's underarm point, 2 cm higher, is too tight for this avatar.
-    Document doc;
-    const auto half = [&](const char* name, double neckDrop) {
-        const PanelId panel = doc.add(Panel{.name = name});
-        const OpRef<Rect> body = doc.add(panel, Rect{.width = 26_cm, .height = 66_cm});
-        const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), Expr(18.0 / 26.0)}});
-        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), Expr(42.0 / 66.0)}});
-        doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -4_cm});
-        doc.add(panel, Curve{.edge = underarm.after(body.right()), .bulge = -2_cm});
-        doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = Expr(-neckDrop)});
-        doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, Expr(-neckDrop * 0.6)}, .endHandle = {4_cm, 0_cm}});
-        const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = body.left()});
-        return std::tuple{panel, body, fold};
-    };
-    const auto [front, frontBody, frontFold] = half("front", 8.0);
-    const auto [back, backBody, backFold] = half("back", 2.0);
-    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam::between({front, a}, {back, b})); };
-    sew(frontBody.right(), backFold.image(backBody.right()));
-    sew(frontFold.image(frontBody.right()), backBody.right());
-    sew(frontBody.top(), backFold.image(backBody.top()));
-    sew(frontFold.image(frontBody.top()), backBody.top());
-    doc.arrange(front, Arrangement{.placed = true, .at = {0, 104, 14}, .wrap = 165});
-    doc.arrange(back, Arrangement{.placed = true, .at = {0, 104, -14}, .turn = 180, .wrap = 165});
-
-    const Result shapes = evaluate(doc);
-    REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2.1_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
-    const Body& body = project::avatar();
-    run(cloth, body, 6.0);
-    double widest = 0.0;
-    double deepest = 1e9;
-    double lowest = 1e9;
-    for (const Stitch& stitch : mesh.stitches) {
-        widest =
-            std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
-    }
-    for (const auto& panel : cloth.positions()) {
-        for (const Vec3& p : panel) {
-            deepest = std::min(deepest, distanceTo(body, p)), lowest = std::min(lowest, p.y);
-        }
-    }
-    std::printf(
-        "      T-shirt: widest stitch %.2f cm, nearest to the body %.2f cm, hem down to %.1f cm, stretch %.1f%%, fastest %.1f cm/s\n",
-        widest, deepest, lowest, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
-    EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
-    EXPECT((widest < 0.6), "every stitch is closed");
-    EXPECT((deepest > 0.1), "no particle is inside the body");
-    EXPECT((lowest > 70.0), "it hangs from the shoulders, not lower");
-    EXPECT((cloth.fastest() < 5.0), "it has settled");
-
-    // The avatar's armpits pinch the cloth at the underarm points: a few
-    // edges there stretch up to about 30% (docs/known-limits.md). How much is chance: at 2 of 49 particle distances the
-    // worst is over 40 %. So the middle one of five is asked.
-    std::vector<std::size_t> stretched;
-    std::vector<double> worst;
-    const auto look = [&](const ClothMesh& of, const Cloth& now) {
-        std::size_t edges = 0;
-        for (std::size_t p = 0; p < of.panels.size(); ++p) {
-            for (const auto& t : of.panels[p].triangles) {
-                for (int i = 0; i < 3; ++i) {
-                    const Vec2 a = of.panels[p].points[t[i]];
-                    const Vec2 b = of.panels[p].points[t[(i + 1) % 3]];
-                    if (length(now.positions()[p][t[(i + 1) % 3]] - now.positions()[p][t[i]]) > 1.15 * std::hypot(b.x - a.x, b.y - a.y)) {
-                        ++edges;
-                    }
-                }
-            }
-        }
-        stretched.push_back(edges), worst.push_back(worstStretch(of, now.positions()));
-        std::printf("      stretch %.1f%%, %zu edges stretched more than 15%%\n", 100 * worst.back(), edges);
-    };
-    look(mesh, cloth);
-    for (const double particles : {2.0, 2.05, 2.15, 2.2}) {
-        const ClothMesh other = meshOf(doc, shapes, {.particleDistance = particles});
-        Cloth again(other, arranged(doc, other));
-        run(again, body, 6.0);
-        REQUIRE(again.sound());
-        look(other, again);
-    }
-    std::ranges::sort(stretched), std::ranges::sort(worst);
-    EXPECT((stretched[2] < 20 && worst[2] < 0.4), "nowhere stretched much, but for a few edges at the underarm");
-    EXPECT((worst[4] < 1.0), "and in none of the five is the armhole caught behind the arm");
 }
 
 namespace {
@@ -1150,9 +1025,20 @@ TEST_CASE(
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
         Cloth cloth(mesh, arranged(doc, mesh));
         const Body& body = project::avatar();
-        run(cloth, body, 8.0);
+        const auto nearestToBody = [&] {
+            double nearest = 1e9;
+            for (const std::vector<Vec3>& panel : cloth.positions()) {
+                for (const Vec3& at : panel) {
+                    nearest = std::min(nearest, distanceTo(body, at));
+                }
+            }
+            return nearest;
+        };
+        run(cloth, body, 1.0);
+        CHECK(nearestToBody() > -0.5);  // no cloth is drawn into the body while its seams close
+        run(cloth, body, 7.0);
+        const double nearest = nearestToBody();
         double widest = 0.0;
-        double nearest = 1e9;
         double bandLow = 1e9;
         double bandHigh = -1e9;
         double hem = 1e9;
@@ -1162,7 +1048,6 @@ TEST_CASE(
         }
         for (std::size_t panel = 0; panel < cloth.positions().size(); ++panel) {
             for (const Vec3& p : cloth.positions()[panel]) {
-                nearest = std::min(nearest, distanceTo(body, p));
                 if (panel == 0) {
                     bandLow = std::min(bandLow, p.y), bandHigh = std::max(bandHigh, p.y);
                 } else {
@@ -1264,6 +1149,89 @@ TEST_CASE("the flared pleated skirt sample with its pleats stitched down comes t
     }
 }
 
+namespace {
+
+// #310: next to no cloth of the front crosses the back's beside a side seam.
+void expectSideSeamsShut(const ClothMesh& mesh,
+                         const Placement& at) {
+    // The front at the wearer's right side, its red piece at the left.
+    for (const auto& [front, back] : {std::pair<uint32_t, uint32_t>{1, 2}, std::pair<uint32_t, uint32_t>{3, 2}}) {
+        // The side seams' stitches, and how far apart their two sides are.
+        std::vector<Vec3> stitches;
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches) {
+            if (std::minmax(stitch.panelA, stitch.panelB) != std::minmax(front, back)) {
+                continue;
+            }
+            const Vec3 a = at[stitch.panelA][stitch.pointA];
+            const Vec3 b = at[stitch.panelB][stitch.pointB];
+            widest = std::max(widest, length(a - b));
+            stitches.push_back((a + b) * 0.5);
+        }
+        REQUIRE(!stitches.empty());
+        const auto fromTheSeam = [&](Vec3 p) {
+            double nearest = 1e9;
+            for (const Vec3 stitch : stitches) {
+                nearest = std::min(nearest, length(p - stitch));
+            }
+            return nearest;
+        };
+        // The triangles of a panel within a few centimetres of a side seam, those a pleat hides too.
+        const auto besideTheSeam = [&](uint32_t panel) {
+            std::vector<std::array<Vec3, 3>> found;
+            for (const auto& t : mesh.panels[panel].triangles) {
+                const std::array<Vec3, 3> corners{at[panel][t[0]], at[panel][t[1]], at[panel][t[2]]};
+                if (fromTheSeam((corners[0] + corners[1] + corners[2]) * (1.0 / 3.0)) < 4.0) {
+                    found.push_back(corners);
+                }
+            }
+            return found;
+        };
+        // Whether the way from p to q goes through a triangle more than a millimetre from the seam: within one,
+        // the two sides are sewn together.
+        const auto through = [&](Vec3 p, Vec3 q, const std::array<Vec3, 3>& t) {
+            const Vec3 e1 = t[1] - t[0];
+            const Vec3 e2 = t[2] - t[0];
+            const Vec3 way = q - p;
+            const Vec3 h = cross(way, e2);
+            const double det = dot(e1, h);
+            if (std::abs(det) < 1e-12) {
+                return false;
+            }
+            const Vec3 s = p - t[0];
+            const Vec3 k = cross(s, e1);
+            const double u = dot(s, h) / det;
+            const double v = dot(way, k) / det;
+            const double along = dot(e2, k) / det;
+            constexpr double inside = 1e-3;
+            return u > inside && v > inside && u + v < 1 - inside && along > inside && along < 1 - inside &&
+                   fromTheSeam(p + way * along) > 0.1;
+        };
+        std::size_t crossing = 0;
+        const std::vector<std::array<Vec3, 3>> fronts = besideTheSeam(front);
+        const std::vector<std::array<Vec3, 3>> backs = besideTheSeam(back);
+        for (const auto& f : fronts) {
+            for (const auto& b : backs) {
+                bool crosses = false;
+                for (std::size_t i = 0; i < 3 && !crosses; ++i) {
+                    crosses = through(f[i], f[(i + 1) % 3], b) || through(b[i], b[(i + 1) % 3], f);
+                }
+                crossing += crosses ? 1 : 0;
+            }
+        }
+        std::printf("      side seams: widest stitch %.2f mm; %zu of the front's %zu triangles and the back's %zu beside them cross\n",
+                    widest * 10, crossing, fronts.size(), backs.size());
+        EXPECT(crossing <= 3,
+               "next to no triangle of the front crosses one of the back beside a side seam: three of some hundred and fifty at most");
+        // At the band a side seam's corner lies inside a pleat the band's seam is sewn through: two layers of cloth 1 mm thick under what
+        // shows, each as far from the next as cloth keeps from cloth, 2 mm.
+        EXPECT(widest < 0.45,
+               "the side seams' two edges stay within a millimetre of each other, and within the layers of a pleat at the band");
+    }
+}
+
+}  // namespace
+
 TEST_CASE(
     "the pleated skirt sample sews shut on the avatar and hangs with its pleats stitched down: shut from the waist to the hip line, folded under it, and still",
     "[slow]") {
@@ -1290,7 +1258,9 @@ TEST_CASE(
         }
         return nearest;
     };
-    run(cloth, body, 12.0);
+    run(cloth, body, 6.0);
+    expectSideSeamsShut(mesh, cloth.positions());
+    run(cloth, body, 6.0);
     double hem = 1e9;
     for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel) {
         for (const Vec3& p : cloth.positions()[panel]) {
@@ -1419,215 +1389,6 @@ TEST_CASE(
     EXPECT(shut[1] * 10 >= pleats * 9, "and at the hip line");
     EXPECT(girth < 150.0, "under the hip line the pleats hang free and folded: the hem goes far less round than its 216 cm of cloth");
     EXPECT(cloth.fastest() < 5.0, "and after twelve seconds it hangs still");
-}
-
-// #310
-TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next to no cloth of the front crosses the back's beside them",
-          "[slow]") {
-    const Document doc = session::samples()[10].build();
-    const Result shapes = evaluate(doc);
-    REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
-    Cloth cloth(mesh, arranged(doc, mesh));
-    run(cloth, project::avatar(), 6.0);
-    const Placement& at = cloth.positions();
-    // The front at the wearer's right side, its red piece at the left.
-    for (const auto& [front, back] : {std::pair<uint32_t, uint32_t>{1, 2}, std::pair<uint32_t, uint32_t>{3, 2}}) {
-        // The side seams' stitches, and how far apart their two sides are.
-        std::vector<Vec3> stitches;
-        double widest = 0.0;
-        for (const Stitch& stitch : mesh.stitches) {
-            if (std::minmax(stitch.panelA, stitch.panelB) != std::minmax(front, back)) {
-                continue;
-            }
-            const Vec3 a = at[stitch.panelA][stitch.pointA];
-            const Vec3 b = at[stitch.panelB][stitch.pointB];
-            widest = std::max(widest, length(a - b));
-            stitches.push_back((a + b) * 0.5);
-        }
-        REQUIRE(!stitches.empty());
-        const auto fromTheSeam = [&](Vec3 p) {
-            double nearest = 1e9;
-            for (const Vec3 stitch : stitches) {
-                nearest = std::min(nearest, length(p - stitch));
-            }
-            return nearest;
-        };
-        // The triangles of a panel within a few centimetres of a side seam, those a pleat hides too.
-        const auto besideTheSeam = [&](uint32_t panel) {
-            std::vector<std::array<Vec3, 3>> found;
-            for (const auto& t : mesh.panels[panel].triangles) {
-                const std::array<Vec3, 3> corners{at[panel][t[0]], at[panel][t[1]], at[panel][t[2]]};
-                if (fromTheSeam((corners[0] + corners[1] + corners[2]) * (1.0 / 3.0)) < 4.0) {
-                    found.push_back(corners);
-                }
-            }
-            return found;
-        };
-        // Whether the way from p to q goes through a triangle more than a millimetre from the seam: within one,
-        // the two sides are sewn together.
-        const auto through = [&](Vec3 p, Vec3 q, const std::array<Vec3, 3>& t) {
-            const Vec3 e1 = t[1] - t[0];
-            const Vec3 e2 = t[2] - t[0];
-            const Vec3 way = q - p;
-            const Vec3 h = cross(way, e2);
-            const double det = dot(e1, h);
-            if (std::abs(det) < 1e-12) {
-                return false;
-            }
-            const Vec3 s = p - t[0];
-            const Vec3 k = cross(s, e1);
-            const double u = dot(s, h) / det;
-            const double v = dot(way, k) / det;
-            const double along = dot(e2, k) / det;
-            constexpr double inside = 1e-3;
-            return u > inside && v > inside && u + v < 1 - inside && along > inside && along < 1 - inside &&
-                   fromTheSeam(p + way * along) > 0.1;
-        };
-        std::size_t crossing = 0;
-        const std::vector<std::array<Vec3, 3>> fronts = besideTheSeam(front);
-        const std::vector<std::array<Vec3, 3>> backs = besideTheSeam(back);
-        for (const auto& f : fronts) {
-            for (const auto& b : backs) {
-                bool crosses = false;
-                for (std::size_t i = 0; i < 3 && !crosses; ++i) {
-                    crosses = through(f[i], f[(i + 1) % 3], b) || through(b[i], b[(i + 1) % 3], f);
-                }
-                crossing += crosses ? 1 : 0;
-            }
-        }
-        std::printf("      side seams: widest stitch %.2f mm; %zu of the front's %zu triangles and the back's %zu beside them cross\n",
-                    widest * 10, crossing, fronts.size(), backs.size());
-        EXPECT(crossing <= 3,
-               "next to no triangle of the front crosses one of the back beside a side seam: three of some hundred and fifty at most");
-        // At the band a side seam's corner lies inside a pleat the band's seam is sewn through: two layers of cloth 1 mm thick under what
-        // shows, each as far from the next as cloth keeps from cloth, 2 mm.
-        EXPECT(widest < 0.45,
-               "the side seams' two edges stay within a millimetre of each other, and within the layers of a pleat at the band");
-    }
-}
-
-TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist",
-          "[slow]") {
-    // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,
-    // so 216 cm of cloth, closed at the back and sewn to a waistband closed at the back too.
-    Document doc;
-    const PanelId band = doc.add(Panel{.name = "band"});
-    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
-    const PanelId skirt = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 72_cm, .height = 45_cm});
-    doc.add(skirt, Pleats{.edge = s.top(), .count = Expr(24.0), .depth = 3_cm});
-    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
-    doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
-    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
-    doc.arrange(band, Arrangement{.placed = true, .at = {0, 106, 72.0 / (2 * pi)}, .wrap = 350});
-    // Its pleats folded, it is 72 cm wide from the waist to the hem, less than the hips are round: wrapped two
-    // thirds of the way round, it stands clear of them, and the seam at the back draws it shut.
-    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 72.0 / (240 * pi / 180) + 2}, .wrap = 240});
-    const Result shapes = evaluate(doc);
-    REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
-    const Body& body = project::avatar();
-    const auto widestStitch = [&] {
-        double widest = 0.0;
-        for (const Stitch& stitch : mesh.stitches) {
-            widest =
-                std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
-        }
-        return widest;
-    };
-    const auto deepest = [&] {
-        double nearest = 1e9;
-        for (const auto& panel : cloth.positions()) {
-            for (const Vec3& p : panel) {
-                nearest = std::min(nearest, distanceTo(body, p));
-            }
-        }
-        return nearest;
-    };
-    std::printf("      placed: widest stitch %.2f cm, nearest to the body %.2f cm\n", widestStitch(), deepest());
-    run(cloth, body, 6.0);
-    double hem = 1e9;
-    for (const Vec3& p : cloth.positions()[1]) {
-        hem = std::min(hem, p.y);
-    }
-    std::printf("      pleated skirt: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%\n", widestStitch(),
-                deepest(), hem, 100 * worstStretch(mesh, cloth.positions()));
-    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
-    EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to the folded tops too");
-    EXPECT(deepest() > 0.15, "no particle is inside the body");
-}
-
-// #304
-TEST_CASE("a plain rectangle with creases pressed shut at the waist that open towards the hem hangs from a waistband as a pleated skirt",
-          "[slow]") {
-    // The school skirt: 216 x 45 cm with 24 knife pleats 3 cm deep (a crease at 9 k + 3 and 9 k + 6), each fold 180 degrees
-    // at the waist and 100 at the hem, sewn to a 72 cm band and closed at the back.
-    Document doc;
-    const PanelId band = doc.add(Panel{.name = "band"});
-    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
-    const PanelId skirt = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 216_cm, .height = 45_cm});
-    for (int k = 0; k < 24; ++k) {
-        for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
-            const OpRef<LineBetween> line = doc.add(
-                skirt,
-                LineBetween{.from = s.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = s.topLeft(), .toOffset = {Expr(at), 0_cm}});
-            doc.add(skirt, Crease{.line = line.line(), .angle = angle, .opens = 80_deg});
-        }
-    }
-    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
-    doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
-    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
-    doc.arrange(band, Arrangement{.placed = true, .at = {0, 106, 72.0 / (2 * pi)}, .wrap = 350});
-    // Wrapped all the way round, every height goes round one axis, put in the middle of the body: the hem is about 150 cm round.
-    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 81.5, 150.0 / (2 * pi)}, .wrap = 360});
-    const Result shapes = evaluate(doc);
-    REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
-    const Body& body = project::avatar();
-    const auto widestStitch = [&] {
-        double widest = 0.0;
-        for (const Stitch& stitch : mesh.stitches) {
-            widest =
-                std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
-        }
-        return widest;
-    };
-    // How far from the body's middle the skirt's cloth at a height of the flat panel is, and how high, on average.
-    const auto ring = [&](double y) {
-        double radius = 0.0;
-        double height = 0.0;
-        double count = 0.0;
-        for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) {
-            if (std::abs(mesh.panels[1].points[i].y - y) > 0.8) {
-                continue;
-            }
-            const Vec3 p = cloth.positions()[1][i];
-            radius += std::hypot(p.x, p.z), height += p.y, count += 1.0;
-        }
-        return std::pair{radius / count, height / count};
-    };
-    EXPECT(widestStitch() < 8.0, "it starts as it will hang, the band next to the skirt's waist");
-    run(cloth, body, 8.0);
-    double nearest = 1e9;
-    for (const auto& panel : cloth.positions()) {
-        for (const Vec3& p : panel) {
-            nearest = std::min(nearest, distanceTo(body, p));
-        }
-    }
-    const auto [waist, waistHeight] = ring(45.0);
-    const auto [hem, hemHeight] = ring(0.0);
-    std::printf(
-        "      creased skirt: widest stitch %.2f cm, nearest to the body %.2f cm, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n",
-        widestStitch(), nearest, waist, waistHeight, hem, hemHeight);
-    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
-    EXPECT(widestStitch() < 1.0, "every stitch closes");
-    EXPECT(nearest > 0.15, "no particle is inside the body");
-    EXPECT(waistHeight > 85.0, "it hangs from the waist or the hips, not slid down the legs");
-    EXPECT(hem > 1.35 * waist, "the pleats open towards the hem, which stands wider than the waist");
 }
 
 // #308
@@ -1794,4 +1555,468 @@ TEST_CASE(
     EXPECT(off < 4.5, "with the cut off, the front's cloth, with the part it gets back, stays where the front and the red piece hung");
     EXPECT(on < 3.0, "with it on again, the red piece's cloth is where the front's was");
     EXPECT(again < 5.0, "and the skirt hangs as it did before the cut was switched off: no fold turned over");
+}
+
+// ---- Every operation on a garment that hangs ----
+// The cloth stays where it hangs, or goes as far as the operation asks, and does not go through itself (#596).
+// The garment is a front mirrored from its half and a back, sewn at their sides and gathered to a band, over a cone.
+//
+// A new operation gets a line in `operations`, with how far it may move the cloth.
+
+namespace {
+
+// What a skirt is cut to.
+struct Shaping {
+    double length = 30.0;              // cm
+    double fullness = 1.2;             // the skirt's width at its top, of the band's length
+    double above = 6.0, below = 14.7;  // the cone's radius at its top and at its foot, in cm
+};
+
+struct Skirt {
+    Shaping shaping;
+    Document doc;
+    Param waist = doc.add(Parameter{.name = "waist", .value = 48_cm});
+    Param length = doc.add(Parameter{.name = "length", .value = Expr(shaping.length)});
+    PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"}), band = doc.add(Panel{.name = "band"});
+    OpRef<Rect> half = doc.add(front, Rect{.width = waist * (0.25 * shaping.fullness), .height = length});
+    OpRef<Mirror> mirror = doc.add(front, Mirror{.across = half.right()});
+    OpRef<Rect> whole = doc.add(back, Rect{.width = waist * (0.5 * shaping.fullness), .height = length});
+    OpRef<Rect> round = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    SeamId side = doc.add(Seam::between({front, half.left()}, {back, whole.right()}));
+
+    explicit Skirt(Shaping to = {}) : shaping(to) {
+        doc.add(Seam::between({front, mirror.image(half.left())}, {back, whole.left()}));
+        doc.add(Seam::between({band, round.left()}, {band, round.right()}));
+        doc.add(Seam{.a = {SeamStretch::whole({front, mirror.image(half.top())}), SeamStretch::whole({front, half.top()}),
+                           SeamStretch::whole({back, whole.top()})},
+                     .b = {SeamStretch::whole({band, round.bottom()}, false)}});
+        doc.arrange(front, Arrangement{.placed = true, .at = {0, 52, 11.5}, .wrap = 175});
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, 52, -11.5}, .turn = 180, .wrap = 175});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 69.5, 8.7}, .wrap = 358});
+        doc.setAvatar(std::make_shared<const Avatar>(
+            Avatar{.name = "cone", .surface = tests::limb({0, 79, 0}, {0, 27, 0}, shaping.above, shaping.below, 48)}));
+        layOutOnTheTable(doc);
+    }
+};
+
+struct Shape {
+    std::shared_ptr<const sim::ClothMesh> mesh;
+    sim::Placement at;
+};
+Shape shapeOf(const Session& session) { return {session.cloth().mesh, session.cloth().positions}; }
+
+// The garment as it hangs, and a session with it.
+struct Hanging {
+    Skirt skirt;
+    Session session{{}, Threading::OneStepPerAdvance};
+    Shape draped;
+
+    void play(double seconds) {
+        session.simulate(true);
+        for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
+            session.update();
+        }
+        session.simulate(false);
+        session.update();
+    }
+
+    Hanging() {
+        // Draped once for all operations, and opened again as it hung for each.
+        static const SceneState hung = Hanging(Shaping{}).session.state();
+        open(hung);
+    }
+    Hanging(Shaping shaping,
+            double seconds)
+        : skirt(shaping) {
+        open({});
+        play(seconds);
+        draped = shapeOf(session);
+    }
+    explicit Hanging(const SavedScene& saved) {
+        skirt.doc = saved.document;
+        open(saved.state);
+    }
+    explicit Hanging(Shaping shaping) : Hanging(shaping, 6.0) { REQUIRE(sim::testing::crossings(*draped.mesh, draped.at) == 0); }
+
+private:
+    void open(const SceneState& state) {
+        REQUIRE(session.open(skirt.doc, state));
+        for (int i = 0; i < 1000 && !session.bodyReady(); ++i) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE(session.bodyReady());
+        session.update();
+        draped = shapeOf(session);
+    }
+};
+
+// How far any spot of the cloth has gone, in cm: a spot is the same as before when it is as far from the panel's
+// anchor, or else at the same place of the pattern.
+double furthest(const Shape& was,
+                const Shape& is) {
+    const auto by = [&](bool fromAnchor) {
+        double most = 0.0;
+        for (std::size_t p = 0; p < was.mesh->panels.size(); ++p) {
+            const sim::PanelMesh& before = was.mesh->panels[p];
+            for (std::size_t q = 0; q < is.mesh->panels.size(); ++q) {
+                const sim::PanelMesh& after = is.mesh->panels[q];
+                if (after.panel != before.panel || after.triangles.empty()) {
+                    continue;
+                }
+                const sim::Locator in(after);
+                for (std::size_t i = 0; i < before.points.size(); ++i) {
+                    const sim::Locator::Found found = in.find(before.points[i] + (fromAnchor ? after.anchor - before.anchor : Vec2{}));
+                    if (found.inside) {
+                        most = std::max(most, length(found.blend(is.at[q].data()) - was.at[p][i]));
+                    }
+                }
+            }
+        }
+        return most;
+    };
+    return std::min(by(true), by(false));
+}
+
+// Runs a command that must succeed, and gives what it made.
+template <class Command>
+auto done(Session& session,
+          const Command& command) {
+    auto made = session.run(command);
+    INFO((made ? std::string() : made.error()));
+    REQUIRE(made.has_value());
+    return *made;
+}
+void setNumber(Session& session,
+               OpId operation,
+               std::string_view label,
+               double value) {
+    for (const Field& field : fields(session.document().get(operation))) {
+        if (field.label == label) {
+            done(session, SetField{.field = OperationField{operation, field.id}, .value = Expr(value)});
+            return;
+        }
+    }
+    FAIL("no such field: " << label);
+}
+LineRef lineLow(Hanging& in) {
+    return done(
+               in.session,
+               AddLine{.panel = in.skirt.back, .from = EdgePoint{in.skirt.whole.left(), 0.8}, .to = EdgePoint{in.skirt.whole.right(), 0.2}})
+        .line.line();
+}
+void creaseLow(Hanging& in,
+               double degrees) {
+    setNumber(in.session, done(in.session, FoldLine{in.skirt.back, lineLow(in)}).crease, "Angle", degrees);
+}
+
+void splitAndSewn(Hanging& in) {
+    const PanelId part = done(in.session, SplitPanel{in.skirt.back, lineLow(in)}).part;
+    for (const Edge& edge : in.session.editor().shapes()[in.skirt.back].edges) {
+        if (in.session.document().contains(edge.name.op) && std::holds_alternative<Cut>(in.session.document().get(edge.name.op))) {
+            done(in.session, AddSeam{Seam::between({in.skirt.back, edge.name}, {part, edge.name})});
+            return;
+        }
+    }
+    FAIL("the split made no edge");
+}
+
+constexpr double anywhere = std::numeric_limits<double>::infinity();
+constexpr std::size_t anyNumber = std::numeric_limits<std::size_t>::max();
+
+struct Operation {
+    const char* name;
+    std::function<void(Hanging&)> on;
+    double atOnce = 0.0, later = 0.0;  // cm any spot of the cloth may go, at once and in 2 seconds
+    std::size_t crossings = 5;         // places where cloth may go through cloth after those 2 seconds: a few come and go
+    std::size_t crossingsAtOnce = 5;
+};
+
+// The limits are about twice the most the operation does to skirts of eight lengths from 28 to 31.5 cm; a garment opened from its file and played moves by up to 2.4 cm even
+// with nothing done to it. How many places go through cloth after pleats is asked below, of many skirts.
+const std::vector<Operation>& operations() {
+    static const std::vector<Operation> all{
+        {"nothing", [](Hanging&) {}, 0.01, 5},
+        {"a number typed again", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.waist, .value = 48_cm}); }, 0.01, 5},
+        {"a line inside a panel",
+         [](Hanging& in) { done(in.session, AddLine{.panel = in.skirt.back, .from = Vec2{8, 12}, .to = Vec2{20, 12}}); }, 0.01, 5},
+        {"a line from side to side", [](Hanging& in) { lineLow(in); }, 0.8, 5},
+        {"a line on a mirrored half",
+         [](Hanging& in) {
+             done(in.session, AddLine{.panel = in.skirt.front,
+                                      .from = EdgePoint{in.skirt.half.left(), 0.7},
+                                      .to = EdgePoint{in.skirt.half.right(), 0.3}});
+         },
+         0.8, 9},
+        {"a crease of 0 degrees", [](Hanging& in) { creaseLow(in, 0.0); }, 0.8, 5},
+        {"a crease of 10 degrees", [](Hanging& in) { creaseLow(in, 10.0); }, 0.8, 5},
+        {"a crease of -90 degrees", [](Hanging& in) { creaseLow(in, -90.0); }, 0.8, 6},
+        {"a point on the hem", [](Hanging& in) { done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.bottom(), 0.37}}); }, 0.8, 5},
+        {"a point on a sewn side", [](Hanging& in) { done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.left(), 0.37}}); }, 0.8, 5},
+        {"a point on a mirrored sewn side", [](Hanging& in) { done(in.session, AddCorner{in.skirt.front, {in.skirt.half.left(), 0.37}}); },
+         0.8, 5},
+        {"a point of the hem pulled by 1 cm",
+         [](Hanging& in) {
+             const CornerRef corner = done(in.session, AddCorner{in.skirt.back, {in.skirt.whole.bottom(), 0.37}}).corner;
+             done(in.session, MoveCorners{.corners = {{in.skirt.back, corner}}, .by = {0, -1}});
+         },
+         0.8, 5},
+        {"a dart at the gathered edge",
+         [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.top(), 0.3}}); }, 1.5, 8},
+        {"a dart at the hem", [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}}); },
+         0.8, 5},
+        {"a dart inside",
+         [](Hanging& in) { done(in.session, AddDart{.panel = in.skirt.back, .at = {in.skirt.whole.bottom(), 0.3}, .fromEdge = 13}); }, 0.8,
+         8},
+        {"a curved hem", [](Hanging& in) { done(in.session, CurveEdge{in.skirt.back, in.skirt.whole.bottom()}); }, 0.01, 5},
+        {"a curved sewn side", [](Hanging& in) { done(in.session, CurveEdge{in.skirt.back, in.skirt.whole.left()}); }, 0.01, 7},
+        {"an arc for a hem",
+         [](Hanging& in) { done(in.session, ArcEdge{.panel = in.skirt.back, .edge = in.skirt.whole.bottom(), .through = {}}); }, 0.8, 7},
+        {"a hem 5 % longer",
+         [](Hanging& in) {
+             setNumber(in.session, done(in.session, GiveEdgeLength{in.skirt.back, in.skirt.whole.bottom()}).layer, "Length", 28.8 * 1.05);
+         },
+         2.5, 5},
+        {"a panel 5 % wider",
+         [](Hanging& in) { setNumber(in.session, done(in.session, AddLayer{in.skirt.back, Offer::Scale}).operation, "Scale x", 1.05); },
+         2.5, 7},
+        {"a garment 5 % wider", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.waist, .value = 50.4_cm}); }, 3, 7},
+        {"a garment 5 % longer", [](Hanging& in) { done(in.session, SetField{.field = in.skirt.length, .value = 31.5_cm}); }, 1, 10},
+        {"a cut", [](Hanging& in) { done(in.session, CutPanel{in.skirt.back, lineLow(in), Cut::Side::Left}); }, 1.2, 11, 5, 30},
+        {"a panel split and sewn again", [](Hanging& in) { splitAndSewn(in); }, 0.8, 6},
+        {"a mirror that is taken away", [](Hanging& in) { done(in.session, SwitchLayer{in.skirt.mirror, false}); }, 1.2, anywhere,
+         anyNumber},
+        {"a mirror off and on",
+         [](Hanging& in) {
+             done(in.session, SwitchLayer{in.skirt.mirror, false});
+             in.session.update();
+             done(in.session, SwitchLayer{in.skirt.mirror, true});
+         },
+         50, 9, 5, 15},
+        {"finer particles", [](Hanging& in) { done(in.session, SetParticleDistance{{in.skirt.back}, Expr(1.5)}); }, 1.3, 6},
+        {"a seam off and on",
+         [](Hanging& in) {
+             done(in.session, SwitchSeam{in.skirt.side, false});
+             in.session.update();
+             done(in.session, SwitchSeam{in.skirt.side, true});
+         },
+         0.01, 5},
+        {"a fold at a seam", [](Hanging& in) { done(in.session, FoldSeam{.seam = in.skirt.side, .degrees = 30}); }, 0.01, 7},
+        {"the grain turned", [](Hanging& in) { done(in.session, SetGrain{{in.skirt.back}, 45}); }, 0.01, 7},
+        {"a panel moved on the table", [](Hanging& in) { done(in.session, MovePanels{.panels = {in.skirt.back}, .by = {30, 0}}); }, 0.01,
+         5},
+        {"a line taken back",
+         [](Hanging& in) {
+             lineLow(in);
+             in.session.update();
+             in.session.undo();
+         },
+         0.01, 5},
+        {"pleats at the gathered edge", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.top()}); }, 17, 17,
+         anyNumber, 80},
+        {"pleats at the hem", [](Hanging& in) { done(in.session, AddPleats{in.skirt.back, in.skirt.whole.bottom()}); }, 17, 19, anyNumber,
+         130},
+    };
+    return all;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "an operation on the pattern of a garment that hangs leaves the cloth where it hangs, or takes it as far as it asks, and it goes on hanging",
+    "[slow]") {
+    for (const Operation& operation : operations()) {
+        INFO(operation.name);
+        Hanging in;
+        operation.on(in);
+        in.session.update();
+        const auto look = [&](const char* when, double furthestAllowed, std::size_t crossingsAllowed) {
+            const Shape now = shapeOf(in.session);
+            const double moved = furthest(in.draped, now);
+            const std::size_t through = sim::testing::crossings(*now.mesh, now.at);
+            std::printf("      %-34s moves the cloth %5.2f cm %s, %zu places through cloth\n", operation.name, moved, when, through);
+            CHECK(moved <= furthestAllowed);
+            CHECK(through <= crossingsAllowed);
+        };
+        look("at once", operation.atOnce, operation.crossingsAtOnce);
+        in.play(2.0);
+        look("in 2 s", operation.later, operation.crossings);
+    }
+}
+
+// The cloth that is not closed, opened or undone is what it is compared with. The mean of those that hang still, tight
+// ones (they slip without their speed, and when near cloth is searched for anew) and loose ones that go through themselves (they jump when that is pushed out at
+// full strength again).
+TEST_CASE("a garment that hangs still does so when its project is opened again, and when it comes back by redo",
+          "[slow]") {
+    double opened = 0.0;
+    double redone = 0.0;
+    int still = 0;
+    for (const double fullness : {1.0, 1.2, 2.2}) {
+        for (const double length : {24.0, 30.0, 36.0}) {
+            Hanging in(Shaping{.length = length, .fullness = fullness}, 6.0);
+            const std::variant<SavedScene, FileError> file = fromText(toText(in.skirt.doc, in.session.state()));
+            REQUIRE(std::holds_alternative<SavedScene>(file));
+            Hanging again(std::get<SavedScene>(file));
+            Hanging back(Shaping{.length = length, .fullness = fullness}, 6.0);
+            REQUIRE((back.session.undo() && back.session.redo()));
+            back.session.update();
+            for (Hanging* each : {&in, &again, &back}) {
+                each->play(2.0);
+            }
+            const double itself = furthest(in.draped, shapeOf(in.session));
+            const double whenOpened = furthest(in.draped, shapeOf(again.session));
+            const double whenRedone = furthest(in.draped, shapeOf(back.session));
+            std::printf("      %.0f cm long, fullness %.1f: %.3f cm by itself, %.3f cm opened, %.3f cm after undo and redo\n", length,
+                        fullness, itself, whenOpened, whenRedone);
+            if (itself > 0.05) {
+                continue;
+            }
+            ++still;
+            opened += whenOpened, redone += whenRedone;
+        }
+    }
+    REQUIRE(still >= 4);
+    std::printf("      %d skirts that hang still move by %.3f cm when opened, %.3f cm after undo and redo, by the mean\n", still,
+                opened / still, redone / still);
+    CHECK(opened / still < 0.1);
+    CHECK(redone / still < 0.1);
+}
+
+// The layers of new pleats go through each other here and there as they come to rest, at none to 84 places in one skirt
+// and another that differ by half a centimetre: one skirt says nothing, so it is the mean of twelve that is asked.
+// They are not gathered: a gathered skirt that is pleated too crumples, also when it is draped anew.
+// They hang on a slim cone: as tight as they are, they slid up the wide one and off its top, and the waistband fell in.
+TEST_CASE("pleats folded into skirts that hang go through themselves at far fewer places than when their layers start in one",
+          "[slow]") {
+    std::size_t through = 0;
+    std::size_t skirts = 0;
+    for (const double length : {27.0, 28.5, 29.5, 30.5, 31.5, 33.0}) {
+        for (const bool atTheHem : {false, true}) {
+            Hanging in(Shaping{.length = length, .fullness = 1.0, .above = 7.0, .below = 8.5});
+            done(in.session, AddPleats{in.skirt.back, atTheHem ? in.skirt.whole.bottom() : in.skirt.whole.top()});
+            in.play(2.0);
+            const Shape after = shapeOf(in.session);
+            through += sim::testing::crossings(*after.mesh, after.at);
+            ++skirts;
+        }
+    }
+    const double mean = static_cast<double>(through) / static_cast<double>(skirts);
+    std::printf("      pleats folded into %zu skirts: %.0f places through cloth in each, by the mean\n", skirts, mean);
+    CHECK(mean < 80.0);
+}
+
+TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when it is cut and when its side is pulled") {
+    Document doc;
+    const PanelId sheet = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(sheet, Rect{.width = 30_cm, .height = 30_cm});
+    doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 62, 0}, .tilt = 90});
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "ball", .surface = tests::limb({0, 50, 0}, {0, 50, 0}, 10, 10, 32)}));
+    layOutOnTheTable(doc);
+    Session session({}, Threading::OneStepPerAdvance);
+    REQUIRE(session.open(doc));
+    for (int i = 0; i < 1000 && !session.bodyReady(); ++i) {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    session.simulate(true);
+    for (int i = 0; i < 60; ++i) {
+        session.update();
+    }
+    session.simulate(false);
+    session.update();
+    const Shape hung = shapeOf(session);
+    const auto moves = [&](const char* what) {
+        session.update();
+        const double moved = furthest(hung, shapeOf(session));
+        std::printf("      %-34s moves the cloth %5.2f cm at once\n", what, moved);
+        session.undo();
+        session.update();
+        return moved;
+    };
+    done(session, ArcEdge{.panel = sheet, .edge = rect.right(), .through = {}});
+    EXPECT((moves("an arc for a free side") < 1.0), "an arc takes only the cloth beside the side");
+    done(session, MoveCorners{.corners = {{sheet, rect.topRight()}}, .by = {4, 0}});
+    EXPECT((moves("a corner pulled by 4 cm") < 4.5), "a corner takes only the cloth beside it");
+    const LineRef line =
+        done(session, AddLine{.panel = sheet, .from = EdgePoint{rect.bottom(), 0.7}, .to = EdgePoint{rect.top(), 0.3}}).line.line();
+    done(session, CutPanel{sheet, line, Cut::Side::Left});
+    EXPECT((moves("a cut from top to hem") < 1.0), "what is left of it lies where it lay");
+}
+
+// ---- The scenes ----
+// That they open and run, not that the cloth is right.
+
+namespace {
+
+std::vector<std::filesystem::path> scenes() {
+    std::vector<std::filesystem::path> found;
+    for (const auto& entry : std::filesystem::directory_iterator(filePath(TWINTAILOR_SCENES_DIR))) {
+        if (entry.path().extension() == ".twintail") {
+            found.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(found);
+    return found;
+}
+
+// The furthest any of the cloth is from where it was, in cm; infinite once a place is no number.
+double furthestMoved(const sim::Placement& from,
+                     const sim::Placement& to) {
+    double furthest = 0.0;
+    for (std::size_t panel = 0; panel < from.size(); ++panel) {
+        for (std::size_t point = 0; point < from[panel].size(); ++point) {
+            const double moved = length(to[panel][point] - from[panel][point]);
+            if (!std::isfinite(moved)) {
+                return std::numeric_limits<double>::infinity();
+            }
+            furthest = std::max(furthest, moved);
+        }
+    }
+    return furthest;
+}
+
+}  // namespace
+
+TEST_CASE("every scene kept beside this test opens and plays") {
+    const std::vector<std::filesystem::path> files = scenes();
+    REQUIRE(!files.empty());
+    for (const std::filesystem::path& file : files) {
+        const std::u8string name = file.filename().u8string();
+        DYNAMIC_SECTION(std::string(name.begin(), name.end())) {
+            const std::u8string path = file.generic_u8string();
+            std::variant<SavedScene, FileError> read = open({path.begin(), path.end()});
+            if (const FileError* error = std::get_if<FileError>(&read)) {
+                FAIL("line " << error->line << ": " << error->message);
+            }
+            auto& scene = std::get<SavedScene>(read);
+            EXPECT(!scene.document.avatar(), "a scene is cloth alone: the avatar is the user's, and makes the file large");
+            EXPECT(evaluate(scene.document).ok(), "its pattern has no errors");
+            const bool draped = scene.state.drape.has_value();
+
+            session::Session session({}, session::Threading::OneStepPerAdvance);
+            REQUIRE(session.open(std::move(scene.document), std::move(scene.state)));
+            session.update();
+            EXPECT(session.clothShown() == draped, "cloth that was saved hangs again");
+            REQUIRE(session.mesh());
+            REQUIRE(!session.mesh()->panels.empty());
+            for (const sim::PanelMesh& panel : session.mesh()->panels) {
+                EXPECT(panel.problem.empty(), panel.problem);
+            }
+
+            const sim::Placement start = session.shownPositions();
+            const double before = session.cloth().time;
+            session.simulate(true);
+            for (int step = 0; step < 60; ++step) {
+                const auto problem = session.update();
+                EXPECT(!problem, problem.value_or(""));
+            }
+            REQUIRE(session.clothShown());  // cloth that breaks down is dropped
+            EXPECT(session.cloth().time > before, "it was simulated");
+            const sim::Placement& end = session.shownPositions();
+            REQUIRE(end.size() == start.size());
+            // Cloth that only falls for a second falls 490 cm.
+            EXPECT(furthestMoved(start, end) < 500.0, "no cloth is thrown away");
+        }
+    }
 }

@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>The solver's physics, test by test</title>
+<style>
+:root{color-scheme:dark;--ground:#14171c;--panel:#1d2229;--lit:#2b333e;--line:#343c48;--text:#eef1f5;--soft:#a3adbb;--right:#39c5bb;--yes:#2f7a57;--half:#ece35a;--no:#ff6a55}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:var(--ground);color:var(--text);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}button:focus-visible{outline:2px solid var(--right);outline-offset:2px}
+[hidden]{display:none!important}h1,h2,h3,p{margin:0}small{color:var(--soft)}
+/* the state at a glance */
+#status{display:flex;align-items:center;gap:26px;padding:16px 22px;flex-wrap:wrap}
+#status .big{font-size:52px;line-height:1;font-weight:700;letter-spacing:-.02em}#status .big small{font-size:24px;font-weight:500;letter-spacing:0}
+#status h1{font-size:24px;font-weight:650;line-height:1.2}#status h1 span{cursor:help}#status h1 small{display:block;font-weight:500;font-size:16px;margin-top:3px}
+.bar{display:flex;gap:2px;height:14px}.bar i{border-radius:3px}.choice{flex:1 1 420px;max-width:900px;display:flex;align-items:center;gap:14px}.choice>div{flex:1;display:flex;gap:3px}
+.choice>div button{flex:1 1 0;min-width:116px;height:32px;line-height:32px;border-radius:7px;padding:0 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;overflow:hidden;font-size:15px;color:#14171c;white-space:nowrap}.choice .yes{color:var(--text)}.choice .half{background:var(--half);box-shadow:none}.choice .no{background:var(--no)}.choice>div small{color:inherit;opacity:.75;font-size:13px}
+.choice>div button:hover{filter:brightness(1.15)}.choice [data-dim]{opacity:.35}.choice>div button[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}.choice>small{font-size:15px;white-space:nowrap}.choice i{font-style:normal}
+.chosen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:20px}.chosen h2{font-size:20px;font-weight:650}.chosen>small{flex-basis:100%;font-size:15px}
+.sign{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-1px;margin-right:6px;flex:none}
+.yes{background:var(--yes)}.half{background:linear-gradient(to top,var(--half) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--half)}.no{background:var(--no) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="%2314171c" stroke-width="1.6"/></svg>') center/contain no-repeat}
+.turn{font-size:11px;margin-left:4px}
+#stage{flex:1;min-height:0;display:grid;position:relative}
+/* the pictures */
+.shots{overflow:auto;padding:0 22px 26px}
+.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:20px}.kin button{background:var(--panel);border:2px solid transparent;border-radius:11px;padding:8px;text-align:center;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}.kin button:hover{background:var(--lit)}.kin button[aria-pressed=true]{border-color:var(--text)}.kin button{position:relative}.kin em{position:absolute;top:5px;right:8px;font-size:14px;font-weight:600;font-style:normal;line-height:1.2}.down{color:var(--no)}.up{color:#5fd39b}.kin svg{width:100%;max-width:88px;display:block}.kin b{font-size:19px}.kin span:not(.bar){flex:1;display:grid;place-items:center;color:var(--soft)}.kin .bar{width:100%;height:5px;gap:1px}.kin .bar i{border-radius:1px}.bar .half{background:var(--half);box-shadow:none}.kin .bar .no{background:var(--no)}
+.part{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px}.part h2{font-size:20px;font-weight:650}.part small{font-size:15px}
+.moved{display:flex;flex-wrap:wrap;gap:0 34px}.moved section{flex:0 1 calc(var(--cards)*400px + (var(--cards) - 1)*16px);min-width:min(100%,330px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:26px}.grid.few{grid-template-columns:repeat(auto-fill,minmax(290px,400px))}
+.shot{background:var(--panel);border-radius:12px;overflow:hidden;padding-bottom:11px;display:flex;flex-direction:column}.shot .open{display:flex;flex-direction:column;width:100%;flex:1}.shot .pic{display:block;aspect-ratio:3/2;border-bottom:1px solid var(--line)}.shot canvas{width:100%;height:100%;display:block}.shot .open:hover .pic{filter:brightness(1.18)}.shot .name{padding:9px 13px 4px;font-weight:600;line-height:1.25}
+.tags{display:flex;flex-wrap:wrap;gap:4px}.shot .tags{padding:0 13px 9px}.tags i{font-style:normal;font-size:13px;line-height:1.3;color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+.shot .wrong{padding:0 13px 7px;font-size:14px;line-height:1.3;color:var(--no)}
+.cells{display:grid;grid-template-columns:58px repeat(var(--kinds),minmax(0,64px));gap:4px;padding:0 13px;align-items:center;font-size:14px;color:var(--soft)}.cells>span{white-space:nowrap}
+.dots{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:radial-gradient(circle,var(--soft) 1.1px,transparent 1.5px) 0 0/var(--apart) var(--apart)}
+.cell{height:28px;border-radius:6px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}.cell.yes{background:#24513e}.cell.half{background:var(--half);color:#14171c}.cell.no{background:var(--no);color:#14171c}.cell:hover{filter:brightness(1.25)}.cell[data-dim]{opacity:.35}.cell .turn{margin-left:2px}
+.home svg{width:24px;height:24px}.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+/* one question */
+.film.wrong{box-shadow:0 0 0 2px var(--no)}.matrix tr.wrong th button{color:var(--no);font-weight:600}
+.one{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;min-height:0;padding:12px 20px;gap:10px;background:var(--ground)}
+.one .top{display:flex;align-items:center;gap:14px}.one h2{font-size:22px;font-weight:650;line-height:1.2}.one .tags{flex:1}.icon{width:38px;height:38px;border-radius:9px;background:var(--panel);display:grid;place-items:center;font-size:18px;flex:none}.icon:hover{background:var(--lit)}
+.work{flex:1;min-height:0;display:grid;gap:18px;grid-template-columns:minmax(0,1fr) clamp(350px,29vw,560px)}.seen{display:flex;flex-direction:column;gap:10px;min-height:0}
+.films{flex:1;min-height:180px;display:grid;gap:8px;position:relative}.film{position:relative;border-radius:12px;overflow:hidden;background:var(--panel);min-height:0}.film canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}.film .tag{position:absolute;left:11px;top:8px;font-size:15px;pointer-events:none;text-shadow:0 0 4px #000}.film .tag small{font-size:15px;margin-left:10px}.film .tag b{color:var(--no);margin-left:10px;font-weight:600}.film .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
+#gizmo{position:absolute;right:10px;top:8px;width:92px;height:92px;z-index:1}#gizmo.small{width:66px;height:66px}#gizmo text{font-size:12px;font-weight:650;pointer-events:none;text-anchor:middle;dominant-baseline:central;fill:#14171c}#gizmo g{cursor:pointer}#gizmo g:hover circle{stroke:#fff;stroke-width:2}
+.near{position:absolute;right:12px;bottom:12px;z-index:1;display:flex;gap:6px}.near button{background:#0d0f13cc;border-radius:8px;padding:5px 12px;font-size:15px;color:var(--soft)}.near button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--soft)}
+.time{display:flex;align-items:center;gap:13px}.track{flex:1;display:flex;flex-direction:column;gap:3px}.track input{width:100%;accent-color:var(--right);margin:0}#through{position:relative;height:5px;margin:0 8px;background:var(--panel);border-radius:2px;overflow:hidden}#through i{position:absolute;top:0;bottom:0;background:var(--no)}#play{width:44px;height:38px;border-radius:9px;background:var(--right);color:#08211f;display:grid;place-items:center;font-size:17px}#clock{color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;min-width:4.5ch;text-align:right}
+.deep{overflow:auto;font-size:15px;display:flex;flex-direction:column;gap:20px}.deep h3{font-size:17px;line-height:1.3;margin-bottom:6px}.deep p{color:var(--soft);margin:0 0 10px}.deep table+p,.deep .cloths+p{margin:9px 0 0;font-size:14px}.deep td small{display:block;font-size:14px}.deep .aside{color:var(--soft)}.deep td:has(>.sign){white-space:nowrap}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 9px 5px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}
+.matrix th,.matrix td{border:0;padding:3px 6px 3px 0;white-space:nowrap}.matrix th button{padding:5px 9px;border-radius:7px;color:var(--soft);white-space:normal}.matrix tr+tr th button{color:var(--text)}.matrix th button:hover{background:var(--lit)}.matrix td small{display:inline;font-variant-numeric:tabular-nums}.matrix .cell{width:62px;height:32px}.matrix .cell[aria-pressed=false]{opacity:.4}.matrix .cell[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
+.cloths td{padding:3px 9px 3px 8px;color:var(--soft)}.cloths th{padding-left:8px}.cloths b{color:var(--text)}.cloths .matters td{color:var(--text)}.cloths .matters td:first-child{box-shadow:inset 3px 0 var(--right)}
+@media(max-width:900px){.choice>div button{min-width:44px}#status{gap:14px;padding:12px 16px}#status .big{font-size:40px}.shots{padding-inline:16px}.kin{grid-template-columns:repeat(5,1fr)}.grid,.grid.few{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.one .tags{display:none}.one h2{flex:1}.one{padding:10px 14px;overflow:auto}.work{display:flex;flex-direction:column;flex:none}.films{flex:none;height:56vh}.deep{overflow:visible}}
+</style></head><body>
+<div id="status"></div><div id="stage"></div>
+<script id="score">
+// How answers become a score, and when a set-up ends worse. rating.mjs reads this block too: GitHub judges as this page does.
+const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,log=p=>Math.log(Math.max(p,1));
+// What happens before the cloth is sewn and at rest is shown, and does not lower the points of how it ends.
+const counted=c=>c.asked.filter(a=>!a.onTheWay);
+// The checks that any cloth passes (nothing through anything, at rest, no stitch open) count only when one is failed, as they
+// hide a wrong answer beside them otherwise.
+const check=a=>/^(speed of the fastest particle|(most )?crossings at (the end|rest)|crossings 2 s after|widest stitch|cloth behind the hand|deepest)/.test(a.what);
+const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return own.length?[...own,...all.filter(a=>check(a)&&a.points<80)]:all};
+// How a set-up ends, without the time: the geometric mean, in which a low answer weighs more than a high one.
+const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>geometric(asks(c));
+const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
+const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
+// Set-ups for the next milestone: the test, and what its name has in it. They have a score of their own and are in no
+// other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
+const next=[["body"," that rises in "],["over","a belt sewn shut over "],["over","a tube and its lining"],["over","a narrow band folded over the edge"]];
+const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
+// The set-ups by what they ask of the cloth. A set-up keeps its test and its name, which its history hangs on, whatever group
+// it is in: the first group that takes it has it. A test that no group names makes a group of its own.
+const groups=[
+["tangles","Comes out of a tangle","Cloth that starts through cloth, or was pulled through it, should come apart and move on.",c=>c.test==="tangled"||c.name.includes("start through each other")],
+["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side.",c=>["layers","over"].includes(c.test)||c.name.includes("drawn over cloth")||c.test==="body"&&/three sheets|jacket/.test(c.name)],
+["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it.",c=>c.test==="body"],
+["friction","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should.",c=>["slope","band"].includes(c.test)],
+["falls","Falls and flies","Cloth moves by its weight, the air and the speed it has.",c=>c.test==="fast"||c.name.includes("loose sheet falls")],
+["bends","Bends and swings","Cloth bends by its stiffness, sewn cloth as one piece, and comes to rest by its damping.",c=>["stiffness","joined"].includes(c.test)],
+["stretch","Stretches","Cloth gets longer by what its fabric gives for the pull, and no more.",c=>c.test==="stretch"],
+["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat.",c=>["fold","turned"].includes(c.test)],
+["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks.",c=>c.test==="wrinkles"],
+["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight.",c=>["seam","several","meeting"].includes(c.test)],
+["rest","Rests, and the same each time","Still cloth stays still whatever happens elsewhere, and the same start gives the same drape.",c=>c.test==="rest"]];
+const groupOf=c=>groups.find(([,,,takes])=>takes(c))?.[0]??c.test;
+const titleOf=id=>groups.find(([g])=>g===id)?.[1]??id;
+// Set-ups that end by chance: a hair more or less between particles, and the cloth goes another way. Test, name, and the
+// fewest and most points at 16 sizes from 1.9 to 2.1 cm (Score 3.0, main at 9373860, 24 December 2026). One of them that moves within these
+// says nothing: compare its average over many sizes (--sizes).
+const chance=[
+["over","a belt sewn shut over a hanging tube 1.30 times as wide",5,100],
+["body","a sheet hung over an arm that rises in 0.6 s",1,90],
+["tangled","the lower part of a hung sheet is through the sheet behind it",14,100],
+["over","a tight band drawn shut over a tube with 3 cm to spare",18,98],
+["tangled","a tube whose hem is turned up already",33,100],
+["over","a tube and its lining, 1.3 times as wide as the band both are sewn to",31,98],
+["layers","a sheet folded over itself by a hand at 25 cm/s",17,82],
+["fast","a sheet drawn over cloth at 50 cm/s",42,100],
+["over","a sleeve put on over a draped one, laid 3.0 cm off the arm",45,100],
+["layers","a sheet folded over itself by a hand at 300 cm/s",16,63],
+["body","a sheet hung over a ball",67,100],
+["joined","10.7 cm over an edge, a seam half way, stiffness 300",35,67],
+["fast","a sheet let go on a floor at 100 cm/s",39,71],
+["wrinkles","a ruffle 3 times as long as its seam",22,52],
+["layers","a sheet folded over itself by a hand at 100 cm/s",43,70],
+["fold","two knife pleats with creases of 140 degrees, hung",19,43],
+["rest","a sheet hung by its four corners, finer cloth beside it",38,61],
+["over","a tube and its lining, 1.4 times as wide as the band both are sewn to",17,40],
+["layers","a close sleeve drawn along the outside of another on an arm at 25 cm/s",40,62],
+["fold","two knife pleats with creases of 180 degrees, hung",14,35],
+["over","a belt sewn shut over a hanging tube 1.50 times as wide",3,23],
+["layers","a close sleeve drawn along the outside of another on an arm at 100 cm/s",40,60]];
+// All set-ups in one number: every group weighs the same, however many set-ups it has.
+const overall=(cases,of=ends)=>mean([...Map.groupBy(cases,groupOf).values()].map(some=>mean(some.map(of))));
+const byChance=c=>chance.find(([test,name])=>c.test===test&&c.name===name);
+// Whether a set-up ends so much lower that somebody has to find out why: not when chance alone takes it as low.
+const lower=(was,c)=>ends(twin(was,c))-ends(c)>=investigated&&!(byChance(c)&&c.particles===2&&ends(c)>=byChance(c)[2]);
+const nothingLower="None fell by "+investigated+" points or more, but for what chance alone does.";
+</script>
+<script id="slab">
+// Cloth as thick as it is: its two faces, each half a thickness off the triangles the solver moves, and the rim that
+// joins them round the outline, but not along a seam that is shut. `half` has half the thickness at each point. rating.mjs's tests read this block too.
+function slab(points,triangles,half){const out=new Float64Array(points.length),all=new Float64Array(points.length/3),p=(v,d)=>points[3*v+d];
+ for(let t=0;t<triangles.length;t+=3){const at=[0,1,2].map(k=>triangles[t+k]),way=(a,b)=>[0,1,2].map(d=>p(b,d)-p(a,d)),u=way(at[0],at[1]),v=way(at[0],at[2]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...n)||1;
+  // Each triangle counts by its angle at the point, so that it does not matter into how many the cloth is cut there.
+  at.forEach((one,k)=>{const x=way(one,at[(k+1)%3]),y=way(one,at[(k+2)%3]),angle=Math.atan2(size,x[0]*y[0]+x[1]*y[1]+x[2]*y[2]);all[one]+=angle;for(let d=0;d<3;d++)out[3*one+d]+=n[d]/size*angle})}
+ // Points that a closed seam has made one are one point of the cloth: its faces go on across the seam.
+ const same=sameOf(points),sum=new Map();
+ same.forEach((first,v)=>{const s=sum.get(first)??sum.set(first,[0,0,0,0,0]).get(first);for(let d=0;d<3;d++)s[d]+=out[3*v+d];s[3]+=all[v];s[4]++});
+ same.forEach((first,v)=>{const s=sum.get(first);if(s[4]<2)return;for(let d=0;d<3;d++)out[3*v+d]=s[d];all[v]=s[3]});
+ // Where the cloth turns, a face is farther from the point than from the triangles beside it; at a sharp fold no more than twice.
+ const face=way=>points.map((x,i)=>{const v=i/3|0,long=Math.hypot(out[3*v],out[3*v+1],out[3*v+2])||1;return x+way*half[v]*out[i]/long*Math.min(2,all[v]/long)});
+ return{over:face(1),under:face(-1),same}}
+// Of each point the first one that is at the same place: itself, but where a closed seam has joined two.
+function sameOf(points){const at=new Map(),same=new Int32Array(points.length/3);for(let v=0;v<same.length;v++){const key=points[3*v]+" "+points[3*v+1]+" "+points[3*v+2];if(!at.has(key))at.set(key,v);same[v]=at.get(key)}return same}
+// A rim without the sides where a seam is shut: there another piece goes on, and the cloth has no edge.
+function openRim(rim,same){const times=new Map(),key=([a,b])=>Math.min(same[a],same[b])+" "+Math.max(same[a],same[b]);for(const side of rim)times.set(key(side),(times.get(key(side))??0)+1);return rim.filter(side=>times.get(key(side))===1)}
+// The sides that only one triangle has, each as two points and that triangle.
+function rimOf(triangles){const sides=new Map();for(let i=0;i<triangles.length;i++){const t=i/3|0,a=triangles[i],b=triangles[3*t+(i+1)%3],back=b+" "+a;sides.has(back)?sides.delete(back):sides.set(a+" "+b,[a,b,t])}return[...sides.values()]}
+</script>
+<script>
+// A cloth of one, two or more panels, panel by panel.
+const clothColours=[[244,190,79],[108,170,240],[198,140,230]];
+// Where two triangles go through each other: the points at which a side of one passes through the other, two of them
+// for a whole crossing. None, and they do not cross.
+function cut(f,one,other){const of=t=>t.map(v=>[f[3*v],f[3*v+1],f[3*v+2]]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],found=[];
+ const through=(s,t)=>{const u=sub(t[1],t[0]),v=sub(t[2],t[0]),n=cross(u,v),uu=dot(u,u),uv=dot(u,v),vv=dot(v,v),whole=uu*vv-uv*uv;if(whole<1e-9)return;
+  for(let k=0;k<3;k++){const p=s[k],q=s[(k+1)%3],dp=dot(sub(p,t[0]),n),dq=dot(sub(q,t[0]),n);if(dp*dq>=0)continue;const m=dp/(dp-dq),x=p.map((a,d)=>a+(q[d]-a)*m),y=sub(x,t[0]),a=(vv*dot(u,y)-uv*dot(v,y))/whole,b=(uu*dot(v,y)-uv*dot(u,y))/whole;if(a>0&&b>0&&a+b<1)found.push(x)}};
+ const s=of(one),t=of(other);through(s,t);through(t,s);return found}
+const sides={front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2]};
+// The picture's right, up and towards the eye, in space.
+const axes=(yaw,pitch)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);return[[cy,0,-sy],[-sy*sp,cp,-cy*sp],[sy*cp,sp,cy*cp]]};
+const pointsOf=(f,takes=()=>true)=>{const all=[];for(let i=0;i<f.length;i+=3){const p=[f[i],f[i+1],f[i+2]];if(takes(p,i/3))all.push(p)}return all};
+const boxOf=points=>points.reduce(([low,high],p)=>[low.map((l,d)=>Math.min(l,p[d])),high.map((h,d)=>Math.max(h,p[d]))],[[1e9,1e9,1e9],[-1e9,-1e9,-1e9]]);
+const cutOpen=c=>c.test==="wrinkles"&&c.name.includes("pulled tight");
+function lowerHalf(c){return c.lower??=(()=>{const f=c.frames[0],[low,high]=boxOf(pointsOf(f)),middle=(low[1]+high[1])/2,triangles=[];
+ for(let t=0;t<c.triangles.length;t+=3){const three=c.triangles.slice(t,t+3);if(mean(three.map(v=>f[3*v+1]))<middle)triangles.push(...three)}
+ return{triangles,rim:rimOf(triangles)}})()}
+// Where to look at each test, and from where: a yaw and a pitch, and the points that the picture is to hold.
+const action={
+fold:(c,end)=>c.name.includes("pleats")?[...sides.top,pointsOf(end)]:[...sides.side,pointsOf(end)],
+turned:(c,end)=>[1.05,.15,[...pointsOf(end),...pointsOf(c.frames[0])]],
+layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
+ if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map((v,d)=>v+(d===1&&by<0&&c.name.includes("sleeve")?-12:by))))];
+ if(c.name.includes("loop"))return[...sides.front,pointsOf(end)];const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
+over:(c,end)=>c.name.includes("sheet")||c.name.includes("body")?[...sides.front,pointsOf(end)]:c.name.includes("belt")||c.name.includes("lining")?[.5,.25,pointsOf(end)]:[...sides.side,pointsOf(end,(p,i)=>i>=c.panels[c.name.includes("armhole")?1:0])],
+slope:(c,end)=>c.name.includes("pulled")?[0,.6,[...pointsOf(c.frames[0]),...pointsOf(end)]]:[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels.at(-1)),...pointsOf(end,(p,i)=>i>=c.panels.at(-1))]],
+seam:(c,end)=>[...(c.name.includes("fold")?sides.side:sides.front),pointsOf(end)],
+stretch:(c,end)=>{if(c.name.includes("carries")){const level=c.right[0][1];return[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())].filter(p=>Math.abs(p[1]-level)<4)]}const all=[...pointsOf(end),...pointsOf(c.right.flat())],low=boxOf(all)[0][1];return[...sides.front,all.filter(p=>p[1]<low+4)]},
+stiffness:(c,end)=>c.name.includes("swings")?[...sides.front,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
+body:(c,end)=>c.name.includes(" deep in ")?[...sides.front,pointsOf(end)]:c.name.includes("three sheets")?[...sides.side,pointsOf(end,p=>Math.abs(p[1]-100)<6)]:c.name.includes("rod")?[.5,.25,[...pointsOf(end),...pointsOf(c.body)]]:c.name.includes("tip")?[...sides.front,pointsOf(end,p=>p[1]>95)]:[...sides.side,[...pointsOf(c.frames[0]),...pointsOf(c.body),...pointsOf(c.body).map(([x,y,z])=>[x,y+Math.max(...c.raised),z])]],
+several:(c,end)=>[.5,.35,pointsOf(end)],
+meeting:(c,end)=>c.name.includes("floor")?[...sides.top,pointsOf(end)]:c.name.includes("folds")?[.5,-.35,pointsOf(end)]:[...sides.front,pointsOf(end,p=>Math.abs(p[0])<5&&Math.abs(p[1]-100)<5)],
+band:(c,end)=>[0,.2,pointsOf(end)],
+wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,pointsOf(end)]:c.name.includes("strip")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[0,1.2,pointsOf(end,p=>p[1]<101)],
+joined:(c,end)=>c.name.includes("ring")?[.4,.8,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
+fast:(c,end)=>c.name.includes("let go")||c.name.includes("thrown")?[.3,c.name.includes("floor")?.7:.25,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:c.name.includes("fall")?[.6,.1,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[c.frames[0],end].flatMap(f=>pointsOf(f,(p,i)=>i>=c.panels[1]))],
+tangled:(c,end)=>c.name.includes("floor")?[.35,.45,[...pointsOf(c.frames[0]),...pointsOf(end)]]:c.name.includes("pleat")?[.35,-.5,pointsOf(end)]:c.name.includes("tube")?[2.8,.2,pointsOf(end,p=>p[1]<100)]:[1.05,.15,[...pointsOf(c.frames[0]),...pointsOf(end)]],
+// Finer cloth beside it: the place that is furthest from where it should be.
+rest:(c,end)=>{const own=pointsOf(end,(p,i)=>i<(c.panels[1]??Infinity));if(!c.right.length||!c.name.includes("finer"))return[.5,.35,own];
+ const [off,at]=pointsOf(c.right.flat()).map(p=>[Math.min(...own.map(o=>Math.hypot(...o.map((v,d)=>v-p[d])))),p]).reduce((x,y)=>y[0]>x[0]?y:x);return[.5,.1,[-4,4].map(by=>at.map(v=>v+by))]}};
+// The sides of the cloth that a seam joins to another side, each as two points, and the pairs of points it joins.
+function seamsOf(c){const s=c.stitches??[],to=new Map(),sides=c.rim??rimOf(c.triangles),has=new Set(sides.flatMap(([a,b])=>[a+" "+b,b+" "+a])),pairs=[];
+ for(let i=0;i<s.length;i+=2){pairs.push([s[i],s[i+1]]);for(const [a,b] of [[s[i],s[i+1]],[s[i+1],s[i]]])to.has(a)?to.get(a).push(b):to.set(a,[b])}
+ return{pairs,sides:sides.filter(([a,b])=>to.get(a)?.some(p=>to.get(b)?.some(q=>has.has(p+" "+q))))}}
+// Where a run's own frames are at a time: the frame before it, and how far on to the next.
+function momentOf(c,time){const ts=c.times;let i=ts.findIndex(t=>t>time+1e-6);if(i<0)return[ts.length-1,0];if(i===0)return[0,0];return[i-1,(time-ts[i-1])/(ts[i]-ts[i-1])]}
+// Draws a set-up as it is at a time, and says how many crossings the picture shows. `view` is a yaw, a pitch, the point in the middle, the
+// pixels of a cm, and whether a set-up that is best seen cut open is.
+function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"),r=devicePixelRatio||1,w=canvas.width=width*r|0,h=canvas.height=height*r|0;if(!w||!h)return 0;
+  const {yaw,pitch,middle}=view,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),k=view.scale*r;
+  const turn=(x,y,z)=>{x-=middle[0];y-=middle[1];z-=middle[2];const d=x*sy+z*cy;return[(x*cy-z*sy)*k,(y*cp-d*sp)*k,(d*cp+y*sp)*k]};
+  const [i,part]=momentOf(c,time),a=c.frames[i],b=c.frames[Math.min(i+1,c.frames.length-1)],near=part>.5?i+1:i,f=part?a.map((v,n)=>v+(b[n]-v)*part):a;
+  // Between two kept frames the cloth is drawn on its way from one to the other: of their crossings those that are there.
+  const corners=t=>[c.triangles[3*t],c.triangles[3*t+1],c.triangles[3*t+2]],red=new Set(),cuts=[],seen=new Set();let count=0;
+  for(const pairs of part?[c.crossing[i],c.crossing[i+1]]:[c.crossing[i]])for(let n=0;n<pairs.length;n+=2){const key=pairs[n]+" "+pairs[n+1];if(seen.has(key))continue;seen.add(key);const x=cut(f,corners(pairs[n]),corners(pairs[n+1]));if(!part||x.length){if(x.length)cuts.push(x);count++;red.add(pairs[n]);red.add(pairs[n+1])}}
+  const colours=clothColours,data=[];
+  // `side` is the face of a slab that is drawn, 1 or -1: of each triangle only where it is seen from outside.
+  const add=(pts,tris,colour,edge,side=0)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
+    if(edge){const [s,t]=[[a,b],[b,q],[q,a]].reduce((x,y)=>Math.hypot(y[1][0]-y[0][0],y[1][1]-y[0][1])>Math.hypot(x[1][0]-x[0][0],x[1][1]-x[0][1])?y:x),wide=Math.hypot(t[0]-s[0],t[1]-s[1]);
+     // Cloth seen edge on that is thinner than a line is drawn as one.
+     if(wide&&side>=0&&2*(c.half?.[tris[i]]??0)*k<2*r&&Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/wide<2*r){const m=colour(tris[i],i/3).map(x=>x*.85/255),x=(s[1]-t[1])/wide*r,y=(t[0]-s[0])/wide*r;for(const [p,by] of [[s,1],[t,1],[t,-1],[s,1],[t,-1],[s,-1]])data.push(p[0]+x*by,p[1]+y*by,p[2],...m,0,0,0)}}
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nz*side<0)continue;const l=Math.hypot(nx,ny,nz)||1;
+    const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
+  const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
+  add(body,c.bodyTriangles,()=>[105,113,126],0);
+  const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
+  // Folds show best where the cloth is cut across them: half of it is left out, closer by.
+  const half=view.cut&&cutOpen(c)?lowerHalf(c):null,tris=half?.triangles??c.triangles;
+  if(c.thick){const {over,under,same}=slab(f,tris,c.half),rim=openRim(half?.rim??c.rim,same);add(over,tris,cloth,1,1);add(under,tris,cloth,1,-1);
+   // The rim is lighter, so that layers are told apart from the side.
+   const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
+  else add(f,c.triangles,cloth,1);
+  // Seams lie on the cloth, a little nearer to the eye: cloth or a body in front of one hides it.
+  {const seams=c.seams??=seamsOf(c),at=v=>turn(f[3*v],f[3*v+1],f[3*v+2]),line=(a,b,wide)=>{const p=at(a),q=at(b),long=Math.hypot(q[0]-p[0],q[1]-p[1]);if(long<1e-6)return;
+    const x=(p[1]-q[1])/long*wide*r/2,y=(q[0]-p[0])/long*wide*r/2,nearer=((c.half?.[a]??0)+.12)*k;for(const [o,by] of [[p,1],[q,1],[q,-1],[p,1],[q,-1],[p,-1]])data.push(o[0]+x*by,o[1]+y*by,o[2]+nearer,1,.47,.78,0,0,0)};
+   for(const [a,b] of seams.sides)line(a,b,3.5);for(const [a,b] of seams.pairs)if(Math.hypot(f[3*a]-f[3*b],f[3*a+1]-f[3*b+1],f[3*a+2]-f[3*b+2])>.3)line(a,b,1)}
+  g.drawImage(solid(new Float32Array(data),w,h,c.span*k*4),0,0);
+  const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};
+  g.strokeStyle="#39c5bb";g.lineWidth=2.5*r;g.setLineDash([8*r,6*r]);for(const line of c.right){g.beginPath();for(let i=0;i<line.length;i+=3){const p=flat(line[i],line[i+1],line[i+2]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()}g.setLineDash([]);
+  // The line along which the two go through each other is drawn over all cloth, as the other triangle is often hidden.
+  g.lineCap="round";for(const [colour,wide] of [["#fff",5],["#e01919",2.5]]){g.strokeStyle=colour;g.lineWidth=wide*r;for(const x of cuts){const p=flat(...x[0]),q=flat(...x[x.length>1?1:0]);g.beginPath();g.moveTo(...p);g.lineTo(q[0]+.01,q[1]);g.stroke()}}g.lineCap="butt";g.lineWidth=2.5*r;
+  const held=c.hand[near];if(held>=0){const p=flat(f[3*held],f[3*held+1],f[3*held+2]);g.strokeStyle="#fff";g.beginPath();g.arc(p[0],p[1],7*r,0,7);g.stroke()}
+  return count}
+// Layers lie closer together than their triangles are large, so what is in front is decided for each point of the
+// picture. One hidden canvas draws for all views, as a browser allows only a few of its kind.
+const gl=document.createElement("canvas").getContext("webgl2",{antialias:true,preserveDrawingBuffer:true});
+const program=gl.createProgram();for(const [kind,text] of [[gl.VERTEX_SHADER,`#version 300 es
+in vec3 at;in vec3 colour;in vec3 corner;uniform vec3 size;out vec3 c;out vec3 n;void main(){c=colour;n=corner;gl_Position=vec4(at.xy/size.xy*2.,-at.z/size.z,1.);}`],[gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 c;in vec3 n;out vec4 o;void main(){vec3 b=vec3(n.xy,1.-n.x-n.y),w=fwidth(b);vec3 e=smoothstep(vec3(0.),w,b);float line=min(e.x,min(e.y,e.z));o=vec4(c*mix(1.,mix(.62,1.,line),n.z),1.);}`]]){const s=gl.createShader(kind);gl.shaderSource(s,text);gl.compileShader(s);gl.attachShader(program,s)}
+gl.linkProgram(program);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.enable(gl.DEPTH_TEST);
+["at","colour","corner"].forEach((name,i)=>{const where=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(where);gl.vertexAttribPointer(where,3,gl.FLOAT,false,36,12*i)});
+function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.width=w;k.height=h}gl.viewport(0,0,w,h);gl.clearColor(29/255,34/255,41/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3f(gl.getUniformLocation(program,"size"),w,h,deep);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/9);return k}
+</script>
+<script id="entries">
+// The set-ups that ask one question of several fabrics, speeds or shapes are one entry of the page:
+// [its title, test, what its name has, what tells it from the others]. A set-up that is not here is an entry of its own.
+const entries=[
+["Curtain pushed into a curtain","layers",/^a curtain pushed into another at (\d+) cm/,m=>m[1]+" cm/s"],
+["Sheet folded over itself by a hand","layers",/^a sheet folded over itself by a hand at (\d+) cm/,m=>m[1]+" cm/s"],
+["Sleeve drawn along an arm","layers",/^a close sleeve drawn along (a bare arm|the outside of another on an arm) at (\d+)/,m=>(m[1]=="a bare arm"?"bare arm, ":"over a sleeve, ")+m[2]+" cm/s"],
+["Sheets lie on each other","layers",/^(lying|a pile of 5 sheets), 1 mm/,m=>m[1]=="lying"?"2 sheets":"5 sheets"],
+["Loop dropped on the floor","layers",/^a loop/,()=>""],
+["Sheet sewn down over a sheet","over",/^a sheet drawn by its seams/,()=>""],
+["Jacket sleeve shut over a shirt's","over",/^a jacket's sleeve drawn shut over a shirt's that has ([\d.]+) cm/,m=>+m[1]*10+" mm to spare"],
+["Jacket body sewn round a shirt's","over",/^a jacket's body sewn round a shirt's with ([\d.]+) cm/,m=>+m[1]*10+" mm to spare"],
+["Sleeve sewn to an armhole","over",/^a sleeve sewn to an armhole and shut, (on a bare arm|over)/,m=>m[1]=="over"?"over a shirt's":"bare arm"],
+["Sleeve put on over a draped one","over",/^a sleeve put on over/,()=>""],
+["Tight band over a loose tube","over",/^a tight band drawn shut over a tube with (\d) cm/,m=>m[1]+" cm to spare"],
+["Belt over a wider tube","over",/^a belt sewn shut over a hanging tube ([\d.]+) times/,m=>"× "+m[1]+" wide"],
+["Skirt and lining in one band","over",/^a tube and its lining, ([\d.]+) times/,m=>"× "+m[1]+" wide"],
+["Narrow band folded over an edge","over",/^a narrow band/,()=>""],
+["Sheet drawn over cloth","fast",/^a sheet drawn over cloth at (\d+)/,m=>m[1]+" cm/s"],
+["Three sheets between two arms","body",/^three sheets hung between two arms (\d) mm/,m=>m[1]+" mm apart"],
+["Jacket sleeve worn close to the side","body",/^a jacket's sleeve over/,()=>""],
+["Hung sheet starts through another","tangled",/^(a corner|the middle|the lower part) of a hung sheet/,m=>m[1].replace(/^(a|the) /,"")],
+["Two sheets start through each other","tangled",/^two sheets that lie/,()=>"on the floor"],
+["Two sheets start through each other","fast",/^two sheets that start/,()=>"falling"],
+["Lower edge gone through itself","tangled",/^a hung sheet whose/,()=>""],
+["Pleat caught on the wrong side","tangled",/^a pressed pleat/,()=>""],
+["Tube with its hem turned up","tangled",/^a tube whose/,()=>""],
+["Sheet hung over a shape","body",/^a sheet (?:hung over (?:a|an) (ball|arm|tip of [\d.]+ cm)$|falls on a (rod 1 cm) thick)/,m=>(m[1]??m[2]).replace(/tip of (\d)\.0/,"tip $1")],
+["Sheet on an arm that rises","body",/^a sheet hung over an arm that rises in ([\d.]+) s/,m=>"in "+m[1]+" s"],
+["Starts deep in a body","body",/^a (hung sheet|sleeve|trouser leg).* starts (\d+) cm deep in an? (\w+)/,m=>m[3]+", "+m[2]+" cm"],
+["Sheet between two arms","body",/^a sheet hung between/,()=>""],
+["Holds or slides on a body","slope",/^(\d+) degrees, on a body, friction ([\d.]+)/,m=>m[1]+"°, friction "+m[2]],
+["Holds or slides on cloth","slope",/^(\d+) degrees, on cloth, friction ([\d.]+)/,m=>m[1]+"°, friction "+m[2]],
+["Goes along with the cloth below","slope",/^a cloth on another that is pulled (gently|hard)/,m=>"pulled "+m[1]],
+["Band stays up on a post","band",/^(straight post|narrowing by (\d+) degrees), a band \d+ % (tight|loose)/,m=>(m[2]?"narrows "+m[2]+"°":"straight")+", "+m[3]],
+["Sheets fall 2 m","fast",/^(a sheet|5 sheets).* falls? 2 m/,m=>m[1]=="a sheet"?"1 sheet":"5 sheets"],
+["Sheet let go in the air","fast",/^a sheet thrown at (\d+)/,m=>m[1]+" cm/s"],
+["Sheet let go on a floor","fast",/^a sheet let go on a floor at (\d+)/,m=>m[1]+" cm/s"],
+["Falls while a seam closes elsewhere","seam",/^a loose sheet/,()=>""],
+["Strip bends over an edge","stiffness",/^(?:a strip of stiffness (\d+), ([\d.]+) cm|(7\.8) cm over an edge, bent far, stiffness (\d+))/,m=>(m[1]??m[4])+", "+(m[2]??m[3])+" cm"],
+["Stiff one way, soft the other","stiffness",/^one cloth cut/,()=>""],
+["Card stands on its edge","stiffness",/^a strip of card ([\d.]+) cm high/,m=>m[1]+" cm high"],
+["Card swings and rests","stiffness",/^a strip of card swings, damping (\d+)/,m=>"damping "+m[1]+" %"],
+["Sewn strip bends as one","joined",/^10\.7/,()=>""],
+["Ring of card is round","joined",/^(a|two) strips? of card sewn into a ring/,m=>m[1]=="a"?"1 seam":"2 seams"],
+["Strip gets longer by its weight","stretch",/^a strip that gives 100 %, hung along its (warp|weft)/,m=>m[1]],
+["Light cloth carries heavy","stretch",/^cloth of 60/,()=>""],
+["Seam folds to its angle","fold",/^(a flap of cotton on )?a seam that folds (\d+) degrees/,m=>(m[1]?"cotton ":"card ")+m[2]+"°"],
+["Crease folds to its angle","fold",/^(a flap of cotton on )?a crease of (\d+) degrees/,m=>(m[1]?"cotton ":"card ")+m[2]+"°"],
+["Knife pleats stay folded","fold",/^two knife pleats with creases of (\d+)/,m=>m[1]+"°"],
+["Flap lies flat when turned over","turned",/^a flap (pressed down by a crease|sewn on from behind|a hand turns)/,m=>({p:"by a crease",s:"sewn on",a:"by a hand"})[m[1][0]]],
+["Edge rolled up twice","turned",/^an edge/,()=>""],
+["Strip pushed together","wrinkles",/^a strip pushed/,()=>""],
+["Folds in a tight sheet","wrinkles",/^folds in a sheet.*stiffness (\d+)/,m=>"stiffness "+m[1]],
+["Ruffle","wrinkles",/^a ruffle (\d) times/,m=>"× "+m[1]],
+["Sleeve pushed up an arm","wrinkles",/^a sleeve pushed/,()=>""],
+["Seam lifts a sheet","seam",/^a seam lifts a sheet of (\d+) g\/m² by 20 cm(, with a fold)?/,m=>m[1]+" g/m²"+(m[2]?", fold 90°":"")],
+["Square held by its seams","several",/^a square (sewn on four|pulled tight)/,m=>m[1][0]=="s"?"4 sides":"pulled tight"],
+["Three pieces hang in a row","several",/^three pieces/,()=>""],
+["Box sewn from flat walls","several",/^a (standing|hanging) box of (card|cotton).*from (flat|half way)/,m=>m[2]+", "+m[3]],
+["Tube sewn to a ring","several",/^a tube sewn/,()=>""],
+["Four corners meet on the floor","meeting",/^four pieces on the floor, all 5.0 cm apart(, particles)?/,m=>m[1]?"2 particle sizes":"alike"],
+["Four corners meet, hung","meeting",/^four pieces sewn round one middle(, particles)?/,m=>m[1]?"2 fabrics":"alike"],
+["Band across a seam","meeting",/^two pieces sewn to a band and to each other(, particles)?(?:, the seam under it folds (\d+))?/,m=>m[2]?"fold "+m[2]+"°":m[1]?"2 fabrics":"alike"],
+["Lies still while others move","rest",/^a sheet at rest on a ball while a (seam|hand)/,m=>m[1]=="seam"?"seam given up":"hand lets go"],
+["Same drape with finer cloth beside","rest",/^a sheet hung by its four/,()=>""],
+["Comes to rest after a pull","rest",/^a (curtain|worn sleeve) pulled/,m=>m[1]],
+["Same start, same drape","rest",/^a (jacket's sleeve|sheet).*done twice/,m=>m[1]=="sheet"?"sheet":"sleeve"]];
+function entryOf(c){for(const [order,[title,test,named,label]] of entries.entries()){const m=test===c.test&&named.exec(c.name);if(m)return{title,label:label(m),order}}
+ return{title:c.name[0].toUpperCase()+c.name.slice(1),label:"",order:entries.length}}
+// A drawing for each group: gold and blue cloth, a grey body, pink seams, as in the films.
+const G="#f0b948",B="#66a5ee",P="#c08ae4",Y="#7a8494",W="#fff",R="#ff5a4a",K="#ff78c8",T="#39c5bb";
+const l=(d,c,w=8,x="")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`,f=(d,c)=>`<path d="${d}" fill="${c}"/>`,arrow=(x,y,X,Y)=>{const t=Math.atan2(Y-y,X-x),e=a=>`M${X} ${Y}L${(X+10*Math.cos(t+a)).toFixed(1)} ${(Y+10*Math.sin(t+a)).toFixed(1)}`;return l(`M${x} ${y}L${X} ${Y}${e(2.5)}${e(-2.5)}`,W,4)};
+const icons={
+tangles:l("M14 22C44 14 60 66 106 58",G,10)+l("M14 58C48 66 62 16 106 22",B,10)+`<circle cx="57" cy="41" r="12" fill="${R}" stroke="${W}" stroke-width="3"/>`,
+layers:l("M14 22C36 12 58 32 80 22S100 20 106 22",P,9)+l("M14 41C36 31 58 51 80 41S100 39 106 41",B,9)+l("M14 60C36 50 58 70 80 60S100 58 106 60",G,9),
+body:`<circle cx="60" cy="46" r="23" fill="${Y}"/>`+l("M24 72C28 58 27 42 34 32C45 12 75 12 86 32C93 42 92 58 96 72",G,9),
+friction:f("M10 70L110 70L110 24Z",Y)+l("M44 47L76 32",G,11)+arrow(52,28,28,39),
+falls:l("M20 30C36 16 50 44 66 30S90 18 100 26",G,10)+arrow(36,48,36,70)+arrow(60,48,60,70)+arrow(84,48,84,70),
+bends:f("M8 26H56V74H8Z",Y)+l("M14 20H58C84 20 94 36 98 66",G,10),
+stretch:f("M46 8H74V60H46Z",G)+f("M40 60H80V74H40Z",Y)+arrow(96,24,96,64)+arrow(24,24,24,64)+l("M38 8H82",Y,6),
+folds:f("M18 22L72 12L102 26L48 38Z",G)+f("M48 38L102 26L88 66L34 74Z","#b98628")+l("M48 38L102 26",W,3,'stroke-dasharray="7 6"'),
+wrinkles:l("M22 52C22 20 36 20 38 44S52 66 54 40S68 18 70 42S84 66 86 40S98 26 98 52",G,9)+arrow(2,40,14,40)+arrow(118,40,106,40),
+seams:f("M10 16H54V66H10Z",G)+f("M66 16H110V66H66Z",B)+l("M52 24L68 30M52 37L68 43M52 50L68 56",K,5),
+rest:l("M18 18C34 62 86 62 102 18",G,9)+l("M18 30C34 76 86 76 102 30",T,4,'stroke-dasharray="8 7"')+`<circle cx="18" cy="18" r="6" fill="${W}"/><circle cx="102" cy="18" r="6" fill="${W}"/>`,
+next:`<rect x="14" y="40" width="72" height="24" rx="12" fill="${Y}"/>`+l("M30 68C30 48 32 34 42 33H58C68 34 70 48 70 68",G,8)+arrow(102,62,102,22)};
+const icon=id=>`<svg viewBox="0 0 120 80" aria-hidden="true">${icons[id]??""}</svg>`;
+</script>
+<script>
+const runs = [/*RUNS*/];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, x => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[x]));
+const mine = runs.at(-1), was = runs.length > 1 ? runs[0] : null;
+const shortName = run => run.name.replace(/ at [0-9a-f]{7}$/, "").replace(/^pull request /, "PR ").replace(/^main$/, "Main");
+
+// ---- What is shown: the set-ups that ask one question are the kinds of one entry, in the order of `entries`.
+
+const sizes = [...new Set(mine.cases.map(c => c.particles))].sort((a, b) => b - a);
+const few = sizes.length > 3 ? [sizes[0], sizes[sizes.length >> 1], sizes.at(-1)] : sizes; // the ones a picture has room for
+const nextMilestone = "next";
+const all = new Map();
+for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values()) {
+    const c = same[0], group = later(c) ? nextMilestone : groupOf(c), {title, label, order} = entryOf(c), key = group + " " + title;
+    if (!all.has(key)) all.set(key, {group, title, order, kinds: []});
+    const now = new Map(same.map(o => [o.particles, o])), before = new Map(same.map(o => [o.particles, was && twin(was, o)]).filter(([, o]) => o));
+    const chanceAlone = byChance(c) && !same.some(o => before.has(o.particles) && lower(was, o));
+    const by = before.size ? mean([...before.keys()].map(s => ends(now.get(s)) - ends(before.get(s)))) : 0;
+    const fell = same.some(o => before.has(o.particles) && lower(was, o));
+    const worse = same.some(o => o.asked.some((a, q) => !a.onTheWay && before.get(o.particles)?.asked[q]?.points - a.points >= noticed));
+    all.get(key).kinds.push({label, c, now, before, fell, worse: worse && !chanceAlone, chanceAlone,
+        turn: chanceAlone ? 0 : fell || by <= -noticed ? -1 : by >= noticed ? 1 : 0});
+}
+const shownGroups = [...groups.map(([id, title, says]) => ({id, title, says})),
+    ...[...new Set([...all.values()].map(e => e.group))].filter(g => g !== nextMilestone && !groups.some(([id]) => id === g)).map(id => ({id, title: id, says: ""})),
+    {id: nextMilestone, title: "Next milestone", says: "What the program does not do yet. It is in no other score."}]
+    .filter(g => [...all.values()].some(e => e.group === g.id));
+const entryList = [...all.values()].sort((x, y) => shownGroups.findIndex(g => g.id === x.group) - shownGroups.findIndex(g => g.id === y.group) || x.order - y.order);
+
+const pointsAt = (k, s, run = k.now) => run.has(s) ? ends(run.get(s)) : null;
+const score = k => mean([...k.now.values()].map(ends));
+const entryScore = e => mean(e.kinds.map(score));
+const word = {yes: "right", half: "partly right", no: "wrong"}, span = {yes: "80 or more", half: "45 to 79", no: "under 45"};
+const sign = p => `<i class="sign ${grade(p)}" title="${word[grade(p)]}"></i>`;
+const turned = by => Math.abs(by) < noticed ? "" : `<b class="turn">${by > 0 ? "▲" : "▼"}</b>`;
+const turnAt = (k, s) => k.before.has(s) && k.turn ? turned(pointsAt(k, s) - pointsAt(k, s, k.before)) : "";
+const dots = s => `<i class="dots" style="--apart:${4 * s}px"></i>${s} cm`; // the cloth's particles, so far apart
+const nameIn = (e, k) => (k.label || e.title) + (was && !k.before.size ? " (new)" : "");
+const cell = (e, k, s, more = "") => {
+    const p = pointsAt(k, s), before = pointsAt(k, s, k.before);
+    if (p === null) return "<span></span>";
+    return `<button class="cell ${grade(p)}" data-e="${entryList.indexOf(e)}" data-kind="${e.kinds.indexOf(k)}" data-size="${s}" ${more}
+        title="${esc(nameIn(e, k))}, particles ${s} cm apart: ${Math.round(p)} points, ${word[grade(p)]}${before === null ? "" : ` (${Math.round(before)} in ${esc(shortName(was))})`}">${Math.round(p)}${turnAt(k, s)}</button>`;
+};
+const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
+const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
+
+const own = entryList.filter(e => e.group !== nextMilestone);
+// Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
+const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
+// The versions that are wrong, by name, each with the sizes of particles if it is right with others.
+function wrongIn(e) {
+    const isWrong = (k, s) => k.now.has(s) && grade(pointsAt(k, s)) === "no", ran = k => few.filter(s => k.now.has(s));
+    const wrong = e.kinds.map(k => ({k, at: ran(k).filter(s => isWrong(k, s))})).filter(({at}) => at.length);
+    if (!wrong.length) return "";
+    const every = wrong.length === e.kinds.length && wrong.every(({k, at}) => at.length === ran(k).length);
+    const names = wrong.map(({k, at}) => [k.label, at.length < ran(k).length && `at ${at.join(" and ")} cm`].filter(Boolean).join(" "));
+    return every ? (e.kinds.length > 1 ? `All ${e.kinds.length} are wrong` : "Wrong") : "Wrong: " + names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
+}
+const state = {entry: null, kind: "all", size: few[0], group: "all", only: null};
+const shown = () => (state.group === "all" ? own : entryList.filter(e => e.group === state.group))
+    .filter(e => !state.only || e.kinds.some(k => grade(score(k)) === state.only)).sort((x, y) => fate(x) - fate(y) || entryScore(x) - entryScore(y));
+
+// Beside another run a number is of the set-ups both have, as in the comment on GitHub.
+const shared = (run, takes) => run.cases.filter(c => takes(c) && (!was || twin(run === was ? mine : was, c)));
+const whole = run => overall(shared(run, c => !later(c)));
+const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
+const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
+
+// The same to click on, with its numbers: only the tests that are right, partly right or wrong, of all groups or of one.
+function choice(id, entries) {
+    const only = id === state.group ? state.only : null, all = entries.flatMap(e => e.kinds).length;
+    const pieces = Object.keys(word).map(g => ({g, count: countOf(entries, g)})).filter(({count}) => count);
+    return `<div class="choice"><div>${pieces.map(({g, count}) => `<button class="${g}" style="flex-grow:${count}" data-only="${g}" data-of="${id}" aria-pressed="${only === g}" ${only && only !== g ? 'data-dim=""' : ""}
+        title="${only === g ? "Show all again" : "Show only these"}: ${word[g]} is a score of ${span[g]}"><b>${count}</b><span>${word[g]}</span><small>${span[g]}</small>${only === g ? "<i>✕</i>" : ""}</button>`).join("")}</div>
+        <small>${all} tests</small></div>`;
+}
+
+const homeIcon = `<svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+function home() {
+    Object.assign(state, {entry: null, group: "all", only: null});
+    render();
+    document.querySelector(".shots").scrollTop = 0;
+}
+function status() {
+    const kinds = own.flatMap(e => e.kinds.map(k => ({e, k}))), those = takes => kinds.filter(({k}) => takes(k)), named = list => esc(list.map(({e, k}) => e.title + (k.label ? ", " + k.label : "")).join("\n"));
+    const lost = those(k => k.fell || k.worse), fell = those(k => k.fell), better = those(k => k.turn > 0), added = those(k => !k.before.size);
+    const chance = those(k => k.chanceAlone && Math.abs(mean([0, ...[...k.before.keys()].map(s => pointsAt(k, s) - pointsAt(k, s, k.before))])) >= noticed);
+    const gone = was ? new Set(was.cases.filter(c => !twin(mine, c)).map(c => c.name)) : new Set();
+    const said = [[better, `▲ ${better.length} better`, "Its score rose by 5 points or more:"], [lost, `▼ ${lost.length} worse`, "Its score, or one of its answers, fell by 5 points or more:"],
+        [chance, `🎲 ${chance.length} differ by chance only`, "In these a hair of difference decides which way the cloth falls. Their points say nothing about this change:"], [added, `${added.length} new`, "Not in the other run:"]]
+        .filter(([list]) => list.length).map(([list, text, why]) => `<span title="${why}\n${named(list)}">${text}</span>`);
+    if (gone.size) said.push(`<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`);
+    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
+        (was ? `<h1>${fell.length ? `Investigate ${fell.length}` : lost.length ? `Have a look at ${lost.length}` : "Safe"}<small>${said.join(" &ensp;") || "nothing changed"}</small></h1>` : "") +
+        choice("all", own) +
+        `<small>${esc(runs.map(r => r.name).join(", beside "))}</small>`;
+}
+
+const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
+function shots() {
+    const groupScore = (run, g) => {
+        const points = shared(run, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
+        return points.length ? Math.round(mean(points)) : "-";
+    };
+    // Beside another run each score says by how many whole points it went up or down.
+    // Those of all tests stand at the top.
+    const pick = (id, picture, title, says, more = "") => `<button data-g="${id}" aria-pressed="${id === state.group}" title="${esc(says)}">${picture}<span>${esc(title)}</span>${more}</button>`;
+    const pickGroup = ({id, title, says}) => {
+        const points = groupScore(mine, id), before = was ? groupScore(was, id) : points, by = points - before || 0;
+        const went = by ? `<em class="${by > 0 ? "up" : "down"}" title="${before} in ${esc(shortName(was))}">${by > 0 ? "▲" : "▼"} ${Math.abs(by)}</em>` : "";
+        return pick(id, icon(id), title, says, `<b>${points}</b>${bar(entryList.filter(e => e.group === id))}${went}`);
+    };
+    const card = e => `<div class="shot"><button class="open" data-e="${entryList.indexOf(e)}"><span class="pic"></span><span class="name">${esc(e.title)}</span>${wrongIn(e) ? `<span class="wrong">${sign(0)}${esc(wrongIn(e))}</span>` : ""}${tags(e.kinds)}</button>
+        <div class="cells" style="--kinds:${e.kinds.length}">${few.map(s => `<span title="Particles ${s} cm apart">${dots(s)}</span>${e.kinds.map(k => cell(e, k, s, state.only && grade(score(k)) !== state.only ? 'data-dim=""' : "")).join("")}`).join("")}</div></div>`;
+    const list = shown(), of = f => list.filter(e => fate(e) === f), group = shownGroups.find(g => g.id === state.group);
+    const part = (title, says, entries) => entries.length ? `<section style="--cards:${entries.length}">${title ? `<div class="part"><h2>${title}</h2><small>${says}</small></div>` : ""}<div class="grid${entries.length < 5 ? " few" : ""}">${entries.map(card).join("")}</div></section>` : "";
+    const says = `The lowest scores first. Each column of numbers is a test, run with particles ${few.join(" and ")} cm apart. Point at one for its name.`;
+    return `<div class="shots">
+        <div class="kin">${pick("all", allIcon, "All tests", "Every test of every group but the next milestone's")}${shownGroups.map(pickGroup).join("")}</div>
+        ${group ? `<div class="chosen"><h2>${esc(group.title)}</h2>${choice(group.id, entryList.filter(e => e.group === group.id))}<small>${esc(group.says)}</small></div>` : ""}
+        <div class="moved">${part("▼ Worse", `By 5 points or more, against ${was && esc(shortName(was))}`, of(0))}
+        ${part("New", `Not in ${was && esc(shortName(was))}`, of(1))}
+        ${part("▲ Better", `By 5 points or more, against ${was && esc(shortName(was))}`, of(2))}</div>
+        ${part(!group ? "All tests" + (was ? ", as before" : "") : was ? "As before" : "", group ? "" : says, of(3))}</div>`;
+}
+
+function render() {
+    const stage = $("stage"), scrolled = stage.querySelector(".shots")?.scrollTop ?? 0, e = state.entry;
+    stopFilm();
+    status();
+    $("status").hidden = !!e;
+    stage.innerHTML = shots() + (e ? one(e) : "");
+    stage.querySelector(".shots").scrollTop = scrolled;
+    document.querySelectorAll(".shots [data-e]").forEach(b => b.onclick = () => go(entryList[b.dataset.e], b.dataset.kind, b.dataset.size));
+    document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { Object.assign(state, {group: b.dataset.g, only: null}); render(); });
+    document.querySelectorAll("[data-only]").forEach(b => b.onclick = () => { Object.assign(state, {group: b.dataset.of, only: b.ariaPressed === "true" ? null : b.dataset.only}); render(); });
+    stage.querySelectorAll(".open").forEach(b => visible.observe(b));
+    document.querySelectorAll(".home").forEach(b => b.onclick = home);
+    if (e) openOne();
+    keepAddress();
+}
+const keepAddress = () => history.replaceState(null, "", "#" + (state.entry ? `${entryList.indexOf(state.entry)}-${state.kind}-${state.size}` : ""));
+
+// The picture of an entry is its worst set-up, drawn when it is first scrolled to: how it ends, or the moment with the most crossings
+// if that is what goes worst.
+const pictures = new Map();
+const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecting).forEach(async ({target}) => {
+    visible.unobserve(target);
+    const e = entryList[target.dataset.e], box = target.querySelector(".pic"), c = e.kinds.toSorted((x, y) => score(x) - score(y))[0].now.values().next().value;
+    if (!pictures.has(e)) pictures.set(e, (async () => {
+        await filmed(c);
+        const crossed = /^most crossings/.test(asks(c).toSorted((x, y) => x.points - y.points)[0].what);
+        const time = c.times[crossed ? c.crossing.reduce((most, now, i) => now.length > c.crossing[most].length ? i : most, 0) : lastSeen(c, where(c, "action")[2], 0.7)];
+        const canvas = document.createElement("canvas"), [yaw, pitch, points] = where(c, crossed ? "whole" : "action"), size = {width: box.clientWidth, height: box.clientHeight};
+        paint(canvas, size, c, {yaw, pitch, ...held(points, yaw, pitch, size), cut: true}, time);
+        return canvas;
+    })());
+    box.replaceChildren(await pictures.get(e));
+}));
+
+// ---- One entry: its table of points says what plays. A picture opens all kinds with the particles that go worst, a number that one alone.
+
+function go(e, kind = "all", size) {
+    state.entry = e;
+    state.kind = kind === "all" && e.kinds.length > 1 ? "all" : +kind || 0;
+    state.size = size === "all" ? "all" : +size || (e.kinds.length > 1 && state.kind === "all" || few.length === 1 ? worstSize(e) : "all");
+    render();
+}
+const one = e => `<section class="one"><div class="top"><button class="icon home" title="Back to all tests (Home)">${homeIcon}</button><h2>${esc(e.title)}</h2>${tags(e.kinds)}<button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
+    <div class="work"><div class="seen"><div class="films" id="films"></div>
+        <div class="time"><button id="play" title="Play or stop (space). Time runs slower while the cloth moves fast.">▶</button><div class="track"><div id="through" title="Red: cloth goes through cloth"></div><input type="range" id="slider" min="0" step="any" aria-label="Time"></div><span id="clock"></span></div></div>
+        <div class="deep"><table class="matrix" id="matrix"></table><div id="answers"></div><div id="fabric"></div></div></div></section>`;
+const close = () => { state.entry = null; render(); };
+function step(by) {
+    const list = shown().includes(state.entry) ? shown() : entryList;
+    go(list[(list.indexOf(state.entry) + by + list.length) % list.length]);
+}
+function openOne() {
+    $("close").onclick = close;
+    $("prev").onclick = () => step(-1);
+    $("next").onclick = () => step(1);
+    chosen();
+}
+const worstSize = e => few.toSorted((x, y) => mean(e.kinds.filter(k => k.now.has(x)).map(k => pointsAt(k, x))) - mean(e.kinds.filter(k => k.now.has(y)).map(k => pointsAt(k, y))))[0];
+const seenSizes = () => state.size === "all" ? few : [state.size];
+const seenKinds = () => state.kind === "all" ? state.entry.kinds : [state.entry.kinds[state.kind]];
+function chosen() {
+    const e = state.entry, on = (i, s) => (state.kind === "all" || state.kind === i) && (state.size === "all" || state.size === s);
+    const pick = (kind, size, what, title) => `<button data-k="${kind}" data-z="${size}" title="${title}">${what}</button>`;
+    $("matrix").innerHTML = `<tr><th>${few.length * e.kinds.length > 1 ? pick("all", "all", "Show all", "Every version with every size of particles") : ""}</th>${few.map(s => `<th>${pick("all", s, dots(s), `Every version with particles ${s} cm apart`)}</th>`).join("")}</tr>` +
+        e.kinds.map((k, i) => `<tr${few.some(s => k.now.has(s) && grade(pointsAt(k, s)) === "no") ? ' class="wrong"' : ""}><th>${pick(i, "all", esc(nameIn(e, k)), "This version with every size of particles")}</th>${few.map(s => `<td>${was && k.before.has(s) ? `<small>${Math.round(pointsAt(k, s, k.before))} →</small> ` : ""}${cell(e, k, s, `aria-pressed="${on(i, s)}"`)}</td>`).join("")}</tr>`).join("");
+    $("matrix").querySelectorAll("button").forEach(b => b.onclick = () => {
+        const kind = b.dataset.k ?? b.dataset.kind, size = b.dataset.z ?? b.dataset.size;
+        state.kind = kind === "all" && e.kinds.length > 1 ? "all" : +kind || 0;
+        state.size = size === "all" ? "all" : +size;
+        chosen();
+    });
+    keepAddress();
+    answers();
+    fabric();
+    films();
+}
+
+const show = (v, unit) => {
+    if (v === -999) return "cloth lost";
+    const plain = !unit || unit === "count", n = Math.abs(v) < 0.005 ? 0 : v;
+    return (Math.abs(n) >= 100 || plain ? n.toFixed(0) : n.toFixed(unit === "s" ? 2 : 1)) + (plain ? "" : unit === "degrees" ? "°" : " " + unit);
+};
+const rightOf = a => (a.atMost ? "at most " : "") + show(a.right, a.unit);
+const answerTo = (c, what) => c?.asked.find(a => a.what === what);
+const worstOf = c => asks(c).toSorted((x, y) => x.points - y.points)[0];
+const capital = s => s[0].toUpperCase() + s.slice(1);
+
+// Of one version all that was asked, for each size and run that plays. Of several the answer of each that goes worst.
+function answers() {
+    const kinds = seenKinds(), k = kinds[0];
+    if (kinds.length > 1) {
+        $("answers").innerHTML = `<h3>What goes worst</h3><table>${kinds.map(k => {
+            const c = seenSizes().map(s => k.now.get(s)).filter(Boolean).sort((x, y) => ends(x) - ends(y))[0], a = c && worstOf(c);
+            return a ? `<tr><td>${esc(nameIn(state.entry, k))}</td><td>${sign(a.points)}${show(a.got, a.unit)}</td><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td></tr>` : "";
+        }).join("")}</table>`;
+        return;
+    }
+    const columns = [...(was ? [[was, k.before]] : []), [mine, k.now]].flatMap(([run, at]) => seenSizes().filter(s => at.has(s)).map(s => ({run, s, c: at.get(s)})));
+    const last = columns.at(-1).c, chance = byChance(k.c);
+    const got = (a, {run, s}) => {
+        if (!a) return "<td>-</td>";
+        const before = run === mine && answerTo(k.before.get(s), a.what);
+        return `<td>${sign(a.points)}${show(a.got, a.unit)}${before ? turned(a.points - before.points) : ""}</td>`;
+    };
+    const row = a => `<tr${columns.some(({c}) => asks(c).some(b => b.what === a.what)) ? "" : ' class="aside" title="In no score: on the way, or a check that is passed"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
+    $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
+        <p>${esc(k.c.says ?? "")}${chance ? ` 🎲 The cloth can fall one way or the other here: ${chance[2]} to ${chance[3]} points at 16 sizes near 2 cm.` : ""}</p>
+        <table><tr><th>Asked</th>${columns.map(({run, s}) => `<th>${was ? esc(shortName(run)) + "<br>" : ""}${s} cm</th>`).join("")}</tr>
+        ${last.asked.map(row).join("")}
+        ${runs.every(r => r.timed !== false) ? `<tr class="aside"><td>time of a step, in no score</td>${columns.map(({c}) => `<td>${c.ms.toFixed(1)} ms</td>`).join("")}</tr>` : ""}</table>
+        ${k.c.added ? `<p>Added ${esc(k.c.added)}</p>` : ""}`;
+}
+
+// The numbers of each cloth that the solver works with, in the colours its panels have in the film. Those the test is about stand out, and those not as in a new document.
+const about = {friction: ["friction"], stiffness: ["stiffness"], damping: ["damping"], stretch: ["stretch"], "weight and air": ["weight"], "cloth on cloth": ["thickness"], "cloth on itself": ["thickness"]};
+function fabric() {
+    const kinds = seenKinds(), matter = propertiesOf(kinds).flatMap(p => about[p] ?? []);
+    const cloths = [];
+    for (const f of kinds.flatMap(k => k.c.fabrics ?? [])) {
+        const same = JSON.stringify([f.name, f.numbers]);
+        let cloth = cloths.find(c => c.same === same);
+        if (!cloth) cloths.push(cloth = {...f, same, colours: new Set()});
+        for (const p of f.panels ?? []) cloth.colours.add(clothColours[Math.min(p, 2)].join());
+    }
+    $("fabric").innerHTML = cloths.length ? `<h3>Cloth properties</h3><table class="cloths"><tr><th></th>${cloths.map(f => `<th>${[...f.colours].map(c => `<i class="swatch" style="background:rgb(${c})"></i>`).join("")}${esc(f.name)}</th>`).join("")}</tr>${cloths[0].numbers.map(([name, , unit], i) =>
+        `<tr${matter.some(m => name.includes(m)) ? ' class="matters"' : ""}><td>${esc(name.replace(" along the ", ", "))}</td>${cloths.map(({numbers}) => `<td>${numbers[i][3] ? `<b>${numbers[i][1]}</b>` : numbers[i][1]} ${esc(unit)}</td>`).join("")}</tr>`).join("")}</table>
+        <p>${matter.length ? "Marked: what this test is about. " : ""}Bold: not as in a new document.</p>` : "";
+}
+
+// ---- Films
+
+// A film is unfolded when it is first needed. On a page of GitHub (rating.mjs) the films are packed, below this script,
+// and may still be on their way.
+const filmed = c => c.unfolded ??= (async () => {
+    if (c.film) {
+        let there;
+        while (!(there = $(c.film))) {
+            if (document.readyState !== "loading") throw Error("The page came without it. Load it again.");
+            await new Promise(r => setTimeout(r, 100));
+        }
+        Object.assign(c, await new Response(new Blob([Uint8Array.from(atob(there.textContent), x => x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json());
+        there.remove();
+    }
+    const cm = a => a.map(v => v / (c.kept ?? 20));
+    for (let f = 1; f < c.frames.length; f++) for (let i = 0; i < c.frames[f].length; i++) c.frames[f][i] += c.frames[f - 1][i];
+    c.frames = c.frames.map(cm);
+    c.right = c.right.map(cm);
+    c.body = cm(c.body);
+    c.raised = cm(c.raised);
+    c.rim = rimOf(c.triangles);
+    if (c.thick) c.half = c.frames[0].slice(0, c.frames[0].length / 3).map((_, v) => c.thick[c.panels.findLastIndex(first => first <= v)] / 2);
+    const [low, high] = boxOf(pointsOf([...c.frames[0], ...c.frames.at(-1), ...c.body]));
+    c.span = Math.max(...low.map((l, d) => high[d] - l));
+})();
+
+// One camera for all films: each turns about the middle of what it shows. One version has one scale, whatever its particles or run.
+const scene = {yaw: 0.5, pitch: 0.35, zoom: 1, pan: [0, 0, 0], pos: 0, times: [0], frame: "action", playing: 0, paused: false};
+let views = [], opened = 0;
+
+// From where a set-up is seen, and the points that the picture is to hold.
+function where(c, how) {
+    if (how === "action" && action[c.test]) {
+        const [yaw, pitch, points] = action[c.test](c, c.frames.at(-1));
+        if (points.length) return [yaw, pitch, points];
+    }
+    return [c.test === "fold" || c.name.includes("curtain") ? 1.1 : c.test === "slope" ? 0.25 : 0.5, 0.35, pointsOf([...c.frames[0], ...c.frames.at(-1), ...c.right.flat()])];
+}
+// The middle of the points and the pixels of a cm with which they fill a picture.
+function held(points, yaw, pitch, {width, height}) {
+    const to = axes(yaw, pitch), [low, high] = boxOf(points.map(p => to.map(a => a[0] * p[0] + a[1] * p[1] + a[2] * p[2])));
+    const at = low.map((l, q) => (l + high[q]) / 2);
+    return {middle: [0, 1, 2].map(d => to.reduce((sum, a, q) => sum + a[d] * at[q], 0)),
+        scale: Math.min(width / (1.2 * Math.max(3, high[0] - low[0])), height / (1.3 * Math.max(3, high[1] - low[1])))};
+}
+// The last frame with cloth, or this share of it, where the action is: cloth that slid off an arm falls for metres.
+function lastSeen(c, points, share = 0) {
+    const [low, high] = boxOf(points), isNear = p => p.every((x, d) => x > low[d] - 5 && x < high[d] + 5);
+    const last = c.frames.findLastIndex(f => pointsOf(f).filter(isNear).length > share * f.length / 3);
+    return last < 0 ? c.frames.length - 1 : last;
+}
+const sizeOf = canvas => ({width: canvas.clientWidth, height: canvas.clientHeight});
+function fit(yaw, pitch) {
+    const all = views.map(v => held(v.points, yaw, pitch, sizeOf(v.canvas)));
+    views.forEach((v, i) => Object.assign(v, {middle: all[i].middle, scale: Math.min(...all.filter((_, j) => views[j].c.name === v.c.name).map(h => h.scale))}));
+    Object.assign(scene, {zoom: 1, pan: [0, 0, 0]});
+}
+function frame(how, atOnce) {
+    if (!views.length) return;
+    scene.frame = how;
+    const all = views.map(v => where(v.c, how)), [yaw, pitch] = all[0];
+    const time = timeAt(scene.pos), until = Math.max(...views.map((v, i) => v.c.times[how === "whole" ? v.c.times.length - 1 : lastSeen(v.c, all[i][2])]));
+    views.forEach((v, i) => v.points = all[i][2]);
+    scene.times = [...new Set(views.flatMap(v => v.c.times.map(t => +t.toFixed(3))))].filter(t => t <= until + 0.001).sort((x, y) => x - y);
+    scene.pos = Math.max(0, scene.times.findLastIndex(t => t <= time + 0.001));
+    $("slider").max = scene.times.length - 1;
+    const end = Math.max(1, scene.times.length - 1), red = scene.times.map(t => views.some(v => v.c.crossing[momentOf(v.c, t)[0]].length));
+    $("through").innerHTML = red.map((is, i) => is ? `<i style="left:${(i - 0.5) / end * 100}%;width:${100 / end + 0.1}%"></i>` : "").join("");
+    lookFrom(yaw, pitch, atOnce);
+}
+function lookFrom(yaw, pitch, atOnce) {
+    fit(yaw, pitch);
+    const from = [scene.yaw, scene.pitch], began = performance.now(), turn = Math.atan2(Math.sin(yaw - from[0]), Math.cos(yaw - from[0]));
+    const next = now => {
+        const s = atOnce ? 1 : Math.min(1, Math.max(0, now - began) / 260), q = s * s * (3 - 2 * s);
+        scene.yaw = from[0] + turn * q;
+        scene.pitch = from[1] + (pitch - from[1]) * q;
+        draw();
+        if (s < 1) requestAnimationFrame(next);
+    };
+    next(began);
+}
+
+// The axes, as seen: a click on an end looks along it.
+const ends6 = [["X", [1, 0, 0], "#ff8f7d", ...sides.side, "Side (2)"], ["Y", [0, 1, 0], "#8fdc9c", ...sides.top, "Top (3)"], ["Z", [0, 0, 1], "#7db8ff", ...sides.front, "Front (1)"],
+    ["", [-1, 0, 0], "#7a4c46", -Math.PI / 2, 0, "Other side"], ["", [0, -1, 0], "#4b6b52", 0, -Math.PI / 2, "Below"], ["", [0, 0, -1], "#465f7e", Math.PI, 0, "Back"]];
+function gizmo() {
+    const to = axes(scene.yaw, scene.pitch), box = $("gizmo");
+    if (!box) return;
+    box.innerHTML = ends6.map(([name, d, colour, yaw, pitch, title]) => ({name, colour, yaw, pitch, title, at: to.map(a => a[0] * d[0] + a[1] * d[1] + a[2] * d[2])})).sort((a, b) => a.at[2] - b.at[2])
+        .map(({name, colour, yaw, pitch, title, at: [x, y]}) => (name ? `<line x2="${32 * x}" y2="${-32 * y}" stroke="${colour}" stroke-width="2.5"/>` : "") +
+            `<g data-yaw="${yaw}" data-pitch="${pitch}"><title>${title}</title><circle cx="${32 * x}" cy="${-32 * y}" r="${name ? 11 : 7}" fill="${colour}"/><text x="${32 * x}" y="${-32 * y}">${name}</text></g>`).join("");
+    box.querySelectorAll("g").forEach(g => g.onpointerdown = e => { e.preventDefault(); lookFrom(+g.dataset.yaw, +g.dataset.pitch); });
+}
+
+async function films() {
+    stopFilm();
+    const mineIs = ++opened, box = $("films"), kinds = seenKinds(), slots = kinds.flatMap(k => seenSizes().flatMap(s => (was ? ["before", "now"] : ["now"]).map(run => ({k, s, run, c: k[run].get(s)}))));
+    await Promise.all(slots.map(({c}) => c && filmed(c)));
+    if (mineIs !== opened) return;
+    // As many beside each other as show the cloth largest. Main stands above or left of the change.
+    const n = slots.length, rows = across => Math.ceil(n / across), all = slots.filter(({c}) => c).map(({c}) => where(c, scene.frame));
+    const largest = across => Math.exp(mean(all.map(([yaw, pitch, points]) => Math.log(held(points, yaw, pitch, {width: box.clientWidth / across, height: box.clientHeight / rows(across)}).scale))));
+    const ways = Array.from({length: n}, (_, i) => ({across: i + 1, order: slots})).filter(w => !was || w.across % 2 === 0);
+    if (was) ways.push({across: n / 2, order: [...slots.filter(s => s.run === "before"), ...slots.filter(s => s.run === "now")]});
+    const {across, order} = ways.map(w => ({...w, scale: largest(w.across)})).reduce((x, y) => y.scale > x.scale * 1.02 ? y : x);
+    box.style.gridTemplate = `repeat(${rows(across)},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
+    box.innerHTML = order.map(({k, s, run, c}) => {
+        const said = [was && shortName(run === "now" ? mine : was), kinds.length > 1 && k.label, s + " cm"].filter(Boolean).join(" · ");
+        return `<div class="film${c && grade(ends(c)) === "no" ? " wrong" : ""}"><canvas title="Drag: turn. Shift, or right button: move. Wheel: zoom."></canvas><div class="tag">${c ? sign(ends(c)) + Math.round(ends(c)) + "&ensp;" : ""}${esc(said)}<b></b></div>${c ? "" : '<div class="none">not in this run</div>'}</div>`;
+    }).join("") + `<svg id="gizmo" viewBox="-46 -46 92 92"${n > 1 ? ' class="small"' : ""}></svg><div class="near"><button data-f="action" title="Closer, where it happens (F)">Close up</button><button data-f="whole" title="All of the test (A)">Whole</button></div>`;
+    box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => frame(b.dataset.f));
+    views = order.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
+    $("slider").oninput = () => { pause(); scene.pos = +$("slider").value; draw(); };
+    $("play").onclick = playOrPause;
+    // Paused stays paused, at the same moment.
+    const time = scene.paused ? timeAt(scene.pos) : 0;
+    scene.times = [time];
+    scene.pos = 0;
+    frame(scene.frame, true);
+    if (!scene.paused) play();
+}
+
+function viewOf(film, c) {
+    const canvas = film.querySelector("canvas"), view = {canvas, c, count: film.querySelector(".tag b"), middle: [0, 0, 0], points: []};
+    let last = null;
+    const move = (right, up) => { const [x, y] = axes(scene.yaw, scene.pitch); scene.pan = scene.pan.map((m, d) => m + x[d] * right + y[d] * up); };
+    canvas.oncontextmenu = e => e.preventDefault();
+    canvas.onpointerdown = e => { e.preventDefault(); last = [e.clientX, e.clientY, e.button > 0 || e.shiftKey]; canvas.setPointerCapture(e.pointerId); };
+    canvas.onpointerup = canvas.onpointercancel = () => last = null;
+    canvas.onpointermove = e => {
+        if (!last) return;
+        const x = e.clientX - last[0], y = e.clientY - last[1], k = view.scale * scene.zoom;
+        if (last[2]) move(-x / k, y / k);
+        else scene.yaw += x * 0.008, scene.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, scene.pitch + y * 0.008));
+        last = [e.clientX, e.clientY, last[2]];
+        draw();
+    };
+    // What is under the pointer stays there.
+    canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        const before = 1 / (view.scale * scene.zoom);
+        scene.zoom = Math.max(0.1, Math.min(100, scene.zoom * Math.exp(-e.deltaY * 0.001)));
+        const by = before - 1 / (view.scale * scene.zoom);
+        move((e.offsetX - canvas.clientWidth / 2) * by, (canvas.clientHeight / 2 - e.offsetY) * by);
+        draw();
+    }, {passive: false});
+    return view;
+}
+
+// Time goes by the pictures of a film, of which there are more where the cloth moves more.
+const timeAt = pos => {
+    const i = Math.min(scene.times.length - 1, Math.floor(pos)), n = Math.min(scene.times.length - 1, i + 1);
+    return scene.times[i] + (scene.times[n] - scene.times[i]) * (pos - i);
+};
+function draw() {
+    if (!views.length) return;
+    const time = timeAt(scene.pos);
+    for (const v of views) {
+        const count = paint(v.canvas, sizeOf(v.canvas), v.c, {yaw: scene.yaw, pitch: scene.pitch, scale: v.scale * scene.zoom, middle: v.middle.map((m, d) => m + scene.pan[d]), cut: scene.frame !== "whole"}, time);
+        v.count.textContent = count ? count + (count === 1 ? " crossing" : " crossings") : "";
+    }
+    gizmo();
+    $("slider").value = scene.pos;
+    $("clock").textContent = time.toFixed(1) + " s";
+    document.querySelectorAll("[data-f]").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === scene.frame));
+}
+function stopFilm() {
+    cancelAnimationFrame(scene.playing);
+    scene.playing = 0;
+    if ($("play")) $("play").textContent = "▶";
+}
+function pause() {
+    stopFilm();
+    scene.paused = true;
+}
+const playOrPause = () => scene.playing ? pause() : play();
+function play() {
+    stopFilm();
+    scene.paused = false;
+    $("play").textContent = "❚❚";
+    const end = scene.times.length - 1, takes = Math.min(9000, Math.max(3000, end * 70));
+    if (scene.pos >= end) scene.pos = 0;
+    let before = performance.now();
+    const next = now => {
+        scene.pos = Math.min(end, scene.pos + Math.max(0, now - before) / takes * end);
+        before = now;
+        draw();
+        if (scene.pos >= end) return stopFilm();
+        scene.playing = requestAnimationFrame(next);
+    };
+    scene.playing = requestAnimationFrame(next);
+}
+
+onkeydown = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Home") return e.preventDefault(), home();
+    if (!state.entry) return;
+    const keys = {Escape: close, ArrowDown: () => step(1), ArrowUp: () => step(-1), " ": playOrPause,
+        f: () => frame("action"), a: () => frame("whole"), 1: () => lookFrom(...sides.front), 2: () => lookFrom(...sides.side), 3: () => lookFrom(...sides.top)};
+    if (!keys[e.key]) return;
+    e.preventDefault();
+    keys[e.key]();
+};
+let sized;
+onresize = () => { clearTimeout(sized); sized = setTimeout(() => state.entry && films(), 200); };
+{
+    const [i, kind, size] = location.hash.slice(1).split("-");
+    if (i !== "" && entryList[i]) {
+        state.entry = entryList[i];
+        state.kind = kind === "all" && state.entry.kinds.length > 1 ? "all" : Math.min(+kind || 0, state.entry.kinds.length - 1);
+        state.size = few.includes(+size) ? +size : "all";
+    }
+    render();
+}
+</script>
+</body></html>

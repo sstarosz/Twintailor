@@ -355,7 +355,6 @@ public:
     std::span<const Touch> pairs() const { return m_nearby ? m_nearby->all() : std::span<const Touch>{}; }
 
 private:
-    friend struct SolverParts;
     template <class Wanted>
     void workOutRoom(const Wanted& wanted);         // of the particles that this is wanted of, the room they have and not the least of it
     double atLeastApart(const Touch& touch) const;  // how near the two can have come since the search
@@ -641,7 +640,7 @@ public:
     void neverHung(uint32_t panel);  // it takes no part yet; cloth with nothing left to sew counts as draped when it is made
 
 private:
-    friend struct SolverParts;  // tests/benchmarks/SolverParts.cpp, which runs each part of a step by itself, and ConservationTests.cpp
+    friend struct SolverParts;  // ConservationTests.cpp
     struct Link {
         uint32_t a = 0, b = 0;
         double rest = 0.0;

@@ -97,9 +97,7 @@ and pull requests, the name of its meta issue (which lists the module's issues) 
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs. | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package; `cli.cpp` is `twintailor-cli`, the program for a terminal: `--version` | `ui`; `cli.cpp` only `version`, which is `core/Version.h` in a library of its own |
-| `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
-| `tests/scenes/` | Project files that show one thing each, to open in the window; `SceneTests` opens and plays them all | |
-| `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
+| `tests/` | Tests across libraries, in folders by [what was changed](conventions.md#tests) | anything |
 
 Never make `core` depend on anything, never put drawing in `core`, `sim` or
 `session`, and never put computing in a window: a window shows what the
@@ -123,7 +121,7 @@ An operation is one step in a panel's chain (a `Rect`, a `Cut`, a `Mirror`). Eve
 4. `File.cpp`: its name in `typeNames`, in the order of `OpData` and never renamed once released, and `extras` if it holds more
    than formulas and references.
 5. Tests: `EvaluateTests`, `DocumentTests` (it survives a copy), `FileTests` (it survives saving, with a text of its own) and a
-   line in `DrapeThroughOperationsTests`.
+   line in `GarmentTests`.
 6. With a tool: a gesture in `Drafting.h`, reported by `TableView`, with an icon, a hint and an entry in `Shelf.cpp`. Added from
    a list: an entry in `Offers`.
 
@@ -357,7 +355,7 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
   width; only a free edge grows outwards. An edge that a point, a dart or a cut divides keeps its
   place as a whole, all its pieces one after the other (`EdgeParticles::whole`), and pleats that come or go
   are laid folded over the cloth that hung there (`spotsBefore`). A new operation gets a line in
-  `tests/integration/DrapeThroughOperationsTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
+  `tests/integration/GarmentTests.cpp`, which does each to a garment that hangs. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **A change pauses the cloth**: every command

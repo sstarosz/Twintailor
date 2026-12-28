@@ -17,7 +17,7 @@ with the reason stands above that one line.
 - No global or hidden state and no macros but the tests' `EXPECT`, `EXPECT_NEAR` and `EXPECT_THROWS`.
 - What does not change is `const`; a constant is `constexpr`, and so is a function that can run while compiling and whose body is
   in a header already or local to a `.cpp`.
-- Text is printed with `std::print` and `std::println`. Older tests and probes still use `printf`.
+- Text is printed with `std::print` and `std::println`. Older tests and tools still use `printf`.
 - `_WIN32` only where standard C++ and Qt have no way: clang-tidy on GitHub does not read what is under it.
 - No compiler flag that changes how numbers are rounded, and no code or test that needs one rounding.
 - Only the cloth solver may break these, where that makes it faster; the pull request says which and what it bought. Its hot
@@ -32,7 +32,7 @@ with the reason stands above that one line.
 - **One header, one source, one test file**: `Editor.h`, `src/Editor.cpp`, `tests/EditorTests.cpp`, and no `EditorUndo.cpp`
   beside them. A source that does two jobs becomes two headers.
 - Exceptions: tests that need files are in `tests/integration/` under the same name; all of `ui` is tested through the whole
-  window, in `QtWindowTests.cpp`; a private header may declare what another header's source gives its own library
+  window, in `WindowTests.cpp`; a private header may declare what another header's source gives its own library
   (`core/src/internal/FieldAccess.h`).
 - **A header declares what it only names** (`class Document;`) by reference, pointer or in a signature, and includes what it holds,
   also inside `std::optional`, `std::variant` or `std::vector`. The small headers of plain values (`Ids.h`, `Math.h`, `Units.h`,
@@ -55,10 +55,24 @@ Older code has more comments. They are brought in line when the code around them
 
 - Catch2, and they read as sentences: `EXPECT(r.ok(), "cutting is not an error");` (`tests/support/Expect.h`).
 - Everything that matters works without a window, and is tested so.
-- Unit tests sit beside each library and read and write no files: bodies are made in memory. Tests across libraries, and those on
-  the avatar, are in `tests/integration/`; benchmarks in `tests/benchmarks/`.
-- CTest labels: `unit`, `integration`, `benchmark`. A test that takes 10 seconds or more on CI is tagged `[slow]` and labelled
-  `unit-slow` or `integration-slow`.
+- Unit tests sit beside each library and read and write no files: bodies are made in memory. Everything else is in `tests/`.
+  Its CTest label says when it is run (`ctest -L garments`), and is the folder, or in `integration/` the file:
+
+  | Label | Run it when you changed | Holds |
+  | --- | --- | --- |
+  | `solver` | `core`, `sim` | how cloth moves, on simple pieces with a known right answer |
+  | `garments` | `core`, `sim`, `session` | whole garments on the avatar, and project files that show one thing each (`integration/scenes/`) |
+  | `safety` | `core`, `session` | saving, recovery copies, crashes, damaged files, no memory left |
+  | `window` | anything the window uses | the window driven through its widgets, without a screen |
+  | `release` | the version, the notes, the package | |
+  | `rating` | `sim` | the [physics rating](cloth-physics.md), which rates and does not pass or fail |
+  | `smoke` | `core`, `sim`, `session` | three samples from many starts: a fault seen at a glance, more often than on `main`, fails. It writes a page of pictures |
+  | `tools` | the window | the program that takes the [pictures of a pull request](../CLAUDE.md#working-with-the-owner) |
+  | `benchmarks` | `sim`, `session`, the drawing | times [against baselines](benchmarks.md) |
+
+- Before a pull request `unit`, `smoke` and the new or changed tests run on the own computer. CI runs all of them, the slow cloth tests
+  on Linux alone until the pull request is merged.
+- A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.
 
 ## Units, axes and colours

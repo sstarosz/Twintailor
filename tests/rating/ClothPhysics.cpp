@@ -111,9 +111,10 @@ struct Case {
     std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
     std::vector<std::array<uint32_t, 3>> triangles{};
-    std::vector<std::size_t> panels{};                   // where each panel's points begin
-    std::vector<double> thick{};                         // each panel's cloth, in cm
-    std::vector<std::array<std::size_t, 2>> stitches{};  // the two points each joins, of all panels
+    std::vector<std::size_t> panels{};                                   // where each panel's points begin
+    std::vector<double> thick{};                                         // each panel's cloth, in cm
+    std::vector<std::pair<Fabric, std::vector<std::size_t>>> fabrics{};  // each with the panels cut from it
+    std::vector<std::array<std::size_t, 2>> stitches{};                  // the two points each joins, of all panels
     std::vector<Moment> film{};
     BodySurface body{};
     std::vector<std::vector<Vec3>> right{};  // lines drawn where the cloth should be
@@ -192,6 +193,14 @@ public:
                 into.triangles.push_back({t[0] + first, t[1] + first, t[2] + first});
             }
             m_count += panel.points.size();
+        }
+        for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
+            const Fabric& fabric = setup.document.get(setup.document.fabricOf(m_mesh.panels[p].panel));
+            auto known = std::ranges::find(into.fabrics, fabric, &std::pair<Fabric, std::vector<std::size_t>>::first);
+            if (known == into.fabrics.end()) {
+                known = into.fabrics.insert(known, {fabric, {}});
+            }
+            known->second.push_back(p);
         }
         for (const sim::Stitch& s : m_mesh.stitches) {
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
@@ -4555,6 +4564,17 @@ void writeJson(std::ostream& out,
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
                 << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\""
                 << a.unit << "\",\"points\":" << a.points() << '}';
+        });
+        // Each number of a fabric, and whether the set-up has it other than a new document does.
+        out << ",\"fabrics\":", each(c.fabrics, [&](const auto& cut) {
+            const Fabric& fabric = cut.first;
+            out << "{\"name\":\"" << fabric.name << "\",\"panels\":", each(cut.second, [&](std::size_t p) { out << p; });
+            out << ",\"numbers\":";
+            each(fabricNumbers, [&](const FabricNumber& of) {
+                out << "[\"" << of.name << "\"," << fabric.*of.number << ",\"" << of.unit << "\","
+                    << (fabric.*of.number == Fabric{}.*of.number ? "false" : "true") << ']';
+            });
+            out << '}';
         });
         out << ",\"triangles\":", each(c.triangles, corners);
         out << ",\"panels\":", each(c.panels, [&](std::size_t p) { out << p; });

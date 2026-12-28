@@ -7,8 +7,7 @@ Installer, "C++ Clang tools for Windows") and vcpkg. The window also needs Qt 6
 Test, which comes with Qt) and the Vulkan SDK (its headers, with Vulkan-Hpp,
 and `glslangValidator` for the shaders); CMake finds the SDK through the
 `VULKAN_SDK` variable its installer sets. `-DTWINTAILOR_BUILD_UI=OFF` builds
-without them, and without the 3D view, the window, the program and the cloth
-probe. The program is `twintailor`; on Windows Qt's libraries are
+without them, and without the 3D view, the window and the program. The program is `twintailor`; on Windows Qt's libraries are
 copied next to it when it is built, and the avatars (the OBJ files in
 `assets/`) go in an `assets/` folder beside it, where the window looks for
 them.
@@ -32,8 +31,9 @@ another one or on a folder another one uses.
 While working, build one target and run its tests, for example
 `cmake --build --preset x64-win-msvc2026-release --target twintailor_core_tests`
 and `ctest --preset x64-win-msvc2026-quick -R "core:"`. A test that takes 10
-seconds or more on CI is tagged `[slow]` and labelled `unit-slow` or
-`integration-slow`; the quick preset leaves those out, and CI runs them all.
+seconds or more on CI is tagged `[slow]`; the quick preset leaves those out, and
+CI runs them all. [What to run for which change](conventions.md#tests), for example
+`ctest --preset x64-win-msvc2026-release -L garments`.
 
 Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake`.
 A warning stops the build.
@@ -82,7 +82,7 @@ A finding stops either build as a warning does. The folders are kept between
 runs, so after a change only the files it touched are checked again. CI reads
 all the code on Linux for every pull request, so build them when you changed what
 only Windows compiles, or to see a finding before CI does. A
-few checks are not asked of the tests, benchmarks and probes
+few checks are not asked of the tests, benchmarks and tools
 (`TWINTAILOR_NOT_FOR_TESTS` in `cmake/Twintailor.cmake` says which and why).
 `-DTWINTAILOR_CLANG_TIDY=checks` or `=analyzer` turns one on in any other build folder. A change of `.clang-tidy`
 alone builds nothing again: build the tidy folder from clean to check with it.
@@ -117,17 +117,18 @@ Every pull request and every push to `main` is built and tested by GitHub
 Actions (`.github/workflows/ci.yml`): Windows, MSVC, Release, Qt 6.12 and
 the Vulkan SDK, then the unit and integration tests. A change of documents
 alone is not built: nothing in it can break the program. Nor is a change of the
-physics rating's page (`tests/probes/physics.html`) alone: look at the page
+physics rating's page (`tests/rating/physics.html`) alone: look at the page
 yourself, as CI only checks that a run can be written into it. `CHANGELOG.md` and
 `THIRD-PARTY.md` are built all the same, because the tests and the package read
 them.
-To run the same tests locally:
+On a pull request it leaves the slow tests of `solver` and `garments` to Linux; on `main` and for a release it runs them too.
+To run all of them locally:
 
     ctest --preset x64-win-msvc2026-ci
 
 `.github/workflows/linux.yml` does the same on Ubuntu 26.04, in jobs of its own
-beside the Windows ones: GCC builds everything and runs the tests, the unit and the
-integration tests on a runner each (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything, in Debug,
+beside the Windows ones: GCC builds everything and runs the tests, half of
+them on a runner each, chosen by label (`ctest --preset x64-linux-gcc-ci`), and Clang builds everything, in Debug,
 while clang-tidy reads it.
 A job of a minute checks the layout of the code. A release does not wait for
 this workflow. It tells whether the program works on Linux;

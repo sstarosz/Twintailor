@@ -61,10 +61,10 @@ function averages(was, now) {
 
 export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
-    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, properties, added, says, ms, asked, ...film}, i) => {
+    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
         films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
-        return {test, name, particles, properties, added, says, ms, asked, film: id};
+        return {test, name, particles, properties, added, says, ms, asked, fabrics, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
     const answers = heads.map(h => JSON.stringify(h).replaceAll("<", "\\u003c")).join(",");
@@ -146,7 +146,7 @@ export function history(runs, repository) {
         "▲ and ▼ are the points won and lost since the merge before, over the set-ups both have. The time of a step is not counted.", "",
         `| Merged | Change | ${scored.map(part => part === all ? "All" : titled(part)).join(" | ")} |`, `| --- | --- |${" ---: |".repeat(scored.length)}`,
         ...newest.map(row), "",
-        "Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).", ""].join("\n");
+        "Written by `tests/rating/rating.mjs`; every answer is in [`runs`](runs).", ""].join("\n");
 }
 const twinned = (run, other, part) => run.cases.some(c => within(part, c) && twin(other, c));
 

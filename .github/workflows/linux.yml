@@ -3,10 +3,10 @@ name: Linux
 
 on:
   pull_request:
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/probes/physics.html]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, tests/rating/physics.html]
   workflow_dispatch:
 
 concurrency:
@@ -31,11 +31,15 @@ jobs:
         run: git ls-files '*.cpp' '*.h' | xargs "$(pipx environment --value PIPX_BIN_DIR)/clang-format" --dry-run --Werror
 
   linux-gcc:
-    name: Linux GCC, ${{ matrix.tests }} tests
+    name: "Linux GCC: ${{ matrix.tests }}"
     strategy:
       fail-fast: false
       matrix:
-        tests: [unit, integration]
+        include:  # two halves, about as long as each other; a new label goes into one of them
+          - tests: unit, smoke, slow solver, rating
+            labels: unit|smoke|solver-slow|rating
+          - tests: solver, garments, safety, window, release, tools
+            labels: solver$|garments|safety|window|release|tools
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
@@ -81,7 +85,7 @@ jobs:
         run: cmake --build --preset x64-linux-gcc-release
 
       - name: Test
-        run: ctest --preset x64-linux-gcc-ci -L ${{ matrix.tests }}
+        run: ctest --preset x64-linux-gcc-ci -L "${{ matrix.labels }}"
 
   # What only Windows compiles is not read here (docs/building.md).
   clang-tidy:

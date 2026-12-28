@@ -14,7 +14,8 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - A colour has one meaning everywhere: amber is selected, red is wrong, teal is driven by a formula, violet an instance, pink
   symmetry, blue a seam, a lemon border several values in one field. X is red, y green, z blue.
 - A number that changes the pattern or the drape is drawn on the table where it acts. Every number has its unit.
-- One property has one control. Several selected things are changed together in one field, the same one everywhere.
+- One thing has one control, and the same data is not shown in two: a bar with its numbers on it, not a bar and a row of buttons.
+  Several selected things are changed together in one field, the same one everywhere.
 - One action has one name everywhere: menu, shelf, card, tooltip, message.
 - A gesture follows the pointer. Snapping is asked for, with Ctrl.
 - Nothing moves under the pointer because of what a click changed.
@@ -42,6 +43,7 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 
 - It is true cloth physics, not a cure for one garment. Every rule in it holds for any cloth.
 - The same start gives the same drape, every time.
+- A start moved by a hair, or particles a little nearer together, give nearly the same drape.
 - How fast the computer is never changes the drape. A slow one shows slow motion and skips no step. Two computers end about 98 %
   alike.
 - The size of the particles changes how fine the drape is, not how the cloth behaves.
