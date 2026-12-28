@@ -36,7 +36,7 @@ public:
     std::uint64_t version() const { return m_version; }
     // Which state of the history the document is in: a new number for every
     // new undo step, while undo and redo come back to the numbers they had.
-    // What is kept per state (the session keeps the drape) is kept by it.
+    // What is kept per state (the session's ClothHistory) is kept by it.
     std::uint64_t step() const { return m_step; }
     // Whether this state of the history is the one the document is in, or one
     // that undo or redo can come to.
@@ -91,7 +91,7 @@ public:
                                             const std::function<void(Document&)>& verb,
                                             ChangeRules rules = {});
     // An undo step for the edit though the document stays as it is: what changes
-    // with it is kept by its number (the session keeps the drape).
+    // with it is kept by its number (the session's ClothHistory).
     void addStep(Edit edit);
     // The edit is over, and what it made stays.
     void commit(Edit edit);

@@ -13,9 +13,9 @@
 
 #include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/core/SceneState.h"
+#include "twintailor/session/ClothHistory.h"
 #include "twintailor/session/ClothNews.h"
 #include "twintailor/session/CrashReport.h"
-#include "twintailor/session/Drapes.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/session/SimulationController.h"
 #include "twintailor/session/Threading.h"
@@ -237,7 +237,7 @@ private:
     void endPullWithItsEdit();
     void pauseForChange();  // a change pauses the cloth, at once
     void followAvatar();
-    void keepDrape();                                      // the cloth as it hangs, for the state of the history it is of
+    void keepClothForUndo();
     void keepForPlay();                                    // the undo step Play makes
     void clearCloth();                                     // no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
@@ -258,7 +258,7 @@ private:
     std::optional<ActionLog> m_log;
     std::optional<std::pair<std::uint64_t, std::string_view>> m_lastLoggedPreview;  // its edit and command
 
-    Drapes m_drapes;
+    ClothHistory m_clothHistory;
     std::uint64_t m_undoStepOfCloth = 0;
     std::optional<std::string> m_problemForUser;  // until update() hands it out
     // What is hidden, and the body's looks. Its cloth stays empty: it is below.

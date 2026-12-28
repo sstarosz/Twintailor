@@ -2,13 +2,13 @@ twintailor_library(session
     SOURCES
         src/Autosave.cpp
         src/AvatarBody.cpp
+        src/ClothHistory.cpp
         src/ClothMesher.cpp
         src/CornerCommands.cpp
         src/CrashDump.cpp
         src/CrashReport.cpp
         src/Drafting.cpp
         src/Drags.cpp
-        src/Drapes.cpp
         src/DrawingCommands.cpp
         src/Editor.cpp
         src/FrameTimes.cpp

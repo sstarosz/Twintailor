@@ -24,7 +24,6 @@
 #include "twintailor/sim/ChangeSnapshot.h"
 #include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Export.h"
-#include "twintailor/session/Drapes.h"
 
 namespace twintailor::session {
 
@@ -165,7 +164,7 @@ void Session::followBody() {
 }
 
 //----------------------------------------------------------------------------
-// The cloth: pulled and reset, and its drapes in the history.
+// The cloth: pulled and reset, and its history.
 
 // The cloth was put as it was at another moment: it is shown from now on, before the thread has told of it. A state of the
 // history left in between keeps it, and a file holds it.
@@ -206,11 +205,7 @@ void Session::keepForPlay() {
         return;
     }
     catchUp();  // the cloth kept is that of the state being left
-    if (clothShown()) {
-        keepDrape();
-    } else {
-        m_drapes.keep(m_editor, m_undoStepOfCloth, std::nullopt);
-    }
+    m_clothHistory.keep(m_editor, m_undoStepOfCloth, clothShown() ? m_cloth.snapshot : noCloth);
     const Edit play = begin();
     m_editor.addStep(play);
     m_editor.commit(play);  // not commit(): the log has the Play already
@@ -243,12 +238,12 @@ bool Session::run(const ResetCloth& command) {
         return resetPanels(command.panels);
     }
     if (there) {
-        keepDrape();
+        keepClothForUndo();
         const Edit reset = begin();
         m_editor.addStep(reset);
         m_editor.commit(reset);  // not commit(): the log has the Reset already
         m_undoStepOfCloth = m_editor.step();
-        m_drapes.keep(m_editor, m_undoStepOfCloth, std::nullopt);
+        m_clothHistory.keep(m_editor, m_undoStepOfCloth, noCloth);
     }
     clearCloth();
     return there;
@@ -262,14 +257,14 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
         return false;
     }
 
-    keepDrape();
+    keepClothForUndo();
     const auto snapshot =
         std::make_shared<const ClothSnapshot>(sim::resetPanels(cloth, panels, m_simulationController.arranged()->positions));
     const Edit step = begin();
     m_editor.addStep(step);
     m_editor.commit(step);  // not commit(): the log has the Reset already
     m_undoStepOfCloth = m_editor.step();
-    m_drapes.keep(m_editor, m_undoStepOfCloth, Drape{snapshot});
+    m_clothHistory.keep(m_editor, m_undoStepOfCloth, snapshot);
 
     m_pullEdit.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
@@ -315,7 +310,7 @@ bool Session::preview(Edit edit,
     }
     noteCommand(PullCloth::logName);
     // The pull is an undo step: the drape as it is now is kept for the state before it.
-    keepDrape();
+    keepClothForUndo();
     m_editor.addStep(edit);
     m_undoStepOfCloth = m_editor.step();
     m_pullEdit = edit;
@@ -345,28 +340,22 @@ void Session::endPullWithItsEdit() {
     m_simulationController.stopPulling();
 }
 
-void Session::keepDrape() {
-    if (!clothShown()) {
-        return;
+void Session::keepClothForUndo() {
+    if (clothShown()) {
+        m_clothHistory.keep(m_editor, m_undoStepOfCloth, m_cloth.snapshot);
     }
-    const ClothNews& cloth = m_cloth;
-    m_drapes.keep(m_editor, m_undoStepOfCloth, Drape{cloth.snapshot});
 }
 
 void Session::followShapes() {
-    // Undo and redo bring the drape back: the cloth is kept for each state of
-    // the history as it was left, and put back when that state comes back. A
-    // state a Reset left with no cloth comes back with none; one that nothing is
-    // kept for keeps the cloth there is.
-    std::optional<Drape> drapeBack;
+    // Undo and redo bring the cloth back as it was when that step was left, or none. Where nothing was kept, the cloth there is
+    // stays.
+    std::shared_ptr<const ClothSnapshot> clothBack;
     if (m_editor.step() != m_undoStepOfCloth) {
-        keepDrape();
-        if (const std::optional<Drape>* kept = m_drapes.of(m_editor.step())) {
-            if (*kept) {
-                drapeBack = *kept;
-            } else {
-                clearCloth();
-            }
+        keepClothForUndo();
+        clothBack = m_clothHistory.at(m_editor.step());
+        if (clothBack == noCloth) {
+            clearCloth();
+            clothBack.reset();
         }
         m_undoStepOfCloth = m_editor.step();
     }
@@ -385,9 +374,9 @@ void Session::followShapes() {
             ++m_sceneVersion;
         }
     }
-    if (drapeBack) {
-        m_simulationController.setDocument(m_editor, drapeBack->snapshot);
-        showCloth(drapeBack->snapshot);
+    if (clothBack) {
+        m_simulationController.setDocument(m_editor, clothBack);
+        showCloth(clothBack);
     } else {
         m_simulationController.setDocument(m_editor);
     }
@@ -540,7 +529,7 @@ void Session::followAvatar() {
         return;
     }
     // The cloth starts again on another body; the drape on the one before is kept for undo.
-    keepDrape();
+    keepClothForUndo();
     clearCloth();
     ++m_sceneVersion;
 }
@@ -559,7 +548,7 @@ bool Session::open(Document document,
     clearCloth();
     m_undoStepOfPlay.reset();
     m_simulationController.forget();
-    m_drapes.clear();
+    m_clothHistory.clear();
     m_previewedBody.reset();
     const std::shared_ptr<const ClothSnapshot> cloth = std::exchange(state.cloth, nullptr);
     m_scene = std::move(state);

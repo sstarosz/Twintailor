@@ -5,7 +5,7 @@ twintailor_unit_tests(session HAS_SLOW SOURCES
     CornerCommandsTests.cpp
     DraftingTests.cpp
     DragsTests.cpp
-    DrapesTests.cpp
+    ClothHistoryTests.cpp
     DrawingCommandsTests.cpp
     EditorTests.cpp
     FrameTimesTests.cpp
