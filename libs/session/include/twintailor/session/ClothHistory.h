@@ -5,7 +5,9 @@
 #include <map>
 #include <memory>
 
-#include "twintailor/core/ClothSnapshot.h"
+#include <optional>
+
+#include "twintailor/cloth/SimulationWorld.h"
 
 namespace twintailor::session {
 
@@ -20,17 +22,17 @@ public:
     bool isBehind(const Editor& editor) const;
     void goToStepOf(const Editor& editor);
 
-    // For the step it is at; noCloth: that one has none. Only steps that `editor`'s undo or redo can come to stay, and of
-    // those the newest `kept`.
+    // For the step it is at; null: the cloth stands as it is arranged there. Only steps that `editor`'s undo or redo can
+    // come to stay, and of those the newest `kept`.
     void keep(const Editor& editor,
-              std::shared_ptr<const ClothSnapshot> cloth);
-    // Of the step it is at. Null: nothing was kept.
-    std::shared_ptr<const ClothSnapshot> cloth() const;
+              cloth::Shared<cloth::ClothSnapshot> cloth);
+    // Of the step it is at. None: nothing was kept.
+    std::optional<cloth::Shared<cloth::ClothSnapshot>> cloth() const;
     void clear() { m_clothOfStep.clear(); }
 
 private:
     std::uint64_t m_undoStep = 0;
-    std::map<std::uint64_t, std::shared_ptr<const ClothSnapshot>> m_clothOfStep;
+    std::map<std::uint64_t, cloth::Shared<cloth::ClothSnapshot>> m_clothOfStep;
 };
 
 }  // namespace twintailor::session

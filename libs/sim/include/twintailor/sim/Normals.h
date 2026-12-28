@@ -34,5 +34,9 @@ namespace twintailor::sim {
 // positions do not fit has an empty list.
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
                                             const Placement& positions);
+// The same of panels that are not held in one ClothMesh; Stitch::panelA and panelB index `panels`.
+std::vector<std::vector<Vec3>> clothNormals(std::span<const PanelMesh* const> panels,
+                                            std::span<const Stitch> stitches,
+                                            const std::vector<std::span<const Vec3>>& positions);
 
 }  // namespace twintailor::sim

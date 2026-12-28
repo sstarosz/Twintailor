@@ -7,7 +7,6 @@
 #include <variant>
 
 #include "twintailor/session/ChangeRules.h"
-#include "twintailor/session/ClothCommands.h"
 #include "twintailor/session/CornerCommands.h"
 #include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/LayerCommands.h"

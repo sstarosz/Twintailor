@@ -16,12 +16,15 @@ namespace twintailor::cloth {
 
 struct PanelState {
     PanelId id;
-    std::vector<Vec3> positions, velocities;  // indexed as PanelMesh::restPositions
+    std::vector<Vec3> positions, velocities;  // indexed as PanelMesh::points
 };
 
+// Its panels are those of its model, in the same order.
 struct ClothState {
     std::vector<PanelState> panels;
-    double seconds = 0.0_s;
+    double seconds = 0.0_s;  // simulated since the cloth stood as it is arranged
+
+    bool draped() const { return seconds > 0.0_s; }
 };
 
 // For drawing, export, undo and files alike. It keeps the model its positions are of.
@@ -30,12 +33,17 @@ struct ClothSnapshot {
     ClothState state;
 };
 
-// Every panel flat where its arrangement puts it, at rest.
+// Every panel where its arrangement puts it, at rest.
 ClothState arranged(const ClothModel& model);
-// A panel whose mesh is the same object keeps its positions and velocities; another starts arranged.
+
+// A panel that has the same particles and triangles keeps its positions and velocities, moved along when its arrangement
+// changed; another starts arranged. A state that is not draped is arranged anew.
 ClothState transferState(const ClothModel& before,
                          const ClothState& state,
                          const ClothModel& after);
+
+// Each panel's positions, for the functions that take them without their state.
+std::vector<std::span<const Vec3>> positionsOf(const ClothState& state);
 
 struct Grab {
     PanelId panel;
@@ -49,6 +57,7 @@ struct SolverSettings {
 
 struct Diagnostics {
     double milliseconds = 0.0;
+    double largestMove = 0.0_cm;  // of any particle in the step
     bool finite = true;
 };
 
@@ -60,7 +69,7 @@ public:
 
     // The first model starts arranged; a later one takes the state over (transferState).
     void apply(Scene next);
-    // The state of `source` where its model is `next`'s, else taken over from it. None: arranged.
+    // The state of `source`, taken over to `next`'s model. None: arranged.
     void restore(Scene next,
                  const Shared<ClothSnapshot>& source);
     void resetAll();

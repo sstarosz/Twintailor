@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <numeric>
+#include <span>
 #include <utility>
 
 #include "twintailor/sim/Mesh.h"
@@ -11,14 +12,24 @@ namespace twintailor::sim {
 
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
                                             const Placement& positions) {
+    std::vector<const PanelMesh*> panels;
+    for (const PanelMesh& panel : mesh.panels) {
+        panels.push_back(&panel);
+    }
+    return clothNormals(panels, mesh.stitches, {positions.begin(), positions.end()});
+}
+
+std::vector<std::vector<Vec3>> clothNormals(std::span<const PanelMesh* const> panels,
+                                            std::span<const Stitch> stitches,
+                                            const std::vector<std::span<const Vec3>>& positions) {
     // For every panel's particles, the faces around each added up.
-    std::vector<std::vector<Vec3>> sums(mesh.panels.size());
-    std::vector<std::uint32_t> first(mesh.panels.size() + 1, 0);  // where each panel's particles start among all
+    std::vector<std::vector<Vec3>> sums(panels.size());
+    std::vector<std::uint32_t> first(panels.size() + 1, 0);  // where each panel's particles start among all
     // Beside the faces added up: how much face there is round each particle, and which way leads away from it all.
-    std::vector<std::vector<double>> aroundOf(mesh.panels.size());
-    std::vector<std::vector<Vec3>> awayOf(mesh.panels.size());
-    for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
-        const PanelMesh& panel = mesh.panels[i];
+    std::vector<std::vector<double>> aroundOf(panels.size());
+    std::vector<std::vector<Vec3>> awayOf(panels.size());
+    for (std::size_t i = 0; i < panels.size(); ++i) {
+        const PanelMesh& panel = *panels[i];
         const bool placed = i < positions.size() && positions[i].size() == panel.points.size();
         first[i + 1] = first[i] + (placed ? static_cast<std::uint32_t>(panel.points.size()) : 0);
         if (!placed) {
@@ -91,7 +102,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
         std::uint32_t panel, point;
     };
     std::vector<Member> members;
-    for (const Stitch& stitch : mesh.stitches) {
+    for (const Stitch& stitch : stitches) {
         const std::size_t a = stitch.panelA;
         const std::size_t b = stitch.panelB;
         if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) {

@@ -9,8 +9,10 @@
 // panel, one position per point. It is what the 3D view draws and what the
 // simulation starts from.
 
+#include <span>
 #include <vector>
 
+#include "twintailor/core/ClothMesh.h"
 #include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
@@ -133,5 +135,10 @@ struct Moved {
 // Panels arranged in exactly one place are left in it here: the Simulator starts them a layer apart.
 Placement arranged(const Document& doc,
                    const ClothMesh& cloth);
+// The same of panels that are not held in one ClothMesh, each with its arrangement and wear order.
+Placement arranged(std::span<const PanelMesh* const> panels,
+                   std::span<const Arrangement> arrangements,
+                   std::span<const int> wearOrders,
+                   std::span<const Stitch> stitches);
 
 }  // namespace twintailor::sim

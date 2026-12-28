@@ -1,9 +1,7 @@
 twintailor_library(session
     SOURCES
         src/Autosave.cpp
-        src/AvatarBody.cpp
         src/ClothHistory.cpp
-        src/ClothMesher.cpp
         src/CornerCommands.cpp
         src/CrashDump.cpp
         src/CrashReport.cpp

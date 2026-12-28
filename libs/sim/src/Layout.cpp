@@ -1015,27 +1015,22 @@ void movedOut(std::vector<Vec3>& at,
 // Every panel moved out from the body until it lies outside the cloth of every lower wear order, each
 // particle as far as it needs (movedOut), and the panels of one wear order are moved as the panels under
 // them are.
-void wornOverLowerOrders(const Document& doc,
-                         const ClothMesh& cloth,
+void wornOverLowerOrders(std::span<const PanelMesh* const> panels,
+                         std::span<const Stitch> stitches,
+                         std::span<const int> orders,
                          Placement& placement) {
-    std::vector<int> orders(cloth.panels.size(), 0);
-    for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
-        if (doc.contains(cloth.panels[i].panel)) {
-            orders[i] = doc.get(cloth.panels[i].panel).wearOrder;
-        }
-    }
-    std::vector<int> outer = orders;
+    std::vector<int> outer(orders.begin(), orders.end());
     std::ranges::sort(outer);
     outer.erase(std::ranges::unique(outer).begin(), outer.end());
     for (std::size_t o = 1; o < outer.size(); ++o) {
         const int order = outer[o];
-        const std::vector<std::vector<Vec3>> facing = clothNormals(cloth, placement);
+        const std::vector<std::vector<Vec3>> facing = clothNormals(panels, stitches, {placement.begin(), placement.end()});
         Underneath underneath(5.0_cm);
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+        for (std::size_t i = 0; i < panels.size(); ++i) {
             if (orders[i] >= order || facing[i].size() != placement[i].size()) {
                 continue;
             }
-            const PanelMesh& mesh = cloth.panels[i];
+            const PanelMesh& mesh = *panels[i];
             for (std::size_t k = 0; k < placement[i].size(); ++k) {
                 // The way out of the cloth: its front, or its back where that faces away from the body. Cloth
                 // lying level faces up.
@@ -1048,9 +1043,9 @@ void wornOverLowerOrders(const Document& doc,
         if (underneath.empty()) {
             continue;
         }
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+        for (std::size_t i = 0; i < panels.size(); ++i) {
             if (orders[i] == order && !placement[i].empty()) {
-                movedOut(placement[i], cloth.panels[i], underneath);
+                movedOut(placement[i], *panels[i], underneath);
             }
         }
     }
@@ -1060,12 +1055,27 @@ void wornOverLowerOrders(const Document& doc,
 
 Placement arranged(const Document& doc,
                    const ClothMesh& cloth) {
-    Placement placement;
-    placement.reserve(cloth.panels.size());
+    std::vector<const PanelMesh*> panels;
+    std::vector<Arrangement> arrangements;
+    std::vector<int> orders;
     for (const PanelMesh& mesh : cloth.panels) {
-        placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh));
+        panels.push_back(&mesh);
+        arrangements.push_back(arrangementOf(doc, mesh));
+        orders.push_back(doc.contains(mesh.panel) ? doc.get(mesh.panel).wearOrder : 0);
     }
-    wornOverLowerOrders(doc, cloth, placement);
+    return arranged(panels, arrangements, orders, cloth.stitches);
+}
+
+Placement arranged(std::span<const PanelMesh* const> panels,
+                   std::span<const Arrangement> arrangements,
+                   std::span<const int> wearOrders,
+                   std::span<const Stitch> stitches) {
+    Placement placement;
+    placement.reserve(panels.size());
+    for (std::size_t i = 0; i < panels.size(); ++i) {
+        placement.push_back(arrangedPanel(arrangements[i], *panels[i]));
+    }
+    wornOverLowerOrders(panels, stitches, wearOrders, placement);
     return placement;
 }
 

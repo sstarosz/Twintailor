@@ -9,7 +9,6 @@
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/TableGizmo.h"
-#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "Geometry.h"
@@ -108,23 +107,20 @@ std::optional<Gizmo> gizmoOf(const session::Session& session,
     if (!session.document().contains(panel)) {
         return std::nullopt;
     }
-    const PanelMesh* mesh = session.mesh()->find(panel);
-    const PanelMesh* shown = session.shownCloth().mesh->find(panel);
-    if (!mesh || !shown || shown->triangles.empty()) {
+    const cloth::Panel* const shown = session.cloth() ? session.cloth()->model->find(panel) : nullptr;
+    if (!shown || shown->mesh->triangles.empty()) {
         return std::nullopt;
     }
-    const Arrangement place = sim::arrangementOf(session.document(), *mesh);
+    const PanelMesh& mesh = *shown->mesh;
+    const Arrangement place = sim::arrangementOf(session.document(), mesh);
     Vec3 centre = place.at;
     // Cloth hangs away from where it is arranged: then the gizmo stands on it,
     // at the particle that is nearest the anchor in the flat pattern.
-    if (session.clothShown()) {
-        const auto p = static_cast<std::size_t>(shown - session.shownCloth().mesh->panels.data());
-        const Placement& positions = session.shownCloth().positions;
-        if (p < positions.size() && positions[p].size() == shown->points.size()) {
-            const auto nearest =
-                std::ranges::min_element(shown->points, {}, [&](Vec2 point) { return dot(point - shown->anchor, point - shown->anchor); });
-            centre = positions[p][static_cast<std::size_t>(nearest - shown->points.begin())];
-        }
+    if (session.clothDraped()) {
+        const auto p = static_cast<std::size_t>(shown - session.cloth()->model->panels.data());
+        const auto nearest =
+            std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return dot(point - mesh.anchor, point - mesh.anchor); });
+        centre = session.cloth()->state.panels[p].positions[static_cast<std::size_t>(nearest - mesh.points.begin())];
     }
     return Gizmo{.centre = centre, .ownX = sim::inSpace(place, {1.0, 0.0, 0.0}), .ownY = sim::inSpace(place, {0.0, 1.0, 0.0})};
 }

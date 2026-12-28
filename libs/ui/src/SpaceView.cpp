@@ -286,7 +286,7 @@ void SpaceView::show(const session::Session& session,
     }
     // The scene is kept even where nothing can be drawn: a click is picked in it.
     m_tool = tool;
-    m_draped = session.clothShown();
+    m_draped = session.clothDraped();
     m_playing = session.simulating();
     options.pixel = pixelScale();
     const Shown now{session.sceneVersion(), options};

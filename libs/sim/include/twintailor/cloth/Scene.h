@@ -6,10 +6,11 @@
 #include <memory>
 #include <vector>
 
+#include "twintailor/core/ClothMesh.h"
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Units.h"
 
 namespace twintailor::sim {
 class DistanceField;
@@ -20,46 +21,26 @@ namespace twintailor::cloth {
 template <class T>
 using Shared = std::shared_ptr<const T>;
 
-struct Triangle {
-    std::uint32_t a = 0, b = 0, c = 0;
-};
-
-// Its indices are its own: a panel that did not change is the same object in the next model.
-struct PanelMesh {
-    std::vector<Vec2> restPositions;
-    std::vector<Triangle> triangles;
-};
-
 enum class Mobility : std::uint8_t { Dynamic, Frozen, Excluded };
 
 struct Panel {
     PanelId id;
-    Shared<PanelMesh> mesh;
-    FabricId material;
-    double grain = 0.0_deg;
+    Shared<PanelMesh> mesh;  // a panel that did not change is the same object in the next model
     Arrangement arrangement;
+    int wearOrder = 0;
     Mobility mobility = Mobility::Dynamic;
-};
 
-struct Endpoint {
-    PanelId panel;
-    std::uint32_t localPoint = 0;
-};
-
-struct Stitch {
-    Endpoint a, b;
-    SeamId seam;
-};
-
-struct Material {
-    FabricId id;
-    Fabric physics;
+    friend bool operator==(const Panel&,
+                           const Panel&) = default;
 };
 
 struct ClothModel {
     std::vector<Panel> panels;
-    std::vector<Stitch> stitches;
-    std::vector<Material> materials;
+    std::vector<Stitch> stitches;  // Stitch::panelA and panelB index `panels`
+
+    const Panel* find(PanelId id) const;
+    friend bool operator==(const ClothModel&,
+                           const ClothModel&) = default;
 };
 
 struct Ground {
@@ -70,8 +51,8 @@ struct Ground {
 };
 
 struct Collider {
-    std::uint64_t id = 0;
     Shared<sim::DistanceField> geometry;
+    bool enabled = true;
     double friction = 0.5;
     double clearance = 0.3_cm;
 };

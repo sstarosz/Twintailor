@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/cloth/Scene.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
@@ -629,7 +630,7 @@ void TableView::lightSeam(std::optional<SeamId> seam) {
 
 QString TableView::gridKey() const { return QString::fromStdString("grid " + formatValue(gridStep(), Unit::Length)); }
 
-void TableView::setMesh(std::shared_ptr<const ClothMesh> mesh) {
+void TableView::setMesh(std::shared_ptr<const cloth::ClothModel> mesh) {
     if (mesh == m_mesh) {
         return;
     }
@@ -4158,7 +4159,8 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setPen(QPen(line, thick, Qt::SolidLine, Qt::SquareCap));
         strokeOutline();
         // The cloth mesh: triangle sides, or why there are none.
-        if (const PanelMesh* mesh = m_mesh ? m_mesh->find(d.panel) : nullptr) {
+        const cloth::Panel* const meshed = m_mesh ? m_mesh->find(d.panel) : nullptr;
+        if (const PanelMesh* mesh = meshed ? meshed->mesh.get() : nullptr) {
             std::vector<QPointF> at;
             at.reserve(mesh->points.size());
             for (const Vec2& point : mesh->points) {

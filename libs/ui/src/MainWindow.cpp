@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
@@ -33,6 +34,7 @@
 #include <QToolBar>
 #include <QToolTip>
 #include <QUuid>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -49,8 +51,6 @@
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/ClothNews.h"
-#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Mesh.h"
@@ -101,7 +101,6 @@ struct Waiting {
 
 // The help line while the cloth plays, and while Play waits for a new body.
 constexpr const char* playingHint = "Playing: drag the cloth in 3D to pull it.";
-constexpr const char* waitingHint = "Preparing the avatar. The cloth starts when it is ready.";
 // After a change has paused the cloth (Session).
 constexpr const char* pausedHint = "The change paused the cloth: press Space to play it again.";
 
@@ -199,9 +198,7 @@ private:
 
 }  // namespace
 
-MainWindow::MainWindow(session::Threading threading,
-                       QWidget* parent)
-    : QMainWindow(parent), m_session(Document{}, threading) {
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     showTitle("untitled");
     // On Windows there is no such picture, and the window takes the icon of the program's file. The largest picture
     // alone: under Wayland the edge of a small one is shown in false colours.
@@ -285,16 +282,15 @@ MainWindow::MainWindow(session::Threading threading,
     addDockWidget(Qt::BottomDockWidgetArea, m_developerDock);
     resizeDocks({m_developerDock}, {320}, Qt::Vertical);
     m_developerDock->hide();
-    // The cloth is coloured only while the dock is shown.
+    // TODO(refactor/solver): the cloth is coloured by what the steps watch only while the dock is shown.
     connect(m_developerDock, &QDockWidget::visibilityChanged, this, [this](bool shown) {
-        m_session.setClothWatched(shown ? m_developer->chosenWatch() : sim::Watched::Nothing);
         if (!shown) {
             return;
         }
         m_developerShownAt.reset();  // at once, not at the next quarter second
         showDeveloper();
     });
-    connect(m_developer, &DeveloperPanel::watchChosen, this, [this](sim::Watched what) { m_session.setClothWatched(what); });
+    // TODO(refactor/solver): DeveloperPanel::watchChosen colours the cloth by what the steps watch, once they tell it.
     connect(m_developer, &DeveloperPanel::resetAsked, this, [this] {
         m_frameTimes.forget();
         m_developerShownAt.reset();  // at once
@@ -302,16 +298,6 @@ MainWindow::MainWindow(session::Threading threading,
     });
     m_clock.start();
     statusBar()->addWidget(m_help, 1);
-    m_preparing = new QProgressBar(this);
-    m_preparing->setObjectName("bodyProgress");
-    m_preparing->setRange(0, 100);
-    m_preparing->setFormat("Preparing the avatar  %p %");
-    m_preparing->setAlignment(Qt::AlignCenter);
-    m_preparing->setFixedWidth(280);
-    // No higher than the words beside it: the status line, and with it the views, keep their size.
-    m_preparing->setFixedHeight(fontMetrics().height());
-    m_preparing->hide();
-    statusBar()->addPermanentWidget(m_preparing);
     statusBar()->addPermanentWidget(m_pointerAt);
     statusBar()->setSizeGripEnabled(false);
     say(hintFor(Tool::Select));
@@ -399,7 +385,7 @@ Outliner::Body MainWindow::bodyNow() const {
     const std::shared_ptr<const Avatar>& avatar = m_session.document().avatar();
     return {.name = avatar ? QString::fromStdString(avatar->name) : QString(),
             .shown = !m_session.document().bodyHidden(),
-            .ready = m_session.bodyReady(),
+            .ready = !m_session.loadingAvatar(),
             .seeThrough = m_session.bodySeeThrough()};
 }
 
@@ -470,7 +456,7 @@ void MainWindow::tick() {
     QElapsedTimer took;
     took.start();
     const bool meshShown = m_shelf->mesh()->isChecked();
-    if (const std::optional<std::string> problem = m_session.update(m_space->isVisible() || meshShown)) {
+    if (const std::optional<std::string> problem = m_session.update()) {
         say(QString::fromStdString(*problem), true);
     }
     // A change, a cloth that went wrong or a Reset that was redone has stopped it: Play shows that.
@@ -479,18 +465,15 @@ void MainWindow::tick() {
     } else if (!m_session.simulating()) {
         m_shelf->simulate()->setChecked(false);
     }
-    m_table->setMesh(meshShown ? m_session.mesh() : nullptr);
+    m_table->setMesh(meshShown && m_session.cloth() ? m_session.cloth()->model : nullptr);
     m_table->showClothSpot(m_drafting.clothSpot());
-    if (m_session.bodyReady() && helpLine() == waitingHint) {
-        say(m_shelf->simulate()->isChecked() ? playingHint : "");
-    }
     if (m_session.editor().version() != m_shownVersion) {
         refresh();
     }
     showSpace();
-    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().snapshot->time) : std::nullopt,
-                      m_session.clothShown() && m_session.cloth().snapshot->sewing);
-    showPreparing(m_session.bodyProgress());
+    // TODO(refactor/solver): whether the cloth is still being sewn.
+    m_space->showTime(m_session.clothDraped() ? std::optional<double>(m_session.cloth()->state.seconds) : std::nullopt, false);
+    showAvatarLoad();
     m_outliner->showBody(bodyNow());
     m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.document().panels(SimulationMode::Deactivated),
                                 m_session.document().panels(SimulationMode::Frozen));
@@ -501,7 +484,7 @@ void MainWindow::tick() {
     m_measurementsAction->setEnabled(measured > 0);
     m_measurementsAction->setChecked(m_session.hiddenMeasurements().size() < std::max<std::size_t>(measured, 1));
     showMeshCounts();
-    m_attributes->showOpenSeams(m_session.cloth().open);
+    m_attributes->showOpenSeams({});  // TODO(refactor/solver): the seams the cloth could not close
     if (m_autosave) {
         if (const std::optional<std::string> problem = m_autosave->update(m_session, static_cast<double>(m_clock.nsecsElapsed()) / 1e9,
                                                                           m_title.toStdString(), m_path.toStdString())) {
@@ -510,21 +493,54 @@ void MainWindow::tick() {
     }
     showUnsaved();  // the cloth moves without a change of the document
     m_frameTimes.took(session::FrameTimes::Work::Tick, static_cast<double>(took.nsecsElapsed()) / 1e6);
-    m_frameTimes.stepped(m_session.cloth().steps, m_session.cloth().step, m_session.cloth().cloth);
+    // TODO(refactor/solver): m_frameTimes.stepped() with the time of each part of a step, once the steps have parts.
     showDeveloper();
     paceTicks();
 }
 
-void MainWindow::showPreparing(std::optional<double> done) {
-    // Only what changes: it is called every frame.
-    if (done) {
-        const int percent = static_cast<int>(*done * 100.0);
-        if (m_preparing->value() != percent) {
-            m_preparing->setValue(percent);
+void MainWindow::showAvatarLoad() {
+    const std::optional<double> done = m_session.avatarLoadProgress();
+    if (!done) {
+        m_avatarLoadSince.reset();
+        if (m_avatarLoad) {
+            m_avatarLoad->deleteLater();
+            m_avatarLoad = nullptr;
         }
+        return;
     }
-    if (m_preparing->isHidden() == done.has_value()) {
-        m_preparing->setVisible(done.has_value());
+    const double now = static_cast<double>(m_clock.nsecsElapsed()) / 1e6;
+    if (!m_avatarLoadSince) {
+        m_avatarLoadSince = now;
+    }
+    if (!m_avatarLoad && now - *m_avatarLoadSince < 300.0) {
+        return;  // a light avatar is ready before anything could be shown
+    }
+    if (!m_avatarLoad) {
+        m_avatarLoad = new QDialog(this, Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint);
+        m_avatarLoad->setObjectName("avatarLoad");
+        m_avatarLoad->setWindowTitle("Loading the avatar");
+        m_avatarLoad->setWindowModality(Qt::WindowModal);
+        auto* const rows = new QVBoxLayout(m_avatarLoad);
+        rows->addWidget(new QLabel("Making the avatar ready for the cloth.", m_avatarLoad));
+        m_avatarLoadBar = new QProgressBar(m_avatarLoad);
+        m_avatarLoadBar->setRange(0, 100);
+        m_avatarLoadBar->setMinimumWidth(320);
+        rows->addWidget(m_avatarLoadBar);
+        if (m_session.avatarLoadCancellable()) {
+            auto* const cancel = new QPushButton("Cancel", m_avatarLoad);
+            cancel->setObjectName("cancelAvatarLoad");
+            rows->addWidget(cancel, 0, Qt::AlignRight);
+            connect(cancel, &QPushButton::clicked, m_avatarLoad, &QDialog::reject);
+        }
+        // Esc too: it cancels where the load can be taken back, and else the progress comes back in the next frame.
+        connect(m_avatarLoad, &QDialog::rejected, this, [this] { m_session.cancelAvatarLoad(); });
+    }
+    if (m_avatarLoad->isHidden()) {
+        m_avatarLoad->show();
+    }
+    // Only what changes: it is called every frame.
+    if (const int percent = static_cast<int>(*done * 100.0); m_avatarLoadBar->value() != percent) {
+        m_avatarLoadBar->setValue(percent);
     }
 }
 
@@ -538,44 +554,44 @@ void MainWindow::showDeveloper() {
     }
     m_developerShownAt = now;
     std::optional<session::FrameTimes::Cloth> cloth;
-    if (m_session.clothShown()) {
+    if (m_session.clothDraped()) {
         std::size_t particles = 0;
-        for (const PanelMesh& panel : m_session.cloth().snapshot->mesh->panels) {
-            particles += panel.points.size();
+        for (const cloth::PanelState& panel : m_session.cloth()->state.panels) {
+            particles += panel.positions.size();
         }
-        cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.cloth().step.whole(),
+        cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.status() ? m_session.status()->diagnostics.milliseconds : 0.0,
                                            .particles = particles,
                                            .running = m_session.simulating(),
-                                           .sewing = m_session.cloth().snapshot->sewing};
+                                           .sewing = false};
     }
     m_developer->showTimes(m_frameTimes, cloth);
-    const session::ClothNews& news = m_session.cloth();
-    m_developer->showScale(news.watching, sim::topOf(news.watching, news.watched));
+    m_developer->showScale(sim::Watched::Nothing, 0.0);
 }
 
 // What the selected panels' cloth came to. Worked out again only when a new
 // mesh was made or other panels were chosen, not every frame.
 void MainWindow::showMeshCounts() {
     const session::Drafting::Selection& chosen = m_drafting.selection();
-    if (m_session.meshesMade() == m_countedMesh && chosen.panel == m_countedPanel && chosen.others == m_countedOthers) {
+    const std::shared_ptr<const cloth::ClothModel> model = m_session.cloth() ? m_session.cloth()->model : nullptr;
+    if (model == m_countedMesh && chosen.panel == m_countedPanel && chosen.others == m_countedOthers) {
         return;
     }
-    m_countedMesh = m_session.meshesMade();
+    m_countedMesh = model;
     m_countedPanel = chosen.panel;
     m_countedOthers = chosen.others;
     AttributeEditor::MeshCounts counts;
-    const ClothMesh& mesh = *m_session.mesh();
-    for (const PanelMesh& panel : mesh.panels) {
-        if (!chosen.has(panel.panel)) {
+    static const cloth::ClothModel none;
+    const cloth::ClothModel& mesh = model ? *model : none;
+    for (const cloth::Panel& panel : mesh.panels) {
+        if (!chosen.has(panel.id)) {
             continue;
         }
-        counts.particles += panel.points.size();
-        counts.triangles += panel.triangles.size();
+        counts.particles += panel.mesh->points.size();
+        counts.triangles += panel.mesh->triangles.size();
         ++counts.panels;
     }
     for (const Stitch& stitch : mesh.stitches) {
-        counts.stitches +=
-            static_cast<std::size_t>(chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel));
+        counts.stitches += static_cast<std::size_t>(chosen.has(mesh.panels[stitch.panelA].id) || chosen.has(mesh.panels[stitch.panelB].id));
     }
     m_attributes->showMesh(counts.panels > 0 ? std::optional(counts) : std::nullopt);
 }
@@ -897,8 +913,9 @@ bool MainWindow::editInSpace(QKeyCombination pressed) {
 
 void MainWindow::takeBackTheDrag() {
     m_drafting.handle(m_session, session::CancelDrag{});
-    if (m_pulled) {
-        m_session.cancel(*m_pulled);  // pulling the cloth is an edit of the window's own
+    if (m_session.grabbing()) {
+        m_session.endGrab();
+        m_session.undo();  // the cloth as it hung before it was grabbed
     }
     if (m_numberDragged) {
         m_session.cancel(*m_numberDragged);  // and so is turning a grain
@@ -922,7 +939,7 @@ void MainWindow::stopPicking() {
     m_table->choose(std::nullopt);
 }
 
-bool MainWindow::pausedByChange() const { return m_shelf->simulate()->isChecked() && !m_session.simulating() && m_session.clothShown(); }
+bool MainWindow::pausedByChange() const { return m_shelf->simulate()->isChecked() && !m_session.simulating() && m_session.clothDraped(); }
 
 void MainWindow::noteProblem(const QString& why,
                              const QWidget& over,
@@ -1051,24 +1068,22 @@ void MainWindow::connectParts() {
             m_session.pause();
         }
         // What a drag on the cloth does changes with Play and Pause.
-        if (on && m_session.bodyProblem()) {
-            say(QString::fromStdString(*m_session.bodyProblem()), true);
-        } else if (on) {
-            say(m_session.bodyReady() ? playingHint : waitingHint);
-        } else if (!followed && m_session.clothShown()) {
+        if (on) {
+            say(playingHint);
+        } else if (!followed && m_session.clothDraped()) {
             say("Paused: in 3D, Select (Q) selects and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
-        } else if (helpLine() == playingHint || helpLine() == waitingHint) {
+        } else if (helpLine() == playingHint) {
             say({});  // reset, or another garment: no cloth to drag
         }
     });
     connect(m_shelf->reset(), &QAction::triggered, this, [this] {
-        if (m_session.run(session::ResetCloth{})) {
+        if (m_session.resetAll()) {
             say("The cloth is reset. Undo (Ctrl+Z) brings it back as it hung.");
         }
         m_shelf->simulate()->setChecked(false);
     });
     connect(m_shelf->resetSelected(), &QAction::triggered, this, [this] {
-        if (m_session.run(session::ResetCloth{.panels = m_drafting.selection().panels()})) {
+        if (m_session.resetPanels(m_drafting.selection().panels())) {
             say("The cloth of the selected panels is reset; the others keep their drape. Undo (Ctrl+Z) brings it back as it hung.");
             m_shelf->simulate()->setChecked(false);
         } else {
@@ -1222,18 +1237,13 @@ void MainWindow::connectParts() {
     });
     connect(m_space, &SpaceView::clothPulled, this, [this](PanelId panel, std::uint32_t point, Vec3 to, session::DragPhase phase) {
         // Pulling the cloth by hand changes nothing in the document, only the drape: one undo step.
-        if (m_choosing || !m_session.document().contains(panel)) {
-            return;
-        }
-        if (phase == session::DragPhase::Begin) {
-            m_pulled = m_session.begin();
-        }
-        if (!m_pulled) {
-            return;
-        }
         if (phase == session::DragPhase::End) {
-            m_session.commit(*m_pulled);
-        } else if (m_session.preview(*m_pulled, session::PullCloth{panel, point, to}) && phase == session::DragPhase::Begin) {
+            m_session.endGrab();
+        } else if (phase == session::DragPhase::Continue) {
+            m_session.moveGrab(to);
+        } else if (const cloth::Panel* const grabbed = !m_choosing && m_session.cloth() ? m_session.cloth()->model->find(panel) : nullptr;
+                   grabbed && point < grabbed->mesh->points.size() &&
+                   m_session.beginGrab({.panel = panel, .materialPoint = grabbed->mesh->points[point], .target = to})) {
             refresh();  // there is something to undo
         }
     });
@@ -1242,7 +1252,7 @@ void MainWindow::connectParts() {
         if (m_choosing) {
             return;
         }
-        if (const std::optional<Vec2> flat = render::flatOf(*m_session.shownCloth().mesh, hit)) {
+        if (const std::optional<Vec2> flat = m_session.cloth() ? render::flatOf(*m_session.cloth()->model, hit) : std::nullopt) {
             m_drafting.setClothSpot(session::ClothSpot{hit.panel, *flat});
         }
     });

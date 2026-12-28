@@ -15,7 +15,6 @@
 
 #include "RecoveryFiles.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/ClothNews.h"
 
 namespace twintailor::session {
 
@@ -161,11 +160,12 @@ std::optional<std::string> Autosave::update(const Session& session,
     }
     // The cloth in motion is no change by itself: what it was at rest, before, is worth more than one step on. Nor
     // is the undo step that Play or a pull makes as it starts to move; it is copied when the cloth rests.
-    const bool moving = (session.simulating() && !session.cloth().resting) || session.pulling();
+    const bool resting = session.status() && session.status()->activity == Activity::Resting;
+    const bool moving = (session.simulating() && !resting) || session.grabbing();
     if (!moving) {
         m_atRest = session.sceneVersion();
     }
-    if (!moving || !session.clothShown()) {
+    if (!moving || !session.clothDraped()) {
         m_documentAtRest = session.editor().version();
     }
     if (m_copied && m_copied->document == m_documentAtRest && m_copied->scene >= m_atRest) {
