@@ -42,16 +42,16 @@ public:
     void setDocumentNow(const Editor& editor);
     // The same, with the cloth as it hung then (undo and redo).
     void setDocument(const Editor& editor,
-                     std::shared_ptr<const sim::ClothSnapshot> snapshot);
+                     std::shared_ptr<const ClothSnapshot> snapshot);
     // Only the mesh, at once, for a cloth to be put on it (setSnapshot); a frozen panel keeps the particles it has in
     // `before`. Throws if it cannot be made.
     void makeMesh(const Editor& editor,
-                  std::shared_ptr<const sim::ClothMesh> before);
+                  std::shared_ptr<const ClothMesh> before);
     // The avatar is worked out for the cloth in the background; the cloth waits for it. Called once a frame, it takes
     // what is done. True: it is another body than before, and the cloth on that one is to be cleared.
     [[nodiscard]] bool setAvatar(const std::shared_ptr<const Avatar>& avatar);
     // The cloth as it was at another moment (undo, redo, a file just opened), also where there is none now.
-    void setSnapshot(std::shared_ptr<const sim::ClothSnapshot> snapshot);
+    void setSnapshot(std::shared_ptr<const ClothSnapshot> snapshot);
     // No cloth any more, and not playing: Play starts a new one where it is arranged.
     void clear();
     // And no mesh: what comes next is another document.
@@ -83,7 +83,7 @@ public:
     // Whether there is cloth: played since the last clear(), or put there.
     bool started() const { return m_started; }
     // The panels where they are arranged, as cloth that has not moved yet. Never null, and it has a mesh.
-    const std::shared_ptr<const sim::ClothSnapshot>& arranged() const { return m_mesher.arranged(); }
+    const std::shared_ptr<const ClothSnapshot>& arranged() const { return m_mesher.arranged(); }
     std::uint64_t meshesMade() const { return m_mesher.made(); }
     // Whether no mesh could be made of this document.
     bool meshFailed(const Editor& editor) const;
@@ -116,8 +116,8 @@ private:
                      const KeptPanels& kept);
     // One with nothing in `moved` that the cloth has not taken yet when the next comes is left out: the next one carries
     // the cloth over from where it is, so a drag does not leave the cloth working through every pattern it passed.
-    void setModel(std::shared_ptr<const sim::ClothMesh> mesh,
-                  sim::Placement arranged,
+    void setModel(std::shared_ptr<const ClothMesh> mesh,
+                  Placement arranged,
                   std::vector<sim::Moved> moved);
     void fail(const char* why);  // no cloth any more, and the news says why
 
@@ -134,12 +134,12 @@ private:
 
     // ---- Results and diagnostics ----
 
-    std::shared_ptr<const sim::ClothSnapshot> newSnapshot();
+    std::shared_ptr<const ClothSnapshot> newSnapshot();
     void publish();
 
     // What the cloth was given last, to see what is different.
     struct Given {
-        std::shared_ptr<const sim::ClothMesh> mesh;
+        std::shared_ptr<const ClothMesh> mesh;
         std::vector<Placed> places;
         sim::Environment environment;
         std::vector<PanelId> deactivated, frozen;
@@ -151,7 +151,7 @@ private:
     Given m_given;
     bool m_playing = false;
     bool m_started = false;
-    std::shared_ptr<const sim::ClothMesh> m_clothFailedOn;  // no cloth could be made of it: not tried again before Play
+    std::shared_ptr<const ClothMesh> m_clothFailedOn;  // no cloth could be made of it: not tried again before Play
     std::optional<std::string> m_toTell;
     std::uint64_t m_asked = 0;  // which cloth was asked for last: as ClothNews::cloth
 
@@ -164,7 +164,7 @@ private:
     std::uint64_t m_steps = 0;  // ClothNews::steps
     std::uint64_t m_made = 0;   // which of the asked cloths this is
     // Written in turn: one is the latest news, one is being looked at, and one is free. One that undo keeps is replaced.
-    std::array<std::shared_ptr<sim::ClothSnapshot>, 3> m_snapshots;
+    std::array<std::shared_ptr<ClothSnapshot>, 3> m_snapshots;
     std::size_t m_nextSnapshot = 0;
 
     // Shared between the two threads, under the lock.

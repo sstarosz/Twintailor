@@ -32,12 +32,9 @@ class QPainter;
 #include "twintailor/ui/PointCard.h"
 
 namespace twintailor {
+struct ClothMesh;
 struct Result;
 }  // namespace twintailor
-
-namespace twintailor::sim {
-struct ClothMesh;
-}  // namespace twintailor::sim
 
 namespace twintailor::ui {
 
@@ -64,7 +61,7 @@ public:
               const std::vector<PanelId>& inactive = {},
               const std::vector<PanelId>& frozen = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
-    void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
+    void setMesh(std::shared_ptr<const ClothMesh> mesh);
     bool meshShown() const { return m_mesh != nullptr; }
     // The spot of the cloth pressed last in 3D (Drafting::clothSpot): a blue dot on the same spot of the flat
     // panel, as the 3D view has one on the cloth, so that it says which side of the panel faces the eye
@@ -642,7 +639,7 @@ private:
     bool isSelected(PanelId panel) const;
     // Several panels are selected: they are moved and turned together, and have no corners or lengths of their own to work on.
     bool grouped() const { return !m_others.empty(); }
-    std::shared_ptr<const sim::ClothMesh> m_mesh;
+    std::shared_ptr<const ClothMesh> m_mesh;
     std::optional<session::ClothSpot> m_clothSpot;
     session::Tool m_tool = session::Tool::Select;
     Vec2 m_centre{0, 0};   // the table point in the middle of the widget

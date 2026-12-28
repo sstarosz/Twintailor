@@ -853,7 +853,7 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     REQUIRE(!session.cloth().state->sewing);
     frames(session, 180);
     const auto waistAndHem = [&] {
-        const sim::PanelMesh& panel = *session.cloth().state->mesh->find(skirt);
+        const PanelMesh& panel = *session.cloth().state->mesh->find(skirt);
         const auto& at = session.cloth().state->positions[static_cast<std::size_t>(&panel - session.cloth().state->mesh->panels.data())];
         double waist = 0.0;
         double hem = 0.0;
@@ -1504,9 +1504,9 @@ TEST_CASE(
     frames(session, 120);
     // Where each spot of a flat panel is in space.
     const auto shownOf = [&](PanelId panel) {
-        const sim::ClothMesh& mesh = *session.cloth().state->mesh;
+        const ClothMesh& mesh = *session.cloth().state->mesh;
         std::vector<std::pair<Vec2, Vec3>> spots;
-        const sim::PanelMesh* flat = mesh.find(panel);
+        const PanelMesh* flat = mesh.find(panel);
         if (!flat) {
             return spots;
         }
@@ -1600,8 +1600,8 @@ struct Skirt {
 };
 
 struct Shape {
-    std::shared_ptr<const sim::ClothMesh> mesh;
-    sim::Placement at;
+    std::shared_ptr<const ClothMesh> mesh;
+    Placement at;
 };
 Shape shapeOf(const Session& session) { return {session.cloth().state->mesh, session.cloth().state->positions}; }
 
@@ -1658,9 +1658,9 @@ double furthest(const Shape& was,
     const auto by = [&](bool fromAnchor) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.mesh->panels.size(); ++p) {
-            const sim::PanelMesh& before = was.mesh->panels[p];
+            const PanelMesh& before = was.mesh->panels[p];
             for (std::size_t q = 0; q < is.mesh->panels.size(); ++q) {
-                const sim::PanelMesh& after = is.mesh->panels[q];
+                const PanelMesh& after = is.mesh->panels[q];
                 if (after.panel != before.panel || after.triangles.empty()) {
                     continue;
                 }
@@ -1961,8 +1961,8 @@ std::vector<std::filesystem::path> scenes() {
 }
 
 // The furthest any of the cloth is from where it was, in cm; infinite once a place is no number.
-double furthestMoved(const sim::Placement& from,
-                     const sim::Placement& to) {
+double furthestMoved(const Placement& from,
+                     const Placement& to) {
     double furthest = 0.0;
     for (std::size_t panel = 0; panel < from.size(); ++panel) {
         for (std::size_t point = 0; point < from[panel].size(); ++point) {
@@ -2000,11 +2000,11 @@ TEST_CASE("every scene kept beside this test opens and plays") {
             EXPECT(session.clothShown() == draped, "cloth that was saved hangs again");
             REQUIRE(session.mesh());
             REQUIRE(!session.mesh()->panels.empty());
-            for (const sim::PanelMesh& panel : session.mesh()->panels) {
+            for (const PanelMesh& panel : session.mesh()->panels) {
                 EXPECT(panel.problem.empty(), panel.problem);
             }
 
-            const sim::Placement start = session.shownPositions();
+            const Placement start = session.shownPositions();
             const double before = session.cloth().state->time;
             session.play();
             for (int step = 0; step < 60; ++step) {
@@ -2013,7 +2013,7 @@ TEST_CASE("every scene kept beside this test opens and plays") {
             }
             REQUIRE(session.clothShown());  // cloth that breaks down is dropped
             EXPECT(session.cloth().state->time > before, "it was simulated");
-            const sim::Placement& end = session.shownPositions();
+            const Placement& end = session.shownPositions();
             REQUIRE(end.size() == start.size());
             // Cloth that only falls for a second falls 490 cm.
             EXPECT(furthestMoved(start, end) < 500.0, "no cloth is thrown away");

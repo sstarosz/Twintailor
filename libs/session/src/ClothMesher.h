@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "twintailor/session/Threading.h"
-#include "twintailor/sim/ClothSnapshot.h"
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
@@ -38,7 +38,7 @@ enum class Meshing : std::uint8_t { InBackground, Now };
 // The panels that keep their particles in the next mesh (sim::MeshSettings::kept).
 struct KeptPanels {
     std::vector<PanelId> panels{};
-    std::shared_ptr<const sim::ClothMesh> before{};  // the mesh they have them in; none: the last one made
+    std::shared_ptr<const ClothMesh> before{};  // the mesh they have them in; none: the last one made
 };
 
 class ClothMesher {
@@ -69,10 +69,10 @@ public:
     // Whether the mesh has particles kept for panels that need not keep them any more: another is made then.
     bool keepsMoreThan(const KeptPanels& kept) const;
 
-    const std::shared_ptr<const sim::ClothMesh>& mesh() const { return m_mesh; }
+    const std::shared_ptr<const ClothMesh>& mesh() const { return m_mesh; }
     std::uint64_t made() const { return m_made; }  // how many meshes have been made
     // Never null; its mesh is mesh(), once arrange() has been called.
-    const std::shared_ptr<const sim::ClothSnapshot>& arranged() const { return m_arranged; }
+    const std::shared_ptr<const ClothSnapshot>& arranged() const { return m_arranged; }
     const std::vector<Placed>& places() const { return m_places; }  // where the panels stood as it was arranged
 
 private:
@@ -90,15 +90,14 @@ private:
                       const char* why);  // for takeProblem() and failed()
     bool stillDragged(const Editor& editor);
 
-    std::shared_ptr<const sim::ClothMesh> m_mesh = std::make_shared<const sim::ClothMesh>();
+    std::shared_ptr<const ClothMesh> m_mesh = std::make_shared<const ClothMesh>();
     Of m_meshed;
     std::uint64_t m_made = 0;
-    std::shared_ptr<const sim::ClothSnapshot> m_arranged =
-        std::make_shared<const sim::ClothSnapshot>(sim::ClothSnapshot{.mesh = m_mesh, .positions = {}});
+    std::shared_ptr<const ClothSnapshot> m_arranged = std::make_shared<const ClothSnapshot>(ClothSnapshot{.mesh = m_mesh, .positions = {}});
     std::vector<Placed> m_places;
     // A mesh being made in the background, and what it is made from.
     struct Making {
-        std::future<std::shared_ptr<const sim::ClothMesh>> mesh;
+        std::future<std::shared_ptr<const ClothMesh>> mesh;
         Of of;
     };
     Making m_making;

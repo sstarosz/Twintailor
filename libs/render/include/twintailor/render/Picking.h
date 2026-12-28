@@ -9,12 +9,9 @@
 #include "twintailor/render/Camera.h"
 
 namespace twintailor {
+struct ClothMesh;
 struct SurfaceSpot;
 }  // namespace twintailor
-
-namespace twintailor::sim {
-struct ClothMesh;
-}  // namespace twintailor::sim
 
 namespace twintailor::render {
 
@@ -40,7 +37,7 @@ std::optional<ClothHit> clothAt(const Scene& scene,
 
 // Where a hit lies on its flat panel, in the panel's own coordinates, by the mesh the scene it was
 // picked in was made of; empty when that mesh has no such panel or particles.
-std::optional<Vec2> flatOf(const sim::ClothMesh& mesh,
+std::optional<Vec2> flatOf(const ClothMesh& mesh,
                            const ClothHit& hit);
 
 // The spot of the body under a place, whatever cloth is in front of it: a body

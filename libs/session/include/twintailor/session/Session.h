@@ -16,12 +16,12 @@
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor {
+struct ClothMesh;
+struct ClothSnapshot;
 struct BodySurface;
 }  // namespace twintailor
 
 namespace twintailor::sim {
-struct ClothMesh;
-struct ClothSnapshot;
 struct Obj;
 enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
@@ -99,7 +99,7 @@ public:
     bool undo();
     bool redo();
     // Another document, with no history: opening a file. The scene is as
-    // `state` leaves it: its drape hangs again, paused. It starts saved.
+    // `state` leaves it: its cloth hangs again, paused. It starts saved.
     // False: there is not enough memory to work out its outlines, and the
     // document that was open stays, with its history and cloth.
     bool open(Document document,
@@ -135,7 +135,7 @@ public:
     // is part of the document) change. With Threading::OwnThread it is made in the
     // background, so while a corner is dragged it may be of outlines a few
     // frames old; it never names a panel the document no longer has.
-    const std::shared_ptr<const sim::ClothMesh>& mesh() const;
+    const std::shared_ptr<const ClothMesh>& mesh() const;
     std::uint64_t meshesMade() const;
 
     // ---- The body ----
@@ -209,7 +209,7 @@ public:
 
     // What to draw in space: the cloth when there is some, else the panels
     // where they are arranged, as cloth that has not moved yet. It always has a mesh.
-    const sim::ClothSnapshot& shownCloth() const;
+    const ClothSnapshot& shownCloth() const;
     // Goes up whenever anything a 3D view draws has changed.
     std::uint64_t sceneVersion() const;
 
@@ -247,8 +247,7 @@ private:
     void keepForPlay();                                    // the undo step Play makes
     void clearCloth();                                     // no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
-    void hang(const SavedDrape& drape);
-    void showCloth(std::shared_ptr<const sim::ClothSnapshot> snapshot);
+    void showCloth(std::shared_ptr<const ClothSnapshot> snapshot);
     bool clothAsSaved() const;
     void forgetTheGone();
     // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.

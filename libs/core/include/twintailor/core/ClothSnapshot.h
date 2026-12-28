@@ -2,19 +2,49 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <vector>
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/SceneState.h"
 #include "twintailor/core/Units.h"
-#include "twintailor/sim/Layout.h"
 
-namespace twintailor::sim {
+namespace twintailor {
 
 struct ClothMesh;
+
+// Where every particle is, in cm: a list for each panel of a ClothMesh.
+using Placement = std::vector<std::vector<Vec3>>;
+
+// Where a particle was when near cloth was last searched for, and how many cm further than round slow cloth: for what moves fast.
+struct SearchedFrom {
+    Vec3 at{};
+    double further = 0.0;
+    friend bool operator==(const SearchedFrom&,
+                           const SearchedFrom&) = default;
+};
+
+// A particle that the room it has beside other cloth stopped, and how far it would have gone, in cm.
+struct StoppedParticle {
+    std::uint32_t particle = 0;
+    Vec3 asked{};
+    friend bool operator==(const StoppedParticle&,
+                           const StoppedParticle&) = default;
+};
+
+// What came of pushing cloth that goes through cloth out again. Each first of panels that go through themselves, then of one through
+// another.
+struct PushedOut {
+    static constexpr std::uint32_t notYet = std::numeric_limits<std::uint32_t>::max();
+    double between = 1.0;                                 // SolverMemory::eagerness of one panel through another
+    std::array<std::uint32_t, 2> fewest{notYet, notYet};  // crossings that were left, at the least
+    std::array<std::uint32_t, 2> inVain{};                // times in a row that left no fewer
+    std::uint32_t leftSome = 0;                           // times in a row that left any
+    friend bool operator==(const PushedOut&,
+                           const PushedOut&) = default;
+};
 
 // What the solver worked out in earlier steps and goes on with. Without it cloth that is put back slips.
 struct SolverMemory {
@@ -50,18 +80,12 @@ struct ClothSnapshot {
     double time = 0.0_s;
     bool sewing = false;                  // whether seams are still being drawn closed
     std::vector<std::uint32_t> draped{};  // the panels that have hung: they keep their weight and friction while seams close
-    std::vector<PanelId> deactivated{};   // as they were in its last step (StepInput)
+    std::vector<PanelId> deactivated{};   // as they were in its last step (sim::StepInput)
     std::vector<PanelId> frozen{};
     SolverMemory memory{};
 };
 
-// The cloth with these panels back where `arranged` has them, to be sewn to the others anew. The others keep their
-// drape, and all of it is at rest.
-ClothSnapshot resetPanels(const ClothSnapshot& cloth,
-                          const std::vector<PanelId>& panels,
-                          const Placement& arranged);
-
 // Of no cloth.
 inline const std::shared_ptr<const ClothSnapshot> noCloth = std::make_shared<const ClothSnapshot>();
 
-}  // namespace twintailor::sim
+}  // namespace twintailor

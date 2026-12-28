@@ -1,8 +1,8 @@
 #pragma once
 // Where each cloth particle is in space.
 //
-//   sim::ClothMesh cloth = sim::meshOf(doc, shapes);
-//   sim::Placement placed = sim::arranged(doc, cloth);
+//   ClothMesh cloth = sim::meshOf(doc, shapes);
+//   Placement placed = sim::arranged(doc, cloth);
 //   placed[i][k]      // particle k of cloth.panels[i]
 //
 // A Placement runs parallel to ClothMesh::panels: one list of positions per
@@ -11,19 +11,17 @@
 
 #include <vector>
 
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
 
 namespace twintailor {
+struct ClothMesh;
+struct PanelMesh;
 struct Pattern;
 }  // namespace twintailor
 
 namespace twintailor::sim {
-
-struct ClothMesh;
-struct PanelMesh;
-
-using Placement = std::vector<std::vector<Vec3>>;
 
 // How far in front of the body a panel stands until it has been arranged.
 inline constexpr double unarrangedDistance = 45.0_cm;

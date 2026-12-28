@@ -9,7 +9,7 @@
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/TableGizmo.h"
-#include "twintailor/sim/ClothSnapshot.h"
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "Geometry.h"
@@ -108,8 +108,8 @@ std::optional<Gizmo> gizmoOf(const session::Session& session,
     if (!session.document().contains(panel)) {
         return std::nullopt;
     }
-    const sim::PanelMesh* mesh = session.mesh()->find(panel);
-    const sim::PanelMesh* shown = session.shownCloth().mesh->find(panel);
+    const PanelMesh* mesh = session.mesh()->find(panel);
+    const PanelMesh* shown = session.shownCloth().mesh->find(panel);
     if (!mesh || !shown || shown->triangles.empty()) {
         return std::nullopt;
     }
@@ -119,7 +119,7 @@ std::optional<Gizmo> gizmoOf(const session::Session& session,
     // at the particle that is nearest the anchor in the flat pattern.
     if (session.clothShown()) {
         const auto p = static_cast<std::size_t>(shown - session.shownCloth().mesh->panels.data());
-        const sim::Placement& positions = session.shownCloth().positions;
+        const Placement& positions = session.shownCloth().positions;
         if (p < positions.size() && positions[p].size() == shown->points.size()) {
             const auto nearest =
                 std::ranges::min_element(shown->points, {}, [&](Vec2 point) { return dot(point - shown->anchor, point - shown->anchor); });

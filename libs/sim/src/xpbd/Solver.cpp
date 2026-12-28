@@ -140,7 +140,7 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel,
         const auto crease = static_cast<uint32_t>(&line - panel.creases.data());
         const auto sewnAt = [&](Vec2 end) {
             uint32_t nearest = none;
-            for (const sim::Hinge& hinge : panel.hinges) {
+            for (const twintailor::Hinge& hinge : panel.hinges) {
                 for (const uint32_t k : {hinge.a, hinge.b}) {
                     if (hinge.crease == crease && k < panel.points.size() &&
                         (nearest == none || twintailor::length(panel.points[k] - end) < twintailor::length(panel.points[nearest] - end))) {
@@ -305,8 +305,8 @@ Solver::Solver(const ClothMesh& mesh,
         std::vector<std::array<uint32_t, 4>> joined;  // the particles of each triangle, and of each two beside each other
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
         // A crease's side, by its two particles: its angle and hold; and the triangle first seen along it.
-        std::map<std::pair<uint32_t, uint32_t>, const sim::Hinge*> creased;
-        for (const sim::Hinge& hinge : panel.hinges) {
+        std::map<std::pair<uint32_t, uint32_t>, const twintailor::Hinge*> creased;
+        for (const twintailor::Hinge& hinge : panel.hinges) {
             creased.emplace(std::minmax(hinge.a, hinge.b), &hinge);
         }
         std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> firstAlong;

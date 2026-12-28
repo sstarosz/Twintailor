@@ -222,7 +222,7 @@ TEST_CASE("a mesh that cannot be made is said once; the one before stays, and th
         REQUIRE(done());
     };
     frames([&] { return session.meshesMade() == 1; });
-    const std::shared_ptr<const sim::ClothMesh> before = session.mesh();
+    const std::shared_ptr<const ClothMesh> before = session.mesh();
     {
         const NoMemoryElsewhere failing;
         REQUIRE(tests::change(session, [&](Document& doc) { doc.set(start.width, Expr(90)); }));
@@ -356,8 +356,8 @@ TEST_CASE("an error on the cloth's thread whose words cannot be kept is still sa
 
 TEST_CASE("a cloth that failed before a restore reached it is still told of") {
     const Square start;
-    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
-    const sim::Placement at = sim::arranged(start.doc, *mesh);
+    const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
+    const Placement at = sim::arranged(start.doc, *mesh);
     SimulationController simulation(Threading::OwnThread);
     ClothNews news;
     {
@@ -544,7 +544,7 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
         {
             const MemoryFailsAt memory(after);
             try {
-                const sim::ClothMesh mesh = sim::meshOf(start.doc, shapes);
+                const ClothMesh mesh = sim::meshOf(start.doc, shapes);
                 reached = MemoryFailsAt::failed();
                 if (reached && !mesh.panels.empty()) {
                     problem.swap(const_cast<std::string&>(mesh.panels[0].problem));  // NOLINT: takes no memory
@@ -590,8 +590,8 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     const Square square(60);
     const std::shared_ptr<const Avatar> worn = body();
     const sim::Body on = sim::bodyFrom(worn->surface);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
@@ -610,8 +610,8 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
 
 TEST_CASE("cloth that falls into a heap asks for no memory after its first step, though it folds more and more") {
     const Square square(60);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, at.y + 1.0, 0.01 * at.x});  // upright
     }
@@ -629,8 +629,8 @@ TEST_CASE("cloth that falls into a heap asks for no memory after its first step,
 TEST_CASE(
     "two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step") {
     const Square square(60);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
@@ -660,7 +660,7 @@ TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for 
         doc.add(panel, Rect{.width = 20_cm, .height = 25_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {at, 20.0 + at, at}, .tilt = 80.0 + at});
     }
-    const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
+    const ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
     sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
     const auto asksIn = [&](int steps) {
         const long before = askedByAll;
@@ -1215,8 +1215,8 @@ TEST_CASE("what opens of the damaged trousers evaluates and meshes",
             ++opened;
             const Result shapes = evaluate(scene->document);
             // Coarse, so that the thousands of them take seconds.
-            const sim::ClothMesh cloth = sim::meshOf(scene->document, shapes, {.particleDistance = coarsestParticleDistance});
-            for (const sim::PanelMesh& panel : cloth.panels) {
+            const ClothMesh cloth = sim::meshOf(scene->document, shapes, {.particleDistance = coarsestParticleDistance});
+            for (const PanelMesh& panel : cloth.panels) {
                 CHECK((panel.problem.empty() == !panel.triangles.empty()));
                 if (!panel.triangles.empty()) {
                     ++meshed;
@@ -1231,7 +1231,7 @@ TEST_CASE("cloth that is worn asks for no memory from step to step",
           "[slow]") {
     for (const int sample : {11, 15}) {  // pleats, and garments over each other
         const Document doc = samples()[static_cast<std::size_t>(sample - 1)].build();
-        const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
+        const ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
         sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
         for (int step = 0; step < 120; ++step) {
             cloth.step(project::avatar());

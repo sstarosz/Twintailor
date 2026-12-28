@@ -1910,8 +1910,8 @@ TEST_CASE("a rectangle of plain numbers is scaled about the middle of its box in
         Drafting drafting;
         // The middle of a flat panel's particles in space.
         const auto middleInSpace = [&](PanelId panel) {
-            const sim::ClothMesh mesh = sim::meshOf(session.document(), session.editor().shapes());
-            const sim::Placement placed = sim::arranged(session.document(), mesh);
+            const ClothMesh mesh = sim::meshOf(session.document(), session.editor().shapes());
+            const Placement placed = sim::arranged(session.document(), mesh);
             for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
                 if (!(mesh.panels[p].panel == panel)) {
                     continue;
@@ -2808,8 +2808,8 @@ TEST_CASE("a mirrored instance of a panel at one side stands in space as its mir
     EXPECT((there.anchor == Vec2{-9, 31}), "about the mirror image of the same spot");
 
     // Every corner of the source has its mirror image in the instance, in space too.
-    const sim::ClothMesh mesh = sim::meshOf(session.document(), session.editor().shapes(), {.particleDistance = 3_cm});
-    const sim::Placement placed = sim::arranged(session.document(), mesh);
+    const ClothMesh mesh = sim::meshOf(session.document(), session.editor().shapes(), {.particleDistance = 3_cm});
+    const Placement placed = sim::arranged(session.document(), mesh);
     REQUIRE(mesh.panels.size() == 2);
     const auto at = [&](std::size_t panel, Vec2 own) {
         const std::vector<Vec2>& points = mesh.panels[panel].points;

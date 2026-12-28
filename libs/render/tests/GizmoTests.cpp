@@ -313,7 +313,7 @@ TEST_CASE("a panel with no cloth mesh to show has no gizmo") {
     doc.add(vast, Rect{.width = 100000_cm, .height = 100000_cm});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
-    const sim::PanelMesh* mesh = session.shownMesh().find(vast);
+    const PanelMesh* mesh = session.shownMesh().find(vast);
     REQUIRE((mesh && mesh->triangles.empty()));
     EXPECT(!gizmoOf(session, vast).has_value(), "nothing is drawn of it, so there is nothing to take hold of");
 }
@@ -333,7 +333,7 @@ TEST_CASE("the gizmo of cloth that has fallen stands on the cloth, at the spot t
     const std::optional<Gizmo> shown = gizmoOf(session, sheet);
     REQUIRE(shown.has_value());
     // The particle that was nearest the anchor in the flat pattern.
-    const sim::PanelMesh& mesh = session.shownMesh().panels.front();
+    const PanelMesh& mesh = session.shownMesh().panels.front();
     std::size_t nearest = 0;
     const auto away = [&](std::size_t i) { return std::hypot(mesh.points[i].x - mesh.anchor.x, mesh.points[i].y - mesh.anchor.y); };
     for (std::size_t i = 1; i < mesh.points.size(); ++i) {

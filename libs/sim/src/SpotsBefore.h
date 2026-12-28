@@ -6,9 +6,11 @@
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Units.h"
 
-namespace twintailor::sim {
-
+namespace twintailor {
 struct PanelMesh;
+}  // namespace twintailor
+
+namespace twintailor::sim {
 
 // For each point of `now`, the spot of `was`, the same panel before a change, whose place in the drape it takes. A
 // sewn edge and a crease take the place they had: new cloth laid straight on beyond a seam would go through the

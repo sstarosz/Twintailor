@@ -2715,7 +2715,7 @@ TEST_CASE(
         }
         w.window.tick();
     };
-    const auto moved = [&](const sim::Placement& was) {
+    const auto moved = [&](const Placement& was) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.size(); ++p) {
             for (std::size_t i = 0; i < was[p].size(); ++i) {
@@ -2725,7 +2725,7 @@ TEST_CASE(
         return most;
     };
 
-    sim::Placement positions = session.cloth().state->positions;
+    Placement positions = session.cloth().state->positions;
     double time = session.cloth().state->time;
     // Move (W): the selected panel is carried, drape and all.
     w.window.shelf()->action(Tool::Move)->trigger();
@@ -3124,7 +3124,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
         return onView(space, {centre.x + render::gizmoViewRingPixels * pixel * std::cos(radians),
                               centre.y - render::gizmoViewRingPixels * pixel * std::sin(radians)});
     };
-    const sim::Placement drape = session.cloth().state->positions;
+    const Placement drape = session.cloth().state->positions;
     space.press(onRing(0.0), Qt::LeftButton, {});
     for (int step = 1; step <= 6; ++step) {
         space.moveTo(onRing(-15.0 * step), Qt::LeftButton, Qt::ControlModifier);
@@ -4751,7 +4751,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     w.window.tick();
     REQUIRE(session.clothShown());
     // One stitched point pulled under the floor and held there, where the one sewn to it cannot follow.
-    const sim::Stitch stitch = session.cloth().state->mesh->stitches.front();
+    const Stitch stitch = session.cloth().state->mesh->stitches.front();
     emit w.window.space()->clothPulled(session.cloth().state->mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0},
                                        session::DragPhase::Begin);
     for (int i = 0; i < 600; ++i) {
@@ -6369,7 +6369,7 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     emit w.window.outliner()->seamShownChanged(seam, false);
     w.window.showBodySeeThrough(true);
     w.window.tick();
-    const sim::Placement hung = session.cloth().state->positions;
+    const Placement hung = session.cloth().state->positions;
     const double time = session.cloth().state->time;
     REQUIRE(w.window.saveAs(path));
     w.window.tick();
@@ -6800,7 +6800,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
         w.window.openSample(i);
         w.window.tick();
         std::size_t problems = 0;
-        for (const sim::PanelMesh& mesh : w.window.session().mesh()->panels) {
+        for (const PanelMesh& mesh : w.window.session().mesh()->panels) {
             problems += static_cast<std::size_t>(!mesh.problem.empty());
         }
         EXPECT((problems == 0 && !w.window.session().mesh()->panels.empty()),
@@ -7165,11 +7165,11 @@ TEST_CASE("the status bar's help line gives way to the pointer's place; nothing 
 
 namespace {
 
-std::size_t trianglesOf(const sim::ClothMesh& mesh,
+std::size_t trianglesOf(const ClothMesh& mesh,
                         const std::string& without = {},
                         const Document* doc = nullptr) {
     std::size_t triangles = 0;
-    for (const sim::PanelMesh& panel : mesh.panels) {
+    for (const PanelMesh& panel : mesh.panels) {
         if (!doc || doc->get(panel.panel).name != without) {
             triangles += panel.triangles.size();
         }
@@ -8810,7 +8810,7 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
     const auto folded = [&](SeamId seam) {
         w.window.tick();
         return std::ranges::count_if(w.window.session().mesh()->stitches,
-                                     [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
+                                     [&](const Stitch& s) { return s.seam == seam && s.fold == 180.0; });
     };
     // The crease's colour within a few pixels of a place on the table, along the seam there.
     const auto creaseDrawn = [&](QPointF at) {
@@ -8871,7 +8871,7 @@ TEST_CASE(
     EXPECT((field("seamOpens")->text() == "180" && field("seamHold")->text() == "50"), "and the card shows them");
     double most = 0.0;
     double least = 180.0;
-    for (const sim::Stitch& stitch : w.window.session().mesh()->stitches) {
+    for (const Stitch& stitch : w.window.session().mesh()->stitches) {
         if (stitch.seam == w.second) {
             most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
         }
@@ -8915,7 +8915,7 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     w.window.select(w.middle);
     const auto stitched = [&](SeamId seam) {
         w.window.tick();
-        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam; });
+        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const Stitch& s) { return s.seam == seam; });
     };
     // How blue the table is on the second seam's edge of the right panel.
     const auto blue = [&] {
@@ -9533,13 +9533,13 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     w.window.tick();
     REQUIRE(session.clothShown());
     const auto indexOf = [&](PanelId panel) {
-        return static_cast<std::size_t>(std::ranges::find(session.cloth().state->mesh->panels, panel, &sim::PanelMesh::panel) -
+        return static_cast<std::size_t>(std::ranges::find(session.cloth().state->mesh->panels, panel, &PanelMesh::panel) -
                                         session.cloth().state->mesh->panels.begin());
     };
     const std::size_t front = indexOf(w.panel("front"));
     const std::size_t back = indexOf(w.panel("back"));
-    const sim::Placement hung = session.cloth().state->positions;
-    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().state->mesh);
+    const Placement hung = session.cloth().state->positions;
+    const Placement arranged = sim::arranged(session.document(), *session.cloth().state->mesh);
 
     resetSelected->trigger();
     w.window.tick();

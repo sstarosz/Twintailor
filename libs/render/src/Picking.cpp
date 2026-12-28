@@ -154,9 +154,9 @@ std::optional<ClothHit> clothAt(const Scene& scene,
     return hit;
 }
 
-std::optional<Vec2> flatOf(const sim::ClothMesh& mesh,
+std::optional<Vec2> flatOf(const ClothMesh& mesh,
                            const ClothHit& hit) {
-    const sim::PanelMesh* panel = mesh.find(hit.panel);
+    const PanelMesh* panel = mesh.find(hit.panel);
     if (!panel || std::ranges::any_of(hit.particles, [&](std::uint32_t p) { return p >= panel->points.size(); })) {
         return std::nullopt;
     }

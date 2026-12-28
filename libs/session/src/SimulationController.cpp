@@ -44,7 +44,7 @@ void SimulationController::setDocumentNow(const Editor& editor) {
 }
 
 void SimulationController::setDocument(const Editor& editor,
-                                       std::shared_ptr<const sim::ClothSnapshot> snapshot) {
+                                       std::shared_ptr<const ClothSnapshot> snapshot) {
     // It is put on a mesh of the same outlines: made now, not in the background.
     const KeptPanels kept{.panels = editor.document().panels(SimulationMode::Frozen), .before = snapshot->mesh};
     remesh(editor, Meshing::Now, kept);
@@ -53,7 +53,7 @@ void SimulationController::setDocument(const Editor& editor,
 }
 
 void SimulationController::makeMesh(const Editor& editor,
-                                    std::shared_ptr<const sim::ClothMesh> before) {
+                                    std::shared_ptr<const ClothMesh> before) {
     m_mesher.make(editor, {.panels = editor.document().panels(SimulationMode::Frozen), .before = std::move(before)});
     m_mesher.arrange(editor.document(), true);
 }
@@ -105,7 +105,7 @@ void SimulationController::giveToCloth(const Editor& editor,
         });
     }
 
-    const std::shared_ptr<const sim::ClothMesh>& mesh = m_mesher.mesh();
+    const std::shared_ptr<const ClothMesh>& mesh = m_mesher.mesh();
     std::vector<sim::Moved> moved;
     for (const Placed& panel : m_mesher.places()) {
         const auto was = std::ranges::find(m_given.places, panel.panel, &Placed::panel);
@@ -124,8 +124,8 @@ void SimulationController::giveToCloth(const Editor& editor,
 }
 
 // TODO: a cloth being made cannot be called off: Play, another pattern and closing the program wait for it.
-void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
-                                    sim::Placement arranged,
+void SimulationController::setModel(std::shared_ptr<const ClothMesh> mesh,
+                                    Placement arranged,
                                     std::vector<sim::Moved> moved) {
     const Kind kind = moved.empty() ? Kind::Model : Kind::ModelMoving;
     hand(
@@ -143,7 +143,7 @@ void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
         kind);
 }
 
-void SimulationController::setSnapshot(std::shared_ptr<const sim::ClothSnapshot> snapshot) {
+void SimulationController::setSnapshot(std::shared_ptr<const ClothSnapshot> snapshot) {
     m_started = true;
     m_given.mesh = snapshot->mesh;
     m_given.places.clear();  // the cloth hangs where its panels are placed now
@@ -158,7 +158,7 @@ void SimulationController::setSnapshot(std::shared_ptr<const sim::ClothSnapshot>
 }
 
 void SimulationController::clear() {
-    setSnapshot(sim::noCloth);
+    setSnapshot(noCloth);
     m_started = false;
     m_playing = false;
 }
@@ -356,18 +356,18 @@ void SimulationController::setWatched(sim::Watched watched) {
 }
 
 // The cloth as it is now, written into one of the states that nobody else holds.
-std::shared_ptr<const sim::ClothSnapshot> SimulationController::newSnapshot() {
+std::shared_ptr<const ClothSnapshot> SimulationController::newSnapshot() {
     if (m_simulator.empty()) {
-        return sim::noCloth;
+        return noCloth;
     }
-    for (const std::shared_ptr<sim::ClothSnapshot>& snapshot : m_snapshots) {
+    for (const std::shared_ptr<ClothSnapshot>& snapshot : m_snapshots) {
         if (snapshot.use_count() == 1) {
             std::atomic_thread_fence(std::memory_order_acquire);  // whoever held it has read it by now
             m_simulator.copySnapshot(*snapshot);
             return snapshot;
         }
     }
-    const auto snapshot = std::make_shared<sim::ClothSnapshot>();
+    const auto snapshot = std::make_shared<ClothSnapshot>();
     m_simulator.copySnapshot(*snapshot);
     m_snapshots[m_nextSnapshot] = snapshot;
     m_nextSnapshot = (m_nextSnapshot + 1) % m_snapshots.size();

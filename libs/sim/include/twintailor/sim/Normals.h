@@ -12,9 +12,11 @@
 
 #include "twintailor/sim/Layout.h"
 
-namespace twintailor::sim {
-
+namespace twintailor {
 struct ClothMesh;
+}  // namespace twintailor
+
+namespace twintailor::sim {
 
 // For every particle, the faces around it added up, weighted by their area.
 // At a fold the faces on its two sides cancel, and the cloth faces out of the

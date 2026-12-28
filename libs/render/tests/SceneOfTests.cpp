@@ -352,9 +352,9 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
             }
         }
         for (const PanelEdge& side : sides) {
-            const sim::PanelMesh* panel = session.shownMesh().find(side.panel);
+            const PanelMesh* panel = session.shownMesh().find(side.panel);
             const auto i = static_cast<std::size_t>(panel - session.shownMesh().panels.data());
-            const sim::EdgeParticles* along = panel->along(side.edge);
+            const EdgeParticles* along = panel->along(side.edge);
             segments += along->points.size() - 1;
             for (const std::uint32_t point : along->points) {
                 const Vec3 p = session.shownPositions()[i][point];
@@ -426,7 +426,7 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     session.play();
     session.update();
     // One stitched point held under the floor, where the one sewn to it cannot follow.
-    const sim::Stitch stitch = session.cloth().state->mesh->stitches.front();
+    const Stitch stitch = session.cloth().state->mesh->stitches.front();
     session.preview(session.begin(),
                     session::PullCloth{session.cloth().state->mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}});
     for (int i = 0; i < 600; ++i) {
@@ -563,8 +563,8 @@ TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has
     EXPECT(sceneOf(session, {.body = false}).markers.empty(), "no spot, no dot");
 
     // A spot halfway between two particles of a triangle of the flat panel.
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::PanelMesh& flat = *mesh.find(start.front);
+    const ClothMesh& mesh = session.shownMesh();
+    const PanelMesh& flat = *mesh.find(start.front);
     const auto front = static_cast<std::size_t>(&flat - mesh.panels.data());
     const std::array<std::uint32_t, 3> t = flat.triangles.front();
     const session::ClothSpot spot{start.front, (flat.points[t[0]] + flat.points[t[1]]) * 0.5};
@@ -624,7 +624,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
         }
         EXPECT(apart, "each particle's front and back lie the fabric's thickness apart");
         std::size_t outline = 0;
-        for (const sim::EdgeParticles& edge : mesh.edges) {
+        for (const EdgeParticles& edge : mesh.edges) {
             outline += edge.points.size() - 1;
         }
         EXPECT(surface.triangles.size() == (mesh.triangles.size() * 2 + outline * 2) * 3,
@@ -652,7 +652,7 @@ namespace {
 // A sheet 30 cm square with a crease down its middle, as it is arranged, and how it is drawn.
 struct CreasedSheet {
     Surface surface;
-    sim::PanelMesh mesh;
+    PanelMesh mesh;
     Vec3 at(std::uint32_t i) const { return {surface.points[i].x, surface.points[i].y, surface.points[i].z}; }
     Vec3 lit(std::uint32_t i) const { return {surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; }
     // The points beside the crease are after the layers: the first of them.
@@ -689,7 +689,7 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
     const auto particles = static_cast<std::uint32_t>(sheet.mesh.points.size());
     REQUIRE((surface.sides == 4 && surface.particles() == particles && !sheet.mesh.hinges.empty() && !surface.between.empty()));
     std::vector<char> onTheCrease(particles, 0);
-    for (const sim::Hinge& hinge : sheet.mesh.hinges) {
+    for (const Hinge& hinge : sheet.mesh.hinges) {
         onTheCrease[hinge.a] = onTheCrease[hinge.b] = 1;
     }
 
@@ -838,7 +838,7 @@ TEST_CASE(
     const Scene scene = sceneOf(session, {.body = false});
     REQUIRE(scene.surfaces.size() == 2);
     const Surface& surface = scene.surfaces[0];
-    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const PanelMesh& mesh = session.shownMesh().panels[0];
     const auto lit = [&](std::size_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
     REQUIRE(!surface.between.empty());
     const std::size_t firstBeside = surface.points.size() - surface.between.size();
@@ -1105,7 +1105,7 @@ std::vector<std::pair<Point, Point>> acrossTheSeams(const session::Session& sess
         return Point{};
     };
     std::vector<std::pair<Point, Point>> pairs;
-    for (const sim::Stitch& s : session.shownMesh().stitches) {
+    for (const Stitch& s : session.shownMesh().stitches) {
         pairs.emplace_back(at(s.panelA, s.pointA), at(s.panelB, s.pointB));
     }
     return pairs;

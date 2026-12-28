@@ -2,7 +2,7 @@
 // Cloth in motion: the meshes' particles fall under gravity, hold their
 // shape, are pulled together along seams and rest on the body and the floor.
 //
-//   const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, shapes));
+//   const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(doc, shapes));
 //   sim::Simulator cloth;
 //   cloth.setModel(mesh, sim::arranged(doc, *mesh));
 //   cloth.step({});          // one sixtieth of a second later
@@ -26,7 +26,7 @@
 #include "twintailor/core/Units.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
-#include "twintailor/sim/ClothSnapshot.h"
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/Step.h"
 #include "twintailor/sim/StepInput.h"
 

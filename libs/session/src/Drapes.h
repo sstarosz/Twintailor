@@ -7,18 +7,14 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/sim/ClothSnapshot.h"
-
-namespace twintailor::sim {
-struct ClothMesh;
-}  // namespace twintailor::sim
+#include "twintailor/core/ClothSnapshot.h"
 
 namespace twintailor::session {
 
 class Editor;
 
 struct Drape {
-    std::shared_ptr<const sim::ClothSnapshot> snapshot;
+    std::shared_ptr<const ClothSnapshot> snapshot;
 };
 
 class Drapes {

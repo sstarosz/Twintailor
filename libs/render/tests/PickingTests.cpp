@@ -104,7 +104,7 @@ TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, fro
     Scene scene;
     scene.surfaces.push_back(cloth);
     // The flat panel: the square as the table has it, its lower left corner at the origin.
-    sim::ClothMesh mesh;
+    ClothMesh mesh;
     mesh.panels.push_back({.panel = PanelId{3}, .points = {{0, 0}, {40, 0}, {40, 40}, {0, 40}}, .triangles = {{0, 1, 2}, {0, 2, 3}}});
     const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *pictureOf(camera.view(size), {15.0, 112.0, 0.0}));
     REQUIRE(hit.has_value());
@@ -112,7 +112,7 @@ TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, fro
     REQUIRE(flat.has_value());
     // The back is met half a millimetre behind the place aimed at: seen in perspective, a hair beside it.
     EXPECT((length(*flat - Vec2{35.0, 32.0}) < 0.01), "the spot clicked, not its nearest particle, on the flat panel");
-    EXPECT((!flatOf(sim::ClothMesh{}, *hit)), "a mesh without the panel has no such spot");
+    EXPECT((!flatOf(ClothMesh{}, *hit)), "a mesh without the panel has no such spot");
 }
 
 TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found between the particles of the cloth's triangle") {
@@ -133,7 +133,7 @@ TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found
     cloth.triangles = {0, 4, 5, 0, 5, 3};
     Scene scene;
     scene.surfaces.push_back(cloth);
-    sim::ClothMesh mesh;
+    ClothMesh mesh;
     mesh.panels.push_back({.panel = PanelId{3}, .points = {{0, 0}, {40, 0}, {40, 40}, {0, 40}}, .triangles = {{0, 1, 3}, {1, 2, 3}}});
     // 3 cm from the left side, 10 cm up.
     const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *pictureOf(camera.view(size), {-17.0, 90.0, 0.0}));

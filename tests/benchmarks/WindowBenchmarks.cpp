@@ -754,7 +754,7 @@ int main(int argc,
             emit window.attributes()->particleDistanceDragged(front, finestParticleDistance, session::DragPhase::End);
             const auto finest = [&] {
                 const auto& panels = window.session().mesh()->panels;
-                return std::ranges::any_of(panels, [&](const sim::PanelMesh& panel) {
+                return std::ranges::any_of(panels, [&](const PanelMesh& panel) {
                     return panel.panel == front && panel.particleDistance == finestParticleDistance;
                 });
             };

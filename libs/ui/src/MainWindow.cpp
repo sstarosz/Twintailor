@@ -50,7 +50,7 @@
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/ClothNews.h"
-#include "twintailor/sim/ClothSnapshot.h"
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Mesh.h"
@@ -540,7 +540,7 @@ void MainWindow::showDeveloper() {
     std::optional<session::FrameTimes::Cloth> cloth;
     if (m_session.clothShown()) {
         std::size_t particles = 0;
-        for (const sim::PanelMesh& panel : m_session.cloth().snapshot->mesh->panels) {
+        for (const PanelMesh& panel : m_session.cloth().snapshot->mesh->panels) {
             particles += panel.points.size();
         }
         cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.cloth().step.whole(),
@@ -564,8 +564,8 @@ void MainWindow::showMeshCounts() {
     m_countedPanel = chosen.panel;
     m_countedOthers = chosen.others;
     AttributeEditor::MeshCounts counts;
-    const sim::ClothMesh& mesh = *m_session.mesh();
-    for (const sim::PanelMesh& panel : mesh.panels) {
+    const ClothMesh& mesh = *m_session.mesh();
+    for (const PanelMesh& panel : mesh.panels) {
         if (!chosen.has(panel.panel)) {
             continue;
         }
@@ -573,7 +573,7 @@ void MainWindow::showMeshCounts() {
         counts.triangles += panel.triangles.size();
         ++counts.panels;
     }
-    for (const sim::Stitch& stitch : mesh.stitches) {
+    for (const Stitch& stitch : mesh.stitches) {
         counts.stitches +=
             static_cast<std::size_t>(chosen.has(mesh.panels[stitch.panelA].panel) || chosen.has(mesh.panels[stitch.panelB].panel));
     }

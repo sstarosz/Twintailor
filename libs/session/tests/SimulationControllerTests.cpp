@@ -19,16 +19,16 @@ using namespace twintailor::session;
 
 namespace {
 
-std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc,
+std::shared_ptr<const ClothMesh> aSheet(Document& doc,
                                              double width = 30,
                                              double particleDistance = 3) {
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = Expr(width), .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-    return std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = particleDistance}));
+    return std::make_shared<const ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = particleDistance}));
 }
 
-double lowest(const sim::Placement& positions) {
+double lowest(const Placement& positions) {
     double low = 1e9;
     for (const auto& panel : positions) {
         for (const Vec3& p : panel) {
@@ -145,14 +145,14 @@ TEST_CASE("stopped, there is no cloth") {
 TEST_CASE("a cloth made ready is no cloth until it starts, and then starts where it is arranged now") {
     Document doc;
     const auto mesh = aSheet(doc);
-    const sim::Placement arranged = sim::arranged(doc, *mesh);
-    sim::Placement higher = arranged;
+    const Placement arranged = sim::arranged(doc, *mesh);
+    Placement higher = arranged;
     for (auto& panel : higher) {
         for (Vec3& point : panel) {
             point.y += 10.0;
         }
     }
-    const auto startedAt = [&](const sim::Placement* ready) {
+    const auto startedAt = [&](const Placement* ready) {
         SimulationController simulation;
         if (ready) {
             simulation.prepare(mesh, *ready, sim::Body{});
@@ -189,7 +189,7 @@ double untilItMoves(SimulationController& simulation,
 TEST_CASE("a cloth made ready goes the same way as one that was not, whatever happened to it in between") {
     Document doc;
     const auto mesh = aSheet(doc);
-    const sim::Placement arranged = sim::arranged(doc, *mesh);
+    const Placement arranged = sim::arranged(doc, *mesh);
     const PanelId sheet = mesh->panels[0].panel;
     const sim::Body floorAbove{.floor = 105.0};
     struct Between {
@@ -221,7 +221,7 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
         SimulationController onRequest(Threading::OneStepPerAdvance);
         handOver(onRequest);
         onRequest.play();
-        std::vector<sim::Placement> right;
+        std::vector<Placement> right;
         ClothNews news;
         for (int step = 0; step < 20; ++step) {
             onRequest.advance();
@@ -259,7 +259,7 @@ TEST_CASE("a cloth made ready goes the same way as one that was not, whatever ha
 TEST_CASE("made ready, a fine cloth moves at once; called off, nothing waits for it") {
     Document doc;
     const auto mesh = aSheet(doc, 60, 0.4);
-    const sim::Placement arranged = sim::arranged(doc, *mesh);
+    const Placement arranged = sim::arranged(doc, *mesh);
     ClothNews news;
     {
         SimulationController simulation;
@@ -355,7 +355,7 @@ TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 2, 0}, .tilt = 90});
-    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
+    const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
     SimulationController simulation(Threading::OneStepPerAdvance);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.play();
@@ -445,7 +445,7 @@ TEST_CASE("a held cloth runs though it was not told to, and stops again when let
 TEST_CASE("a panel left out stays put in every cloth until it is taken back") {
     Document doc;
     const auto mesh = aSheet(doc);
-    const sim::Placement start = sim::arranged(doc, *mesh);
+    const Placement start = sim::arranged(doc, *mesh);
     SimulationController simulation(Threading::OneStepPerAdvance);
     simulation.leaveOut({mesh->panels[0].panel});
     simulation.start(mesh, start, sim::Body{});
@@ -473,14 +473,14 @@ TEST_CASE("on its own thread, waiting for the changes gives news of what was han
     SimulationController simulation(Threading::OwnThread);
     ClothNews news;
     for (int i = 0; i < 20; ++i) {
-        const auto next = std::make_shared<const sim::ClothMesh>(*mesh);
+        const auto next = std::make_shared<const ClothMesh>(*mesh);
         simulation.start(next, sim::arranged(doc, *next), sim::Body{});
         simulation.waitForChanges();
         REQUIRE(simulation.fetch(news));
         REQUIRE(news.mesh == next);
     }
     simulation.play();  // while it steps, too
-    const auto last = std::make_shared<const sim::ClothMesh>(*mesh);
+    const auto last = std::make_shared<const ClothMesh>(*mesh);
     simulation.follow(last, sim::arranged(doc, *last), {});
     simulation.waitForChanges();
     REQUIRE(simulation.fetch(news));
@@ -497,16 +497,16 @@ TEST_CASE(
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     doc.add(panel, Rect{.width = 60_cm, .height = 60_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 1_cm}));
+    const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 1_cm}));
     SimulationController simulation(Threading::OwnThread);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.waitForChanges();
     ClothNews news;
     REQUIRE(simulation.fetch(news));
     const std::uint64_t before = news.version;
-    std::shared_ptr<const sim::ClothMesh> last;
+    std::shared_ptr<const ClothMesh> last;
     for (int i = 0; i < 40; ++i) {
-        last = std::make_shared<const sim::ClothMesh>(*mesh);
+        last = std::make_shared<const ClothMesh>(*mesh);
         simulation.follow(last, sim::arranged(doc, *last), {});
     }
     simulation.waitForChanges();

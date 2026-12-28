@@ -259,9 +259,9 @@ TEST_CASE("a cut switched off and on again leaves the panel's sewn edge where it
     REQUIRE(editor.shapes()[skirt].contains(rect.left()));
     // Where the sewn side is in space: its first particle.
     const auto side = [&] {
-        const sim::ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
-        const sim::Placement placed = sim::arranged(editor.document(), mesh);
-        const sim::PanelMesh& panel = *mesh.find(skirt);
+        const ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
+        const Placement placed = sim::arranged(editor.document(), mesh);
+        const PanelMesh& panel = *mesh.find(skirt);
         return placed[static_cast<std::size_t>(&panel - mesh.panels.data())][panel.along(rect.left())->points.front()];
     };
     const Vec3 was = side();
@@ -284,9 +284,9 @@ TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the 
     Editor editor(doc);
     const auto ends = [&] {
         // Where the waist and the hem are in space, each as the height of its first particle.
-        const sim::ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
-        const sim::Placement placed = sim::arranged(editor.document(), mesh);
-        const sim::PanelMesh& panel = *mesh.find(skirt);
+        const ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
+        const Placement placed = sim::arranged(editor.document(), mesh);
+        const PanelMesh& panel = *mesh.find(skirt);
         const auto index = static_cast<std::size_t>(&panel - mesh.panels.data());
         return std::pair{placed[index][panel.along(rect.top())->points.front()].y,
                          placed[index][panel.along(rect.bottom())->points.front()].y};

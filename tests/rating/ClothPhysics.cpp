@@ -164,7 +164,7 @@ public:
         if (m_mesh.panels.size() != setup.laid.size()) {
             throw std::runtime_error(into.name + ": a panel has no m_cloth.");
         }
-        sim::Placement start;
+        Placement start;
         for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
             Vec2 low{1e9, 1e9};
             Vec2 high{-1e9, -1e9};
@@ -181,7 +181,7 @@ public:
                                                      setup.laid[p].up * (at.y - middle.y));
             }
         }
-        for (const sim::PanelMesh& panel : m_mesh.panels) {
+        for (const PanelMesh& panel : m_mesh.panels) {
             if (panel.triangles.empty()) {
                 throw std::runtime_error(into.name + ": a panel has no triangles.");
             }
@@ -202,7 +202,7 @@ public:
             }
             known->second.push_back(p);
         }
-        for (const sim::Stitch& s : m_mesh.stitches) {
+        for (const Stitch& s : m_mesh.stitches) {
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
         }
         if (!setup.body.points.empty()) {
@@ -275,14 +275,14 @@ public:
     std::size_t mostCrossings() const { return m_most; }  // at any step so far
     double widestStitch() const {
         double widest = 0.0;
-        for (const sim::Stitch& s : m_mesh.stitches) {
+        for (const Stitch& s : m_mesh.stitches) {
             widest =
                 std::max(widest, length(at(static_cast<uint32_t>(s.panelA))[s.pointA] - at(static_cast<uint32_t>(s.panelB))[s.pointB]));
         }
         return widest;
     }
 
-    const sim::ClothMesh& mesh() const { return m_mesh; }
+    const ClothMesh& mesh() const { return m_mesh; }
     const std::vector<std::vector<Vec2>>& flat() const { return m_flat; }  // each panel's particles, from the middle of its pattern
     const sim::Body& body() const { return m_body; }
     void setBody(sim::Body body) { m_body = std::move(body); }
@@ -331,7 +331,7 @@ private:
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
-    sim::ClothMesh m_mesh;
+    ClothMesh m_mesh;
     std::vector<std::vector<Vec2>> m_flat;
     sim::Body m_body;
     std::unique_ptr<sim::Simulator> m_cloth;
@@ -3852,7 +3852,7 @@ private:
     const Bench& m_bench;
     std::vector<std::vector<double>> m_area;  // of the cloth round each particle
     double m_all = 0.0;
-    sim::Placement m_before;
+    Placement m_before;
 };
 
 // A hand leads a point of the cloth from where it is by `by`, holds it still for a second and lets go. Cloth that the hand
