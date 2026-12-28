@@ -9,6 +9,7 @@ What is asked, and how it is scored: [the cloth's physics](https://github.com/ss
 
 | Merged | Change | All | Comes out of a tangle | Layers stay apart | Lies on a body | Sticks and slides | Falls and flies | Bends and swings | Stretches | Keeps a fold | Wrinkles | Seams shut and hold | Rests, and the same each time | Next milestone, not in All |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-28 | [`9022e28`](https://github.com/sstarosz/Twintailor/commit/9022e285a073f96c74693a394e5bf25fb58d887e) Tests say what to run for which change, one smoke test in place of six tools, and a new page for the physics rating ([#629](https://github.com/sstarosz/Twintailor/pull/629)) | 84 | 90 | 73 | 99 | 96 | 98 | 65 | 72 | 62 | 80 | 92 | 93 | 42 |
 | 2026-12-27 | [`a6c68b4`](https://github.com/sstarosz/Twintailor/commit/a6c68b434df0de48eb7e12b501280ce802448b75) Less text and fewer files: CMake flags, presets, documents and decisions ([#628](https://github.com/sstarosz/Twintailor/pull/628)) | 84 | 90 | 73 | 99 | 96 | 98 | 65 | 72 | 62 | 80 | 92 | 93 | 42 |
 | 2026-12-27 | [`53b0552`](https://github.com/sstarosz/Twintailor/commit/53b05529d72b32dc935e31964ed729d515f6fb5d) clang-tidy runs on Linux on GitHub, less &#95;WIN32, no flag for rounding, and twintailor-cli --version ([#626](https://github.com/sstarosz/Twintailor/pull/626)) | 84 | 90 | 73 | 99 | 96 | 98 | 65 | 72 | 62 | 80 | 92 | 93 | 42 |
 | 2026-12-27 | [`5fd9f3e`](https://github.com/sstarosz/Twintailor/commit/5fd9f3ebbd5d9e7e8e6538c22be51533eee08ee5) One code style: m&#95; names, braces, clang-format and clang-tidy for all code ([#625](https://github.com/sstarosz/Twintailor/pull/625)) | 84 | 90 | 73 | 99 | 96 | 98 | 65 | 72 | 62 | 80 | 92 | 93 | 42 |
@@ -67,4 +68,4 @@ What is asked, and how it is scored: [the cloth's physics](https://github.com/ss
 | 2026-12-22 | [`faf02f1`](https://github.com/sstarosz/Twintailor/commit/faf02f1447b09e95ae4f436aa605ce0f1d83f653) The rating's page on GitHub shows its answers at once ([#546](https://github.com/sstarosz/Twintailor/pull/546)) | 77 |  | 26 | 100 | 94 | 52 | 67 | 94 | 89 |  | 97 |  | 1 |
 | 2026-12-22 | [`05b1e62`](https://github.com/sstarosz/Twintailor/commit/05b1e62e7ffa001efeed5f29cfc7e3e0d1ad3e23) The solver is rated on physics at each merge, and a change of it beside main ([#545](https://github.com/sstarosz/Twintailor/pull/545)) | 77 |  | 26 | 100 | 94 | 52 | 67 | 94 | 89 |  | 97 |  | 1 |
 
-Written by `tests/probes/rating.mjs`; every answer is in [`runs`](runs).
+Written by `tests/rating/rating.mjs`; every answer is in [`runs`](runs).
