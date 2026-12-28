@@ -41,7 +41,7 @@ std::size_t eraseGone(std::vector<Id>& list,
 }  // namespace
 
 struct Session::State {
-    explicit State(Threading threading) : mesher(threading), simulation(std::make_unique<SimulationController>(threading)) {}
+    explicit State(Threading threading) : mesher(threading), simulation(threading) {}
 
     std::optional<ActionLog> log;
     std::optional<std::pair<std::uint64_t, std::string_view>> previewed;  // the preview last noted: its edit and command
@@ -59,7 +59,7 @@ struct Session::State {
     std::uint64_t measuredAt = 0;                                                // the document's version when they were looked at
 
     // The cloth in motion.
-    std::unique_ptr<SimulationController> simulation;
+    SimulationController simulation;
     ClothNews cloth;
     bool prepared = false;       // the simulation was told to make the cloth ready that Play would start
     struct Starting {            // what that cloth depends on, beside where its mesh is arranged
@@ -197,14 +197,14 @@ std::optional<std::string> Session::update(bool meshWanted) {
     if (meshWanted) {
         followShapes(false);
         if (simulating() && bodyReady()) {
-            m_state->simulation->play();
+            m_state->simulation.play();
         } else {
-            m_state->simulation->pause();
+            m_state->simulation.pause();
         }
-        m_state->simulation->advance();
+        m_state->simulation.advance();
         news = takeNews();
     } else {
-        m_state->simulation->pause();
+        m_state->simulation.pause();
         // An undo or redo brings its drape back all the same: a file holds the cloth there is.
         if (m_editor.step() != m_state->shownStep) {
             followShapes(false);
@@ -297,14 +297,14 @@ bool Session::simulating() const { return m_state->simulating; }
 
 // With no cloth yet there is nothing a change could disturb, and Play stays as it was told.
 void Session::pauseForChange() {
-    if (!m_state->simulation->exists()) {
+    if (!m_state->simulation.exists()) {
         return;
     }
     pause();
-    m_state->simulation->pause();  // now: its thread must not step a cloth the change is handed to
+    m_state->simulation.pause();  // now: its thread must not step a cloth the change is handed to
 }
 bool Session::pulling() const { return m_state->held.has_value(); }
-bool Session::clothShown() const { return m_state->simulation->exists() && m_state->cloth.mesh != nullptr; }
+bool Session::clothShown() const { return m_state->simulation.exists() && m_state->cloth.mesh != nullptr; }
 const ClothNews& Session::cloth() const { return m_state->cloth; }
 const std::shared_ptr<const sim::ClothMesh>& Session::mesh() const { return m_state->mesher.mesh(); }
 std::uint64_t Session::meshesMade() const { return m_state->mesher.made(); }
@@ -374,7 +374,7 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
     m_state->held.reset();
     m_state->pull.reset();
     pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
-    m_state->simulation->restore(mesh, positions, time, true, draped);
+    m_state->simulation.restore(mesh, positions, time, true, draped);
     m_state->clothPlaced = m_state->mesher.places();
     holdAsTold(std::move(mesh), std::move(positions), time, true, std::move(draped), {});
     return true;
@@ -383,7 +383,7 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
 void Session::dropCloth() {
     m_state->held.reset();
     m_state->pull.reset();
-    m_state->simulation->stop();
+    m_state->simulation.stop();
     m_state->cloth.mesh.reset();  // a cloth started next must not be taken for this one
     m_state->cloth.positions.clear();
     m_state->cloth.going = {};
@@ -401,7 +401,7 @@ bool Session::preview(Edit edit,
     }
     if (m_state->pull == edit) {
         if (m_state->held) {
-            m_state->simulation->hold(m_state->held->panel, m_state->held->point, pull.to);
+            m_state->simulation.hold(m_state->held->panel, m_state->held->point, pull.to);
         }
         return pulling();
     }
@@ -425,7 +425,7 @@ bool Session::preview(Edit edit,
     m_state->shownStep = m_editor.step();
     m_state->pull = edit;
     m_state->held = State::Held{static_cast<std::uint32_t>(found - panels.begin()), pull.point};
-    m_state->simulation->hold(m_state->held->panel, m_state->held->point, pull.to);
+    m_state->simulation.hold(m_state->held->panel, m_state->held->point, pull.to);
     return true;
 }
 
@@ -435,8 +435,8 @@ void Session::catchUp() {
         followShapes(false);
     }
     // With no cloth there is only one being made ready, which is not waited for.
-    if (m_state->simulation->exists()) {
-        m_state->simulation->waitForChanges();
+    if (m_state->simulation.exists()) {
+        m_state->simulation.waitForChanges();
     }
     if (std::optional<std::string> problem = takeNews()) {
         m_state->toTell = std::move(problem);
@@ -448,7 +448,7 @@ void Session::release() {
         return;
     }
     m_state->held.reset();
-    m_state->simulation->letGo();
+    m_state->simulation.letGo();
 }
 
 void Session::letGoAfterThePull() {
@@ -511,7 +511,7 @@ void Session::followShapes(bool now) {
     ClothMesher& mesher = m_state->mesher;
     // A frozen panel keeps the particles that its cloth is made of.
     KeptPanels kept;
-    if (drapeBack || m_state->simulation->exists()) {
+    if (drapeBack || m_state->simulation.exists()) {
         kept.panels = m_state->scene.frozen;
     }
     if (drapeBack) {
@@ -527,7 +527,7 @@ void Session::followShapes(bool now) {
         ++m_state->sceneVersion;
     }
     const std::vector<Placed>& placed = mesher.places();
-    SimulationController& simulation = *m_state->simulation;
+    SimulationController& simulation = m_state->simulation;
 
     if (drapeBack) {
         m_state->held.reset();
@@ -595,7 +595,7 @@ void Session::followShapes(bool now) {
 }
 
 std::optional<std::string> Session::takeNews() {
-    if (!m_state->simulation->fetch(m_state->cloth)) {
+    if (!m_state->simulation.fetch(m_state->cloth)) {
         return std::nullopt;
     }
     ++m_state->sceneVersion;
@@ -678,7 +678,7 @@ void Session::tellWhatTakesPart(PanelId changed) {
         m_state->cloth.mesh->panels[m_state->held->panel].panel == changed) {
         release();
     }
-    m_state->simulation->leaveOut(m_state->scene.inactive, m_state->scene.frozen);
+    m_state->simulation.leaveOut(m_state->scene.inactive, m_state->scene.frozen);
     ++m_state->sceneVersion;
 }
 
@@ -725,7 +725,7 @@ void Session::forgetTheGone() {
         ++m_state->sceneVersion;
     }
     if (eraseGone(m_state->scene.inactive, document()) + eraseGone(m_state->scene.frozen, document()) > 0) {
-        m_state->simulation->leaveOut(m_state->scene.inactive, m_state->scene.frozen);
+        m_state->simulation.leaveOut(m_state->scene.inactive, m_state->scene.frozen);
         ++m_state->sceneVersion;
     }
 }
@@ -779,7 +779,7 @@ void Session::setClothWatched(sim::Watched watched) {
         return;
     }
     m_state->clothWatched = watched;
-    m_state->simulation->setWatched(watched);
+    m_state->simulation.setWatched(watched);
 }
 
 void Session::previewBody(std::shared_ptr<const BodySurface> body) {
@@ -810,7 +810,7 @@ bool Session::open(Document document,
         return false;
     }
     dropCloth();
-    m_state->simulation->callOff();  // now: making the mesh below wants the cores
+    m_state->simulation.callOff();  // now: making the mesh below wants the cores
     m_state->playedAt.reset();
     m_state->mesher.forget();
     m_state->drapes.clear();
@@ -818,7 +818,7 @@ bool Session::open(Document document,
     const std::optional<SavedDrape> drape = std::exchange(state.drape, std::nullopt);
     m_state->scene = std::move(state);
     forgetTheGone();
-    m_state->simulation->leaveOut(m_state->scene.inactive, m_state->scene.frozen);
+    m_state->simulation.leaveOut(m_state->scene.inactive, m_state->scene.frozen);
     followAvatar();
     m_state->shownStep = m_editor.step();
     // The mesh is of this document before any frame: the views and Play have no other to start from.
@@ -984,7 +984,7 @@ void Session::hang(const SavedDrape& drape) {
         }
     }
 
-    m_state->simulation->resume(mesh, positions, drape.time, drape.sewing, m_state->environment(), draped, going);
+    m_state->simulation.resume(mesh, positions, drape.time, drape.sewing, m_state->environment(), draped, going);
     m_state->environmentInUse = m_state->environment();
     m_state->clothPlaced = mesher.places();
     holdAsTold(mesh, std::move(positions), drape.time, drape.sewing, std::move(draped), std::move(going));
@@ -1047,8 +1047,8 @@ std::expected<sim::Obj, std::string> Session::obj() {
         return std::unexpected(
             "The cloth mesh could not be made, so there is nothing to export of the pattern as it is. Undo the last change and export again.");
     }
-    if (m_state->simulation->exists()) {
-        m_state->simulation->waitForChanges();
+    if (m_state->simulation.exists()) {
+        m_state->simulation.waitForChanges();
     }
     if (const std::optional<std::string> problem = takeNews()) {
         return std::unexpected(*problem + " Export again.");
