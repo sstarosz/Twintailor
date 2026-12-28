@@ -1,5 +1,5 @@
 #pragma once
-// Private to the library: the cloth mesh of the editor's outlines, and where
+// The cloth mesh of the editor's outlines, and where
 // its particles are arranged in space.
 //
 // With Threading::OwnThread a mesh is made in the background: the last one made

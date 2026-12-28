@@ -15,8 +15,8 @@
 #include <thread>
 #include <vector>
 
-#include "AvatarBody.h"
-#include "ClothMesher.h"
+#include "twintailor/session/AvatarBody.h"
+#include "twintailor/session/ClothMesher.h"
 #include "twintailor/session/ClothNews.h"
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/Simulator.h"

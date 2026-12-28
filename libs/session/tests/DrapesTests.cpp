@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "Drapes.h"
+#include "twintailor/session/Drapes.h"
 #include "twintailor/session/Editor.h"
 
 using namespace twintailor;

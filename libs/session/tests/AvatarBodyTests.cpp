@@ -6,7 +6,7 @@
 
 #include "Expect.h"
 #include "Limb.h"
-#include "AvatarBody.h"
+#include "twintailor/session/AvatarBody.h"
 #include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;

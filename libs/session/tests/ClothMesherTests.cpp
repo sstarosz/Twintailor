@@ -4,7 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "ClothMesher.h"
+#include "twintailor/session/ClothMesher.h"
 #include "twintailor/session/ChangeRules.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/session/SettingCommands.h"

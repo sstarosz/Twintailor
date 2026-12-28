@@ -8,33 +8,33 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/core/SceneState.h"
+#include "twintailor/session/ClothNews.h"
+#include "twintailor/session/CrashReport.h"
+#include "twintailor/session/Drapes.h"
 #include "twintailor/session/Editor.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor {
-struct ClothMesh;
-struct ClothSnapshot;
 struct BodySurface;
 }  // namespace twintailor
 
 namespace twintailor::sim {
 struct Obj;
-enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
 
 namespace twintailor::session {
-
-struct ClothNews;
 
 class Session {
 public:
     explicit Session(Document document = {},
                      Threading threading = Threading::OwnThread);
-    ~Session();  // a body still being worked out is given up
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
 
@@ -234,8 +234,6 @@ public:
     std::optional<std::string> update(bool meshWanted = true);
 
 private:
-    struct State;  // all a session keeps beside its editor (Session.cpp)
-
     void noteCommand(std::string_view name);
     void notePreview(Edit edit,
                      std::string_view name);  // once for each command an edit previews
@@ -260,7 +258,59 @@ private:
     [[nodiscard]] std::optional<std::string> takeNews();
 
     Editor m_editor;
-    std::unique_ptr<State> m_state;
+
+    std::optional<ActionLog> m_log;
+    std::optional<std::pair<std::uint64_t, std::string_view>> m_previewed;  // the preview last noted: its edit and command
+
+    Drapes m_drapes;
+    std::uint64_t m_shownStep = 0;        // the state of the history that the cloth is of
+    std::optional<std::string> m_toTell;  // a problem update() has still to hand out
+    // What is hidden, and the body's looks. Its cloth stays empty: it is below.
+    SceneState m_scene;
+    std::uint64_t m_sceneVersion = 1;
+    // What the 3D view draws of the document beside the mesh, and the document's version when it was looked at.
+    struct Drawn {
+        struct Panel {
+            PanelId panel;
+            SimulationMode mode;
+            FabricColour front;
+            std::optional<FabricColour> back;
+            friend bool operator==(const Panel&,
+                                   const Panel&) = default;
+        };
+        std::vector<Measurement> measurements;
+        std::vector<Panel> panels;
+        Ground ground;
+        bool bodyHidden = false;
+        friend bool operator==(const Drawn&,
+                               const Drawn&) = default;
+    };
+    Drawn m_drawn;
+    std::uint64_t m_drawnAt = 0;
+
+    std::shared_ptr<const BodySurface> m_bodyInstead;  // drawn in place of the avatar's (previewBody)
+
+    // The cloth in motion.
+    SimulationController m_simulationController;
+    ClothNews m_cloth;
+    std::shared_ptr<const ClothSnapshot> m_arranged = m_simulationController.arranged();  // as last seen
+    std::optional<std::uint64_t> m_playedAt;                                              // the state of the history that Play last made
+    sim::Watched m_clothWatched = sim::Watched::Nothing;
+    struct Held {
+        PanelId panel;
+        std::uint32_t point;  // of its mesh
+    };
+    std::optional<Held> m_held;
+    std::optional<Edit> m_pull;  // the edit the cloth is being pulled in
+
+    // The scene as it was last saved, to tell whether it has changed since.
+    struct Saved {
+        SceneState scene;
+        bool cloth = false;  // whether there was cloth
+        std::shared_ptr<const ClothSnapshot> snapshot = noCloth;
+    };
+    Saved m_saved;
+    bool m_clothMoved = false;  // the cloth differs from the saved one: worked out when news of it comes
 };
 
 }  // namespace twintailor::session
