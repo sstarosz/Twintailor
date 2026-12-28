@@ -16,6 +16,7 @@ twintailor_library(sim
         src/Step.cpp
         src/xpbd/Solver.cpp
         src/xpbd/Touching.cpp
+        src/cloth/SimulationWorld.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads
 )
