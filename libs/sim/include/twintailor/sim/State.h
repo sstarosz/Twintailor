@@ -52,4 +52,7 @@ struct State {
     SolverMemory memory{};
 };
 
+// Of no cloth.
+inline const std::shared_ptr<const State> noState = std::make_shared<const State>();
+
 }  // namespace twintailor::sim

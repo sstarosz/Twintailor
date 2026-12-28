@@ -483,8 +483,8 @@ void MainWindow::tick() {
         refresh();
     }
     showSpace();
-    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().state.time) : std::nullopt,
-                      m_session.clothShown() && m_session.cloth().state.sewing);
+    m_space->showTime(m_session.clothShown() ? std::optional<double>(m_session.cloth().state->time) : std::nullopt,
+                      m_session.clothShown() && m_session.cloth().state->sewing);
     showPreparing(m_session.bodyProgress());
     m_outliner->showBody(bodyNow());
     m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.inactivePanels(), m_session.frozenPanels());
@@ -534,13 +534,13 @@ void MainWindow::showDeveloper() {
     std::optional<session::FrameTimes::Cloth> cloth;
     if (m_session.clothShown()) {
         std::size_t particles = 0;
-        for (const sim::PanelMesh& panel : m_session.cloth().state.mesh->panels) {
+        for (const sim::PanelMesh& panel : m_session.cloth().state->mesh->panels) {
             particles += panel.points.size();
         }
         cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.cloth().step.whole(),
                                            .particles = particles,
                                            .running = m_session.simulating(),
-                                           .sewing = m_session.cloth().state.sewing};
+                                           .sewing = m_session.cloth().state->sewing};
     }
     m_developer->showTimes(m_frameTimes, cloth);
     const session::ClothNews& news = m_session.cloth();

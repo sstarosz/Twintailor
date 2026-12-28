@@ -847,14 +847,14 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     // Until it is sewn and has hung under its own weight for a while: a skirt
     // still falling into place would move its waist by itself, whatever the change.
     frames(session, 2);
-    for (int frame = 0; frame < 900 && session.cloth().state.sewing; ++frame) {
+    for (int frame = 0; frame < 900 && session.cloth().state->sewing; ++frame) {
         session.update();
     }
-    REQUIRE(!session.cloth().state.sewing);
+    REQUIRE(!session.cloth().state->sewing);
     frames(session, 180);
     const auto waistAndHem = [&] {
-        const sim::PanelMesh& panel = *session.cloth().state.mesh->find(skirt);
-        const auto& at = session.cloth().state.positions[static_cast<std::size_t>(&panel - session.cloth().state.mesh->panels.data())];
+        const sim::PanelMesh& panel = *session.cloth().state->mesh->find(skirt);
+        const auto& at = session.cloth().state->positions[static_cast<std::size_t>(&panel - session.cloth().state->mesh->panels.data())];
         double waist = 0.0;
         double hem = 0.0;
         for (const uint32_t i : panel.along(rect.top())->points) {
@@ -1497,20 +1497,20 @@ TEST_CASE(
     onTheAvatar(session);
     session.play();
     frames(session, 2);
-    for (int frame = 0; frame < 1200 && session.cloth().state.sewing; ++frame) {
+    for (int frame = 0; frame < 1200 && session.cloth().state->sewing; ++frame) {
         session.update();
     }
-    REQUIRE(!session.cloth().state.sewing);
+    REQUIRE(!session.cloth().state->sewing);
     frames(session, 120);
     // Where each spot of a flat panel is in space.
     const auto shownOf = [&](PanelId panel) {
-        const sim::ClothMesh& mesh = *session.cloth().state.mesh;
+        const sim::ClothMesh& mesh = *session.cloth().state->mesh;
         std::vector<std::pair<Vec2, Vec3>> spots;
         const sim::PanelMesh* flat = mesh.find(panel);
         if (!flat) {
             return spots;
         }
-        const auto& at = session.cloth().state.positions[static_cast<std::size_t>(flat - mesh.panels.data())];
+        const auto& at = session.cloth().state->positions[static_cast<std::size_t>(flat - mesh.panels.data())];
         for (std::size_t i = 0; i < flat->points.size(); ++i) {
             spots.emplace_back(flat->points[i], at[i]);
         }
@@ -1603,7 +1603,7 @@ struct Shape {
     std::shared_ptr<const sim::ClothMesh> mesh;
     sim::Placement at;
 };
-Shape shapeOf(const Session& session) { return {session.cloth().state.mesh, session.cloth().state.positions}; }
+Shape shapeOf(const Session& session) { return {session.cloth().state->mesh, session.cloth().state->positions}; }
 
 // The garment as it hangs, and a session with it.
 struct Hanging {
@@ -2005,14 +2005,14 @@ TEST_CASE("every scene kept beside this test opens and plays") {
             }
 
             const sim::Placement start = session.shownPositions();
-            const double before = session.cloth().state.time;
+            const double before = session.cloth().state->time;
             session.play();
             for (int step = 0; step < 60; ++step) {
                 const auto problem = session.update();
                 EXPECT(!problem, problem.value_or(""));
             }
             REQUIRE(session.clothShown());  // cloth that breaks down is dropped
-            EXPECT(session.cloth().state.time > before, "it was simulated");
+            EXPECT(session.cloth().state->time > before, "it was simulated");
             const sim::Placement& end = session.shownPositions();
             REQUIRE(end.size() == start.size());
             // Cloth that only falls for a second falls 490 cm.

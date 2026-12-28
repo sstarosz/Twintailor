@@ -259,11 +259,11 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
         }
     }
     session.play();
-    for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().state.time <= 0.0); ++frame) {
+    for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().state->time <= 0.0); ++frame) {
         EXPECT((!session.update()), "nothing more to tell");
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    EXPECT((session.clothShown() && session.cloth().state.time > 0.0), "and runs again");
+    EXPECT((session.clothShown() && session.cloth().state->time > 0.0), "and runs again");
 }
 
 TEST_CASE("a recovery copy that runs out of memory is a copy that could not be written") {
@@ -479,7 +479,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
         session.update();
     }
     REQUIRE(session.clothShown());
-    const double time = session.cloth().state.time;
+    const double time = session.cloth().state->time;
     Document next = other.doc;  // copied while there is memory
     bool opened = true;
     {
@@ -489,7 +489,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
     }
     EXPECT((!opened), "it says that it was not opened");
     EXPECT((*asNumber(session.document().get(start.width).value) == 100.0), "the pattern is the one that was open");
-    EXPECT((session.clothShown() && session.cloth().state.time == time), "and its cloth hangs as it did");
+    EXPECT((session.clothShown() && session.cloth().state->time == time), "and its cloth hangs as it did");
 }
 
 // #193
@@ -815,11 +815,11 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     session.pause();
     band.frame();
     band.frame();
-    const double paused = session.cloth().state.time;
+    const double paused = session.cloth().state->time;
     EXPECT((paused > atChange && band.copiedState().drape->time == paused), "paused, the cloth is copied");
 
     const Edit pull = session.begin();
-    REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().state.positions.front()[0] + Vec3{0, 0, 10}}));
+    REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().state->positions.front()[0] + Vec3{0, 0, 10}}));
     for (int i = 0; i < 10; ++i) {
         band.frame();
     }
@@ -827,7 +827,7 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     session.commit(pull);
     band.frame();
     band.frame();
-    EXPECT((session.cloth().state.time > paused && band.copiedState().drape->time == session.cloth().state.time), "let go, it is");
+    EXPECT((session.cloth().state->time > paused && band.copiedState().drape->time == session.cloth().state->time), "let go, it is");
 
     REQUIRE(session.run(ResetCloth{}));
     band.frame();
@@ -850,7 +850,7 @@ TEST_CASE("the cloth is copied when it rests while it plays") {
     REQUIRE(session.cloth().resting);
     band.frame();
     band.frame();
-    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().state.time),
+    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().state->time),
            "still playing, the cloth at rest is copied");
 }
 
@@ -1099,7 +1099,7 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     session.play();
     session.update();
     const Edit pull = session.begin();
-    const Vec3 up = session.cloth().state.positions.front()[0] + Vec3{0, 0, 5};
+    const Vec3 up = session.cloth().state->positions.front()[0] + Vec3{0, 0, 5};
     REQUIRE((session.preview(pull, PullCloth{panel, 0, up}) && session.preview(pull, PullCloth{panel, 0, up})));
     session.commit(pull);
     session.pause();

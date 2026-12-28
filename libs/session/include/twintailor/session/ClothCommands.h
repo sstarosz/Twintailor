@@ -17,7 +17,7 @@ struct PullCloth {
     static constexpr std::string_view logName = "PullCloth";
 
     PanelId panel;
-    std::uint32_t point{};  // indexes the panel's particles in Session::cloth().state.mesh
+    std::uint32_t point{};  // indexes the panel's particles in Session::cloth().state->mesh
     Vec3 to;
 };
 

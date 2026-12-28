@@ -388,7 +388,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     for (int i = 0; i < 240; ++i) {
         session.update();
     }
-    REQUIRE(!session.cloth().state.sewing);
+    REQUIRE(!session.cloth().state->sewing);
     EXPECT(seams({}).empty(), "closed, the seam is left undrawn");
     const std::vector<Lines> draped = seams({.seams = {seam}});
     REQUIRE(draped.size() == 1);
@@ -426,9 +426,9 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     session.play();
     session.update();
     // One stitched point held under the floor, where the one sewn to it cannot follow.
-    const sim::Stitch stitch = session.cloth().state.mesh->stitches.front();
+    const sim::Stitch stitch = session.cloth().state->mesh->stitches.front();
     session.preview(session.begin(),
-                    session::PullCloth{session.cloth().state.mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}});
+                    session::PullCloth{session.cloth().state->mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}});
     for (int i = 0; i < 600; ++i) {
         session.update();
     }
@@ -507,7 +507,7 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
         }
     }
     EXPECT(without.lines.back().points.size() == sides, "and the mesh's sides of that one alone");
-    EXPECT((session.cloth().state.time > 0.2 && session.shownMesh().panels.size() == 2U),
+    EXPECT((session.cloth().state->time > 0.2 && session.shownMesh().panels.size() == 2U),
            "the hidden panel is still in the cloth, which runs");
     const auto box = extentOf(session);
     REQUIRE(box);

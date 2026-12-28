@@ -2,6 +2,7 @@
 #include "twintailor/sim/Environment.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <exception>
 #include <future>
@@ -53,11 +54,11 @@ void SimulationController::setModel(std::shared_ptr<const sim::ClothMesh> mesh,
         kind);
 }
 
-void SimulationController::setState(sim::State state) {
+void SimulationController::setState(std::shared_ptr<const sim::State> state) {
     m_exists = true;
     hand([this, asked = ++m_asked, state = std::move(state)] {
         m_made = asked;
-        m_simulator.setState(state);
+        m_simulator.setState(*state);
         goOn();
     });
 }
@@ -352,30 +353,40 @@ void SimulationController::setWatched(sim::Watched watched) {
     });
 }
 
-void SimulationController::tell(ClothNews& into) const {
-    m_simulator.copyState(into.state);
-    into.step = m_simulator.lastStep();
-    into.watching = m_watched;
-    into.watched = m_simulator.watched(m_watched);
-    into.open = m_simulator.openSeams();
+// One of the states that nobody else holds, to be written.
+std::shared_ptr<sim::State> SimulationController::freeState() {
+    for (const std::shared_ptr<sim::State>& state : m_states) {
+        if (state.use_count() == 1) {
+            std::atomic_thread_fence(std::memory_order_acquire);  // whoever held it has read it by now
+            return state;
+        }
+    }
+    std::shared_ptr<sim::State>& replaced = m_states[m_nextState];
+    m_nextState = (m_nextState + 1) % m_states.size();
+    replaced = std::make_shared<sim::State>();
+    return replaced;
 }
 
 // Tells the interface where everything is now.
 void SimulationController::publish() {
-    const std::scoped_lock hold(m_lock);
-    const std::uint64_t version = m_latest.version + 1;
-    m_latest.cloth = 0;  // of no cloth, so not handed out, until all of it is here: copying may fail
-    if (m_simulator.empty()) {
-        m_latest = {};
-    } else {
-        tell(m_latest);
+    ClothNews news;
+    if (!m_simulator.empty()) {
+        const std::shared_ptr<sim::State> state = freeState();
+        m_simulator.copyState(*state);
+        news.state = state;
+        news.step = m_simulator.lastStep();
+        news.watching = m_watched;
+        news.watched = m_simulator.watched(m_watched);
+        news.open = m_simulator.openSeams();
+        news.resting = m_resting;
     }
-    m_latest.failed = m_failed;
-    m_latest.problem = m_problem;
-    m_latest.steps = m_steps;
-    m_latest.resting = m_resting && !m_simulator.empty();
-    m_latest.cloth = m_made;
-    m_latest.version = version;
+    news.failed = m_failed;
+    news.problem = m_problem;
+    news.steps = m_steps;
+    news.cloth = m_made;
+    const std::scoped_lock hold(m_lock);
+    news.version = m_latest.version + 1;
+    m_latest = std::move(news);
 }
 
 }  // namespace twintailor::session

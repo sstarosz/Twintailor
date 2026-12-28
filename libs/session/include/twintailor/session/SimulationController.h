@@ -3,7 +3,9 @@
 // Threading::OneStepPerAdvance nothing runs in the background: advance()
 // takes one step, so the motion repeats exactly, frame for frame.
 
+#include <array>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -22,14 +24,14 @@ namespace twintailor::session {
 
 // What is told of the cloth (SimulationController::fetch).
 struct ClothNews {
-    std::uint64_t version = 0;  // goes up with every piece of news
-    std::uint64_t cloth = 0;    // goes up with every new cloth: the first setModel(), setState() and stop()
-    sim::State state;
-    std::vector<sim::OpenSeam> open;  // the seams that could not close (sim::Simulator::openSeams)
-    bool failed = false;              // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
-    std::string problem;              // that error's words, if it was one (out of memory)
-    sim::StepTimes step;              // how long the latest step took to work out, part by part
-    std::uint64_t steps = 0;          // goes up with every step, of any cloth
+    std::uint64_t version = 0;                               // goes up with every piece of news
+    std::uint64_t cloth = 0;                                 // goes up with every new cloth: the first setModel(), setState() and stop()
+    std::shared_ptr<const sim::State> state = sim::noState;  // never null, and never changed while it is held
+    std::vector<sim::OpenSeam> open;                         // the seams that could not close (sim::Simulator::openSeams)
+    bool failed = false;      // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
+    std::string problem;      // that error's words, if it was one (out of memory)
+    sim::StepTimes step;      // how long the latest step took to work out, part by part
+    std::uint64_t steps = 0;  // goes up with every step, of any cloth
     sim::Watched watching = sim::Watched::Nothing;  // as set by SimulationController::setWatched
     std::vector<std::vector<float>> watched;        // and what the latest step tells of it (sim::Simulator::watched); empty when nothing
     // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
@@ -55,7 +57,7 @@ public:
                   sim::Placement arranged,
                   std::vector<sim::Moved> moved = {});
     // The cloth as it was at another moment (undo, redo, a file just opened), also where there is none now.
-    void setState(sim::State state);
+    void setState(std::shared_ptr<const sim::State> state);
     // Forgets the cloth.
     void stop();
     bool exists() const { return m_exists; }
@@ -139,7 +141,7 @@ private:
     // ---- Results and diagnostics ----
 
     void publish();
-    void tell(ClothNews& into) const;
+    std::shared_ptr<sim::State> freeState();
 
     const Threading m_threading;
     bool m_exists = false;
@@ -159,6 +161,9 @@ private:
     sim::Placement m_secondAgo;     // where the cloth was when the second being looked through began
     bool m_knowsSecondAgo = false;  // whether one has: m_secondAgo keeps its memory where not
     std::uint64_t m_made = 0;       // which of the asked cloths this is
+    // Written in turn: one is the latest news, one is being looked at, and one is free. One that undo keeps is replaced.
+    std::array<std::shared_ptr<sim::State>, 3> m_states;
+    std::size_t m_nextState = 0;
 
     // Shared between the two threads, under the lock.
     std::mutex m_lock;
