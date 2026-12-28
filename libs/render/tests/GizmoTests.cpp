@@ -324,11 +324,11 @@ TEST_CASE("the gizmo of cloth that has fallen stands on the cloth, at the spot t
     doc.add(sheet, Rect{.width = 40_cm, .height = 60_cm});
     doc.arrange(sheet, Arrangement{.placed = true, .at = {5, 150, 25}, .turn = 90, .anchor = Vec2{20, 30}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 30; ++i) {
         session.update();  // no body: it falls
     }
-    session.simulate(false);
+    session.pause();
     session.update();
     const std::optional<Gizmo> shown = gizmoOf(session, sheet);
     REQUIRE(shown.has_value());

@@ -269,17 +269,24 @@ void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh,
     ++m_state->sceneVersion;
 }
 
-void Session::simulate(bool on) {
-    if (on != m_state->simulating) {
-        note(on ? "Play" : "Pause");
+void Session::play() {
+    if (m_state->simulating) {
+        return;
     }
-    if (on && !m_state->simulating && !m_editor.unfinished()) {
+    note("Play");
+    if (!m_editor.unfinished()) {
         keepForPlay();
     }
-    if (!on && m_state->simulating) {
-        release();  // paused in the middle of a pull, the cloth stands still
+    m_state->simulating = true;
+}
+
+void Session::pause() {
+    if (!m_state->simulating) {
+        return;
     }
-    m_state->simulating = on;
+    note("Pause");
+    release();  // in the middle of a pull, the cloth stands still
+    m_state->simulating = false;
 }
 
 // Playing is an undo step: the drape as it hangs now, or none, is kept for the state before it, and undo puts
@@ -309,7 +316,7 @@ void Session::pauseForChange() {
     if (!m_state->simulation->exists()) {
         return;
     }
-    simulate(false);
+    pause();
     m_state->simulation->pause();  // now: its thread must not step a cloth the change is handed to
 }
 bool Session::pulling() const { return m_state->held.has_value(); }

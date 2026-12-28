@@ -140,7 +140,7 @@ TEST_CASE("left alone for a while, fine cloth has its first step ready for Play,
         const auto changed = clock();
         frames([&] { return since(changed) > pause; });
         const auto played = clock();
-        session.simulate(true);
+        session.play();
         const double told = since(played);
         frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
         return std::pair{since(played), told};
@@ -160,7 +160,7 @@ TEST_CASE("left alone for a while, fine cloth has its first step ready for Play,
     REQUIRE(session.undo());
     session.update();
     const auto undone = clock();
-    session.simulate(true);
+    session.play();
     const double heldUp = since(undone);
     std::printf("      Play after the drape was brought back: %.0f ms, a step takes %.0f ms\n", heldUp, step);
     EXPECT((heldUp < step / 2.0), "nor does a drape brought back meanwhile wait for it");
@@ -187,7 +187,7 @@ TEST_CASE("a pattern opened over one that was made ready and never played has it
         const auto changed = clock();
         frames([&] { return since(changed) > pause; });
         const auto played = clock();
-        session.simulate(true);
+        session.play();
         frames([&] { return session.clothShown() && session.cloth().time > 0.0; });
         return since(played);
     };
@@ -322,9 +322,9 @@ struct Hung {
     sim::Placement drape;
     double time = 0.0;
     Hung() {
-        session.simulate(true);
+        session.play();
         frames(session, 40);
-        session.simulate(false);
+        session.pause();
         session.update();
         drape = session.cloth().positions;
         time = session.cloth().time;
@@ -339,7 +339,7 @@ TEST_CASE("simulating moves the cloth, and an edit keeps it draped") {
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.update();
     EXPECT(!session.clothShown(), "before simulating, the panels are shown where they are arranged");
-    session.simulate(true);
+    session.play();
     frames(session, 40);
     EXPECT(session.clothShown(), "simulating, the cloth is shown");
     const double time = session.cloth().time;
@@ -360,7 +360,7 @@ TEST_CASE("a change to the pattern, a place or what takes part, and undo, pause 
     Session session(two.start.doc, Threading::OneStepPerAdvance);
     const PanelId panel = two.start.panel;
     const auto play = [&] {
-        session.simulate(true);
+        session.play();
         frames(session, 5);
         REQUIRE((session.simulating() && session.clothShown()));
     };
@@ -426,7 +426,7 @@ TEST_CASE("a change to the pattern, a place or what takes part, and undo, pause 
 TEST_CASE("a change before there is any cloth leaves Play as it was told") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     REQUIRE(session.run(SetField{start.length, 45_cm}));
     frames(session, 5);
     EXPECT((session.simulating() && session.clothShown()), "there was nothing it could disturb");
@@ -442,7 +442,7 @@ TEST_CASE("which cloth is draped is kept through undo and in a file while a new 
     const OpRef<Rect> rightRect = start.doc.add(right, Rect{.width = 10_cm, .height = 10_cm});
     start.doc.arrange(right, Arrangement{.placed = true, .at = {90, 140, 0}});
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 5);
     const std::vector<std::uint32_t> all{0, 1, 2};
     REQUIRE((!session.cloth().sewing && session.cloth().draped == all));
@@ -465,7 +465,7 @@ TEST_CASE("which cloth is draped is kept through undo and in a file while a new 
     EXPECT((session.cloth().sewing && session.cloth().draped == all), "and an undo brings it back so");
 
     REQUIRE(session.run(ResetCloth{}));
-    session.simulate(true);
+    session.play();
     session.update();
     REQUIRE((session.clothShown() && session.cloth().sewing));
     const SceneState fresh = session.state();
@@ -478,7 +478,7 @@ TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or t
           "[slow]") {
     const Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 1);
     // One stitched point held under the floor, where the one sewn to it cannot follow.
     const sim::Stitch stitch = session.cloth().mesh->stitches.front();
@@ -489,15 +489,15 @@ TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or t
     REQUIRE(session.cloth().open.size() == 1);
     EXPECT((session.cloth().open[0].seam == two.seam && session.cloth().open[0].widest > 30.0), "the seam, and how far apart it is");
 
-    session.simulate(false);
+    session.pause();
     frames(session, 2);
     session.commit(held);
-    session.simulate(true);
+    session.play();
     frames(session, 240);
     EXPECT(session.cloth().open.empty(), "let go, it closes and is not reported");
 
     session.run(ResetCloth{});
-    session.simulate(true);
+    session.play();
     frames(session, 1);
     session.preview(session.begin(), PullCloth{session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}});
     frames(session, 600);
@@ -530,9 +530,9 @@ TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a pr
     first.setPanelActive(jacket, false);
     first.update();
     REQUIRE(awaitBody(first));
-    first.simulate(true);
+    first.play();
     frames(first, 122);
-    first.simulate(false);
+    first.pause();
     first.update();
     const std::vector<std::uint32_t> shirtOnly{0};
     REQUIRE((!first.cloth().sewing && first.cloth().draped == shirtOnly));
@@ -564,7 +564,7 @@ TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a pr
         };
         const double laid = under();
         session.setPanelActive(jacket, true);
-        session.simulate(true);
+        session.play();
         frames(session, 150);
         EXPECT((laid < -0.5 && !session.cloth().sewing && under() > 0.0), "laid through the first, the second is worn over it");
     }
@@ -573,9 +573,9 @@ TEST_CASE("a panel activated over cloth that hangs is sewn over it, also in a pr
 TEST_CASE("a draped panel moved in space takes its drape along; nothing starts again") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 60);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement draped = session.cloth().positions;
     const double time = session.cloth().time;
@@ -595,9 +595,9 @@ TEST_CASE("a draped panel moved in space takes its drape along; nothing starts a
 TEST_CASE("cloth pulled by hand runs while it is held, even when paused") {
     const Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 30);
-    session.simulate(false);
+    session.pause();
     session.update();
     const double time = session.cloth().time;
     frames(session, 5);
@@ -624,13 +624,13 @@ TEST_CASE("cloth pulled by hand runs while it is held, even when paused") {
 TEST_CASE("pausing in the middle of a pull lets the cloth go, and it stands still") {
     const Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 30);
     const PullCloth up{start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 15}};
     const Edit pull = session.begin();
     REQUIRE(session.preview(pull, up));
     frames(session, 5);
-    session.simulate(false);
+    session.pause();
     frames(session, 2);
     const double paused = session.cloth().time;
     EXPECT((!session.pulling() && !session.preview(pull, up)), "the hand has let go, and moving on takes no hold");
@@ -642,9 +642,9 @@ TEST_CASE("pausing in the middle of a pull lets the cloth go, and it stands stil
 TEST_CASE("a pull of the cloth is one undo step: undo brings back the drape as it was, and the document stays") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 60);
-    session.simulate(false);
+    session.pause();
     session.update();
     REQUIRE(session.run(SetField{start.length, 55_cm}));
     frames(session, 2);
@@ -676,9 +676,9 @@ TEST_CASE("a pull of the cloth is one undo step: undo brings back the drape as i
 TEST_CASE("a pull that is cancelled leaves the drape as it was and no undo step") {
     const Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 30);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement before = session.cloth().positions;
     const std::uint64_t step = session.editor().step();
@@ -704,7 +704,7 @@ TEST_CASE("with no cloth there is nothing to pull, and no undo step") {
 TEST_CASE("a held particle is let go once something else is done, however it is done") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 30);
     const PullCloth up{start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 15}};
 
@@ -760,7 +760,7 @@ TEST_CASE("Reset is one undo step: undo brings the drape back as it hung, and re
 TEST_CASE("a Reset while the cloth runs stops it, and undo brings it back as it was taken off") {
     Hung hung;
     Session& session = hung.session;
-    session.simulate(true);
+    session.play();
     frames(session, 5);
     const sim::Placement running = session.cloth().positions;
     REQUIRE(session.run(ResetCloth{}));
@@ -774,9 +774,9 @@ TEST_CASE("after a Reset and a new drape, undo goes back to the old drape and re
     Hung hung;
     Session& session = hung.session;
     REQUIRE(session.run(ResetCloth{}));
-    session.simulate(true);
+    session.play();
     frames(session, 10);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement second = session.cloth().positions;
     REQUIRE(session.undo());
@@ -795,9 +795,9 @@ TEST_CASE("a state that a Reset left with no cloth comes back with none") {
     Session& session = hung.session;
     REQUIRE(session.run(ResetCloth{}));
     REQUIRE(session.run(SetField{hung.start.length, 55_cm}));
-    session.simulate(true);
+    session.play();
     frames(session, 10);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement longer = session.cloth().positions;
     REQUIRE((session.undo() && session.undo()));  // the Play, then the change
@@ -853,7 +853,7 @@ TEST_CASE("a pull just after an undo, before a frame has shown it, takes hold of
 TEST_CASE("drapes of states that undo and redo cannot reach take none of the places of those that they can") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     const auto change = [&](double length) {
         REQUIRE(session.run(SetField{start.length, Expr(length)}));
         frames(session, 2);
@@ -869,7 +869,7 @@ TEST_CASE("drapes of states that undo and redo cannot reach take none of the pla
         REQUIRE(session.undo());
         session.update();
     }
-    session.simulate(false);
+    session.pause();
     for (int i = 1; i <= 10; ++i) {
         REQUIRE(session.undo());
         session.update();
@@ -880,18 +880,18 @@ TEST_CASE("drapes of states that undo and redo cannot reach take none of the pla
 TEST_CASE("undo and redo bring the drape back") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 60);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement before = session.cloth().positions;
     const double timeBefore = session.cloth().time;
 
     // A change, then the cloth runs on and drapes differently.
     REQUIRE(tests::change(session, [&](Document& doc) { doc.set(start.length, Expr(55)); }));
-    session.simulate(true);
+    session.play();
     frames(session, 60);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement after = session.cloth().positions;
 
@@ -905,7 +905,7 @@ TEST_CASE("undo and redo bring the drape back") {
 
     // Simulating on after an undo works as ever.
     REQUIRE(session.undo());
-    session.simulate(true);
+    session.play();
     frames(session, 10);
     EXPECT(
         (session.cloth().time > timeBefore && session.shownMesh().panels.front().points.size() == session.shownPositions().front().size()),
@@ -919,9 +919,9 @@ TEST_CASE(
     REQUIRE(session.run(SetField{hung.start.length, 55_cm}));
     session.update();
     const sim::Placement beforePlay = session.cloth().positions;
-    session.simulate(true);
+    session.play();
     frames(session, 30);
-    session.simulate(false);
+    session.pause();
     session.update();
     REQUIRE(apart(session.cloth().positions, beforePlay) > 0.1);
 
@@ -936,11 +936,11 @@ TEST_CASE(
 
     const Skirt start;
     Session fresh(start.doc, Threading::OneStepPerAdvance);
-    fresh.simulate(true);
+    fresh.play();
     frames(fresh, 10);
     REQUIRE(fresh.clothShown());
-    fresh.simulate(false);
-    fresh.simulate(true);  // nothing done between: the same run
+    fresh.pause();
+    fresh.play();  // nothing done between: the same run
     frames(fresh, 5);
     REQUIRE(fresh.undo());
     fresh.update();
@@ -954,9 +954,9 @@ TEST_CASE("a draped panel's change of wrap is applied: it bends where it hangs, 
     start.doc.add(other, Rect{.width = 10_cm, .height = 10_cm});
     start.doc.arrange(other, Arrangement{.placed = true, .at = {60, 140, 40}});
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 20);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement draped = session.cloth().positions;
     const double time = session.cloth().time;
@@ -984,9 +984,9 @@ TEST_CASE("a corner dragged past the opposite side stops at the last good shape,
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 80, .anchor = Vec2{20, 20}});
     Session session(doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 120);
-    session.simulate(false);
+    session.pause();
     session.update();
     const std::vector<Vec3> draped = session.cloth().positions.at(0);
 
@@ -1011,9 +1011,9 @@ TEST_CASE("a corner dragged past the opposite side stops at the last good shape,
 TEST_CASE("an undo brings its drape back also where nothing shows the cloth, so that a save writes it") {
     const Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 30);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement before = session.cloth().positions;
     const Edit pull = session.begin();
@@ -1062,7 +1062,7 @@ TEST_CASE(
     }
     const auto sleeve = std::ranges::find_if(panels, [&](PanelId panel) { return session.document().get(panel).name == "left sleeve"; });
     REQUIRE(sleeve != panels.end());
-    session.simulate(true);
+    session.play();
     for (int frame = 0; frame < 5; ++frame) {
         session.update();
     }
@@ -1087,7 +1087,7 @@ TEST_CASE("played before the mesh of the last change is there, the cloth waits f
     // Plays at once, and says whether the cloth was of no other mesh than the pattern gives.
     const auto playedRight = [&] {
         const sim::ClothMesh right = sim::meshOf(session.document(), session.editor().shapes());
-        session.simulate(true);
+        session.play();
         for (int i = 0; i < 5000 && (!session.clothShown() || session.cloth().time <= 0.0); ++i) {
             frame();
             if (!session.clothShown()) {
@@ -1107,7 +1107,7 @@ TEST_CASE("played before the mesh of the last change is there, the cloth waits f
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.5); }));
     EXPECT(playedRight(), "just after a change it starts on the mesh of that change");
 
-    session.simulate(false);
+    session.pause();
     session.setPanelFrozen(two.start.panel, true);
     const std::uint64_t made = session.meshesMade();
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setParticleDistance(two.other, 0.7); }));
@@ -1141,12 +1141,12 @@ TEST_CASE("undone twice before the cloth has told of the first, each state keeps
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     REQUIRE(!session.mesh()->panels.empty());
-    session.simulate(true);
+    session.play();
     for (int frame = 0; frame < 2000 && (!session.clothShown() || session.cloth().time <= 0.2); ++frame) {
         session.update();
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    session.simulate(false);
+    session.pause();
     settle();
     const auto pullBy = [&](Vec3 by) {
         const Edit pull = session.begin();
@@ -1178,11 +1178,11 @@ TEST_CASE("undone twice before the cloth has told of the first, each state keeps
 TEST_CASE("resetting the cloth of one panel puts that panel back where it is arranged and leaves the other's drape") {
     Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     for (int round = 0; round < 60 && (round == 0 || session.cloth().sewing); ++round) {
         frames(session, 10);
     }
-    session.simulate(false);
+    session.pause();
     session.update();
     REQUIRE((session.clothShown() && !session.cloth().sewing));
     const sim::Placement hung = session.cloth().positions;
@@ -1213,7 +1213,7 @@ TEST_CASE("resetting the cloth of one panel puts that panel back where it is arr
     session.update();
     EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) == 0.0, "redo resets the panel again");
 
-    session.simulate(true);
+    session.play();
     frames(session, 120);
     EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) > 1.0, "played, it drapes again");
 }
@@ -1222,7 +1222,7 @@ TEST_CASE("resetting panels that have no cloth does nothing, and every panel the
     Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
     EXPECT(!session.run(ResetCloth{.panels = {two.other}}), "with no cloth there is nothing to reset");
-    session.simulate(true);
+    session.play();
     frames(session, 10);
     const std::uint64_t played = session.editor().step();
     EXPECT(!session.run(ResetCloth{.panels = {PanelId{999}}}), "nor for a panel that does not exist");
@@ -1235,7 +1235,7 @@ TEST_CASE("resetting panels that have no cloth does nothing, and every panel the
 TEST_CASE("resetting the cloth of one panel while the cloth plays leaves the panel flat at once, with nothing run on after it") {
     Pair two;
     Session session(two.start.doc, Threading::OwnThread);
-    session.simulate(true);
+    session.play();
     for (int round = 0; round < 300 && (!session.clothShown() || session.cloth().mesh->panels.size() != 2 || session.cloth().sewing);
          ++round) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -1269,19 +1269,19 @@ TEST_CASE("without the ground the cloth falls through y = 0, and the setting pau
     };
 
     Session on(start.doc, Threading::OneStepPerAdvance);
-    on.simulate(true);
+    on.play();
     frames(on, 200);
     EXPECT((on.clothShown() && lowest(on) >= 0.0), "with the ground the cloth stops at the floor");
 
     Session off(start.doc, Threading::OneStepPerAdvance);
     off.setGroundPresent(false);
-    off.simulate(true);
+    off.play();
     frames(off, 200);
     EXPECT((off.clothShown() && lowest(off) < -5.0), "without it the cloth goes through y = 0");
 
     on.setGroundPresent(false);
     EXPECT(!on.simulating(), "switching the ground pauses the cloth");
-    on.simulate(true);
+    on.play();
     frames(on, 200);
     EXPECT(lowest(on) < -5.0, "and the cloth that lay on the floor goes on falling");
 }
@@ -1356,9 +1356,9 @@ TEST_CASE("a body shown while another is chosen is only drawn: the document, the
     start.doc.setAvatar(ball(15));
     Session session(start.doc, Threading::OneStepPerAdvance);
     waitForTheBody(session);
-    session.simulate(true);
+    session.play();
     frames(session, 10);
-    session.simulate(false);
+    session.pause();
     session.update();
     session.markSaved();
     const double time = session.cloth().time;
@@ -1400,7 +1400,7 @@ TEST_CASE("Play asked while the body is being worked out is kept: the cloth star
     putOn(session, ball(80));  // large, so that working it out takes a moment: its top is at 180 cm
     session.update();
     REQUIRE(!session.bodyReady());
-    session.simulate(true);
+    session.play();
     session.update();
     EXPECT((session.simulating() && !session.clothShown()), "asked for, and waiting: there is nothing to meet yet");
     waitForTheBody(session);
@@ -1417,9 +1417,9 @@ TEST_CASE("Play asked while the body is being worked out is kept: the cloth star
     putOn(session, ball(70));
     session.update();
     REQUIRE(!session.bodyReady());
-    session.simulate(true);
+    session.play();
     session.update();
-    session.simulate(false);
+    session.pause();
     waitForTheBody(session);
     frames(session, 5);
     EXPECT((!session.simulating() && !session.clothShown()), "taken back, it stays back");
@@ -1477,9 +1477,9 @@ TEST_CASE("another body ends the cloth; undo and redo bring back the drape that 
     start.doc.setAvatar(ball(15));
     Session session(start.doc, Threading::OneStepPerAdvance);
     waitForTheBody(session);
-    session.simulate(true);
+    session.play();
     frames(session, 40);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement onFirst = session.cloth().positions;
     const double firstTime = session.cloth().time;
@@ -1500,9 +1500,9 @@ TEST_CASE("another body ends the cloth; undo and redo bring back the drape that 
     session.update();
     EXPECT((!session.clothShown() && !session.simulating()), "on another body the cloth starts again");
     waitForTheBody(session);
-    session.simulate(true);
+    session.play();
     frames(session, 10);
-    session.simulate(false);
+    session.pause();
     session.update();
     const double secondTime = session.cloth().time;
 
@@ -1548,14 +1548,14 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     version = session.sceneVersion();
     session.setPanelShown(start.panel, false);
     EXPECT(session.sceneVersion() == version, "hidden again changes nothing");
-    session.simulate(true);
+    session.play();
     frames(session, 20);
     EXPECT(heightOf(start.panel) < arrangedAt - 1.0, "a hidden panel falls like any other");
 
     version = session.sceneVersion();
     session.setPanelActive(start.panel, false);
     EXPECT((!session.panelActive(start.panel) && session.sceneVersion() > version), "deactivated is something to draw again");
-    session.simulate(true);  // the change paused the cloth
+    session.play();  // the change paused the cloth
     frames(session, 2);
     const double stoodAt = heightOf(start.panel);
     const double othersAt = heightOf(other);
@@ -1574,12 +1574,12 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     EXPECT((!session.panelActive(start.panel) && !session.panelShown(start.panel)), "Reset keeps both as they are");
     session.update();
     const double standsAt = heightOf(start.panel);  // with no cloth: where it is arranged
-    session.simulate(true);
+    session.play();
     frames(session, 20);
     EXPECT(heightOf(start.panel) == standsAt, "in a new cloth it stands where it is arranged");
     session.setPanelActive(start.panel, true);
     const double before = heightOf(start.panel);
-    session.simulate(true);
+    session.play();
     frames(session, 20);
     EXPECT(heightOf(start.panel) < before, "active again, it falls");
 
@@ -1618,24 +1618,24 @@ TEST_CASE("a frozen panel stands still with other cloth resting on it, through a
     EXPECT((session.panelFrozen(lower) && session.panelActive(lower) && session.sceneVersion() > version),
            "frozen is something to draw again");
     EXPECT(session.unsaved(), "and to save");
-    session.simulate(true);
+    session.play();
     frames(session, 90);
     EXPECT((at(lower) == stood && lies()), "the other has come down on it, and it has not moved");
     session.preview(session.begin(), PullCloth{lower, 0, {60, 120, 60}});
     EXPECT(!session.pulling(), "it cannot be pulled");
 
     REQUIRE(tests::change(session, [&](Document& changed) { changed.set(width, Expr(20)); }));
-    session.simulate(true);
+    session.play();
     frames(session, 60);
     EXPECT((at(lower) == stood && lies()), "nor after an edit of the pattern");
     REQUIRE(session.undo());
-    session.simulate(true);
+    session.play();
     frames(session, 60);
     EXPECT((session.panelFrozen(lower) && at(lower) == stood && lies()), "nor after undo");
 
     REQUIRE(tests::change(session,
                           [&](Document& changed) { changed.arrange(lower, Arrangement{.placed = true, .at = {60, 60, 70}, .tilt = 90}); }));
-    session.simulate(true);
+    session.play();
     frames(session, 20);
     EXPECT((std::ranges::equal(at(lower), stood,
                                [](const Vec3& now, const Vec3& before) { return length(now - before - Vec3{0, 0, 10}) < 0.01; })),
@@ -1652,7 +1652,7 @@ TEST_CASE("a frozen panel stands still with other cloth resting on it, through a
     session.setPanelFrozen(lower, true);
     EXPECT((session.panelActive(lower) && session.panelFrozen(lower)), "frozen, it is no longer deactivated");
     session.setPanelFrozen(lower, false);
-    session.simulate(true);
+    session.play();
     frames(session, 20);
     EXPECT(at(lower).front().y < stood.front().y - 5.0, "unfrozen, it falls");
 
@@ -1682,7 +1682,7 @@ TEST_CASE(
     const auto near = [](const std::vector<Vec3>& now, const std::vector<Vec3>& then) {
         return std::ranges::equal(now, then, [](const Vec3& a, const Vec3& b) { return length(a - b) < 1e-9; });
     };
-    session.simulate(true);
+    session.play();
     frames(session, 60);
     session.setPanelFrozen(still, true);
     const std::vector<Vec3> stood = at(session, still);
@@ -1690,12 +1690,12 @@ TEST_CASE(
 
     for (const double distance : {1.0, 1.7, 0.8}) {
         REQUIRE(session.run(SetParticleDistance{{other}, Expr(distance)}));
-        session.simulate(true);
+        session.play();
         frames(session, 10);
         EXPECT((near(at(session, still), stood) && session.shownMesh().find(still)->triangles == made.triangles), "finer cloth beside it");
     }
     REQUIRE(tests::change(session, [&](Document& changed) { changed.set(height, Expr(55)); }));
-    session.simulate(true);
+    session.play();
     frames(session, 10);
     EXPECT(near(at(session, still), stood), "a longer edge sewn to it");
     REQUIRE(session.undo());
@@ -1706,7 +1706,7 @@ TEST_CASE(
     again.open(session.document(), session.state());
     EXPECT((near(at(again, still), stood) && again.shownMesh().find(still)->triangles == made.triangles), "from a file");
     REQUIRE(tests::change(again, [&](Document& changed) { changed.set(height, Expr(52)); }));
-    again.simulate(true);
+    again.play();
     frames(again, 10);
     EXPECT(near(at(again, still), stood), "and changed after that");
 
@@ -1803,7 +1803,7 @@ bool alike(const std::vector<Vec3>& written,
 TEST_CASE("opening another document ends the cloth and the history") {
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 5);
     REQUIRE(tests::change(session, [&](Document& doc) { doc.set(start.length, Expr(45)); }));
     session.open(Document{});
@@ -1814,11 +1814,11 @@ TEST_CASE("opening another document ends the cloth and the history") {
 TEST_CASE("the scene a file keeps comes back as it was left: what is deactivated and hidden, the body's looks and the cloth") {
     const Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 40);
     session.setPanelActive(two.other, false);
     frames(session, 5);
-    session.simulate(false);
+    session.pause();
     session.setPanelShown(two.start.panel, false);
     session.setSeamShown(two.seam, false);
     session.setBodyPresent(false);
@@ -1862,7 +1862,7 @@ TEST_CASE("cloth that goes through cloth moves on from a file exactly as it woul
     start.doc.arrange(other, Arrangement{.placed = true, .at = {3, 141, 43}, .turn = 50.0});
     start.doc.add(Seam::between({start.panel, start.rect.top()}, {other, rect.top()}));
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     SceneState left;
     const auto isStopped = [&] {
         return std::ranges::any_of(left.drape->panels, [](const DrapedPanel& panel) { return !panel.stopped.empty(); });
@@ -1873,13 +1873,13 @@ TEST_CASE("cloth that goes through cloth moves on from a file exactly as it woul
     bool found = false;
     for (int look = 0; look < 120 && !found; ++look) {
         frames(session, 5);
-        session.simulate(false);
+        session.pause();
         session.update();
         left = session.state();
         REQUIRE((left.drape && left.drape->panels.size() == 2));
         found = isStopped() && goTogether();
         if (!found) {
-            session.simulate(true);
+            session.play();
         }
     }
     REQUIRE(found);  // some of it is stopped by the room it has, and the two go on together
@@ -1890,7 +1890,7 @@ TEST_CASE("cloth that goes through cloth moves on from a file exactly as it woul
     again.open(std::get<SavedScene>(read).document, std::get<SavedScene>(read).state);
     EXPECT((again.state() == left), "all of it is there");
     for (Session* one : {&session, &again}) {
-        one->simulate(true), frames(*one, 40);
+        one->play(), frames(*one, 40);
     }
     EXPECT(session.cloth().time == again.cloth().time, "as long after,");
     EXPECT(furthest(session.cloth().positions, again.cloth().positions) == 0.0, "every particle is at the same place");
@@ -1923,9 +1923,9 @@ TEST_CASE("unsaved is the document, what is hidden and frozen, the body's looks 
     session.setBodyPresent(true);
     EXPECT((!session.unsaved()), "put back");
 
-    session.simulate(true);
+    session.play();
     frames(session, 10);
-    session.simulate(false);
+    session.pause();
     session.update();
     EXPECT(session.unsaved(), "cloth where there was none");
     session.markSaved();
@@ -1936,7 +1936,7 @@ TEST_CASE("unsaved is the document, what is hidden and frozen, the body's looks 
     REQUIRE(session.undo());
     session.update();
     EXPECT((!session.unsaved()), "undone, with the drape that was saved");
-    session.simulate(true);
+    session.play();
     frames(session, 2);
     EXPECT(session.unsaved(), "the cloth moved on");
     session.run(ResetCloth{});
@@ -1950,7 +1950,7 @@ TEST_CASE("a drape saved from a mesh made otherwise is carried over to the one m
     Pair two;
     two.start.doc.remove(two.seam);  // sewn, a finer panel would remesh its neighbour too
     Session session(two.start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     frames(session, 60);
     const SceneState left = session.state();
     Document finer = session.document();
@@ -1980,16 +1980,16 @@ TEST_CASE("an export is the panels where they are arranged until simulated, then
     const sim::Placement arranged = session.shownPositions();  // with no cloth, where the panels are arranged
     EXPECT(alike(verticesOf(session.obj()), arranged), "flat, where it is arranged");
 
-    session.simulate(true);
+    session.play();
     frames(session, 40);
-    session.simulate(false);
+    session.pause();
     session.update();
     const sim::Placement draped = session.cloth().positions;
     const double time = session.cloth().time;
     const std::vector<Vec3> written = verticesOf(session.obj());
     EXPECT(alike(written, draped), "as it hangs");
     EXPECT(!alike(written, arranged), "which is not where it started");
-    session.simulate(true);
+    session.play();
     verticesOf(session.obj());
     EXPECT(session.cloth().time == time, "exporting does not step the cloth");
 }
@@ -2019,13 +2019,13 @@ TEST_CASE("a draped cloth catches up with the pattern before it is exported") {
     for (const Threading threading : {Threading::OneStepPerAdvance, Threading::OwnThread}) {
         Skirt start;
         Session session(start.doc, threading);
-        session.simulate(true);
+        session.play();
         for (int i = 0; i < 1000 && (!session.clothShown() || session.cloth().time <= 0.2); ++i) {
             session.update();
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         REQUIRE(session.clothShown());
-        session.simulate(false);
+        session.pause();
         session.update();
         const std::size_t before = verticesOf(session.obj()).size();
         REQUIRE(tests::change(session, [&](Document& doc) { doc.set(start.length, Expr(70)); }));
@@ -2077,7 +2077,7 @@ TEST_CASE("another document's mesh is there as it is opened, so that Play starts
     const std::size_t shorter = session.mesh()->panels.front().points.size();
     session.open(other.doc);
     EXPECT((session.mesh()->panels.size() == 1 && session.mesh()->panels.front().points.size() > shorter), "before any frame");
-    session.simulate(true);
+    session.play();
     session.update();
     EXPECT((session.cloth().mesh && session.cloth().mesh->panels.front().points.size() == session.mesh()->panels.front().points.size()),
            "and the cloth is of it");

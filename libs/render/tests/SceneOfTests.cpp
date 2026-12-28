@@ -192,7 +192,7 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
            "the body is a shape");
     EXPECT((shape->normals.size() == shape->points.size() && !first.surfaces[1].shape), "with its normals; cloth is not one");
 
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 5; ++i) {
         session.update();
     }
@@ -384,7 +384,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     EXPECT((seams({}).empty() && seams({.seams = {seam}}).empty()), "a hidden seam has no lines, selected or not");
     session.setSeamShown(seam, true);
 
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 240; ++i) {
         session.update();
     }
@@ -399,7 +399,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     }
     EXPECT(moved, "which is not where the flat panels had it");
 
-    session.simulate(false);
+    session.pause();
     REQUIRE(session.run(session::SwitchSeam{seam, false}));
     session.update();
     EXPECT(seams({}).empty(), "a seam switched off has no lines");
@@ -423,7 +423,7 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     doc.arrange(right, Arrangement{.placed = true, .at = {20, 30, 0}});
     const SeamId seam = doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     session::Session session(doc, session::Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     session.update();
     // One stitched point held under the floor, where the one sewn to it cannot follow.
     const sim::Stitch stitch = session.cloth().mesh->stitches.front();
@@ -456,7 +456,7 @@ TEST_CASE("while the steps watch something, the cloth is coloured by it from coo
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     session.setClothWatched(sim::Watched::Tangled);
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 5; ++i) {
         session.update();
     }
@@ -492,7 +492,7 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
     session.setPanelShown(start.front, false);
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 20; ++i) {
         session.update();
     }
@@ -586,7 +586,7 @@ TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has
     EXPECT((!arranged.markers[0].rim && arranged.markers[0].radius > Marker{}.radius + 1.5),
            "a plain dot with no rim, bigger than a tape's end");
 
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 10; ++i) {
         session.update();
     }

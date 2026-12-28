@@ -843,7 +843,7 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 105.0 / (2 * pi) + 3}, .wrap = 340});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     onTheAvatar(session);
-    session.simulate(true);
+    session.play();
     // Until it is sewn and has hung under its own weight for a while: a skirt
     // still falling into place would move its waist by itself, whatever the change.
     frames(session, 2);
@@ -1495,7 +1495,7 @@ TEST_CASE(
     const PanelId red = doc.panels().back();
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     onTheAvatar(session);
-    session.simulate(true);
+    session.play();
     frames(session, 2);
     for (int frame = 0; frame < 1200 && session.cloth().sewing; ++frame) {
         session.update();
@@ -1612,11 +1612,11 @@ struct Hanging {
     Shape draped;
 
     void play(double seconds) {
-        session.simulate(true);
+        session.play();
         for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
             session.update();
         }
-        session.simulate(false);
+        session.pause();
         session.update();
     }
 
@@ -1919,11 +1919,11 @@ TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when 
         session.update();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 60; ++i) {
         session.update();
     }
-    session.simulate(false);
+    session.pause();
     session.update();
     const Shape hung = shapeOf(session);
     const auto moves = [&](const char* what) {
@@ -2006,7 +2006,7 @@ TEST_CASE("every scene kept beside this test opens and plays") {
 
             const sim::Placement start = session.shownPositions();
             const double before = session.cloth().time;
-            session.simulate(true);
+            session.play();
             for (int step = 0; step < 60; ++step) {
                 const auto problem = session.update();
                 EXPECT(!problem, problem.value_or(""));

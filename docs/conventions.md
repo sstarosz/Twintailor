@@ -12,6 +12,7 @@ with the reason stands above that one line.
 - `[[nodiscard]]` where dropping the result is a mistake: what the caller now owns or must end (`Edit`), and a problem that would
   go unseen. Not on every function that reads.
 - Few verbs, each doing one thing. Implementation is hidden in `src/` or in the `.cpp`.
+- No `bool` parameter that chooses what a function does: `play()` and `pause()`, not `run(bool)`.
 - Errors a caller must handle are `std::expected<T, std::string>`. `std::optional` and small structs, not out-parameters.
 - A `std::variant` or a table, not inheritance, where one will do.
 - No global or hidden state and no macros but the tests' `EXPECT`, `EXPECT_NEAR` and `EXPECT_THROWS`.

@@ -1018,7 +1018,11 @@ void MainWindow::connectParts() {
     connect(m_shelf->redo(), &QAction::triggered, this, [step] { step(&session::Session::redo, "redo"); });
     connect(m_shelf->simulate(), &QAction::toggled, this, [this](bool on) {
         const bool followed = m_session.simulating() == on;  // the button follows the session: the words are not for a hand that paused it
-        m_session.simulate(on);
+        if (on) {
+            m_session.play();
+        } else {
+            m_session.pause();
+        }
         // What a drag on the cloth does changes with Play and Pause.
         if (on && m_session.bodyProblem()) {
             say(QString::fromStdString(*m_session.bodyProblem()), true);

@@ -195,7 +195,7 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
     // side by side need less.
     const NoMemoryElsewhere failing(std::size_t{1} << 20U);
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     const std::optional<std::string> news = told(session);
     EXPECT((says(news, "avatar could not be made ready") && says(news, std::bad_alloc().what())), "told, and why");
     EXPECT((!session.update() && !session.update()), "once");
@@ -250,7 +250,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
     REQUIRE(session.meshesMade() == 1);
     {
         const NoMemoryElsewhere failing;
-        session.simulate(true);
+        session.play();
         const std::optional<std::string> news = told(session);
         EXPECT((says(news, "simulation stopped") && says(news, std::bad_alloc().what())), "told, and why");
         EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
@@ -258,7 +258,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
             EXPECT((!session.update()), "said once");
         }
     }
-    session.simulate(true);
+    session.play();
     for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().time <= 0.0); ++frame) {
         EXPECT((!session.update()), "nothing more to tell");
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -348,7 +348,7 @@ TEST_CASE("an error on the cloth's thread whose words cannot be kept is still sa
     }
     REQUIRE(session.meshesMade() == 1);
     const NoMemoryElsewhere failing(32, true);
-    session.simulate(true);
+    session.play();
     const std::optional<std::string> news = told(session);
     EXPECT((says(news, "simulation stopped") && says(news, "out of memory")), "told, in words that take no memory");
     EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
@@ -474,7 +474,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
     Square other;
     other.doc.set(other.width, Expr(70));
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     for (int frame = 0; frame < 5; ++frame) {
         session.update();
     }
@@ -795,7 +795,7 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     Session& session = band.session;
     band.waist(90);
     band.frame();
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 20; ++i) {
         band.frame();
     }
@@ -805,14 +805,14 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     band.frame();
     REQUIRE(band.copiedState().drape);
     const double atChange = band.copiedState().drape->time;
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 10; ++i) {
         band.frame();
     }
     EXPECT((band.copiedState().drape->time == atChange),
            "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
 
-    session.simulate(false);
+    session.pause();
     band.frame();
     band.frame();
     const double paused = session.cloth().time;
@@ -843,7 +843,7 @@ TEST_CASE("the cloth is copied when it rests while it plays") {
     Session& session = band.session;
     band.waist(90);
     band.frame();
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 1200 && !session.cloth().resting; ++i) {
         band.frame();
     }
@@ -1095,14 +1095,14 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     REQUIRE(session.preview(given, MovePanels{{panel}, {3.0, 0.0}}));
     session.cancel(given);
     REQUIRE((session.undo() && session.redo()));
-    session.simulate(true);
-    session.simulate(true);
+    session.play();
+    session.play();
     session.update();
     const Edit pull = session.begin();
     const Vec3 up = session.cloth().positions.front()[0] + Vec3{0, 0, 5};
     REQUIRE((session.preview(pull, PullCloth{panel, 0, up}) && session.preview(pull, PullCloth{panel, 0, up})));
     session.commit(pull);
-    session.simulate(false);
+    session.pause();
     session.setPanelShown(panel, false);
     session.setPanelShown(panel, false);
     session.setPanelActive(panel, false);

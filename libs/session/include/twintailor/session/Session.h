@@ -212,14 +212,15 @@ public:
     const std::vector<MeasurementId>& hiddenMeasurements() const;
 
     // ---- The cloth in motion ----
-    // Lets the cloth fall, or holds it where it is. It starts the first time,
+    // Lets the cloth fall. It starts the first time,
     // from where the panels are arranged. While a body is being worked out the
     // cloth waits, and what was asked is kept: it runs once the body is ready.
     // Play is an undo step: undo puts the cloth back as it hung before it, or
     // takes it off if there was none, and keeps the change made before it. In
     // the middle of an edit (a drag) it is no step of its own, and played again
     // with nothing done since the last Play it goes on in that one.
-    void simulate(bool on);
+    void play();
+    void pause();  // the cloth stays where it is
     bool simulating() const;
     // Whether there is cloth to show: started and not reset.
     bool clothShown() const;
