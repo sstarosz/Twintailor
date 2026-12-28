@@ -127,7 +127,7 @@ An operation is one step in a panel's chain (a `Rect`, a `Cut`, a `Mirror`). Eve
 
 ### The cloth and its solver
 
-`sim::Cloth` is one garment's cloth through its life: it is carried over when the
+`sim::Simulator` is one garment's cloth through its life: it is carried over when the
 pattern changes, brought back by undo, and keeps the drape of a panel that has no
 mesh for a while. How a step is worked out is a solver's, and each solver has a
 folder of its own in `libs/sim/src/`, with its own code and memory. The one
@@ -137,9 +137,9 @@ there is now is `xpbd::Solver`.
   and whether it is draped already) and, at each step, the
   `Environment`. It gives back where the cloth is and what `Step.h` names: the times of a
   step and what can be watched.
-- A solver never includes another solver's files, nor `Cloth.h`. What it may use
+- A solver never includes another solver's files, nor `Simulator.h`. What it may use
   of `libs/sim/src/` is what knows no solver: `Drape`, `Locator`, `Spread`.
-- Only `Cloth.cpp` names a solver.
+- Only `Simulator.cpp` names a solver.
 
 ## How data flows
 
@@ -147,7 +147,7 @@ there is now is `xpbd::Solver`.
                               │
                          sim::meshOf ──▶ ClothMesh ──arranged──▶ Placement
                                                                    │
-                                                              sim::Cloth (own thread)
+                                                              sim::Simulator (own thread)
                                                                    │
     session::Session keeps all of it in step with the document ◀───┘
                               │
@@ -247,7 +247,7 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
 
 ### Computing
 
-- **`evaluate`, `sim::meshOf`, `sim::Cloth` never throw** for a problem of the
+- **`evaluate`, `sim::meshOf`, `sim::Simulator` never throw** for a problem of the
   pattern. Problems are reported where they are (`Result::errors`,
   `SeamResult::problem`, `PanelMesh::problem`). Document verbs throw only for
   an unknown handle. Errors a caller must handle come back as
@@ -362,14 +362,14 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
   and preview, undo, redo, and what takes part. `Session` does it, in one place;
   a window only shows it. Pulling the cloth is no change.
 - **Draped cloth keeps its weight and friction** while new seams close
-  (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
+  (`sim::Simulator::draped`); the drapes kept for undo and the file say which cloth
   is draped. Of the rest, only pieces sewn to each other are held up, until their threads are drawn in.
 - **Nothing starts a panel's cloth again but Reset** (of some panels only, too: the others keep their drape), and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
   can come to, the newest 64), an avatar's
   drape too; an opened file hangs its saved drape. A panel with no cloth for a
-  while (`PanelMesh::problem`) keeps its drape in `sim::Cloth` and takes it
+  while (`PanelMesh::problem`) keeps its drape in `sim::Simulator` and takes it
   back. Pulling the cloth and Reset change no document, and each is an undo
   step of its own (`Editor::addStep`): a state that Reset left with no cloth
   comes back with none.

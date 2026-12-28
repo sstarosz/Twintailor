@@ -81,7 +81,7 @@ Arrangement mirrored(const Arrangement& arrangement);
 // A whole draped panel carried through space, as when its arrangement is
 // changed while it hangs: turned about where its anchor stood, then taken to
 // where the anchor stands now. Its drape is kept. A motion cannot bend, so a
-// new wrap is not part of it: Cloth::continued sees to that.
+// new wrap is not part of it: Simulator::continued sees to that.
 //
 //   const sim::Motion motion{.before = was, .after = now};
 //   Vec3 there = motion(here);
@@ -132,7 +132,7 @@ struct Moved {
 // so the cloth beside goes with them and its shape is kept nearly; none is
 // longer than 15 cm and the gap. Its Arrangement stays as it is.
 //
-// Panels arranged in exactly one place are left in it here: Cloth starts them a layer apart.
+// Panels arranged in exactly one place are left in it here: the Simulator starts them a layer apart.
 Placement arranged(const Document& doc,
                    const ClothMesh& cloth);
 

@@ -121,7 +121,7 @@ struct PanelMesh {
     std::vector<Hinge> hinges{};
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: `apartWhenTouching`
     // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
-    // takes more sub-steps (Cloth::substeps).
+    // takes more sub-steps (Simulator::substeps).
     double particleDistance = defaultParticleDistance;
     // Its fabric's, as Fabric has them.
     double thickness = Fabric{}.thickness;

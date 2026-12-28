@@ -15,7 +15,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
@@ -62,7 +62,7 @@ TEST_CASE("a surface read from OBJ text is a body") {
     doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     double deepest = 1e9;
     for (int i = 0; i < 180; ++i) {
         cloth.step(body);

@@ -2,7 +2,7 @@ twintailor_library(sim
     SOURCES
         src/AvatarImport.cpp
         src/Body.cpp
-        src/Cloth.cpp
+        src/Simulator.cpp
         src/Export.cpp
         src/Layout.cpp
         src/Locator.cpp

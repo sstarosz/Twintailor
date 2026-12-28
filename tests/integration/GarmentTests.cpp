@@ -36,7 +36,7 @@
 #include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
@@ -97,7 +97,7 @@ TEST_CASE("a sewn tube stays on the hips") {
     const double hipLine = project::avatarHips;
     doc.arrange(band, Arrangement{.placed = true, .at = {0, waistLine + 2, 80.0 / (2 * pi)}, .wrap = 358});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     run(cloth, body, 5.0);
     double lowest = 1e9;
     double highest = -1e9;
@@ -124,7 +124,7 @@ TEST_CASE("a sewn tube stays on the hips") {
     EXPECT((cloth.fastest() < 10.0), "and it has settled");
 
     // The same every time.
-    Cloth again(mesh, arranged(doc, mesh));
+    Simulator again(mesh, arranged(doc, mesh));
     run(again, body, 5.0);
     EXPECT((length(again.positions()[0][7] - cloth.positions()[0][7]) == 0.0), "the same input gives exactly the same motion");
 }
@@ -138,7 +138,7 @@ void expectTrousersToHang(const Document& doc) {
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 6);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -240,7 +240,7 @@ void expectTheShirtOverTheTrousers(const Document& doc,
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == trousers + 6);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -308,7 +308,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     EXPECT((crossings(mesh, cloth.positions()) == 0), "its pieces start clear of each other");
     const Body& body = project::avatar();
     run(cloth, body, 4.0);
@@ -362,7 +362,7 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 2);  // a stocking for each leg
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto heights = [&] {
         double low = 1e9;
@@ -560,7 +560,7 @@ TEST_CASE(
 
     const ClothMesh mesh = meshOf(made.doc, shapes, {.particleDistance = 2_cm});
     REQUIRE((mesh.panels.size() == 4 && !mesh.stitches.empty()));
-    const Cloth cloth(mesh, arranged(made.doc, mesh));
+    const Simulator cloth(mesh, arranged(made.doc, mesh));
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto& at = cloth.positions()[p];
         Vec3 normal{};
@@ -594,7 +594,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm",
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 4);  // front, back, left sleeve, right sleeve
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -642,7 +642,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -886,7 +886,7 @@ TEST_CASE("a tapered stocking sews shut round a leg with no particle left throug
     doc.add(Seam::between({stocking, rect.left()}, {stocking, rect.right()}));
     doc.arrange(stocking, Arrangement{.placed = true, .at = {10.4, 42, 6.8}, .tilt = 7, .wrap = 350});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {
         double widest = 0.0;
@@ -984,7 +984,7 @@ TEST_CASE(
     const ClothMesh mesh = meshOf(doc, shapes);
     EXPECT((std::ranges::none_of(mesh.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{}; })),
            "every stitch is a seam's: none holds a pleat");
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 12.0);
     double widest = 0.0;
@@ -1023,7 +1023,7 @@ TEST_CASE(
             }
         }
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
-        Cloth cloth(mesh, arranged(doc, mesh));
+        Simulator cloth(mesh, arranged(doc, mesh));
         const Body& body = project::avatar();
         const auto nearestToBody = [&] {
             double nearest = 1e9;
@@ -1076,7 +1076,7 @@ TEST_CASE(
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);
     const Placement start = arranged(doc, mesh);
-    Cloth cloth(mesh, start);
+    Simulator cloth(mesh, start);
     const Body& body = project::avatar();
     run(cloth, body, 10.0);
     double widest = 0.0;
@@ -1130,7 +1130,7 @@ TEST_CASE("the flared pleated skirt sample with its pleats stitched down comes t
             }
         }
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
-        Cloth cloth(mesh, arranged(doc, mesh));
+        Simulator cloth(mesh, arranged(doc, mesh));
         // Where a particle of the front's waist is round the body, in degrees.
         const auto round = [&] {
             const Vec3 p = cloth.positions()[1][0];
@@ -1239,7 +1239,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {
         double widest = 0.0;
@@ -1431,7 +1431,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 11.0);
     // Its pleats twitch now and then: the fastest it moves is looked for through a whole second, not at one moment.
     double fastest = 0.0;
@@ -1454,7 +1454,7 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;

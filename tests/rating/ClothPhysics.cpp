@@ -42,7 +42,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;
@@ -212,7 +212,7 @@ public:
             m_body.floor = sim::noGround;
         }
         into.body = setup.body;
-        m_cloth = std::make_unique<sim::Cloth>(m_mesh, start);
+        m_cloth = std::make_unique<sim::Simulator>(m_mesh, start);
         for (const uint32_t p : setup.pinned) {
             for (uint32_t i = 0; i < start[p].size(); ++i) {
                 m_cloth->pin(p, i);
@@ -242,7 +242,7 @@ public:
                 worn.push_back(p);
             }
         }
-        m_cloth = std::make_unique<sim::Cloth>(sim::Cloth::resumed(m_mesh, m_cloth->positions(), m_cloth->time(), false, worn));
+        m_cloth = std::make_unique<sim::Simulator>(sim::Simulator::resumed(m_mesh, m_cloth->positions(), m_cloth->time(), false, worn));
     }
     const std::vector<Vec3>& at(uint32_t panel) const { return m_cloth->positions()[panel]; }
     Vec3 middleOf(uint32_t panel) const {
@@ -286,7 +286,7 @@ public:
     const std::vector<std::vector<Vec2>>& flat() const { return m_flat; }  // each panel's particles, from the middle of its pattern
     const sim::Body& body() const { return m_body; }
     void setBody(sim::Body body) { m_body = std::move(body); }
-    sim::Cloth& cloth() const { return *m_cloth; }
+    sim::Simulator& cloth() const { return *m_cloth; }
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
     double raised() const { return m_raised; }
     void raise(double by) { m_raised = by; }
@@ -334,7 +334,7 @@ private:
     sim::ClothMesh m_mesh;
     std::vector<std::vector<Vec2>> m_flat;
     sim::Body m_body;
-    std::unique_ptr<sim::Cloth> m_cloth;
+    std::unique_ptr<sim::Simulator> m_cloth;
     int m_held = -1;
     double m_raised = 0.0;
 };

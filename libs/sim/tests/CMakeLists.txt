@@ -1,7 +1,7 @@
 twintailor_unit_tests(sim HAS_SLOW SOURCES
     AvatarImportTests.cpp
     BodyTests.cpp
-    ClothTests.cpp
+    SimulatorTests.cpp
     ExportTests.cpp
     LayoutTests.cpp
     LocatorTests.cpp

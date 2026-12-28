@@ -11,7 +11,7 @@
 #include "twintailor/session/Offers.h"
 #include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 
 class QCheckBox;
 class QComboBox;

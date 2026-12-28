@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor::sim {

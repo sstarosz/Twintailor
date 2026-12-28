@@ -16,7 +16,7 @@
 
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/Environment.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor::session {
@@ -27,17 +27,17 @@ struct ClothNews {
     std::uint64_t cloth = 0;                     // goes up with every start(), resume(), restore() and stop()
     std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
     sim::Placement positions;
-    sim::Going going;     // what it goes on with (sim::Cloth::going)
+    sim::Going going;     // what it goes on with (sim::Simulator::going)
     double time = 0.0_s;  // cloth time so far
     bool sewing = false;
-    std::vector<std::uint32_t> draped;  // the mesh's panels whose cloth is draped (sim::Cloth::draped)
-    std::vector<sim::OpenSeam> open;    // the seams that could not close (sim::Cloth::openSeams)
+    std::vector<std::uint32_t> draped;  // the mesh's panels whose cloth is draped (sim::Simulator::draped)
+    std::vector<sim::OpenSeam> open;    // the seams that could not close (sim::Simulator::openSeams)
     bool failed = false;                // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
     std::string problem;                // that error's words, if it was one (out of memory)
     sim::StepTimes step;                // how long the latest step took to work out, part by part
     std::uint64_t steps = 0;            // goes up with every step, of any cloth
     sim::Watched watching = sim::Watched::Nothing;  // as set by SimulationController::setWatched
-    std::vector<std::vector<float>> watched;        // and what the latest step tells of it (sim::Cloth::watched); empty when nothing
+    std::vector<std::vector<float>> watched;        // and what the latest step tells of it (sim::Simulator::watched); empty when nothing
     // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
     // second none of it ended further than SimulationController::stillWithin from where it was. Never while seams are
     // drawn shut or the cloth is held.
@@ -103,14 +103,14 @@ public:
 
     // ---- Scene interaction ----
 
-    // Takes hold of a particle and leads it to `to` (see sim::Cloth::hold);
+    // Takes hold of a particle and leads it to `to` (see sim::Simulator::hold);
     // called again, leads it somewhere else. A new mesh ends the hold. While
     // it is held the cloth runs, also while paused.
     void hold(std::uint32_t panel,
               std::uint32_t point,
               Vec3 to);
     void letGo();
-    // The panels that take no part and those that are frozen (see sim::Cloth::leaveOut); the others move.
+    // The panels that take no part and those that are frozen (see sim::Simulator::leaveOut); the others move.
     // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels,
                   std::vector<PanelId> frozen = {});
@@ -156,14 +156,14 @@ private:
     struct Ready {  // prepare()'s
         std::shared_ptr<const sim::ClothMesh> mesh;
         sim::Environment environment;
-        sim::Cloth cloth;
+        sim::Simulator cloth;
         Ahead ahead;
     };
 
     // ---- Simulation lifecycle ----
 
     // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
-    void take(sim::Cloth cloth,
+    void take(sim::Simulator cloth,
               std::shared_ptr<const sim::ClothMesh> mesh,
               std::optional<Held> held = std::nullopt,
               std::optional<Ahead> ahead = std::nullopt);
@@ -185,7 +185,7 @@ private:
 
     // ---- Scene interaction ----
 
-    void leaveThemOut(sim::Cloth& cloth,
+    void leaveThemOut(sim::Simulator& cloth,
                       const sim::ClothMesh& mesh,
                       const std::atomic<bool>* stop = nullptr) const;
 
@@ -197,7 +197,7 @@ private:
 
     void publish();
     void tell(ClothNews& into,
-              const sim::Cloth& cloth) const;
+              const sim::Simulator& cloth) const;
 
     const Threading m_threading;
     bool m_exists = false;
@@ -205,7 +205,7 @@ private:
     std::shared_ptr<std::atomic<bool>> m_calledOff;  // whether the latest prepare() is
 
     // The cloth's own things: touched only by whoever runs the cloth.
-    std::optional<sim::Cloth> m_cloth;
+    std::optional<sim::Simulator> m_cloth;
     std::optional<Ahead> m_ahead;  // of m_cloth, until its first step or until something else is to happen to it first
     std::optional<Ready> m_ready;
     std::shared_ptr<const sim::ClothMesh> m_mesh;

@@ -15,7 +15,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
@@ -238,7 +238,7 @@ inline std::size_t skinThrough(ClothMesh mesh,
     return through.size();
 }
 
-inline void run(Cloth& cloth,
+inline void run(Simulator& cloth,
                 const Body& body,
                 double seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {

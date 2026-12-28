@@ -18,7 +18,7 @@ struct OpenSeam {
                            const OpenSeam&) = default;
 };
 
-// The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
+// The parts a step is worked out in, for finding what is slow (Simulator::lastStep).
 enum class StepPart : std::uint8_t {
     Start,        // the body's distance to each particle, what was put inside it brought out, each length's share
     Boxes,        // how far the cloth moved since the search for cloth near cloth, and if that is too far, new boxes round its parts
@@ -71,7 +71,7 @@ constexpr const StepGroup* groupOf(StepPart part) {
     return nullptr;
 }
 
-// What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
+// What a step can tell of each particle, to see where on the cloth its work is (Simulator::watched).
 enum class Watched : std::uint8_t {
     Nothing,
     PairsLookedAt,    // how many of the pairs of cloth near cloth that the latest search listed it is in: where the search is slow

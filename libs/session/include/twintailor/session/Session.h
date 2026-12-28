@@ -188,12 +188,12 @@ public:
     bool panelShown(PanelId panel) const;
     const std::vector<PanelId>& hiddenPanels() const;
     // A deactivated panel takes no part in the cloth: it stays where it is,
-    // nothing touches it and its seams hold nothing (see sim::Cloth::leaveOut).
+    // nothing touches it and its seams hold nothing (see sim::Simulator::leaveOut).
     void setPanelActive(PanelId panel,
                         bool active);
     bool panelActive(PanelId panel) const;
     const std::vector<PanelId>& inactivePanels() const;
-    // A frozen panel stands where it is, and other cloth rests on it (see sim::Cloth::leaveOut). It is one or the
+    // A frozen panel stands where it is, and other cloth rests on it (see sim::Simulator::leaveOut). It is one or the
     // other: freezing a deactivated panel activates it, and deactivating a frozen one ends its freeze.
     void setPanelFrozen(PanelId panel,
                         bool frozen);

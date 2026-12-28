@@ -33,7 +33,7 @@
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/render/SceneOf.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "twintailor/ui/ValueLine.h"

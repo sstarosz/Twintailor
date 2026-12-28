@@ -3,7 +3,7 @@
 // shape, are pulled together along seams and rest on the body and the floor.
 //
 //   sim::ClothMesh mesh = sim::meshOf(doc, shapes);
-//   sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+//   sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
 //   cloth.step(environment);          // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
@@ -61,19 +61,19 @@ struct Going {
     std::vector<std::vector<Vec3>> skinFoundAt{};
 };
 
-class Cloth {
+class Simulator {
 public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
     // Any thread may set `stop`, as for step(): it is soon over then too, and the cloth good for nothing but to be thrown away.
-    Cloth(const ClothMesh& mesh,
-          const Placement& start,
-          const std::atomic<bool>* stop = nullptr);
-    Cloth(const Cloth& other);
-    Cloth& operator=(const Cloth& other);
-    Cloth(Cloth&&) noexcept;
-    Cloth& operator=(Cloth&&) noexcept;
-    ~Cloth();
+    Simulator(const ClothMesh& mesh,
+              const Placement& start,
+              const std::atomic<bool>* stop = nullptr);
+    Simulator(const Simulator& other);
+    Simulator& operator=(const Simulator& other);
+    Simulator(Simulator&&) noexcept;
+    Simulator& operator=(Simulator&&) noexcept;
+    ~Simulator();
 
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, going on as `going` says, `time` seconds on. With
@@ -81,17 +81,17 @@ public:
     // and the panels in `draped` (see draped()) keep their weight and friction
     // meanwhile. Sewn, and with no list given, all of it counts as draped; one
     // that a list leaves out never hung, and is sewn when it first takes part.
-    static Cloth resumed(const ClothMesh& mesh,
-                         const Placement& positions,
-                         double time,
-                         bool sewn,
-                         const std::vector<uint32_t>& draped,
-                         const Going& going = {});
-    static Cloth resumed(const ClothMesh& mesh,
-                         const Placement& positions,
-                         double time,
-                         bool sewn,
-                         const Going& going = {});
+    static Simulator resumed(const ClothMesh& mesh,
+                             const Placement& positions,
+                             double time,
+                             bool sewn,
+                             const std::vector<uint32_t>& draped,
+                             const Going& going = {});
+    static Simulator resumed(const ClothMesh& mesh,
+                             const Placement& positions,
+                             double time,
+                             bool sewn,
+                             const Going& going = {});
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again; seams closed there stay closed.
@@ -111,11 +111,11 @@ public:
     // crosses itself, or it is too large) keeps what it last had, through any
     // number of changes, moved along if the panel is, and takes it back, at
     // rest, when it has a mesh again.
-    static Cloth continued(const ClothMesh& mesh,
-                           const Placement& arrangedNow,
-                           const Cloth& before,
-                           const ClothMesh& beforeMesh,
-                           const std::vector<Moved>& moved = {});
+    static Simulator continued(const ClothMesh& mesh,
+                               const Placement& arrangedNow,
+                               const Simulator& before,
+                               const ClothMesh& beforeMesh,
+                               const std::vector<Moved>& moved = {});
 
     // Holds a particle where it is now, for good; a hand that has hold of it
     // lets go. `panel` indexes the mesh's panels.
@@ -201,10 +201,10 @@ private:
         bool draped = false;
     };
 
-    explicit Cloth(std::unique_ptr<xpbd::Solver> solver);
+    explicit Simulator(std::unique_ptr<xpbd::Solver> solver);
     // continued() for the mesh this cloth was made of, its panels only carried through space.
-    Cloth carried(const ClothMesh& mesh,
-                  const std::vector<Moved>& moved) const;
+    Simulator carried(const ClothMesh& mesh,
+                      const std::vector<Moved>& moved) const;
 
     std::unique_ptr<xpbd::Solver> m_solver;  // never none, but in a cloth that was moved from
     std::vector<Waiting> m_waiting;

@@ -40,7 +40,7 @@
 #include "twintailor/session/SimulationController.h"
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/AvatarImport.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -595,7 +595,7 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
-    sim::Cloth cloth(mesh, start, {.collidesWithItself = false});  // the lists of cloth near cloth grow too, as it folds
+    sim::Simulator cloth(mesh, start, {.collidesWithItself = false});  // the lists of cloth near cloth grow too, as it folds
     for (int step = 0; step < 10; ++step) {
         cloth.step(on);
     }
@@ -615,7 +615,7 @@ TEST_CASE("cloth that falls into a heap asks for no memory after its first step,
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, at.y + 1.0, 0.01 * at.x});  // upright
     }
-    sim::Cloth cloth(mesh, start);
+    sim::Simulator cloth(mesh, start);
     cloth.step(sim::Body{});
     const long before = askedByAll;
     for (int step = 0; step < 120; ++step) {
@@ -634,9 +634,9 @@ TEST_CASE(
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
-    std::array<sim::Cloth, 2> cloths{sim::Cloth(mesh, start), sim::Cloth(mesh, start)};
+    std::array<sim::Simulator, 2> cloths{sim::Simulator(mesh, start), sim::Simulator(mesh, start)};
     const auto bothGo = [&](int steps) {
-        const auto go = [&, steps](sim::Cloth& cloth) {
+        const auto go = [&, steps](sim::Simulator& cloth) {
             const sim::Body nothing;
             for (int step = 0; step < steps; ++step) {
                 cloth.step(nothing);
@@ -661,7 +661,7 @@ TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for 
         doc.arrange(panel, Arrangement{.placed = true, .at = {at, 20.0 + at, at}, .tilt = 80.0 + at});
     }
     const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
-    sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+    sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
     const auto asksIn = [&](int steps) {
         const long before = askedByAll;
         for (int step = 0; step < steps; ++step) {
@@ -1232,7 +1232,7 @@ TEST_CASE("cloth that is worn asks for no memory from step to step",
     for (const int sample : {11, 15}) {  // pleats, and garments over each other
         const Document doc = samples()[static_cast<std::size_t>(sample - 1)].build();
         const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
-        sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+        sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
         for (int step = 0; step < 120; ++step) {
             cloth.step(project::avatar());
         }

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 
 namespace twintailor::session {
 

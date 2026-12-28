@@ -45,7 +45,7 @@ void SimulationController::start(std::shared_ptr<const sim::ClothMesh> mesh,
             return;
         }
         ready.reset();
-        sim::Cloth cloth(*mesh, arranged);
+        sim::Simulator cloth(*mesh, arranged);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -63,8 +63,8 @@ void SimulationController::resume(std::shared_ptr<const sim::ClothMesh> mesh,
           environment = std::move(environment), draped = std::move(draped), going = std::move(going)]() mutable {
         m_made = asked;
         m_environment = std::move(environment);
-        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped, going)
-                                  : sim::Cloth::resumed(*mesh, positions, time, !sewing, going);
+        sim::Simulator cloth = draped ? sim::Simulator::resumed(*mesh, positions, time, !sewing, *draped, going)
+                                      : sim::Simulator::resumed(*mesh, positions, time, !sewing, going);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -82,8 +82,8 @@ void SimulationController::restore(std::shared_ptr<const sim::ClothMesh> mesh,
             publish();  // it failed before this was taken: told of under the new number, or never heard
             return;
         }
-        sim::Cloth cloth = draped ? sim::Cloth::resumed(*mesh, positions, time, !sewing, *draped, going)
-                                  : sim::Cloth::resumed(*mesh, positions, time, !sewing, going);
+        sim::Simulator cloth = draped ? sim::Simulator::resumed(*mesh, positions, time, !sewing, *draped, going)
+                                      : sim::Simulator::resumed(*mesh, positions, time, !sewing, going);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -100,7 +100,7 @@ void SimulationController::follow(std::shared_ptr<const sim::ClothMesh> mesh,
             stepBack();
             // The same mesh, its panels only carried: the same particle can be held still.
             const std::optional<Held> held = mesh == m_mesh ? m_held : std::nullopt;
-            sim::Cloth cloth = sim::Cloth::continued(*mesh, arranged, *m_cloth, *m_mesh, moved);
+            sim::Simulator cloth = sim::Simulator::continued(*mesh, arranged, *m_cloth, *m_mesh, moved);
             take(std::move(cloth), std::move(mesh), held);
         },
         kind);
@@ -117,7 +117,7 @@ void SimulationController::stop() {
     });
 }
 
-void SimulationController::take(sim::Cloth cloth,
+void SimulationController::take(sim::Simulator cloth,
                                 std::shared_ptr<const sim::ClothMesh> mesh,
                                 std::optional<Held> held,
                                 std::optional<Ahead> ahead) {
@@ -384,7 +384,7 @@ void SimulationController::leaveOut(std::vector<PanelId> panels,
 }
 
 // Tells a cloth which of its mesh's panels take no part, and which are frozen.
-void SimulationController::leaveThemOut(sim::Cloth& cloth,
+void SimulationController::leaveThemOut(sim::Simulator& cloth,
                                         const sim::ClothMesh& mesh,
                                         const std::atomic<bool>* stop) const {
     const auto inMesh = [&mesh](const std::vector<PanelId>& panels) {
@@ -421,7 +421,7 @@ void SimulationController::prepare(std::shared_ptr<const sim::ClothMesh> mesh,
             return;
         }
         try {
-            sim::Cloth cloth(*mesh, arranged, off.get());
+            sim::Simulator cloth(*mesh, arranged, off.get());
             if (*off) {
                 return;
             }
@@ -483,7 +483,7 @@ void SimulationController::setWatched(sim::Watched watched) {
 }
 
 void SimulationController::tell(ClothNews& into,
-                                const sim::Cloth& cloth) const {
+                                const sim::Simulator& cloth) const {
     into.positions = cloth.positions();
     cloth.going(into.going);
     into.time = cloth.time();

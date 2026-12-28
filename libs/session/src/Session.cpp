@@ -21,7 +21,7 @@
 #include "twintailor/core/Find.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/SimulationController.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Export.h"
 #include "AvatarBody.h"
 #include "ClothMesher.h"
@@ -974,8 +974,8 @@ void Session::hang(const SavedDrape& drape) {
     if (otherwise.empty()) {
         going.lookedForParts = drape.lookedForParts;
     } else {
-        const sim::Cloth old = sim::Cloth::resumed(then, thenAt, drape.time, true, thenGoing);
-        const sim::Cloth carried = sim::Cloth::continued(*mesh, mesher.arranged(), old, then);
+        const sim::Simulator old = sim::Simulator::resumed(then, thenAt, drape.time, true, thenGoing);
+        const sim::Simulator carried = sim::Simulator::continued(*mesh, mesher.arranged(), old, then);
         sim::Going carriedGoing;
         carried.going(carriedGoing);
         for (const std::size_t p : otherwise) {

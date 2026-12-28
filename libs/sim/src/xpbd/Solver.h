@@ -569,7 +569,7 @@ private:
     std::vector<double> m_part;  // and how much of that it may
 };
 
-// What each of these is for is said at Cloth, which hands them on.
+// What each of these is for is said at Simulator, which hands them on.
 class Solver {
 public:
     Solver(const ClothMesh& mesh,
