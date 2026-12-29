@@ -131,6 +131,7 @@ struct Case {
     std::vector<Moment> film{};
     std::vector<std::size_t> pinned{};   // the points that are held where they are
     std::vector<std::size_t> creased{};  // the points along a crease
+    bool ground = false;                 // it has a floor, at height 0
     BodySurface body{};
     std::vector<std::vector<Vec3>> right{};  // lines drawn where the cloth should be
     bool lost = false;                       // a place of it is no number: then no answer of it is worth anything
@@ -224,6 +225,7 @@ public:
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
         }
         m_environment.ground.enabled = setup.ground;
+        into.ground = setup.ground;
         if (!setup.body.points.empty()) {
             setBody(sim::bodyFrom(setup.body));
         }
@@ -4370,14 +4372,17 @@ Case onTheFloor(OnFloor what,
         .properties = what == OnFloor::Dragged ? Properties{Property::Rest, Property::Hand} : Properties{Property::Rest},
         .added = fundamentalsAdded,
         .says =
-            what == OnFloor::Laid ? "The sheet lies flat on the floor and nothing touches it for 3 s. It should not move at all."
+            what == OnFloor::Laid
+                ? "The sheet lies flat on the floor, 3 mm above it, which is as far as the floor keeps cloth off by its setting. Nothing touches it for 3 s. It should not move at all, and not sink."
             : what == OnFloor::Dropped
                 ? "The sheet is let go flat, 20 cm above the floor. It should land where it was dropped, in the dashed square, and lie still and flat."
                 : "A hand takes the middle of one edge and drags the sheet 20 cm over the floor in half a second, then lets go at once. The whole sheet should have come with the hand, and stop by its friction: it slides on no further than a block with that speed and friction would."};
     constexpr double side = 20.0;
     constexpr double pulled = 20.0;
     constexpr double speed = 40.0;
-    const Laid laid{{0, what == OnFloor::Dropped ? 20.0 : 0.4, 0}, {1, 0, 0}, {0, 0, -1}};
+    // Cloth lies as far above the floor as the floor keeps it off, which is a setting.
+    const double lies = cloth::Ground{}.clearance;
+    const Laid laid{{0, what == OnFloor::Dropped ? 20.0 : lies, 0}, {1, 0, 0}, {0, 0, -1}};
     Setup setup;
     setup.ground = true;
     setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
@@ -4387,7 +4392,7 @@ Case onTheFloor(OnFloor what,
     if (what == OnFloor::Dragged) {
         bench.step(30);
         const Vec3 lay = bench.middleOf(0);
-        const uint32_t point = bench.nearest(0, {side / 2.0, 0.4, 0});
+        const uint32_t point = bench.nearest(0, {side / 2.0, lies, 0});
         const Vec3 from = bench.at(0)[point];
         bench.hold(static_cast<int>(point));
         const int moving = static_cast<int>(std::lround(pulled / speed * 60.0));
@@ -4409,12 +4414,17 @@ Case onTheFloor(OnFloor what,
     double moved = 0.0;
     double sideways = 0.0;
     double highest = 0.0;
+    double lowest = lies;
     for (std::size_t i = 0; i < before.size(); ++i) {
         const Vec3 at = bench.at(0)[i];
         const Vec3 began = flatAt(laid)(bench.flat()[0][i]);
         moved = std::max(moved, length(at - before[i]));
         sideways = std::max(sideways, length(Vec3{at.x - began.x, 0, at.z - began.z}));
         highest = std::max(highest, at.y);
+        lowest = std::min(lowest, at.y);
+        if (what == OnFloor::Laid) {
+            sideways = std::max(sideways, length(at - began));
+        }
     }
     if (what == OnFloor::Dragged) {
         made.asked.push_back({"way its middle came with the hand", pulled, comes.x, 2, "cm"});
@@ -4426,11 +4436,13 @@ Case onTheFloor(OnFloor what,
                               .unit = "cm",
                               .atMost = true});
     } else {
-        made.asked.push_back(
-            {"furthest a place of it is from where it began, on the floor", 0, sideways * 10.0, what == OnFloor::Laid ? 1.0 : 10.0, "mm"});
-        made.right.push_back(outline({{0, 0.4, 0}, laid.across, laid.up}, side, side));
+        made.asked.push_back({what == OnFloor::Laid ? "furthest a place of it is from where it began"
+                                                    : "furthest a place of it is from where it began, along the floor",
+                              0, sideways * 10.0, what == OnFloor::Laid ? 0.1 : 10.0, "mm"});
+        made.right.push_back(outline({{0, lies, 0}, laid.across, laid.up}, side, side));
     }
-    made.asked.push_back({"highest place of it at the end, above where it lies flat", 0, std::max(0.0, highest - 0.5) * 10.0, 3, "mm"});
+    made.asked.push_back({"highest place of it at the end, above where it lies flat", 0, std::max(0.0, highest - lies) * 10.0, 3, "mm"});
+    made.asked.push_back({"deepest it is under where it lies flat", 0, std::max(0.0, lies - lowest) * 10.0, 0.1, "mm"});
     made.asked.push_back({"way it moved in the last half second", 0, moved * 10.0, 1, "mm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     askCrossings(made, bench);
@@ -5258,6 +5270,7 @@ void writeJson(std::ostream& out,
         out << ",\"hand\":", each(c.film, [&](const Moment& m) { out << m.hand; });
         out << ",\"pinned\":", each(c.pinned, [&](std::size_t p) { out << p; });
         out << ",\"creased\":", each(c.creased, [&](std::size_t p) { out << p; });
+        out << ",\"ground\":" << (c.ground ? "true" : "false");
         out << ",\"crossing\":", each(c.film, [&](const Moment& m) { each(m.crossing, [&](std::size_t t) { out << t; }); });
         out << ",\"frames\":", film(c.film);
         out << ",\"right\":", each(c.right, points);

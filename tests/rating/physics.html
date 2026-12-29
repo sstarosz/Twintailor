@@ -172,6 +172,9 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
     const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light),held=pinColour.map(x=>x*light),folds=creaseColour.map(x=>x*light);p.forEach((v,n)=>data.push(...v,...(edge&&pinned.has(tris[i+n])?held:edge&&creased.has(tris[i+n])?folds:m),n===0?1:0,n===1?1:0,edge))}};
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
   add(body,c.bodyTriangles,()=>[105,113,126],0);
+  // The floor, at height 0, as far as the cloth reaches and half as far again.
+  if(c.ground){const [low,high]=c.floor??=boxOf(c.frames.flatMap(each=>pointsOf(each))),far=Math.max(high[0]-low[0],high[2]-low[2])*.75,x=(low[0]+high[0])/2,z=(low[2]+high[2])/2;
+   add([x-far,0,z-far,x+far,0,z-far,x+far,0,z+far,x-far,0,z+far],[0,1,2,0,2,3],()=>[60,62,66],0)}
   const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
   // Folds show best where the cloth is cut across them: half of it is left out, closer by.
   const tris=c.triangles;
