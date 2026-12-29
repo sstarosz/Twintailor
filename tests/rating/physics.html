@@ -74,7 +74,9 @@ const groups=[
 ["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat."],
 ["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks."],
 ["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight."],
-["rest","Rests, and the same each time","Still cloth stays still whatever happens elsewhere, and the same start gives the same drape."]];
+["rest","Comes to rest","Cloth that was moved swings out, loses its energy and hangs still."],
+["alone","Cloth leaves other cloth alone","What happens to one cloth changes nothing in another that it does not touch."],
+["same","The same each time","The same start gives the same drape, to the last digit."]];
 const groupOf=c=>c.group;
 const titleOf=id=>groups.find(([g])=>g===id)?.[1]??id;
 // A set-up that ends by chance: a hair more or less between particles, and the cloth goes another way. One size of it says

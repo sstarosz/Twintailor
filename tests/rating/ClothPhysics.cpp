@@ -53,11 +53,11 @@ constexpr double gravity = 981.0;                                  // cm/s²
 constexpr double airDrag = cloth::Environment{}.airDragPerSecond;  // what the solver takes of a speed each second
 constexpr const char* usualSizes = "2,1";                          // cm between particles
 constexpr double seamGathers = 1000.0;                             // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
-constexpr double drawnIn = 25.0;                                   // cm/s: how fast a seam closes at least (seamSpeed in the solver)
-constexpr int framesShown = 30;                                    // of cloth that moves slowly; more are kept while it moves fast
-constexpr double movesAFrame = 1.0;                                // cm: the way of any particle after which the next frame is kept
-constexpr double hardlyMoves = 0.05;                               // cm: cloth that has moved less than this shows nothing new
-constexpr double kept = 100.0;  // places are kept for the page in tenths of a mm: layers lie half a mm apart
+constexpr double drawnIn = 25.0;      // cm/s: how fast a seam closes at least, a rule of ours, to be a setting of the solver
+constexpr int framesShown = 30;       // of cloth that moves slowly; more are kept while it moves fast
+constexpr double movesAFrame = 1.0;   // cm: the way of any particle after which the next frame is kept
+constexpr double hardlyMoves = 0.05;  // cm: cloth that has moved less than this shows nothing new
+constexpr double kept = 100.0;        // places are kept for the page in tenths of a mm: layers lie half a mm apart
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
 // The time of what never came about: it is worth no points, and the page says "never".
@@ -341,7 +341,6 @@ public:
     double fastest() const { return m_last.largestMove / cloth::SolverSettings{}.stepSeconds; }  // cm per second, over the last step
     bool sound() const { return m_last.finite; }
     // TODO(refactor/solver): the world does not say yet whether its seams are still closing.
-    bool sewing() const { return false; }
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
     double raised() const { return m_raised; }
     void raise(double by) { m_raised = by; }
@@ -1708,7 +1707,9 @@ Case meeting(bool band,
         .says =
             folded != 0.0
                 ? "Two pieces are sewn to each other with a fold, and both to a band above them, which is held. No hole may stay where the three meet, and at its lower end the seam should be folded to the side it asks: right beside it nearly as far, and less further off, as the band above holds the pieces flat."
-                : "The pieces are sewn together, all seams at once, and the upper ones are held at their upper edge. No hole may stay where the corners meet, and all should hang flat in the dashed outlines."};
+            : band
+                ? "Two pieces are sewn to each other and both to a band above them, which is held at its upper edge, all seams at once. No hole may stay where the three meet, and all should hang flat in the dashed outlines."
+                : "Four pieces are sewn into one, all seams at once, and the upper two are held at their upper edge. No hole may stay where the four corners meet, and all should hang flat in the dashed outlines."};
     constexpr double side = 12.0;
     constexpr double strip = 5.0;
     constexpr double gap = 1.5;
@@ -1779,7 +1780,15 @@ Case meeting(bool band,
             }
         }
     }
-    bench.step(240);
+    double shutAt = never;
+    for (int i = 0; i < 240; ++i) {
+        bench.step();
+        if (bench.widestStitch() > 0.2) {
+            shutAt = never;
+        } else if (shutAt == never) {
+            shutAt = bench.seconds();
+        }
+    }
     double hole = 0.0;
     for (std::size_t a = 0; a < corners.size(); ++a) {
         for (std::size_t c = a + 1; c < corners.size(); ++c) {
@@ -1788,28 +1797,79 @@ Case meeting(bool band,
     }
     made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     if (folded == 0.0) {
         made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     } else {
         // Right beside the seam cloth turns as far as the fold asks. The band holds the pieces flat above and their weight
         // pulls them straight, so they bend back from there: the least energy of such cloth has 74 % of the turn left from
-        // 1 cm on one side to 1 cm on the other, and 45 % over 2 cm. Rows of particles that far apart may do either.
+        // 1 cm on one side to 1 cm on the other, and 45 % over 2 cm.
         const double beside = 1.3 * particles;
-        const double least = folded * (1.0 - 0.27 * particles);
+        const double left = folded * (1.0 - 0.27 * particles);
         double turned =
             turnBetween(alongHem(bench, 1, side / 2.0 - beside, side / 2.0), alongHem(bench, 2, -side / 2.0, beside - side / 2.0));
         if (turned * folded < 0.0 && std::abs(turned) > 90.0) {
             turned += folded > 0.0 ? 360.0 : -360.0;
         }
-        made.asked.push_back({.what = "fold of the seam at its lower end",
-                              .right = (folded + least) / 2.0,
-                              .got = turned,
-                              .halfAt = 20,
-                              .unit = "degrees",
-                              .within = std::abs(folded - least) / 2.0});
+        made.asked.push_back({"fold of the seam at its lower end", left, turned, 10, "degrees"});
     }
     askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
+// A seam that is shut is one cloth: a hand that pulls at it far harder than the cloth gives makes the cloth longer, and
+// the seam stays shut.
+Case seamPulledHard(double particles) {
+    Case made{
+        .test = "meeting",
+        .group = "seams",
+        .title = "Shut seam holds against a hard pull",
+        .name = "a piece sewn below a held one, pulled down hard by a hand",
+        .particles = particles,
+        .properties = {Property::Seam, Property::Hand, Property::Stretch},
+        .added = "2026-12-29 16:40",
+        .says =
+            "A piece is sewn below one that is held at its upper edge. When the seam is shut, a hand takes the middle of the lower edge, pulls it 8 cm down, far more than the cloth gives, holds it for a second and lets go. The seam should never open, the cloth gives the length, and it should hang again in the dashed outlines after."};
+    constexpr double wide = 14.0;
+    constexpr double tall = 10.0;
+    const Vec3 x{1, 0, 0};
+    const Vec3 y{0, 1, 0};
+    const Laid upper{{0, 100 + tall / 2.0, 0}, x, y};
+    const Laid lower{{0, 100 - tall / 2.0, 0}, x, y};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> above;
+    OpRef<Rect> below;
+    const PanelId held = setup.sheet(wide, tall, fabric, particles, upper, &above);
+    const PanelId hung = setup.sheet(wide, tall, fabric, particles, lower, &below);
+    setup.document.add(Seam::between({held, above.bottom()}, {hung, below.top()}));
+    Bench bench(setup, made, 300);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.at(0)[i].y > 100 + tall - 0.01) {
+            bench.pin(0, i);
+        }
+    }
+    bench.step(60);
+    const uint32_t point = bench.nearest(1, {0, 100 - tall, 0});
+    const Vec3 from = bench.at(1)[point];
+    double widest = bench.widestStitch();
+    bench.hold(static_cast<int>(made.panels[1] + point));
+    for (int i = 1; i <= 120; ++i) {
+        bench.lead(1, point, from + Vec3{0, -8.0 * std::min(1.0, i / 60.0), 0});
+        bench.step();
+        widest = std::max(widest, bench.widestStitch());
+    }
+    bench.letGo();
+    bench.hold(-1);
+    bench.step(120);
+    made.asked.push_back({"widest stitch while the hand pulls", 0, widest * 10.0, openStitch, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, {flatAt(upper), flatAt(lower)}), 1, "cm"});
+    askCrossings(made, bench);
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    made.right.push_back(outline(upper, wide, tall));
+    made.right.push_back(outline(lower, wide, tall));
     return made;
 }
 
@@ -2017,7 +2077,10 @@ Case box(bool standing,
         .properties = {Property::Seam, Property::Fold},
         .added = "2026-12-23 11:30",
         .says =
-            "Four walls are sewn to a base that is held and to each other, all at once. With 90 degrees at all its seams the box should be square, as dashed. A seam with no fold there would push the walls out, as one flat cloth does."};
+            std::string("Four walls are sewn to a base that is held and to each other, all at once. ") +
+            (flat ? "They start flat beside the base, so only the fold of the seams says which way they turn. "
+                  : "They start turned half way up. ") +
+            "With 90 degrees at all its seams the box should be square, as dashed. A seam with no fold there would push the walls out, as one flat cloth does."};
     constexpr double side = 12.0;
     constexpr double tall = 6.0;
     constexpr double gap = 2.0;
@@ -2672,17 +2735,19 @@ Case drawnOver(double speed,
 }
 
 // What happens elsewhere that a sheet at rest has nothing to do with.
-enum class Elsewhere : uint8_t { SeamsGivenUp, HandLetsGo };
+enum class Elsewhere : uint8_t { SeamCannotShut, HandLetsGo };
 
-// A sheet lies on a ball, at rest. A metre away a seam that cannot close is given up, or a hand lets go of other
-// cloth: the solver changes what it does then, and the sheet must not notice.
+// A sheet lies on a ball, at rest. A metre away a seam between two held pieces cannot shut and keeps pulling, or a hand
+// lets go of other cloth: the sheet must not notice.
 Case atRest(Elsewhere what,
             double particles) {
-    const std::string happens = what == Elsewhere::SeamsGivenUp ? "a seam elsewhere is given up" : "a hand elsewhere lets go";
+    const std::string happens = what == Elsewhere::SeamCannotShut
+                                    ? "a seam elsewhere pulls at two held pieces, which it cannot move, for 3 s. It stays open"
+                                    : "a hand elsewhere lets go";
     Case made{.test = "rest",
-              .group = "rest",
+              .group = "alone",
               .title = "Lies still while others move",
-              .label = what == Elsewhere::SeamsGivenUp ? "seam given up" : "hand lets go",
+              .label = what == Elsewhere::SeamCannotShut ? "seam cannot shut" : "hand lets go",
               .name = "a sheet at rest on a ball while " + happens,
               .particles = particles,
               .properties = {Property::Rest, Property::OnBody},
@@ -2693,7 +2758,7 @@ Case atRest(Elsewhere what,
     const FabricId fabric = setup.document.add(Fabric{});
     setup.body = tests::limb({0, 100, 0}, {0, 100, 0}, radius, radius, 48);
     setup.sheet(26, 26, fabric, particles, {{0.3, 100 + radius + 0.6, 0.2}, {1, 0, 0}, {0, 0, -1}});
-    if (what == Elsewhere::SeamsGivenUp) {
+    if (what == Elsewhere::SeamCannotShut) {
         OpRef<Rect> left;
         OpRef<Rect> right;
         const PanelId a = setup.sheet(6, 10, fabric, particles, {{94, 100, 0}, {1, 0, 0}, {0, 1, 0}}, &left);
@@ -2705,10 +2770,14 @@ Case atRest(Elsewhere what,
         setup.sheet(12, 12, fabric, particles, {{100, 100, 0}, {1, 0, 0}, {0, 1, 0}});
     }
     Bench bench(setup, made, 480);
-    if (what == Elsewhere::SeamsGivenUp) {
-        // Till the solver says so, which is 3 s and more: the sheet lies still long before.
-        for (int i = 0; i < 600 && bench.sewing(); ++i) {
-            bench.step();
+    double heldMoved = 0.0;
+    if (what == Elsewhere::SeamCannotShut) {
+        const std::array<std::vector<Vec3>, 2> began{bench.at(1), bench.at(2)};
+        bench.step(180);
+        for (uint32_t p = 0; p < 2; ++p) {
+            for (std::size_t i = 0; i < began[p].size(); ++i) {
+                heldMoved = std::max(heldMoved, length(bench.at(p + 1)[i] - began[p][i]));
+            }
         }
     } else {
         for (uint32_t i = 0; i < bench.at(1).size(); ++i) {
@@ -2739,6 +2808,9 @@ Case atRest(Elsewhere what,
     }
     made.asked.push_back({"way the sheet moved in the 2 s after", 0, farthest * 10.0, 3, "mm"});
     made.asked.push_back({"its highest speed in them", 0, fastest, 3, "cm/s"});
+    if (what == Elsewhere::SeamCannotShut) {
+        made.asked.push_back({"way the held pieces moved", 0, heldMoved * 10.0, openStitch, "mm"});
+    }
     return made;
 }
 
@@ -4022,7 +4094,7 @@ Case turnedByHand(double particles) {
 Case besideFiner(double particles) {
     Case made{
         .test = "rest",
-        .group = "rest",
+        .group = "alone",
         .title = "Same drape with finer cloth beside",
         .name = "a sheet hung by its four corners, finer cloth beside it",
         .particles = particles,
@@ -4031,6 +4103,7 @@ Case besideFiner(double particles) {
         .says =
             "The sheet hangs by its four corners. 20 cm beside it is a small patch of cloth with particles of 0.5 cm, held still. The patch is there to see whether the solver treats one cloth differently because of another: the sheet should hang just as it does alone, which the dashed lines show. Action shows where it is furthest from them."};
     constexpr double side = 30.0;
+    double fastest = 0.0;
     const auto drape = [&](Case& into, bool beside) {
         Setup setup;
         const FabricId fabric = setup.document.add(Fabric{});
@@ -4046,6 +4119,7 @@ Case besideFiner(double particles) {
             }
         }
         bench.step(240);
+        fastest = bench.fastest();
         return std::pair{bench.at(0), bench.flat()[0]};
     };
     Case alone;
@@ -4055,7 +4129,8 @@ Case besideFiner(double particles) {
     for (std::size_t i = 0; i < with.size(); ++i) {
         most = std::max(most, length(with[i] - without[i]));
     }
-    made.asked.push_back({"furthest a place of it is from where it hangs alone", 0, most * 10.0, 10, "mm"});
+    made.asked.push_back({"furthest a place of it is from where it hangs alone", 0, most * 10.0, 1, "mm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, fastest, 5, "cm/s"});
     // Its edges, and the rows of particles nearest to its middle both ways.
     for (const bool upwards : {false, true}) {
         for (const double at : {-side / 2.0, 0.0, side / 2.0}) {
@@ -4211,7 +4286,9 @@ Case sleeveLetGo(double particles) {
     constexpr int after = 180;
     Bench bench(setup, made, 60 + 90 + after, 2 * framesShown);
     bench.step(60);
+    const Vec3 lay = bench.middleOf(0);
     pullAndLetGo(bench, made, bench.nearest(0, {12, 100.0 - shirtRound(spare) - spare, 0}), {4, -5, 0}, after, true);
+    made.asked.push_back({"way its middle is from where it lay before the pull", 0, length(bench.middleOf(0) - lay), 2, "cm"});
     askCrossings(made, bench);
     made.asked.push_back({"triangles the arm shows through", 0, static_cast<double>(bench.skinThrough()), 5, ""});
     return made;
@@ -4237,11 +4314,11 @@ void askAgain(Case& made,
 // The solver has no chance in it: a drape that is made again is the same drape.
 Case twice(const std::function<Case()>& setup) {
     Case made = setup();
-    made.test = "rest", made.group = "rest", made.label = made.title, made.title = "Same start, same drape", made.name += ", done twice",
+    made.test = "rest", made.group = "same", made.label = made.title, made.title = "Same start, same drape", made.name += ", done twice",
     made.properties = {Property::Rest}, made.added = squeezeAdded;
     made.says =
-        "The same thing is done two times from the same start, and only the first is shown. Every place of the cloth should be the same both times at every moment, to the last digit.";
-    made.asked.clear();
+        "The same thing is done two times from the same start, and only the first is shown. Every place of the cloth should be the same both times at every moment, to the last digit. It counts only for a drape that is right, so what the set-up asks itself is asked too.";
+    std::erase_if(made.asked, [](const Asked& each) { return each.onTheWay; });
     askAgain(made, setup);
     return made;
 }
@@ -5084,6 +5161,9 @@ int main(int argc,
             if (wanted("meeting")) {
                 for (const bool mixed : {false, true}) {
                     ask([=] { return fourApart(5, mixed, particles); });
+                    if (!mixed) {
+                        ask([=] { return seamPulledHard(particles); });
+                    }
                 }
             }
             if (wanted("meeting")) {
@@ -5189,10 +5269,10 @@ int main(int argc,
                 ask([=] { return pleatCaught(particles); });
             }
             if (wanted("rest")) {
-                for (const Elsewhere what : {Elsewhere::SeamsGivenUp, Elsewhere::HandLetsGo}) {
+                for (const Elsewhere what : {Elsewhere::SeamCannotShut, Elsewhere::HandLetsGo}) {
                     ask([=] { return atRest(what, particles); });
                 }
-                ask([=] { return besideFiner(particles); }, true);
+                ask([=] { return besideFiner(particles); });
                 ask([=] { return curtainLetGo(particles); });
                 ask([=] { return sleeveLetGo(particles); });
                 ask([=] { return twice([=] { return twoSleeves(1.0, particles); }); });
