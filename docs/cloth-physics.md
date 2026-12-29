@@ -59,7 +59,7 @@ set-up has 0 points. Only how a set-up ends counts: crossings while pieces are b
 
 - Set-ups that ask for what the program does not do yet are "Next milestone", in the list `next` in `physics.html`. They have a score
   of their own and count in no other.
-- The list `groups` there says which question of the cloth a set-up belongs to. A set-up is renamed only when its shape changes, as
+- A set-up names its group in `.group`, one of the list `groups` there. A set-up is renamed only when its shape changes, as
   its history goes by its name.
 - The list `entries` there puts it beside those that ask the same question. One that is not in it has a picture of its own.
 - `added` has the day and time, the same for all of one pull request.

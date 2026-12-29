@@ -65,21 +65,20 @@ const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.partic
 // other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
 const next=[["body"," that rises in "],["over","a belt sewn shut over "],["over","a tube and its lining"],["over","a narrow band folded over the edge"]];
 const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
-// The set-ups by what they ask of the cloth. A set-up keeps its test and its name, which its history hangs on, whatever group
-// it is in: the first group that takes it has it. A test that no group names makes a group of its own.
+// The groups, by what they ask of the cloth. Each set-up names its own.
 const groups=[
-["tangles","Repairs","Not physics: cloth that is through cloth or inside a body cannot be, after a bad start or a hand of the user. The solver should bring it out and go on.",c=>c.test==="tangled"||c.name.includes(" deep in ")],
-["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side.",c=>["layers","over"].includes(c.test)||c.name.includes("drawn over cloth")||c.test==="body"&&/three sheets|jacket/.test(c.name)],
-["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it.",c=>c.test==="body"],
-["friction","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should.",c=>["slope","band"].includes(c.test)],
-["falls","Falls and flies","Cloth moves by its weight, the air and the speed it has.",c=>c.test==="fast"||c.name.includes("loose sheet falls")],
-["bends","Bends and swings","Cloth bends by its stiffness, sewn cloth as one piece, and comes to rest by its damping.",c=>["stiffness","joined"].includes(c.test)],
-["stretch","Stretches","Cloth gets longer by what its fabric gives for the pull, and no more.",c=>c.test==="stretch"],
-["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat.",c=>["fold","turned"].includes(c.test)],
-["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks.",c=>c.test==="wrinkles"],
-["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight.",c=>["seam","several","meeting"].includes(c.test)],
-["rest","Rests, and the same each time","Still cloth stays still whatever happens elsewhere, and the same start gives the same drape.",c=>c.test==="rest"]];
-const groupOf=c=>groups.find(([,,,takes])=>takes(c))?.[0]??c.test;
+["repairs","Repairs","Not physics: cloth that is through cloth or inside a body cannot be, after a bad start or a hand of the user. The solver should bring it out and go on."],
+["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side."],
+["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it."],
+["slides","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should."],
+["falls","Falls and flies","Cloth moves by its weight, the air and the speed it has."],
+["bends","Bends and swings","Cloth bends by its stiffness, sewn cloth as one piece, and comes to rest by its damping."],
+["stretch","Stretches","Cloth gets longer by what its fabric gives for the pull, and no more."],
+["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat."],
+["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks."],
+["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight."],
+["rest","Rests, and the same each time","Still cloth stays still whatever happens elsewhere, and the same start gives the same drape."]];
+const groupOf=c=>c.group;
 const titleOf=id=>groups.find(([g])=>g===id)?.[1]??id;
 // Set-ups that end by chance: a hair more or less between particles, and the cloth goes another way. Test, name, and the
 // fewest and most points at 16 sizes from 1.9 to 2.1 cm (Score 3.0, main at 9373860, 24 December 2026). One of them that moves within these
@@ -305,10 +304,10 @@ function entryOf(c){for(const [order,[title,test,named,label]] of entries.entrie
 const G="#f0b948",B="#66a5ee",P="#c08ae4",Y="#7a8494",W="#fff",R="#ff5a4a",K="#ff78c8",T="#39c5bb";
 const l=(d,c,w=8,x="")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`,f=(d,c)=>`<path d="${d}" fill="${c}"/>`,arrow=(x,y,X,Y)=>{const t=Math.atan2(Y-y,X-x),e=a=>`M${X} ${Y}L${(X+10*Math.cos(t+a)).toFixed(1)} ${(Y+10*Math.sin(t+a)).toFixed(1)}`;return l(`M${x} ${y}L${X} ${Y}${e(2.5)}${e(-2.5)}`,W,4)};
 const icons={
-tangles:l("M14 22C44 14 60 66 106 58",G,10)+l("M14 58C48 66 62 16 106 22",B,10)+`<circle cx="57" cy="41" r="12" fill="${R}" stroke="${W}" stroke-width="3"/>`,
+repairs:l("M14 22C44 14 60 66 106 58",G,10)+l("M14 58C48 66 62 16 106 22",B,10)+`<circle cx="57" cy="41" r="12" fill="${R}" stroke="${W}" stroke-width="3"/>`,
 layers:l("M14 22C36 12 58 32 80 22S100 20 106 22",P,9)+l("M14 41C36 31 58 51 80 41S100 39 106 41",B,9)+l("M14 60C36 50 58 70 80 60S100 58 106 60",G,9),
 body:`<circle cx="60" cy="46" r="23" fill="${Y}"/>`+l("M24 72C28 58 27 42 34 32C45 12 75 12 86 32C93 42 92 58 96 72",G,9),
-friction:f("M10 70L110 70L110 24Z",Y)+l("M44 47L76 32",G,11)+arrow(52,28,28,39),
+slides:f("M10 70L110 70L110 24Z",Y)+l("M44 47L76 32",G,11)+arrow(52,28,28,39),
 falls:l("M20 30C36 16 50 44 66 30S90 18 100 26",G,10)+arrow(36,48,36,70)+arrow(60,48,60,70)+arrow(84,48,84,70),
 bends:f("M8 26H56V74H8Z",Y)+l("M14 20H58C84 20 94 36 98 66",G,10),
 stretch:f("M46 8H74V60H46Z",G)+f("M40 60H80V74H40Z",Y)+arrow(96,24,96,64)+arrow(24,24,24,64)+l("M38 8H82",Y,6),
