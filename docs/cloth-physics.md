@@ -33,7 +33,7 @@ Open `index.html` in the folder. On top are the score, how many tests are right 
 first. Its numbers are the points: a column for each version of the test, a row for each distance between particles. The versions
 that are wrong are named in red. A picture opens all versions side by side, a number that one alone with all that was asked. The
 table on the right chooses what plays. Under it are the numbers of the cloth that the solver gets, marked where the test is about
-them. The right answer is drawn dashed, and a hand is a ring; the line above the time is red where cloth goes through cloth.
+them. The right answer is drawn dashed, a hand is a ring and a particle that is held still a white dot; the line above the time is red where cloth goes through cloth.
 `results.csv` has every number.
 
 Beside an earlier run it also says what to do, and opens with what became worse and what became better:
@@ -55,6 +55,9 @@ checks that nearly any cloth passes count only when one is failed. All groups we
 set-up has 0 points. Only how a set-up ends counts: crossings while pieces are being sewn are listed and do not lower it.
 
 ### Adding a set-up
+
+- Set-ups that start with cloth through cloth ask for a repair, not for physics: they are "Repairs a tangle", shown and in no score
+  (`repairs` in `physics.html`).
 
 - Set-ups that ask for what the program does not do yet are "Next milestone", in the list `next` in `physics.html`. They have a score
   of their own and count in no other.

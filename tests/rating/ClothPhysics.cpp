@@ -116,6 +116,7 @@ struct Case {
     std::vector<std::pair<Fabric, std::vector<std::size_t>>> fabrics{};  // each with the panels cut from it
     std::vector<std::array<std::size_t, 2>> stitches{};                  // the two points each joins, of all panels
     std::vector<Moment> film{};
+    std::vector<std::size_t> pinned{};  // the points that are held where they are
     BodySurface body{};
     std::vector<std::vector<Vec3>> right{};  // lines drawn where the cloth should be
     bool lost = false;                       // a place of it is no number: then no answer of it is worth anything
@@ -214,6 +215,11 @@ public:
         }
         into.body = setup.body;
         m_pinnedPanels = setup.pinned;
+        for (const uint32_t p : m_pinnedPanels) {
+            for (std::size_t i = 0; i < m_mesh.panels[p].points.size(); ++i) {
+                into.pinned.push_back(into.panels[p] + i);
+            }
+        }
         place(std::move(start), {});
         m_into.film.push_back(now());
     }
@@ -293,6 +299,7 @@ public:
     void pin(uint32_t panel,
              uint32_t point) {
         m_pins.push_back({m_mesh.panels[panel].panel, point});
+        m_into.pinned.push_back(m_into.panels[panel] + point);
         m_world.pin(m_pins.back());
     }
     // A hand takes the particle to a place; it has hold of it until it lets go.
@@ -4635,6 +4642,7 @@ void writeJson(std::ostream& out,
         out << ",\"times\":", each(c.film, [&](const Moment& m) { out << m.time; });
         out << ",\"raised\":", each(c.film, [&](const Moment& m) { out << std::lround(m.raised * kept); });
         out << ",\"hand\":", each(c.film, [&](const Moment& m) { out << m.hand; });
+        out << ",\"pinned\":", each(c.pinned, [&](std::size_t p) { out << p; });
         out << ",\"crossing\":", each(c.film, [&](const Moment& m) { each(m.crossing, [&](std::size_t t) { out << t; }); });
         out << ",\"frames\":", film(c.film);
         out << ",\"right\":", each(c.right, points);
