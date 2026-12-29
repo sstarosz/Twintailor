@@ -526,8 +526,8 @@ double bendOf(double stiffness,
 }
 
 // How far a strip lies from the line it should lie on: each particle from the place of the line that is as far along it.
-// `strip` has for each how far along it is and where it is from the line's beginning. Rows of particles cannot bend as
-// sharply as cotton does beside a fold: `within` is how far off they are at best.
+// `strip` has for each how far along it is and where it is from the line's beginning. `within` is how far off cloth
+// may be: at a fold it cannot turn more sharply than its own thickness.
 void askOnLine(Case& made,
                const std::string& what,
                const std::vector<Vec3>& line,
@@ -542,10 +542,6 @@ void askOnLine(Case& made,
     }
     made.asked.push_back({.what = what, .right = 0, .got = most, .halfAt = 0.1 * length, .unit = "cm", .within = within});
 }
-
-// Beside a fold of 90 degrees the cotton of least energy, in rows so far apart, is off the line of fine cloth by at least
-// this part of their distance.
-constexpr double rowsAtBest = 0.2;
 
 std::function<Vec3(Vec2)> flatAt(const Laid& laid) {
     return [laid](Vec2 at) { return laid.middle + laid.across * at.x + laid.up * at.y; };
@@ -713,7 +709,7 @@ Case fold(double angle,
                 strip.emplace_back(along, Vec3{bench.at(turning)[i].z, bench.at(turning)[i].y - 100.0, 0});
             }
         }
-        askOnLine(made, "furthest it is from the dashed line", line, tall, strip, angle < 135.0 ? rowsAtBest * particles : 0.0);
+        askOnLine(made, "furthest it is from the dashed line", line, tall, strip, Fabric{}.thickness);
         std::vector<Vec3>& drawn = made.right.emplace_back();
         for (std::size_t i = 0; i < line.size(); i += 100) {
             drawn.push_back({width / 2.0, 100.0 + line[i].y, line[i].x});
@@ -2304,6 +2300,7 @@ Case pulledTight(double stiffness,
             bench.pin(0, i);
         }
     }
+    const std::vector<Vec3> began = bench.at(0);
     bench.step(300);
     // Half way up, from one side to the other: each time the cloth goes from one side of the flat sheet to the other
     // counts as half a fold, if it then stands out by a fifth of the highest at least.
@@ -2312,6 +2309,11 @@ Case pulledTight(double stiffness,
     for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
         if (std::abs(bench.flat()[0][i].y) < 0.6 * particles) {
             across.emplace_back(bench.at(0)[i].x, bench.at(0)[i].z), most = std::max(most, std::abs(bench.at(0)[i].z));
+            // Cloth that has left the frame it is held in has no folds to count.
+            if (length(bench.at(0)[i] - began[i]) > tall) {
+                across.clear(), most = 0.0;
+                break;
+            }
         }
     }
     std::ranges::sort(across);
@@ -2334,7 +2336,7 @@ Case pulledTight(double stiffness,
                           .within = 1.0});
     // Of a wave: its length is (pi x height / width)^2 longer than its width. So the fewer folds it has, the higher they are.
     const double high = fold / pi * std::sqrt(closer);
-    const double itsHigh = wide / (std::max(1, halves) / 2.0) / pi * std::sqrt(closer);
+    const double itsHigh = halves == 0 ? high : wide / (halves / 2.0) / pi * std::sqrt(closer);
     made.asked.push_back({"height of the highest fold, for as many as it has", itsHigh * 10.0, most * 10.0, 0.4 * high * 10.0, "mm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     // Which way the first fold goes is as good as the other: the line has it as the cloth does.
@@ -3815,14 +3817,14 @@ Case turnedDown(double particles) {
     made.asked.push_back(
         {"of it that is not on the front", 0, 100.0 * static_cast<double>(behind) / static_cast<double>(turned.size()), 5, "%"});
     made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
-    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 0.5, "mm"});
     askCrossings(made, bench);
     askAtRest(made, bench);
     return made;
 }
 
-// The flap starts beside the piece it is sewn to, so it has to go over the edge. On which side it ends is as good
-// either way, a fold of 180 degrees and one of -180 are the same, but it has to be one side.
+// The flap starts beside the piece it is sewn to, so it has to go over the edge. A fold of 180 degrees turns it forward,
+// one of -180 backward.
 Case sewnOnFromBehind(double particles) {
     Case made{
         .test = "turned",
@@ -3834,7 +3836,7 @@ Case sewnOnFromBehind(double particles) {
         .properties = {Property::Fold, Property::Seam, Property::OnCloth},
         .added = "2026-12-23 02:00",
         .says =
-            "The flap starts 5 cm behind a piece that is held still and is sewn to its upper edge. The seam is pressed over: its fold is set to 180 degrees, not left as it is by default. The flap should lie flat on the front or on the back of that piece, all of it on one side, and never go through it."};
+            "The flap starts 5 cm behind a piece that is held still and is sewn to its upper edge. The seam is pressed over: its fold is set to 180 degrees, not left as it is by default. The flap should lie flat on the front of that piece, as a fold of 180 turns it forward and one of -180 backward, and never go through it."};
     constexpr double wide = 24.0;
     constexpr double held = 8.0;
     constexpr double tall = 7.0;
@@ -3865,9 +3867,9 @@ Case sewnOnFromBehind(double particles) {
         }
     }
     made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
-    made.asked.push_back({"of it on the other side than the rest", 0,
-                          100.0 * static_cast<double>(std::min(front, back)) / static_cast<double>(bench.at(1).size()), 5, "%"});
-    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"of it that is not on the front", 0,
+                          100.0 * static_cast<double>(back) / static_cast<double>(std::max<std::size_t>(front + back, 1)), 5, "%"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 0.5, "mm"});
     askCrossings(made, bench);
     made.asked.push_back({"widest gap at the seam", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askAtRest(made, bench);
@@ -3934,7 +3936,7 @@ Case rolledUp(double particles) {
     }
     made.asked.push_back({"the roll reaches below its fold", tall, foldAt - lowest, 1, "cm"});
     made.asked.push_back({"free edge above the lower end of the roll", end, freeEdge - lowest, 1, "cm"});
-    made.asked.push_back({"furthest the roll stands off the cloth it lies on", 2.0 * Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest the roll stands off the cloth it lies on", 2.0 * Fabric{}.thickness * 10.0, most * 10.0, 0.5, "mm"});
     askCrossings(made, bench);
     askAtRest(made, bench);
     return made;
@@ -4772,7 +4774,7 @@ Case hemTurnedUp(double particles) {
         }
     }
     made.asked.push_back({"edge of the hem above the fold", hem, edge / edges, 1, "cm"});
-    made.asked.push_back({"furthest the hem stands off the tube", Fabric{}.thickness * 10.0, off * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest the hem stands off the tube", Fabric{}.thickness * 10.0, off * 10.0, 0.5, "mm"});
     made.asked.push_back({"part of the hem that is inside the tube", 0, 100.0 * inside / all, 10, "%"});
     made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askCrossings(made, bench);

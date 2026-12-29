@@ -534,6 +534,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   look jagged, with sides several times too long, until the cloth is played; it
   settles within a second.
 - A particle distance is set for the panels selected, not for the pattern: a panel added later has the default, 2 cm.
+- Particles are no finer near a crease than elsewhere, so the curve of the cloth beside a fold is as coarse as the mesh. To be done
+  with the solver's refactor.
 - While a corner is dragged, the 3D view shows the mesh a frame or a few
   behind the outline (more with fine particles).
 - A panel far too large for its particle distance (a mistyped width) has no
