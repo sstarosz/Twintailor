@@ -2356,7 +2356,7 @@ Case flatLoop(double particles) {
         }
     }
     made.asked.push_back(
-        {"distance between the halves over the middle", Fabric{}.thickness * 10.0, (upper / above - lower / below) * 10.0, 0.5, "mm"});
+        {"distance between the halves over the middle", Fabric{}.thickness * 10.0, (upper / above - lower / below) * 10.0, 0.25, "mm"});
     askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     return made;
