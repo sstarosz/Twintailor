@@ -53,11 +53,12 @@ const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.le
 const counted=c=>c.asked.filter(a=>!a.onTheWay);
 // An answer that should be 0 measures a fault (cloth through cloth, a seam open, still moving, skin showing). With no fault it is
 // worth nothing by itself, as cloth that fell away has none either: it counts only when it is failed. A set-up that asks nothing
-// else is its checks.
+// else has 100 while none is failed.
 const check=a=>a.right===0;
-const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return own.length?[...own,...all.filter(a=>check(a)&&a.points<80)]:all};
+const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return[...own,...all.filter(a=>check(a)&&a.points<80)]};
 // How a set-up ends, without the time: the geometric mean, in which a low answer weighs more than a high one.
-const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>geometric(asks(c));
+const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>asks(c).length?geometric(asks(c)):100;
+const worstOf=c=>(asks(c).length?asks(c):counted(c)).toSorted((x,y)=>x.points-y.points)[0];
 const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
 const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
 // Set-ups for the next milestone: the test, and what its name has in it. They have a score of their own and are in no
@@ -67,7 +68,7 @@ const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
 // The set-ups by what they ask of the cloth. A set-up keeps its test and its name, which its history hangs on, whatever group
 // it is in: the first group that takes it has it. A test that no group names makes a group of its own.
 const groups=[
-["tangles","Repairs a tangle (not physics)","Cloth that starts through cloth cannot be. The solver should repair it: the cloth comes apart and moves on.",c=>c.test==="tangled"],
+["tangles","Repairs","Not physics: cloth that is through cloth or inside a body cannot be, after a bad start or a hand of the user. The solver should bring it out and go on.",c=>c.test==="tangled"||c.name.includes(" deep in ")],
 ["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side.",c=>["layers","over"].includes(c.test)||c.name.includes("drawn over cloth")||c.test==="body"&&/three sheets|jacket/.test(c.name)],
 ["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it.",c=>c.test==="body"],
 ["friction","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should.",c=>["slope","band"].includes(c.test)],
@@ -471,7 +472,7 @@ const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecti
     const e = entryList[target.dataset.e], box = target.querySelector(".pic"), c = e.kinds.toSorted((x, y) => score(x) - score(y))[0].now.values().next().value;
     if (!pictures.has(e)) pictures.set(e, (async () => {
         await filmed(c);
-        const crossed = /^most crossings/.test(asks(c).toSorted((x, y) => x.points - y.points)[0].what);
+        const crossed = /^most crossings/.test(worstOf(c).what);
         const time = c.times[crossed ? c.crossing.reduce((most, now, i) => now.length > c.crossing[most].length ? i : most, 0) : lastSeen(c, where(c, "action")[2], 0.7)];
         const canvas = document.createElement("canvas"), [yaw, pitch, points] = where(c, crossed ? "whole" : "action"), size = {width: box.clientWidth, height: box.clientHeight};
         paint(canvas, size, c, {yaw, pitch, ...held(points, yaw, pitch, size), cut: true}, time);
@@ -529,7 +530,6 @@ const show = (v, unit) => {
 };
 const rightOf = a => (a.atMost ? "at most " : "") + show(a.right, a.unit);
 const answerTo = (c, what) => c?.asked.find(a => a.what === what);
-const worstOf = c => asks(c).toSorted((x, y) => x.points - y.points)[0];
 const capital = s => s[0].toUpperCase() + s.slice(1);
 
 // Of one version all that was asked, for each size and run that plays. Of several the answer of each that goes worst.

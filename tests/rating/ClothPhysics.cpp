@@ -1283,8 +1283,10 @@ Case sloping(double degreesDown,
     Bench bench(setup, made, 60);
     const Vec3 from = bench.middleOf(loose);
     bench.step(60);
-    const double slid = dot(bench.middleOf(loose) - from, down);
+    const Vec3 went = bench.middleOf(loose) - from;
+    const double slid = dot(went, down);
     made.asked.push_back({"way slid in 1 s", right, slid, std::max(1.0, right * 0.2), "cm"});
+    made.asked.push_back({"way it left the slope", 0, std::abs(dot(went, out)), 0.5, "cm"});
     made.right.push_back(outline({start.middle + down * right, down, side}, 16, 16));
     return made;
 }
@@ -3335,6 +3337,14 @@ Case squeezedLayers(double room,
     askStillBetween(made, bench, 120, 240);
     askCrossings(made, bench);
     made.asked.push_back({"triangles an arm shows through", 0, static_cast<double>(bench.skinThrough()), 5, ""});
+    for (uint32_t p = 0; p < sheets; ++p) {
+        made.asked.push_back({std::string("length of the ") +
+                                  (p == 0   ? "back"
+                                   : p == 1 ? "middle"
+                                            : "front") +
+                                  " sheet",
+                              tall, lengthNow(bench, p, tall, true), 0.02 * tall, "cm"});
+    }
     for (const uint32_t p : {0U, 1U}) {
         askCovered(made, bench,
                    p == 0 ? "part of the back sheet that is before the middle one"
