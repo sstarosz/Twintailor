@@ -49,6 +49,9 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - The size of the particles changes how fine the drape is, not how the cloth behaves.
 - Cloth does not break at any thickness and particle size the program allows. A crease that cannot be made gives way.
 - Seams pull as a real force does, not in a slow even creep.
+- A number that is not physics, as how fast a seam closes, is a setting of the solver with a default, never a constant inside it.
+- Cloth that is pinned or frozen is not moved, by a seam neither. A seam between cloth that cannot move stays open and costs no
+  work; it pulls again when a pin or a freeze changes.
 - A seam that is shut is one cloth. It never opens, whatever pulls at it: a pull that is too strong makes the cloth longer.
 - A crease turns the cloth as far as it is asked and the cloth allows. 180 degrees means pressed flat: the two layers lie one
   thickness apart, never in each other, and the solver gives up the rest. A positive angle folds forward, a negative one backward.

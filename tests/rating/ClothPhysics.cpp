@@ -2737,12 +2737,12 @@ Case drawnOver(double speed,
 // What happens elsewhere that a sheet at rest has nothing to do with.
 enum class Elsewhere : uint8_t { SeamCannotShut, HandLetsGo };
 
-// A sheet lies on a ball, at rest. A metre away a seam between two held pieces cannot shut and keeps pulling, or a hand
+// A sheet lies on a ball, at rest. A metre away a seam between two held pieces cannot shut and waits, or a hand
 // lets go of other cloth: the sheet must not notice.
 Case atRest(Elsewhere what,
             double particles) {
     const std::string happens = what == Elsewhere::SeamCannotShut
-                                    ? "a seam elsewhere pulls at two held pieces, which it cannot move, for 3 s. It stays open"
+                                    ? "a seam elsewhere joins two held pieces, which it cannot move, for 3 s. It stays open"
                                     : "a hand elsewhere lets go";
     Case made{.test = "rest",
               .group = "alone",
