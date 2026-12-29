@@ -52,8 +52,8 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - A seam that is shut is one cloth. It never opens, whatever pulls at it: a pull that is too strong makes the cloth longer.
 - A crease turns the cloth as far as it is asked and the cloth allows. 180 degrees means pressed flat: the two layers lie one
   thickness apart, never in each other, and the solver gives up the rest. A positive angle folds forward, a negative one backward.
-- The fold of a crease is sharp at any particle size. Beside it the cloth turns in its own curve, never more sharply than its
-  thickness.
+- A crease keeps the angle it is asked for at any particle size. One that is pressed is sharp at its line; one that is held less
+  turns in a round fold, rounder in thick cloth. Beside it the cloth curves as its stiffness and weight say.
 - Cloth comes to rest, and then nothing trembles, creeps or turns.
 - At rest no cloth goes through cloth, and no skin shows through. Crossings on the way there are not a fault.
 - A piece laid further out stays outside.
