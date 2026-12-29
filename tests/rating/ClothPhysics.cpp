@@ -782,14 +782,17 @@ Case lying(double thickness,
     return made;
 }
 
-// A hand leads the middle of an edge, then holds it for half a second and lets go for two.
-void lead(Bench& bench,
-          Case& made,
-          uint32_t panel,
-          uint32_t point,
-          double speed,
-          double way,
-          const std::function<Vec3(double)>& path) {
+// A hand leads the middle of an edge, then holds it for half a second and lets go for two. `whileHeld` looks at the cloth
+// before the hand lets go.
+void lead(
+    Bench& bench,
+    Case& made,
+    uint32_t panel,
+    uint32_t point,
+    double speed,
+    double way,
+    const std::function<Vec3(double)>& path,
+    const std::function<void()>& whileHeld = [] {}) {
     const int moving = std::max(1, static_cast<int>(std::lround(way / speed * 60.0)));
     bench.hold(static_cast<int>(made.panels[panel] + point));
     for (int i = 1; i <= moving + 30; ++i) {
@@ -798,6 +801,7 @@ void lead(Bench& bench,
     }
     const double behind = length(bench.at(panel)[point] - path(1.0));
     const std::size_t most = bench.mostCrossings();
+    whileHeld();
     bench.letGo();
     bench.hold(-1);
     bench.step(120);
@@ -834,7 +838,14 @@ Case pushing(double speed,
     }
     const uint32_t point = bench.nearest(0, {0, 95, 2});
     const Vec3 from = bench.at(0)[point];
-    lead(bench, made, 0, point, speed, 14, [&](double way) { return from + Vec3{0, 0, -14} * way; });
+    // The hand ends 12 cm behind where the other curtain hangs: that one lies behind the hand's, a thickness further.
+    const uint32_t behindTheHand = bench.nearest(1, {from.x, from.y, 0});
+    lead(
+        bench, made, 0, point, speed, 14, [&](double way) { return from + Vec3{0, 0, -14} * way; },
+        [&] {
+            made.asked.push_back({"way the other curtain was pushed back where the hand is", 12.0 + Fabric{}.thickness,
+                                  -bench.at(1)[behindTheHand].z, 2, "cm"});
+        });
     return made;
 }
 
