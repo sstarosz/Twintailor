@@ -51,6 +51,15 @@ struct Grab {
     Vec3 target;
 };
 
+// A particle that stays where it is.
+struct Pin {
+    PanelId panel;
+    uint32_t particle = 0;
+
+    friend bool operator==(const Pin&,
+                           const Pin&) = default;
+};
+
 struct SolverSettings {
     double stepSeconds = 1.0_s / 60.0;
 };
@@ -69,7 +78,7 @@ public:
 
     // The first model starts arranged; a later one takes the state over (transferState).
     void apply(Scene next);
-    // The state of `source`, taken over to `next`'s model. None: arranged.
+    // The state of `source`, taken over to `next`'s model; as it is when it is of that very model. None: arranged.
     void restore(Scene next,
                  const Shared<ClothSnapshot>& source);
     void resetAll();
@@ -77,6 +86,8 @@ public:
     void beginGrab(const Grab& grab);
     void moveGrab(Vec3 target);
     void endGrab();
+    // Until the cloth is restored or reset, or its model is another.
+    void pin(const Pin& pin);
 
     Diagnostics step(const SolverSettings& settings);
     Shared<ClothSnapshot> snapshot() const;  // null for an empty world
@@ -85,6 +96,7 @@ private:
     Scene m_scene;
     ClothState m_state;
     std::optional<Grab> m_grab;
+    std::vector<Pin> m_pins;
 };
 
 }  // namespace twintailor::cloth

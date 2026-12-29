@@ -208,6 +208,7 @@ std::vector<std::span<const Vec3>> positionsOf(const ClothState& state) {
 void SimulationWorld::apply(Scene next) {
     if (next.model != m_scene.model) {
         m_state = transferState(*m_scene.model, m_state, *next.model);
+        m_pins.clear();
     }
     m_scene = std::move(next);
     if (m_grab && !m_scene.model->find(m_grab->panel)) {
@@ -218,12 +219,18 @@ void SimulationWorld::apply(Scene next) {
 void SimulationWorld::restore(Scene next,
                               const Shared<ClothSnapshot>& source) {
     m_grab.reset();
-    m_state = source ? transferState(*source->model, source->state, *next.model) : arranged(*next.model);
+    m_pins.clear();
+    if (source && source->model == next.model) {
+        m_state = source->state;
+    } else {
+        m_state = source ? transferState(*source->model, source->state, *next.model) : arranged(*next.model);
+    }
     m_scene = std::move(next);
 }
 
 void SimulationWorld::resetAll() {
     m_grab.reset();
+    m_pins.clear();
     m_state = arranged(*m_scene.model);
 }
 
@@ -250,6 +257,13 @@ void SimulationWorld::moveGrab(Vec3 target) {
 
 void SimulationWorld::endGrab() { m_grab.reset(); }
 
+void SimulationWorld::pin(const Pin& pin) {
+    const Panel* const panel = m_scene.model->find(pin.panel);
+    if (panel && pin.particle < panel->mesh->points.size() && !std::ranges::contains(m_pins, pin)) {
+        m_pins.push_back(pin);
+    }
+}
+
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {
         return {};
@@ -257,7 +271,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     const auto began = std::chrono::steady_clock::now();
     // TODO(refactor/solver): the parts of the solver come here, one by one, each with its physics rating. Until the first
     // one there is only a fall to the ground, so that Play, Pause, Reset, undo and a file have something to show: no
-    // stretch, no bend, no avatar, no seam, no grab, and it is not rated.
+    // stretch, no bend, no avatar, no seam, and it is not rated. A pin holds its particle, a grab takes the nearest one.
     const Environment& environment = m_scene.environment;
     const double seconds = settings.stepSeconds;
     const double floor = environment.ground.height + environment.ground.clearance;
@@ -267,7 +281,24 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             continue;
         }
         PanelState& panel = m_state.panels[i];
+        const PanelMesh& mesh = *m_scene.model->panels[i].mesh;
+        std::size_t grabbed = panel.positions.size();
+        if (m_grab && m_grab->panel == panel.id) {
+            grabbed = static_cast<std::size_t>(
+                std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); }) -
+                mesh.points.begin());
+        }
         for (std::size_t k = 0; k < panel.positions.size(); ++k) {
+            if (std::ranges::contains(m_pins, Pin{panel.id, static_cast<uint32_t>(k)})) {
+                panel.velocities[k] = {};
+                continue;
+            }
+            if (k == grabbed) {
+                largestMove = std::max(largestMove, length(m_grab->target - panel.positions[k]));
+                panel.positions[k] = m_grab->target;
+                panel.velocities[k] = {};
+                continue;
+            }
             Vec3& velocity = panel.velocities[k];
             Vec3& position = panel.positions[k];
             velocity = (velocity + environment.gravity * seconds) * std::max(0.0, 1.0 - environment.airDragPerSecond * seconds);

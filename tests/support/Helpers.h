@@ -241,8 +241,9 @@ inline std::size_t skinThrough(ClothMesh mesh,
 inline void run(Simulator& cloth,
                 const Body& body,
                 double seconds) {
+    const StepInput input{.environment = {.body = body}};
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
-        cloth.step(body);
+        cloth.step(input);
     }
 }
 
