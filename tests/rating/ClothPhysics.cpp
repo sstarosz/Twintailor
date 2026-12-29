@@ -1499,47 +1499,174 @@ Case lifting(double gap,
     return made;
 }
 
-// A strip hangs from its upper edge and is stretched by its own weight: by as much as its fabric gives for that pull,
-// which grows from nothing at the lower end to the whole weight at the upper.
-Case hanging(bool alongWarp,
-             double stretch,
+// A strip that hangs from its upper edge, 10 cm wide and 40 cm long, and the way its length runs in its fabric.
+enum class HungCut : uint8_t { Warp, Weft, Bias };
+constexpr double hungWide = 10.0;
+constexpr double hungTall = 40.0;
+constexpr double hungTop = 100.0 + hungTall / 2.0;
+constexpr const char* stretchAdded = "2026-12-29 22:50";
+
+// What the fabric of such a strip gives along its length, in % for a pull of 100 gf on each cm of width.
+constexpr double hungGives(HungCut cut) { return cut == HungCut::Bias ? 50.0 : 100.0; }
+
+Setup hungStrip(HungCut cut,
+                double weight,
+                double particles) {
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{.name = "heavy",
+                                                      .weight = weight,
+                                                      .stretchWarp = cut == HungCut::Warp ? hungGives(cut) : 1.0,
+                                                      .stretchWeft = cut == HungCut::Weft ? hungGives(cut) : 1.0,
+                                                      .stretchBias = cut == HungCut::Bias ? hungGives(cut) : 1.0});
+    if (cut == HungCut::Weft) {
+        setup.sheet(hungTall, hungWide, fabric, particles, {{0, 100, 0}, {0, 1, 0}, {-1, 0, 0}});
+    } else {
+        const PanelId panel = setup.sheet(hungWide, hungTall, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}});
+        if (cut == HungCut::Bias) {
+            setup.document.setGrain(panel, 45.0);
+        }
+    }
+    return setup;
+}
+
+void pinUpperEdge(Bench& bench) {
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.at(0)[i].y > hungTop - 0.01) {
+            bench.pin(0, i);
+        }
+    }
+}
+
+double lengthOf(const Bench& bench) {
+    double lowest = 1e9;
+    for (const Vec3& each : bench.at(0)) {
+        lowest = std::min(lowest, each.y);
+    }
+    return hungTop - lowest;
+}
+
+// By how much its own weight makes the strip longer: the pull grows from nothing at the lower end to the whole weight
+// at the upper, half of it on average, and the fabric gives its % for 100 gf on each cm of width.
+double longerByItsWeight(HungCut cut,
+                         double weight) {
+    const double pull = weight * 1e-4 * hungTall;  // gf on each cm of width at the upper edge
+    return hungTall * (hungGives(cut) / 100.0) * (pull / 2.0) / 100.0;
+}
+
+// A strip hangs from its upper edge and is stretched by its own weight: by as much as its fabric gives for that pull
+// along the way it is cut, and half as much at half the weight.
+Case hanging(HungCut cut,
+             double weight,
              double particles) {
+    const std::string way = cut == HungCut::Warp ? "warp" : cut == HungCut::Weft ? "weft" : "bias";
     Case made{.test = "stretch",
               .group = "stretch",
               .title = "Strip gets longer by its weight",
-              .label = alongWarp ? "warp" : "weft",
-              .name = words("a strip that gives %.0f %%, hung along its ", stretch) + (alongWarp ? "warp" : "weft"),
+              .label = way + (weight < 2000.0 ? ", half the weight" : ""),
+              .name = words("a strip of %.0f g/m² that gives ", weight) + words("%.0f %%, hung along its ", hungGives(cut)) + way,
               .particles = particles,
               .properties = {Property::Stretch}};
     made.says =
-        "A heavy strip hangs from its upper edge. Its weight should make it longer by what its fabric gives, down to the dashed line.";
-    constexpr double wide = 10.0;
-    constexpr double tall = 40.0;
-    constexpr double weight = 2000.0;
-    Setup setup;
-    const FabricId fabric = setup.document.add(
-        Fabric{.name = "heavy", .weight = weight, .stretchWarp = alongWarp ? stretch : 1.0, .stretchWeft = alongWarp ? 1.0 : stretch});
-    const Laid start = alongWarp ? Laid{{0, 100, 0}, {1, 0, 0}, {0, 1, 0}} : Laid{{0, 100, 0}, {0, 1, 0}, {-1, 0, 0}};
-    setup.sheet(alongWarp ? wide : tall, alongWarp ? tall : wide, fabric, particles, start);
-    Bench bench(setup, made, 300);
-    double lowest = 1e9;
-    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-        if (bench.at(0)[i].y > 100.0 + tall / 2.0 - 0.01) {
-            bench.pin(0, i);
-        }
-        lowest = std::min(lowest, bench.at(0)[i].y);
+        "A heavy strip hangs from its upper edge. Its weight should make it longer by what its fabric gives that way for that pull, down to the dashed line: twice the weight, twice as much.";
+    if (cut == HungCut::Bias || weight < 2000.0) {
+        made.added = stretchAdded;
     }
+    Bench bench(hungStrip(cut, weight, particles), made, 300);
+    pinUpperEdge(bench);
     bench.step(300);
-    double now = 1e9;
-    for (const Vec3& each : bench.at(0)) {
-        now = std::min(now, each.y);
-    }
-    // gf on each cm of width at the upper edge; half of it on average, and the fabric gives its % for 100 gf.
-    const double pull = weight * 1e-4 * tall;
-    const double right = tall * (stretch / 100.0) * (pull / 2.0) / 100.0;
-    made.asked.push_back({"longer by", right, lowest - now, std::max(0.2, right * 0.2), "cm"});
+    const double right = longerByItsWeight(cut, weight);
+    made.asked.push_back({"longer by", right, lengthOf(bench) - hungTall, std::max(0.2, right * 0.2), "cm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
-    made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, wide, tall + right));
+    made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
+    return made;
+}
+
+// Stretch is not kept: when what pulled is gone the cloth is as long as before, and it does not get longer with time.
+Case hungAgain(bool pulled,
+               double particles) {
+    Case made{.test = "stretch",
+              .group = "stretch",
+              .title = pulled ? "Stretched strip goes back" : "Hung strip does not creep",
+              .name = pulled ? "a hung strip is pulled 5 cm longer by a hand and let go" : "a hung strip, after 3 s and after 6 s",
+              .particles = particles,
+              .properties = pulled ? Properties{Property::Stretch, Property::Hand} : Properties{Property::Stretch},
+              .added = stretchAdded};
+    made.says =
+        pulled ? "A heavy strip hangs from its upper edge. A hand takes the middle of its lower edge, pulls it 5 cm down in half a second, "
+                 "holds it for half a second and lets go. After 4 s more the strip should be as long as its own weight makes it, at "
+                 "the dashed line, and hang still: stretch is not kept."
+               : "A heavy strip hangs from its upper edge for 6 s. It should be as long as its own weight makes it, at the dashed "
+                 "line, and no longer after 6 s than after 3 s.";
+    constexpr double weight = 2000.0;
+    Bench bench(hungStrip(HungCut::Warp, weight, particles), made, 360);
+    pinUpperEdge(bench);
+    const double right = longerByItsWeight(HungCut::Warp, weight);
+    if (pulled) {
+        const uint32_t point = bench.nearest(0, {0, hungTop - hungTall, 0});
+        const Vec3 from = bench.at(0)[point];
+        bench.hold(static_cast<int>(point));
+        for (int i = 1; i <= 60; ++i) {
+            bench.lead(0, point, from - Vec3{0, 5.0 * std::min(1.0, i / 30.0), 0});
+            bench.step();
+        }
+        const double held = lengthOf(bench) - hungTall;
+        bench.letGo();
+        bench.hold(-1);
+        bench.step(240);
+        made.asked.push_back({"longer by, while the hand holds it", 5, held, 0.5, "cm"});
+        made.asked.push_back({"longer by, 4 s after the hand let go", right, lengthOf(bench) - hungTall, std::max(0.2, right * 0.2), "cm"});
+    } else {
+        bench.step(180);
+        const double early = lengthOf(bench);
+        bench.step(180);
+        made.asked.push_back({"longer by, after 6 s", right, lengthOf(bench) - hungTall, std::max(0.2, right * 0.2), "cm"});
+        made.asked.push_back({"longer after 6 s than after 3 s", 0, std::abs(lengthOf(bench) - early) * 10.0, 0.2, "mm"});
+    }
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
+    return made;
+}
+
+// A strip let go at its cut length drops into its stretch and goes up and down about where it will hang: as often as a
+// hanging bar of that stiffness and mass does, which is the speed of a pull along it over four times its length.
+Case hungBouncing(double particles) {
+    Case made{.test = "stretch",
+              .group = "stretch",
+              .title = "Hung strip bounces at its own rate",
+              .name = "a hung strip is let go at its cut length and bounces",
+              .particles = particles,
+              .properties = {Property::Stretch, Property::Damping},
+              .added = stretchAdded};
+    constexpr double weight = 2000.0;
+    // dyn on each cm of width for a stretch of 100 %, and g on each cm²: a pull runs along the strip at the root of one over the other.
+    const double stiffness = 100.0 * gravity / (hungGives(HungCut::Warp) / 100.0);
+    const double often = std::sqrt(stiffness / (weight * 1e-4)) / (4.0 * hungTall);
+    made.says =
+        "A heavy strip is held by its upper edge at its cut length and let go. It drops into its stretch and bounces up and down about the "
+        "dashed line. It should bounce " +
+        words("%.1f", often) + " times a second, as a hanging bar of its stiffness and mass does, less and less far.";
+    Bench bench(hungStrip(HungCut::Warp, weight, particles), made, 120, 2 * framesShown);
+    pinUpperEdge(bench);
+    const double right = longerByItsWeight(HungCut::Warp, weight);
+    std::vector<double> through;  // when its lower edge goes through where it will hang, in s
+    double before = -right;
+    double furthest = 0.0;
+    for (int i = 1; i <= 120; ++i) {
+        bench.step();
+        const double now = lengthOf(bench) - hungTall - right;
+        if (before * now < 0.0) {
+            through.push_back((i - 1 + before / (before - now)) / 60.0);
+        }
+        furthest = std::max(furthest, now + right);
+        before = now;
+    }
+    // Through the middle twice for each bounce: the first few, while it still bounces.
+    const std::size_t taken = std::min<std::size_t>(through.size(), 9);
+    made.asked.push_back({"bounces a second", often,
+                          taken > 1 ? static_cast<double>(taken - 1) / 2.0 / (through[taken - 1] - through[0]) : 0.0, 0.03 * often, "1/s"});
+    made.asked.push_back(
+        {"furthest it was longer on the way, twice what it hangs at, at most", 2.0 * right, furthest, 0.2 * right, "cm", true});
+    made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
     return made;
 }
 
@@ -5727,9 +5854,14 @@ int main(int argc,
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
             if (wanted("stretch")) {
-                for (const bool alongWarp : {true, false}) {
-                    ask([=] { return hanging(alongWarp, 100, particles); });
+                for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
+                    ask([=] { return hanging(cut, 2000, particles); });
                 }
+                ask([=] { return hanging(HungCut::Warp, 1000, particles); });
+                for (const bool pulled : {true, false}) {
+                    ask([=] { return hungAgain(pulled, particles); });
+                }
+                ask([=] { return hungBouncing(particles); });
                 ask([=] { return carrying(800, particles); });
             }
             if (wanted("body")) {
