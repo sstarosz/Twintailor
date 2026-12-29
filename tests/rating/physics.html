@@ -122,13 +122,9 @@ const sides={front:[0,0],side:[Math.PI/2,0],top:[0,Math.PI/2]};
 const axes=(yaw,pitch)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);return[[cy,0,-sy],[-sy*sp,cp,-cy*sp],[sy*cp,sp,cy*cp]]};
 const pointsOf=(f,takes=()=>true)=>{const all=[];for(let i=0;i<f.length;i+=3){const p=[f[i],f[i+1],f[i+2]];if(takes(p,i/3))all.push(p)}return all};
 const boxOf=points=>points.reduce(([low,high],p)=>[low.map((l,d)=>Math.min(l,p[d])),high.map((h,d)=>Math.max(h,p[d]))],[[1e9,1e9,1e9],[-1e9,-1e9,-1e9]]);
-const cutOpen=c=>c.test==="wrinkles"&&c.name.includes("pulled tight");
-function lowerHalf(c){return c.lower??=(()=>{const f=c.frames[0],[low,high]=boxOf(pointsOf(f)),middle=(low[1]+high[1])/2,triangles=[];
- for(let t=0;t<c.triangles.length;t+=3){const three=c.triangles.slice(t,t+3);if(mean(three.map(v=>f[3*v+1]))<middle)triangles.push(...three)}
- return{triangles,rim:rimOf(triangles)}})()}
 // Where to look at each test, and from where: a yaw and a pitch, and the points that the picture is to hold.
 const action={
-fold:(c,end)=>c.name.includes("pleats")?[...sides.top,pointsOf(end)]:[...sides.side,pointsOf(end)],
+fold:(c,end)=>c.name.includes("pleats")?[0,1,pointsOf(end)]:[...sides.side,pointsOf(end)],
 turned:(c,end)=>[1.05,.15,[...pointsOf(end),...pointsOf(c.frames[0])]],
 layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
  if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map((v,d)=>v+(d===1&&by<0&&c.name.includes("sleeve")?-12:by))))];
@@ -142,7 +138,7 @@ body:(c,end)=>c.name.includes(" deep in ")?[...sides.front,pointsOf(end)]:c.name
 several:(c,end)=>[.5,.35,pointsOf(end)],
 meeting:(c,end)=>c.name.includes("floor")?[...sides.top,pointsOf(end)]:c.name.includes("folds")?[.5,-.35,pointsOf(end)]:[...sides.front,pointsOf(end,p=>Math.abs(p[0])<5&&Math.abs(p[1]-100)<5)],
 band:(c,end)=>[0,.2,pointsOf(end)],
-wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,pointsOf(end)]:c.name.includes("strip")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[0,1.2,pointsOf(end,p=>p[1]<101)],
+wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,pointsOf(end)]:c.name.includes("strip")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[0,1,pointsOf(end)],
 joined:(c,end)=>c.name.includes("ring")?[.4,.8,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
 fast:(c,end)=>c.name.includes("let go")||c.name.includes("thrown")?[.3,c.name.includes("floor")?.7:.25,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:c.name.includes("fall")?[.6,.1,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[c.frames[0],end].flatMap(f=>pointsOf(f,(p,i)=>i>=c.panels[1]))],
 tangled:(c,end)=>c.name.includes("floor")?[.35,.45,[...pointsOf(c.frames[0]),...pointsOf(end)]]:c.name.includes("pleat")?[.35,-.5,pointsOf(end)]:c.name.includes("tube")?[2.8,.2,pointsOf(end,p=>p[1]<100)]:[1.05,.15,[...pointsOf(c.frames[0]),...pointsOf(end)]],
@@ -176,8 +172,8 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
   add(body,c.bodyTriangles,()=>[105,113,126],0);
   const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
   // Folds show best where the cloth is cut across them: half of it is left out, closer by.
-  const half=view.cut&&cutOpen(c)?lowerHalf(c):null,tris=half?.triangles??c.triangles;
-  if(c.thick){const {over,under,same}=slab(f,tris,c.half),rim=openRim(half?.rim??c.rim,same);add(over,tris,cloth,1,1);add(under,tris,cloth,1,-1);
+  const tris=c.triangles;
+  if(c.thick){const {over,under,same}=slab(f,tris,c.half),rim=openRim(c.rim,same);add(over,tris,cloth,1,1);add(under,tris,cloth,1,-1);
    // The rim is lighter, so that layers are told apart from the side.
    const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
   else add(f,c.triangles,cloth,1);
@@ -378,7 +374,7 @@ const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecti
         const crossed = /^most crossings/.test(worstOf(c).what);
         const time = c.times[crossed ? c.crossing.reduce((most, now, i) => now.length > c.crossing[most].length ? i : most, 0) : lastSeen(c, where(c, "action")[2], 0.7)];
         const canvas = document.createElement("canvas"), [yaw, pitch, points] = where(c, crossed ? "whole" : "action"), size = {width: box.clientWidth, height: box.clientHeight};
-        paint(canvas, size, c, {yaw, pitch, ...held(points, yaw, pitch, size), cut: true}, time);
+        paint(canvas, size, c, {yaw, pitch, ...held(points, yaw, pitch, size)}, time);
         return canvas;
     })());
     box.replaceChildren(await pictures.get(e));
@@ -651,7 +647,7 @@ function draw() {
     if (!views.length) return;
     const time = timeAt(scene.pos);
     for (const v of views) {
-        const count = paint(v.canvas, sizeOf(v.canvas), v.c, {yaw: scene.yaw, pitch: scene.pitch, scale: v.scale * scene.zoom, middle: v.middle.map((m, d) => m + scene.pan[d]), cut: scene.frame !== "whole"}, time);
+        const count = paint(v.canvas, sizeOf(v.canvas), v.c, {yaw: scene.yaw, pitch: scene.pitch, scale: v.scale * scene.zoom, middle: v.middle.map((m, d) => m + scene.pan[d])}, time);
         v.count.textContent = count ? count + (count === 1 ? " crossing" : " crossings") : "";
     }
     gizmo();
