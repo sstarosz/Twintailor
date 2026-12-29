@@ -1504,80 +1504,192 @@ enum class HungCut : uint8_t { Warp, Weft, Bias };
 constexpr double hungWide = 10.0;
 constexpr double hungTall = 40.0;
 constexpr double hungTop = 100.0 + hungTall / 2.0;
+constexpr double hungWeight = 2000.0;  // g/m²: heavy, so that its own weight is a pull worth measuring
 constexpr const char* stretchAdded = "2026-12-29 22:50";
+constexpr const char* stiffAdded = "2026-12-30 00:10";
 
-// What the fabric of such a strip gives along its length, in % for a pull of 100 gf on each cm of width.
-constexpr double hungGives(HungCut cut) { return cut == HungCut::Bias ? 50.0 : 100.0; }
+// What a fabric gives, in %: along its threads for 100 gf on each cm of width, on the bias for 5 gf (Fabric::stretchWarp).
+struct Gives {
+    double warp, weft, bias;
+};
+constexpr Gives stretchy{100.0, 100.0, 10.0};
+constexpr Gives cotton{Fabric{}.stretchWarp, Fabric{}.stretchWeft, Fabric{}.stretchBias};
+
+// How much longer a strip gets, as a part of its length, for a pull of 1 gf on each cm of its width.
+constexpr double givesAlong(HungCut cut,
+                            Gives fabric) {
+    return cut == HungCut::Warp   ? fabric.warp / 100.0 / 100.0
+           : cut == HungCut::Weft ? fabric.weft / 100.0 / 100.0
+                                  : fabric.bias / 100.0 / 5.0;
+}
+
+// And how much narrower. Pulled along its threads cloth keeps its width. On the bias its threads turn against each
+// other: the pull that makes it longer by the turning makes it narrower by as much, and the stretch of the threads
+// themselves, a quarter of each for either way, makes it wider again.
+constexpr double narrowsAlong(HungCut cut,
+                              Gives fabric) {
+    return cut == HungCut::Bias ? givesAlong(cut, fabric) - (fabric.warp + fabric.weft) / 100.0 / 100.0 / 2.0 : 0.0;
+}
+
+PanelId addHungStrip(Setup& setup,
+                     HungCut cut,
+                     Gives gives,
+                     double weight,
+                     double particles,
+                     double aside = 0.0) {
+    const FabricId fabric = setup.document.add(
+        Fabric{.name = "strip", .weight = weight, .stretchWarp = gives.warp, .stretchWeft = gives.weft, .stretchBias = gives.bias});
+    if (cut == HungCut::Weft) {
+        return setup.sheet(hungTall, hungWide, fabric, particles, {{aside, 100, 0}, {0, 1, 0}, {-1, 0, 0}});
+    }
+    const PanelId panel = setup.sheet(hungWide, hungTall, fabric, particles, {{aside, 100, 0}, {1, 0, 0}, {0, 1, 0}});
+    if (cut == HungCut::Bias) {
+        setup.document.setGrain(panel, 45.0);
+    }
+    return panel;
+}
 
 Setup hungStrip(HungCut cut,
+                Gives gives,
                 double weight,
                 double particles) {
     Setup setup;
-    const FabricId fabric = setup.document.add(Fabric{.name = "heavy",
-                                                      .weight = weight,
-                                                      .stretchWarp = cut == HungCut::Warp ? hungGives(cut) : 1.0,
-                                                      .stretchWeft = cut == HungCut::Weft ? hungGives(cut) : 1.0,
-                                                      .stretchBias = cut == HungCut::Bias ? hungGives(cut) : 1.0});
-    if (cut == HungCut::Weft) {
-        setup.sheet(hungTall, hungWide, fabric, particles, {{0, 100, 0}, {0, 1, 0}, {-1, 0, 0}});
-    } else {
-        const PanelId panel = setup.sheet(hungWide, hungTall, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}});
-        if (cut == HungCut::Bias) {
-            setup.document.setGrain(panel, 45.0);
-        }
-    }
+    addHungStrip(setup, cut, gives, weight, particles);
     return setup;
 }
 
-void pinUpperEdge(Bench& bench) {
-    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-        if (bench.at(0)[i].y > hungTop - 0.01) {
-            bench.pin(0, i);
+void pinUpperEdge(Bench& bench,
+                  uint32_t panel = 0) {
+    for (uint32_t i = 0; i < bench.at(panel).size(); ++i) {
+        if (bench.at(panel)[i].y > hungTop - 0.01) {
+            bench.pin(panel, i);
         }
     }
 }
 
-double lengthOf(const Bench& bench) {
+double lengthOf(const Bench& bench,
+                uint32_t panel = 0) {
     double lowest = 1e9;
-    for (const Vec3& each : bench.at(0)) {
+    for (const Vec3& each : bench.at(panel)) {
         lowest = std::min(lowest, each.y);
     }
     return hungTop - lowest;
 }
 
 // By how much its own weight makes the strip longer: the pull grows from nothing at the lower end to the whole weight
-// at the upper, half of it on average, and the fabric gives its % for 100 gf on each cm of width.
+// at the upper, half of it on average.
 double longerByItsWeight(HungCut cut,
+                         Gives gives,
                          double weight) {
     const double pull = weight * 1e-4 * hungTall;  // gf on each cm of width at the upper edge
-    return hungTall * (hungGives(cut) / 100.0) * (pull / 2.0) / 100.0;
+    return hungTall * givesAlong(cut, gives) * pull / 2.0;
 }
 
 // A strip hangs from its upper edge and is stretched by its own weight: by as much as its fabric gives for that pull
-// along the way it is cut, and half as much at half the weight.
+// along the way it is cut, and half as much at half the weight. Stiff cloth as exactly as cloth that gives: a solver
+// that makes stiff cloth soft shows here.
 Case hanging(HungCut cut,
+             Gives gives,
              double weight,
              double particles) {
+    const bool stiff = gives.warp < 50.0;
     const std::string way = cut == HungCut::Warp ? "warp" : cut == HungCut::Weft ? "weft" : "bias";
     Case made{.test = "stretch",
               .group = "stretch",
-              .title = "Strip gets longer by its weight",
-              .label = way + (weight < 2000.0 ? ", half the weight" : ""),
-              .name = words("a strip of %.0f g/m² that gives ", weight) + words("%.0f %%, hung along its ", hungGives(cut)) + way,
+              .title = stiff ? "Stiff strip stays its length" : "Strip gets longer by its weight",
+              .label = way + (weight < hungWeight ? ", half the weight" : ""),
+              .name = words("a strip of %.0f g/m² ", weight) + (stiff ? "of cotton" : "that gives") + ", hung along its " + way,
               .particles = particles,
-              .properties = {Property::Stretch}};
-    made.says =
-        "A heavy strip hangs from its upper edge. Its weight should make it longer by what its fabric gives that way for that pull, down to the dashed line: twice the weight, twice as much.";
-    if (cut == HungCut::Bias || weight < 2000.0) {
-        made.added = stretchAdded;
-    }
-    Bench bench(hungStrip(cut, weight, particles), made, 300);
+              .properties = {Property::Stretch},
+              .added = stiff                                         ? stiffAdded
+                       : cut == HungCut::Bias || weight < hungWeight ? stretchAdded
+                                                                     : ""};
+    const double right = longerByItsWeight(cut, gives, weight);
+    const double narrower = hungWide * narrowsAlong(cut, gives) * weight * 1e-4 * hungTall / 2.0;  // half way down, where half of it hangs
+    made.says = std::string("A heavy strip ") + (stiff ? "of stiff cotton " : "") +
+                "hangs from its upper edge. Its weight should make it longer by " + words("%.2f", right) +
+                " cm, which is what its fabric gives that way for that pull" +
+                (stiff ? ": nothing to see. It should not sag, and not bounce on the way."
+                       : ", down to the dashed line: twice the weight, twice as much.") +
+                (cut == HungCut::Bias ? " On the bias its threads turn against each other, so it should also get narrower." : "");
+    Bench bench(hungStrip(cut, gives, weight, particles), made, 300);
     pinUpperEdge(bench);
-    bench.step(300);
-    const double right = longerByItsWeight(cut, weight);
-    made.asked.push_back({"longer by", right, lengthOf(bench) - hungTall, std::max(0.2, right * 0.2), "cm"});
+    double furthest = 0.0;
+    for (int i = 0; i < 300; ++i) {
+        bench.step();
+        furthest = std::max(furthest, lengthOf(bench) - hungTall);
+    }
+    // Stiff cloth is asked to the half millimetre: less cannot be seen.
+    const double half = stiff ? std::max(0.05, right * 0.2) : std::max(0.2, right * 0.2);
+    made.asked.push_back({"longer by", right, lengthOf(bench) - hungTall, half, "cm"});
+    if (stiff) {
+        made.asked.push_back(
+            {"furthest it was longer on the way, twice what it hangs at, at most", 2.0 * right, furthest, half, "cm", true});
+    }
+    if (cut == HungCut::Bias) {
+        double left = 1e9;
+        double rightmost = -1e9;
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+            if (std::abs(bench.flat()[0][i].y) < 1.5 * particles) {
+                left = std::min(left, bench.at(0)[i].x), rightmost = std::max(rightmost, bench.at(0)[i].x);
+            }
+        }
+        made.asked.push_back(
+            {"narrower by, half way down", narrower, hungWide - (rightmost - left), std::max(0.05, narrower * 0.25), "cm"});
+    }
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
+    return made;
+}
+
+// What should make no difference to how a strip hangs.
+enum class Alike : uint8_t { CoarseAndFine, TrianglesTurned };
+
+// Two strips of one fabric hang side by side with their warp down. They differ only in how they are made of
+// triangles: coarse and fine, or turned by a quarter. The fabric decides how cloth behaves, not its triangles.
+Case hangingAlike(Alike what,
+                  bool stiff,
+                  double particles) {
+    // Its weft gives less than its warp, so that a strip that takes the wrong threads shows.
+    const Gives gives = stiff ? cotton : Gives{100.0, 30.0, 5.0};
+    Case made{
+        .test = "stretch",
+        .group = "stretch",
+        .title = what == Alike::CoarseAndFine ? "Coarse and fine cloth stretch alike" : "Stretch does not depend on how the triangles lie",
+        .label = stiff ? "cotton" : "cloth that gives",
+        .name =
+            std::string(what == Alike::CoarseAndFine ? "a coarse strip and a fine one" : "two strips with triangles turned by a quarter") +
+            (stiff ? ", of cotton" : ", of cloth that gives"),
+        .particles = particles,
+        .properties = {Property::Stretch},
+        .added = stiffAdded};
+    const double right = longerByItsWeight(HungCut::Warp, gives, hungWeight);
+    made.says =
+        std::string("Two heavy strips of one fabric hang side by side, both with their warp down. ") +
+        (what == Alike::CoarseAndFine
+             ? "The left one has particles twice as far apart as the right one has."
+             : "The right one is laid out across the pattern and its grain is turned by a quarter, so its threads run the same way but its triangles lie turned.") +
+        " Both should get longer by " + words("%.2f", right) + " cm, to the dashed lines, and by the same.";
+    Setup setup;
+    if (what == Alike::CoarseAndFine) {
+        addHungStrip(setup, HungCut::Warp, gives, hungWeight, 2.0 * particles, -8.0);
+        addHungStrip(setup, HungCut::Warp, gives, hungWeight, particles, 8.0);
+    } else {
+        addHungStrip(setup, HungCut::Warp, gives, hungWeight, particles, -8.0);
+        setup.document.setGrain(addHungStrip(setup, HungCut::Weft, gives, hungWeight, particles, 8.0), 90.0);
+    }
+    Bench bench(setup, made, 300);
+    pinUpperEdge(bench, 0);
+    pinUpperEdge(bench, 1);
+    bench.step(300);
+    const double half = stiff ? std::max(0.05, right * 0.2) : std::max(0.2, right * 0.2);
+    made.asked.push_back({"left strip longer by", right, lengthOf(bench, 0) - hungTall, half, "cm"});
+    made.asked.push_back({"right strip longer by", right, lengthOf(bench, 1) - hungTall, half, "cm"});
+    made.asked.push_back({"one longer than the other", 0, std::abs(lengthOf(bench, 0) - lengthOf(bench, 1)) * 10.0, 0.5, "mm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    for (const double aside : {-8.0, 8.0}) {
+        made.right.push_back(outline({{aside, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
+    }
     return made;
 }
 
@@ -1598,9 +1710,9 @@ Case hungAgain(bool pulled,
                : "A heavy strip hangs from its upper edge for 6 s. It should be as long as its own weight makes it, at the dashed "
                  "line, and no longer after 6 s than after 3 s.";
     constexpr double weight = 2000.0;
-    Bench bench(hungStrip(HungCut::Warp, weight, particles), made, 360);
+    Bench bench(hungStrip(HungCut::Warp, stretchy, weight, particles), made, 360);
     pinUpperEdge(bench);
-    const double right = longerByItsWeight(HungCut::Warp, weight);
+    const double right = longerByItsWeight(HungCut::Warp, stretchy, weight);
     if (pulled) {
         const uint32_t point = bench.nearest(0, {0, hungTop - hungTall, 0});
         const Vec3 from = bench.at(0)[point];
@@ -1639,15 +1751,15 @@ Case hungBouncing(double particles) {
               .added = stretchAdded};
     constexpr double weight = 2000.0;
     // dyn on each cm of width for a stretch of 100 %, and g on each cm²: a pull runs along the strip at the root of one over the other.
-    const double stiffness = 100.0 * gravity / (hungGives(HungCut::Warp) / 100.0);
+    const double stiffness = gravity / givesAlong(HungCut::Warp, stretchy);
     const double often = std::sqrt(stiffness / (weight * 1e-4)) / (4.0 * hungTall);
     made.says =
         "A heavy strip is held by its upper edge at its cut length and let go. It drops into its stretch and bounces up and down about the "
         "dashed line. It should bounce " +
         words("%.1f", often) + " times a second, as a hanging bar of its stiffness and mass does, less and less far.";
-    Bench bench(hungStrip(HungCut::Warp, weight, particles), made, 120, 2 * framesShown);
+    Bench bench(hungStrip(HungCut::Warp, stretchy, weight, particles), made, 120, 2 * framesShown);
     pinUpperEdge(bench);
-    const double right = longerByItsWeight(HungCut::Warp, weight);
+    const double right = longerByItsWeight(HungCut::Warp, stretchy, weight);
     std::vector<double> through;  // when its lower edge goes through where it will hang, in s
     double before = -right;
     double furthest = 0.0;
@@ -5854,10 +5966,17 @@ int main(int argc,
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
             if (wanted("stretch")) {
-                for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
-                    ask([=] { return hanging(cut, 2000, particles); });
+                for (const Gives gives : {stretchy, cotton}) {
+                    for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
+                        ask([=] { return hanging(cut, gives, hungWeight, particles); });
+                    }
                 }
-                ask([=] { return hanging(HungCut::Warp, 1000, particles); });
+                ask([=] { return hanging(HungCut::Warp, stretchy, hungWeight / 2.0, particles); });
+                for (const Alike what : {Alike::CoarseAndFine, Alike::TrianglesTurned}) {
+                    for (const bool stiff : {false, true}) {
+                        ask([=] { return hangingAlike(what, stiff, particles); });
+                    }
+                }
                 for (const bool pulled : {true, false}) {
                     ask([=] { return hungAgain(pulled, particles); });
                 }
