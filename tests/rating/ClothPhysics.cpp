@@ -1350,7 +1350,7 @@ Case sloping(double degreesDown,
 // A loose sheet falls while a seam elsewhere is being drawn shut: it falls as any sheet does.
 Case fallingWhileSewing(double particles) {
     Case made{.test = "seam",
-              .group = "falls",
+              .group = "alone",
               .title = "Falls while a seam closes elsewhere",
               .name = "a loose sheet falls while a seam closes",
               .particles = particles,
@@ -1371,7 +1371,7 @@ Case fallingWhileSewing(double particles) {
     const double from = bench.middleOf(2).y;
     bench.step(24);
     const double way = wayOf(gravity, 0.4);
-    made.asked.push_back({"way fallen in 0.4 s", way, from - bench.middleOf(2).y, way * 0.2, "cm"});
+    made.asked.push_back({"way fallen in 0.4 s", way, from - bench.middleOf(2).y, way * 0.01, "cm"});
     made.right.push_back(outline({start.middle - Vec3{0, way, 0}, start.across, start.up}, 12, 12));
     return made;
 }
@@ -2648,9 +2648,9 @@ Case fallingFar(int sheets,
     bench.step(steps - 6);
     const double before = bench.middleOf(inside).y;
     bench.step(6);
-    made.asked.push_back({"way fallen in 0.75 s", way, from.y - bench.middleOf(inside).y, way * 0.1, "cm"});
+    made.asked.push_back({"way fallen in 0.75 s", way, from.y - bench.middleOf(inside).y, way * 0.01, "cm"});
     const double speed = gravity / airDrag * (1.0 - std::exp(-airDrag * (seconds - 0.05)));
-    made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(inside).y) * 10.0, speed * 0.1, "cm/s"});
+    made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(inside).y) * 10.0, speed * 0.01, "cm/s"});
     askCrossings(made, bench);
     made.right.push_back(outline({from - Vec3{0, way, 0}, {1, 0, 0}, {0, 1, 0}}, side, side));
     return made;
@@ -3133,7 +3133,7 @@ Case letGo(bool onFloor,
            double particles) {
     Case made{
         .test = "fast",
-        .group = "falls",
+        .group = onFloor ? "slides" : "falls",
         .title = onFloor ? "Sheet let go on a floor" : "Sheet let go in the air",
         .label = words("%.0f cm/s", speed),
         .name = words(onFloor ? "a sheet let go on a floor at %.0f cm/s" : "a sheet thrown at %.0f cm/s", speed),
@@ -3145,7 +3145,7 @@ Case letGo(bool onFloor,
             " by the middle of its front edge for half a second at " + words("%.0f", speed) + " cm/s and lets go. " +
             (onFloor
                  ? "The sheet should slide on, straight, until friction stops it in the dashed rectangle."
-                 : "The middle of the sheet should fly on along the dashed curve, which begins where it is when the hand lets go. It should not stop in the air, stretch or go through itself.")};
+                 : "The middle of the sheet should fly on along the dashed curve, which begins where it is when the hand lets go. The whole sheet should have come with the hand, and it should not stop in the air, stretch or go through itself.")};
     constexpr int led = 30;
     constexpr int faster = 6;  // steps: it is led for so many, and the hand gathers its speed in so many
     const int free = onFloor ? 90 : 24;
@@ -3154,6 +3154,7 @@ Case letGo(bool onFloor,
     setup.ground = onFloor;
     setup.sheet(16, 12, setup.document.add(Fabric{}), particles, {{0, level, 0}, {1, 0, 0}, {0, 0, -1}});
     Bench bench(setup, made, led + free, 2 * framesShown);
+    const Vec3 lay = bench.centreOf(0);
     const uint32_t point = bench.nearest(0, {8, level, 0});
     const Vec3 from = bench.at(0)[point];
     bench.hold(static_cast<int>(point));
@@ -3210,11 +3211,15 @@ Case letGo(bool onFloor,
         made.asked.push_back(
             {"speed of its middle when the hand lets go", speed, (start.x - before.x) * 60.0 / measured, 0.15 * speed, "cm/s"});
     }
+    if (!onFloor) {
+        // The sheet may hang under the hand, half its length behind it at most.
+        made.asked.push_back({"way its middle came with the hand", gone, start.x - lay.x, 8, "cm"});
+    }
     made.asked.push_back({"way it goes on when it is let go", on, now.x - start.x, std::max(1.0, 0.15 * on), "cm"});
     if (onFloor) {
         made.asked.push_back({"way it drifts off to the side", 0, std::abs(now.z), 2, "cm"});
     } else {
-        made.asked.push_back({"way it falls when it is let go", fallen, start.y - now.y, 0.1 * fallen, "cm"});
+        made.asked.push_back({"way it falls when it is let go", fallen, start.y - now.y, 0.01 * fallen, "cm"});
     }
     made.asked.push_back({"most a triangle's side was stretched on the way, at most", 10, stretched, 10, "%", true});
     askCrossings(made, bench);
@@ -3225,7 +3230,7 @@ Case letGo(bool onFloor,
 Case tangledFall(double particles) {
     Case made{
         .test = "fast",
-        .group = "falls",
+        .group = "repairs",
         .title = "Two sheets start through each other",
         .label = "falling",
         .name = "two sheets that start through each other fall",
@@ -3252,9 +3257,9 @@ Case tangledFall(double particles) {
     bench.step(steps - 6);
     const double before = level();
     bench.step(6);
-    made.asked.push_back({"way fallen in 0.4 s", way, from - level(), way * 0.1, "cm"});
+    made.asked.push_back({"way fallen in 0.4 s", way, from - level(), way * 0.01, "cm"});
     const double speed = gravity / airDrag * (1.0 - std::exp(-airDrag * (seconds - 0.05)));
-    made.asked.push_back({"speed at the end", speed, (before - level()) * 10.0, speed * 0.1, "cm/s"});
+    made.asked.push_back({"speed at the end", speed, (before - level()) * 10.0, speed * 0.01, "cm/s"});
     for (const Laid& each : starts) {
         made.right.push_back(outline({each.middle - Vec3{0, way, 0}, each.across, each.up}, side, side));
     }
@@ -4352,100 +4357,230 @@ Case madeAgain(const std::function<Case()>& setup,
     return made;
 }
 
-// What is done to a sheet on the floor before it is to lie still.
-enum class OnFloor : uint8_t { Laid, Dropped, Dragged };
-
-// A sheet on the floor has nothing that moves it: laid there it stays, dropped it lands and lies, and dragged by a hand
-// it stops by its friction when the hand lets go.
-Case onTheFloor(OnFloor what,
+// A sheet on the floor has nothing that moves it: laid there it stays, and dropped it lands and lies.
+Case onTheFloor(bool dropped,
                 double particles) {
     Case made{
         .test = "rest",
         .group = "rest",
-        .title = what == OnFloor::Laid      ? "Sheet laid on the floor stays"
-                 : what == OnFloor::Dropped ? "Sheet dropped on the floor lies still"
-                                            : "Sheet dragged on the floor stops",
-        .name = what == OnFloor::Laid      ? "a sheet laid on the floor"
-                : what == OnFloor::Dropped ? "a sheet dropped flat from 20 cm"
-                                           : "a sheet dragged 20 cm over the floor by a hand and let go",
+        .title = dropped ? "Sheet dropped on the floor lies still" : "Sheet laid on the floor stays",
+        .name = dropped ? "a sheet dropped flat from 20 cm" : "a sheet laid on the floor",
         .particles = particles,
-        .properties = what == OnFloor::Dragged ? Properties{Property::Rest, Property::Hand} : Properties{Property::Rest},
+        .properties = {Property::Rest},
         .added = fundamentalsAdded,
         .says =
-            what == OnFloor::Laid
-                ? "The sheet lies flat on the floor, 3 mm above it, which is as far as the floor keeps cloth off by its setting. Nothing touches it for 3 s. It should not move at all, and not sink."
-            : what == OnFloor::Dropped
+            dropped
                 ? "The sheet is let go flat, 20 cm above the floor. It should land where it was dropped, in the dashed square, and lie still and flat."
-                : "A hand takes the middle of one edge and drags the sheet 20 cm over the floor in half a second, then lets go at once. The whole sheet should have come with the hand, and stop by its friction: it slides on no further than a block with that speed and friction would."};
+                : "The sheet lies flat on the floor, 3 mm above it, which is as far as the floor keeps cloth off by its setting. Nothing touches it for 3 s. It should not move at all, and not sink."};
     constexpr double side = 20.0;
-    constexpr double pulled = 20.0;
-    constexpr double speed = 40.0;
     // Cloth lies as far above the floor as the floor keeps it off, which is a setting.
     const double lies = cloth::Ground{}.clearance;
-    const Laid laid{{0, what == OnFloor::Dropped ? 20.0 : lies, 0}, {1, 0, 0}, {0, 0, -1}};
+    const Laid laid{{0, dropped ? 20.0 : lies, 0}, {1, 0, 0}, {0, 0, -1}};
     Setup setup;
     setup.ground = true;
     setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
     Bench bench(setup, made, 210);
-    Vec3 comes{};
-    Vec3 slides{};
-    if (what == OnFloor::Dragged) {
-        bench.step(30);
-        const Vec3 lay = bench.middleOf(0);
-        const uint32_t point = bench.nearest(0, {side / 2.0, lies, 0});
-        const Vec3 from = bench.at(0)[point];
-        bench.hold(static_cast<int>(point));
-        const int moving = static_cast<int>(std::lround(pulled / speed * 60.0));
-        for (int i = 1; i <= moving; ++i) {
-            bench.lead(0, point, from + Vec3{pulled * i / moving, 0, 0});
-            bench.step();
-        }
-        bench.letGo();
-        bench.hold(-1);
-        comes = bench.middleOf(0) - lay;
-        const Vec3 let = bench.middleOf(0);
-        bench.step(150);
-        slides = bench.middleOf(0) - let;
-    } else {
-        bench.step(180);
-    }
+    bench.step(180);
     const std::vector<Vec3> before = bench.at(0);
     bench.step(30);
     double moved = 0.0;
-    double sideways = 0.0;
+    double from = 0.0;
     double highest = 0.0;
     double lowest = lies;
     for (std::size_t i = 0; i < before.size(); ++i) {
         const Vec3 at = bench.at(0)[i];
         const Vec3 began = flatAt(laid)(bench.flat()[0][i]);
         moved = std::max(moved, length(at - before[i]));
-        sideways = std::max(sideways, length(Vec3{at.x - began.x, 0, at.z - began.z}));
+        from = std::max(from, length(Vec3{at.x - began.x, dropped ? 0.0 : at.y - began.y, at.z - began.z}));
         highest = std::max(highest, at.y);
         lowest = std::min(lowest, at.y);
-        if (what == OnFloor::Laid) {
-            sideways = std::max(sideways, length(at - began));
-        }
     }
-    if (what == OnFloor::Dragged) {
-        made.asked.push_back({"way its middle came with the hand", pulled, comes.x, 2, "cm"});
-        const double block = speed * speed / (2.0 * Fabric{}.friction * gravity);
-        made.asked.push_back({.what = "way it slid on after the hand let go, at most",
-                              .right = block,
-                              .got = length(Vec3{slides.x, 0, slides.z}),
-                              .halfAt = block,
-                              .unit = "cm",
-                              .atMost = true});
-    } else {
-        made.asked.push_back({what == OnFloor::Laid ? "furthest a place of it is from where it began"
-                                                    : "furthest a place of it is from where it began, along the floor",
-                              0, sideways * 10.0, what == OnFloor::Laid ? 0.1 : 10.0, "mm"});
-        made.right.push_back(outline({{0, lies, 0}, laid.across, laid.up}, side, side));
-    }
+    made.asked.push_back(
+        {dropped ? "furthest a place of it is from where it began, along the floor" : "furthest a place of it is from where it began", 0,
+         from * 10.0, dropped ? 10.0 : 0.1, "mm"});
     made.asked.push_back({"highest place of it at the end, above where it lies flat", 0, std::max(0.0, highest - lies) * 10.0, 3, "mm"});
     made.asked.push_back({"deepest it is under where it lies flat", 0, std::max(0.0, lies - lowest) * 10.0, 0.1, "mm"});
     made.asked.push_back({"way it moved in the last half second", 0, moved * 10.0, 1, "mm"});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     askCrossings(made, bench);
+    made.right.push_back(outline({{0, lies, 0}, laid.across, laid.up}, side, side));
+    return made;
+}
+
+// How a falling sheet lies in the air.
+enum class Lies : uint8_t { EdgeFirst, Flat, Tilted };
+
+// A sheet that falls is still that sheet: no side of it gets longer, it does not turn and it goes nowhere but down,
+// whichever way it lies in the air.
+Case fallingWhole(Lies how,
+                  double particles) {
+    Case made{
+        .test = "fast",
+        .group = "falls",
+        .title = "Falling sheet keeps its shape",
+        .label = how == Lies::EdgeFirst ? "edge first"
+                 : how == Lies::Flat    ? "flat"
+                                        : "tilted",
+        .name = std::string("a sheet falls ") + (how == Lies::EdgeFirst ? "edge first"
+                                                 : how == Lies::Flat    ? "flat"
+                                                                        : "with one edge 8 cm lower than the other"),
+        .particles = particles,
+        .properties = {Property::Weight},
+        .added = fundamentalsAdded,
+        .says =
+            std::string("A sheet is let go in the air, ") +
+            (how == Lies::EdgeFirst ? "upright"
+             : how == Lies::Flat    ? "lying flat"
+                                    : "tilted by 30 degrees, so that one edge is 8 cm lower") +
+            ", and falls for 0.75 s with nothing in the way. It should be in the dashed square then: fallen as far as its weight and the air say, with no side longer or shorter, not turned and not gone to a side. The air of the solver slows every part of cloth alike, whichever way it faces."};
+    constexpr double seconds = 0.75;
+    constexpr double side = 16.0;
+    constexpr int steps = 45;
+    const double tilt = how == Lies::EdgeFirst ? pi / 2.0 : how == Lies::Flat ? 0.0 : pi / 6.0;
+    const Laid laid{{0, 300, 0}, {1, 0, 0}, {0, std::sin(tilt), -std::cos(tilt)}};
+    const double way = wayOf(gravity, seconds);
+    Setup setup;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
+    Bench bench(setup, made, steps);
+    const std::vector<Vec3> began = bench.at(0);
+    const Vec3 from = bench.middleOf(0);
+    bench.step(steps);
+    const Vec3 now = bench.middleOf(0);
+    // Its two diagonals, before and after: what they turned by.
+    double turned = 0.0;
+    for (const auto& [a, b] : {std::pair{Vec2{-side / 2, -side / 2}, Vec2{side / 2, side / 2}},
+                               std::pair{Vec2{side / 2, -side / 2}, Vec2{-side / 2, side / 2}}}) {
+        const uint32_t one = bench.nearest(0, bench.at(0)[0] - began[0] + flatAt(laid)(a));
+        const uint32_t other = bench.nearest(0, bench.at(0)[0] - began[0] + flatAt(laid)(b));
+        const double alike = dot(normalized(began[other] - began[one]), normalized(bench.at(0)[other] - bench.at(0)[one]));
+        turned = std::max(turned, std::acos(std::clamp(alike, -1.0, 1.0)) * 180.0 / pi);
+    }
+    made.asked.push_back({"way fallen in 0.75 s", way, from.y - now.y, way * 0.01, "cm"});
+    made.asked.push_back({"way it went to a side", 0, length(Vec3{now.x - from.x, 0, now.z - from.z}) * 10.0, 1, "mm"});
+    made.asked.push_back({"angle it turned", 0, turned, 1, "degrees"});
+    made.asked.push_back({"most a triangle's side is longer than it was cut", 0, longestSide(bench, 0), 1, "%"});
+    askCrossings(made, bench);
+    made.right.push_back(outline({from - Vec3{0, way, 0}, laid.across, laid.up}, side, side));
+    return made;
+}
+
+// In the solver's air a heavy sheet and a light one fall alike: it takes of every speed the same part each second.
+Case fallingWeights(double particles) {
+    Case made{
+        .test = "fast",
+        .group = "falls",
+        .title = "Light and heavy fall alike",
+        .name = "a light sheet and a heavy one fall side by side",
+        .particles = particles,
+        .properties = {Property::Weight},
+        .added = fundamentalsAdded,
+        .says =
+            "A sheet of 60 g/m² (gold) and one of 600 g/m² (blue) are let go side by side, edge first, and fall for 0.75 s. Both should be in the dashed squares then, at the same height: the air of the solver slows every cloth alike, whatever it weighs."};
+    constexpr double seconds = 0.75;
+    constexpr double side = 16.0;
+    constexpr int steps = 45;
+    const double way = wayOf(gravity, seconds);
+    const std::array starts{Laid{{-12, 300, 0}, {1, 0, 0}, {0, 1, 0}}, Laid{{12, 300, 0}, {1, 0, 0}, {0, 1, 0}}};
+    Setup setup;
+    setup.sheet(side, side, setup.document.add(Fabric{.name = "light", .weight = 60.0}), particles, starts[0]);
+    setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = 600.0}), particles, starts[1]);
+    Bench bench(setup, made, steps);
+    bench.step(steps);
+    made.asked.push_back({"way the light one fell in 0.75 s", way, 300.0 - bench.middleOf(0).y, way * 0.01, "cm"});
+    made.asked.push_back({"way the heavy one fell in 0.75 s", way, 300.0 - bench.middleOf(1).y, way * 0.01, "cm"});
+    made.asked.push_back({"height between the two at the end", 0, std::abs(bench.middleOf(0).y - bench.middleOf(1).y) * 10.0, 1, "mm"});
+    for (const Laid& each : starts) {
+        made.right.push_back(outline({each.middle - Vec3{0, way, 0}, each.across, each.up}, side, side));
+    }
+    return made;
+}
+
+// Cloth that falls long enough falls no faster: the air takes what its weight gives.
+Case fallingLong(double particles) {
+    Case made{
+        .test = "fast",
+        .group = "falls",
+        .title = "Falling sheet reaches its highest speed",
+        .name = "a sheet falls for 4 s",
+        .particles = particles,
+        .properties = {Property::Weight},
+        .added = fundamentalsAdded,
+        .says =
+            "A sheet is let go edge first and falls for 4 s with nothing in the way. It gets faster until the air takes as much speed as its weight gives, and falls at that speed from then on, no faster."};
+    constexpr double seconds = 4.0;
+    constexpr double side = 16.0;
+    constexpr int steps = 240;
+    Setup setup;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, 300, 0}, {1, 0, 0}, {0, 1, 0}});
+    Bench bench(setup, made, steps);
+    bench.step(steps - 66);
+    const double early = bench.middleOf(0).y;
+    bench.step(6);
+    const double earlySpeed = (early - bench.middleOf(0).y) * 10.0;
+    bench.step(54);
+    const double before = bench.middleOf(0).y;
+    bench.step(6);
+    const auto speedAt = [](double t) { return gravity / airDrag * (1.0 - std::exp(-airDrag * t)); };
+    const double way = wayOf(gravity, seconds);
+    const double speed = speedAt(seconds - 0.05);
+    made.asked.push_back({"way fallen in 4 s", way, 300.0 - bench.middleOf(0).y, way * 0.01, "cm"});
+    made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(0).y) * 10.0, speed * 0.01, "cm/s"});
+    made.asked.push_back({"speed it gained in the last second", speed - speedAt(seconds - 1.05),
+                          (before - bench.middleOf(0).y) * 10.0 - earlySpeed, speed * 0.01, "cm/s"});
+    return made;
+}
+
+// A sheet dropped flat lands when anything dropped from there lands, and lies.
+Case landing(double particles) {
+    Case made{
+        .test = "rest",
+        .group = "falls",
+        .title = "Dropped sheet lands in time",
+        .name = "a sheet dropped flat from 1 m lands",
+        .particles = particles,
+        .properties = {Property::Weight},
+        .added = fundamentalsAdded,
+        .says =
+            "A sheet is let go flat, 1 m above the floor. It should reach the floor at the moment its weight and the air say, to a step of the solver, and lie there in the dashed square: not sooner, not later, and not bounce."};
+    constexpr double side = 20.0;
+    constexpr double above = 100.0;
+    const double lies = cloth::Ground{}.clearance;
+    const Laid laid{{0, above, 0}, {1, 0, 0}, {0, 0, -1}};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
+    Bench bench(setup, made, 90);
+    double low = 0.0;
+    double high = 2.0;
+    for (int i = 0; i < 60; ++i) {
+        const double half = (low + high) / 2.0;
+        (wayOf(gravity, half) < above - lies ? low : high) = half;
+    }
+    double landed = never;
+    double bounced = 0.0;
+    for (int i = 0; i < 90; ++i) {
+        bench.step();
+        double lowest = 1e9;
+        double highest = -1e9;
+        for (const Vec3& each : bench.at(0)) {
+            lowest = std::min(lowest, each.y), highest = std::max(highest, each.y);
+        }
+        if (landed == never && lowest <= lies + 0.01) {
+            landed = bench.seconds();
+        } else if (landed != never) {
+            bounced = std::max(bounced, highest - lies);
+        }
+    }
+    // A step is 1/60 s: the cloth is seen on the floor at the end of the step in which it lands.
+    made.asked.push_back({.what = "seconds until it reaches the floor",
+                          .right = high + 1.0 / 120.0,
+                          .got = landed,
+                          .halfAt = 1.0 / 60.0,
+                          .unit = "s",
+                          .within = 1.0 / 120.0});
+    made.asked.push_back({"highest it comes off the floor again", 0, bounced * 10.0, 1, "mm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    made.right.push_back(outline({{0, lies, 0}, laid.across, laid.up}, side, side));
     return made;
 }
 
@@ -5246,8 +5381,8 @@ void writeJson(std::ostream& out,
         out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
-                << ",\"atMost\":" << (a.atMost ? "true" : "false") << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\""
-                << a.unit << "\",\"points\":" << a.points() << '}';
+                << ",\"half\":" << a.halfAt << ",\"atMost\":" << (a.atMost ? "true" : "false")
+                << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
         });
         // Each number of a fabric, and whether the set-up has it other than a new document does.
         out << ",\"fabrics\":", each(c.fabrics, [&](const auto& cut) {
@@ -5576,9 +5711,15 @@ int main(int argc,
                 ask([=] { return besideFiner(particles); });
                 ask([=] { return curtainLetGo(particles); });
                 ask([=] { return sleeveLetGo(particles); });
-                for (const OnFloor what : {OnFloor::Laid, OnFloor::Dropped, OnFloor::Dragged}) {
-                    ask([=] { return onTheFloor(what, particles); });
+                for (const bool dropped : {false, true}) {
+                    ask([=] { return onTheFloor(dropped, particles); });
                 }
+                for (const Lies how : {Lies::EdgeFirst, Lies::Flat, Lies::Tilted}) {
+                    ask([=] { return fallingWhole(how, particles); });
+                }
+                ask([=] { return fallingWeights(particles); });
+                ask([=] { return fallingLong(particles); });
+                ask([=] { return landing(particles); });
                 for (const Beside what : {Beside::Falls, Beside::HandPulls, Beside::SeamShuts}) {
                     ask([=] { return leftAlone(what, particles); });
                 }

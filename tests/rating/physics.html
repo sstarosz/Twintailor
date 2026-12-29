@@ -456,11 +456,11 @@ function answers() {
     const got = (a, {run, s}) => {
         if (!a) return "<td>-</td>";
         const before = run === mine && answerTo(k.before.get(s), a.what);
-        return `<td>${sign(a.points)}${show(a.got, a.unit)}${before ? turned(a.points - before.points) : ""}</td>`;
+        return `<td>${sign(a.points)}${show(a.got, a.unit)}${before ? turned(a.points - before.points) : ""}<small>${Math.round(a.points)} points</small></td>`;
     };
     const counts = a => columns.some(({c}) => asks(c).some(b => b.what === a.what));
     const why = a => a.onTheWay ? "on the way, not how it ends" : "a fault it does not have";
-    const row = a => `<tr${counts(a) ? "" : ' class="aside"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}${counts(a) ? "" : " · " + why(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
+    const row = a => `<tr${counts(a) ? "" : ' class="aside"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}${a.half ? " · half the points at " + show(a.half, a.unit) + " off" : ""}${counts(a) ? "" : " · " + why(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
     const part = (title, rows) => rows.length ? `<tr><th colspan="${columns.length + 1}" class="heads">${title}</th></tr>${rows.map(row).join("")}` : "";
     const scoreOf = ({c}) => `<td><b>${Math.round(ends(c))}</b>${asks(c).length ? `<small>${esc(worstOf(c).what)}</small>` : "<small>nothing is wrong</small>"}</td>`;
     $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
