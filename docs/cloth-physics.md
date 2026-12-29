@@ -50,8 +50,8 @@ is open.
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
 cloth, and the line where they cross is drawn over all.
 
-An answer's points are 100 × 0.5^(how far off / what earns half): twice as far off is a quarter, and far off is 0. Score 4.0 is the geometric mean of what a set-up really asks: the
-checks that nearly any cloth passes count only when one is failed. All groups weigh the same. Where a place of the cloth stops being a number, the cloth is lost and the
+An answer's points are 100 × 0.5^(how far off / what earns half): twice as far off is a quarter, and far off is 0. Score 4.0 is the geometric mean of what a set-up asks. An answer that should be 0 (cloth through
+cloth, an open seam, cloth that still moves) counts only when it is failed: cloth that fell away has none of these faults either. All groups weigh the same. Where a place of the cloth stops being a number, the cloth is lost and the
 set-up has 0 points. Only how a set-up ends counts: crossings while pieces are being sewn are listed and do not lower it.
 
 ### Adding a set-up

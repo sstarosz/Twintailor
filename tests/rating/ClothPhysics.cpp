@@ -60,6 +60,9 @@ constexpr double hardlyMoves = 0.05;                               // cm: cloth 
 constexpr double kept = 100.0;  // places are kept for the page in tenths of a mm: layers lie half a mm apart
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
+// The time of what never came about: it is worth no points, and the page says "never".
+constexpr double never = std::numeric_limits<double>::infinity();
+
 struct Asked {
     std::string what;
     double right = 0.0, got = 0.0, halfAt = 1.0;
@@ -773,7 +776,8 @@ Case lying(double thickness,
     Bench bench(setup, made, 180);
     bench.step(180);
     made.asked.push_back({"distance between the layers", thickness * 10.0, (bench.middleOf(1).y - 100.0) * 10.0, 0.5, "mm"});
-    made.asked.push_back({"crossings at rest", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     made.right.push_back(outline({{0.3, 100 + thickness, 0.2}, {1, 0, 0}, {0, 0, -1}}, 20, 20));
     return made;
 }
@@ -944,12 +948,12 @@ void askSewnOver(Case& made,
                  double gap,
                  int steps) {
     const double from = bench.seconds();
-    double shutAt = steps / 60.0;
+    double shutAt = never;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) {
-            shutAt = steps / 60.0;
-        } else if (shutAt == steps / 60.0) {
+            shutAt = never;
+        } else if (shutAt == never) {
             shutAt = bench.seconds() - from;
         }
     }
@@ -1330,12 +1334,12 @@ Case lifting(double gap,
     seam.fold = turned;
     setup.document.add(seam);
     Bench bench(setup, made, 180);
-    double shutAt = 3.0;
+    double shutAt = never;
     for (int i = 0; i < 180; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) {
-            shutAt = 3.0;
-        } else if (shutAt == 3.0) {
+            shutAt = never;
+        } else if (shutAt == never) {
             shutAt = bench.seconds();
         }
     }
@@ -1758,12 +1762,12 @@ Case fourApart(double gap,
     for (const auto& [panel, place] : corners) {
         points.push_back(bench.nearest(panel, place));
     }
-    double shutAt = 3.0;
+    double shutAt = never;
     for (int i = 0; i < 180; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) {
-            shutAt = 3.0;
-        } else if (shutAt == 3.0) {
+            shutAt = never;
+        } else if (shutAt == never) {
             shutAt = bench.seconds();
         }
     }
@@ -1801,12 +1805,12 @@ void sewnTogether(const Setup& setup,
                   const std::vector<std::function<Vec3(Vec2)>>& shape,
                   int steps = 240) {
     Bench bench(setup, made, steps);
-    double shutAt = steps / 60.0;
+    double shutAt = never;
     for (int i = 0; i < steps; ++i) {
         bench.step();
         if (bench.widestStitch() > 0.2) {
-            shutAt = steps / 60.0;
-        } else if (shutAt == steps / 60.0) {
+            shutAt = never;
+        } else if (shutAt == never) {
             shutAt = bench.seconds();
         }
     }
@@ -2351,10 +2355,8 @@ Case flatLoop(double particles) {
             lower += bench.at(0)[i].y, ++below;
         }
     }
-    const double least = sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) * 10.0;
-    const double apart = (upper / above - lower / below) * 10.0;
-    made.asked.push_back({"upper half nearer to the lower than cloth is thick by", 0, std::max(0.0, least - apart), 0.5, "mm"});
-    made.asked.push_back({"distance between the halves over the middle, at most", 10, apart, 5, "mm", true});
+    made.asked.push_back(
+        {"distance between the halves over the middle", Fabric{}.thickness * 10.0, (upper / above - lower / below) * 10.0, 0.5, "mm"});
     askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     return made;
@@ -3621,8 +3623,7 @@ Case turnedDown(double particles) {
     made.asked.push_back(
         {"of it that is not on the front", 0, 100.0 * static_cast<double>(behind) / static_cast<double>(turned.size()), 5, "%"});
     made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
-    made.asked.push_back({"furthest it stands off the cloth it lies on",
-                          sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
     askCrossings(made, bench);
     askAtRest(made, bench);
     return made;
@@ -3671,8 +3672,7 @@ Case sewnOnFromBehind(double particles) {
     made.asked.push_back({"its free edge below the fold, where it is least", tall, foldAt - highest, 1, "cm"});
     made.asked.push_back({"of it on the other side than the rest", 0,
                           100.0 * static_cast<double>(std::min(front, back)) / static_cast<double>(bench.at(1).size()), 5, "%"});
-    made.asked.push_back({"furthest it stands off the cloth it lies on",
-                          sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness) * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
     askCrossings(made, bench);
     made.asked.push_back({"widest gap at the seam", 0, bench.widestStitch() * 10.0, 2, "mm"});
     askAtRest(made, bench);
@@ -3723,7 +3723,6 @@ Case rolledUp(double particles) {
         }
     }
     bench.step(240);
-    const double apart = sim::apartWhenTouching(Fabric{}.thickness, Fabric{}.thickness);
     double most = 0.0;
     double lowest = 1e9;
     double freeEdge = 1e9;
@@ -3738,7 +3737,7 @@ Case rolledUp(double particles) {
     }
     made.asked.push_back({"the roll reaches below its fold", tall, foldAt - lowest, 1, "cm"});
     made.asked.push_back({"free edge above the lower end of the roll", end, freeEdge - lowest, 1, "cm"});
-    made.asked.push_back({"furthest the roll stands off the cloth it lies on", 2.0 * apart * 10.0, most * 10.0, 3, "mm"});
+    made.asked.push_back({"furthest the roll stands off the cloth it lies on", 2.0 * Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
     askCrossings(made, bench);
     askAtRest(made, bench);
     return made;

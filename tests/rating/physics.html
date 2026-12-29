@@ -51,9 +51,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,log=p=>Math.log(Math.max(p,1));
 // What happens before the cloth is sewn and at rest is shown, and does not lower the points of how it ends.
 const counted=c=>c.asked.filter(a=>!a.onTheWay);
-// The checks that any cloth passes (nothing through anything, at rest, no stitch open) count only when one is failed, as they
-// hide a wrong answer beside them otherwise.
-const check=a=>/^(speed of the fastest particle|(most )?crossings at (the end|rest)|crossings 2 s after|widest stitch|cloth behind the hand|deepest)/.test(a.what);
+// An answer that should be 0 measures a fault (cloth through cloth, a seam open, still moving, skin showing). With no fault it is
+// worth nothing by itself, as cloth that fell away has none either: it counts only when it is failed. A set-up that asks nothing
+// else is its checks.
+const check=a=>a.right===0;
 const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return own.length?[...own,...all.filter(a=>check(a)&&a.points<80)]:all};
 // How a set-up ends, without the time: the geometric mean, in which a low answer weighs more than a high one.
 const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>geometric(asks(c));
@@ -522,7 +523,7 @@ function chosen() {
 }
 
 const show = (v, unit) => {
-    if (v === -999) return "cloth lost";
+    if (v === -999) return unit === "s" ? "never" : "cloth lost";
     const plain = !unit || unit === "count", n = Math.abs(v) < 0.005 ? 0 : v;
     return (Math.abs(n) >= 100 || plain ? n.toFixed(0) : n.toFixed(unit === "s" ? 2 : 1)) + (plain ? "" : unit === "degrees" ? "°" : " " + unit);
 };

@@ -46,7 +46,7 @@ test("main without a run at many sizes is said, as nothing is averaged then", ()
     assert.doesNotMatch(compare(one, one, "", one, one), /not compared/);
 });
 test("a check that is passed does not hide a wrong answer, and one that is failed counts", () => {
-    const still = points => answer(points, {what: "speed of the fastest particle at the end"});
+    const still = points => answer(points, {what: "speed of the fastest particle at the end", right: 0});
     assert.match(compare(run("main", [answer(20), still(100)]), run("mine", [answer(100), still(25)])), /\| Keeps a fold \| 20 \| 50 \| ▲ 30 \|/);
 });
 test("every group weighs the same in the score of all set-ups", () => {

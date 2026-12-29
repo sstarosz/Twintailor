@@ -28,7 +28,7 @@ const setUps = n => n === 1 ? "1 set-up" : `${n} set-ups`;
 // How many set-ups these are: one at two sizes of particles is one.
 const apiece = cases => new Set(cases.map(c => `${c.test} ${c.name}`)).size;
 const change = by => by > 0 ? `▲ ${by}` : by < 0 ? `▼ ${-by}` : "=";
-const number = (value, unit) => value === -999 ? "the cloth is lost" : (Math.abs(value) >= 100 || !unit ? value.toFixed(0) : value.toFixed(unit === "s" ? 2 : 1)) + (unit ? ` ${unit}` : "");
+const number = (value, unit) => value === -999 ? (unit === "s" ? "never" : "the cloth is lost") : (Math.abs(value) >= 100 || !unit ? value.toFixed(0) : value.toFixed(unit === "s" ? 2 : 1)) + (unit ? ` ${unit}` : "");
 // Text of a commit or a branch is shown as it is, and makes no table, link or mention of its own.
 const plain = text => text.replace(/[\\`*_[\]<>|@&~]/g, c => `&#${c.charCodeAt(0)};`).replace(/\s+/g, " ");
 
