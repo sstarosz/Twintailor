@@ -22,27 +22,21 @@ bool sameParticles(const PanelMesh& a,
     return &a == &b || (a.triangles == b.triangles && a.points == b.points);
 }
 
-// The push of still air on one triangle, in g cm/s²: by its area and the square of the speed it meets the air with. Much
-// where it meets the air with its face, little where the air runs along it.
-Vec3 airPushOn(Vec3 a,
-               Vec3 b,
-               Vec3 c,
+// The push of still air on a piece of cloth of this area that faces `normal` and moves at `velocity`, in g cm/s²: by
+// its area and the square of the speed it meets the air with. Much where it meets the air with its face, little where
+// the air runs along it. It is always against the way the piece moves.
+Vec3 airPushOn(Vec3 normal,
+               double area,
                Vec3 velocity,
                const Air& air) {
-    const Vec3 twiceArea = cross(b - a, c - a);
-    const double twice = length(twiceArea);
-    if (twice <= 0.0) {
-        return {};
-    }
-    const Vec3 normal = twiceArea * (1.0 / twice);
     const double throughFace = dot(velocity, normal);
     const Vec3 alongCloth = velocity - normal * throughFace;
     return (normal * (air.dragOnFace * std::abs(throughFace) * throughFace) + alongCloth * (air.dragAlongCloth * length(alongCloth))) *
-           (-0.25 * air.density * twice);
+           (-0.5 * air.density * area);
 }
 
-// O(particles + triangles), one pass over each: every particle gets a third of the air's push on each triangle it is a
-// corner of. The particles are gone over first only to start their sums at nothing.
+// O(particles + triangles), one pass over each: every corner of a triangle has a third of its area, and the air pushes
+// on that third by the speed of that corner. The particles are gone over first only to start their sums at nothing.
 void gatherAirPushes(std::vector<Vec3>& pushes,
                      std::span<const Vec3> positions,
                      std::span<const Vec3> velocities,
@@ -50,21 +44,34 @@ void gatherAirPushes(std::vector<Vec3>& pushes,
                      const Air& air) {
     std::ranges::fill(pushes, Vec3{});
     for (const auto& [a, b, c] : triangles) {
-        const Vec3 third =
-            airPushOn(positions[a], positions[b], positions[c], (velocities[a] + velocities[b] + velocities[c]) * (1.0 / 3.0), air) *
-            (1.0 / 3.0);
-        pushes[a] = pushes[a] + third;
-        pushes[b] = pushes[b] + third;
-        pushes[c] = pushes[c] + third;
+        const Vec3 twiceArea = cross(positions[b] - positions[a], positions[c] - positions[a]);
+        const double twice = length(twiceArea);
+        if (twice <= 0.0) {
+            continue;
+        }
+        const Vec3 normal = twiceArea * (1.0 / twice);
+        const double third = twice / 6.0;
+        pushes[a] = pushes[a] + airPushOn(normal, third, velocities[a], air);
+        pushes[b] = pushes[b] + airPushOn(normal, third, velocities[b], air);
+        pushes[c] = pushes[c] + airPushOn(normal, third, velocities[c], air);
     }
 }
 
 // What a particle gains of speed each second: its weight gives every particle the same, the air by what it weighs.
-// A pinned particle (inverse mass 0) gains none.
+// Air slows cloth and never turns it round: in `seconds` it takes from a particle at most the speed it has. Only cloth
+// that is far faster or far more stretched than cloth ever is comes to that. A pinned particle (inverse mass 0) gains none.
 Vec3 accelerationOf(Vec3 gravity,
                     Vec3 airPush,
-                    double inverseMass) {
-    return inverseMass > 0.0 ? gravity + airPush * inverseMass : Vec3{};
+                    double inverseMass,
+                    Vec3 velocity,
+                    double seconds) {
+    if (inverseMass <= 0.0) {
+        return {};
+    }
+    const Vec3 byAir = airPush * inverseMass;
+    const double asked = length(byAir);
+    const double most = length(velocity) / seconds;
+    return gravity + (asked > most ? byAir * (most / asked) : byAir);
 }
 
 // TODO(refactor/solver): cloth that reaches the ground stops dead. Sliding comes with friction.
@@ -121,14 +128,17 @@ Moved moveParticles(PanelMotion& motion,
         const std::span<const Vec3> from = p == 0 ? std::span<const Vec3>(work.positionsBefore) : std::span<const Vec3>(motion.positions);
         gatherAirPushes(work.airPushes, from, motion.velocities, mesh.triangles, environment.air);
         for (std::size_t k = 0; k < count; ++k) {
-            work.midVelocities[k] = motion.velocities[k] + accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k]) * (part / 2.0);
+            work.midVelocities[k] =
+                motion.velocities[k] +
+                accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], motion.velocities[k], part / 2.0) * (part / 2.0);
             work.midPositions[k] = from[k] + motion.velocities[k] * (part / 2.0);
         }
         gatherAirPushes(work.airPushes, work.midPositions, work.midVelocities, mesh.triangles, environment.air);
         const bool last = p + 1 == parts;
         for (std::size_t k = 0; k < count; ++k) {
             Vec3 position = from[k] + work.midVelocities[k] * part;
-            Vec3 velocity = motion.velocities[k] + accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k]) * part;
+            Vec3 velocity = motion.velocities[k] +
+                            accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
             keepAboveGround(position, velocity, from[k], lowest);
             motion.positions[k] = position;
             motion.velocities[k] = velocity;

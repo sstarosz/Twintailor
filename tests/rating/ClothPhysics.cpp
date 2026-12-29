@@ -4650,6 +4650,46 @@ Case landing(double particles) {
     return made;
 }
 
+// Cloth with only its weight and the air on it comes down, all of it, however it is bent. Air slows cloth; it never
+// lifts it and never throws it about.
+Case fallingBent(double particles) {
+    Case made{
+        .test = "rest",
+        .group = "falls",
+        .title = "Bent sheet comes down, all of it",
+        .name = "a sheet bent in waves is dropped from 1.5 m",
+        .particles = particles,
+        .properties = {Property::Weight},
+        .added = "2026-12-29 21:10",
+        .says =
+            "A sheet bent in waves 6 cm high is let go 1.5 m above the floor. The air pushes on every part of it by the way it faces, so it need not land flat or where it was dropped. But every part of it should be on the floor after 10 s, and none should ever be higher than the sheet was when it was let go."};
+    constexpr double side = 40.0;
+    constexpr double above = 150.0;
+    constexpr double waves = 6.0;
+    const double lies = cloth::Ground{}.clearance;
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, above, 0}, {1, 0, 0}, {0, 0, -1}});
+    setup.bent.resize(1);
+    setup.bent[0] = [=](Vec2 at) { return Vec3{at.x, above + waves * std::cos(at.x / 8.0), -at.y}; };
+    Bench bench(setup, made, 600);
+    double rose = 0.0;
+    for (int i = 0; i < 600; ++i) {
+        bench.step();
+        for (const Vec3& each : bench.at(0)) {
+            rose = std::isfinite(each.y) ? std::max(rose, each.y - (above + waves)) : never;
+        }
+    }
+    double inTheAir = 0.0;
+    for (const Vec3& each : bench.at(0)) {
+        inTheAir += std::isfinite(each.y) && each.y <= lies + 0.01 ? 0.0 : 1.0;
+    }
+    made.asked.push_back({"particles that are not on the floor after 10 s", 0, inTheAir, 1, ""});
+    made.asked.push_back({"highest a particle rose above where the sheet was let go", 0, rose, 1, "cm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
 // What happens beside a sheet that it has nothing to do with.
 enum class Beside : uint8_t { Falls, HandPulls, SeamShuts };
 
@@ -5786,6 +5826,7 @@ int main(int argc,
                 ask([=] { return fallingWeights(particles); });
                 ask([=] { return fallingLong(particles); });
                 ask([=] { return landing(particles); });
+                ask([=] { return fallingBent(particles); });
                 for (const Beside what : {Beside::Falls, Beside::HandPulls, Beside::SeamShuts}) {
                     ask([=] { return leftAlone(what, particles); });
                 }
