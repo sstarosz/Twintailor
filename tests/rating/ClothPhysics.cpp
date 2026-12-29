@@ -4485,9 +4485,10 @@ Case fallingWeights(double particles) {
     setup.sheet(side, side, setup.document.add(Fabric{.name = "light", .weight = 60.0}), particles, starts[0]);
     setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = 600.0}), particles, starts[1]);
     Bench bench(setup, made, steps);
+    const std::array from{bench.middleOf(0).y, bench.middleOf(1).y};
     bench.step(steps);
-    made.asked.push_back({"way the light one fell in 0.75 s", way, 300.0 - bench.middleOf(0).y, way * 0.01, "cm"});
-    made.asked.push_back({"way the heavy one fell in 0.75 s", way, 300.0 - bench.middleOf(1).y, way * 0.01, "cm"});
+    made.asked.push_back({"way the light one fell in 0.75 s", way, from[0] - bench.middleOf(0).y, way * 0.01, "cm"});
+    made.asked.push_back({"way the heavy one fell in 0.75 s", way, from[1] - bench.middleOf(1).y, way * 0.01, "cm"});
     made.asked.push_back({"height between the two at the end", 0, std::abs(bench.middleOf(0).y - bench.middleOf(1).y) * 10.0, 1, "mm"});
     for (const Laid& each : starts) {
         made.right.push_back(outline({each.middle - Vec3{0, way, 0}, each.across, each.up}, side, side));
@@ -4513,6 +4514,7 @@ Case fallingLong(double particles) {
     Setup setup;
     setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, 300, 0}, {1, 0, 0}, {0, 1, 0}});
     Bench bench(setup, made, steps);
+    const double from = bench.middleOf(0).y;
     bench.step(steps - 66);
     const double early = bench.middleOf(0).y;
     bench.step(6);
@@ -4523,7 +4525,7 @@ Case fallingLong(double particles) {
     const auto speedAt = [](double t) { return gravity / airDrag * (1.0 - std::exp(-airDrag * t)); };
     const double way = wayOf(gravity, seconds);
     const double speed = speedAt(seconds - 0.05);
-    made.asked.push_back({"way fallen in 4 s", way, 300.0 - bench.middleOf(0).y, way * 0.01, "cm"});
+    made.asked.push_back({"way fallen in 4 s", way, from - bench.middleOf(0).y, way * 0.01, "cm"});
     made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(0).y) * 10.0, speed * 0.01, "cm/s"});
     made.asked.push_back({"speed it gained in the last second", speed - speedAt(seconds - 1.05),
                           (before - bench.middleOf(0).y) * 10.0 - earlySpeed, speed * 0.01, "cm/s"});
