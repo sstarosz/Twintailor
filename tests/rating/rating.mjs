@@ -20,8 +20,8 @@ import {gzipSync} from "node:zlib";
 // The page's own rules for a score and for what is worse.
 const page = readFileSync(new URL("physics.html", import.meta.url), "utf8");
 const rules = page.match(/<script id="score">([\s\S]*?)<\/script>/)[1];
-const {mean, ends, noticed, investigated, twin, later, unscored, groups, groupOf, titleOf, overall, byChance, lower, nothingLower} =
-    new Function(rules + "; return {mean, ends, noticed, investigated, twin, later, unscored, groups, groupOf, titleOf, overall, byChance, lower, nothingLower};")();
+const {mean, ends, noticed, investigated, twin, later, groups, groupOf, titleOf, overall, byChance, lower, nothingLower} =
+    new Function(rules + "; return {mean, ends, noticed, investigated, twin, later, groups, groupOf, titleOf, overall, byChance, lower, nothingLower};")();
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const setUps = n => n === 1 ? "1 set-up" : `${n} set-ups`;
@@ -35,7 +35,7 @@ const plain = text => text.replace(/[\\`*_[\]<>|@&~]/g, c => `&#${c.charCodeAt(0
 // What has a score: all set-ups of now, each group of them, and those for the next milestone, which are in no other.
 const all = "all", next = "next", scored = [all, ...groups.map(([id]) => id), next];
 const titled = part => part === all ? "All set-ups" : part === next ? "Next milestone, not in All" : titleOf(part);
-const within = (part, c) => part === next ? later(c) : !unscored(c) && (part === all || groupOf(c) === part);
+const within = (part, c) => part === next ? later(c) : !later(c) && (part === all || groupOf(c) === part);
 
 // The average of a part: of the set-ups that `other` has too, so that a new one moves no average.
 function score(run, part, other = run) {
@@ -63,7 +63,7 @@ export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
     const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
-        films.push({id, first: mine && !unscored(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
+        films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
         return {test, name, particles, properties, added, says, ms, asked, fabrics, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
@@ -85,7 +85,7 @@ function listed(cases, heading) {
 export function compare(was, now, link, wasSizes, nowSizes) {
     const lost = c => moved(was, c, -1);
     const fell = c => ends(twin(was, c)) - ends(c);
-    const cases = now.cases.filter(c => !unscored(c));
+    const cases = now.cases.filter(c => !later(c));
     const many = wasSizes && nowSizes ? averages(wasSizes, nowSizes) : new Map(), clear = [...many.values()].filter(m => m.clear);
     const averaged = c => many.get(`${c.test} ${c.name}`);
     const worse = cases.filter(c => lost(c).length).sort((x, y) => fell(y) - fell(x));

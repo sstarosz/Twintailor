@@ -63,12 +63,10 @@ const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.partic
 // other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
 const next=[["body"," that rises in "],["over","a belt sewn shut over "],["over","a tube and its lining"],["over","a narrow band folded over the edge"]];
 const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
-// Cloth that starts through cloth cannot be, and cloth that never goes through cloth cannot come apart again: these ask for a
-// repair, not for physics. They are shown and are in no score.
-const repairs=c=>c.test==="tangled",unscored=c=>later(c)||repairs(c);
 // The set-ups by what they ask of the cloth. A set-up keeps its test and its name, which its history hangs on, whatever group
 // it is in: the first group that takes it has it. A test that no group names makes a group of its own.
 const groups=[
+["tangles","Repairs a tangle (not physics)","Cloth that starts through cloth cannot be. The solver should repair it: the cloth comes apart and moves on.",c=>c.test==="tangled"],
 ["layers","Layers stay apart","Pieces lie, are drawn, pushed and sewn over each other: never through, and each on its side.",c=>["layers","over"].includes(c.test)||c.name.includes("drawn over cloth")||c.test==="body"&&/three sheets|jacket/.test(c.name)],
 ["body","Lies on a body","Cloth stays off the skin, hangs down round it and shows none of it.",c=>c.test==="body"],
 ["friction","Sticks and slides","Cloth holds on a slope or a waist as long as its friction says, and then slides as fast as it should.",c=>["slope","band"].includes(c.test)],
@@ -138,6 +136,7 @@ function rimOf(triangles){const sides=new Map();for(let i=0;i<triangles.length;i
 <script>
 // A cloth of one, two or more panels, panel by panel.
 const clothColours=[[244,190,79],[108,170,240],[198,140,230]];
+const pinColour=[150,255,40]; // a particle that is held still, as a colour of the cloth there
 // Where two triangles go through each other: the points at which a side of one passes through the other, two of them
 // for a whole crossing. None, and they do not cross.
 function cut(f,one,other){const of=t=>t.map(v=>[f[3*v],f[3*v+1],f[3*v+2]]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],found=[];
@@ -191,14 +190,14 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
   // Between two kept frames the cloth is drawn on its way from one to the other: of their crossings those that are there.
   const corners=t=>[c.triangles[3*t],c.triangles[3*t+1],c.triangles[3*t+2]],red=new Set(),cuts=[],seen=new Set();let count=0;
   for(const pairs of part?[c.crossing[i],c.crossing[i+1]]:[c.crossing[i]])for(let n=0;n<pairs.length;n+=2){const key=pairs[n]+" "+pairs[n+1];if(seen.has(key))continue;seen.add(key);const x=cut(f,corners(pairs[n]),corners(pairs[n+1]));if(!part||x.length){if(x.length)cuts.push(x);count++;red.add(pairs[n]);red.add(pairs[n+1])}}
-  const colours=clothColours,data=[];
+  const colours=clothColours,data=[],pinned=c.pinnedSet??=new Set(c.pinned??[]);
   // `side` is the face of a slab that is drawn, 1 or -1: of each triangle only where it is seen from outside.
   const add=(pts,tris,colour,edge,side=0)=>{for(let i=0;i<tris.length;i+=3){const p=[0,1,2].map(n=>{const v=3*tris[i+n];return turn(pts[v],pts[v+1],pts[v+2])}),[a,b,q]=p;
     if(edge){const [s,t]=[[a,b],[b,q],[q,a]].reduce((x,y)=>Math.hypot(y[1][0]-y[0][0],y[1][1]-y[0][1])>Math.hypot(x[1][0]-x[0][0],x[1][1]-x[0][1])?y:x),wide=Math.hypot(t[0]-s[0],t[1]-s[1]);
      // Cloth seen edge on that is thinner than a line is drawn as one.
      if(wide&&side>=0&&2*(c.half?.[tris[i]]??0)*k<2*r&&Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/wide<2*r){const m=colour(tris[i],i/3).map(x=>x*.85/255),x=(s[1]-t[1])/wide*r,y=(t[0]-s[0])/wide*r;for(const [p,by] of [[s,1],[t,1],[t,-1],[s,1],[t,-1],[s,-1]])data.push(p[0]+x*by,p[1]+y*by,p[2],...m,0,0,0)}}
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nz*side<0)continue;const l=Math.hypot(nx,ny,nz)||1;
-    const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light);p.forEach((v,n)=>data.push(...v,...m,n===0?1:0,n===1?1:0,edge))}};
+    const light=(.5+.5*Math.abs(nz/l*.8+ny/l*.35))*(edge&&nz<0?.62:1)/255,m=colour(tris[i],i/3).map(x=>x*light),held=pinColour.map(x=>x*light);p.forEach((v,n)=>data.push(...v,...(edge&&pinned.has(tris[i+n])?held:m),n===0?1:0,n===1?1:0,edge))}};
   const up=c.raised[near],body=up?c.body.map((v,i)=>i%3===1?v+up:v):c.body;
   add(body,c.bodyTriangles,()=>[105,113,126],0);
   const cloth=(v,t)=>red.has(t)?[255,70,70]:colours[v>=(c.panels[2]??Infinity)?2:v>=(c.panels[1]??Infinity)?1:0];
@@ -218,7 +217,6 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
   // The line along which the two go through each other is drawn over all cloth, as the other triangle is often hidden.
   g.lineCap="round";for(const [colour,wide] of [["#fff",5],["#e01919",2.5]]){g.strokeStyle=colour;g.lineWidth=wide*r;for(const x of cuts){const p=flat(...x[0]),q=flat(...x[x.length>1?1:0]);g.beginPath();g.moveTo(...p);g.lineTo(q[0]+.01,q[1]);g.stroke()}}g.lineCap="butt";g.lineWidth=2.5*r;
   const held=c.hand[near];if(held>=0){const p=flat(f[3*held],f[3*held+1],f[3*held+2]);g.strokeStyle="#fff";g.beginPath();g.arc(p[0],p[1],7*r,0,7);g.stroke()}
-  g.fillStyle="#fff";g.strokeStyle="#10141c";g.lineWidth=r;for(const v of c.pinned??[]){const p=flat(f[3*v],f[3*v+1],f[3*v+2]);g.beginPath();g.arc(p[0],p[1],2.6*r,0,7);g.fill();g.stroke()}
   return count}
 // Layers lie closer together than their triangles are large, so what is in front is decided for each point of the
 // picture. One hidden canvas draws for all views, as a browser allows only a few of its kind.
@@ -305,7 +303,7 @@ function entryOf(c){for(const [order,[title,test,named,label]] of entries.entrie
 const G="#f0b948",B="#66a5ee",P="#c08ae4",Y="#7a8494",W="#fff",R="#ff5a4a",K="#ff78c8",T="#39c5bb";
 const l=(d,c,w=8,x="")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`,f=(d,c)=>`<path d="${d}" fill="${c}"/>`,arrow=(x,y,X,Y)=>{const t=Math.atan2(Y-y,X-x),e=a=>`M${X} ${Y}L${(X+10*Math.cos(t+a)).toFixed(1)} ${(Y+10*Math.sin(t+a)).toFixed(1)}`;return l(`M${x} ${y}L${X} ${Y}${e(2.5)}${e(-2.5)}`,W,4)};
 const icons={
-repairs:l("M14 22C44 14 60 66 106 58",G,10)+l("M14 58C48 66 62 16 106 22",B,10)+`<circle cx="57" cy="41" r="12" fill="${R}" stroke="${W}" stroke-width="3"/>`,
+tangles:l("M14 22C44 14 60 66 106 58",G,10)+l("M14 58C48 66 62 16 106 22",B,10)+`<circle cx="57" cy="41" r="12" fill="${R}" stroke="${W}" stroke-width="3"/>`,
 layers:l("M14 22C36 12 58 32 80 22S100 20 106 22",P,9)+l("M14 41C36 31 58 51 80 41S100 39 106 41",B,9)+l("M14 60C36 50 58 70 80 60S100 58 106 60",G,9),
 body:`<circle cx="60" cy="46" r="23" fill="${Y}"/>`+l("M24 72C28 58 27 42 34 32C45 12 75 12 86 32C93 42 92 58 96 72",G,9),
 friction:f("M10 70L110 70L110 24Z",Y)+l("M44 47L76 32",G,11)+arrow(52,28,28,39),
@@ -330,10 +328,10 @@ const shortName = run => run.name.replace(/ at [0-9a-f]{7}$/, "").replace(/^pull
 
 const sizes = [...new Set(mine.cases.map(c => c.particles))].sort((a, b) => b - a);
 const few = sizes.length > 3 ? [sizes[0], sizes[sizes.length >> 1], sizes.at(-1)] : sizes; // the ones a picture has room for
-const nextMilestone = "next", repair = "repairs", apartOf = c => repairs(c) ? repair : later(c) ? nextMilestone : null;
+const nextMilestone = "next";
 const all = new Map();
 for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values()) {
-    const c = same[0], group = apartOf(c) ?? groupOf(c), {title, label, order} = entryOf(c), key = group + " " + title;
+    const c = same[0], group = later(c) ? nextMilestone : groupOf(c), {title, label, order} = entryOf(c), key = group + " " + title;
     if (!all.has(key)) all.set(key, {group, title, order, kinds: []});
     const now = new Map(same.map(o => [o.particles, o])), before = new Map(same.map(o => [o.particles, was && twin(was, o)]).filter(([, o]) => o));
     const chanceAlone = byChance(c) && !same.some(o => before.has(o.particles) && lower(was, o));
@@ -344,8 +342,7 @@ for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values())
         turn: chanceAlone ? 0 : fell || by <= -noticed ? -1 : by >= noticed ? 1 : 0});
 }
 const shownGroups = [...groups.map(([id, title, says]) => ({id, title, says})),
-    ...[...new Set([...all.values()].map(e => e.group))].filter(g => g !== nextMilestone && g !== repair && !groups.some(([id]) => id === g)).map(id => ({id, title: id, says: ""})),
-    {id: repair, title: "Repairs a tangle (not scored)", says: "Cloth that starts through cloth should come apart and move on. It is in no score."},
+    ...[...new Set([...all.values()].map(e => e.group))].filter(g => g !== nextMilestone && !groups.some(([id]) => id === g)).map(id => ({id, title: id, says: ""})),
     {id: nextMilestone, title: "Next milestone", says: "What the program does not do yet. It is in no other score."}]
     .filter(g => [...all.values()].some(e => e.group === g.id));
 const entryList = [...all.values()].sort((x, y) => shownGroups.findIndex(g => g.id === x.group) - shownGroups.findIndex(g => g.id === y.group) || x.order - y.order);
@@ -368,7 +365,7 @@ const cell = (e, k, s, more = "") => {
 const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
 const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
 
-const own = entryList.filter(e => e.group !== nextMilestone && e.group !== repair);
+const own = entryList.filter(e => e.group !== nextMilestone);
 // Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
 const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
 // The versions that are wrong, by name, each with the sizes of particles if it is right with others.
@@ -386,7 +383,7 @@ const shown = () => (state.group === "all" ? own : entryList.filter(e => e.group
 
 // Beside another run a number is of the set-ups both have, as in the comment on GitHub.
 const shared = (run, takes) => run.cases.filter(c => takes(c) && (!was || twin(run === was ? mine : was, c)));
-const whole = run => overall(shared(run, c => !unscored(c)));
+const whole = run => overall(shared(run, c => !later(c)));
 const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
 const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
@@ -423,7 +420,7 @@ function status() {
 const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
 function shots() {
     const groupScore = (run, g) => {
-        const points = shared(run, c => (apartOf(c) ?? groupOf(c)) === g).map(ends);
+        const points = shared(run, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
     // Beside another run each score says by how many whole points it went up or down.
@@ -482,12 +479,12 @@ const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecti
     box.replaceChildren(await pictures.get(e));
 }));
 
-// ---- One entry: its table of points says what plays. A picture opens all kinds with the particles that go worst, a number that one alone.
+// ---- One entry: its table of points says what is shown. A picture opens the first kind with the coarsest particles, a number that one.
 
-function go(e, kind = "all", size) {
+function go(e, kind = 0, size = few[0]) {
     state.entry = e;
     state.kind = kind === "all" && e.kinds.length > 1 ? "all" : +kind || 0;
-    state.size = size === "all" ? "all" : +size || (e.kinds.length > 1 && state.kind === "all" || few.length === 1 ? worstSize(e) : "all");
+    state.size = size === "all" ? "all" : +size || few[0];
     render();
 }
 const one = e => `<section class="one"><div class="top"><button class="icon home" title="Back to all tests (Home)">${homeIcon}</button><h2>${esc(e.title)}</h2>${tags(e.kinds)}<button class="icon" id="prev" title="Previous (arrow up)">↑</button><button class="icon" id="next" title="Next (arrow down)">↓</button><button class="icon" id="close" title="Close (Esc)">✕</button></div>
@@ -505,7 +502,6 @@ function openOne() {
     $("next").onclick = () => step(1);
     chosen();
 }
-const worstSize = e => few.toSorted((x, y) => mean(e.kinds.filter(k => k.now.has(x)).map(k => pointsAt(k, x))) - mean(e.kinds.filter(k => k.now.has(y)).map(k => pointsAt(k, y))))[0];
 const seenSizes = () => state.size === "all" ? few : [state.size];
 const seenKinds = () => state.kind === "all" ? state.entry.kinds : [state.entry.kinds[state.kind]];
 function chosen() {
@@ -701,12 +697,12 @@ async function films() {
     views = order.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
     $("slider").oninput = () => { pause(); scene.pos = +$("slider").value; draw(); };
     $("play").onclick = playOrPause;
-    // Paused stays paused, at the same moment.
-    const time = scene.paused ? timeAt(scene.pos) : 0;
+    // It stands at its end, which is what the points are of, until Play is asked for. Stopped by hand, it stays at that moment.
+    const time = scene.paused ? timeAt(scene.pos) : 1e9;
     scene.times = [time];
     scene.pos = 0;
+    stopFilm();
     frame(scene.frame, true);
-    if (!scene.paused) play();
 }
 
 function viewOf(film, c) {

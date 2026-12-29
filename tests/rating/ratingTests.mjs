@@ -112,8 +112,7 @@ test("a set-up is grouped by what it asks of the cloth, and a test no group name
     const named = (test, name) => ({test, name, particles: 2, ms: 1, frames: [[1, 2, 3]], asked: [answer(80)]}), of = cases => ({name: "main", cases});
     const some = [named("band", "straight post, a band"), named("slope", "17 degrees"), named("body", "three sheets hung between two arms"), named("body", "a sheet hung over a ball"), named("tangled", "two sleeves"), named("brand new", "a thing")];
     const said = compare(of(some), of(some));
-    for (const [group] of [["Sticks and slides"], ["Layers stay apart"], ["Lies on a body"]]) assert.match(said, new RegExp(`\\| ${group} \\| 80 \\| 80 \\| = \\|`));
-    assert.doesNotMatch(said, /tangle/i); // a repair is in no score
+    for (const [group] of [["Sticks and slides"], ["Layers stay apart"], ["Lies on a body"], ["Repairs a tangle \\(not physics\\)"]]) assert.match(said, new RegExp(`\\| ${group} \\| 80 \\| 80 \\| = \\|`));
     assert.match(compare(of(some), of([...some, named("brand new", "another")])), /\| brand new: another \| 2 cm: 80 \|/);
 });
 test("the page has the day a set-up was added and what it says and tests with the answers, to sort by before a film is open", () => {

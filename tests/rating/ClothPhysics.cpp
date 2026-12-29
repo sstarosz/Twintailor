@@ -68,7 +68,7 @@ struct Asked {
     bool onTheWay = false;  // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
     double within = 0.0;    // so far off is as good as right
     double off() const { return std::max(0.0, (atMost ? got - right : std::abs(got - right)) - within); }
-    double points() const { return std::isfinite(got) ? 100.0 / (1.0 + off() / halfAt) : 0.0; }
+    double points() const { return std::isfinite(got) ? 100.0 * std::pow(0.5, off() / halfAt) : 0.0; }
 };
 
 // What of the solver a set-up tests: one of these alone, or how they work together.
