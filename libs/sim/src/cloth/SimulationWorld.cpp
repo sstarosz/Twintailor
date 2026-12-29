@@ -85,38 +85,194 @@ void keepAboveGround(Vec3& position,
     }
 }
 
-// In how many parts a step is taken, so that the air, which pushes harder the faster cloth is, takes of no speed more
-// than a part in one of them. O(1).
+// In how many parts a step is taken: as many as the settings ask for, and more where the air, which pushes harder the
+// faster cloth is, would take of a speed more than a part in one of them. O(1).
 int partsOfAStep(double fastestSpeed,
                  double weight,
                  const Environment& environment,
-                 double deltaTime) {
+                 const SolverSettings& settings) {
     constexpr double gPerCm2 = 1e-4;  // of a g/m²
     constexpr double mostTakenInAPart = 0.25;
     constexpr int mostParts = 32;
-    const double fastest = fastestSpeed + length(environment.gravity) * deltaTime;
+    const double fastest = fastestSpeed + length(environment.gravity) * settings.deltaTime;
     const double takenEachSecond = environment.air.density * environment.air.dragOnFace * fastest / (weight * gPerCm2);
-    return std::clamp(static_cast<int>(std::ceil(takenEachSecond * deltaTime / mostTakenInAPart)), 1, mostParts);
+    const int forTheAir = std::min(static_cast<int>(std::ceil(takenEachSecond * settings.deltaTime / mostTakenInAPart)), mostParts);
+    return std::max({1, settings.smallSteps, forTheAir});
+}
+
+// One strain of a triangle as a constraint: by how much it is off, and how it grows as the corners b and c move
+// (a's is what is left, as a triangle moved as a whole keeps its strain).
+void ask(StretchSolve& solve,
+         std::size_t constraint,
+         double strain,
+         Vec3 towardsB,
+         Vec3 towardsC,
+         double stiffnessTimesArea,
+         double seconds) {
+    solve.strains[constraint] = strain;
+    solve.towardsB[constraint] = towardsB;
+    solve.towardsC[constraint] = towardsC;
+    solve.compliances[constraint] = 1.0 / (stiffnessTimesArea * seconds * seconds);  // 0 for cloth that does not give
+}
+
+// The strains of every triangle where the particles are now: along its warp, along its weft, and sheared (the sine of
+// the angle its warp and weft turned against each other). O(triangles).
+void askStrains(StretchSolve& solve,
+                const PanelWork& work,
+                std::span<const Vec3> positions,
+                std::span<const std::array<uint32_t, 3>> triangles,
+                double seconds) {
+    const StretchStiffness& stiffness = work.stretchStiffness;
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const TriangleAtRest& rest = work.trianglesAtRest[t];
+        const auto& [a, b, c] = triangles[t];
+        const Threads threads = threadsOf(rest, positions[a], positions[b], positions[c]);
+        const double warp = length(threads.warp);
+        const double weft = length(threads.weft);
+        if (rest.area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
+            for (std::size_t k = 0; k < 3; ++k) {
+                ask(solve, 3 * t + k, 0.0, {}, {}, 1.0, seconds);  // no cloth: nothing to keep
+            }
+            continue;
+        }
+        const Vec3 alongWarp = threads.warp * (1.0 / warp);
+        const Vec3 alongWeft = threads.weft * (1.0 / weft);
+        const double sine = dot(alongWarp, alongWeft);
+        const Vec3 byWarp = (alongWeft - alongWarp * sine) * (1.0 / warp);  // how the sine grows as the warp thread moves
+        const Vec3 byWeft = (alongWarp - alongWeft * sine) * (1.0 / weft);
+        ask(solve, 3 * t, warp - 1.0, alongWarp * rest.warpB, alongWarp * rest.warpC, stiffness.warp * rest.area, seconds);
+        ask(solve, 3 * t + 1, weft - 1.0, alongWeft * rest.weftB, alongWeft * rest.weftC, stiffness.weft * rest.area, seconds);
+        ask(solve, 3 * t + 2, sine, byWarp * rest.warpB + byWeft * rest.weftB, byWarp * rest.warpC + byWeft * rest.weftC,
+            stiffness.shear * rest.area, seconds);
+    }
+}
+
+// How far each particle goes for these pulls. O(particles + triangles).
+void movedBy(std::vector<Vec3>& moved,
+             std::span<const double> pulls,
+             const StretchSolve& solve,
+             std::span<const double> inverseMasses,
+             std::span<const std::array<uint32_t, 3>> triangles) {
+    std::ranges::fill(moved, Vec3{});
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const auto& [a, b, c] = triangles[t];
+        Vec3 onB{};
+        Vec3 onC{};
+        for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
+            onB = onB + solve.towardsB[k] * pulls[k];
+            onC = onC + solve.towardsC[k] * pulls[k];
+        }
+        moved[a] = moved[a] - onB - onC;
+        moved[b] = moved[b] + onB;
+        moved[c] = moved[c] + onC;
+    }
+    for (std::size_t k = 0; k < moved.size(); ++k) {
+        moved[k] = moved[k] * inverseMasses[k];
+    }
+}
+
+// Cloth keeps its lengths: the pulls of all strains of a panel that take every one back as far as its fabric's
+// stiffness lets it, found together (XPBD's equations for all constraints at once, by conjugate gradients with each
+// constraint's own stiffness as preconditioner). Together, because a pull has to go from one end of the cloth to the
+// other in one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft.
+// It starts from the pulls of the step before, and goes on until no strain is off by more than the tolerance.
+// Each iteration is O(particles + triangles); it returns how many it took.
+int keepLengths(PanelMotion& motion,
+                PanelWork& work,
+                std::span<const std::array<uint32_t, 3>> triangles,
+                const SolverSettings& settings,
+                double seconds) {
+    StretchSolve& solve = work.stretch;
+    const std::size_t count = solve.strains.size();
+    askStrains(solve, work, motion.positions, triangles, seconds);
+    // What the pulls `of` leave of each strain, into `left`: (J W Jt + compliance) of - (-strain), negated.
+    const auto apply = [&](std::span<const double> of, std::vector<double>& into) {
+        movedBy(work.movedByPulls, of, solve, work.inverseMasses, triangles);
+        for (std::size_t t = 0; t < triangles.size(); ++t) {
+            const auto& [a, b, c] = triangles[t];
+            const Vec3 ab = work.movedByPulls[b] - work.movedByPulls[a];
+            const Vec3 ac = work.movedByPulls[c] - work.movedByPulls[a];
+            for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
+                into[k] = dot(solve.towardsB[k], ab) + dot(solve.towardsC[k], ac) + solve.compliances[k] * of[k];
+            }
+        }
+    };
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const auto& [a, b, c] = triangles[t];
+        for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
+            const Vec3 towardsA = (solve.towardsB[k] + solve.towardsC[k]) * -1.0;
+            const double moves = work.inverseMasses[a] * dot(towardsA, towardsA) +
+                                 work.inverseMasses[b] * dot(solve.towardsB[k], solve.towardsB[k]) +
+                                 work.inverseMasses[c] * dot(solve.towardsC[k], solve.towardsC[k]) + solve.compliances[k];
+            solve.preconditioner[k] = moves > 0.0 ? 1.0 / moves : 0.0;
+        }
+    }
+    apply(solve.pulls, solve.applied);
+    double largest = 0.0;
+    double before = 0.0;
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.left[k] = -solve.strains[k] - solve.applied[k];
+        solve.direction[k] = solve.left[k] * solve.preconditioner[k];
+        before += solve.left[k] * solve.direction[k];
+        largest = std::max(largest, std::abs(solve.left[k]));
+    }
+    int iterations = 0;
+    while (largest > settings.strainTolerance && iterations < settings.mostStretchIterations && before > 0.0) {
+        apply(solve.direction, solve.applied);
+        double along = 0.0;
+        for (std::size_t k = 0; k < count; ++k) {
+            along += solve.direction[k] * solve.applied[k];
+        }
+        if (along <= 0.0) {
+            break;
+        }
+        const double far = before / along;
+        double now = 0.0;
+        largest = 0.0;
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.pulls[k] += far * solve.direction[k];
+            solve.left[k] -= far * solve.applied[k];
+            now += solve.left[k] * solve.left[k] * solve.preconditioner[k];
+            largest = std::max(largest, std::abs(solve.left[k]));
+        }
+        const double turn = now / before;
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.direction[k] = solve.left[k] * solve.preconditioner[k] + turn * solve.direction[k];
+        }
+        before = now;
+        ++iterations;
+    }
+    // What a particle is moved by, its speed gains too.
+    movedBy(work.movedByPulls, solve.pulls, solve, work.inverseMasses, triangles);
+    for (std::size_t k = 0; k < motion.positions.size(); ++k) {
+        motion.positions[k] = motion.positions[k] + work.movedByPulls[k];
+        motion.velocities[k] = motion.velocities[k] + work.movedByPulls[k] * (1.0 / seconds);
+    }
+    return iterations;
 }
 
 struct Moved {
     double largestMove = 0.0_cm;
     bool finite = true;
+    int stretchIterations = 0;
 };
 
-// Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, and keeps them above
-// the ground. It reads where they were (`work.positionsBefore`) and writes where they are: nothing is copied.
-// By the midpoint rule: what works on them is looked at where they are half a part on, which is exact to a thousandth of
-// a fall. In each part of the step (one, unless cloth is very fast) it goes
-//   over the triangles twice: the air where the particles are, and where they are half a part on,
-//   over the particles twice: to half a part on, and to the end.
+// Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, keeps the cloth's
+// lengths, and keeps the particles above the ground. It reads where they were (`work.positionsBefore`) and writes
+// where they are: nothing is copied.
+// Weight and air by the midpoint rule: what works on them is looked at where they are half a part on, which is exact
+// to a thousandth of a fall. In each part of the step (SolverSettings::smallSteps) it goes
+//   over the triangles twice for the air, where the particles are and where they are half a part on, and twice in each
+//                                   iteration of the cloth's lengths (keepLengths),
+//   over the particles three times: to half a part on, to the end, and the ground.
 Moved moveParticles(PanelMotion& motion,
                     PanelWork& work,
                     const PanelMesh& mesh,
                     const Environment& environment,
-                    double deltaTime) {
+                    const SolverSettings& settings) {
+    const double deltaTime = settings.deltaTime;
     const std::size_t count = motion.positions.size();
-    const int parts = partsOfAStep(work.fastestSpeed, mesh.weight, environment, deltaTime);
+    const int parts = partsOfAStep(work.fastestSpeed, mesh.weight, environment, settings);
     const double part = deltaTime / parts;
     const double lowest =
         environment.ground.enabled ? environment.ground.height + environment.ground.clearance : -std::numeric_limits<double>::infinity();
@@ -124,8 +280,12 @@ Moved moveParticles(PanelMotion& motion,
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
+    int stretchIterations = 0;
     for (int p = 0; p < parts; ++p) {
-        const std::span<const Vec3> from = p == 0 ? std::span<const Vec3>(work.positionsBefore) : std::span<const Vec3>(motion.positions);
+        if (p > 0) {
+            std::swap(motion.positions, work.positionsAsPartBegan);  // no copy
+        }
+        const std::span<const Vec3> from = p == 0 ? work.positionsBefore : work.positionsAsPartBegan;
         gatherAirPushes(work.airPushes, from, motion.velocities, mesh.triangles, environment.air);
         for (std::size_t k = 0; k < count; ++k) {
             work.midVelocities[k] =
@@ -134,14 +294,17 @@ Moved moveParticles(PanelMotion& motion,
             work.midPositions[k] = from[k] + motion.velocities[k] * (part / 2.0);
         }
         gatherAirPushes(work.airPushes, work.midPositions, work.midVelocities, mesh.triangles, environment.air);
+        for (std::size_t k = 0; k < count; ++k) {
+            motion.positions[k] = from[k] + work.midVelocities[k] * part;
+            motion.velocities[k] = motion.velocities[k] +
+                                   accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
+        }
+        stretchIterations += keepLengths(motion, work, mesh.triangles, settings, part);
         const bool last = p + 1 == parts;
         for (std::size_t k = 0; k < count; ++k) {
-            Vec3 position = from[k] + work.midVelocities[k] * part;
-            Vec3 velocity = motion.velocities[k] +
-                            accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
+            Vec3& position = motion.positions[k];
+            Vec3& velocity = motion.velocities[k];
             keepAboveGround(position, velocity, from[k], lowest);
-            motion.positions[k] = position;
-            motion.velocities[k] = velocity;
             if (last) {
                 fastestSquared = std::max(fastestSquared, dot(velocity, velocity));
                 const Vec3 moved = position - work.positionsBefore[k];
@@ -151,7 +314,7 @@ Moved moveParticles(PanelMotion& motion,
         }
     }
     work.fastestSpeed = std::sqrt(fastestSquared);
-    return {.largestMove = std::sqrt(largestSquared), .finite = std::isfinite(sum)};
+    return {.largestMove = std::sqrt(largestSquared), .finite = std::isfinite(sum), .stretchIterations = stretchIterations};
 }
 
 }  // namespace
@@ -337,13 +500,13 @@ void SimulationWorld::apply(Scene next) {
     if (next.restShape != m_scene.restShape) {
         m_motion = transferMotion(*m_scene.restShape, m_motion, *next.restShape);
         m_pins.clear();
+        if (m_grab && !next.restShape->find(m_grab->panel)) {
+            m_grab.reset();
+        }
         m_scene = std::move(next);
         prepare();
     } else {
         m_scene = std::move(next);
-    }
-    if (m_grab && !m_scene.restShape->find(m_grab->panel)) {
-        m_grab.reset();
     }
 }
 
@@ -378,12 +541,31 @@ void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
 
 void SimulationWorld::beginGrab(const Grab& grab) {
     // The particle nearest to where the cloth was taken goes with the hand. Found once, here, not in every step.
-    if (const PanelRestShape* const panel = m_scene.restShape->find(grab.panel)) {
-        const auto nearest =
-            std::ranges::min_element(panel->mesh->points, {}, [&](Vec2 point) { return length(point - grab.materialPoint); });
+    if (m_scene.restShape->find(grab.panel)) {
+        letOutOfHand();
         m_grab = grab;
-        m_grabbedParticle = static_cast<uint32_t>(nearest - panel->mesh->points.begin());
+        takeInHand();
     }
+}
+
+// O(particles of the panel), when the hand takes hold and when the cloth is another, never in a step.
+void SimulationWorld::takeInHand() {
+    const PanelRestShape* const panel = m_scene.restShape->find(m_grab->panel);
+    const auto nearest =
+        std::ranges::min_element(panel->mesh->points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); });
+    m_grabbedParticle = static_cast<uint32_t>(nearest - panel->mesh->points.begin());
+    double& inverseMass = m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())].inverseMasses[*m_grabbedParticle];
+    m_grabbedInverseMass = inverseMass;
+    inverseMass = 0.0;
+}
+
+void SimulationWorld::letOutOfHand() {
+    const PanelRestShape* const panel = m_grab ? m_scene.restShape->find(m_grab->panel) : nullptr;
+    if (panel && m_grabbedParticle) {
+        m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())].inverseMasses[*m_grabbedParticle] = m_grabbedInverseMass;
+    }
+    m_grab.reset();
+    m_grabbedParticle.reset();
 }
 
 void SimulationWorld::moveGrab(Vec3 target) {
@@ -392,7 +574,7 @@ void SimulationWorld::moveGrab(Vec3 target) {
     }
 }
 
-void SimulationWorld::endGrab() { m_grab.reset(); }
+void SimulationWorld::endGrab() { letOutOfHand(); }
 
 void SimulationWorld::pin(const Pin& pin) {
     const PanelRestShape* const panel = m_scene.restShape->find(pin.panel);
@@ -402,6 +584,9 @@ void SimulationWorld::pin(const Pin& pin) {
         const auto index = static_cast<std::size_t>(panel - m_scene.restShape->panels.data());
         m_work[index].inverseMasses[pin.particle] = 0.0;
         m_motion.panels[index].velocities[pin.particle] = {};
+        if (m_grab && m_grab->panel == pin.panel && m_grabbedParticle == pin.particle) {
+            m_grabbedInverseMass = 0.0;  // it stays where it is when the hand lets go
+        }
     }
 }
 
@@ -416,9 +601,21 @@ void SimulationWorld::prepare() {
         PanelWork& work = m_work[i];
         const std::size_t count = motion.positions.size();
         work.positionsBefore.resize(count);
+        work.positionsAsPartBegan.resize(count);
         work.midPositions.resize(count);
         work.midVelocities.resize(count);
         work.airPushes.resize(count);
+        work.stretchStiffness = stretchStiffnessOf(mesh);
+        trianglesAtRest(work.trianglesAtRest, mesh);
+        work.movedByPulls.resize(count);
+        const std::size_t strains = 3 * mesh.triangles.size();
+        for (std::vector<double>* const each : {&work.stretch.strains, &work.stretch.compliances, &work.stretch.preconditioner,
+                                                &work.stretch.left, &work.stretch.direction, &work.stretch.applied}) {
+            each->resize(strains);
+        }
+        work.stretch.towardsB.resize(strains);
+        work.stretch.towardsC.resize(strains);
+        work.stretch.pulls.assign(strains, 0.0);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.inverseMasses.assign(count, 0.0);
         for (const auto& [a, b, c] : mesh.triangles) {
@@ -439,10 +636,13 @@ void SimulationWorld::prepare() {
             }
         }
     }
+    if (m_grab) {
+        takeInHand();
+    }
 }
 
-// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth only
-// falls through the air to the ground: no stretch, no bend, no avatar, no seam.
+// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth
+// falls through the air to the ground and keeps its lengths: no bend, no avatar, no seam.
 // O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {
@@ -458,15 +658,16 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         PanelMotion& motion = m_motion.panels[i];
         PanelWork& work = m_work[i];
         std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
-        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings.deltaTime);
-        diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
-        diagnostics.finite = diagnostics.finite && moved.finite;
-        // The hand: the particle it took is where the hand is. O(1).
+        // The hand: the particle it took is where the hand is, through all of the step, and the cloth follows it. O(1).
         if (m_grab && m_grab->panel == motion.id) {
             diagnostics.largestMove = std::max(diagnostics.largestMove, length(m_grab->target - work.positionsBefore[*m_grabbedParticle]));
-            motion.positions[*m_grabbedParticle] = m_grab->target;
+            work.positionsBefore[*m_grabbedParticle] = m_grab->target;
             motion.velocities[*m_grabbedParticle] = {};
         }
+        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings);
+        diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
+        diagnostics.finite = diagnostics.finite && moved.finite;
+        diagnostics.stretchIterations += moved.stretchIterations;
     }
     m_motion.seconds += settings.deltaTime;
     diagnostics.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();

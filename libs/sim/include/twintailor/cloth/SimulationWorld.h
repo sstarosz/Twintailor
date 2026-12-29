@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "twintailor/cloth/Material.h"
 #include "twintailor/cloth/Scene.h"
 
 namespace twintailor::cloth {
@@ -62,19 +63,38 @@ struct Pin {
 
 struct SolverSettings {
     double deltaTime = 1.0_s / 60.0;
+    int smallSteps = 4;  // in how many parts a step is taken, at least
+    // The lengths of cloth are worked out until no strain is off by more than this, or for this many iterations.
+    double strainTolerance = 1e-5;
+    int mostStretchIterations = 1000;
 };
 
 struct Diagnostics {
     double milliseconds = 0.0;
     double largestMove = 0.0_cm;  // of any particle in the step
+    int stretchIterations = 0;    // of all panels and all parts of the step
     bool finite = true;
+};
+
+// The strains of a panel's triangles as constraints, three for each triangle (warp, weft, shear), and what the solve of
+// them works in.
+struct StretchSolve {
+    std::vector<double> strains, compliances;
+    std::vector<Vec3> towardsB, towardsC;  // how a strain grows as the triangle's corners b and c move
+    std::vector<double> pulls;             // XPBD's lambda of each; kept from step to step, to start the next one from
+    std::vector<double> preconditioner, left, direction, applied;
 };
 
 // What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.
 struct PanelWork {
-    std::vector<Vec3> positionsBefore;  // swapped with the panel's positions as a step begins
-    std::vector<double> inverseMasses;  // 1/g; 0 for a pinned particle: nothing moves it
+    std::vector<Vec3> positionsBefore;       // swapped with the panel's positions as a step begins
+    std::vector<double> inverseMasses;       // 1/g; 0 for a pinned particle: nothing moves it
+    std::vector<Vec3> positionsAsPartBegan;  // swapped with the panel's positions as a later part of a step begins
     std::vector<Vec3> midPositions, midVelocities;
+    StretchStiffness stretchStiffness;
+    std::vector<TriangleAtRest> trianglesAtRest;  // indexed as PanelMesh::triangles
+    StretchSolve stretch;
+    std::vector<Vec3> movedByPulls;
     std::vector<Vec3> airPushes;         // g cm/s², on each particle
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
 };
@@ -107,9 +127,12 @@ private:
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
     std::optional<uint32_t> m_grabbedParticle;
-    std::vector<PanelWork> m_work;  // of each panel
+    double m_grabbedInverseMass = 0.0;  // what the particle in the hand weighs, which nothing but the hand moves
+    std::vector<PanelWork> m_work;      // of each panel
 
     void prepare();
+    void takeInHand();
+    void letOutOfHand();
 };
 
 }  // namespace twintailor::cloth

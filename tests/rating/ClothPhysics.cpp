@@ -123,6 +123,7 @@ struct Case {
     std::string says{};   // one plain line under its title: what happens, and what should
     std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
+    double stretchIterations = 0.0;
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                                   // where each panel's points begin
     std::vector<double> thick{};                                         // each panel's cloth, in cm
@@ -255,11 +256,13 @@ public:
         for (int i = 0; i < times; ++i) {
             m_last = m_world.step({});
             m_spent += m_last.milliseconds;
+            m_iterations += m_last.stretchIterations;
             ++m_taken;
             m_now = m_world.snapshot();
             keep();
         }
         m_into.milliseconds = m_spent / m_taken;
+        m_into.stretchIterations = static_cast<double>(m_iterations) / m_taken;
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -409,6 +412,7 @@ private:
     Case& m_into;
     int m_every = 1, m_taken = 0;
     double m_spent = 0.0;
+    long long m_iterations = 0;
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -1597,7 +1601,9 @@ Case hanging(HungCut cut,
     Case made{.test = "stretch",
               .group = "stretch",
               .title = stiff ? "Stiff strip stays its length" : "Strip gets longer by its weight",
-              .label = way + (weight < hungWeight ? ", half the weight" : ""),
+              .label = way + (stiff                 ? (weight < hungWeight ? "" : ", heavy")
+                              : weight < hungWeight ? ", half the weight"
+                                                    : ""),
               .name = words("a strip of %.0f g/m² ", weight) + (stiff ? "of cotton" : "that gives") + ", hung along its " + way,
               .particles = particles,
               .properties = {Property::Stretch},
@@ -1606,7 +1612,7 @@ Case hanging(HungCut cut,
                                                                      : ""};
     const double right = longerByItsWeight(cut, gives, weight);
     const double narrower = hungWide * narrowsAlong(cut, gives) * weight * 1e-4 * hungTall / 2.0;  // half way down, where half of it hangs
-    made.says = std::string("A heavy strip ") + (stiff ? "of stiff cotton " : "") +
+    made.says = std::string(stiff ? "A strip of stiff cotton " : "A heavy strip ") +
                 "hangs from its upper edge. Its weight should make it longer by " + words("%.2f", right) +
                 " cm, which is what its fabric gives that way for that pull" +
                 (stiff ? ": nothing to see. It should not sag, and not bounce on the way."
@@ -1652,6 +1658,7 @@ Case hangingAlike(Alike what,
                   double particles) {
     // Its weft gives less than its warp, so that a strip that takes the wrong threads shows.
     const Gives gives = stiff ? cotton : Gives{100.0, 30.0, 5.0};
+    const double weight = stiff ? Fabric{}.weight : hungWeight;
     Case made{
         .test = "stretch",
         .group = "stretch",
@@ -1663,20 +1670,20 @@ Case hangingAlike(Alike what,
         .particles = particles,
         .properties = {Property::Stretch},
         .added = stiffAdded};
-    const double right = longerByItsWeight(HungCut::Warp, gives, hungWeight);
+    const double right = longerByItsWeight(HungCut::Warp, gives, weight);
     made.says =
-        std::string("Two heavy strips of one fabric hang side by side, both with their warp down. ") +
+        std::string("Two strips of one fabric hang side by side, both with their warp down. ") +
         (what == Alike::CoarseAndFine
              ? "The left one has particles twice as far apart as the right one has."
              : "The right one is laid out across the pattern and its grain is turned by a quarter, so its threads run the same way but its triangles lie turned.") +
         " Both should get longer by " + words("%.2f", right) + " cm, to the dashed lines, and by the same.";
     Setup setup;
     if (what == Alike::CoarseAndFine) {
-        addHungStrip(setup, HungCut::Warp, gives, hungWeight, 2.0 * particles, -8.0);
-        addHungStrip(setup, HungCut::Warp, gives, hungWeight, particles, 8.0);
+        addHungStrip(setup, HungCut::Warp, gives, weight, 2.0 * particles, -8.0);
+        addHungStrip(setup, HungCut::Warp, gives, weight, particles, 8.0);
     } else {
-        addHungStrip(setup, HungCut::Warp, gives, hungWeight, particles, -8.0);
-        setup.document.setGrain(addHungStrip(setup, HungCut::Weft, gives, hungWeight, particles, 8.0), 90.0);
+        addHungStrip(setup, HungCut::Warp, gives, weight, particles, -8.0);
+        setup.document.setGrain(addHungStrip(setup, HungCut::Weft, gives, weight, particles, 8.0), 90.0);
     }
     Bench bench(setup, made, 300);
     pinUpperEdge(bench, 0);
@@ -5723,7 +5730,8 @@ void writeJson(std::ostream& out,
             << "\",\"next\":" << (c.nextMilestone ? "true" : "false") << ",\"chance\":" << (c.endsByChance ? "true" : "false")
             << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"properties\":";
         each(c.properties, [&](Property p) { out << '"' << nameOf(p) << '"'; });
-        out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
+        out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds
+            << ",\"stretchIterations\":" << c.stretchIterations << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
                 << ",\"half\":" << a.halfAt << ",\"atMost\":" << (a.atMost ? "true" : "false")
@@ -5966,11 +5974,14 @@ int main(int argc,
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
             if (wanted("stretch")) {
-                for (const Gives gives : {stretchy, cotton}) {
-                    for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
-                        ask([=] { return hanging(cut, gives, hungWeight, particles); });
-                    }
+                for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
+                    ask([=] { return hanging(cut, stretchy, hungWeight, particles); });
                 }
+                // Cotton as the default fabric is, and ten times as heavy: that hangs ten times as far.
+                for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
+                    ask([=] { return hanging(cut, cotton, Fabric{}.weight, particles); });
+                }
+                ask([=] { return hanging(HungCut::Warp, cotton, hungWeight, particles); });
                 ask([=] { return hanging(HungCut::Warp, stretchy, hungWeight / 2.0, particles); });
                 for (const Alike what : {Alike::CoarseAndFine, Alike::TrianglesTurned}) {
                     for (const bool stiff : {false, true}) {
