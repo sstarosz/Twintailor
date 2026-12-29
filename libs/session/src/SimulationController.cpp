@@ -147,7 +147,7 @@ void SimulationController::advance() {
         m_problem = "The simulation went wrong and was reset.";
         m_playback = Playback::Paused;
     }
-    m_observedSeconds += m_settings.stepSeconds;
+    m_observedSeconds += m_settings.deltaTime;
     m_movedWhileObserved = std::max(m_movedWhileObserved, m_diagnostics.largestMove);
     if (m_observedSeconds >= m_sleep.observationSeconds) {
         m_resting = m_movedWhileObserved < m_sleep.displacement && !m_world.grabbed();

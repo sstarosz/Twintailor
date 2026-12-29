@@ -465,14 +465,14 @@ void MainWindow::tick() {
     } else if (!m_session.simulating()) {
         m_shelf->simulate()->setChecked(false);
     }
-    m_table->setMesh(meshShown && m_session.cloth() ? m_session.cloth()->model : nullptr);
+    m_table->setMesh(meshShown && m_session.cloth() ? m_session.cloth()->restShape : nullptr);
     m_table->showClothSpot(m_drafting.clothSpot());
     if (m_session.editor().version() != m_shownVersion) {
         refresh();
     }
     showSpace();
     // TODO(refactor/solver): whether the cloth is still being sewn.
-    m_space->showTime(m_session.clothDraped() ? std::optional<double>(m_session.cloth()->state.seconds) : std::nullopt, false);
+    m_space->showTime(m_session.clothDraped() ? std::optional<double>(m_session.cloth()->motion.seconds) : std::nullopt, false);
     showAvatarLoad();
     m_outliner->showBody(bodyNow());
     m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.document().panels(SimulationMode::Deactivated),
@@ -556,7 +556,7 @@ void MainWindow::showDeveloper() {
     std::optional<session::FrameTimes::Cloth> cloth;
     if (m_session.clothDraped()) {
         std::size_t particles = 0;
-        for (const cloth::PanelState& panel : m_session.cloth()->state.panels) {
+        for (const cloth::PanelMotion& panel : m_session.cloth()->motion.panels) {
             particles += panel.positions.size();
         }
         cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.status() ? m_session.status()->diagnostics.milliseconds : 0.0,
@@ -572,7 +572,7 @@ void MainWindow::showDeveloper() {
 // mesh was made or other panels were chosen, not every frame.
 void MainWindow::showMeshCounts() {
     const session::Drafting::Selection& chosen = m_drafting.selection();
-    const std::shared_ptr<const cloth::ClothModel> model = m_session.cloth() ? m_session.cloth()->model : nullptr;
+    const std::shared_ptr<const cloth::ClothRestShape> model = m_session.cloth() ? m_session.cloth()->restShape : nullptr;
     if (model == m_countedMesh && chosen.panel == m_countedPanel && chosen.others == m_countedOthers) {
         return;
     }
@@ -580,9 +580,9 @@ void MainWindow::showMeshCounts() {
     m_countedPanel = chosen.panel;
     m_countedOthers = chosen.others;
     AttributeEditor::MeshCounts counts;
-    static const cloth::ClothModel none;
-    const cloth::ClothModel& mesh = model ? *model : none;
-    for (const cloth::Panel& panel : mesh.panels) {
+    static const cloth::ClothRestShape none;
+    const cloth::ClothRestShape& mesh = model ? *model : none;
+    for (const cloth::PanelRestShape& panel : mesh.panels) {
         if (!chosen.has(panel.id)) {
             continue;
         }
@@ -1241,7 +1241,8 @@ void MainWindow::connectParts() {
             m_session.endGrab();
         } else if (phase == session::DragPhase::Continue) {
             m_session.moveGrab(to);
-        } else if (const cloth::Panel* const grabbed = !m_choosing && m_session.cloth() ? m_session.cloth()->model->find(panel) : nullptr;
+        } else if (const cloth::PanelRestShape* const grabbed =
+                       !m_choosing && m_session.cloth() ? m_session.cloth()->restShape->find(panel) : nullptr;
                    grabbed && point < grabbed->mesh->points.size() &&
                    m_session.beginGrab({.panel = panel, .materialPoint = grabbed->mesh->points[point], .target = to})) {
             refresh();  // there is something to undo
@@ -1252,7 +1253,7 @@ void MainWindow::connectParts() {
         if (m_choosing) {
             return;
         }
-        if (const std::optional<Vec2> flat = m_session.cloth() ? render::flatOf(*m_session.cloth()->model, hit) : std::nullopt) {
+        if (const std::optional<Vec2> flat = m_session.cloth() ? render::flatOf(*m_session.cloth()->restShape, hit) : std::nullopt) {
             m_drafting.setClothSpot(session::ClothSpot{hit.panel, *flat});
         }
     });

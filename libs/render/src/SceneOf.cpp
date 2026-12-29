@@ -89,7 +89,7 @@ constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green *
 
 // The cloth last seen; one with no panels while there is none.
 const cloth::ClothSnapshot& clothOf(const session::Session& session) {
-    static const cloth::ClothSnapshot none{.model = std::make_shared<const cloth::ClothModel>(), .state = {}};
+    static const cloth::ClothSnapshot none{.restShape = std::make_shared<const cloth::ClothRestShape>(), .motion = {}};
     return session.cloth() ? *session.cloth() : none;
 }
 
@@ -101,11 +101,11 @@ struct ShownPanel {
 ShownPanel shownPanel(const session::Session& session,
                       PanelId id) {
     const cloth::ClothSnapshot& cloth = clothOf(session);
-    const cloth::Panel* const panel = cloth.model->find(id);
+    const cloth::PanelRestShape* const panel = cloth.restShape->find(id);
     if (!panel) {
         return {};
     }
-    return {panel->mesh.get(), cloth.state.panels[static_cast<std::size_t>(panel - cloth.model->panels.data())].positions};
+    return {panel->mesh.get(), cloth.motion.panels[static_cast<std::size_t>(panel - cloth.restShape->panels.data())].positions};
 }
 
 // The particles along a shown panel's edge, where the cloth has them now, with how far along the edge each lies,
@@ -251,8 +251,8 @@ void addSeams(Scene& scene,
               const SceneOptions& options) {
     const Document& doc = session.document();
     const cloth::ClothSnapshot& cloth = clothOf(session);
-    const std::vector<cloth::Panel>& panels = cloth.model->panels;
-    const std::vector<cloth::PanelState>& states = cloth.state.panels;
+    const std::vector<cloth::PanelRestShape>& panels = cloth.restShape->panels;
+    const std::vector<cloth::PanelMotion>& states = cloth.motion.panels;
     const auto pixel = static_cast<float>(options.pixel);
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < states.size() && panel < panels.size() && states[panel].positions.size() == panels[panel].mesh->points.size() &&
@@ -274,7 +274,7 @@ void addSeams(Scene& scene,
     std::vector<Lines> selected;
     // A seam's stitches follow each other.
     const auto ofOneSeam = [](const Stitch& a, const Stitch& b) { return a.seam == b.seam; };
-    for (const auto& stitches : cloth.model->stitches | std::views::chunk_by(ofOneSeam)) {
+    for (const auto& stitches : cloth.restShape->stitches | std::views::chunk_by(ofOneSeam)) {
         const SeamId id = stitches.front().seam;
         // A mesh a few frames old may name a seam that is gone, or off by now.
         if (!doc.contains(id) || !doc.get(id).on || !session.seamShown(id)) {
@@ -1071,19 +1071,19 @@ Scene sceneOf(const session::Session& session,
 
     const Document& doc = session.document();
     const cloth::ClothSnapshot& cloth = clothOf(session);
-    const std::vector<cloth::Panel>& panels = cloth.model->panels;
-    const std::vector<cloth::PanelState>& states = cloth.state.panels;
+    const std::vector<cloth::PanelRestShape>& panels = cloth.restShape->panels;
+    const std::vector<cloth::PanelMotion>& states = cloth.motion.panels;
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     std::vector<const PanelMesh*> meshes;
-    for (const cloth::Panel& panel : panels) {
+    for (const cloth::PanelRestShape& panel : panels) {
         meshes.push_back(panel.mesh.get());
     }
-    const std::vector<std::vector<Vec3>> normals = sim::clothNormals(meshes, cloth.model->stitches, cloth::positionsOf(cloth.state));
+    const std::vector<std::vector<Vec3>> normals = sim::clothNormals(meshes, cloth.restShape->stitches, cloth::positionsOf(cloth.motion));
     // The particles a shut stitch of a seam with a fold holds: the two sides share a normal there
     // (sim::clothNormals), and the cloth beside them is lit as each side lies. A seam with no fold, as a dart's
     // legs or a side seam, is lit across as cloth inside a panel is: it is no line.
     std::vector<std::vector<char>> sewn(panels.size());
-    for (const Stitch& stitch : cloth.model->stitches) {
+    for (const Stitch& stitch : cloth.restShape->stitches) {
         const std::size_t a = stitch.panelA;
         const std::size_t b = stitch.panelB;
         if (stitch.seam == SeamId{} || stitch.under != 0.0 || stitch.fold == 0.0 || a >= states.size() || b >= states.size()) {
@@ -1176,7 +1176,7 @@ std::optional<Bounds3> extentOf(const session::Session& session,
                                 const BodyShape* body) {
     std::optional<Bounds3> box =
         body && body->of == session.sharedBody() ? body->box : bounds(std::span<const Vec3>(session.shownBody().points));
-    for (const cloth::PanelState& panel : clothOf(session).state.panels) {
+    for (const cloth::PanelMotion& panel : clothOf(session).motion.panels) {
         if (session.panelShown(panel.id)) {
             for (const Vec3& p : panel.positions) {
                 include(box, p);

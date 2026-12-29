@@ -14,36 +14,36 @@
 
 namespace twintailor::cloth {
 
-struct PanelState {
+struct PanelMotion {
     PanelId id;
     std::vector<Vec3> positions, velocities;  // indexed as PanelMesh::points
 };
 
-// Its panels are those of its model, in the same order.
-struct ClothState {
-    std::vector<PanelState> panels;
+// Its panels are those of its rest shape, in the same order.
+struct ClothMotion {
+    std::vector<PanelMotion> panels;
     double seconds = 0.0_s;  // simulated since the cloth stood as it is arranged
 
     bool draped() const { return seconds > 0.0_s; }
 };
 
-// For drawing, export, undo and files alike. It keeps the model its positions are of.
+// For drawing, export, undo and files alike. It keeps the rest shape its positions are of.
 struct ClothSnapshot {
-    Shared<ClothModel> model;
-    ClothState state;
+    Shared<ClothRestShape> restShape;
+    ClothMotion motion;
 };
 
 // Every panel where its arrangement puts it, at rest.
-ClothState arranged(const ClothModel& model);
+ClothMotion arranged(const ClothRestShape& restShape);
 
 // A panel that has the same particles and triangles keeps its positions and velocities, moved along when its arrangement
-// changed; another starts arranged. A state that is not draped is arranged anew.
-ClothState transferState(const ClothModel& before,
-                         const ClothState& state,
-                         const ClothModel& after);
+// changed; another starts arranged. A motion that is not draped is arranged anew.
+ClothMotion transferMotion(const ClothRestShape& before,
+                           const ClothMotion& state,
+                           const ClothRestShape& after);
 
-// Each panel's positions, for the functions that take them without their state.
-std::vector<std::span<const Vec3>> positionsOf(const ClothState& state);
+// Each panel's positions, for the functions that take them without their motion.
+std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state);
 
 struct Grab {
     PanelId panel;
@@ -61,7 +61,7 @@ struct Pin {
 };
 
 struct SolverSettings {
-    double stepSeconds = 1.0_s / 60.0;
+    double deltaTime = 1.0_s / 60.0;
 };
 
 struct Diagnostics {
@@ -73,12 +73,12 @@ struct Diagnostics {
 class SimulationWorld {
 public:
     const Scene& scene() const { return m_scene; }
-    bool empty() const { return m_state.panels.empty(); }
+    bool empty() const { return m_motion.panels.empty(); }
     bool grabbed() const { return m_grab.has_value(); }
 
-    // The first model starts arranged; a later one takes the state over (transferState).
+    // The first rest shape starts arranged; a later one takes the motion over (transferMotion).
     void apply(Scene next);
-    // The state of `source`, taken over to `next`'s model; as it is when it is of that very model. None: arranged.
+    // The motion of `source`, taken over to `next`'s rest shape; as it is when it is of that very rest shape. None: arranged.
     void restore(Scene next,
                  const Shared<ClothSnapshot>& source);
     void resetAll();
@@ -86,7 +86,7 @@ public:
     void beginGrab(const Grab& grab);
     void moveGrab(Vec3 target);
     void endGrab();
-    // Until the cloth is restored or reset, or its model is another.
+    // Until the cloth is restored or reset, or its rest shape is another.
     void pin(const Pin& pin);
 
     Diagnostics step(const SolverSettings& settings);
@@ -94,9 +94,10 @@ public:
 
 private:
     Scene m_scene;
-    ClothState m_state;
+    ClothMotion m_motion;
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
+    std::vector<Vec3> m_positionsBefore;  // of the panel in work, when the step began
 };
 
 }  // namespace twintailor::cloth

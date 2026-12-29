@@ -23,24 +23,24 @@ using Shared = std::shared_ptr<const T>;
 
 enum class Mobility : std::uint8_t { Dynamic, Frozen, Excluded };
 
-struct Panel {
+struct PanelRestShape {
     PanelId id;
-    Shared<PanelMesh> mesh;  // a panel that did not change is the same object in the next model
+    Shared<PanelMesh> mesh;  // a panel that did not change is the same object in the next rest shape
     Arrangement arrangement;
     int wearOrder = 0;
     Mobility mobility = Mobility::Dynamic;
 
-    friend bool operator==(const Panel&,
-                           const Panel&) = default;
+    friend bool operator==(const PanelRestShape&,
+                           const PanelRestShape&) = default;
 };
 
-struct ClothModel {
-    std::vector<Panel> panels;
+struct ClothRestShape {
+    std::vector<PanelRestShape> panels;
     std::vector<Stitch> stitches;  // Stitch::panelA and panelB index `panels`
 
-    const Panel* find(PanelId id) const;
-    friend bool operator==(const ClothModel&,
-                           const ClothModel&) = default;
+    const PanelRestShape* find(PanelId id) const;
+    friend bool operator==(const ClothRestShape&,
+                           const ClothRestShape&) = default;
 };
 
 struct Ground {
@@ -65,7 +65,7 @@ struct Environment {
 };
 
 struct Scene {
-    Shared<ClothModel> model = std::make_shared<const ClothModel>();
+    Shared<ClothRestShape> restShape = std::make_shared<const ClothRestShape>();
     Environment environment;
 };
 

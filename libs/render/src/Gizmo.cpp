@@ -107,7 +107,7 @@ std::optional<Gizmo> gizmoOf(const session::Session& session,
     if (!session.document().contains(panel)) {
         return std::nullopt;
     }
-    const cloth::Panel* const shown = session.cloth() ? session.cloth()->model->find(panel) : nullptr;
+    const cloth::PanelRestShape* const shown = session.cloth() ? session.cloth()->restShape->find(panel) : nullptr;
     if (!shown || shown->mesh->triangles.empty()) {
         return std::nullopt;
     }
@@ -117,10 +117,10 @@ std::optional<Gizmo> gizmoOf(const session::Session& session,
     // Cloth hangs away from where it is arranged: then the gizmo stands on it,
     // at the particle that is nearest the anchor in the flat pattern.
     if (session.clothDraped()) {
-        const auto p = static_cast<std::size_t>(shown - session.cloth()->model->panels.data());
+        const auto p = static_cast<std::size_t>(shown - session.cloth()->restShape->panels.data());
         const auto nearest =
             std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return dot(point - mesh.anchor, point - mesh.anchor); });
-        centre = session.cloth()->state.panels[p].positions[static_cast<std::size_t>(nearest - mesh.points.begin())];
+        centre = session.cloth()->motion.panels[p].positions[static_cast<std::size_t>(nearest - mesh.points.begin())];
     }
     return Gizmo{.centre = centre, .ownX = sim::inSpace(place, {1.0, 0.0, 0.0}), .ownY = sim::inSpace(place, {0.0, 1.0, 0.0})};
 }

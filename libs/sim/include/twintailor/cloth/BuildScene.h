@@ -40,9 +40,9 @@ struct BuildProblem {
 struct BuildStopped {};
 using BuildResult = std::variant<Scene, BuildProblem, BuildStopped>;
 
-// A panel of a model as the document has it: where it is arranged, what it is worn over, whether it moves.
-Panel panelOf(const Document& document,
-              Shared<PanelMesh> mesh);
+// A panel of a rest shape as the document has it: where it is arranged, what it is worn over, whether it moves.
+PanelRestShape panelOf(const Document& document,
+                       Shared<PanelMesh> mesh);
 
 // What `previous` has and `next` did not change is taken over: the avatar's collider, and every panel's mesh that came
 // out the same. Only the collider is given up when `stop` asks: a mesh is always finished.

@@ -16,9 +16,9 @@ namespace twintailor::cloth {
 
 namespace {
 
-bool isFinite(const ClothState& state) {
+bool isFinite(const ClothMotion& state) {
     const auto finite = [](Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
-    return std::ranges::all_of(state.panels, [&](const PanelState& panel) { return std::ranges::all_of(panel.positions, finite); });
+    return std::ranges::all_of(state.panels, [&](const PanelMotion& panel) { return std::ranges::all_of(panel.positions, finite); });
 }
 
 bool sameParticles(const PanelMesh& a,
@@ -26,29 +26,95 @@ bool sameParticles(const PanelMesh& a,
     return &a == &b || (a.triangles == b.triangles && a.points == b.points);
 }
 
+// Weight and air together, as only together they are exact for a particle with nothing else on it, whatever deltaTime is.
+// Weight alone would give it gravity * deltaTime more speed. The air alone would leave it `kept` of its speed. Together its
+// speed goes to the terminal velocity, where the two balance, and what it has above that fades by `kept`.
+void fallThroughAir(PanelMotion& panel,
+                    const Environment& environment,
+                    double deltaTime) {
+    const double drag = environment.airDragPerSecond;
+    if (drag <= 0.0) {
+        for (std::size_t k = 0; k < panel.positions.size(); ++k) {
+            panel.positions[k] = panel.positions[k] + panel.velocities[k] * deltaTime + environment.gravity * (deltaTime * deltaTime / 2.0);
+            panel.velocities[k] = panel.velocities[k] + environment.gravity * deltaTime;
+        }
+        return;
+    }
+    const Vec3 terminalVelocity = environment.gravity * (1.0 / drag);  // weight against air
+    const double kept = std::exp(-drag * deltaTime);                   // air
+    for (std::size_t k = 0; k < panel.positions.size(); ++k) {
+        const Vec3 aboveTerminal = panel.velocities[k] - terminalVelocity;
+        panel.positions[k] = panel.positions[k] + terminalVelocity * deltaTime + aboveTerminal * ((1.0 - kept) / drag);
+        panel.velocities[k] = terminalVelocity + aboveTerminal * kept;
+    }
+}
+
+// TODO(refactor/solver): cloth that reaches the ground stops dead. Sliding comes with friction.
+void stayAboveGround(PanelMotion& panel,
+                     std::span<const Vec3> before,
+                     const Ground& ground) {
+    const double lowest = ground.height + ground.clearance;
+    for (std::size_t k = 0; k < panel.positions.size(); ++k) {
+        if (panel.positions[k].y < lowest) {
+            panel.positions[k].y = std::min(before[k].y, lowest);
+            panel.velocities[k] = {};
+        }
+    }
+}
+
+void holdPins(PanelMotion& panel,
+              std::span<const Vec3> before,
+              std::span<const Pin> pins) {
+    for (const Pin& pin : pins) {
+        if (pin.panel == panel.id) {
+            panel.positions[pin.particle] = before[pin.particle];
+            panel.velocities[pin.particle] = {};
+        }
+    }
+}
+
+// The particle nearest to where the cloth was taken goes with the hand.
+void followGrab(PanelMotion& panel,
+                const PanelMesh& mesh,
+                const Grab& grab) {
+    const auto nearest = std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return length(point - grab.materialPoint); });
+    const auto particle = static_cast<std::size_t>(nearest - mesh.points.begin());
+    panel.positions[particle] = grab.target;
+    panel.velocities[particle] = {};
+}
+
+double largestMoveOf(const PanelMotion& panel,
+                     std::span<const Vec3> before) {
+    double largest = 0.0_cm;
+    for (std::size_t k = 0; k < before.size(); ++k) {
+        largest = std::max(largest, length(panel.positions[k] - before[k]));
+    }
+    return largest;
+}
+
 }  // namespace
 
-const Panel* ClothModel::find(PanelId id) const {
-    const auto found = std::ranges::find(panels, id, &Panel::id);
+const PanelRestShape* ClothRestShape::find(PanelId id) const {
+    const auto found = std::ranges::find(panels, id, &PanelRestShape::id);
     return found == panels.end() ? nullptr : &*found;
 }
 
-ClothState arranged(const ClothModel& model) {
+ClothMotion arranged(const ClothRestShape& restShape) {
     std::vector<const PanelMesh*> meshes;
     std::vector<Arrangement> arrangements;
     std::vector<int> wearOrders;
-    for (const Panel& panel : model.panels) {
+    for (const PanelRestShape& panel : restShape.panels) {
         meshes.push_back(panel.mesh.get());
         arrangements.push_back(panel.arrangement);
         wearOrders.push_back(panel.wearOrder);
     }
-    std::vector<std::vector<Vec3>> positions = sim::arranged(meshes, arrangements, wearOrders, model.stitches);
-    ClothState state;
-    state.panels.reserve(model.panels.size());
-    for (std::size_t i = 0; i < model.panels.size(); ++i) {
+    std::vector<std::vector<Vec3>> positions = sim::arranged(meshes, arrangements, wearOrders, restShape.stitches);
+    ClothMotion state;
+    state.panels.reserve(restShape.panels.size());
+    for (std::size_t i = 0; i < restShape.panels.size(); ++i) {
         const std::size_t particles = positions[i].size();
         state.panels.push_back(
-            {.id = model.panels[i].id, .positions = std::move(positions[i]), .velocities = std::vector<Vec3>(particles)});
+            {.id = restShape.panels[i].id, .positions = std::move(positions[i]), .velocities = std::vector<Vec3>(particles)});
     }
     return state;
 }
@@ -57,8 +123,8 @@ namespace {
 
 // A panel's cloth as it was, to take a spot of the flat panel from.
 struct ClothBefore {
-    const Panel* panel = nullptr;
-    const PanelState* state = nullptr;
+    const PanelRestShape* panel = nullptr;
+    const PanelMotion* state = nullptr;
     std::optional<sim::Locator> locator{};  // made when first asked
 
     const sim::Locator& located() {
@@ -72,12 +138,12 @@ struct ClothBefore {
 // The panel's cloth on other particles: each one goes where its spot of the flat panel hung, and moves as that did.
 // A spot the panel did not have is taken from another piece of the same whole (a cut switched off or on), or carried
 // on beyond the outline.
-PanelState carriedOver(const Panel& panel,
-                       const std::vector<bool>& sewn,
-                       std::optional<ClothBefore> was,
-                       std::vector<ClothBefore>& pieces) {
+PanelMotion carriedOver(const PanelRestShape& panel,
+                        const std::vector<bool>& sewn,
+                        std::optional<ClothBefore> was,
+                        std::vector<ClothBefore>& pieces) {
     const PanelMesh& mesh = *panel.mesh;
-    PanelState next{
+    PanelMotion next{
         .id = panel.id, .positions = std::vector<Vec3>(mesh.points.size()), .velocities = std::vector<Vec3>(mesh.points.size())};
     std::vector<sim::Spot> spots;
     if (was) {
@@ -142,31 +208,31 @@ PanelState carriedOver(const Panel& panel,
 
 }  // namespace
 
-ClothState transferState(const ClothModel& before,
-                         const ClothState& state,
-                         const ClothModel& after) {
+ClothMotion transferMotion(const ClothRestShape& before,
+                           const ClothMotion& state,
+                           const ClothRestShape& after) {
     if (!state.draped()) {
         return arranged(after);
     }
-    const auto clothOf = [&](const Panel& panel) -> std::optional<ClothBefore> {
-        const auto had = std::ranges::find(state.panels, panel.id, &PanelState::id);
+    const auto clothOf = [&](const PanelRestShape& panel) -> std::optional<ClothBefore> {
+        const auto had = std::ranges::find(state.panels, panel.id, &PanelMotion::id);
         if (had == state.panels.end() || had->positions.empty()) {
             return std::nullopt;
         }
         return ClothBefore{.panel = &panel, .state = &*had};
     };
     std::vector<std::vector<bool>> sewn;
-    for (const Panel& panel : after.panels) {
+    for (const PanelRestShape& panel : after.panels) {
         sewn.emplace_back(panel.mesh->points.size());
     }
     for (const Stitch& stitch : after.stitches) {
         sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     }
-    ClothState next{.seconds = state.seconds};
-    std::optional<ClothState> flat;  // worked out only for a panel that needs it
+    ClothMotion next{.seconds = state.seconds};
+    std::optional<ClothMotion> flat;  // worked out only for a panel that needs it
     for (std::size_t i = 0; i < after.panels.size(); ++i) {
-        const Panel& panel = after.panels[i];
-        const Panel* const same = before.find(panel.id);
+        const PanelRestShape& panel = after.panels[i];
+        const PanelRestShape* const same = before.find(panel.id);
         std::optional<ClothBefore> was = same ? clothOf(*same) : std::nullopt;
         if (was && was->panel->arrangement == panel.arrangement && sameParticles(*was->panel->mesh, *panel.mesh)) {
             next.panels.push_back(*was->state);
@@ -175,7 +241,7 @@ ClothState transferState(const ClothModel& before,
         // The other pieces of its whole. A panel that was moved is carried by itself.
         std::vector<ClothBefore> pieces;
         if (!was || was->panel->arrangement == panel.arrangement) {
-            for (const Panel& other : before.panels) {
+            for (const PanelRestShape& other : before.panels) {
                 if (other.id != panel.id && other.mesh->whole == panel.mesh->whole) {
                     if (std::optional<ClothBefore> piece = clothOf(other)) {
                         pieces.push_back(std::move(*piece));
@@ -196,22 +262,22 @@ ClothState transferState(const ClothModel& before,
     return next;
 }
 
-std::vector<std::span<const Vec3>> positionsOf(const ClothState& state) {
+std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state) {
     std::vector<std::span<const Vec3>> positions;
     positions.reserve(state.panels.size());
-    for (const PanelState& panel : state.panels) {
+    for (const PanelMotion& panel : state.panels) {
         positions.emplace_back(panel.positions);
     }
     return positions;
 }
 
 void SimulationWorld::apply(Scene next) {
-    if (next.model != m_scene.model) {
-        m_state = transferState(*m_scene.model, m_state, *next.model);
+    if (next.restShape != m_scene.restShape) {
+        m_motion = transferMotion(*m_scene.restShape, m_motion, *next.restShape);
         m_pins.clear();
     }
     m_scene = std::move(next);
-    if (m_grab && !m_scene.model->find(m_grab->panel)) {
+    if (m_grab && !m_scene.restShape->find(m_grab->panel)) {
         m_grab.reset();
     }
 }
@@ -220,10 +286,10 @@ void SimulationWorld::restore(Scene next,
                               const Shared<ClothSnapshot>& source) {
     m_grab.reset();
     m_pins.clear();
-    if (source && source->model == next.model) {
-        m_state = source->state;
+    if (source && source->restShape == next.restShape) {
+        m_motion = source->motion;
     } else {
-        m_state = source ? transferState(*source->model, source->state, *next.model) : arranged(*next.model);
+        m_motion = source ? transferMotion(*source->restShape, source->motion, *next.restShape) : arranged(*next.restShape);
     }
     m_scene = std::move(next);
 }
@@ -231,20 +297,20 @@ void SimulationWorld::restore(Scene next,
 void SimulationWorld::resetAll() {
     m_grab.reset();
     m_pins.clear();
-    m_state = arranged(*m_scene.model);
+    m_motion = arranged(*m_scene.restShape);
 }
 
 void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
-    ClothState flat = arranged(*m_scene.model);
-    for (std::size_t i = 0; i < m_state.panels.size(); ++i) {
-        if (std::ranges::contains(panels, m_state.panels[i].id)) {
-            m_state.panels[i] = std::move(flat.panels[i]);
+    ClothMotion flat = arranged(*m_scene.restShape);
+    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
+        if (std::ranges::contains(panels, m_motion.panels[i].id)) {
+            m_motion.panels[i] = std::move(flat.panels[i]);
         }
     }
 }
 
 void SimulationWorld::beginGrab(const Grab& grab) {
-    if (m_scene.model->find(grab.panel)) {
+    if (m_scene.restShape->find(grab.panel)) {
         m_grab = grab;
     }
 }
@@ -258,67 +324,48 @@ void SimulationWorld::moveGrab(Vec3 target) {
 void SimulationWorld::endGrab() { m_grab.reset(); }
 
 void SimulationWorld::pin(const Pin& pin) {
-    const Panel* const panel = m_scene.model->find(pin.panel);
+    const PanelRestShape* const panel = m_scene.restShape->find(pin.panel);
     if (panel && pin.particle < panel->mesh->points.size() && !std::ranges::contains(m_pins, pin)) {
         m_pins.push_back(pin);
     }
 }
 
+// TODO(refactor/solver): the parts of the solver come into step(), one function each, each with its physics rating. Until
+// then cloth only falls through the air to the ground: no stretch, no bend, no avatar, no seam.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {
         return {};
     }
     const auto began = std::chrono::steady_clock::now();
-    // TODO(refactor/solver): the parts of the solver come here, one by one, each with its physics rating. Until the first
-    // one there is only a fall to the ground, so that Play, Pause, Reset, undo and a file have something to show: no
-    // stretch, no bend, no avatar, no seam, and it is not rated. A pin holds its particle, a grab takes the nearest one.
     const Environment& environment = m_scene.environment;
-    const double seconds = settings.stepSeconds;
-    const double floor = environment.ground.height + environment.ground.clearance;
     double largestMove = 0.0_cm;
-    for (std::size_t i = 0; i < m_state.panels.size(); ++i) {
-        if (m_scene.model->panels[i].mobility != Mobility::Dynamic) {
+    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
+        const PanelRestShape& restShape = m_scene.restShape->panels[i];
+        if (restShape.mobility != Mobility::Dynamic) {
             continue;
         }
-        PanelState& panel = m_state.panels[i];
-        const PanelMesh& mesh = *m_scene.model->panels[i].mesh;
-        std::size_t grabbed = panel.positions.size();
-        if (m_grab && m_grab->panel == panel.id) {
-            grabbed = static_cast<std::size_t>(
-                std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); }) -
-                mesh.points.begin());
+        PanelMotion& motion = m_motion.panels[i];
+        // Copied into memory that is kept from step to step.
+        m_positionsBefore = motion.positions;
+        const std::span<const Vec3> before = m_positionsBefore;
+        fallThroughAir(motion, environment, settings.deltaTime);
+        if (environment.ground.enabled) {
+            stayAboveGround(motion, before, environment.ground);
         }
-        for (std::size_t k = 0; k < panel.positions.size(); ++k) {
-            if (std::ranges::contains(m_pins, Pin{panel.id, static_cast<uint32_t>(k)})) {
-                panel.velocities[k] = {};
-                continue;
-            }
-            if (k == grabbed) {
-                largestMove = std::max(largestMove, length(m_grab->target - panel.positions[k]));
-                panel.positions[k] = m_grab->target;
-                panel.velocities[k] = {};
-                continue;
-            }
-            Vec3& velocity = panel.velocities[k];
-            Vec3& position = panel.positions[k];
-            velocity = (velocity + environment.gravity * seconds) * std::max(0.0, 1.0 - environment.airDragPerSecond * seconds);
-            Vec3 next = position + velocity * seconds;
-            if (environment.ground.enabled && next.y < floor) {
-                next.y = std::min(position.y, floor);
-                velocity = {};
-            }
-            largestMove = std::max(largestMove, length(next - position));
-            position = next;
+        holdPins(motion, before, m_pins);
+        if (m_grab && m_grab->panel == motion.id) {
+            followGrab(motion, *restShape.mesh, *m_grab);
         }
+        largestMove = std::max(largestMove, largestMoveOf(motion, before));
     }
-    m_state.seconds += seconds;
+    m_motion.seconds += settings.deltaTime;
     return {.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(),
             .largestMove = largestMove,
-            .finite = isFinite(m_state)};
+            .finite = isFinite(m_motion)};
 }
 
 Shared<ClothSnapshot> SimulationWorld::snapshot() const {
-    return empty() ? nullptr : std::make_shared<const ClothSnapshot>(m_scene.model, m_state);
+    return empty() ? nullptr : std::make_shared<const ClothSnapshot>(m_scene.restShape, m_motion);
 }
 
 }  // namespace twintailor::cloth

@@ -50,12 +50,12 @@ bool sameSurface(const std::shared_ptr<const Avatar>& a,
 // TODO(refactor/solver): a file holds the cloth as the old solver had it (core/ClothSnapshot.h). These two go when
 // File.cpp reads and writes cloth::ClothSnapshot.
 twintailor::ClothSnapshot fileOf(const cloth::ClothSnapshot& cloth) {
-    ClothMesh mesh{.stitches = cloth.model->stitches};
-    twintailor::ClothSnapshot file{.time = cloth.state.seconds};
-    for (std::size_t i = 0; i < cloth.model->panels.size(); ++i) {
-        mesh.panels.push_back(*cloth.model->panels[i].mesh);
-        file.positions.push_back(cloth.state.panels[i].positions);
-        file.speeds.push_back(cloth.state.panels[i].velocities);
+    ClothMesh mesh{.stitches = cloth.restShape->stitches};
+    twintailor::ClothSnapshot file{.time = cloth.motion.seconds};
+    for (std::size_t i = 0; i < cloth.restShape->panels.size(); ++i) {
+        mesh.panels.push_back(*cloth.restShape->panels[i].mesh);
+        file.positions.push_back(cloth.motion.panels[i].positions);
+        file.speeds.push_back(cloth.motion.panels[i].velocities);
     }
     file.mesh = std::make_shared<const ClothMesh>(std::move(mesh));
     return file;
@@ -67,8 +67,8 @@ cloth::Shared<cloth::ClothSnapshot> snapshotOf(const twintailor::ClothSnapshot& 
     if (!file.mesh || file.positions.size() != file.mesh->panels.size()) {
         return nullptr;
     }
-    cloth::ClothModel model{.stitches = file.mesh->stitches};
-    cloth::ClothState state{.seconds = file.time};
+    cloth::ClothRestShape model{.stitches = file.mesh->stitches};
+    cloth::ClothMotion state{.seconds = file.time};
     for (std::size_t i = 0; i < file.mesh->panels.size(); ++i) {
         const PanelMesh& mesh = file.mesh->panels[i];
         if (!document.contains(mesh.panel) || file.positions[i].size() != mesh.points.size()) {
@@ -80,7 +80,7 @@ cloth::Shared<cloth::ClothSnapshot> snapshotOf(const twintailor::ClothSnapshot& 
                                 .positions = file.positions[i],
                                 .velocities = moving ? file.speeds[i] : std::vector<Vec3>(mesh.points.size())});
     }
-    return std::make_shared<const cloth::ClothSnapshot>(std::make_shared<const cloth::ClothModel>(std::move(model)), std::move(state));
+    return std::make_shared<const cloth::ClothSnapshot>(std::make_shared<const cloth::ClothRestShape>(std::move(model)), std::move(state));
 }
 
 }  // namespace
@@ -394,7 +394,7 @@ bool Session::resetPanels(std::span<const PanelId> panels) {
     }
     followHistory();
     followDocument();
-    if (!clothDraped() || std::ranges::none_of(panels, [&](PanelId panel) { return m_visibleCloth->model->find(panel) != nullptr; })) {
+    if (!clothDraped() || std::ranges::none_of(panels, [&](PanelId panel) { return m_visibleCloth->restShape->find(panel) != nullptr; })) {
         return false;
     }
     note("ResetCloth");
@@ -414,7 +414,7 @@ bool Session::beginGrab(const cloth::Grab& grab) {
     }
     followHistory();
     followDocument();
-    const cloth::Panel* const panel = m_visibleCloth ? m_visibleCloth->model->find(grab.panel) : nullptr;
+    const cloth::PanelRestShape* const panel = m_visibleCloth ? m_visibleCloth->restShape->find(grab.panel) : nullptr;
     if (!panel || panel->mobility != cloth::Mobility::Dynamic) {
         return false;
     }
@@ -628,11 +628,11 @@ bool Session::clothAsSaved() const {
     if (m_visibleCloth == saved) {
         return true;
     }
-    if (m_visibleCloth->state.seconds != saved->state.seconds) {
+    if (m_visibleCloth->motion.seconds != saved->motion.seconds) {
         return false;
     }
-    return std::ranges::equal(m_visibleCloth->state.panels, saved->state.panels,
-                              [](const cloth::PanelState& now, const cloth::PanelState& then) {
+    return std::ranges::equal(m_visibleCloth->motion.panels, saved->motion.panels,
+                              [](const cloth::PanelMotion& now, const cloth::PanelMotion& then) {
                                   // Far below what can be seen: a drape carried over to the same mesh comes out this near.
                                   return std::ranges::equal(now.positions, then.positions, [](Vec3 a, Vec3 b) {
                                       const Vec3 off = a - b;

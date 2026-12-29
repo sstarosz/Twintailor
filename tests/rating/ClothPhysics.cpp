@@ -180,7 +180,7 @@ public:
         if (m_mesh.panels.size() != setup.laid.size()) {
             throw std::runtime_error(into.name + ": a panel has no m_cloth.");
         }
-        cloth::ClothState start;
+        cloth::ClothMotion start;
         for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
             Vec2 low{1e9, 1e9};
             Vec2 high{-1e9, -1e9};
@@ -188,7 +188,7 @@ public:
                 low = {std::min(low.x, at.x), std::min(low.y, at.y)}, high = {std::max(high.x, at.x), std::max(high.y, at.y)};
             }
             const Vec2 middle = (low + high) * 0.5;
-            cloth::PanelState& in = start.panels.emplace_back(m_mesh.panels[p].panel);
+            cloth::PanelMotion& in = start.panels.emplace_back(m_mesh.panels[p].panel);
             m_flat.emplace_back();
             for (const Vec2 at : m_mesh.panels[p].points) {
                 m_flat.back().push_back(at - middle),
@@ -265,11 +265,11 @@ public:
     // steps, and are then sewn over them.
     void drapeBefore(const std::vector<uint32_t>& later,
                      int steps) {
-        place(m_now->state, later);
+        place(m_now->motion, later);
         step(steps);
-        place(m_now->state, {});
+        place(m_now->motion, {});
     }
-    const std::vector<Vec3>& at(uint32_t panel) const { return m_now->state.panels[panel].positions; }
+    const std::vector<Vec3>& at(uint32_t panel) const { return m_now->motion.panels[panel].positions; }
     Vec3 middleOf(uint32_t panel) const {
         Vec3 sum{};
         for (const Vec3& each : at(panel)) {
@@ -297,7 +297,7 @@ public:
     }
     Placement positions() const {
         Placement all;
-        for (const cloth::PanelState& panel : m_now->state.panels) {
+        for (const cloth::PanelMotion& panel : m_now->motion.panels) {
             all.push_back(panel.positions);
         }
         return all;
@@ -321,7 +321,7 @@ public:
         m_body = std::move(body);
         m_environment.colliders = {cloth::Collider{.geometry = m_body.field, .clearance = m_body.leastClothDistance}};
         if (m_now) {
-            m_world.apply({m_now->model, m_environment});
+            m_world.apply({m_now->restShape, m_environment});
         }
     }
     void pin(uint32_t panel,
@@ -340,28 +340,28 @@ public:
         m_world.moveGrab(to);
     }
     void letGo() { m_world.endGrab(); }
-    double seconds() const { return m_now->state.seconds; }
-    double fastest() const { return m_last.largestMove / cloth::SolverSettings{}.stepSeconds; }  // cm per second, over the last step
+    double seconds() const { return m_now->motion.seconds; }
+    double fastest() const { return m_last.largestMove / cloth::SolverSettings{}.deltaTime; }  // cm per second, over the last step
     bool sound() const { return m_last.finite; }
     // TODO(refactor/solver): the world does not say yet whether its seams are still closing.
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
     // The drape as a file keeps it, given to the world anew.
-    void saveAndLoad() { place(m_now->state, {}); }
+    void saveAndLoad() { place(m_now->motion, {}); }
     double raised() const { return m_raised; }
     void raise(double by) { m_raised = by; }
 
 private:
     // The cloth as given, with these panels waiting where they are.
-    void place(cloth::ClothState state,
+    void place(cloth::ClothMotion state,
                const std::vector<uint32_t>& waiting) {
-        cloth::ClothModel model{.stitches = m_mesh.stitches};
+        cloth::ClothRestShape model{.stitches = m_mesh.stitches};
         for (uint32_t p = 0; p < m_meshes.size(); ++p) {
             model.panels.push_back({.id = m_mesh.panels[p].panel,
                                     .mesh = m_meshes[p],
                                     .wearOrder = m_wearOrders[p],
                                     .mobility = std::ranges::contains(waiting, p) ? cloth::Mobility::Excluded : cloth::Mobility::Dynamic});
         }
-        auto shared = std::make_shared<const cloth::ClothModel>(std::move(model));
+        auto shared = std::make_shared<const cloth::ClothRestShape>(std::move(model));
         m_now = std::make_shared<const cloth::ClothSnapshot>(shared, std::move(state));
         m_world.restore({shared, m_environment}, m_now);
         for (const cloth::Pin& pin : m_pins) {
@@ -375,7 +375,7 @@ private:
     }
     Moment now() const {
         Moment made{.time = seconds(), .points = {}, .raised = m_raised, .hand = m_held, .crossing = {}};
-        for (const cloth::PanelState& panel : m_now->state.panels) {
+        for (const cloth::PanelMotion& panel : m_now->motion.panels) {
             made.points.insert(made.points.end(), panel.positions.begin(), panel.positions.end());
         }
         for (const auto& [one, other] : sim::testing::crossingPairs(m_mesh, positions())) {

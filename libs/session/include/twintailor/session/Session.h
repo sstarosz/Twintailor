@@ -197,7 +197,7 @@ public:
     // document a moment ago. Null: there is none (yet).
     const cloth::Shared<cloth::ClothSnapshot>& cloth() const { return m_visibleCloth; }
     // Whether that cloth has moved since it stood as it is arranged.
-    bool clothDraped() const { return m_visibleCloth && m_visibleCloth->state.draped(); }
+    bool clothDraped() const { return m_visibleCloth && m_visibleCloth->motion.draped(); }
     // What the cloth's thread last told. Null: nothing yet.
     const cloth::Shared<SimulationSnapshot>& status() const { return m_frame; }
     // Goes up whenever anything a 3D view draws has changed.

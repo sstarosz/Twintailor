@@ -375,7 +375,7 @@ private:
     void startPicking(OpId layer,
                       ReferenceId reference);
     std::uint64_t m_shownVersion = 0;
-    std::shared_ptr<const cloth::ClothModel> m_countedMesh;  // the mesh the attribute editor's counts are of, and of which panels
+    std::shared_ptr<const cloth::ClothRestShape> m_countedMesh;  // the mesh the attribute editor's counts are of, and of which panels
     std::optional<PanelId> m_countedPanel;
     std::vector<PanelId> m_countedOthers;
     ViewLayout m_layout = ViewLayout::SideBySide;

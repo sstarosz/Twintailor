@@ -47,9 +47,9 @@ Shared<sim::DistanceField> buildCollider(const Avatar& avatar,
 
 // The meshes of the frozen panels as they were: a frozen panel keeps the particles its cloth is made of.
 ClothMesh frozenBefore(const Document& document,
-                       const ClothModel& previous) {
+                       const ClothRestShape& previous) {
     ClothMesh frozen;
-    for (const Panel& panel : previous.panels) {
+    for (const PanelRestShape& panel : previous.panels) {
         if (document.contains(panel.id) && document.get(panel.id).simulationMode == SimulationMode::Frozen) {
             frozen.panels.push_back(*panel.mesh);
         }
@@ -57,25 +57,25 @@ ClothMesh frozenBefore(const Document& document,
     return frozen;
 }
 
-void meshInto(ClothModel& model,
+void meshInto(ClothRestShape& restShape,
               const SceneSource& next,
-              const ClothModel& previous) {
+              const ClothRestShape& previous) {
     const Document& document = *next.document;
     const ClothMesh frozen = frozenBefore(document, previous);
     ClothMesh made = sim::meshOf(document, *next.shapes, {.before = &frozen, .kept = document.panels(SimulationMode::Frozen)});
     for (PanelMesh& mesh : made.panels) {
-        const Panel* const was = previous.find(mesh.panel);
+        const PanelRestShape* const was = previous.find(mesh.panel);
         const PanelId id = mesh.panel;
-        model.panels.push_back(
+        restShape.panels.push_back(
             {.id = id, .mesh = was && *was->mesh == mesh ? was->mesh : std::make_shared<const PanelMesh>(std::move(mesh))});
     }
-    model.stitches = std::move(made.stitches);
+    restShape.stitches = std::move(made.stitches);
 }
 
 }  // namespace
 
-Panel panelOf(const Document& document,
-              Shared<PanelMesh> mesh) {
+PanelRestShape panelOf(const Document& document,
+                       Shared<PanelMesh> mesh) {
     const twintailor::Panel& drawn = document.get(mesh->panel);
     // The table places a panel that has no place in space of its own yet.
     Arrangement arrangement = sim::arrangementOf(document, *mesh);
@@ -113,16 +113,16 @@ BuildResult buildScene(const SceneSource& next,
         collider.enabled = !document.bodyHidden();
     }
 
-    ClothModel model;
+    ClothRestShape restShape;
     if (previousSource.document && next.meshVersion == previousSource.meshVersion) {
-        model = *previous.model;
+        restShape = *previous.restShape;
     } else {
-        meshInto(model, next, *previous.model);
+        meshInto(restShape, next, *previous.restShape);
     }
-    for (Panel& panel : model.panels) {
+    for (PanelRestShape& panel : restShape.panels) {
         panel = panelOf(document, std::move(panel.mesh));
     }
-    scene.model = model == *previous.model ? previous.model : std::make_shared<const ClothModel>(std::move(model));
+    scene.restShape = restShape == *previous.restShape ? previous.restShape : std::make_shared<const ClothRestShape>(std::move(restShape));
     return scene;
 } catch (const std::exception& problem) {
     return BuildProblem{std::format(
