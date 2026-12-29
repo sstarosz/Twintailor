@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .one{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;min-height:0;padding:12px 20px;gap:10px;background:var(--ground)}
 .one .top{display:flex;align-items:center;gap:14px}.one h2{font-size:22px;font-weight:650;line-height:1.2}.one .tags{flex:1}.icon{width:38px;height:38px;border-radius:9px;background:var(--panel);display:grid;place-items:center;font-size:18px;flex:none}.icon:hover{background:var(--lit)}
 .work{flex:1;min-height:0;display:grid;gap:18px;grid-template-columns:minmax(0,1fr) clamp(350px,29vw,560px)}.seen{display:flex;flex-direction:column;gap:10px;min-height:0}
-.films{flex:1;min-height:180px;display:grid;gap:8px;position:relative}.film{position:relative;border-radius:12px;overflow:hidden;background:var(--panel);min-height:0}.film canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}.film .tag{position:absolute;left:11px;top:8px;font-size:15px;pointer-events:none;text-shadow:0 0 4px #000}.film .tag small{font-size:15px;margin-left:10px}.film .tag b{color:var(--no);margin-left:10px;font-weight:600}.film .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
+.films{flex:1;min-height:180px;display:grid;gap:8px;position:relative}.film{position:relative;border-radius:12px;overflow:hidden;background:#5c5c5c;min-height:0}.film canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}.film .tag{position:absolute;left:11px;top:8px;font-size:15px;pointer-events:none;text-shadow:0 0 4px #000}.film .tag small{font-size:15px;margin-left:10px}.film .tag b{color:var(--no);margin-left:10px;font-weight:600}.film .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
 #gizmo{position:absolute;right:10px;top:8px;width:92px;height:92px;z-index:1}#gizmo.small{width:66px;height:66px}#gizmo text{font-size:12px;font-weight:650;pointer-events:none;text-anchor:middle;dominant-baseline:central;fill:#14171c}#gizmo g{cursor:pointer}#gizmo g:hover circle{stroke:#fff;stroke-width:2}
 .near{position:absolute;right:12px;bottom:12px;z-index:1;display:flex;gap:6px}.near button{background:#0d0f13cc;border-radius:8px;padding:5px 12px;font-size:15px;color:var(--soft)}.near button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--soft)}
 .time{display:flex;align-items:center;gap:13px}.track{flex:1;display:flex;flex-direction:column;gap:3px}.track input{width:100%;accent-color:var(--right);margin:0}#through{position:relative;height:5px;margin:0 8px;background:var(--panel);border-radius:2px;overflow:hidden}#through i{position:absolute;top:0;bottom:0;background:var(--no)}#play{width:44px;height:38px;border-radius:9px;background:var(--right);color:#08211f;display:grid;place-items:center;font-size:17px}#clock{color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;min-width:4.5ch;text-align:right}
@@ -175,7 +175,7 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
   const tris=c.triangles;
   if(c.thick){const {over,under,same}=slab(f,tris,c.half),rim=openRim(c.rim,same);add(over,tris,cloth,1,1);add(under,tris,cloth,1,-1);
    // The rim is lighter, so that layers are told apart from the side.
-   const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>cloth(v%m,rim[q>>1][2]).map(x=>x+(255-x)*.45),0)}
+   const both=[...over,...under],m=f.length/3;add(both,rim.flatMap(([a,b])=>[a,a+m,b+m,a,b+m,b]),(v,q)=>{const [a,b,t]=rim[q>>1];return(pinned.has(a)&&pinned.has(b)?pinColour:cloth(v%m,t)).map(x=>x+(255-x)*.45)},0)}
   else add(f,c.triangles,cloth,1);
   // Seams lie on the cloth, a little nearer to the eye: cloth or a body in front of one hides it.
   {const seams=c.seams??=seamsOf(c),at=v=>turn(f[3*v],f[3*v+1],f[3*v+2]),line=(a,b,wide)=>{const p=at(a),q=at(b),long=Math.hypot(q[0]-p[0],q[1]-p[1]);if(long<1e-6)return;
@@ -196,7 +196,7 @@ in vec3 at;in vec3 colour;in vec3 corner;uniform vec3 size;out vec3 c;out vec3 n
 precision highp float;in vec3 c;in vec3 n;out vec4 o;void main(){vec3 b=vec3(n.xy,1.-n.x-n.y),w=fwidth(b);vec3 e=smoothstep(vec3(0.),w,b);float line=min(e.x,min(e.y,e.z));o=vec4(c*mix(1.,mix(.62,1.,line),n.z),1.);}`]]){const s=gl.createShader(kind);gl.shaderSource(s,text);gl.compileShader(s);gl.attachShader(program,s)}
 gl.linkProgram(program);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.enable(gl.DEPTH_TEST);
 ["at","colour","corner"].forEach((name,i)=>{const where=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(where);gl.vertexAttribPointer(where,3,gl.FLOAT,false,36,12*i)});
-function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.width=w;k.height=h}gl.viewport(0,0,w,h);gl.clearColor(29/255,34/255,41/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.width=w;k.height=h}gl.viewport(0,0,w,h);gl.clearColor(92/255,92/255,92/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform3f(gl.getUniformLocation(program,"size"),w,h,deep);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/9);return k}
 </script>
 <script id="entries">
