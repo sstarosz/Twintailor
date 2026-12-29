@@ -24,15 +24,14 @@ test("a set-up that ends 10 points lower is to be investigated, and is named wit
     assert.match(said, /\(https:\/\/page\)/);
     assert.doesNotMatch(said, /set-up 1,/);
 });
-test("a set-up that ends by chance at one size says so beside its fall", () => {
-    const belt = points => ({name: "main", cases: [{test: "layers", group: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 2, ms: 1, asked: [answer(points)]}]});
-    assert.match(compare(belt(80), belt(35)), /at 25 cm\/s, 2 cm 🎲 \(\d+ to \d+\) \| 80 → 35[\s\S]*says nothing by itself/);
+test("a set-up that ends by chance at one size says so beside its fall, and is not to be investigated for it", () => {
+    const belt = points => ({name: "main", cases: [{test: "layers", group: "layers", chance: true, name: "a sheet folded over itself by a hand at 25 cm/s", particles: 2, ms: 1, asked: [answer(points)]}]});
+    assert.match(compare(belt(80), belt(35)), /at 25 cm\/s, 2 cm 🎲 \| 80 → 35[\s\S]*says nothing by itself/);
     assert.match(compare(belt(80), belt(35)), /Have a look at 1 set-up\n/);
-    assert.match(compare(belt(80), belt(10)), /Investigate 1 set-up\n/);
     assert.doesNotMatch(compare(run("main", [answer(80)]), run("mine", [answer(60)])), /🎲/);
 });
 test("set-ups that end by chance are judged by their average over many sizes", () => {
-    const at = points => ({name: "main", cases: points.map((p, i) => ({test: "layers", group: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 1.9 + i / 50, ms: 1, asked: [answer(p)]}))});
+    const at = points => ({name: "main", cases: points.map((p, i) => ({test: "layers", group: "layers", chance: true, name: "a sheet folded over itself by a hand at 25 cm/s", particles: 1.9 + i / 50, ms: 1, asked: [answer(p)]}))});
     const one = points => ({name: "main", cases: [{...at([points]).cases[0], particles: 2}]});
     const before = at([20, 80, 30, 70, 50, 40, 60, 50]);
     assert.match(compare(one(80), one(10), "", before, at([80, 20, 70, 30, 40, 50, 50, 60])), /Have a look at 1 set-up\n[\s\S]*None is clearly better or worse/);

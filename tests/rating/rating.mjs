@@ -61,10 +61,10 @@ function averages(was, now) {
 
 export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
-    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, group, title, label, next, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
+    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, group, title, label, next, chance, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
         films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
-        return {test, group, title, label, next, name, particles, properties, added, says, ms, asked, fabrics, film: id};
+        return {test, group, title, label, next, chance, name, particles, properties, added, says, ms, asked, fabrics, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
     const answers = heads.map(h => JSON.stringify(h).replaceAll("<", "\\u003c")).join(",");
@@ -110,13 +110,13 @@ export function compare(was, now, link, wasSizes, nowSizes) {
     const shown = [...bad, ...worse.filter(c => !bad.includes(c))].slice(0, 10);
     if (shown.length) text.push("", "| Open these first | Score | What became worse |", "| --- | ---: | --- |");
     for (const c of shown)
-        text.push(`| ${titleOf(groupOf(c))}: ${c.name}, ${c.particles} cm${byChance(c) && !averaged(c) ? ` 🎲 (${byChance(c)[2]} to ${byChance(c)[3]})` : averaged(c) ? " 🎲" : ""} | ${ends(twin(was, c)).toFixed(0)} → ${ends(c).toFixed(0)} | ` +
+        text.push(`| ${titleOf(groupOf(c))}: ${c.name}, ${c.particles} cm${byChance(c) ? " 🎲" : ""} | ${ends(twin(was, c)).toFixed(0)} → ${ends(c).toFixed(0)} | ` +
             lost(c).map(({a, before}) => `${a.what}: ${number(before.got, a.unit)} → ${number(a.got, a.unit)} (right: ${number(a.right, a.unit)})`).join("<br>") + " |");
     if (many.size) {
         text.push("", `🎲 **${setUps(many.size)}** end by chance at one size of particles, so they are judged by their average over ${Math.max(...[...many.values()].map(m => m.sizes))} sizes near 2 cm. ${clear.length ? "Clearly changed:" : "None is clearly better or worse."}`);
         if (clear.length) text.push("", "| Ends by chance | Average | Change |", "| --- | ---: | ---: |",
             ...clear.map(m => `| ${titleOf(groupOf(m.c))}: ${m.c.name} | ${m.before.toFixed(0)} → ${m.after.toFixed(0)} | ${change(Math.round(m.after - m.before))} |`));
-    } else if (shown.some(byChance)) text.push("", "🎲 ends by chance at one size of particles: in brackets its points at 16 sizes near 2 cm. A change within them says nothing by itself.");
+    } else if (shown.some(byChance)) text.push("", "🎲 ends by chance at one size of particles. Its change says nothing by itself.");
     if (nowSizes && !wasSizes) text.push("", "🎲 The averages of the set-ups that end by chance are not compared: main was not rated at 16 sizes yet.");
     if (worse.length > shown.length) text.push("", `${worse.length - shown.length} more are in the comparison.`);
     if (added.length) text.push(...listed(added, "Added"));
@@ -169,7 +169,7 @@ export function trend(runs) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif"><rect width="${w}" height="${h}" rx="8" fill="#fcfcfb"/>${charts.join("")}<text x="16" y="${h - 12}" fill="#52514e" font-size="12">Score, 0 to 100. ${span}</text></svg>\n`;
 }
 
-const answersOf = ({name, cases}) => ({name, cases: cases.map(({test, group, title, label, next, name, particles, asked}) => ({test, group, title, label, next, name, particles, asked}))});
+const answersOf = ({name, cases}) => ({name, cases: cases.map(({test, group, title, label, next, chance, name, particles, asked}) => ({test, group, title, label, next, chance, name, particles, asked}))});
 
 // Puts a run into the folder and makes its page anew. A commit that is rated again takes the place of its first rating.
 export function keep(run, folder, {commit, date, title}, repository) {

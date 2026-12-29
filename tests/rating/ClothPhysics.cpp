@@ -114,6 +114,7 @@ struct Case {
     std::string title;  // of the test on the page, which the set-ups that ask one question share
     std::string label;  // what tells it from the others of its test
     std::string name;
+    bool endsByChance = false;   // a hair more between particles and the cloth goes another way: one size of it says little
     bool nextMilestone = false;  // asks for what the program does not do yet: in a score of its own, and in no other
     double particles = 0.0;
     Properties properties{};
@@ -127,7 +128,8 @@ struct Case {
     std::vector<std::pair<Fabric, std::vector<std::size_t>>> fabrics{};  // each with the panels cut from it
     std::vector<std::array<std::size_t, 2>> stitches{};                  // the two points each joins, of all panels
     std::vector<Moment> film{};
-    std::vector<std::size_t> pinned{};  // the points that are held where they are
+    std::vector<std::size_t> pinned{};   // the points that are held where they are
+    std::vector<std::size_t> creased{};  // the points along a crease
     BodySurface body{};
     std::vector<std::vector<Vec3>> right{};  // lines drawn where the cloth should be
     bool lost = false;                       // a place of it is no number: then no answer of it is worth anything
@@ -225,6 +227,18 @@ public:
             setBody(sim::bodyFrom(setup.body));
         }
         into.body = setup.body;
+        for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
+            for (const CreaseLine& crease : m_mesh.panels[p].creases) {
+                const Vec2 along = crease.end - crease.start;
+                for (std::size_t i = 0; i < m_mesh.panels[p].points.size(); ++i) {
+                    const Vec2 from = m_mesh.panels[p].points[i] - crease.start;
+                    const double share = dot(from, along) / dot(along, along);
+                    if (share > -1e-6 && share < 1.0 + 1e-6 && length(from - along * share) < 1e-3) {
+                        into.creased.push_back(into.panels[p] + i);
+                    }
+                }
+            }
+        }
         m_pinnedPanels = setup.pinned;
         for (const uint32_t p : m_pinnedPanels) {
             for (std::size_t i = 0; i < m_mesh.panels[p].points.size(); ++i) {
@@ -4847,8 +4861,8 @@ void writeJson(std::ostream& out,
     out << "{\"name\":\"" << name << "\",\"timed\":" << (timed ? "true" : "false") << ",\"cases\":";
     each(cases, [&](const Case& c) {
         out << "{\"test\":\"" << c.test << "\",\"group\":\"" << c.group << "\",\"title\":\"" << c.title << "\",\"label\":\"" << c.label
-            << "\",\"next\":" << (c.nextMilestone ? "true" : "false") << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles
-            << ",\"properties\":";
+            << "\",\"next\":" << (c.nextMilestone ? "true" : "false") << ",\"chance\":" << (c.endsByChance ? "true" : "false")
+            << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"properties\":";
         each(c.properties, [&](Property p) { out << '"' << nameOf(p) << '"'; });
         out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
@@ -4876,6 +4890,7 @@ void writeJson(std::ostream& out,
         out << ",\"raised\":", each(c.film, [&](const Moment& m) { out << std::lround(m.raised * kept); });
         out << ",\"hand\":", each(c.film, [&](const Moment& m) { out << m.hand; });
         out << ",\"pinned\":", each(c.pinned, [&](std::size_t p) { out << p; });
+        out << ",\"creased\":", each(c.creased, [&](std::size_t p) { out << p; });
         out << ",\"crossing\":", each(c.film, [&](const Moment& m) { each(m.crossing, [&](std::size_t t) { out << t; }); });
         out << ",\"frames\":", film(c.film);
         out << ",\"right\":", each(c.right, points);
@@ -4957,10 +4972,14 @@ int main(int argc,
         }
 
         std::vector<std::function<Case()>> setups;
-        // A set-up that ends by chance at one size (`chance` in physics.html) is asked with true, unless it is for the next milestone.
+        // A set-up that ends by chance at one size is asked with true.
         const auto ask = [&](std::function<Case()> setup, bool byChance = false) {
             if (byChance || !chance) {
-                setups.push_back(std::move(setup));
+                setups.push_back([setup = std::move(setup), byChance] {
+                    Case made = setup();
+                    made.endsByChance = byChance;
+                    return made;
+                });
             }
         };
         const auto wanted = [&](std::string_view test) { return only.empty() || only == test; };

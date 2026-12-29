@@ -20,7 +20,7 @@ the set-ups are always done twice.
 
 `--sizes 1.90,1.92,1.94,1.96` runs the set-ups with these cm between particles in place of 2 and 1. Twenty-two set-ups end by
 chance: a hair more between particles and the cloth goes another way, up to 95 points better or worse. The page says so under
-their title, with the points they had at 16 sizes near 2 cm; the list is `chance` in `physics.html`. `--chance` runs the 17 of them
+their title, the program marks them (`ask(..., true)` in `ClothPhysics.cpp`). `--chance` runs the 17 of them
 that are in the score. GitHub runs these at 16 sizes and compares the averages of both runs: such a set-up is worse when its
 average fell by 10 points or more, and by more than twice the error left in it. A new set-up is measured the same way
 before it is trusted, and gets a `true` in the list at the end of `ClothPhysics.cpp` if it moves by 20 points or more.
@@ -33,14 +33,14 @@ Open `index.html` in the folder. On top are the score, how many tests are right 
 first. Its numbers are the points: a column for each version of the test, a row for each distance between particles. The versions
 that are wrong are named in red. A picture opens all versions side by side, a number that one alone with all that was asked. The
 table on the right chooses what plays. Under it are the numbers of the cloth that the solver gets, marked where the test is about
-them. The right answer is drawn dashed, a hand is a ring, and cloth is green where a particle is held still; the line above the time is red where cloth goes through cloth.
+them. The right answer is drawn dashed, a hand is a ring, and cloth is dark grey where a particle is held still and violet along a crease; the line above the time is red where cloth goes through cloth.
 `results.csv` has every number.
 
 Beside an earlier run it also says what to do, and opens with what became worse and what became better:
 
 | It says | When |
 | --- | --- |
-| Investigate | a set-up ends at least 10 points lower over all its answers, and lower than chance alone takes it (see `chance` above) |
+| Investigate | a set-up ends at least 10 points lower over all its answers, and does not end by chance |
 | Have a look | a set-up's answer lost at least 5 points |
 | Safe | none of these. Set-ups that differ by chance alone are counted beside it |
 
