@@ -169,6 +169,9 @@ struct Setup {
     }
 };
 
+// The solver's settings for this run: its own, unless the command line says another (--small-steps).
+cloth::SolverSettings solverSettings;
+
 // A set-up as it runs: it is stepped and looked at, and what is seen is kept for the page.
 class Bench {
 public:
@@ -254,7 +257,7 @@ public:
     }
     void step(int times = 1) {
         for (int i = 0; i < times; ++i) {
-            m_last = m_world.step({});
+            m_last = m_world.step(solverSettings);
             m_spent += m_last.milliseconds;
             m_iterations += m_last.stretchIterations;
             ++m_taken;
@@ -344,7 +347,7 @@ public:
     }
     void letGo() { m_world.endGrab(); }
     double seconds() const { return m_now->motion.seconds; }
-    double fastest() const { return m_last.largestMove / cloth::SolverSettings{}.deltaTime; }  // cm per second, over the last step
+    double fastest() const { return m_last.largestMove / solverSettings.deltaTime; }  // cm per second, over the last step
     bool sound() const { return m_last.finite; }
     // TODO(refactor/solver): the world does not say yet whether its seams are still closing.
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
@@ -5805,6 +5808,7 @@ int main(int argc,
         std::string only;
         std::string atOnce = "1";
         std::string sizes = usualSizes;
+        std::string smallSteps;
         bool again = false;
         bool chance = false;
         for (int i = 1; i < argc; ++i) {
@@ -5817,16 +5821,17 @@ int main(int argc,
                 chance = true;
                 continue;
             }
-            std::string* const value = arg == "--name"      ? &name
-                                       : arg == "--out"     ? &out
-                                       : arg == "--beside"  ? &beside
-                                       : arg == "--only"    ? &only
-                                       : arg == "--at-once" ? &atOnce
-                                       : arg == "--sizes"   ? &sizes
-                                                            : nullptr;
+            std::string* const value = arg == "--name"          ? &name
+                                       : arg == "--out"         ? &out
+                                       : arg == "--beside"      ? &beside
+                                       : arg == "--only"        ? &only
+                                       : arg == "--at-once"     ? &atOnce
+                                       : arg == "--sizes"       ? &sizes
+                                       : arg == "--small-steps" ? &smallSteps
+                                                                : nullptr;
             if (!value || i + 1 == argc) {
                 throw std::invalid_argument(
-                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled or rest.");
+                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
             }
             *value = argv[++i];
         }
@@ -5834,6 +5839,12 @@ int main(int argc,
             throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
         }
 
+        if (!smallSteps.empty()) {
+            solverSettings.smallSteps = std::atoi(smallSteps.c_str());
+            if (solverSettings.smallSteps < 1) {
+                throw std::invalid_argument("Say in how many parts the solver takes a step, 1 or more, as in --small-steps 4.");
+            }
+        }
         const int together = std::atoi(atOnce.c_str());
         if (together < 1 || together > 64) {
             throw std::invalid_argument("Say how many set-ups run at once, 1 to 64, as in --at-once 4.");
@@ -5973,15 +5984,19 @@ int main(int argc,
                 }
                 ask([=] { return lifting(20, 200, 90, particles); });
             }
-            if (wanted("stretch")) {
+            if (wanted("stretch") || only == "strips") {
                 for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
                     ask([=] { return hanging(cut, stretchy, hungWeight, particles); });
                 }
+            }
+            if (wanted("stretch") || only == "strips") {
                 // Cotton as the default fabric is, and ten times as heavy: that hangs ten times as far.
                 for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {
                     ask([=] { return hanging(cut, cotton, Fabric{}.weight, particles); });
                 }
                 ask([=] { return hanging(HungCut::Warp, cotton, hungWeight, particles); });
+            }
+            if (wanted("stretch")) {
                 ask([=] { return hanging(HungCut::Warp, stretchy, hungWeight / 2.0, particles); });
                 for (const Alike what : {Alike::CoarseAndFine, Alike::TrianglesTurned}) {
                     for (const bool stiff : {false, true}) {

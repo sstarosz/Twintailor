@@ -64,9 +64,10 @@ struct Pin {
 struct SolverSettings {
     double deltaTime = 1.0_s / 60.0;
     int smallSteps = 4;  // in how many parts a step is taken, at least
-    // The lengths of cloth are worked out until no strain is off by more than this, or for this many iterations.
-    double strainTolerance = 1e-5;
-    int mostStretchIterations = 1000;
+    // The lengths of cloth are worked out until what is left would move no particle by more than this in a part of a
+    // step, or for this many iterations.
+    double lengthTolerance = 1e-5_cm;
+    int mostLengthIterations = 1000;
 };
 
 struct Diagnostics {
@@ -76,25 +77,31 @@ struct Diagnostics {
     bool finite = true;
 };
 
-// The strains of a panel's triangles as constraints, three for each triangle (warp, weft, shear), and what the solve of
-// them works in.
+// A triangle's threads where its corners are now.
+struct StrainedTriangle {
+    Vec3 alongWarp, alongWeft;      // 1 long
+    Vec3 shearByWarp, shearByWeft;  // how the shear grows as the warp thread moves, and as the weft thread does
+    Strain strain;
+    double warpLength = 0.0, weftLength = 0.0;  // over what it was cut; 0: it has no cloth
+};
+
+// What the solve of a panel's lengths works in (keepLengths).
 struct StretchSolve {
-    std::vector<double> strains, compliances;
-    std::vector<Vec3> towardsB, towardsC;  // how a strain grows as the triangle's corners b and c move
-    std::vector<double> pulls;             // XPBD's lambda of each; kept from step to step, to start the next one from
-    std::vector<double> preconditioner, left, direction, applied;
+    std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
+    std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
+    std::vector<Vec3> alone, left, direction, changed;
 };
 
 // What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.
 struct PanelWork {
     std::vector<Vec3> positionsBefore;       // swapped with the panel's positions as a step begins
+    std::vector<double> masses;              // g
     std::vector<double> inverseMasses;       // 1/g; 0 for a pinned particle: nothing moves it
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the panel's positions as a later part of a step begins
     std::vector<Vec3> midPositions, midVelocities;
     StretchStiffness stretchStiffness;
     std::vector<TriangleAtRest> trianglesAtRest;  // indexed as PanelMesh::triangles
     StretchSolve stretch;
-    std::vector<Vec3> movedByPulls;
     std::vector<Vec3> airPushes;         // g cm/s², on each particle
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
 };

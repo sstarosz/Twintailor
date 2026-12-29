@@ -100,82 +100,146 @@ int partsOfAStep(double fastestSpeed,
     return std::max({1, settings.smallSteps, forTheAir});
 }
 
-// One strain of a triangle as a constraint: by how much it is off, and how it grows as the corners b and c move
-// (a's is what is left, as a triangle moved as a whole keeps its strain).
-void ask(StretchSolve& solve,
-         std::size_t constraint,
-         double strain,
-         Vec3 towardsB,
-         Vec3 towardsC,
-         double stiffnessTimesArea,
-         double seconds) {
-    solve.strains[constraint] = strain;
-    solve.towardsB[constraint] = towardsB;
-    solve.towardsC[constraint] = towardsC;
-    solve.compliances[constraint] = 1.0 / (stiffnessTimesArea * seconds * seconds);  // 0 for cloth that does not give
-}
-
-// The strains of every triangle where the particles are now: along its warp, along its weft, and sheared (the sine of
-// the angle its warp and weft turned against each other). O(triangles).
-void askStrains(StretchSolve& solve,
-                const PanelWork& work,
-                std::span<const Vec3> positions,
-                std::span<const std::array<uint32_t, 3>> triangles,
-                double seconds) {
-    const StretchStiffness& stiffness = work.stretchStiffness;
+// The threads of every triangle where the particles are now, and how far they are strained. O(triangles).
+void strainTriangles(std::vector<StrainedTriangle>& strained,
+                     std::span<const TriangleAtRest> atRest,
+                     std::span<const Vec3> positions,
+                     std::span<const std::array<uint32_t, 3>> triangles) {
     for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const TriangleAtRest& rest = work.trianglesAtRest[t];
         const auto& [a, b, c] = triangles[t];
-        const Threads threads = threadsOf(rest, positions[a], positions[b], positions[c]);
+        const Threads threads = threadsOf(atRest[t], positions[a], positions[b], positions[c]);
         const double warp = length(threads.warp);
         const double weft = length(threads.weft);
-        if (rest.area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
-            for (std::size_t k = 0; k < 3; ++k) {
-                ask(solve, 3 * t + k, 0.0, {}, {}, 1.0, seconds);  // no cloth: nothing to keep
-            }
+        if (atRest[t].area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
+            strained[t] = {};  // no cloth: nothing to keep
             continue;
         }
         const Vec3 alongWarp = threads.warp * (1.0 / warp);
         const Vec3 alongWeft = threads.weft * (1.0 / weft);
         const double sine = dot(alongWarp, alongWeft);
-        const Vec3 byWarp = (alongWeft - alongWarp * sine) * (1.0 / warp);  // how the sine grows as the warp thread moves
-        const Vec3 byWeft = (alongWarp - alongWeft * sine) * (1.0 / weft);
-        ask(solve, 3 * t, warp - 1.0, alongWarp * rest.warpB, alongWarp * rest.warpC, stiffness.warp * rest.area, seconds);
-        ask(solve, 3 * t + 1, weft - 1.0, alongWeft * rest.weftB, alongWeft * rest.weftC, stiffness.weft * rest.area, seconds);
-        ask(solve, 3 * t + 2, sine, byWarp * rest.warpB + byWeft * rest.weftB, byWarp * rest.warpC + byWeft * rest.weftC,
-            stiffness.shear * rest.area, seconds);
+        strained[t] = {.alongWarp = alongWarp,
+                       .alongWeft = alongWeft,
+                       .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
+                       .shearByWeft = (alongWarp - alongWeft * sine) * (1.0 / weft),
+                       .strain = {warp - 1.0, weft - 1.0, sine},
+                       .warpLength = warp,
+                       .weftLength = weft};
     }
 }
 
-// How far each particle goes for these pulls. O(particles + triangles).
-void movedBy(std::vector<Vec3>& moved,
-             std::span<const double> pulls,
-             const StretchSolve& solve,
-             std::span<const double> inverseMasses,
-             std::span<const std::array<uint32_t, 3>> triangles) {
-    std::ranges::fill(moved, Vec3{});
+// What a step's length times a fabric's stiffness is for one triangle, in g: by its area and the square of the time.
+struct StiffnessInAStep {
+    double warp, weft, shear;
+};
+
+StiffnessInAStep stiffnessInAStep(const StretchStiffness& stiffness,
+                                  double area,
+                                  double seconds) {
+    // TODO(refactor/solver): cloth that does not give at all (a stretch of 0 %) is taken as a thousand times as stiff as
+    // cotton: the equations of particle moves have no place for infinitely stiff.
+    constexpr double stiffest = 1e10;
+    const double by = area * seconds * seconds;
+    return {std::min(stiffness.warp, stiffest) * by, std::min(stiffness.weft, stiffest) * by, std::min(stiffness.shear, stiffest) * by};
+}
+
+// A force on a triangle's warp and weft threads becomes forces on its corners (a's is what is left: a triangle moved
+// as a whole is not strained).
+void addToCorners(std::vector<Vec3>& forces,
+                  const std::array<uint32_t, 3>& corners,
+                  const TriangleAtRest& rest,
+                  Vec3 onWarp,
+                  Vec3 onWeft) {
+    const Vec3 onB = onWarp * rest.warpB + onWeft * rest.weftB;
+    const Vec3 onC = onWarp * rest.warpC + onWeft * rest.weftC;
+    forces[corners[0]] = forces[corners[0]] - onB - onC;
+    forces[corners[1]] = forces[corners[1]] + onB;
+    forces[corners[2]] = forces[corners[2]] + onC;
+}
+
+// The left side of the equations of keepLengths, for the moves `of`: what a particle weighs times its move, and how
+// the pulls of the strained cloth change by the moves. O(particles + triangles), one pass over each.
+void changeOfPulls(std::vector<Vec3>& changed,
+                   std::span<const Vec3> of,
+                   const PanelWork& work,
+                   std::span<const std::array<uint32_t, 3>> triangles,
+                   double seconds) {
+    for (std::size_t k = 0; k < of.size(); ++k) {
+        changed[k] = of[k] * work.masses[k];
+    }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const auto& [a, b, c] = triangles[t];
-        Vec3 onB{};
-        Vec3 onC{};
-        for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
-            onB = onB + solve.towardsB[k] * pulls[k];
-            onC = onC + solve.towardsC[k] * pulls[k];
+        const TriangleAtRest& rest = work.trianglesAtRest[t];
+        const StrainedTriangle& now = work.stretch.strained[t];
+        if (now.warpLength <= 0.0) {
+            continue;
         }
-        moved[a] = moved[a] - onB - onC;
-        moved[b] = moved[b] + onB;
-        moved[c] = moved[c] + onC;
+        const auto& [a, b, c] = triangles[t];
+        const Vec3 ab = of[b] - of[a];
+        const Vec3 ac = of[c] - of[a];
+        const Vec3 warpMoves = ab * rest.warpB + ac * rest.warpC;
+        const Vec3 weftMoves = ab * rest.weftB + ac * rest.weftC;
+        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        // Along a thread its stiffness answers. Across a thread that is under pull, the pull itself answers: that is
+        // what lets a wave run across pulled cloth. A thread that is pushed has no such answer.
+        const double longerWarp = dot(now.alongWarp, warpMoves);
+        const double longerWeft = dot(now.alongWeft, weftMoves);
+        const double sheared = stiffness.shear * (dot(now.shearByWarp, warpMoves) + dot(now.shearByWeft, weftMoves));
+        const Vec3 onWarp = now.alongWarp * (stiffness.warp * longerWarp) +
+                            (warpMoves - now.alongWarp * longerWarp) * (stiffness.warp * std::max(now.strain.warp, 0.0) / now.warpLength) +
+                            now.shearByWarp * sheared;
+        const Vec3 onWeft = now.alongWeft * (stiffness.weft * longerWeft) +
+                            (weftMoves - now.alongWeft * longerWeft) * (stiffness.weft * std::max(now.strain.weft, 0.0) / now.weftLength) +
+                            now.shearByWeft * sheared;
+        addToCorners(changed, triangles[t], rest, onWarp, onWeft);
     }
-    for (std::size_t k = 0; k < moved.size(); ++k) {
-        moved[k] = moved[k] * inverseMasses[k];
+    for (std::size_t k = 0; k < of.size(); ++k) {
+        if (work.inverseMasses[k] <= 0.0) {
+            changed[k] = {};  // nothing moves a pinned particle
+        }
     }
 }
 
-// Cloth keeps its lengths: the pulls of all strains of a panel that take every one back as far as its fabric's
-// stiffness lets it, found together (XPBD's equations for all constraints at once, by conjugate gradients with each
-// constraint's own stiffness as preconditioner). Together, because a pull has to go from one end of the cloth to the
-// other in one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft.
-// It starts from the pulls of the step before, and goes on until no strain is off by more than the tolerance.
+// The simple preconditioner: every particle by itself, as if its neighbours stood still. O(particles + triangles).
+void particlesAlone(std::vector<Vec3>& alone,
+                    const PanelWork& work,
+                    std::span<const std::array<uint32_t, 3>> triangles,
+                    double seconds) {
+    for (std::size_t k = 0; k < alone.size(); ++k) {
+        alone[k] = {work.masses[k], work.masses[k], work.masses[k]};
+    }
+    const auto squared = [](Vec3 v) { return Vec3{v.x * v.x, v.y * v.y, v.z * v.z}; };
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const TriangleAtRest& rest = work.trianglesAtRest[t];
+        const StrainedTriangle& now = work.stretch.strained[t];
+        if (now.warpLength <= 0.0) {
+            continue;
+        }
+        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
+        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
+        const std::array<std::array<double, 2>, 3> shares{
+            {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const auto [ofWarp, ofWeft] = shares[corner];
+            const Vec3 warp = squared(now.alongWarp);
+            const Vec3 weft = squared(now.alongWeft);
+            Vec3& sum = alone[triangles[t][corner]];
+            sum = sum + (warp * (1.0 - acrossWarp) + Vec3{acrossWarp, acrossWarp, acrossWarp}) * (stiffness.warp * ofWarp * ofWarp) +
+                  (weft * (1.0 - acrossWeft) + Vec3{acrossWeft, acrossWeft, acrossWeft}) * (stiffness.weft * ofWeft * ofWeft) +
+                  squared(now.shearByWarp * ofWarp + now.shearByWeft * ofWeft) * stiffness.shear;
+        }
+    }
+    for (Vec3& each : alone) {
+        each = {1.0 / each.x, 1.0 / each.y, 1.0 / each.z};
+    }
+}
+
+// Cloth keeps its lengths: the moves of all particles of a panel that take every strain back as far as its fabric's
+// stiffness lets it in `seconds`. These are XPBD's equations for the three strains of every triangle (along the warp,
+// along the weft, sheared), with the compliance of the material's energy, 1 / (stiffness * area), written for the
+// moves of the particles instead of the pulls of the constraints, and with the pull across a thread added.
+// All of a panel together, by conjugate gradients, because a pull has to go from one end of the cloth to the other in
+// one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft.
+// It starts from the moves of the step before, and goes on until no particle is off by more than the tolerance.
 // Each iteration is O(particles + triangles); it returns how many it took.
 int keepLengths(PanelMotion& motion,
                 PanelWork& work,
@@ -183,70 +247,66 @@ int keepLengths(PanelMotion& motion,
                 const SolverSettings& settings,
                 double seconds) {
     StretchSolve& solve = work.stretch;
-    const std::size_t count = solve.strains.size();
-    askStrains(solve, work, motion.positions, triangles, seconds);
-    // What the pulls `of` leave of each strain, into `left`: (J W Jt + compliance) of - (-strain), negated.
-    const auto apply = [&](std::span<const double> of, std::vector<double>& into) {
-        movedBy(work.movedByPulls, of, solve, work.inverseMasses, triangles);
-        for (std::size_t t = 0; t < triangles.size(); ++t) {
-            const auto& [a, b, c] = triangles[t];
-            const Vec3 ab = work.movedByPulls[b] - work.movedByPulls[a];
-            const Vec3 ac = work.movedByPulls[c] - work.movedByPulls[a];
-            for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
-                into[k] = dot(solve.towardsB[k], ab) + dot(solve.towardsC[k], ac) + solve.compliances[k] * of[k];
-            }
-        }
+    const std::size_t count = motion.positions.size();
+    strainTriangles(solve.strained, work.trianglesAtRest, motion.positions, triangles);
+    particlesAlone(solve.alone, work, triangles, seconds);
+    const auto preconditioned = [&](std::size_t k) {
+        return Vec3{solve.left[k].x * solve.alone[k].x, solve.left[k].y * solve.alone[k].y, solve.left[k].z * solve.alone[k].z};
     };
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const auto& [a, b, c] = triangles[t];
-        for (std::size_t k = 3 * t; k < 3 * t + 3; ++k) {
-            const Vec3 towardsA = (solve.towardsB[k] + solve.towardsC[k]) * -1.0;
-            const double moves = work.inverseMasses[a] * dot(towardsA, towardsA) +
-                                 work.inverseMasses[b] * dot(solve.towardsB[k], solve.towardsB[k]) +
-                                 work.inverseMasses[c] * dot(solve.towardsC[k], solve.towardsC[k]) + solve.compliances[k];
-            solve.preconditioner[k] = moves > 0.0 ? 1.0 / moves : 0.0;
-        }
+    // What is left: the pulls of the strained cloth as they are, less what the moves so far change of them.
+    changeOfPulls(solve.changed, solve.moves, work, triangles, seconds);
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.left[k] = solve.changed[k] * -1.0;
     }
-    apply(solve.pulls, solve.applied);
-    double largest = 0.0;
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const StrainedTriangle& now = solve.strained[t];
+        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, work.trianglesAtRest[t].area, seconds);
+        const double sheared = stiffness.shear * now.strain.shear;
+        addToCorners(solve.left, triangles[t], work.trianglesAtRest[t],
+                     (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
+                     (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
+    }
+    double offMost = 0.0;  // cm: how far what is left would take a particle
     double before = 0.0;
     for (std::size_t k = 0; k < count; ++k) {
-        solve.left[k] = -solve.strains[k] - solve.applied[k];
-        solve.direction[k] = solve.left[k] * solve.preconditioner[k];
-        before += solve.left[k] * solve.direction[k];
-        largest = std::max(largest, std::abs(solve.left[k]));
+        if (work.inverseMasses[k] <= 0.0) {
+            solve.left[k] = {};
+        }
+        solve.direction[k] = preconditioned(k);
+        before += dot(solve.left[k], solve.direction[k]);
+        offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
     }
+    const double tolerance = settings.lengthTolerance * settings.lengthTolerance;
     int iterations = 0;
-    while (largest > settings.strainTolerance && iterations < settings.mostStretchIterations && before > 0.0) {
-        apply(solve.direction, solve.applied);
+    while (offMost > tolerance && iterations < settings.mostLengthIterations && before > 0.0) {
+        changeOfPulls(solve.changed, solve.direction, work, triangles, seconds);
         double along = 0.0;
         for (std::size_t k = 0; k < count; ++k) {
-            along += solve.direction[k] * solve.applied[k];
+            along += dot(solve.direction[k], solve.changed[k]);
         }
         if (along <= 0.0) {
             break;
         }
         const double far = before / along;
         double now = 0.0;
-        largest = 0.0;
+        offMost = 0.0;
         for (std::size_t k = 0; k < count; ++k) {
-            solve.pulls[k] += far * solve.direction[k];
-            solve.left[k] -= far * solve.applied[k];
-            now += solve.left[k] * solve.left[k] * solve.preconditioner[k];
-            largest = std::max(largest, std::abs(solve.left[k]));
+            solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
+            solve.left[k] = solve.left[k] - solve.changed[k] * far;
+            now += dot(solve.left[k], preconditioned(k));
+            offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
         }
         const double turn = now / before;
         for (std::size_t k = 0; k < count; ++k) {
-            solve.direction[k] = solve.left[k] * solve.preconditioner[k] + turn * solve.direction[k];
+            solve.direction[k] = preconditioned(k) + solve.direction[k] * turn;
         }
         before = now;
         ++iterations;
     }
     // What a particle is moved by, its speed gains too.
-    movedBy(work.movedByPulls, solve.pulls, solve, work.inverseMasses, triangles);
-    for (std::size_t k = 0; k < motion.positions.size(); ++k) {
-        motion.positions[k] = motion.positions[k] + work.movedByPulls[k];
-        motion.velocities[k] = motion.velocities[k] + work.movedByPulls[k] * (1.0 / seconds);
+    for (std::size_t k = 0; k < count; ++k) {
+        motion.positions[k] = motion.positions[k] + solve.moves[k];
+        motion.velocities[k] = motion.velocities[k] + solve.moves[k] * (1.0 / seconds);
     }
     return iterations;
 }
@@ -607,16 +667,13 @@ void SimulationWorld::prepare() {
         work.airPushes.resize(count);
         work.stretchStiffness = stretchStiffnessOf(mesh);
         trianglesAtRest(work.trianglesAtRest, mesh);
-        work.movedByPulls.resize(count);
-        const std::size_t strains = 3 * mesh.triangles.size();
-        for (std::vector<double>* const each : {&work.stretch.strains, &work.stretch.compliances, &work.stretch.preconditioner,
-                                                &work.stretch.left, &work.stretch.direction, &work.stretch.applied}) {
-            each->resize(strains);
+        work.stretch.strained.resize(mesh.triangles.size());
+        for (std::vector<Vec3>* const each : {&work.stretch.alone, &work.stretch.left, &work.stretch.direction, &work.stretch.changed}) {
+            each->resize(count);
         }
-        work.stretch.towardsB.resize(strains);
-        work.stretch.towardsC.resize(strains);
-        work.stretch.pulls.assign(strains, 0.0);
+        work.stretch.moves.assign(count, Vec3{});
         // g of cloth at each particle: a third of every triangle it is a corner of.
+        work.masses.resize(count);
         work.inverseMasses.assign(count, 0.0);
         for (const auto& [a, b, c] : mesh.triangles) {
             const double third =
@@ -625,6 +682,7 @@ void SimulationWorld::prepare() {
         }
         double fastestSquared = 0.0;
         for (std::size_t k = 0; k < count; ++k) {
+            work.masses[k] = work.inverseMasses[k];
             work.inverseMasses[k] = work.inverseMasses[k] > 0.0 ? 1.0 / work.inverseMasses[k] : 0.0;
             fastestSquared = std::max(fastestSquared, dot(motion.velocities[k], motion.velocities[k]));
         }
