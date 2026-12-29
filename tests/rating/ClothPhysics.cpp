@@ -1802,10 +1802,10 @@ Case meeting(bool band,
         made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     } else {
         // Right beside the seam cloth turns as far as the fold asks. The band holds the pieces flat above and their weight
-        // pulls them straight, so they bend back from there: the least energy of such cloth has 74 % of the turn left from
-        // 1 cm on one side to 1 cm on the other, and 45 % over 2 cm.
-        const double beside = 1.3 * particles;
-        const double left = folded * (1.0 - 0.27 * particles);
+        // pulls them straight, so they bend back from there: the least energy of such cloth has 46 % of the turn left from
+        // 2.6 cm on one side to 2.6 cm on the other. Measured over the same width at every particle size.
+        constexpr double beside = 2.6;
+        const double left = folded * 0.46;
         double turned =
             turnBetween(alongHem(bench, 1, side / 2.0 - beside, side / 2.0), alongHem(bench, 2, -side / 2.0, beside - side / 2.0));
         if (turned * folded < 0.0 && std::abs(turned) > 90.0) {
@@ -4278,7 +4278,7 @@ Case sleeveLetGo(double particles) {
         .properties = {Property::Hand, Property::Rest, Property::OnBody},
         .added = squeezeAdded,
         .says =
-            "A loose sleeve hangs on an arm. A hand takes the lowest point of its hem, pulls it 5 cm down and 4 cm along the arm, holds it for a second and lets go. The sleeve should come to rest on the arm within two seconds, and never have more energy than one step after it was let go. In that step it gives back what the hand had stretched it, so a push given just then is not seen here; the curtain's set-up sees it."};
+            "A loose sleeve hangs on an arm. A hand takes the lowest point of its hem, pulls it 5 cm down and 4 cm along the arm, holds it for a second and lets go. The sleeve should come to rest on the arm within two seconds, about where it lay, and never gain energy. The energy is counted from one step after the hand lets go: the count has height and speed in it, not the stretch the hand gave, which the cloth gives back in that step."};
     constexpr double spare = 1.0;
     Setup setup;
     setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, armOfSleeves, armOfSleeves, 48);
